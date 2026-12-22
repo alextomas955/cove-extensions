@@ -178,17 +178,20 @@ public sealed class CallbackBodyTests : IDisposable
     }
 
     [Fact]
-    public async Task AnEventTypeThisProductDoesNotActOnReachesNoIngest()
+    public async Task AnEventTypeThisProductDoesNotActOnReachesNeitherTheIngestNorTheInstance()
     {
         var library = Library();
+        var instance = new RecordingWhisparrClient().ReadingStashDb();
         var body = Encoding.UTF8.GetBytes(
             Encoding.UTF8.GetString(Captured()).Replace("\"Download\"", "\"Grab\"", StringComparison.Ordinal));
 
-        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), library);
+        var answered = await CallbackAsync(
+            Request(new WatchedStream(body), StoredSecret), library, instance: instance);
 
         Assert.Equal(200, StatusOf(answered));
         Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
         Assert.Empty(library.Imported);
+        Assert.Empty(instance.Verbs);
     }
 
     // The event type is caller-chosen, so a line break in it would start a line of the caller's own
@@ -315,9 +318,10 @@ public sealed class CallbackBodyTests : IDisposable
         OptionsStore? options = null,
         CredentialPort? credentials = null,
         ProviderEndpointPort? providers = null,
-        ILogger? log = null)
+        ILogger? log = null,
+        RecordingWhisparrClient? instance = null)
     {
-        await using var services = Container(library, options, credentials, providers);
+        await using var services = Container(library, options, credentials, providers, instance);
         return await global::WhisparrSync.WhisparrSync.CallbackAsync(
             http, services.GetRequiredService<IServiceScopeFactory>(), log ?? NullLogger.Instance, TestCt);
     }
@@ -332,14 +336,16 @@ public sealed class CallbackBodyTests : IDisposable
         RecordingLibrary library,
         OptionsStore? options = null,
         CredentialPort? credentials = null,
-        ProviderEndpointPort? providers = null)
+        ProviderEndpointPort? providers = null,
+        RecordingWhisparrClient? instance = null)
         => new ServiceCollection()
             .AddScoped(_ => _tables.Secrets)
             .AddScoped(_ => options ?? new OptionsStore(new FakeStore(), NullLogger.Instance))
             .AddScoped(services => new WhisparrAccess(
                 services.GetRequiredService<OptionsStore>(),
                 credentials ?? ExtensionTables.HoldingTheTestInstance(),
-                TestWhisparrClient.SourceOf(new RecordingWhisparrClient().ReadingStashDb()),
+                TestWhisparrClient.SourceOf(
+                    instance ?? new RecordingWhisparrClient().ReadingStashDb()),
                 new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
                 SetupHolds.HoldingNothing(),
                 NullLogger.Instance))

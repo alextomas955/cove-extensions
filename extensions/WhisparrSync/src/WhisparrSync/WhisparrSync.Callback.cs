@@ -99,8 +99,8 @@ public sealed partial class WhisparrSync
         // A body that names no event is refused before the instance is asked anything. Whether an
         // event is acted on does not depend on the source, so this reading also decides whether the
         // delivery is an import. Whisparr's own check of the address arrives as an ignored event.
-        var classified = WebhookProjector.Read(null, body).Outcome;
-        if (classified == WebhookProjectionOutcome.Unreadable)
+        var classified = WebhookProjector.Read(null, body);
+        if (classified.Outcome == WebhookProjectionOutcome.Unreadable)
         {
             return TypedResults.BadRequest();
         }
@@ -112,20 +112,21 @@ public sealed partial class WhisparrSync
                 services.GetRequiredService<OptionsStore>(),
                 services.GetRequiredService<OptionsWriteGate>(),
                 position,
-                classified == WebhookProjectionOutcome.Ignored
+                classified.Outcome == WebhookProjectionOutcome.Ignored
                     ? null
                     : services.GetRequiredService<TimeProvider>().GetUtcNow(),
                 ct).ConfigureAwait(false);
+
+            if (classified.Outcome == WebhookProjectionOutcome.Ignored)
+            {
+                NoteIgnoredEventType(log, classified.EventType);
+                return ImportEventOutcome.Ignored;
+            }
 
             var reading = WebhookProjector.Read(
                 await DeliverySourceAsync(services.GetRequiredService<WhisparrAccess>(), ct)
                     .ConfigureAwait(false),
                 body);
-            if (reading.Outcome == WebhookProjectionOutcome.Ignored)
-            {
-                NoteIgnoredEventType(log, reading.EventType);
-                return ImportEventOutcome.Ignored;
-            }
 
             // Recorded as a refusal rather than an ignore: this product handles the event and could
             // not read the body, which is a different fact from not handling the event.
