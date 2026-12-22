@@ -36,7 +36,8 @@ internal sealed record ReflectOwnedRun(
     int EntriesLeftUnderAnotherRoot = 0,
     bool RootsCouldNotBeRead = false,
     // The figure a reader compares against the registered count, which is scenes. A folder count
-    // beside it reads as files and understates a run by orders of magnitude.
+    // beside it reads as files and understates a run by orders of magnitude. A file the instance
+    // already held is counted as one it holds, though the run did not send it.
     int FilesAttached = 0,
     // Identified scenes the instance holds no entry for, so none of their files were handed over.
     // Counted rather than dropped: a run that attached nothing and reported only a zero reads as an

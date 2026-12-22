@@ -10,7 +10,7 @@ namespace WhisparrSync.Missing;
 /// names, the folder a relocation compares against and the quality the detail view names cannot
 /// disagree about which scene they describe. Every member but the state is null where the answer
 /// carried no row or the row carried nothing usable. <c>HasFile</c> is the row's own
-/// <c>hasFile</c> flag.
+/// <c>hasFile</c> flag. <c>FileName</c> is where the file it holds sits under <c>Path</c>.
 /// </remarks>
 public sealed record SceneOnInstance(
     MissingSceneState State,
@@ -18,7 +18,8 @@ public sealed record SceneOnInstance(
     string? Path = null,
     int? QualityProfileId = null,
     string? QualityName = null,
-    bool? HasFile = null);
+    bool? HasFile = null,
+    string? FileName = null);
 
 internal static class SceneRowProjector
 {
@@ -77,7 +78,8 @@ internal static class SceneRowProjector
                 TextIn(row, "path"),
                 PositiveIn(row, "qualityProfileId"),
                 QualityNameOn(row),
-                FlagIn(row, "hasFile"));
+                FlagIn(row, "hasFile"),
+                ObjectIn(row, "movieFile") is { } file ? TextIn(file, "relativePath") : null);
         }
     }
 

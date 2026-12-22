@@ -338,7 +338,7 @@ public static class SyncLibraryJob
             {
                 if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
                 {
-                    await linking.Tree.AttachInTreeAsync(addressed, entityId, ct)
+                    await linking.Tree.AttachInTreeAsync(addressed, entityId, null, ct)
                         .ConfigureAwait(false);
                 }
             }

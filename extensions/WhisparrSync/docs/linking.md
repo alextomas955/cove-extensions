@@ -81,7 +81,8 @@ named its own way. So folders will appear in there that Cove did not make.
 A finished run states two figures, and they count different things:
 
 - **files linked** is how many second names Cove made.
-- **imported by Whisparr** is how many files Whisparr now has against an entry of its own.
+- **imported by Whisparr** is how many files Whisparr now has against an entry of its own. A run
+  counts a file Whisparr already had and does not import it again.
 
 A run that listed performers in Whisparr also states **performers listed in Whisparr**. See
 [Performers in the linked scenes](#performers-in-the-linked-scenes).

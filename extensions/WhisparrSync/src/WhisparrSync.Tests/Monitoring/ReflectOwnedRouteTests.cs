@@ -229,6 +229,37 @@ public sealed class ReflectOwnedRouteTests
         Assert.Empty(Calls(host, nameof(IWhisparrClient.MoveEntityFolderAsync)));
     }
 
+    // Whisparr deletes its record of a file it is handed again and imports it anew.
+    [Fact]
+    public async Task ASecondRunDoesNotHandOverAFileTheInstanceAlreadyRecords()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+        await RunAsync(host, "studio", studioId);
+        var linked = Assert.Single(host.TreeLinks.NamesIn(FolderOf(Scene)));
+        Assert.Single(AttachedRows(host));
+
+        AnsweringWithTheFile(host, linked);
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal("1 file linked, 1 imported by Whisparr.", line);
+        Assert.Single(AttachedRows(host));
+    }
+
+    [Fact]
+    public async Task AFileTheInstanceRecordsUnderAnotherNameIsReplacedByTheLinkedOne()
+    {
+        await using var host = await HeldHost();
+        AnsweringWithTheFile(host, "an-earlier-file.mp4");
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+
+        await RunAsync(host, "studio", studioId);
+
+        Assert.Single(AttachedRows(host));
+    }
+
     // The run never adds an entry, so a scope that left the scene out stays in force.
     [Fact]
     public async Task ASceneTheInstanceHoldsNoEntryForGetsNoFolderNoEntryAndNoAttach()
@@ -485,6 +516,13 @@ public sealed class ReflectOwnedRouteTests
         => [.. Calls(host, nameof(RecordingWhisparrClient.AttachOwnedFilesAsync))
             .SelectMany(call => call.Body!.AsArray())
             .OfType<JsonObject>()];
+
+    private static void AnsweringWithTheFile(MonitorHost host, string name)
+        => host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            RecordingWhisparrClient.Json(
+                200,
+                $$$"""[{"id":31,"monitored":true,"path":"{{{FolderOf(Scene)}}}","hasFile":true,"movieFile":{"relativePath":"{{{name}}}"}}]"""));
 
     private static string FolderOf(string remoteId)
         => TreePathGuard.EntityFolderIn(TreePathGuard.TreeRootUnder(CoveRoot)!, remoteId)!;
