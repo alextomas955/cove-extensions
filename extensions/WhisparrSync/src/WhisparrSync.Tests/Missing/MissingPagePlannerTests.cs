@@ -186,20 +186,25 @@ public sealed class MissingPagePlannerTests
         Assert.Empty(view.Cards);
     }
 
-    // A retry answers the same list again, so this is held apart from an answer that did not arrive.
+    // A retry answers the same list again, so this is held apart from an answer that did not arrive,
+    // and the next page asks for no second copy of it.
     [Fact]
-    public async Task AnEntityListingMoreScenesThanOneReadHoldsIsRefusedForThatCause()
+    public async Task AnEntityListingMoreScenesThanOneReadHoldsIsRefusedForThatCauseAfterOneRead()
     {
         var rows = string.Join(',', Enumerable.Range(0, WhisparrInstance.MaxCatalogueScenes + 1)
             .Select(at => "{\"foreignId\":\"s" + at.ToString(CultureInfo.InvariantCulture) + "\"}"));
-        var instance = TestWhisparrClient.Over(
-            BodyRecordingHandler.Answering(HttpStatusCode.OK, "[" + rows + "]"));
+        var answer = (HttpStatusCode.OK, "[" + rows + "]");
+        var handler = BodyRecordingHandler.AnsweringInTurn(answer, answer);
+        var context = Context(TestWhisparrClient.Over(handler));
+        var planner = PlannerOver();
 
-        var view = await PlannerOver()
-            .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+        var view = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);
+        var again = await planner.PlanAsync(Request(), context, NullLogger.Instance, TestCt);
 
         Assert.Equal(MissingRefusalKind.WhisparrCatalogueTooLarge, view.Refusal);
         Assert.Empty(view.Cards);
+        Assert.Equal(MissingRefusalKind.WhisparrCatalogueTooLarge, again.Refusal);
+        Assert.Single(handler.Requests);
     }
 
     [Fact]
