@@ -92,6 +92,26 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Empty(Moves(host));
     }
 
+    // An import Whisparr dropped, such as one queued when it restarted, leaves the scene in its folder
+    // with no file. Nothing moves, so the move's answer is not there to name the entry.
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task AsceneAlreadyInItsFolderHasItsFileHandedOverOnlyWhereTheInstanceHasNone(
+        bool hasFile, int handedOver)
+    {
+        await using var host = await HostAsync(recordedAt: FolderOn(DriveB));
+        host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, hasFile, 31, FolderOn(DriveB));
+        await SeedSceneOnAsync(host, DriveB);
+
+        await host.RunLibrarySyncAsync();
+
+        Assert.Empty(Moves(host));
+        Assert.Equal(
+            handedOver,
+            host.Client.Verbs.Count(verb => verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
+    }
+
     // The name left on the drive the file is no longer on. Nothing here removes it: no library file
     // answers to it any more, which is what the pass over the tree's own folders decides from.
     [Fact]

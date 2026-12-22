@@ -334,9 +334,13 @@ public static class SyncLibraryJob
 
             // A scene in the tree attaches from its own folder in this run. One left outside it is
             // held for the library folder's own pass, which attaches as the walk leaves the folder.
+            // A held scene that did not move has no answer naming its entry. Its row names it, and is
+            // used only where the row records no file.
             if (placed.Addressed is { } addressed)
             {
-                if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
+                if ((MonitoringProjector.EntityIdIn(answered.Answer?.Body)
+                        ?? (answered.Held is { HasFile: false } held ? held.InstanceId : null))
+                    is { } entityId)
                 {
                     await linking.Tree.AttachInTreeAsync(addressed, entityId, null, ct)
                         .ConfigureAwait(false);
