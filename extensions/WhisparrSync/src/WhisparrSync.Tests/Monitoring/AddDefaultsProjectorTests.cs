@@ -138,8 +138,10 @@ public sealed class AddDefaultsProjectorTests
         var view = await host.MonitorAsync(studioId);
 
         Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-        var add = Assert.Single(Acts(host));
-        Assert.Equal(nameof(IWhisparrClient.AddMonitoredStudioAsync), add.Verb);
+        Assert.Equal(
+            [nameof(IWhisparrClient.AddMonitoredStudioAsync), nameof(IWhisparrClient.RefreshCatalogueAsync)],
+            Acts(host).Select(call => call.Verb));
+        var add = Acts(host).First();
         Assert.Equal(4, add.Defaults?.QualityProfileId);
         Assert.Equal("/config/library", add.Defaults?.RootFolderPath);
     }

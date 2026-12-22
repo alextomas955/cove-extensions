@@ -293,6 +293,9 @@ public sealed partial class WhisparrSync
             return new MissingTrackResult(MissingTrackOutcome.Refused);
         }
 
+        await RequestCatalogueReadAfterAddAsync(entityKind, answered.Body, target, log, ct)
+            .ConfigureAwait(false);
+
         // What was held predates the entity, so the next read reaches the instance rather than
         // answering that it still holds nothing.
         cache.Forget();

@@ -192,6 +192,7 @@ public sealed class BulkReadBackTests
                 nameof(IWhisparrClient.ReadQualityProfilesAsync),
                 nameof(IWhisparrClient.ReadRootFoldersAsync),
                 nameof(IWhisparrClient.AddMonitoredStudioAsync),
+                nameof(IWhisparrClient.RefreshCatalogueAsync),
                 nameof(IWhisparrClient.ReadStudioAsync),
             ],
             host.Client.Verbs);

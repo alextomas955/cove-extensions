@@ -126,10 +126,35 @@ public sealed partial class WhisparrSync
         }
 
         var refused = added.Outcome();
-        return refused != MonitorRefusalKind.None
-            ? EntityMonitoringView.Refused(kind, refused)
-            : await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
+        if (refused != MonitorRefusalKind.None)
+        {
+            return EntityMonitoringView.Refused(kind, refused);
+        }
+
+        await RequestCatalogueReadAfterAddAsync(kind, added.Body, target, log, ct)
+            .ConfigureAwait(false);
+        return await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
+            .ConfigureAwait(false);
+    }
+
+    // The instance queues this read itself when it adds an entity, except for a studio while its
+    // migration from an older Whisparr is unfinished. A linking run waits only for a read it can see
+    // pending, so without one it links against an empty catalogue. The instance folds a request for
+    // a read already queued or running into that read. Its answer is not read: the instance's daily
+    // refresh reads the catalogue anyway.
+    private static async Task RequestCatalogueReadAfterAddAsync(
+        WhisparrEntityKind kind,
+        string addAnswer,
+        MonitoringTarget target,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (MonitoringProjector.EntityIdIn(addAnswer) is { } entityId)
+        {
+            await ContainedAsync(
+                () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
                 .ConfigureAwait(false);
+        }
     }
 
     // A performer expresses no scope, so monitoring one always covers its back catalogue.

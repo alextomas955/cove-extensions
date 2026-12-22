@@ -230,7 +230,8 @@ internal sealed class MonitorHost : IAsyncDisposable
                 RecordingWhisparrClient.Json(200, AddedPerformer))
             .Answering(
                 nameof(IWhisparrClient.AddMonitoredPerformerAsync),
-                RecordingWhisparrClient.Json(201, AddedPerformer));
+                RecordingWhisparrClient.Json(201, AddedPerformer))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
 
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
