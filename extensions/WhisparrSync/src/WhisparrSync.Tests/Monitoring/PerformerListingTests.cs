@@ -74,6 +74,23 @@ public sealed class PerformerListingTests
         Assert.Equal("0 imported by Whisparr, 3 performers listed in Whisparr.", progress.Summaries[^1]);
     }
 
+    // Whisparr recounts every written performer's scenes before it answers, so one write naming all
+    // that one list read answered outlives its time limit on a studio of hundreds.
+    [Fact]
+    public async Task OneListReadIsWrittenAndRefreshedInSmallerWrites()
+    {
+        var (host, studioId) = await CataloguedHost(PerformersInWhisparr.InEveryScene);
+        host.Extension.PerformerWriteChunk = 2;
+
+        await using var owned = host;
+        var progress = await RunAsync(host, studioId);
+
+        Assert.Single(host.Client.Verbs, nameof(IWhisparrClient.ReadHeldEntitiesAsync));
+        Assert.Equal([[11, 12], [13]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
+        Assert.Equal([[11, 12], [13]], SentIds(host, nameof(IWhisparrClient.RefreshPerformersAsync)));
+        Assert.Equal("0 imported by Whisparr, 3 performers listed in Whisparr.", progress.Summaries[^1]);
+    }
+
     private static async Task<(MonitorHost Host, int StudioId)> CataloguedHost(PerformersInWhisparr choice)
     {
         var host = await MonitorHost.CreateAsync(

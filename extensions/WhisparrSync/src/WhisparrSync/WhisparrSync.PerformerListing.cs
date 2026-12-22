@@ -10,9 +10,14 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // How many performers one list read, one editor write and one refresh carry. Settable so a case
-    // can cross a chunk boundary without seeding hundreds of performers.
+    // How many performers one list read carries, and how many scenes one read of the library names.
+    // Settable so a case can cross a chunk boundary without seeding hundreds of performers.
     internal int PerformerListChunk { get; set; } = 500;
+
+    // How many performers one editor write and one refresh carry. Whisparr recounts every written
+    // performer's scenes before it answers, and is slower at it while it imports the files this same
+    // run handed over, so a write the size of a list read outlives its time limit.
+    internal int PerformerWriteChunk { get; set; } = 25;
 
     // The last step of an entity's run. Whisparr keeps a performer credited on a scene as a hidden,
     // unmonitored record. This makes the ones the setting names visible and reads their details,
@@ -93,26 +98,24 @@ public sealed partial class WhisparrSync
                 .Where(card => card.Hidden == true)
                 .Select(card => card.InstanceId)
                 .OfType<int>()];
-            if (hidden.Length == 0)
+            foreach (var written in hidden.Chunk(PerformerWriteChunk))
             {
-                continue;
+                var shown = await ContainedAsync(
+                        () => target.Instance.ListPerformersAsync(written, ct), target, _log, ct)
+                    .ConfigureAwait(false);
+                if (shown?.Outcome() is not MonitorRefusalKind.None)
+                {
+                    return NotAllListed(listed);
+                }
+
+                listed += written.Length;
+
+                // A refresh the instance did not take leaves the performer listed with the name and
+                // photo its scene carried, which is not a reason to stop listing the rest.
+                await ContainedAsync(
+                        () => target.Instance.RefreshPerformersAsync(written, ct), target, _log, ct)
+                    .ConfigureAwait(false);
             }
-
-            var shown = await ContainedAsync(
-                    () => target.Instance.ListPerformersAsync(hidden, ct), target, _log, ct)
-                .ConfigureAwait(false);
-            if (shown?.Outcome() is not MonitorRefusalKind.None)
-            {
-                return NotAllListed(listed);
-            }
-
-            listed += hidden.Length;
-
-            // A refresh the instance did not take leaves the performer listed without its photo
-            // until Whisparr's own daily refresh, which is not a reason to stop listing the rest.
-            await ContainedAsync(
-                    () => target.Instance.RefreshPerformersAsync(hidden, ct), target, _log, ct)
-                .ConfigureAwait(false);
         }
 
         return ReflectOwnedJob.Untaken with { PerformersListed = listed };
