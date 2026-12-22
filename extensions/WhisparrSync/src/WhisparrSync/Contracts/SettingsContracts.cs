@@ -26,13 +26,15 @@ public sealed record WhisparrSyncConnectionSettingsView(
 /// <c>WebAddress</c> is where a browser opens Whisparr's web interface, and blank where the links
 /// use the connection's own address.
 /// <c>LinkAfterScan</c> is whether the files each Cove library scan adds are linked to Whisparr.
+/// <c>PerformersInWhisparr</c> is which performers the Link my files run lists in Whisparr.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsView(
     WhisparrSyncConnectionSettingsView Connection,
     UpgradeBehavior UpgradeBehavior,
     string WebAddress,
-    bool LinkAfterScan);
+    bool LinkAfterScan,
+    PerformersInWhisparr PerformersInWhisparr);
 
 /// <summary>What one save says about the API key.</summary>
 /// <remarks>
@@ -65,11 +67,13 @@ public sealed record WhisparrSyncConnectionSaveRequest(
 /// <summary>One settings save.</summary>
 /// <remarks>
 /// The key travels in and never back out: nothing on the response side has a member that could
-/// carry it. A null <c>Connection</c>, <c>UpgradeBehavior</c>, <c>WebAddress</c> or
-/// <c>LinkAfterScan</c> leaves that value alone, and a blank <c>WebAddress</c> clears it.
+/// carry it. A null <c>Connection</c>, <c>UpgradeBehavior</c>, <c>WebAddress</c>,
+/// <c>LinkAfterScan</c> or <c>PerformersInWhisparr</c> leaves that value alone, and a blank
+/// <c>WebAddress</c> clears it.
 /// </remarks>
 public sealed record WhisparrSyncSettingsSaveRequest(
     WhisparrSyncConnectionSaveRequest? Connection,
     UpgradeBehavior? UpgradeBehavior = null,
     string? WebAddress = null,
-    bool? LinkAfterScan = null);
+    bool? LinkAfterScan = null,
+    PerformersInWhisparr? PerformersInWhisparr = null);

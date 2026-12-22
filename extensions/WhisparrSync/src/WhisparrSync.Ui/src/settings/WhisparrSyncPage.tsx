@@ -256,6 +256,9 @@ function Connected({
         onBehaviorChange={form.editBehavior}
         linkAfterScan={form.draft.linkAfterScan}
         onLinkAfterScan={form.editLinkAfterScan}
+        storedPerformers={settings.performersInWhisparr}
+        performers={form.draft.performersInWhisparr}
+        onPerformersChange={form.editPerformers}
       />
 
       <SaveBar

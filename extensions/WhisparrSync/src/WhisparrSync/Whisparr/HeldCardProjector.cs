@@ -47,12 +47,25 @@ internal static class HeldCardProjector
             if (named is { Length: > 0 } spelled && wanted.TryGetValue(spelled, out var asAsked))
             {
                 found[asAsked] = new WhisparrHeldCard(
-                    Monitored(entry), Flag(entry, "hasFile"), PositiveId(entry), Text(entry, "path"));
+                    Monitored(entry),
+                    Flag(entry, "hasFile"),
+                    PositiveId(entry),
+                    Text(entry, "path"),
+                    HiddenIn(entry));
             }
         }
 
         return found;
     }
+
+    // The instance spells its visibility enum in lowercase.
+    private static bool? HiddenIn(JsonObject row)
+        => Text(row, "visibility") switch
+        {
+            "hidden" => true,
+            "visible" => false,
+            _ => null,
+        };
 
     private static int? PositiveId(JsonObject row)
         => row["id"] is JsonValue named && named.TryGetValue<int>(out var id) && id > 0 ? id : null;

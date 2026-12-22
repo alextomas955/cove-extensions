@@ -36,6 +36,25 @@ public enum UpgradeBehavior
     Replace,
 }
 
+/// <summary>Which performers credited on an entity's scenes the Link my files run lists in Whisparr.</summary>
+/// <remarks>
+/// Whisparr keeps a performer credited on a scene it holds as a hidden, unmonitored record. Listing
+/// one makes it visible on Whisparr's Performers page and leaves it unmonitored, so Whisparr
+/// downloads nothing for it. No value hides a performer that is already listed.
+/// </remarks>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum PerformersInWhisparr
+{
+    /// <summary>List none. Whisparr's own behaviour.</summary>
+    HiddenByWhisparr,
+
+    /// <summary>List the performers in the entity's scenes that the Cove library holds.</summary>
+    InScenesYouOwn,
+
+    /// <summary>List the performers in every scene Whisparr holds for the entity.</summary>
+    InEveryScene,
+}
+
 /// <summary>What this extension has learnt about the connected instance, beside the connection.</summary>
 /// <remarks>
 /// The address is not here. It is stored once, in the credential row an outbound request is built
@@ -428,6 +447,10 @@ public sealed record WhisparrSyncOptions
     public string CallbackHost { get; init; } = "";
 
     public UpgradeBehavior UpgradeBehavior { get; init; } = UpgradeBehavior.Add;
+
+    /// <summary>Which performers the Link my files run lists in Whisparr.</summary>
+    /// <remarks>A stored blob without this member reads as the default.</remarks>
+    public PerformersInWhisparr PerformersInWhisparr { get; init; } = PerformersInWhisparr.InScenesYouOwn;
 
     /// <summary>Where a browser opens Whisparr's web interface, as the person typed it.</summary>
     /// <remarks>

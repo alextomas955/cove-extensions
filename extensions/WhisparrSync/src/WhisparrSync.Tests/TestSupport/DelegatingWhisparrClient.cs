@@ -140,6 +140,12 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct)
         => inner.TrackHeldPerformerAsync(entityId, ct);
 
+    public virtual Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => inner.ListPerformersAsync(performerIds, ct);
+
+    public virtual Task<WhisparrResponse> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => inner.RefreshPerformersAsync(performerIds, ct);
+
     public virtual Task<WhisparrResponse> SetSceneMonitoredAsync(int sceneId, bool monitored, CancellationToken ct)
         => inner.SetSceneMonitoredAsync(sceneId, monitored, ct);
 

@@ -38,6 +38,14 @@ internal sealed partial class WhisparrInstance
             api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
                 WhisparrBodyProjector.TrackHeldPerformer(entityId), ct));
 
+    public Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => GeneratedSendAsync(
+            api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+                WhisparrBodyProjector.ListPerformers(performerIds), ct));
+
+    public Task<WhisparrResponse> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
+        => GeneratedCommandAsync(WhisparrBodyProjector.RefreshPerformers(performerIds), ct);
+
     public Task<WhisparrResponse> AddSceneAsync(
         string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
         => GeneratedSendAsync(

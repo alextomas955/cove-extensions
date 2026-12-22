@@ -75,7 +75,12 @@ internal sealed record ReflectOwnedRun(
     IReadOnlyList<string>? RootsWithNoTree = null,
     // The entity's files were walked and none of them belongs to a scene carrying an identifier in
     // the instance's metadata source, so there was nothing to read an entry for.
-    bool NoIdentifiedScene = false)
+    bool NoIdentifiedScene = false,
+    // Performers credited on the entity's scenes that the run made visible in Whisparr.
+    int PerformersListed = 0,
+    // The listing step stopped before it reached every performer it meant to list, or never read
+    // the entity's catalogue at all.
+    bool PerformersNotAllListed = false)
 {
     // Folds one folder's run into the total a library-wide walk carries. The counts add; the two
     // lists are unioned, because each names a library root and an operator creates those by hand,
@@ -104,7 +109,9 @@ internal sealed record ReflectOwnedRun(
             LinksRefused + other.LinksRefused,
             FilesRefused + other.FilesRefused,
             Union(RootsWithNoTree, other.RootsWithNoTree, root => root),
-            NoIdentifiedScene || other.NoIdentifiedScene);
+            NoIdentifiedScene || other.NoIdentifiedScene,
+            PerformersListed + other.PerformersListed,
+            PerformersNotAllListed || other.PerformersNotAllListed);
     }
 
     private static IReadOnlyList<T>? Union<T>(

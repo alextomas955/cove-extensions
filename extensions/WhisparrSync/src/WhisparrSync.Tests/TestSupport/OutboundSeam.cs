@@ -59,6 +59,10 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.TrackPerformerCatalogueAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.TrackHeldStudioAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.TrackHeldPerformerAsync)] = WhisparrVerbClass.Act,
+            // Sends the visibility alone, so a listed performer stays unmonitored.
+            [nameof(IWhisparrClient.ListPerformersAsync)] = WhisparrVerbClass.Act,
+            // Reads a performer's details. An unmonitored performer's scene list is not read.
+            [nameof(IWhisparrClient.RefreshPerformersAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.ReadInstanceFolderAsync)] = WhisparrVerbClass.Read,
         };
 }

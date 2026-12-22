@@ -3,7 +3,9 @@ namespace WhisparrSync.Whisparr;
 /// <summary>What an instance holds for one card.</summary>
 /// <remarks>
 /// A null member is one the answering row carried no value for. <c>InstanceId</c> is the instance's
-/// own id for the entry and <c>Path</c> is the folder it records the entry at.
+/// own id for the entry and <c>Path</c> is the folder it records the entry at. <c>Hidden</c> is
+/// true for an entry the instance keeps off its own lists, which it does with a performer it only
+/// knows from a scene's credits.
 /// </remarks>
 public sealed record WhisparrHeldCard(
-    bool? Monitored, bool? HasFile, int? InstanceId = null, string? Path = null);
+    bool? Monitored, bool? HasFile, int? InstanceId = null, string? Path = null, bool? Hidden = null);

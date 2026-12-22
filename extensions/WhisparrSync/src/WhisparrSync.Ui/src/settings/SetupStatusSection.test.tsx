@@ -24,6 +24,7 @@ const SETTINGS: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "http://localhost:6969/",
   linkAfterScan: false,
+  performersInWhisparr: "inScenesYouOwn",
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,

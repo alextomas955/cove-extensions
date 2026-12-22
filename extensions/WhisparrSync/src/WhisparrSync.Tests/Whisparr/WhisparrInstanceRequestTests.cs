@@ -190,6 +190,52 @@ public sealed class WhisparrInstanceRequestTests
              "updateScheduledTask":false,"id":7600}
             """;
 
+    // The editor applies only the members a body carries, so a body naming a monitored flag would
+    // change what the instance wants.
+    [Fact]
+    public async Task ListingPerformersSendsTheIdsAndTheVisibilityAloneThenRefreshesThem()
+    {
+        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Accepted, "[]");
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        await client.ListPerformersAsync([11, 12], TestCt);
+        await client.RefreshPerformersAsync([11, 12], TestCt);
+
+        Assert.Equal(HttpMethod.Put, handler.Requests[0].Method);
+        Assert.Equal("/api/v5/performer/editor", handler.Requests[0].Path);
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"performerIds":[11,12],"visibility":"visible"}"""),
+            JsonNode.Parse(handler.Requests[0].Body)));
+
+        Assert.Equal(HttpMethod.Post, handler.Requests[1].Method);
+        Assert.Equal("/api/v5/command", handler.Requests[1].Path);
+        var refresh = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
+        Assert.Equal("RefreshPerformers", refresh["name"]!.GetValue<string>());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("[11,12]"), refresh["performerIds"]));
+    }
+
+    // The rows are the shape the performer list route answers, cut to the members read.
+    [Fact]
+    public async Task APerformerListRowSaysWhetherThePerformerIsHidden()
+    {
+        var handler = BodyRecordingHandler.Answering(
+            HttpStatusCode.OK,
+            """
+            [{"id":11,"foreignId":"performer-a","monitored":false,"visibility":"hidden"},
+             {"id":12,"foreignId":"performer-b","monitored":false,"visibility":"visible"}]
+            """);
+        using var http = new HttpClient(handler);
+        var client = TestWhisparrClient.Over(http, handler);
+
+        var held = await client.ReadHeldEntitiesAsync(
+            WhisparrEntityKind.Performer, ["performer-a", "performer-b"], TestCt);
+
+        Assert.Equal("/api/v5/performer/list", Assert.Single(handler.Requests).Path);
+        Assert.Equal((11, true), (held["performer-a"].InstanceId, held["performer-a"].Hidden));
+        Assert.Equal((12, false), (held["performer-b"].InstanceId, held["performer-b"].Hidden));
+    }
+
     [Fact]
     public async Task TheSearchBodyIsComposedInsideTheSeam()
     {

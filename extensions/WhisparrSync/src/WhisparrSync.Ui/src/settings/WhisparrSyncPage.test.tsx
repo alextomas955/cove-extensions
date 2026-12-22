@@ -25,6 +25,7 @@ const STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
   linkAfterScan: false,
+  performersInWhisparr: "inScenesYouOwn",
   connection: {
     address: "http://whisparr:6969",
     keyIsSet: true,
@@ -107,6 +108,7 @@ const NOTHING_ELSE = {
   upgradeBehavior: null,
   webAddress: null,
   linkAfterScan: null,
+  performersInWhisparr: null,
 };
 
 test.each([
@@ -137,6 +139,15 @@ test.each([
     named: '"When Whisparr replaces a file" is not saved yet.',
     sent: { ...NOTHING_ELSE, upgradeBehavior: "replace" },
   },
+  {
+    edited: "the performers choice",
+    edit: async (user: UserEvent) => {
+      await user.click(optionsRow("Imports and scans"));
+      await user.click(screen.getByRole("radio", { name: "Leave hidden" }));
+    },
+    named: '"Performers in Whisparr" is not saved yet.',
+    sent: { ...NOTHING_ELSE, performersInWhisparr: "hiddenByWhisparr" },
+  },
 ])("the save bar names $edited and saves only that", async ({ edit, named, sent }) => {
   const user = await openPage();
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
@@ -155,13 +166,14 @@ test("a closed options row shows what is stored, not an edit that is not saved o
   await user.click(optionsRow("Imports and scans"));
   await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
   await user.click(screen.getByRole("switch", { name: "Link new files after each Cove scan" }));
+  await user.click(screen.getByRole("radio", { name: "Every performer in their scenes" }));
   await user.click(optionsRow("Import webhook"));
   const callback = screen.getByLabelText("Address Whisparr can reach Cove at");
   await user.clear(callback);
   await user.type(callback, "http://elsewhere:5073");
 
   expect(optionsRow("Imports and scans").textContent).toBe(
-    "Imports and scansKeep both files. New files are not linked after a scan.",
+    "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
   );
   expect(optionsRow("Import webhook").textContent).toBe("Import webhookhttp://cove:5073");
 });
@@ -248,7 +260,7 @@ test.each([
     rows: [
       "Connectionhttp://whisparr:6969",
       "Import webhookhttp://cove:5073",
-      "Imports and scansKeep both files. New files are not linked after a scan.",
+      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
       "Folder paths in Whisparr1 folder.",
     ],
   },
@@ -263,7 +275,7 @@ test.each([
     cards: ["Set up Whisparr Sync", "Options"],
     rows: [
       "Import webhookhttp://cove:5073",
-      "Imports and scansKeep both files. New files are not linked after a scan.",
+      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
     ],
   },
   {
@@ -277,7 +289,7 @@ test.each([
     cards: ["Set up Whisparr Sync", "Library sync", "Options"],
     rows: [
       "Connectionhttp://whisparr:6969",
-      "Imports and scansKeep both files. New files are not linked after a scan.",
+      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
       "Folder paths in Whisparr1 folder.",
     ],
   },
@@ -288,7 +300,7 @@ test.each([
     rows: [
       "Connectionhttp://whisparr:6969",
       "Import webhookhttp://cove:5073",
-      "Imports and scansKeep both files. New files are not linked after a scan.",
+      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
       "Folder paths in Whisparr1 folder.",
     ],
   },

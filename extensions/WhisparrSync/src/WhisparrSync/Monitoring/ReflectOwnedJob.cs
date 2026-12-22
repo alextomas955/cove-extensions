@@ -25,7 +25,8 @@ internal sealed record ReflectOwnedAiming(
 // instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
 // identifier; Relocate moves that entry to the folder the run built for it. WaitForCatalogue holds
 // the run while the instance is still reading the entity's catalogue, which is where its entries
-// come from.
+// come from. ListPerformers is the run's last step, which lists in the instance the performers
+// credited on the entity's scenes.
 internal sealed record EntityLinkAiming(
     MetadataSource Source,
     ReflectOwnedAiming Link,
@@ -33,7 +34,8 @@ internal sealed record EntityLinkAiming(
     Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
     Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
     Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile,
-    Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue)
+    Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue,
+    Func<MonitoredEntity, CancellationToken, Task<ReflectOwnedRun>> ListPerformers)
 {
     // Read between the scenes of an entity's run, which stops once Whisparr stops answering.
     internal UnansweredRequests Unanswered { get; init; } = new();
@@ -95,6 +97,11 @@ public static class ReflectOwnedJob
     internal const string OnAnotherDeviceSentence =
         "Some files were not linked: they are on a different drive from the studio's or "
         + "performer's folder. Nothing was copied.";
+
+    // Says what a reader gets by running it again, because every cause it covers is Whisparr's answer
+    // at that moment: a catalogue it could not send, or a write it did not take.
+    internal const string PerformersNotAllListedSentence =
+        "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
     // Names no file and no user: the line is durable. It states what the reader has to change,
     // because the refusal is a property of the library's own permissions rather than of any one
@@ -185,6 +192,8 @@ public static class ReflectOwnedJob
                 tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
                     .ConfigureAwait(false)).Run);
             }
+
+            tally.Add(await aimed.ListPerformers(entity, ct).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -659,7 +668,8 @@ public static class ReflectOwnedJob
             && run.EntitiesGivenAFolder == 0
             && LinkedIn(run) == 0
             && run.LinksRemoved == 0
-            && run.LinksWaiting == 0;
+            && run.LinksWaiting == 0
+            && run.PerformersListed == 0;
         if (didNothing && reasons.Length > 0)
         {
             return run.Outcome switch
@@ -695,6 +705,11 @@ public static class ReflectOwnedJob
         counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
         counts = Figured(
             counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
+        counts = Figured(
+            counts,
+            run.PerformersListed,
+            "performer listed in Whisparr",
+            "performers listed in Whisparr");
 
         return counts + run.Outcome switch
         {
@@ -726,6 +741,8 @@ public static class ReflectOwnedJob
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
         reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
         reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
+        reasons = Carrying(
+            reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);
 
         return Carrying(reasons, run.NamesNotComposedHere, NamesNotComposedHereSentence);
     }

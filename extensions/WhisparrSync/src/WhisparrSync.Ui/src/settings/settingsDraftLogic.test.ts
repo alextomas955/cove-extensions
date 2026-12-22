@@ -20,6 +20,7 @@ const STORED: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   webAddress: "",
   linkAfterScan: false,
+  performersInWhisparr: "inScenesYouOwn",
 };
 
 const SAVED_DRAFT = draftFor(STORED);
@@ -151,6 +152,7 @@ describe("what one save writes", () => {
       upgradeBehavior: null,
       webAddress: "http://localhost:6969",
       linkAfterScan: null,
+      performersInWhisparr: null,
     });
     expect(unsavedSummary(unsavedFields(STORED, draft))).toContain("Whisparr web address");
   });

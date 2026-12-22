@@ -107,6 +107,21 @@ public sealed class WhisparrSyncOptionsTests
     }
 
     [Fact]
+    public void ASavedPerformersChoiceIsAppliedReadBackAndKeptByASaveThatOmitsIt()
+    {
+        var saved = SettingsProjector.Apply(
+            new WhisparrSyncOptions(),
+            new WhisparrSyncSettingsSaveRequest(null, PerformersInWhisparr: PerformersInWhisparr.HiddenByWhisparr),
+            null,
+            DateTimeOffset.UnixEpoch);
+        var untouched = SettingsProjector.Apply(
+            saved, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace), null, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(PerformersInWhisparr.HiddenByWhisparr, SettingsProjector.ToView(saved, null).PerformersInWhisparr);
+        Assert.Equal(PerformersInWhisparr.HiddenByWhisparr, untouched.PerformersInWhisparr);
+    }
+
+    [Fact]
     public void ASavedWebAddressIsReadBackKeptByASaveThatOmitsItAndClearedByABlank()
     {
         var saved = SettingsProjector.Apply(
@@ -201,6 +216,7 @@ public sealed class WhisparrSyncOptionsTests
 
         Assert.Null(loaded.Connection.BackstopWatermarkUtc);
         Assert.Equal(UpgradeBehavior.Add, loaded.UpgradeBehavior);
+        Assert.Equal(PerformersInWhisparr.InScenesYouOwn, loaded.PerformersInWhisparr);
         Assert.Equal(
             WhisparrSyncOptions.DefaultBackstopIntervalSeconds, loaded.BackstopIntervalSeconds);
         Assert.Equal(new ImportHealthAggregate(), loaded.ImportHealth);

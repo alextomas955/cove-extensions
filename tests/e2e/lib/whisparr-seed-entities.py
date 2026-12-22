@@ -76,7 +76,7 @@ def insert(connection, table, columns) -> int:
     ).lastrowid
 
 
-def write_scene(connection, args, foreign_id, title, added) -> None:
+def write_scene(connection, args, foreign_id, title, added, performers=()) -> None:
     metadata = {
         "ForeignId": foreign_id,
         # The per-scene route the extension reads by narrows on this column.
@@ -90,6 +90,11 @@ def write_scene(connection, args, foreign_id, title, added) -> None:
     if args.studio_foreign_id:
         metadata["StudioForeignId"] = args.studio_foreign_id
         metadata["StudioTitle"] = args.studio_title or args.studio_foreign_id
+    # The scene's credits: two parallel lists the instance projects as performerForeignIds and
+    # performerNames.
+    if performers:
+        metadata["PerformerForeignIds"] = json.dumps([p["foreignId"] for p in performers])
+        metadata["PerformerNames"] = json.dumps([p["name"] for p in performers])
     if args.release_date:
         metadata["ReleaseDate"] = args.release_date
         # With this one null the instance fails to build its import notification, and completes the
@@ -114,10 +119,13 @@ def write_scene(connection, args, foreign_id, title, added) -> None:
 
 def write_entity(connection, args, added) -> None:
     shape = TABLES[args.kind]
+    # A performer the instance made from a scene's credits is hidden: 0 hidden, 1 visible.
+    visibility = {"Visibility": 0} if args.visibility == "hidden" else {}
     insert(
         connection,
         shape["table"],
         {
+            **visibility,
             "ForeignId": args.foreign_id,
             "QualityProfileId": args.quality_profile_id,
             "RootFolderPath": args.root_folder_path,
@@ -137,13 +145,17 @@ def main() -> None:
     parser.add_argument("--kind", required=True, choices=sorted([*TABLES, "scene"]))
     parser.add_argument("--foreign-id", help="the id the instance is addressed by")
     parser.add_argument("--title")
-    parser.add_argument("--scenes", help="json list of {foreignId,title}, in place of the two above")
+    parser.add_argument(
+        "--scenes",
+        help="json list of {foreignId,title,performers?:[{foreignId,name}]}, in place of the two above",
+    )
     parser.add_argument("--quality-profile-id", required=True, type=int)
     parser.add_argument("--root-folder-path", required=True)
     parser.add_argument("--monitored", default="false", choices=["true", "false"])
     parser.add_argument("--studio-foreign-id")
     parser.add_argument("--studio-title")
     parser.add_argument("--release-date", help="yyyy-mm-dd")
+    parser.add_argument("--visibility", choices=["hidden", "visible"], help="a performer's")
     args = parser.parse_args()
 
     connection = sqlite3.connect(DATABASE)
@@ -153,7 +165,14 @@ def main() -> None:
             write_entity(connection, args, added)
         elif args.scenes:
             for scene in json.loads(args.scenes):
-                write_scene(connection, args, scene["foreignId"], scene["title"], added)
+                write_scene(
+                    connection,
+                    args,
+                    scene["foreignId"],
+                    scene["title"],
+                    added,
+                    scene.get("performers", ()),
+                )
         else:
             write_scene(connection, args, args.foreign_id, args.title, added)
         connection.commit()
