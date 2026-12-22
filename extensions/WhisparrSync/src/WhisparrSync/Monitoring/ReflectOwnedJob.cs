@@ -640,7 +640,9 @@ public static class ReflectOwnedJob
                 relocated is { Act: RelocationAct.Declined, Answer: null or { StatusCode: >= 500 } });
         }
 
-        await scenes.AttachInTreeAsync(addressed, entityId, ct).ConfigureAwait(false);
+        // Read before the move, so it names a file in this folder only where nothing moved.
+        var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;
+        await scenes.AttachInTreeAsync(addressed, entityId, heldFile, ct).ConfigureAwait(false);
 
         return (Untaken, false);
     }

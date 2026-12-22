@@ -185,7 +185,7 @@ It hands over only the scenes Whisparr already has, and never adds one, so the s
 stays in force. While Whisparr is still reading the entity's catalog, the run waits for that read
 to finish first.
 
-**It runs by itself when you turn monitoring on.** Select the row to run it again at any time. Whisparr is asked to import the files one scene at a time.
+**It runs by itself when you turn monitoring on.** Select the row to run it again at any time. Whisparr is asked to import the files one scene at a time. A file Whisparr already has is not imported again.
 The job carries the entity's name, such as **[Whisparr Sync] Link my files, Vixen**.
 
 ### Search all monitored

@@ -121,8 +121,12 @@ internal sealed class SceneTreeLinking(
     // name in it attaches to the one entry named. The names are read from the folder rather than
     // carried out of the build: the build holds nothing per file, and this folder's contents are
     // one entity's, not the library's.
+    //
+    // heldFile is the name the instance already records a file under in this folder. Handing that
+    // file over again makes the instance delete its record of it and import it anew, with a history
+    // entry and a notification for each, so a folder holding nothing else is counted and not sent.
     internal async Task AttachInTreeAsync(
-        AddressedTree addressed, int entityId, CancellationToken ct)
+        AddressedTree addressed, int entityId, string? heldFile, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(addressed);
 
@@ -131,6 +135,12 @@ internal sealed class SceneTreeLinking(
         foreach (var name in tree.Links.NamesIn(addressed.EntityFolder))
         {
             identified[name] = scene;
+        }
+
+        if (heldFile is not null && identified.Count == 1 && identified.ContainsKey(heldFile))
+        {
+            tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
+            return;
         }
 
         tally.Add(
