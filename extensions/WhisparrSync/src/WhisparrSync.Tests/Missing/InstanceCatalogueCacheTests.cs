@@ -12,14 +12,14 @@ public sealed class InstanceCatalogueCacheTests
 {
     private const string Key = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
 
-    private static readonly WhisparrCatalogueScene[] Scenes =
-        [new("a-scene", "A scene", null, null, null, null, [], [], false, false, InstanceSceneId: 57)];
+    private static readonly WhisparrEntityCatalogue Listed = WhisparrEntityCatalogue.Listing(
+        [new("a-scene", "A scene", null, null, null, null, [], [], false, false, InstanceSceneId: 57)]);
 
     [Fact]
     public void AnotherInstanceIsAnsweredNothing()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr-a.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr-a.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Listed);
 
         Assert.Null(
             cache.Held(At("http://whisparr-b.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio"));
@@ -31,7 +31,7 @@ public sealed class InstanceCatalogueCacheTests
     public void TheSameInstanceReadingAnotherSourceIsAnsweredNothing()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Listed);
 
         Assert.Null(
             cache.Held(At("http://whisparr.invalid:6969"), MetadataSource.ThePornDb, WhisparrEntityKind.Studio, "a-studio"));
@@ -43,7 +43,7 @@ public sealed class InstanceCatalogueCacheTests
     public void AnotherInstanceUnderTheSameAuthorityIsAnsweredNothing()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr.invalid/one"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr.invalid/one"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Listed);
 
         Assert.Null(cache.Held(At("http://whisparr.invalid/two"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio"));
     }
@@ -54,10 +54,10 @@ public sealed class InstanceCatalogueCacheTests
     public void TheSameInstanceUnderANewKeyIsAnsweredWhatItHeld()
     {
         var cache = new InstanceCatalogueCache(TimeProvider.System);
-        cache.Hold(At("http://whisparr.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Scenes);
+        cache.Hold(At("http://whisparr.invalid:6969"), MetadataSource.StashDb, WhisparrEntityKind.Studio, "a-studio", Listed);
 
         Assert.Equal(
-            Scenes,
+            Listed,
             cache.Held(
                 At("http://whisparr.invalid:6969", "ffffffffffffffffffffffffffffffff"),
                 MetadataSource.StashDb,

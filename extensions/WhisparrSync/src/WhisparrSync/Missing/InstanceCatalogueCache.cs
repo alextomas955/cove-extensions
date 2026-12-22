@@ -31,9 +31,9 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
 
     private (string Instance, MetadataSource Source, WhisparrEntityKind Kind,
         string ForeignId, DateTimeOffset HeldAt,
-        IReadOnlyList<WhisparrCatalogueScene> Scenes)? _held;
+        WhisparrEntityCatalogue Answer)? _held;
 
-    internal IReadOnlyList<WhisparrCatalogueScene>? Held(
+    internal WhisparrEntityCatalogue? Held(
         WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
         ArgumentNullException.ThrowIfNull(binding);
@@ -46,7 +46,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
                 && entry.Kind == kind
                 && string.Equals(entry.ForeignId, foreignId, StringComparison.Ordinal)
                 && clock.GetUtcNow() - entry.HeldAt < Lifetime
-                    ? entry.Scenes
+                    ? entry.Answer
                     : null;
         }
     }
@@ -56,17 +56,19 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         MetadataSource source,
         WhisparrEntityKind kind,
         string foreignId,
-        IReadOnlyList<WhisparrCatalogueScene> scenes)
+        WhisparrEntityCatalogue answer)
     {
         ArgumentNullException.ThrowIfNull(binding);
 
         lock (_gate)
         {
-            _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), scenes);
+            _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), answer);
         }
     }
 
-    // The instance's own list for one entity, answered from the slot where it holds that list.
+    // The instance's own list for one entity, answered from the slot where it holds that list. A list
+    // too large to read is held as that refusal: the instance answers the same list again, and each
+    // read of it streams the whole list to refuse it.
     internal async Task<WhisparrEntityCatalogue> ReadAsync(
         WhisparrBinding binding,
         IWhisparrClient instance,
@@ -78,13 +80,13 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     {
         if (Held(binding, source, kind, foreignId) is { } held)
         {
-            return WhisparrEntityCatalogue.Listing(held);
+            return held;
         }
 
         var answered = await ReadUnheldAsync(instance, kind, foreignId, log, ct).ConfigureAwait(false);
-        if (answered.Scenes is { } scenes)
+        if (answered.Refusal is WhisparrCatalogueRefusal.None or WhisparrCatalogueRefusal.TooLargeToRead)
         {
-            Hold(binding, source, kind, foreignId, scenes);
+            Hold(binding, source, kind, foreignId, answered);
         }
 
         return answered;
