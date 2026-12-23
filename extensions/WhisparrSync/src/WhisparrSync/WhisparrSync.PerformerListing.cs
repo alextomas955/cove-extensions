@@ -14,9 +14,9 @@ public sealed partial class WhisparrSync
     // Settable so a case can cross a chunk boundary without seeding hundreds of performers.
     internal int PerformerListChunk { get; set; } = 500;
 
-    // How many performers one editor write and one refresh carry. Whisparr recounts every written
-    // performer's scenes before it answers, and is slower at it while it imports the files this same
-    // run handed over, so a write the size of a list read outlives its time limit.
+    // How many performers one editor write and one refresh carry. Whisparr starts a photo download for
+    // every performer a write makes visible, all at once and on the threads its own requests need, so
+    // each performer costs more in a larger write and one the size of a list read outlives its limit.
     internal int PerformerWriteChunk { get; set; } = 25;
 
     // The last step of an entity's run. Whisparr keeps a performer credited on a scene as a hidden,
