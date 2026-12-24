@@ -1,4 +1,5 @@
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -91,6 +92,66 @@ public sealed class PerformerListingTests
         Assert.Equal("0 imported by Whisparr, 3 performers listed in Whisparr.", progress.Summaries[^1]);
     }
 
+    [Fact]
+    public async Task APerformerHiddenAgainInWhisparrStaysHiddenUntilWhisparrMakesItsEntryAnew()
+    {
+        var (host, studioId) = await CataloguedHost(PerformersInWhisparr.InEveryScene);
+        await using var owned = host;
+        await RunAsync(host, studioId);
+
+        // The recorder holds performers a, b and c as hidden still, which is a person hiding them.
+        // Performer d was visible at the first run and is hidden now.
+        host.Client.HeldEntityCards["performer-d"] = Card(14, hidden: true);
+        await RunAsync(host, studioId);
+        Assert.Equal([[11, 12, 13]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
+
+        host.Client.HeldEntityCards["performer-a"] = Card(21, hidden: true);
+        await RunAsync(host, studioId);
+        Assert.Equal([[11, 12, 13], [21]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
+    }
+
+    [Theory]
+    [InlineData(PerformersInWhisparr.InScenesYouOwn, new[] { 11, 12 })]
+    [InlineData(PerformersInWhisparr.InEveryScene, new[] { 11, 12 })]
+    [InlineData(PerformersInWhisparr.HiddenByWhisparr, new int[0])]
+    public async Task AnImportedSceneListsItsHiddenPerformersUnlessTheyAreLeftHidden(
+        PerformersInWhisparr choice, int[] listed)
+    {
+        var (host, _) = await CataloguedHost(choice);
+        await using var owned = host;
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            RecordingWhisparrClient.Json(
+                200,
+                $$"""
+                [{"id":5,"foreignId":"{{OwnedScene}}","itemType":"scene",
+                  "performerForeignIds":["performer-a","performer-d","performer-b"],
+                  "performerNames":["A","D","B"]}]
+                """));
+
+        await host.Extension.ListScenePerformersAsync(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), [OwnedScene], TestCt);
+
+        Assert.Equal(listed.Length == 0 ? [] : [listed], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
+    }
+
+    [Fact]
+    public async Task AWhisparrThatStopsAnsweringIsNotAskedAboutTheRestOfTheImportedScenes()
+    {
+        var (host, _) = await CataloguedHost(PerformersInWhisparr.InScenesYouOwn);
+        await using var owned = host;
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+
+        await host.Extension.ListScenePerformersAsync(
+            host.Services.GetRequiredService<IServiceScopeFactory>(), [OwnedScene, UnownedScene], TestCt);
+
+        Assert.Single(host.Client.Verbs, nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+        Assert.DoesNotContain(nameof(IWhisparrClient.ListPerformersAsync), host.Client.Verbs);
+    }
+
+    private static WhisparrHeldCard Card(int id, bool hidden)
+        => new(false, null, id, Hidden: hidden);
+
     private static async Task<(MonitorHost Host, int StudioId)> CataloguedHost(PerformersInWhisparr choice)
     {
         var host = await MonitorHost.CreateAsync(
@@ -107,10 +168,10 @@ public sealed class PerformerListingTests
         host.Client.Listing(
             MonitorHost.StudioRemoteIdValue,
             [Scene(OwnedScene, "performer-a", "performer-d", "performer-b"), Scene(UnownedScene, "performer-b", "performer-c")]);
-        host.Client.HeldEntityCards["performer-a"] = new WhisparrHeldCard(false, null, 11, Hidden: true);
-        host.Client.HeldEntityCards["performer-b"] = new WhisparrHeldCard(false, null, 12, Hidden: true);
-        host.Client.HeldEntityCards["performer-c"] = new WhisparrHeldCard(false, null, 13, Hidden: true);
-        host.Client.HeldEntityCards["performer-d"] = new WhisparrHeldCard(false, null, 14, Hidden: false);
+        host.Client.HeldEntityCards["performer-a"] = Card(11, hidden: true);
+        host.Client.HeldEntityCards["performer-b"] = Card(12, hidden: true);
+        host.Client.HeldEntityCards["performer-c"] = Card(13, hidden: true);
+        host.Client.HeldEntityCards["performer-d"] = Card(14, hidden: false);
         return (host, studioId);
     }
 

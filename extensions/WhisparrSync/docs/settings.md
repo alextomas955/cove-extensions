@@ -399,7 +399,7 @@ the foot of the page. Only files Cove adds after that save are linked. See
 
 Whisparr keeps each performer credited on a scene it has, but hides that performer from its
 **Performers** page. This choice sets which of those performers Cove lists there. Cove lists them at
-the end of each **Link my files** run. See
+the end of each **Link my files** run, and soon after Whisparr reports a file it imported. See
 [Performers in the linked scenes](./linking#performers-in-the-linked-scenes).
 
 - **Performers in scenes you own**, the default: Whisparr lists the performers in the studio's or
@@ -410,7 +410,8 @@ the end of each **Link my files** run. See
 
 Listed performers are not monitored, so Whisparr downloads nothing for them. Whisparr reads the
 photo and details of each one. A performer that is already listed stays listed when you change the
-choice. **Save changes** stores the choice.
+choice. If you hide a performer that Cove listed, it stays hidden. To list it
+again, make it visible in Whisparr. **Save changes** stores the choice.
 
 ### Folder paths in Whisparr
 

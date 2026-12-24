@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync;
 
@@ -28,6 +29,14 @@ public sealed partial class WhisparrSync
             secret.Property(s => s.Secret).HasColumnName("secret");
             secret.Property(s => s.UpdatedAtUtcTicks).HasColumnName("updated_at_utc_ticks");
         });
+
+        modelBuilder.Entity<ListedPerformerEntity>(performer =>
+        {
+            performer.ToTable(ListedPerformerSchema.TableName);
+            performer.HasKey(p => p.ForeignId);
+            performer.Property(p => p.ForeignId).HasColumnName("foreign_id");
+            performer.Property(p => p.Entry).HasColumnName("entry");
+        });
     }
 
     protected override void DefineMigrations()
@@ -35,5 +44,6 @@ public sealed partial class WhisparrSync
         Migration(WhisparrCredentialSchema.Migration001Name, WhisparrCredentialSchema.Migration001UpSql);
         Migration(WhisparrSecretSchema.Migration002Name, WhisparrSecretSchema.Migration002UpSql);
         Migration(WhisparrCredentialSchema.Migration003Name, WhisparrCredentialSchema.Migration003UpSql);
+        Migration(ListedPerformerSchema.Migration004Name, ListedPerformerSchema.Migration004UpSql);
     }
 }

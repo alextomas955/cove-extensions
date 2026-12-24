@@ -358,7 +358,7 @@ public sealed class CallbackBodyTests : IDisposable
                 new OptionsWriting(
                     services.GetRequiredService<OptionsStore>(),
                     services.GetRequiredService<OptionsWriteGate>()),
-                new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
+                ImportCores.FollowingUp(new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance)),
                 providers ?? TestProviderCatalogues.EverySource(),
                 NullLogger.Instance))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });

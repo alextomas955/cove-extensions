@@ -437,7 +437,8 @@ public sealed class BackgroundLifecycleTests
     private static ServiceProvider WorkerServices()
         => new ServiceCollection()
             .AddSingleton(TimeProvider.System)
-            .AddSingleton(new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance))
+            .AddSingleton(ImportCores.FollowingUp(
+                new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance)))
             .BuildServiceProvider();
 
     private static ServiceProvider WorkerServices(
@@ -461,7 +462,7 @@ public sealed class BackgroundLifecycleTests
         var options = new OptionsStore(store, NullLogger.Instance);
         var services = new ServiceCollection()
             .AddSingleton(clock)
-            .AddSingleton(followUp)
+            .AddSingleton(ImportCores.FollowingUp(followUp))
             .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddScoped(_ => options)
             .AddScoped(resolved => NewPass(
@@ -503,11 +504,11 @@ public sealed class BackgroundLifecycleTests
                 library,
                 new ImportFilesystem(new PresentPaths(), new InMemoryTreeLinks()),
                 new OptionsWriting(options, gate),
-                followUp,
+                ImportCores.FollowingUp(followUp),
                 TestProviderCatalogues.EverySource(),
                 NullLogger.Instance),
             clock,
-            followUp,
+            ImportCores.FollowingUp(followUp),
             library,
             new BackstopRefusalTrail());
     }

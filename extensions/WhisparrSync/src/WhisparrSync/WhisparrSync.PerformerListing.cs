@@ -1,4 +1,6 @@
+using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
@@ -69,6 +71,66 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false);
         }
 
+        var (listed, all) = await ListCreditedAsync(scenes, target, services, ct).ConfigureAwait(false);
+        return all ? ReflectOwnedJob.Untaken with { PerformersListed = listed } : NotAllListed(listed);
+    }
+
+    // The performers of the scenes whose files the library has just taken. In a scope of its own, so
+    // its save commits nothing an import left unsaved. Every failure ends here, because a backstop
+    // walk that raised would not store how far it read.
+    internal Task ListScenePerformersAsync(
+        IServiceScopeFactory scopes, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
+        => ContainedAsync(
+            () => RunAsSystem.RunInSystemScopeAsync(
+                scopes, services => ListScenePerformersAsync(services, remoteIds, ct)),
+            WhisparrSyncLog.ScenePerformersFaulted,
+            ct);
+
+    private async Task ListScenePerformersAsync(
+        IServiceProvider services, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
+    {
+        var whisparr = services.GetRequiredService<WhisparrAccess>();
+        if ((await whisparr.Options.LoadAsync(ct).ConfigureAwait(false)).PerformersInWhisparr
+                == PerformersInWhisparr.HiddenByWhisparr
+            || await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
+                is not { Source: not null } target)
+        {
+            return;
+        }
+
+        var scenes = new List<WhisparrCatalogueScene>();
+        foreach (var remoteId in remoteIds)
+        {
+            // An instance that did not answer for one scene is not asked about the rest: each would
+            // hold the worker for the whole time limit.
+            if (await ContainedAsync(
+                    () => target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct), target, _log, ct)
+                .ConfigureAwait(false) is not { } answered)
+            {
+                return;
+            }
+
+            if (answered.Outcome() is MonitorRefusalKind.None
+                && WhisparrPayloadReader.ArrayIn(answered.Body) is { } rows)
+            {
+                scenes.AddRange(rows.Select(CatalogueSceneProjector.Scene).OfType<WhisparrCatalogueScene>());
+            }
+            else
+            {
+                WhisparrSyncLog.PerformersRefused(_log, target.Binding.BaseAddress.Host);
+            }
+        }
+
+        await ListCreditedAsync(scenes, target, services, ct).ConfigureAwait(false);
+    }
+
+    // A performer that was visible before and is hidden now was hidden by a person, and stays hidden.
+    private async Task<(int Listed, bool All)> ListCreditedAsync(
+        IEnumerable<WhisparrCatalogueScene> scenes,
+        MonitoringTarget target,
+        IServiceProvider services,
+        CancellationToken ct)
+    {
         // Matched without regard to case, as the list read matches the rows it answers.
         var credited = scenes
             .SelectMany(scene => scene.Performers)
@@ -77,6 +139,7 @@ public sealed partial class WhisparrSync
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        var seen = services.GetRequiredService<ListedPerformerPort>();
         var listed = 0;
         foreach (var chunk in credited.Chunk(PerformerListChunk))
         {
@@ -91,34 +154,48 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false);
             if (held is null)
             {
-                return NotAllListed(listed);
+                return (listed, false);
             }
 
-            int[] hidden = [.. held.Values
-                .Where(card => card.Hidden == true)
-                .Select(card => card.InstanceId)
-                .OfType<int>()];
-            foreach (var written in hidden.Chunk(PerformerWriteChunk))
+            await seen.RecordAsync(
+                target.Binding, [.. held.Where(entry => entry.Value.Hidden == false)], ct)
+                .ConfigureAwait(false);
+
+            var hidden = held
+                .Where(entry => entry.Value is { Hidden: true, InstanceId: not null })
+                .ToDictionary(StringComparer.Ordinal);
+            var hiddenByAPerson = await seen.SeenVisibleAsync(target.Binding, hidden, ct)
+                .ConfigureAwait(false);
+            foreach (var written in hidden
+                .Where(entry => !hiddenByAPerson.Contains(entry.Key))
+                .Chunk(PerformerWriteChunk))
             {
+                int[] ids = [.. written.Select(entry => entry.Value.InstanceId!.Value)];
                 var shown = await ContainedAsync(
-                        () => target.Instance.ListPerformersAsync(written, ct), target, _log, ct)
+                        () => target.Instance.ListPerformersAsync(ids, ct), target, _log, ct)
                     .ConfigureAwait(false);
                 if (shown?.Outcome() is not MonitorRefusalKind.None)
                 {
-                    return NotAllListed(listed);
+                    if (shown is not null)
+                    {
+                        WhisparrSyncLog.PerformersRefused(_log, target.Binding.BaseAddress.Host);
+                    }
+
+                    return (listed, false);
                 }
 
                 listed += written.Length;
+                await seen.RecordAsync(target.Binding, written, ct).ConfigureAwait(false);
 
                 // A refresh the instance did not take leaves the performer listed with the name and
                 // photo its scene carried, which is not a reason to stop listing the rest.
                 await ContainedAsync(
-                        () => target.Instance.RefreshPerformersAsync(written, ct), target, _log, ct)
+                        () => target.Instance.RefreshPerformersAsync(ids, ct), target, _log, ct)
                     .ConfigureAwait(false);
             }
         }
 
-        return ReflectOwnedJob.Untaken with { PerformersListed = listed };
+        return (listed, true);
     }
 
     private static ReflectOwnedRun NotAllListed(int listed)

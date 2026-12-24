@@ -26,7 +26,7 @@ public sealed record WhisparrSyncConnectionSettingsView(
 /// <c>WebAddress</c> is where a browser opens Whisparr's web interface, and blank where the links
 /// use the connection's own address.
 /// <c>LinkAfterScan</c> is whether the files each Cove library scan adds are linked to Whisparr.
-/// <c>PerformersInWhisparr</c> is which performers the Link my files run lists in Whisparr.
+/// <c>PerformersInWhisparr</c> is which performers Cove lists in Whisparr.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsView(

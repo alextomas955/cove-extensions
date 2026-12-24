@@ -323,7 +323,7 @@ public sealed class SafetyInvariantTests
                     Gate,
                     Core(),
                     new FixedClock(Now),
-                    _followUp,
+                    ImportCores.FollowingUp(_followUp),
                     Library,
                     new BackstopRefusalTrail())
                 .RunAsync(TestCt);
@@ -349,7 +349,7 @@ public sealed class SafetyInvariantTests
                 Library,
                 new ImportFilesystem(Paths, new RecordingTreeLinkPort()),
                 new OptionsWriting(_options, Gate),
-                _followUp,
+                ImportCores.FollowingUp(_followUp),
                 TestProviderCatalogues.EverySource(),
                 NullLogger.Instance);
     }

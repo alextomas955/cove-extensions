@@ -323,6 +323,8 @@ internal sealed class MonitorHost : IAsyncDisposable
         // about each library root through it, so a case driving a run reaches it.
         builder.Services.AddSingleton(host._writeGate);
         builder.Services.AddScoped(_ => host._tables.NewCredentials());
+        builder.Services.AddScoped(_ => new ListedPerformerPort(
+            host._tables.NewContext(), NullLogger<ListedPerformerPort>.Instance));
 
         // The catalogue routes take these, and minimal-API binding resolves a handler's services
         // before the handler runs, so a route-input case never reaches its own guard without them.

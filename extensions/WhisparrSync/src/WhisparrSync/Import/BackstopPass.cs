@@ -37,14 +37,14 @@ internal sealed record BackstopPassResult(
     DateTimeOffset? Watermark,
     int Contained);
 
-// One walk back through a Whisparr instance's import history. It reads and only reads: no method it
-// reaches can make the instance search for, download, move or delete anything.
+// One walk back through a Whisparr instance's import history. No method it reaches can make the
+// instance search for, download, move or delete anything.
 internal sealed class BackstopPass(
     WhisparrAccess whisparr,
     OptionsWriteGate gate,
     ImportCore core,
     TimeProvider clock,
-    FollowUpScanCoalescer followUp,
+    ImportFollowUp followUp,
     ICoveLibraryPort library,
     BackstopRefusalTrail trail)
 {
@@ -124,7 +124,7 @@ internal sealed class BackstopPass(
         }
 
         // The pass boundary is a batch boundary: one scan covers whatever this walk imported.
-        followUp.Flush(library);
+        followUp.Scan.Flush(library);
         return walk;
     }
 
@@ -197,6 +197,7 @@ internal sealed class BackstopPass(
 
             var ingested = await IngestPageAsync(source, records, reading, ct).ConfigureAwait(false);
             contained += ingested.Contained;
+            await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
             if (ingested.Held)
             {
                 return Ended(BackstopPassOutcome.HeldForMetadataServer);

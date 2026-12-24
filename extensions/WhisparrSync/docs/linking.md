@@ -111,9 +111,12 @@ end with one more step. Cove lists in Whisparr the performers credited on the st
 performer's scenes, as [Performers in Whisparr](./settings#performers-in-whisparr) sets. Whisparr
 shows each one on its **Performers** page, reads its photo and details, and does not monitor it.
 
-A new release's performers show at the next **Link my files** run. When Cove could not read the
-scene list, or Whisparr did not take the change, the run says _Cove could not list every performer
-in Whisparr. The next Link my files run tries again._
+When Whisparr imports a file and reports it to Cove, Cove lists that scene's performers in the same
+way within about a minute, so you do not need a new run for each release. If you hide a performer that
+Cove listed, it stays hidden.
+
+When Cove could not read the scene list, or Whisparr did not take the change, the run says _Cove
+could not list every performer in Whisparr. The next Link my files run tries again._
 
 ## Starting the run that finishes the job
 

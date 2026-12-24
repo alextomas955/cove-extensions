@@ -3,10 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// The tables this extension owns for its credential and its callback secret, created by the shipped
+// The tables this extension owns, created by the shipped
 // migrations and mapped by the shipped model over an in-memory SQLite database. A case hands the
 // shipped ports to the code under test and reads what they stored off the table, so no rule of
 // theirs is restated here.
@@ -32,6 +33,7 @@ internal sealed class ExtensionTables : IDisposable
         using var context = NewContext();
         context.Database.ExecuteSqlRaw(WhisparrCredentialSchema.Migration001UpSql);
         context.Database.ExecuteSqlRaw(WhisparrSecretSchema.Migration002UpSql);
+        context.Database.ExecuteSqlRaw(ListedPerformerSchema.Migration004UpSql);
 
         // One context for both, as one request scope holds one.
         var scope = NewContext();

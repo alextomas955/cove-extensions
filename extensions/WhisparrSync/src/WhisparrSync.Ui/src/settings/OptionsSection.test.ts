@@ -120,12 +120,12 @@ test("each performer choice states which performers Whisparr lists, and choosing
   const owned = screen.getByRole<HTMLInputElement>("radio", {
     name: "Performers in scenes you own",
     description:
-      "Whisparr lists the performers in the scenes you have, for each studio or performer Cove adds or links.",
+      "Whisparr lists the performers in a scene you have once Cove links it or Whisparr imports it.",
   });
   const every = screen.getByRole<HTMLInputElement>("radio", {
     name: "Every performer in their scenes",
     description:
-      "Whisparr lists every performer in the scenes of each studio or performer Cove adds or links.",
+      "Whisparr lists every performer in the scenes of each studio or performer Cove links, and in each scene Whisparr imports.",
   });
   const hidden = screen.getByRole<HTMLInputElement>("radio", {
     name: "Leave hidden",
@@ -134,7 +134,7 @@ test("each performer choice states which performers Whisparr lists, and choosing
   expect([owned.checked, every.checked, hidden.checked]).toEqual([true, false, false]);
   expect(
     screen.getByText(
-      "Listed performers are not monitored, so Whisparr downloads nothing for them.",
+      "Performers that Cove lists are not monitored, so Whisparr downloads nothing for them. If you hide one of them in Whisparr, it stays hidden.",
     ),
   ).toBeDefined();
 

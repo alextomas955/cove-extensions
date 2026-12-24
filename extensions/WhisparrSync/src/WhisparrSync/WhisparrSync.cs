@@ -116,6 +116,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
         // batch held per scope would be a batch per delivery.
         services.AddSingleton<FollowUpScanCoalescer>();
+        services.AddSingleton(services => new ImportFollowUp(
+            services.GetRequiredService<FollowUpScanCoalescer>(),
+            new ArrivedScenes((remoteIds, ct) => ListScenePerformersAsync(
+                services.GetRequiredService<IServiceScopeFactory>(), remoteIds, ct))));
         services.AddScoped<BackstopPass>();
         services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
@@ -125,10 +129,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
                 services.GetRequiredService<IImportPathPort>(),
                 services.GetRequiredService<ITreeLinkPort>()),
             services.GetRequiredService<OptionsWriting>(),
-            services.GetRequiredService<FollowUpScanCoalescer>(),
+            services.GetRequiredService<ImportFollowUp>(),
             services.GetRequiredService<ProviderEndpointPort>(),
             _log));
 
+        services.AddScoped<ListedPerformerPort>();
         services.AddScoped<LibraryStatusPort>();
         services.AddScoped<ILibraryCardIdentityPort, LibraryCardIdentityPort>();
         services.AddScoped<ILibrarySceneIdentityPort, LibrarySceneIdentityPort>();
