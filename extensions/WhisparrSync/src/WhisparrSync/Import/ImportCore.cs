@@ -14,7 +14,7 @@ internal sealed class ImportCore(
     ICoveLibraryPort library,
     ImportFilesystem filesystem,
     OptionsWriting writing,
-    FollowUpScanCoalescer followUp,
+    ImportFollowUp followUp,
     ProviderEndpointPort providers,
     ILogger log)
 {
@@ -63,7 +63,7 @@ internal sealed class ImportCore(
         if (HandedOverLinkGuard.NamesALinkComposedHere(
                 path, library.LibraryRoots, filesystem.Links.Identify))
         {
-            await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
+            await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeldUnderTheReadersOwnName;
         }
 
@@ -132,8 +132,8 @@ internal sealed class ImportCore(
             await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
         }
 
-        followUp.NoteImported(libraryPath, library);
-        await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
+        followUp.Scan.NoteImported(libraryPath, library);
+        await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
 
@@ -300,8 +300,8 @@ internal sealed class ImportCore(
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted
             // after the host committed and before it could be noted.
-            followUp.NoteImported(path, library);
-            await ClearAsync(candidate, reading, ct).ConfigureAwait(false);
+            followUp.Scan.NoteImported(path, library);
+            await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeld;
         }
 
@@ -393,9 +393,10 @@ internal sealed class ImportCore(
                 };
 
     // A file that is now taken, by an import or because it was already there.
-    private async Task ClearAsync(
+    private async Task TakenAsync(
         ImportCandidate candidate, PathCandidateReading reading, CancellationToken ct)
-        => await writing.Gate.MutateAsync(
+    {
+        await writing.Gate.MutateAsync(
             writing.Store,
             stored => WithRefusals(
                 stored,
@@ -404,6 +405,12 @@ internal sealed class ImportCore(
                     reading.RefusalRoot,
                     candidate.ReportedPath)),
             ct).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(candidate.RemoteId))
+        {
+            followUp.Arrived.Note(candidate.RemoteId);
+        }
+    }
 
     private static WhisparrSyncOptions WithRefusals(
         WhisparrSyncOptions stored, List<ImportRootRefusals> refusals)

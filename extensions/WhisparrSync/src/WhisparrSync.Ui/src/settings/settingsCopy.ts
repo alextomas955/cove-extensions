@@ -407,14 +407,14 @@ export const PERFORMERS_IN_SCENES_YOU_OWN = "Performers in scenes you own";
 
 /** What the default performer choice does. */
 export const PERFORMERS_IN_SCENES_YOU_OWN_CONSEQUENCE =
-  "Whisparr lists the performers in the scenes you have, for each studio or performer Cove adds or links.";
+  "Whisparr lists the performers in a scene you have once Cove links it or Whisparr imports it.";
 
 /** The performer choice that covers the whole catalogue. */
 export const PERFORMERS_IN_EVERY_SCENE = "Every performer in their scenes";
 
 /** What that choice does. */
 export const PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE =
-  "Whisparr lists every performer in the scenes of each studio or performer Cove adds or links.";
+  "Whisparr lists every performer in the scenes of each studio or performer Cove links, and in each scene Whisparr imports.";
 
 /** The performer choice that keeps Whisparr's own behaviour. */
 export const PERFORMERS_LEFT_HIDDEN = "Leave hidden";
@@ -425,7 +425,7 @@ export const PERFORMERS_LEFT_HIDDEN_CONSEQUENCE =
 
 /** Said once under the performer choices, because it is true of all of them. */
 export const PERFORMERS_NOT_MONITORED =
-  "Listed performers are not monitored, so Whisparr downloads nothing for them.";
+  "Performers that Cove lists are not monitored, so Whisparr downloads nothing for them. If you hide one of them in Whisparr, it stays hidden.";
 
 const PERFORMERS_SUMMARY: Record<PerformersInWhisparr, string> = {
   inScenesYouOwn: "Performers in scenes you own are listed in Whisparr.",

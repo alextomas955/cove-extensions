@@ -16,6 +16,7 @@ import {
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
+import { whisparrEntity } from "../../lib/whisparr-sync-fixtures.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -52,3 +53,36 @@ test(
     ]);
   },
 );
+
+test("a delivery lists its scene's performers in Whisparr, and leaves them unmonitored", async ({
+  isolatedCove,
+  connected,
+}) => {
+  const { api, instance, remoteId, studioName, whisparr } = connected;
+  const performer = { foreignId: "cove-e2e-imported-performer", name: "Imported Performer" };
+  await whisparr.seedEntity({
+    kind: "performer",
+    foreignId: performer.foreignId,
+    title: performer.name,
+    visibility: "hidden",
+  });
+  await whisparr.seedScenes({
+    studioForeignId: remoteId,
+    studioTitle: studioName,
+    scenes: [{ foreignId: deliveredRemoteId(), title: "Imported", performers: [performer] }],
+  });
+  expect(await whisparrEntity(instance, "performer", performer.foreignId)).toMatchObject({
+    visibility: "hidden",
+  });
+
+  const file = await placeForDelivery(isolatedCove);
+  await deliver(
+    whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
+    deliveryNaming({ path: file.reportedPath, size: file.size }),
+    "the callback refused a delivery with the secret",
+  );
+
+  await expect
+    .poll(() => whisparrEntity(instance, "performer", performer.foreignId), { timeout: 90_000 })
+    .toMatchObject({ visibility: "visible", monitored: false });
+});

@@ -90,4 +90,22 @@ test("a run lists the performers of the scenes you own, then every performer onc
     { visibility: "visible", monitored: false },
     { visibility: "visible", monitored: false },
   ]);
+
+  // The write Whisparr's own bulk edit sends when a person hides a performer.
+  const hidden = await whisparrEntity(instance, "performer", ownedOne.foreignId);
+  const hiding = await instance.put("/api/v5/performer/editor", {
+    performerIds: [hidden.id],
+    visibility: "hidden",
+  });
+  expect(
+    hiding.status,
+    `hiding a performer failed: ${String(hiding.text).slice(0, 300)}`,
+  ).toBeLessThan(300);
+  await linkMyFiles(api, studio, "the run after a person hid a performer");
+
+  expect(await listing(instance, credited)).toEqual([
+    { visibility: "hidden", monitored: false },
+    { visibility: "visible", monitored: false },
+    { visibility: "visible", monitored: false },
+  ]);
 });

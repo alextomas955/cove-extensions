@@ -835,11 +835,11 @@ public sealed class BackstopPassTests
                         Library,
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),
-                        FollowUp,
+                        ImportCores.FollowingUp(FollowUp),
                         Providers,
                         NullLogger.Instance),
                     new FixedClock(Now),
-                    FollowUp,
+                    ImportCores.FollowingUp(FollowUp),
                     Library,
                     _trail)
                 .RunAsync(TestContext.Current.CancellationToken);

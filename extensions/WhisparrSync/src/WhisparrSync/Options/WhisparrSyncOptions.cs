@@ -36,11 +36,12 @@ public enum UpgradeBehavior
     Replace,
 }
 
-/// <summary>Which performers credited on an entity's scenes the Link my files run lists in Whisparr.</summary>
+/// <summary>Which performers credited on scenes Whisparr holds Cove lists in Whisparr.</summary>
 /// <remarks>
 /// Whisparr keeps a performer credited on a scene it holds as a hidden, unmonitored record. Listing
 /// one makes it visible on Whisparr's Performers page and leaves it unmonitored, so Whisparr
-/// downloads nothing for it. No value hides a performer that is already listed.
+/// downloads nothing for it. No value hides a performer that is already listed. The Link my files run
+/// lists an entity's performers, and the worker lists those of each scene an import took in.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum PerformersInWhisparr
@@ -448,7 +449,7 @@ public sealed record WhisparrSyncOptions
 
     public UpgradeBehavior UpgradeBehavior { get; init; } = UpgradeBehavior.Add;
 
-    /// <summary>Which performers the Link my files run lists in Whisparr.</summary>
+    /// <summary>Which performers Cove lists in Whisparr.</summary>
     /// <remarks>A stored blob without this member reads as the default.</remarks>
     public PerformersInWhisparr PerformersInWhisparr { get; init; } = PerformersInWhisparr.InScenesYouOwn;
 

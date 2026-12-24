@@ -29,7 +29,11 @@ internal static class ImportCores
             new OptionsWriting(
                 new OptionsStore(store, NullLogger.Instance),
                 gate ?? new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
-            followUp ?? new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance),
+            FollowingUp(followUp ?? new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance)),
             providers ?? TestProviderCatalogues.EverySource(),
             log ?? NullLogger.Instance);
+
+    // Lists no performer.
+    public static ImportFollowUp FollowingUp(FollowUpScanCoalescer scan)
+        => new(scan, new ArrivedScenes((_, _) => Task.CompletedTask));
 }

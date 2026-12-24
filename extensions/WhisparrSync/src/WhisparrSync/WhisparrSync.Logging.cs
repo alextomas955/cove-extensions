@@ -334,6 +334,21 @@ internal static partial class WhisparrSyncLog
         string remoteId,
         int failedRuns);
 
+    [LoggerMessage(
+        EventId = 2154, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] Whisparr at {Host} refused a request to list performers; the next Link my files run tries again")]
+    internal static partial void PerformersRefused(ILogger logger, string host);
+
+    [LoggerMessage(
+        EventId = 2155, Level = LogLevel.Information,
+        Message = "[WhisparrSync] which performers Whisparr lists was not recorded ({Failure})")]
+    internal static partial void ListedPerformersNotRecorded(ILogger logger, string failure);
+
+    [LoggerMessage(
+        EventId = 2156, Level = LogLevel.Error,
+        Message = "[WhisparrSync] listing the performers of imported scenes in Whisparr failed; the imports are not affected")]
+    internal static partial void ScenePerformersFaulted(ILogger logger, Exception failure);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.
