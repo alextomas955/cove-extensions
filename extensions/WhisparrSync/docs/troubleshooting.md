@@ -371,8 +371,8 @@ To link new files by themselves from now on, turn on
 
 The tab judges what you own by the identifier your Cove videos carry from the metadata source
 Whisparr uses. A video with no such identifier, or with one from the other source only, reads as
-missing. Add the ID under **Remote IDs** on the video's **Edit** tab, or in the **Tagger** view of
-the Videos page, then select **Refresh** on the tab.
+missing. A line above the cards counts these videos and links to them. Add their IDs as
+[Videos with no ID from the source](./missing#videos-with-no-id-from-the-source) describes.
 
 ### A job result does not say whether files were linked
 
@@ -510,9 +510,12 @@ below are as a studio page that uses StashDB shows them. The tab names the sourc
 | Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. Select Refresh to try again.                     | Select **Refresh**. The cards stay on screen.                                                                                                              |
 | Cove could not read this again. These are the last values it read. Select Refresh to try again.                                            | Select **Refresh**. The cards stay on screen.                                                                                                              |
 | Whisparr lists more scenes for this studio than Cove can read, so Cove cannot show which are missing.                                      | Cove reads at most 100,000 scenes or 128 MB for one studio or performer. **Refresh** gives the same result. Open the studio in Whisparr to see its scenes. |
-| Whisparr is still adding scenes for this studio. It has 120 of about 480 so far. This list updates by itself.                              | Whisparr is reading the studio's catalog. Wait. The tab reads the list again by itself.                                                                    |
+| Whisparr is adding scenes. Whisparr has 120 of about 480 scenes for this studio so far. …                                                  | Wait. The tab reads the list again by itself.                                                                                                              |
+| Whisparr has 120 of about 480 scenes for this studio. It can still be adding scenes. This list updates by itself.                          | Wait. The tab reads the list again by itself.                                                                                                              |
 | Whisparr has not added the scenes StashDB has for this studio yet. Select Refresh later.                                                   | Whisparr has added no scene for two minutes. Select **Refresh** later.                                                                                     |
-| Whisparr has 120 of about 480 scenes for this studio. Nothing is monitored or downloaded when you add the rest.                            | Select **Add without monitoring**. See [A studio or performer Whisparr added by itself](./missing#a-studio-or-performer-whisparr-added-by-itself).         |
+| This list is incomplete. Whisparr has 120 of about 480 scenes for this studio. …                                                           | Select **Add all scenes to Whisparr**. See [When the list is incomplete](./missing#when-the-list-is-incomplete).                                           |
+| This list can be incomplete. Whisparr is not set to add every scene for this studio. …                                                     | Select **Add all scenes to Whisparr**. See [When the list is incomplete](./missing#when-the-list-is-incomplete).                                           |
+| 40 of your 153 videos have no StashDB ID. …                                                                                                | Select **Show these videos** and add the IDs. See [Videos with no ID from the source](./missing#videos-with-no-id-from-the-source).                        |
 | Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.                                                            | Connect it. See the [Settings reference](./settings).                                                                                                      |
 | Your Cove account cannot read this list. It needs the Videos view permission.                                                              | See [A page says your Cove account needs the Videos view permission](#a-page-says-your-cove-account-needs-the-videos-view-permission).                     |
 | Add StashDB in Settings → Data Sources & Data → Metadata Servers.                                                                          | Add the metadata server there.                                                                                                                             |
@@ -522,10 +525,12 @@ below are as a studio page that uses StashDB shows them. The tab names the sourc
 | Whisparr needs a quality profile and a root folder. Add them in Whisparr's Settings → Profiles and Whisparr's Settings → Media Management. | Shown after you select a row under **Add to Whisparr…**. Add a quality profile and a root folder in Whisparr, then select the row again.                   |
 | Whisparr did not add this studio. Nothing was changed. Try again.                                                                          | Shown after you select a row under **Add to Whisparr…**. Check that Whisparr is running, then select the row again.                                        |
 | Whisparr monitors only new releases for this studio. The older scenes are on its exclusion list. …                                         | See [Older scenes of a studio do not appear](#older-scenes-of-a-studio-do-not-appear).                                                                     |
+| Whisparr monitors only new releases for this studio. Older scenes can be absent from this list.                                            | See [Older scenes of a studio do not appear](#older-scenes-of-a-studio-do-not-appear).                                                                     |
 | No titles match that search.                                                                                                               | Select **Clear search**.                                                                                                                                   |
 | No scenes match these filters.                                                                                                             | Select **Clear filters**.                                                                                                                                  |
 | StashDB has no scenes for this studio. Check the ID under "Remote IDs" in its Edit dialog.                                                 | Open a sub-studio, or correct the ID. See [A studio's Missing tab shows nothing](#a-studios-missing-tab-shows-nothing).                                    |
-| You own every scene Whisparr has for this studio.                                                                                          | Nothing. Whisparr has fewer scenes than StashDB counts, and the line under the bar says why.                                                               |
+| You own every scene Whisparr has for this studio.                                                                                          | Nothing. Whisparr can have fewer scenes than StashDB.                                                                                                      |
+| You own every scene Whisparr has for this studio, except the ones on its Import List Exclusions.                                           | Nothing. To list an excluded scene, remove its exclusion in Whisparr.                                                                                      |
 | You own every scene StashDB has for this studio.                                                                                           | Nothing.                                                                                                                                                   |
 
 ### A filter you expected is not there
@@ -541,9 +546,9 @@ there is no **Tags** dropdown. If every missing scene is monitored, or none is, 
 
 While a studio is at **Monitor new releases**, Whisparr does not add a scene released before the
 date. It adds an exclusion for that scene instead, with the reason "studio after date". Those
-exclusions stay when you change the scope to **Monitor all scenes**, so the older scenes stay out,
-and the studio's Missing tab shows no progress line and never catches up. While the studio is at
-**Monitor new releases** and the tab has no scene to list, it says _Whisparr monitors only
+exclusions stay when you change the scope to **Monitor all scenes**, so the older scenes stay out.
+While the studio is at **Monitor new releases**, its Missing tab says that older scenes can be absent.
+When the tab has no scene to list, it says _Whisparr monitors only
 new releases for this studio. The older scenes are on its exclusion list._ and then gives the steps
 below.
 
@@ -563,8 +568,8 @@ To get the older scenes:
 ### The Missing tab count stops short of the source's count
 
 Whisparr never adds a scene on its Import List Exclusions, so its count can stop short of the
-metadata source's. The line under the bar then reads, for example, _Whisparr has 1,204 of about
-1,205 scenes. It does not add scenes that are on its Import List Exclusions._ A scene you excluded
+metadata source's. The line above the cards then reads, for example, _Whisparr has 1,204 of about
+1,205 scenes for this studio. It does not add scenes that are on its Import List Exclusions._ A scene you excluded
 is not on the list at all.
 
 ### A scene cannot be added, monitored or searched

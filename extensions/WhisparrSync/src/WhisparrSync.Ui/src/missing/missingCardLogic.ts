@@ -1,7 +1,6 @@
 /** What one catalogue card draws, derived from the scene the server answered with. */
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
-  cardCountsLine,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -32,7 +31,6 @@ export interface CardRows {
   readonly meta: CardMetaRow | null;
   readonly performers: readonly MissingPerformerChip[] | null;
   readonly description: string | null;
-  readonly counts: string | null;
 }
 
 export type CardVerb = "monitor" | "unmonitor" | "search";
@@ -132,15 +130,15 @@ export function overflowChipCount(performers: readonly MissingPerformerChip[]): 
   return Math.max(0, performers.length - PERFORMER_CHIP_LIMIT);
 }
 
-export function deriveCardRows(card: MissingCard): CardRows {
+/** @param onStudioPage the page is the studio's own, so its name would repeat on every card */
+export function deriveCardRows(card: MissingCard, onStudioPage: boolean): CardRows {
   const releaseDate = present(card.releaseDate);
-  const studioName = present(card.studioName);
+  const studioName = onStudioPage ? null : present(card.studioName);
 
   return {
     meta: releaseDate === null && studioName === null ? null : { releaseDate, studioName },
     performers: card.performers.length === 0 ? null : card.performers,
     description: present(card.description),
-    counts: cardCountsLine(card.tagCount),
   };
 }
 

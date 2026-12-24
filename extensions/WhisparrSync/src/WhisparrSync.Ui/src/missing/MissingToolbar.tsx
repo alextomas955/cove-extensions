@@ -27,6 +27,7 @@ import {
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
   MONITOR_ALL_LIST_NOT_READ,
   WAITING_FOR_WHISPARR,
+  canDownloadOwnedScenes,
   countLine,
   facetCoversEverything,
   monitorAllConfirmation,
@@ -52,6 +53,7 @@ import {
   sortOptionsFor,
   toggleFacetValue,
 } from "./missingToolbarLogic";
+import { fillNames } from "./missingStatesLogic";
 import type { MissingView } from "./missingUrlLogic";
 
 // Cove's own list toolbar surface.
@@ -73,9 +75,6 @@ const SEGMENT_ACTION_CLASS =
 const SELECT_CLASS =
   "min-h-10 rounded-md border border-border/60 bg-input px-2.5 py-2 text-sm text-foreground shadow-inner focus:outline-none focus:border-accent sm:min-h-[30px] sm:px-2 sm:py-1 sm:text-xs";
 
-/** The size of Cove's own bordered toolbar buttons, for a control drawn beside the toolbar's. */
-export const TOOLBAR_ACTION_CLASS = "min-h-10 sm:min-h-0 sm:py-1 sm:text-xs";
-
 // Capped at Cove's own width, so a long source value cannot stretch the bar. The ring is added
 // because the host redeclares a border colour outside any pseudo-class, so the focused border
 // Cove's own field relies on is painted over and a keyboard user is left with nothing to see.
@@ -96,6 +95,8 @@ export function MissingToolbar({
   onUnmonitorAll,
   kind,
   catalogue,
+  listIsIncomplete,
+  provider,
   read,
   setupReason,
   runUnderWay,
@@ -112,6 +113,10 @@ export function MissingToolbar({
   kind: WhisparrEntityKind;
   /** The last page that answered, absent before one has. */
   catalogue?: MissingPageView;
+  /** The notice above the bar says the list is incomplete, so a range over it would mislead. */
+  listIsIncomplete: boolean;
+  /** The source the page was read from. */
+  provider: string;
   read: AsyncRead;
   /** Why nothing can be marked while a setup check fails, or null once every check passed. */
   setupReason: string | null;
@@ -193,7 +198,7 @@ export function MissingToolbar({
       </div>
 
       <div className="mr-auto flex min-w-0 items-center gap-2 pr-2">
-        {range === null || range.total === 0 ? null : (
+        {range === null || range.total === 0 || listIsIncomplete ? null : (
           // The range changes under a facet or a search without focus moving, so a live region
           // tells a screen-reader user what a sighted reader sees change.
           <span role="status" aria-live="polite" className="text-xs tabular-nums text-muted">
@@ -280,9 +285,11 @@ export function MissingToolbar({
       {confirming === null || catalogue === undefined ? null : (
         <PortaledConfirm
           label={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
-          message={(confirming === "monitor" ? monitorAllConfirmation : unmonitorAllConfirmation)(
-            catalogue.catalogueSize,
-          )}
+          message={
+            confirming === "monitor"
+              ? monitorMessage(catalogue, provider)
+              : unmonitorAllConfirmation(catalogue.catalogueSize)
+          }
           // Monitoring downloads each scene when an indexer offers it. Unmonitoring deletes nothing.
           destructive={confirming === "monitor"}
           onConfirm={() => {
@@ -297,6 +304,15 @@ export function MissingToolbar({
       )}
     </div>
   );
+}
+
+// The host's dialog keeps a line break, so the warning stands as its own paragraph.
+function monitorMessage(catalogue: MissingPageView, provider: string): string {
+  const { catalogueSize, unmatchedVideos } = catalogue;
+  const marks = monitorAllConfirmation(catalogueSize);
+  return unmatchedVideos === null
+    ? marks
+    : `${marks}\n\n${fillNames(canDownloadOwnedScenes(catalogueSize, unmatchedVideos), provider, "")}`;
 }
 
 // The dropdown names the value in force, or what the facet covers while nothing is picked.

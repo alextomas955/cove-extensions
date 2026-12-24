@@ -20,6 +20,7 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 vi.mock("@cove/runtime/components", async (importOriginal) => ({
   ConfirmDialog: (await importOriginal<typeof import("@cove/runtime/components")>()).ConfirmDialog,
   CoverImage: () => null,
+  navigateToUrl: () => true,
   EntityCardGrid: ({ children }: { children: ReactNode }) => children,
   DetailListPagination: ({ ariaLabel }: { ariaLabel: string }) => <nav aria-label={ariaLabel} />,
   useKeySequence: () => undefined,
@@ -40,11 +41,18 @@ vi.mock("@cove/runtime/components", async (importOriginal) => ({
 }));
 
 const { WhisparrMissingTab } = await import("./MissingTab");
+
+const CARD = missingCard();
 const copy = await import("../common/ui/copy");
 
-/** The line the tab states while Whisparr is still adding the studio's scenes. */
-function stillAdding(listed: string, counted: string): string {
-  return `Whisparr is still adding scenes for this studio. It has ${listed} of about ${counted} so far. This list updates by itself.`;
+/** The line above the cards while Whisparr can still be adding the studio's scenes. */
+function canStillGrow(listed: string, counted: string): string {
+  return `Whisparr has ${listed} of about ${counted} scenes for this studio. It can still be adding scenes. This list updates by itself.`;
+}
+
+/** What the notice states once Whisparr was asked for the scenes, or its count rose. */
+function addProgress(listed: string, counted: string): string {
+  return `Whisparr has ${listed} of about ${counted} scenes for this studio so far. This can take several minutes. The list updates by itself.`;
 }
 
 beforeEach(() => {
@@ -92,19 +100,21 @@ test("states both figures while Whisparr lists fewer than the source counts", as
     missingPage({
       instanceCatalogueCount: 340,
       providerCatalogueCount: 1205,
+      cards: [CARD],
       catalogueSize: 12,
       rangeFrom: 1,
       rangeTo: 12,
     }),
   );
 
-  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
 });
 
 // The server holds the instance's list between page reads. Refresh is the read that asks for it
 // again, so the server answers it with the list as it has grown since.
 test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
   const arriving = {
+    cards: [CARD],
     catalogueSize: 12,
     rangeFrom: 1,
     rangeTo: 12,
@@ -120,10 +130,10 @@ test("Refresh reads the instance's list again, and the first read takes the held
     ),
   );
 
-  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
-  expect(await screen.findByText(stillAdding("600", "1,205"))).toBeDefined();
+  expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
 });
 
 // After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
@@ -182,6 +192,7 @@ async function advance(ms: number): Promise<void> {
 
 const MISSING = "entity/studio/7/missing";
 const ARRIVING = {
+  cards: [CARD],
   catalogueSize: 12,
   rangeFrom: 1,
   rangeTo: 12,
@@ -199,21 +210,16 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
       }),
     ),
   );
-  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
 
   await advance(15_000);
 
-  expect(await screen.findByText(stillAdding("600", "1,205"))).toBeDefined();
+  expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
 });
 
-// Whisparr creates a studio by itself when one of its scenes is added, and never reads in the rest of
-// its list. The count then holds still for as long as the tab is open before the reader asks.
-test("offers to add the rest of a studio's scenes Whisparr never read, then follows the list as it grows", async () => {
-  fakeClock();
-  const listing = (instanceCatalogueCount: number) =>
-    missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
-  tabOver(listing(2));
-  let asked = false;
+// Whisparr creates a studio by itself when one of its scenes is added, and does not read in the rest.
+function studioNotAsked(): { asked: boolean } {
+  const whisparr = { asked: false };
   onRoute("GET", "entity/studio/7/monitoring", () =>
     jsonResponse({
       kind: "studio",
@@ -221,28 +227,141 @@ test("offers to add the rest of a studio's scenes Whisparr never read, then foll
       monitored: false,
       refusal: "none",
       scope: null,
-      readsCatalogue: asked,
+      readsCatalogue: whisparr.asked,
     }),
   );
+  return whisparr;
+}
+
+test("offers to add the rest of a studio's scenes, then follows the list as it grows", async () => {
+  fakeClock();
+  const listing = (instanceCatalogueCount: number) =>
+    missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
+  tabOver(listing(2));
+  const whisparr = studioNotAsked();
   onRoute("POST", "entity/studio/7/missing/track", () => {
-    asked = true;
+    whisparr.asked = true;
     return jsonResponse({ outcome: "added" });
   });
 
+  const notice = await screen.findByRole("region", { name: "This list is incomplete" });
   expect(
-    await screen.findByText(
-      "Whisparr has 2 of about 1,231 scenes for this studio. Nothing is monitored or downloaded when you add the rest.",
+    within(notice).getByText(
+      "Whisparr has 2 of about 1,231 scenes for this studio. Add them all to see what you are missing.",
     ),
   ).toBeDefined();
+  expect(within(notice).getByText("This does not monitor or download anything.")).toBeDefined();
+  // The notice is the reason the list is empty, so nothing else is drawn to search or page through.
+  expect(screen.queryByRole("toolbar")).toBeNull();
+  expect(screen.queryByRole("navigation")).toBeNull();
   await advance(180_000);
 
-  fireEvent.click(screen.getByRole("button", { name: "Add without monitoring" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add all scenes to Whisparr" }));
 
-  expect(await screen.findByText(stillAdding("2", "1,231"))).toBeDefined();
+  expect(await screen.findByText(addProgress("2", "1,231"))).toBeDefined();
+  expect(screen.getByRole("region", { name: "Whisparr is adding scenes" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Add all scenes to Whisparr" })).toBeNull();
   expect(callsTo("POST", "entity/studio/7/missing/track")[0].body).toEqual({ mode: "trackOnly" });
   onRoute("GET", MISSING, listing(600));
   await advance(15_000);
-  expect(await screen.findByText(stillAdding("600", "1,231"))).toBeDefined();
+  expect(await screen.findByText(addProgress("600", "1,231"))).toBeDefined();
+});
+
+test("a request Whisparr did not take is stated in the notice, which still offers the control", async () => {
+  tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
+  studioNotAsked();
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "refused" });
+
+  await userEvent
+    .setup()
+    .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
+
+  expect(await screen.findByText("Whisparr did not add the scenes. Try again.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Add all scenes to Whisparr" })).toBeDefined();
+});
+
+test("an incomplete list keeps its cards and its search, and states no range", async () => {
+  tabOver(
+    missingPage({
+      cards: [CARD],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+      instanceCatalogueCount: 2,
+      providerCatalogueCount: null,
+    }),
+  );
+  studioNotAsked();
+
+  const notice = await screen.findByRole("region", { name: "This list can be incomplete" });
+  expect(
+    within(notice).getByText(
+      "Whisparr is not set to add every scene for this studio. Add them all to see what you are missing.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(CARD.title)).toBeDefined();
+  expect(screen.getByRole("toolbar")).toBeDefined();
+  expect(screen.queryByText(copy.countLine(1, 1, 1, false))).toBeNull();
+});
+
+test("an account that cannot change Whisparr is told the list is incomplete and offered no control", async () => {
+  tabOver(
+    missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }),
+    "allScenes",
+    "/studios/7",
+    SETUP_READY,
+    { canChangeWhisparr: false, canOpenSettings: false },
+  );
+  studioNotAsked();
+
+  expect(
+    await screen.findByText("Whisparr has 2 of about 154 scenes for this studio."),
+  ).toBeDefined();
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
+test("says which videos cannot be matched and links to them on the entity's Videos tab", async () => {
+  tabOver(
+    missingPage({
+      cards: [CARD],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+      providerName: "StashDB",
+      unmatchedVideos: { count: 40, total: 153, sourceDomain: "stashdb.org" },
+    }),
+  );
+
+  const link = await screen.findByRole("link", { name: "Show these videos" });
+  expect(link.parentElement?.textContent).toBe(
+    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing. Show these videos",
+  );
+  const address = new URL(link.getAttribute("href") ?? "", "http://cove");
+  expect(address.pathname).toBe("/studios/7");
+  expect(address.searchParams.get("tab")).toBe("videos");
+  expect(JSON.parse(address.searchParams.get("filters") ?? "")).toEqual({
+    remoteIdCriterion: { value: "stashdb.org", modifier: "EXCLUDES" },
+  });
+});
+
+test("says older scenes can be absent above the cards of a studio monitored for new releases", async () => {
+  tabOver(
+    missingPage({
+      cards: [CARD],
+      catalogueSize: 1,
+      rangeFrom: 1,
+      rangeTo: 1,
+      instanceCatalogueCount: 3,
+      providerCatalogueCount: 3806,
+    }),
+    "futureScenes",
+  );
+
+  expect(
+    await screen.findByText(
+      "Whisparr monitors only new releases for this studio. Older scenes can be absent from this list.",
+    ),
+  ).toBeDefined();
 });
 
 // One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
@@ -250,13 +369,13 @@ test("offers to add the rest of a studio's scenes Whisparr never read, then foll
 test("stops reading once the count stops moving, and says excluded scenes are not added", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 1204 }));
-  expect(await screen.findByText(stillAdding("1,204", "1,205"))).toBeDefined();
+  expect(await screen.findByText(canStillGrow("1,204", "1,205"))).toBeDefined();
 
   for (let read = 0; read < 8; read++) await advance(15_000);
 
   expect(
     await screen.findByText(
-      "Whisparr has 1,204 of about 1,205 scenes. It does not add scenes that are on its Import List Exclusions.",
+      "Whisparr has 1,204 of about 1,205 scenes for this studio. It does not add scenes that are on its Import List Exclusions.",
     ),
   ).toBeDefined();
   const reads = callsTo("GET", MISSING).length;
@@ -274,7 +393,7 @@ test("says only new releases are followed and how to get the older scenes, under
       "Whisparr monitors only new releases for this studio. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.",
     ),
   ).toBeDefined();
-  expect(screen.queryByText(stillAdding("0", "3,806"))).toBeNull();
+  expect(screen.queryByText(canStillGrow("0", "3,806"))).toBeNull();
 });
 
 test("says the source has no scenes, rather than that every scene is owned, when it counts none", async () => {
@@ -358,7 +477,7 @@ test("a refused read after a page landed takes away the pager and the gap line t
     }),
   );
   answerSetupReadAgain(SETUP_READY);
-  expect(await screen.findByText(stillAdding("340", "1,205"))).toBeDefined();
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
   expect(screen.getByRole("navigation", { name: copy.MISSING_PAGES })).toBeDefined();
   onRoute("GET", "entity/studio/7/missing", () =>
     jsonResponse({ title: "Forbidden", status: 403 }, 403),
@@ -370,7 +489,7 @@ test("a refused read after a page landed takes away the pager and the gap line t
     "Your Cove account cannot read this list. It needs the Videos view permission.",
   );
   expect(screen.queryByRole("navigation")).toBeNull();
-  expect(screen.queryByText(stillAdding("340", "1,205"))).toBeNull();
+  expect(screen.queryByText(canStillGrow("340", "1,205"))).toBeNull();
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
@@ -383,8 +502,6 @@ test("says every scene is owned when a studio has nothing missing", async () => 
     await screen.findByText("You own every scene a source has for this studio."),
   ).toBeDefined();
 });
-
-const CARD = missingCard();
 
 test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
   const onePage = missingPage({
@@ -652,6 +769,7 @@ test("states nothing where the source answered no figure", async () => {
     missingPage({
       instanceCatalogueCount: 340,
       providerCatalogueCount: null,
+      cards: [CARD],
       catalogueSize: 12,
       rangeFrom: 1,
       rangeTo: 12,

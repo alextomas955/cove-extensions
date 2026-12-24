@@ -1,14 +1,15 @@
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Which of one page's scenes the library already holds.</summary>
-/// <remarks>
-/// Bounded by the page: one query whose parameters are the page's own identifiers, whatever the
-/// library's size.
-/// </remarks>
+/// <summary>How many of an entity's videos carry no identifier from one source, out of how many.</summary>
+public sealed record VideosWithoutSourceId(int Count, int Total);
+
+/// <summary>What the library holds of the scenes one entity's catalogue lists.</summary>
 public interface IOwnedScenePort
 {
     /// <summary>
@@ -16,11 +17,25 @@ public interface IOwnedScenePort
     /// <paramref name="identityEndpoint"/>.
     /// </summary>
     /// <remarks>
+    /// Bounded by the page: one query whose parameters are the page's own identifiers, whatever the
+    /// library's size.
+    /// <para>
     /// Judged on the connected provider's endpoint alone. A scene the library holds under the other
     /// provider's identifier reads as missing, and there is no bridge between the two.
+    /// </para>
     /// </remarks>
     Task<IReadOnlySet<string>> ReadOwnedAsync(
         string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct);
+
+    /// <summary>
+    /// How many of the entity's videos carry no identifier from <paramref name="identityEndpoint"/>,
+    /// so none of them can be matched to a scene.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="kind"/> is neither a studio nor a performer.
+    /// </exception>
+    Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+        WhisparrEntityKind kind, int coveId, string identityEndpoint, CancellationToken ct);
 }
 
 // Binds the base DbContext rather than the host's own context type: this extension compiles against
@@ -65,5 +80,33 @@ internal sealed class OwnedScenePort(DbContext db) : IOwnedScenePort
             .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, identityEndpoint))
             .Select(row => row.RemoteId)
             .ToHashSet(StringComparer.Ordinal);
+    }
+
+    public async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+        WhisparrEntityKind kind, int coveId, string identityEndpoint, CancellationToken ct)
+    {
+        var videos = EntityFolderPort.VideoIdsOf(db, kind, coveId);
+        var identities = db.Set<VideoRemoteId>().Where(row => videos.Contains(row.VideoId));
+
+        // Read first because the host's endpoint rule cannot be translated. The rows are as many as
+        // the endpoint spellings in use, whatever the entity's size.
+        var spellings = await identities
+            .Select(row => row.Endpoint)
+            .Distinct()
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        var ofThisSource = spellings
+            .Where(spelling => EndpointMatchGuard.SameSource(spelling, identityEndpoint))
+            .ToArray();
+
+        var total = await videos.CountAsync(ct).ConfigureAwait(false);
+        var carrying = await identities
+            .Where(row => ofThisSource.Contains(row.Endpoint))
+            .Select(row => row.VideoId)
+            .Distinct()
+            .CountAsync(ct)
+            .ConfigureAwait(false);
+
+        return new VideosWithoutSourceId(total - carrying, total);
     }
 }

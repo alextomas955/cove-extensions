@@ -13,7 +13,7 @@
  */
 import type { ReactNode } from "react";
 import { Check, ExternalLink, Film, User } from "lucide-react";
-import { BUTTON_CLASS, StatusText, type StatusKind } from "@cove-extensions/ui-shared";
+import { StatusText, type StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -73,15 +73,12 @@ const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
-const GLYPH_CLASS = "h-3.5 w-3.5";
-
-// Added to the shared ghost button, to fit three controls across a card. A host utility that
+// Added to the shared ghost button, to fit both verbs across a card. A host utility that
 // conflicts with one in the ghost class wins by its place in the host stylesheet, not by its place
 // here, so only the smaller text size, which the stylesheet orders later, is changed.
 const CARD_ACTION_SIZE = "shrink-0 text-xs";
 
-// The link beside the verbs is drawn as one of them.
-const LINK_ACTION_CLASS = `inline-flex ${BUTTON_CLASS.ghost} ${CARD_ACTION_SIZE}`;
+const LINK_CLASS = `inline-flex rounded p-1 text-secondary hover:text-foreground ${FOCUS_RING}`;
 
 // A stage that needs the reader to act stands out from one that is still moving along.
 const DOWNLOAD_KIND: Record<SceneDownloadStage, StatusKind> = {
@@ -105,6 +102,7 @@ const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 export function MissingCard({
   card,
   provider,
+  onStudioPage,
   selected,
   selecting,
   onToggleSelect,
@@ -119,6 +117,8 @@ export function MissingCard({
   card: MissingCardView;
   /** The source the page was read from, which the cover and title lead out to. */
   provider: string;
+  /** The page is a studio's own, so the card leaves the studio's name out. */
+  onStudioPage: boolean;
   selected: boolean;
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
   selecting: boolean;
@@ -138,7 +138,7 @@ export function MissingCard({
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
 }>) {
-  const rows = deriveCardRows(card);
+  const rows = deriveCardRows(card, onStudioPage);
   const pillState = displayedState(card.state, action);
   const line = cardActionLine(action);
   const toggle = monitorToggleVerb(pillState, action);
@@ -178,7 +178,21 @@ export function MissingCard({
         </h3>
         <CardBodyRows rows={rows} />
         <div className="mt-auto flex flex-col gap-1.5 border-t border-border/50 pt-2">
-          <div>{working ? <WorkingChip /> : <StateChip state={pillState} />}</div>
+          <div className="flex items-center justify-between gap-2">
+            {working ? <WorkingChip /> : <StateChip state={pillState} />}
+            {card.whisparrUrl == null ? null : (
+              <a
+                href={card.whisparrUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={openInWhisparrName(card.title)}
+                title={openInWhisparrName(card.title)}
+                className={LINK_CLASS}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+            )}
+          </div>
           {card.download == null ? null : (
             <p>
               <StatusText kind={DOWNLOAD_KIND[card.download.stage]}>
@@ -187,18 +201,6 @@ export function MissingCard({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5">
-            {card.whisparrUrl == null ? null : (
-              <a
-                href={card.whisparrUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={openInWhisparrName(card.title)}
-                title={openInWhisparrName(card.title)}
-                className={LINK_ACTION_CLASS}
-              >
-                <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
-              </a>
-            )}
             {toggle === "monitor" ? (
               <CardAction
                 label={VERB_LABEL.monitor}
@@ -333,7 +335,6 @@ function CardBodyRows({ rows }: Readonly<{ rows: CardRows }>) {
       {rows.description === null ? null : (
         <p className="text-xs text-secondary line-clamp-2 leading-snug">{rows.description}</p>
       )}
-      {rows.counts === null ? null : <p className="text-xs text-muted">{rows.counts}</p>}
     </>
   );
 }

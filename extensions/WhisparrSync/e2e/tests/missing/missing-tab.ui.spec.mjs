@@ -4,17 +4,21 @@
 import { randomUUID } from "node:crypto";
 
 import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { extensionRoute } from "../../lib/contract.mjs";
+import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCard, missingCards, missingPage, missingTab, visit } from "../../lib/steps.mjs";
-import { expect, seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
+import { expect, seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const SEARCH = "sunrise";
 const SORT = { value: "title", label: "Title" };
 const PERFORMER = { value: "first", label: "A performer" };
 const SCENES_ON_A_PAGE = 4;
 
-/** Answers the tab's own reads with two pages of scenes under a setup that passes. */
-async function openTheTab(page, baseUrl, api) {
+/**
+ * Answers the tab's own reads with two pages of scenes under a setup that passes.
+ *
+ * @returns {Promise<object>} the studio the tab is open on
+ */
+async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
   const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
   const scenes = Array.from({ length: SCENES_ON_A_PAGE * 2 }, (_, index) =>
     missingCard({ title: `Scene ${String(index)}`, sceneUrl: "https://source.invalid/scene" }),
@@ -39,6 +43,7 @@ async function openTheTab(page, baseUrl, api) {
           { key: "performer", label: "Performer", values: [PERFORMER], reportedValueCount: 1 },
         ],
         sorts: [{ value: "releaseDate", label: "Release date" }, SORT],
+        unmatchedVideos,
       }),
     });
   });
@@ -52,6 +57,7 @@ async function openTheTab(page, baseUrl, api) {
   );
   await missingTab(page).click();
   await expect(missingCards(page)).toHaveCount(SCENES_ON_A_PAGE);
+  return studio;
 }
 
 const searchField = (page) => page.getByPlaceholder("Search titles");
@@ -146,6 +152,32 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   await page.getByRole("button", { name: "Next page" }).first().click();
   await expect(cards.filter({ hasText: "Scene 4" })).toBeVisible();
   await expect(anySelected).toHaveCount(0);
+});
+
+// The filter is one of Cove's own, read from the address. Cove shows every video for an address it
+// cannot read. The second matched video stores another spelling of the source's address.
+test("the videos that cannot be matched open on the studio's Videos tab, without the matched ones", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await openTheTab(page, baseUrl, api, {
+    unmatchedVideos: { count: 1, total: 3, sourceDomain: new URL(STASHDB_ENDPOINT).hostname },
+  });
+  for (const endpoint of [STASHDB_ENDPOINT, `${STASHDB_ENDPOINT}/`]) {
+    await seedCoveVideo(api, {
+      title: "Matched video",
+      studioId: studio.id,
+      remoteIds: [{ endpoint, remoteId: randomUUID() }],
+    });
+  }
+  await seedCoveVideo(api, { title: "Unmatched video", studioId: studio.id });
+
+  await page.getByRole("link", { name: "Show this video", exact: true }).click();
+
+  await expect(page.getByText("Unmatched video", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Matched video", { exact: true })).toHaveCount(0);
+  await expect(missingTab(page)).toHaveAttribute("aria-selected", "false");
 });
 
 // The underline is a class the host stylesheet has to declare. With no Whisparr connected the tab

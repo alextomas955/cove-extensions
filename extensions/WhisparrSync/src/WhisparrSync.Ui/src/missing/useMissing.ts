@@ -51,7 +51,7 @@ import {
  *
  * A refusal carries the outcome the instance named, so the surface states which refusal it was.
  */
-type TrackState =
+export type TrackState =
   | { readonly kind: "atRest" }
   | { readonly kind: "inFlight" }
   | { readonly kind: "added" }
@@ -222,18 +222,25 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     store.mounted({ kind, coveId });
   }, [store, kind, coveId]);
 
-  const neverRead = entity?.readsCatalogue === false;
+  // Monitoring the entity from the header asks Whisparr for its scenes too. A monitoring read that
+  // failed answers neither true nor false, so it asks for nothing.
+  const readsCatalogue = entity?.readsCatalogue;
+  const lastNotAsked = useRef<MissingEntity | null>(null);
   useEffect(() => {
-    if (!neverRead) return;
-    return () => {
-      store.arrivalRestarted({ kind, coveId });
-    };
-  }, [neverRead, store, kind, coveId]);
+    if (readsCatalogue === false) {
+      lastNotAsked.current = { kind, coveId };
+    } else if (readsCatalogue === true) {
+      if (lastNotAsked.current?.kind === kind && lastNotAsked.current.coveId === coveId) {
+        store.arrivalRestarted({ kind, coveId });
+      }
+      lastNotAsked.current = null;
+    }
+  }, [readsCatalogue, store, kind, coveId]);
 
   const { data: landedPage, isPlaceholderData, dataUpdatedAt } = pageQuery;
   useEffect(() => {
     if (landedPage === undefined || isPlaceholderData) return;
-    store.landed({ kind, coveId }, landedPage);
+    store.landed({ kind, coveId }, landedPage, dataUpdatedAt);
   }, [store, kind, coveId, landedPage, isPlaceholderData, dataUpdatedAt]);
 
   // The setup reading and the entity's monitoring are read again too: after Whisparr comes back,
@@ -250,6 +257,15 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       });
     });
   }, [readSetupAgain, refetchPage, queryClient, kind, coveId]);
+
+  // The entity was added in Whisparr itself after the page was read. Monitoring is read again when
+  // the window regains focus and the page is not, and this state offers no Refresh.
+  const addedElsewhere = entity?.present === true && landedPage?.refusal === "entityNotInWhisparr";
+  useEffect(() => {
+    if (!addedElsewhere) return;
+    freshNext.current = true;
+    void refetchPage();
+  }, [addedElsewhere, refetchPage]);
 
   // Every page and every narrowing of the entity, so a page the reader returns to is read again.
   const invalidateEntity = useCallback(
@@ -384,13 +400,15 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       return data;
     },
     meta: OWN_FEEDBACK,
-    onSuccess: (answered, { entity }) => {
+    onSuccess: async (answered, { entity }) => {
       // The instance now holds the entity, so the page is read again rather than left on the reason
       // the add cleared, and so is the monitoring control in the action row: it was drawing the
       // entity as one the instance has no entry for.
       if (answered.outcome === "added") {
+        store.arrivalRestarted(entity);
         void invalidateEntity(entity);
-        void queryClient.invalidateQueries({
+        // Awaited, so the add stays in flight until the entity no longer reads as one to add.
+        await queryClient.invalidateQueries({
           queryKey: whisparrSyncGetMonitoringQueryKey({ path: entity }),
         });
       }

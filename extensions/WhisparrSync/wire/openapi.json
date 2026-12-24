@@ -4252,8 +4252,6 @@
           "description",
           "performers",
           "tags",
-          "performerCount",
-          "tagCount",
           "state"
         ],
         "type": "object",
@@ -4305,14 +4303,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "performerCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "tagCount": {
-            "type": "integer",
-            "format": "int32"
           },
           "state": {
             "$ref": "#/components/schemas/MissingSceneState"
@@ -4428,6 +4418,8 @@
           "sizeIsLowerBound",
           "instanceCatalogueCount",
           "providerCatalogueCount",
+          "excludedCount",
+          "unmatchedVideos",
           "page",
           "perPage",
           "lastPage",
@@ -4464,6 +4456,20 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "excludedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unmatchedVideos": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MissingUnmatchedVideos"
+              }
+            ]
           },
           "page": {
             "type": "integer",
@@ -4616,6 +4622,27 @@
         "properties": {
           "outcome": {
             "$ref": "#/components/schemas/MissingTrackOutcome"
+          }
+        }
+      },
+      "MissingUnmatchedVideos": {
+        "required": [
+          "count",
+          "total",
+          "sourceDomain"
+        ],
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sourceDomain": {
+            "type": "string"
           }
         }
       },

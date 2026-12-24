@@ -55,9 +55,14 @@ export function useSetupReadiness(
  * setup change can lift, or else the setup's own reason.
  */
 export function useChangeReadiness(): string | null {
-  const access = useQuery({ ...whisparrSyncGetAccessOptions(), retry: retryUnlessRefused });
   const setupReason = useSetupReadiness();
-  return access.data?.canChangeWhisparr === false ? CHANGE_NEEDS_CONFIGURE_PERMISSION : setupReason;
+  return useCanChangeWhisparr() ? setupReason : CHANGE_NEEDS_CONFIGURE_PERMISSION;
+}
+
+/** False once Cove has answered that the account lacks the permission a change to Whisparr needs. */
+export function useCanChangeWhisparr(): boolean {
+  const access = useQuery({ ...whisparrSyncGetAccessOptions(), retry: retryUnlessRefused });
+  return access.data?.canChangeWhisparr !== false;
 }
 
 /**

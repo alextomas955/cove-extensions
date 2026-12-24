@@ -62,13 +62,16 @@ internal sealed class MissingPagePlanner(
         }
 
         var derived = await RemainingForAsync(request, context, log, ct).ConfigureAwait(false);
-        if (derived is not { Remaining: { } remaining, ProviderEntityId: { } providerEntityId })
+        if (derived is not
+            {
+                Remaining: { } remaining,
+                ProviderEntityId: { } providerEntityId,
+                Provider: { } provider,
+            })
         {
             return Refused(request, derived.Refusal, catalogue);
         }
 
-        // Asked for beside the page and not beside the count under the tab: the figure qualifies a
-        // list a reader is looking at, and the badge carries no sentence to qualify.
         var counted = await catalogue
             .ReadCatalogueSizeAsync(new ProviderCatalogueRequest(request.Kind, providerEntityId), ct)
             .ConfigureAwait(false);
@@ -117,6 +120,11 @@ internal sealed class MissingPagePlanner(
             false,
             derived.Listed,
             counted,
+            derived.Excluded,
+            cards.Count == 0
+                ? null
+                : await UnmatchedVideosAsync(request, provider.IdentityEndpoint, ct)
+                    .ConfigureAwait(false),
             request.Page,
             request.PerPage,
             page.LastPage,
@@ -127,6 +135,19 @@ internal sealed class MissingPagePlanner(
             InstanceCatalogueLogic.Sorts,
             request.Sort is { Length: > 0 } sort ? sort : InstanceCatalogueLogic.NewestFirst,
             catalogue.ProviderName);
+    }
+
+    private async Task<MissingUnmatchedVideos?> UnmatchedVideosAsync(
+        MissingPageRequest request, string identityEndpoint, CancellationToken ct)
+    {
+        var videos = await owned
+            .CountWithoutSourceIdAsync(request.Kind, request.CoveId, identityEndpoint, ct)
+            .ConfigureAwait(false);
+
+        return videos.Count == 0
+            ? null
+            : new MissingUnmatchedVideos(
+                videos.Count, videos.Total, EndpointMatchGuard.RegistrableDomain(identityEndpoint));
     }
 
     // A card the instance named no cover for takes the source's own picture. The reads are issued
@@ -211,23 +232,38 @@ internal sealed class MissingPagePlanner(
         var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)
             .ConfigureAwait(false);
 
-        // Zero claims the reader is missing nothing, which an entity the instance never read the list of
-        // cannot support.
-        return derived is { Remaining.Count: 0, ProviderEntityId: { } providerEntityId }
-            && await LeavesCatalogueUnreadAsync(context, request.Kind, providerEntityId, ct)
+        // A number beside the tab reads as the whole answer, which a list the tab itself states is
+        // incomplete cannot support.
+        return derived is { Remaining: not null, ProviderEntityId: { } providerEntityId }
+            && await ListIsIncompleteAsync(
+                    context,
+                    new ProviderCatalogueRequest(request.Kind, providerEntityId),
+                    derived.Listed,
+                    ct)
                 .ConfigureAwait(false)
                 ? new MissingCountView(null)
                 : new MissingCountView(derived.Remaining?.Count);
     }
 
-    private static async Task<bool> LeavesCatalogueUnreadAsync(
-        MissingPageContext context, WhisparrEntityKind kind, string foreignId, CancellationToken ct)
+    // The instance is not reading the entity's scenes in, and the source counts more than it lists or
+    // answered no count. The source is asked last, because its requests are paced and most entities
+    // are settled by the instance's own answer.
+    private async Task<bool> ListIsIncompleteAsync(
+        MissingPageContext context, ProviderCatalogueRequest entity, int listed, CancellationToken ct)
     {
-        var entity = kind == WhisparrEntityKind.Studio
-            ? await context.Instance.ReadStudioAsync(foreignId, ct).ConfigureAwait(false)
-            : await context.Instance.ReadPerformerAsync(foreignId, ct).ConfigureAwait(false);
+        var held = entity.Kind == WhisparrEntityKind.Studio
+            ? await context.Instance.ReadStudioAsync(entity.ProviderEntityId, ct).ConfigureAwait(false)
+            : await context.Instance.ReadPerformerAsync(entity.ProviderEntityId, ct)
+                .ConfigureAwait(false);
+        if (MonitoringProjector.ReadsCatalogueIn(held.Body) != false)
+        {
+            return false;
+        }
 
-        return MonitoringProjector.ReadsCatalogueIn(entity.Body) == false;
+        var counted = await catalogues(context.Source)
+            .ReadCatalogueSizeAsync(entity, ct)
+            .ConfigureAwait(false);
+        return counted is null || counted > listed;
     }
 
     // Every scene the grid draws for the request's narrowing, in the grid's order, derived once
@@ -247,20 +283,30 @@ internal sealed class MissingPagePlanner(
             .Select(scene => scene.ProviderSceneId)];
     }
 
-    // The page, the count and the monitor-all set pass the same gates before the set is derived, so
-    // a gate cannot apply to one of them and not the others. The provider's identifier for the
-    // entity is answered beside the set because the page asks the source for its size with it.
-    private async Task<(
+    // The entity's missing set before any narrowing or paging. Remaining is null under a refusal that
+    // left no set at all, which is distinct from an empty one: an empty set is the instance listing a
+    // catalogue this reader is missing none of. A set answered beside a refusal is one the refusal
+    // says something about rather than one it withheld.
+    //
+    // Listed is how many scenes the instance lists, and Excluded how many its exclusion list took out
+    // of the ones the library does not hold. Provider and ProviderEntityId are what the set was read
+    // with, and are set wherever Remaining is.
+    private sealed record MissingSet(
         List<WhisparrCatalogueScene>? Remaining,
         MissingRefusalKind Refusal,
-        int Listed,
-        string? ProviderEntityId)>
-        RemainingForAsync(
-            MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
+        int Listed = 0,
+        int Excluded = 0,
+        ResolvedProvider? Provider = null,
+        string? ProviderEntityId = null);
+
+    // The page, the count and the monitor-all set pass the same gates before the set is derived, so
+    // a gate cannot apply to one of them and not the others.
+    private async Task<MissingSet> RemainingForAsync(
+        MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
     {
         if (context.Provider is not { } provider)
         {
-            return (null, MissingRefusalKind.NoMetadataProviderConfigured, 0, null);
+            return new MissingSet(null, MissingRefusalKind.NoMetadataProviderConfigured);
         }
 
         var identity = await identities
@@ -271,48 +317,35 @@ internal sealed class MissingPagePlanner(
         // refuses as unreachable rather than as no identifier.
         if (identity.ProviderEntityId is not { Length: > 0 } providerEntityId)
         {
-            return (
+            return new MissingSet(
                 null,
                 identity.WasReached
                     ? MissingRefusalKind.NoProviderIdForEntity
-                    : MissingRefusalKind.ProviderUnreachable,
-                0,
-                null);
+                    : MissingRefusalKind.ProviderUnreachable);
         }
 
-        var (remaining, refusal, listed) = await RemainingAsync(
+        var remaining = await RemainingAsync(
             request.Kind, providerEntityId, provider, context, log, ct).ConfigureAwait(false);
 
-        return (remaining, refusal, listed, providerEntityId);
+        return remaining with { Provider = provider, ProviderEntityId = providerEntityId };
     }
 
-    // The entity's missing set before any narrowing or paging: what the instance lists, less what
-    // the library already holds, less what the reader excluded on the instance. Both subtractions
-    // are applied over the whole catalogue rather than one page.
-    //
-    // The page and the figure beside the tab both derive from here. Derived twice, they drifted:
-    // the page subtracted the exclusions and the figure did not, so a tab could carry a count its
-    // own list could not account for.
-    //
-    // Null names a refusal that left no set at all, which is distinct from an empty one: an empty
-    // set is the instance listing a catalogue this reader is missing none of. A set answered beside
-    // a refusal is one the refusal says something about rather than one it withheld.
-    private async Task<(
-        List<WhisparrCatalogueScene>? Remaining, MissingRefusalKind Refusal, int Listed)>
-        RemainingAsync(
-            WhisparrEntityKind kind,
-            string providerEntityId,
-            ResolvedProvider provider,
-            MissingPageContext context,
-            ILogger log,
-            CancellationToken ct)
+    // What the instance lists, less what the library already holds, less what the reader excluded on
+    // the instance. Both subtractions are applied over the whole catalogue rather than one page.
+    private async Task<MissingSet> RemainingAsync(
+        WhisparrEntityKind kind,
+        string providerEntityId,
+        ResolvedProvider provider,
+        MissingPageContext context,
+        ILogger log,
+        CancellationToken ct)
     {
         var listed = await cache.ReadAsync(
                 context.Binding, context.Instance, context.Source, kind, providerEntityId, log, ct)
             .ConfigureAwait(false);
         if (listed.Scenes is not { } scenes)
         {
-            return (null, RefusalFor(listed.Refusal), 0);
+            return new MissingSet(null, RefusalFor(listed.Refusal));
         }
 
         var missing = await MissingAmongAsync(provider.IdentityEndpoint, scenes, ct)
@@ -324,15 +357,15 @@ internal sealed class MissingPagePlanner(
         // so the surface says so rather than presenting the list as the missing set.
         if (!excluded.ReadCompleted)
         {
-            return (missing, MissingRefusalKind.WhisparrExclusionsNotRead, scenes.Count);
+            return new MissingSet(
+                missing, MissingRefusalKind.WhisparrExclusionsNotRead, scenes.Count);
         }
 
-        return (
-            excluded.Excluded.Count == 0
-                ? missing
-                : [.. missing.Where(scene => !excluded.Excluded.Contains(scene.ProviderSceneId))],
-            MissingRefusalKind.None,
-            scenes.Count);
+        List<WhisparrCatalogueScene> kept = excluded.Excluded.Count == 0
+            ? missing
+            : [.. missing.Where(scene => !excluded.Excluded.Contains(scene.ProviderSceneId))];
+        return new MissingSet(
+            kept, MissingRefusalKind.None, scenes.Count, missing.Count - kept.Count);
     }
 
     // Nothing kept is nothing to subtract, so no request is issued and the answer is a complete
@@ -369,8 +402,6 @@ internal sealed class MissingPagePlanner(
                 performer => new MissingPerformerChip(
                     performer.ForeignId, performer.Name, performer.ImageUrl))],
             scene.Tags,
-            scene.Performers.Count,
-            scene.Tags.Count,
             scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
 
     // The range is empty and no ordering is in force, because no provider was asked.
@@ -382,6 +413,8 @@ internal sealed class MissingPagePlanner(
             SizeIsLowerBound: false,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
+            ExcludedCount: 0,
+            UnmatchedVideos: null,
             request.Page,
             request.PerPage,
             LastPage: 1,

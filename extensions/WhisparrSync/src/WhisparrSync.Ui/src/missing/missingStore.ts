@@ -11,7 +11,7 @@ import type {
   MissingSceneState,
   WhisparrEntityKind,
 } from "../wire";
-import { watchArrival, type ArrivalWatch } from "./missingIngestLogic";
+import { watchArrival, watchFromAsk, type ArrivalWatch } from "./missingIngestLogic";
 import type { MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
 import {
@@ -65,11 +65,14 @@ export interface MissingStore {
   getSnapshot: () => MissingPresses;
   /** Declares which entity is on screen. A different one resets the state. */
   mounted: (entity: MissingEntity) => void;
-  /** A read of the page landed. What the presses claimed about the cards gives way to it. */
-  landed: (entity: MissingEntity, page: MissingPageView) => void;
   /**
-   * Whisparr has only now been asked to read the entity's list, so how long its count held before
-   * that says nothing about whether it has finished.
+   * A page read at `readAt` reached the screen. What the presses claimed about the cards gives way
+   * to it.
+   */
+  landed: (entity: MissingEntity, page: MissingPageView, readAt: number) => void;
+  /**
+   * Whisparr has only now been asked for the entity's scenes, so it is adding them until its count
+   * holds again.
    */
   arrivalRestarted: (entity: MissingEntity) => void;
   beginCardAction: (entity: MissingEntity, providerSceneId: string, verb: CardVerb) => void;
@@ -133,7 +136,7 @@ export function createMissingStore(): MissingStore {
       emit(NO_PRESSES);
     },
 
-    landed(entity, landedPage) {
+    landed(entity, landedPage, readAt) {
       if (!sameEntity(onScreen, entity)) return;
       page = landedPage;
       emit({
@@ -142,13 +145,13 @@ export function createMissingStore(): MissingStore {
 
         // Pruned with the per-scene state: a selection does not survive the page it was made on.
         bulk: SELECTION_AT_REST,
-        arrival: watchArrival(state.arrival, landedPage.instanceCatalogueCount, Date.now()),
+        arrival: watchArrival(state.arrival, landedPage, readAt),
       });
     },
 
     arrivalRestarted(entity) {
       if (!sameEntity(onScreen, entity)) return;
-      emit({ ...state, arrival: null });
+      emit({ ...state, arrival: watchFromAsk(state.arrival, Date.now()) });
     },
 
     beginCardAction(entity, providerSceneId, verb) {

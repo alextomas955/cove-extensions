@@ -197,8 +197,6 @@ export function missingCard(overrides = {}) {
     description: null,
     performers: [],
     tags: [],
-    performerCount: 0,
-    tagCount: 0,
     state: "notAdded",
     ...overrides,
   };
@@ -219,6 +217,8 @@ export function missingPage(overrides = {}) {
     sizeIsLowerBound: false,
     instanceCatalogueCount: 0,
     providerCatalogueCount: null,
+    excludedCount: 0,
+    unmatchedVideos: null,
     page: 1,
     perPage: 40,
     lastPage: 1,

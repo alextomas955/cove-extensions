@@ -178,6 +178,69 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
   expect(result.current.state.bulk.kind).toBe("refused");
 });
 
+const STUDIO_READING = {
+  kind: "studio",
+  present: true,
+  monitored: false,
+  refusal: "none",
+  scope: null,
+};
+
+// Monitoring the studio from the header asks Whisparr for its scenes. A reading that failed carries
+// null, and nobody asked for anything.
+test.each([
+  ["once Whisparr reads in the studio's scenes", { monitored: true, readsCatalogue: true }, true],
+  [
+    "not where that reading failed",
+    { refusal: "didNotReachWhisparr", readsCatalogue: null },
+    false,
+  ],
+])("follows the scenes Whisparr adds %s", async (_, answered, adding) => {
+  onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, readsCatalogue: false });
+  answerSetupReadAgain();
+  const { result } = await mounted();
+  await waitFor(() => {
+    expect(result.current.state.entity?.readsCatalogue).toBe(false);
+  });
+
+  onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, ...answered });
+  act(() => {
+    result.current.refresh();
+  });
+
+  await waitFor(() => {
+    expect(result.current.state.entity?.readsCatalogue).toBe(answered.readsCatalogue);
+  });
+  expect(result.current.state.arrival?.adding).toBe(adding);
+});
+
+test("reads the list by itself once the studio was added in Whisparr", async () => {
+  onRoute("GET", MISSING, missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, present: false });
+  const client = createTestQueryClient();
+  const { result } = renderHook(
+    () => useMissing("studio", 42, { q: "", page: 1, sort: null, filters: {} }),
+    { wrapper: ({ children }) => withQueryClient(children, client) },
+  );
+  await waitFor(() => {
+    expect(result.current.state.entity).toBeDefined();
+    expect(result.current.state.view?.refusal).toBe("entityNotInWhisparr");
+  });
+
+  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  onRoute("GET", "entity/studio/42/monitoring", STUDIO_READING);
+  await act(() =>
+    client.refetchQueries({
+      predicate: ({ queryKey }) => JSON.stringify(queryKey).includes("onitoring"),
+    }),
+  );
+
+  await waitFor(() => {
+    expect(result.current.state.view?.cards).toHaveLength(1);
+  });
+  expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBe("true");
+});
+
 // The server holds the instance's list so that a page turn costs no read of Whisparr. Only the
 // reads the interval makes while scenes arrive ask Whisparr again.
 test("once the count stops moving, a page turn reads the held list", async () => {

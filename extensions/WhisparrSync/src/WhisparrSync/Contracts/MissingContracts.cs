@@ -223,9 +223,7 @@ public sealed record MissingPerformerChip(string ProviderPerformerId, string Nam
 /// carries a finished card and the provider's own key never reaches the browser.
 /// <para>
 /// <c>SceneUrl</c> is composed by the source that answered, so the browser holds no address pattern
-/// of its own, and is null where the source publishes no address. <c>Performers</c> and <c>Tags</c>
-/// are bounded by what one card renders; <c>PerformerCount</c> and <c>TagCount</c> are how many the
-/// provider names, however many are shown.
+/// of its own, and is null where the source publishes no address.
 /// </para>
 /// <para>
 /// <c>Download</c> is where the scene stands in the instance's queue, read when the page was, and
@@ -246,8 +244,6 @@ public sealed record MissingCard(
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
     IReadOnlyList<string> Tags,
-    int PerformerCount,
-    int TagCount,
     MissingSceneState State,
     SceneDownload? Download = null,
     string? WhisparrUrl = null);
@@ -278,6 +274,14 @@ public sealed record MissingFacetMenu(
 /// </remarks>
 public sealed record MissingSortOption(string Value, string Label);
 
+/// <summary>The entity's videos that carry no identifier from the source the instance uses.</summary>
+/// <remarks>
+/// No such video can be matched to a scene, so a scene the reader has can be listed as missing.
+/// <c>SourceDomain</c> is the part every spelling of the source's address shares. A library can store
+/// several of them, and Cove's own video filter compares by string.
+/// </remarks>
+public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceDomain);
+
 /// <summary>One page of an entity's catalogue, as the tab reads it.</summary>
 /// <remarks>
 /// Discloses no provider credential and no part of any response body: classified values and the
@@ -301,6 +305,11 @@ public sealed record MissingSortOption(string Value, string Label);
 /// zero.
 /// </para>
 /// <para>
+/// <c>ExcludedCount</c> is how many scenes the instance's exclusion list took out of the whole
+/// catalogue, among the ones the library does not hold. <c>UnmatchedVideos</c> is null where every
+/// video of the entity carries an identifier from the source, and where the page has no card.
+/// </para>
+/// <para>
 /// <c>SortInForce</c> is the ordering this page was read under, which is the provider's own where
 /// the caller named none, and is null only on a refused page.
 /// <c>ProviderName</c> is carried on the page rather than held by the surface, because which source
@@ -314,6 +323,8 @@ public sealed record MissingPageView(
     bool SizeIsLowerBound,
     int InstanceCatalogueCount,
     int? ProviderCatalogueCount,
+    int ExcludedCount,
+    MissingUnmatchedVideos? UnmatchedVideos,
     int Page,
     int PerPage,
     int LastPage,
@@ -325,14 +336,14 @@ public sealed record MissingPageView(
     string? SortInForce,
     string? ProviderName);
 
-/// <summary>How large one entity's catalogue is, as the tab badge reads it.</summary>
+/// <summary>How many scenes of one entity are missing, as the tab badge reads it.</summary>
 /// <remarks>
 /// The same figure the count line states, read through one call so the two cannot disagree.
 /// </remarks>
 /// <param name="Count">
-/// How many scenes the provider lists, or null where that could not be answered. Null draws no badge
-/// at all, the host treating a non-number as no measurement, and the reason is stated inside the tab
-/// where there is room for a sentence.
+/// Null where the figure could not be read, and where the instance lists only some of the entity's
+/// scenes and is not reading in the rest. Null draws no badge at all, the host treating a non-number
+/// as no measurement, and the reason is stated inside the tab where there is room for a sentence.
 /// </param>
 public sealed record MissingCountView(int? Count);
 
