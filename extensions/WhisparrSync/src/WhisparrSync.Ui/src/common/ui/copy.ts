@@ -450,6 +450,10 @@ export const NOTHING_MISSING = "You own every scene {provider} has for {entity}.
 /** Nothing missing from a list Whisparr has stopped adding to short of the provider's count. */
 export const NOTHING_WHISPARR_LISTS_IS_MISSING = "You own every scene Whisparr has for {entity}.";
 
+/** Nothing missing from a list Whisparr's own exclusions took scenes out of. */
+export const NOTHING_MISSING_BUT_EXCLUDED =
+  "You own every scene Whisparr has for {entity}, except the ones on its Import List Exclusions.";
+
 /** An empty list for an entity the provider counts no scenes for. */
 export const SOURCE_LISTS_NO_SCENES =
   '{provider} has no scenes for {entity}. Check the ID under "Remote IDs" in its Edit dialog.';
@@ -461,6 +465,10 @@ export const SCENES_NOT_ADDED_YET =
 /** An empty list for an entity Whisparr follows for new releases only. */
 export const ONLY_NEW_RELEASES_FOLLOWED =
   "Whisparr monitors only new releases for {entity}. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.";
+
+/** Said above the cards for the same entity, whose list never holds the older scenes. */
+export const ONLY_NEW_RELEASES_LISTED =
+  "Whisparr monitors only new releases for {entity}. Older scenes can be absent from this list.";
 
 /** Cove names no metadata source, so there is nothing to read a catalogue from. */
 export const NO_METADATA_PROVIDER_CONFIGURED =
@@ -501,7 +509,10 @@ export const ADD_TO_WHISPARR_CHOOSE = "Add to Whisparr…";
 /** The row that adds the entity for its catalogue alone, named beside the two monitor scopes. */
 export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
 
-/** The same control while the add is in flight. */
+/** The control that asks Whisparr for the scenes of an entity it already has. */
+export const ADD_ALL_SCENES_TO_WHISPARR = "Add all scenes to Whisparr";
+
+/** Either control while its add is in flight. */
 export const ADDING_TO_WHISPARR = "Adding…";
 
 /** Cove's own read of the ways to add the entity did not arrive. */
@@ -611,15 +622,6 @@ export const DESELECT_ALL = "Deselect all";
 export const INVERT_SELECTION = "Invert";
 
 /**
- * What a card's footer counts, or null where it counts nothing. A zero is left out rather than
- * rendered, because it would read as a measurement of the scene.
- */
-export function cardCountsLine(tagCount: number): string | null {
-  if (tagCount === 0) return null;
-  return `${String(tagCount)} ${tagCount === 1 ? "tag" : "tags"}`;
-}
-
-/**
  * What the card's Monitor and Unmonitor controls announce after their label, so one card's control
  * is told from the next.
  */
@@ -691,7 +693,7 @@ export function groupThousands(n: number): string {
 }
 
 /**
- * What the tab states while Whisparr is still building the entity's catalogue.
+ * How far Whisparr's list for an entity falls short of the metadata source's.
  *
  * "about" is load-bearing: the second figure is the metadata source's own count of the catalogue,
  * not a promise about how many scenes Whisparr will end with.
@@ -699,22 +701,80 @@ export function groupThousands(n: number): string {
  * @param listed how many scenes Whisparr lists for the entity
  * @param counted how many the metadata source counts in the same catalogue
  */
-export function catalogueStillArriving(listed: number, counted: number): string {
-  return `Whisparr is still adding scenes for {entity}. It has ${groupThousands(listed)} of about ${groupThousands(counted)} so far. This list updates by itself.`;
+export function catalogueShortfall(listed: number, counted: number): string {
+  return listed === 0
+    ? `Whisparr has none of the about ${groupThousands(counted)} scenes for {entity}.`
+    : `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} scenes for {entity}.`;
+}
+
+/** What the tab states while Whisparr can still be adding the entity's scenes. */
+export function catalogueCanStillGrow(listed: number, counted: number): string {
+  return `${catalogueShortfall(listed, counted)} It can still be adding scenes. This list updates by itself.`;
+}
+
+/** Heads the notice over a list Whisparr is not adding the entity's other scenes to. */
+export const LIST_IS_INCOMPLETE = "This list is incomplete";
+
+/** The same heading where the metadata source gave no count to compare the list with. */
+export const LIST_CAN_BE_INCOMPLETE = "This list can be incomplete";
+
+/** What that notice states in place of the two figures, where the source gave no count. */
+export const WHISPARR_DOES_NOT_ADD_EVERY_SCENE =
+  "Whisparr is not set to add every scene for {entity}.";
+
+/** The step that notice ends on, for an account that can take it. */
+export const ADD_THEM_ALL = "Add them all to see what you are missing.";
+
+/** What the control in that notice does not do. */
+export const ADDING_SCENES_DOWNLOADS_NOTHING = "This does not monitor or download anything.";
+
+/** Heads the notice while Whisparr adds the entity's scenes. */
+export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
+
+/**
+ * How far the add has got.
+ *
+ * @param listed how many scenes Whisparr lists for the entity
+ * @param counted how many the metadata source counts, or null where it gave no count
+ */
+export function catalogueAddProgress(listed: number, counted: number | null): string {
+  const figures =
+    counted === null
+      ? `${groupThousands(listed)} ${listed === 1 ? "scene" : "scenes"}`
+      : `${groupThousands(listed)} of about ${groupThousands(counted)} scenes`;
+  return `Whisparr has ${figures} for {entity} so far. This can take several minutes. The list updates by itself.`;
+}
+
+/** The videos of an entity that cannot be matched to a scene, for want of the source's ID. */
+interface UnmatchedVideos {
+  readonly count: number;
+  readonly total: number;
+}
+
+// "40 of your 153 videos have no {provider} ID".
+function videosWithoutAnId({ count, total }: UnmatchedVideos): string {
+  return `${groupThousands(count)} of your ${groupThousands(total)} ${total === 1 ? "video" : "videos"} ${count === 1 ? "has" : "have"} no {provider} ID`;
+}
+
+/** Why a scene the reader has can be on the list. */
+export function unmatchedVideosLine(videos: UnmatchedVideos): string {
+  return videos.count === 1
+    ? `${videosWithoutAnId(videos)}. Cove cannot match it, so it can show here as missing.`
+    : `${videosWithoutAnId(videos)}. Cove cannot match them, so some of them can show here as missing.`;
+}
+
+/** The link after that sentence, to the videos it counts. */
+export function showUnmatchedVideos(count: number): string {
+  return count === 1 ? "Show this video" : "Show these videos";
 }
 
 /**
- * What the tab states for an entity Whisparr holds and never read the scene list of, beside the
- * control that asks for the rest.
+ * What the same videos mean for monitoring the whole list.
  *
- * @param listed how many scenes Whisparr lists for the entity
- * @param counted how many the metadata source counts in the same catalogue
+ * @param scenes how many scenes the list holds
  */
-export function catalogueNeverRead(listed: number, counted: number): string {
-  if (listed === 0) {
-    return `Whisparr has no scenes for {entity} yet. {provider} has about ${groupThousands(counted)}. Nothing is monitored or downloaded when you add them.`;
-  }
-  return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} scenes for {entity}. Nothing is monitored or downloaded when you add the rest.`;
+export function canDownloadOwnedScenes(scenes: number, videos: UnmatchedVideos): string {
+  return `This can download ${scenes === 1 ? "a scene" : "scenes"} you already have, because ${videosWithoutAnId(videos)}.`;
 }
 
 /** The request did not take, said beside the control that sent it. */
@@ -727,7 +787,7 @@ export const LIST_EVERY_SCENE_DID_NOT_TAKE = "Whisparr did not add the scenes. T
  * @param counted how many the metadata source counts in the same catalogue
  */
 export function catalogueStoppedShort(listed: number, counted: number): string {
-  return `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} scenes. It does not add scenes that are on its Import List Exclusions.`;
+  return `${catalogueShortfall(listed, counted)} It does not add scenes that are on its Import List Exclusions.`;
 }
 
 /** How many scenes are ticked. */

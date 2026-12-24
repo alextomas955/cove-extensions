@@ -15,8 +15,8 @@ Connect an instance first. See the [Settings reference](./settings).
 
 ## Where the tab is
 
-In the row of tabs on a studio or performer page, after Cove's own tabs. A number sits beside
-the name. Cove asks for that number when the page loads, so it is there before you open the tab.
+In the row of tabs on a studio or performer page, after Cove's own tabs. The number beside the name
+is how many scenes you are missing. See [What the number means](#what-the-number-means).
 
 ## Where the list comes from
 
@@ -80,53 +80,66 @@ If Cove has no ID for the entity from the metadata source Whisparr uses, the tab
 Whisparr cannot be told which entity it is, so there is nothing to add. Add the ID under **Remote
 IDs** in the entity's **Edit** dialog.
 
-## A studio or performer Whisparr added by itself
+## When the list is incomplete
 
 Whisparr adds a studio and its performers by itself when one of their scenes is added, for example
-by **Sync library to Whisparr**. It does not read in the rest of their scenes. The line under the
-bar then reads, for example, _Whisparr has 2 of about 1,231 scenes for this studio. Nothing is
-monitored or downloaded when you add the rest._
+by **Sync library to Whisparr**. It does not add the rest of their scenes. A box at the top of the
+tab then says, for example, _This list is incomplete. Whisparr has 2 of about 1,231 scenes for this
+studio._ The second figure is the metadata source's own count.
 
-Select **Add without monitoring** beside that line. Whisparr reads in the whole list, as it does
-after the panel row of the same name, and Cove links the files you already have. Nothing is
-monitored or downloaded. Monitoring the studio or performer
-from the Whisparr button reads in the list too.
+Select **Add all scenes to Whisparr** in that box. Whisparr adds every scene it can, and Cove links
+the files you already have. Nothing is monitored or downloaded. **Monitor all scenes** under the
+Whisparr button adds the scenes too. **Monitor new releases** does not. It excludes the older scenes.
+
+The box has no button when your Cove account cannot change Whisparr. When the metadata source gives
+no count, the box says _This list can be incomplete_ instead.
+
+## While Whisparr adds scenes
+
+Whisparr adds a studio's or a performer's scenes over the minutes after you ask for them. The box at
+the top of the tab says how far it has got, such as _Whisparr has 340 of about 1,205 scenes for this
+studio so far._ The tab reads the list again every 15 seconds, so you do not need to select
+**Refresh**.
+
+When you open the tab later and Whisparr still has fewer scenes than the source, a line above the
+cards says so instead, and the tab reads the list again in the same way.
+
+The box or the line goes once Whisparr has as many scenes as the source. When the count has not
+changed for two minutes, the tab stops reading. Select **Refresh** to read the list again later. A
+count that stops short of the source's is explained in
+[The Missing tab count stops short of the source's count](./troubleshooting#the-missing-tab-count-stops-short-of-the-sources-count).
+
+A studio added with **Monitor new releases** never has the older scenes. See
+[Older scenes of a studio do not appear](./troubleshooting#older-scenes-of-a-studio-do-not-appear).
 
 ## What the number means
 
 **The number is how many scenes you are missing**: what Whisparr has for the entity, minus what
-your library already has. A studio whose scenes you all own reads zero. There is no number when you
-own every scene Whisparr has but Whisparr was never asked for the whole list.
+your library already has. A studio whose scenes you all own reads zero. There is no number while the
+tab says that the list is incomplete. Cove reads the number when the page loads. Reload the page to
+update it.
 
-The range at the left of the bar above the grid, such as `41-80 of 205`, is your position in that
-same set, so the cards on screen and the figure beside them always agree.
+The range beside the search box, such as `41-80 of 205`, is your position in that same set. It is
+hidden while the box at the top of the tab is there.
 
 A page holds at most forty scenes.
 
-## An entity you have just added or monitored
+## Videos with no ID from the source
 
-Whisparr reads a studio's or a performer's scenes in over the minutes after you add or monitor it,
-so the list is short to begin with. While that runs, a line under the bar says how far it has got,
-such as _Whisparr is still adding scenes for this studio. It has 340 of about 1,205 so far. This
-list updates by itself._ The second figure is the metadata source's own count of the same catalog. When
-no scene is listed yet, the tab says the same in place of the cards.
+Cove finds the scenes you own by the ID each video carries from the metadata source. It cannot match
+a video with no ID, so a scene you own can be on this list. When the studio or performer has such
+videos, a line above the cards counts them, such as _40 of your 153 videos have no StashDB ID._
 
-The tab reads the list again every 15 seconds while it grows, so you do not need to select
-**Refresh**. The line goes once Whisparr has as many scenes as the source counts, and the tab is
-then listing the whole catalog.
-
-When the count has not changed for two minutes, the tab stops reading and the line changes. Select
-**Refresh** to read the list again later. A count that stops short of the source's is explained in
-[The Missing tab count stops short of the source's count](./troubleshooting#the-missing-tab-count-stops-short-of-the-sources-count).
-
-A studio added with **Monitor new releases** never catches up, and shows no progress line. See
-[Older scenes of a studio do not appear](./troubleshooting#older-scenes-of-a-studio-do-not-appear).
+1. Select **Show these videos**. The **Videos** tab opens with only those videos.
+2. Add the ID under **Remote IDs** on a video's **Edit** tab. To match many videos, use the
+   **Tagger** view of the Videos page.
+3. Back on the **Missing** tab, select **Refresh**.
 
 ## What each card says
 
-Each card carries the scene's cover, title, release date, studio, performers, description and its
-tag count. A row the source gave no value for is left out rather than drawn empty. A
-scene with no cover gets a placeholder tile carrying the title.
+Each card carries the scene's cover, title, release date, performers and description. On a
+performer's page it also names the studio. A row the source gave no value for is left out rather
+than drawn empty. A scene with no cover gets a placeholder tile carrying the title.
 
 One pill on each card says what Whisparr has for that scene:
 
@@ -168,9 +181,8 @@ queue does not answer, the cards show no line.
 The cover and the title are links. Select either and the scene opens at the metadata source, in a
 new tab. The checkbox and the two buttons act on the card where they are.
 
-A card for a scene Whisparr has also carries a small link button before its two buttons.
-Select it to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in
-Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
+A card for a scene Whisparr has also carries a link icon beside the pill. Select it to open the
+scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
 
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so if you
 open a link without an account there, you land on that site's sign-in page instead of the scene.
@@ -266,6 +278,10 @@ which is the number of scenes in the list. The scenes you already have and the o
 Whisparr are not in it, and the search and filters in force narrow it. Select **Cancel** and
 nothing is sent.
 
+The confirmation also warns you when some of your videos have no ID from the metadata source.
+Whisparr can then download scenes you already have. See
+[Videos with no ID from the source](#videos-with-no-id-from-the-source).
+
 **Monitor all listed** stays visible and is unavailable at these times. Hover over it, or move the
 keyboard focus to it, for the reason.
 
@@ -300,7 +316,8 @@ way, covers the same scenes, is unavailable at the same times, and reports the s
 
 ## Narrow the list
 
-One bar above the grid carries the range you are looking at and every control:
+One bar above the grid carries the range you are looking at and every control. The tab leaves the bar
+out while Whisparr does not have the entity, and while an incomplete list has no scene to show.
 
 - **Search titles** narrows the whole catalog, not the page you are on. Typing settles before the
   list is re-read.

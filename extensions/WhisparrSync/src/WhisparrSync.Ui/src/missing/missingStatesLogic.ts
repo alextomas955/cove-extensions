@@ -4,12 +4,12 @@
  * A grid with no cards always names a cause.
  */
 import {
-  catalogueNeverRead,
-  catalogueStillArriving,
+  catalogueCanStillGrow,
   ENTITY_NOT_IN_WHISPARR,
   MISSING_LIST_NEEDS_VIDEOS_VIEW,
   MISSING_LIST_NOT_LOADED,
   NOTHING_MISSING,
+  NOTHING_MISSING_BUT_EXCLUDED,
   NOTHING_WHISPARR_LISTS_IS_MISSING,
   NO_INSTANCE_CONNECTED,
   NO_METADATA_PROVIDER_CONFIGURED,
@@ -38,10 +38,10 @@ import {
 export type MissingGridStateKind =
   | "nothingMissing"
   | "nothingWhisparrListsIsMissing"
+  | "nothingMissingButExcluded"
   | "sourceListsNoScenes"
-  | "scenesStillArriving"
+  | "scenesCanStillArrive"
   | "scenesNotAddedYet"
-  | "fullListNotRead"
   | "onlyNewReleasesFollowed"
   | "noScenesMatchTheseFilters"
   | "noTitlesMatch"
@@ -69,8 +69,6 @@ export interface MissingGridState {
   readonly clearSearchIsOffered: boolean;
   /** The reason is cleared by adding the entity to Whisparr, which the surface offers. */
   readonly addIsOffered: boolean;
-  /** The reason is cleared by asking Whisparr to add the rest of the entity's scenes. */
-  readonly listEveryIsOffered: boolean;
   /**
    * No retry and no change of view could answer, so the grid is omitted rather than given an empty
    * state that would read as a factual zero.
@@ -82,7 +80,6 @@ const NEITHER_ESCAPE = {
   clearFiltersIsOffered: false,
   clearSearchIsOffered: false,
   addIsOffered: false,
-  listEveryIsOffered: false,
 } as const;
 
 // Total by type, so a kind added to the union fails this build.
@@ -94,9 +91,17 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
   },
-  // Whisparr stopped short of the source's count, so the scenes it did not list are not owned.
+  // Whisparr stopped short of the source's count, or the source gave none, so nothing says the
+  // reader owns every scene the source has.
   nothingWhisparrListsIsMissing: {
     sentence: NOTHING_WHISPARR_LISTS_IS_MISSING,
+    failed: false,
+    replacesTheGrid: true,
+    noAnswerIsPossible: false,
+    ...NEITHER_ESCAPE,
+  },
+  nothingMissingButExcluded: {
+    sentence: NOTHING_MISSING_BUT_EXCLUDED,
     failed: false,
     replacesTheGrid: true,
     noAnswerIsPossible: false,
@@ -110,7 +115,7 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     ...NEITHER_ESCAPE,
   },
   // Stated with the gap's counts, which `describeGridState` fills in.
-  scenesStillArriving: {
+  scenesCanStillArrive: {
     sentence: "",
     failed: false,
     replacesTheGrid: true,
@@ -124,15 +129,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     replacesTheGrid: true,
     noAnswerIsPossible: false,
     ...NEITHER_ESCAPE,
-  },
-  // Stated with the gap's counts. A read answers the same until Whisparr is asked for the rest.
-  fullListNotRead: {
-    sentence: "",
-    failed: false,
-    replacesTheGrid: true,
-    noAnswerIsPossible: false,
-    ...NEITHER_ESCAPE,
-    listEveryIsOffered: true,
   },
   // The way out the sentence names starts with a change of scope, which takes the tab out of this
   // state. Until then a read answers the same.
@@ -152,7 +148,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     // Drawn only while a search narrows the list as well.
     clearSearchIsOffered: true,
     addIsOffered: false,
-    listEveryIsOffered: false,
   },
   noTitlesMatch: {
     sentence: NO_TITLES_MATCH,
@@ -162,7 +157,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     clearFiltersIsOffered: false,
     clearSearchIsOffered: true,
     addIsOffered: false,
-    listEveryIsOffered: false,
   },
   // Cove's own route did not answer, so the metadata source was never asked.
   listNotLoaded: {
@@ -218,7 +212,6 @@ const STATES: Record<MissingGridStateKind, MissingGridState> = {
     clearFiltersIsOffered: false,
     clearSearchIsOffered: false,
     addIsOffered: true,
-    listEveryIsOffered: false,
   },
   whisparrCatalogueNotRead: {
     sentence: WHISPARR_CATALOGUE_NOT_READ,
@@ -271,8 +264,12 @@ export interface MissingGridSituation {
  * Which reason `situation` is in, or null where the cards themselves are the answer.
  *
  * Null covers both a first read still in flight and a page of cards with nothing to say about it.
+ * `statedByTheNotice` is an empty list whose reason is the notice above the grid, so the grid is not
+ * drawn at all.
  */
-export function deriveGridState(situation: MissingGridSituation): MissingGridStateKind | null {
+export function deriveGridState(
+  situation: MissingGridSituation,
+): MissingGridStateKind | "statedByTheNotice" | null {
   const { read, view } = situation;
 
   if (read.failed) {
@@ -336,38 +333,37 @@ export function deriveGridState(situation: MissingGridSituation): MissingGridSta
   // Whisparr adds a newly monitored entity's scenes over the following minutes, so an empty list
   // before it catches up says nothing about ownership.
   switch (catalogueGap(view, situation.entity, situation.arrival)?.cause) {
-    case "neverRead":
-      return "fullListNotRead";
+    case "notAsked":
+    case "adding":
+      return "statedByTheNotice";
+    case "canStillGrow":
+      return situation.arrival?.settled === true ? "scenesNotAddedYet" : "scenesCanStillArrive";
     case "stopped":
-      return "nothingWhisparrListsIsMissing";
-    case "arriving":
-      return situation.arrival?.settled === true ? "scenesNotAddedYet" : "scenesStillArriving";
     case undefined:
-      return "nothingMissing";
+      break;
   }
+  if (view.excludedCount > 0) {
+    return "nothingMissingButExcluded";
+  }
+  return view.providerCatalogueCount !== null &&
+    view.instanceCatalogueCount >= view.providerCatalogueCount
+    ? "nothingMissing"
+    : "nothingWhisparrListsIsMissing";
 }
-
-const GAP_SENTENCE: Partial<
-  Record<MissingGridStateKind, (listed: number, counted: number) => string>
-> = {
-  scenesStillArriving: catalogueStillArriving,
-  fullListNotRead: catalogueNeverRead,
-};
 
 /**
  * What `kind` states and offers.
  *
- * @param gap how far Whisparr's list falls short of the source's, which the two states a gap puts
- *   the grid in state in their sentence
+ * @param gap how far Whisparr's list falls short of the source's, which `scenesCanStillArrive` states
+ *   in its sentence
  */
 export function describeGridState(
   kind: MissingGridStateKind,
   gap: CatalogueGap | null = null,
 ): MissingGridState {
-  const counted = GAP_SENTENCE[kind];
-  return counted === undefined || gap === null
+  return kind !== "scenesCanStillArrive" || gap?.counted == null
     ? STATES[kind]
-    : { ...STATES[kind], sentence: counted(gap.listed, gap.counted) };
+    : { ...STATES[kind], sentence: catalogueCanStillGrow(gap.listed, gap.counted) };
 }
 
 /** Fills every `{provider}` and `{entity}` placeholder of a sentence. */

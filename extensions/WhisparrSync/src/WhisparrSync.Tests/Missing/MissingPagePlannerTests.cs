@@ -635,26 +635,45 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(["a", "c"], view.Cards.Select(card => card.ProviderSceneId));
         Assert.Equal(2, view.CatalogueSize);
         Assert.Equal(2, count.Count);
+        Assert.Equal(1, view.ExcludedCount);
     }
 
-    // Whisparr lists only the scenes added one by one for a studio it was never asked to read, so
-    // owning all of those says nothing about what is missing.
+    // A figure beside the tab reads as the whole answer. Whisparr lists only some of the scenes of a
+    // studio it does not monitor, so the figure stands only where the list reaches the source's count.
     [Theory]
-    [InlineData(false, null)]
-    [InlineData(true, 0)]
-    public async Task OwningEveryListedSceneIsCountedAsZeroOnlyWhereTheWholeListIsRead(
-        bool reads, int? expected)
+    [InlineData(true, 154, 1)]
+    [InlineData(false, 154, null)]
+    [InlineData(false, null, null)]
+    [InlineData(false, 2, 1)]
+    public async Task AnIncompleteListIsNotCounted(bool reads, int? counted, int? expected)
     {
-        var instance = InstanceListing(ScenesNamed("a"));
+        var instance = InstanceListing(ScenesNamed("a", "b"));
         instance.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(
                 200, $$"""{"id":4,"monitored":{{(reads ? "true" : "false")}}}"""));
 
-        var count = await PlannerOver(owned: new RecordingOwnedScenes("a"))
+        var count = await PlannerOver(
+                new RecordingCatalogue() { Counted = counted }, new RecordingOwnedScenes("a"))
             .CountAsync(Request(), Context(instance), TestCt);
 
         Assert.Equal(expected, count.Count);
+    }
+
+    [Fact]
+    public async Task ThePageCarriesTheVideosThatCannotBeMatched()
+    {
+        var instance = InstanceListing(ScenesNamed("a"));
+        var owned = new RecordingOwnedScenes
+        {
+            WithoutSourceId = new VideosWithoutSourceId(40, 153),
+        };
+
+        var view = await PlannerOver(owned: owned)
+            .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
+
+        Assert.Equal(
+            new MissingUnmatchedVideos(40, 153, "stashdb.org"), view.UnmatchedVideos);
     }
 
     // An exclusion list that did not arrive whole leaves the scenes this reader excluded in the set.
@@ -729,7 +748,11 @@ public sealed class MissingPagePlannerTests
     }
 
     private static RecordingWhisparrClient InstanceListing(IReadOnlyList<WhisparrCatalogueScene> scenes)
-        => new RecordingWhisparrClient().Listing(ListedEntity, scenes);
+        => new RecordingWhisparrClient()
+            .Listing(ListedEntity, scenes)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, """{"id":4,"monitored":true}"""));
 
     private static int CatalogueReads(RecordingWhisparrClient instance)
         => instance.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadEntityCatalogueAsync));

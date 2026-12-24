@@ -5,8 +5,6 @@
  * A reason the grid states is rendered once rather than on every card, so `RefusalNotice` takes a
  * count of the controls it covers instead of being mounted per card.
  */
-import type { ReactNode } from "react";
-
 import {
   ADDING_TO_WHISPARR,
   ADD_TO_WHISPARR_CHOOSE,
@@ -20,7 +18,7 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView } from "../wire";
+import type { MissingPageView, WhisparrEntityKind } from "../wire";
 import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
 import type { CatalogueGap } from "./missingIngestLogic";
@@ -49,6 +47,7 @@ interface MissingGridAdd {
 }
 
 interface MissingGridSurroundings {
+  readonly entityKind: WhisparrEntityKind;
   readonly provider: string;
   readonly entityName: string;
   /** Null while no facet is picked. */
@@ -56,8 +55,6 @@ interface MissingGridSurroundings {
   /** Null while no title search is in force. */
   readonly onClearSearch: (() => void) | null;
   readonly add: MissingGridAdd;
-  /** The control that asks Whisparr for the rest of the entity's scenes, drawn where a state offers it. */
-  readonly addWithoutMonitoring: ReactNode;
   /** False for an account Cove shows no settings page to. */
   readonly coveLinks: boolean;
 }
@@ -147,6 +144,7 @@ export function MissingGrid({
                 key={card.providerSceneId}
                 card={card}
                 provider={surroundings.provider}
+                onStudioPage={surroundings.entityKind === "studio"}
                 selected={wiring.selected.has(card.providerSceneId)}
                 selecting={wiring.selecting}
                 onToggleSelect={(options) => {
@@ -210,11 +208,6 @@ function StatedReason({
           <PlaceSentence sentence={sentence} coveLinks={coveLinks} />
         </p>
       )}
-      {state.listEveryIsOffered ? (
-        <div className="flex flex-col items-center gap-2 text-sm">
-          {surroundings.addWithoutMonitoring}
-        </div>
-      ) : null}
       {state.addIsOffered ? (
         <OutcomeLine kind="error" sentence={add.refusal} coveLinks={coveLinks} />
       ) : null}
@@ -238,7 +231,6 @@ function StatedReason({
         {state.addIsOffered && onAdd !== null ? (
           <DisabledControl
             name={add.inFlight ? ADDING_TO_WHISPARR : ADD_TO_WHISPARR_CHOOSE}
-            variant="ghost"
             busy={add.inFlight || add.offerReading}
             reason={
               add.setupReason ?? (add.inFlight || add.offerReading ? WAITING_FOR_WHISPARR : null)

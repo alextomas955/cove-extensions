@@ -97,25 +97,39 @@ describe("a count reads the same wherever it is rendered", () => {
   });
 });
 
-describe("the sentence for a catalogue still arriving names both figures", () => {
-  it("names what Whisparr holds so far and what the source counts", () => {
-    expect(copy.catalogueStillArriving(340, 1205)).toBe(
-      "Whisparr is still adding scenes for {entity}. It has 340 of about 1,205 so far. This list updates by itself.",
+describe("the sentences for a list short of the source's", () => {
+  it("say none rather than 0 where Whisparr has no scene yet", () => {
+    expect(copy.catalogueShortfall(12, 1340)).toBe(
+      "Whisparr has 12 of about 1,340 scenes for {entity}.",
+    );
+    expect(copy.catalogueShortfall(0, 1340)).toBe(
+      "Whisparr has none of the about 1,340 scenes for {entity}.",
+    );
+  });
+
+  it("state the one figure there is where the source gave no count", () => {
+    expect(copy.catalogueAddProgress(1, null)).toBe(
+      "Whisparr has 1 scene for {entity} so far. This can take several minutes. The list updates by itself.",
     );
   });
 });
 
-describe("the sentence for a catalogue Whisparr never read in full reads at zero", () => {
-  it("names the figures where Whisparr has some of the scenes", () => {
-    expect(copy.catalogueNeverRead(12, 340)).toBe(
-      "Whisparr has 12 of about 340 scenes for {entity}. Nothing is monitored or downloaded when you add the rest.",
-    );
-  });
-
-  it("says none rather than 0 where Whisparr has no scene yet", () => {
-    expect(copy.catalogueNeverRead(0, 340)).toBe(
-      "Whisparr has no scenes for {entity} yet. {provider} has about 340. Nothing is monitored or downloaded when you add them.",
-    );
+describe("the sentence for videos that cannot be matched agrees with their number", () => {
+  it.each([
+    [
+      { count: 40, total: 153 },
+      "40 of your 153 videos have no {provider} ID. Cove cannot match them, so some of them can show here as missing.",
+    ],
+    [
+      { count: 1, total: 153 },
+      "1 of your 153 videos has no {provider} ID. Cove cannot match it, so it can show here as missing.",
+    ],
+    [
+      { count: 1, total: 1 },
+      "1 of your 1 video has no {provider} ID. Cove cannot match it, so it can show here as missing.",
+    ],
+  ])("%o", (videos, sentence) => {
+    expect(copy.unmatchedVideosLine(videos)).toBe(sentence);
   });
 });
 

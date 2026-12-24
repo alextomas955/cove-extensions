@@ -30,10 +30,44 @@ function situation(over: Partial<MissingGridSituation> = {}): MissingGridSituati
 }
 
 describe("every situation the grid cannot show cards in says which one it is", () => {
-  it("says the catalogue is fully owned when the read succeeded and nothing narrows it", () => {
-    const kind = deriveGridState(situation());
+  it("says every scene the source has is owned only where Whisparr lists as many", () => {
+    const listing = { ...pageOf([], "none"), instanceCatalogueCount: 12 };
 
-    expect(kind).toBe("nothingMissing");
+    expect(deriveGridState(situation({ view: { ...listing, providerCatalogueCount: 12 } }))).toBe(
+      "nothingMissing",
+    );
+    expect(deriveGridState(situation({ view: listing }))).toBe("nothingWhisparrListsIsMissing");
+  });
+
+  it("does not claim the scenes Whisparr's exclusions took out are owned", () => {
+    const excluded = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 12,
+      providerCatalogueCount: 12,
+      excludedCount: 2,
+    };
+
+    expect(deriveGridState(situation({ view: excluded }))).toBe("nothingMissingButExcluded");
+  });
+
+  it("leaves an empty list to the notice above it while Whisparr was not asked or is adding", () => {
+    const short = {
+      ...pageOf([], "none"),
+      instanceCatalogueCount: 2,
+      providerCatalogueCount: 154,
+    };
+
+    expect(
+      deriveGridState(situation({ view: short, entity: { scope: null, readsCatalogue: false } })),
+    ).toBe("statedByTheNotice");
+    expect(
+      deriveGridState(
+        situation({
+          view: short,
+          arrival: { listed: 2, listedSince: 0, asOf: 0, settled: false, adding: true },
+        }),
+      ),
+    ).toBe("statedByTheNotice");
   });
 
   it("claims nothing for an empty page in a list that still holds scenes", () => {
@@ -43,7 +77,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
     expect(deriveGridState(situation({ view: pastTheEnd }))).toBeNull();
   });
 
-  it("says Whisparr is still adding scenes, not that the reader owns them all, while it lists fewer than the source", () => {
+  it("says Whisparr can still be adding scenes, not that the reader owns them all, while it lists fewer than the source", () => {
     const justMonitored = {
       ...pageOf([], "none"),
       instanceCatalogueCount: 0,
@@ -52,7 +86,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
 
     const kind = deriveGridState(situation({ view: justMonitored }));
 
-    expect(kind).toBe("scenesStillArriving");
+    expect(kind).toBe("scenesCanStillArrive");
   });
 
   it("says the list is not added yet, not that it updates by itself, once Whisparr's count stopped at zero", () => {
@@ -63,7 +97,10 @@ describe("every situation the grid cannot show cards in says which one it is", (
     };
 
     const kind = deriveGridState(
-      situation({ view: neverImported, arrival: { listed: 0, listedSince: 0, settled: true } }),
+      situation({
+        view: neverImported,
+        arrival: { listed: 0, listedSince: 0, asOf: 0, settled: true, adding: false },
+      }),
     );
 
     expect(kind).toBe("scenesNotAddedYet");
@@ -77,7 +114,10 @@ describe("every situation the grid cannot show cards in says which one it is", (
     };
 
     const kind = deriveGridState(
-      situation({ view: stoppedShort, arrival: { listed: 40, listedSince: 0, settled: true } }),
+      situation({
+        view: stoppedShort,
+        arrival: { listed: 40, listedSince: 0, asOf: 0, settled: true, adding: false },
+      }),
     );
 
     expect(kind).toBe("nothingWhisparrListsIsMissing");
@@ -195,7 +235,7 @@ describe("the exclusion list that did not arrive", () => {
 
   it("states the empty reason instead when the page carries no card", () => {
     expect(deriveGridState(situation({ view: pageOf([], "whisparrExclusionsNotRead") }))).toBe(
-      "nothingMissing",
+      "nothingWhisparrListsIsMissing",
     );
   });
 });

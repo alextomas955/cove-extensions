@@ -1,6 +1,7 @@
 using Cove.Core.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 
 namespace WhisparrSync.Tests.Missing;
@@ -91,6 +92,52 @@ public sealed class OwnedScenePortTests : IAsyncLifetime
             .ReadOwnedAsync(StashDb, [HeldScene, HeldScene, HeldScene], TestCt);
 
         Assert.Equal([HeldScene], owned);
+    }
+
+    // A studio's videos and a performer's are reached through different rows. A video identified under
+    // another spelling of the source counts as identified, and one identified only by the other source
+    // does not. The spelling most rows carry is the one the library's own filter has to be given.
+    [Theory]
+    [InlineData(WhisparrEntityKind.Studio)]
+    [InlineData(WhisparrEntityKind.Performer)]
+    public async Task TheEntitysVideosWithNoIdFromTheSourceAreCounted(WhisparrEntityKind kind)
+    {
+        const string Stored = "https://stashdb.org/graphql/";
+        var studio = new Studio { Name = "A Studio" };
+        var performer = new Performer { Name = "A Performer" };
+        _db.AddRange(studio, performer);
+        await _db.SaveChangesAsync(TestCt);
+        foreach (var endpoints in (string[][])
+            [[Stored], [Stored, "https://theporndb.net/graphql"], [StashDb], ["https://theporndb.net/graphql"], []])
+        {
+            await SeedVideoAsync(studio, performer, endpoints);
+        }
+
+        await SeedVideoAsync(studio: null, performer: null, []);
+
+        var counted = await new OwnedScenePort(_db).CountWithoutSourceIdAsync(
+            kind,
+            kind == WhisparrEntityKind.Studio ? studio.Id : performer.Id,
+            StashDb,
+            TestCt);
+
+        Assert.Equal(new VideosWithoutSourceId(2, 5), counted);
+    }
+
+    private async Task SeedVideoAsync(Studio? studio, Performer? performer, string[] endpoints)
+    {
+        var video = new Video { Title = "A video", StudioId = studio?.Id };
+        _db.Add(video);
+        await _db.SaveChangesAsync(TestCt);
+
+        if (performer is not null)
+        {
+            _db.Add(new VideoPerformer { VideoId = video.Id, PerformerId = performer.Id });
+        }
+
+        _db.AddRange(endpoints.Select(endpoint =>
+            new VideoRemoteId { Endpoint = endpoint, RemoteId = $"id-{video.Id}", VideoId = video.Id }));
+        await _db.SaveChangesAsync(TestCt);
     }
 
     // The identity row references a real video, which the library's own constraint requires.

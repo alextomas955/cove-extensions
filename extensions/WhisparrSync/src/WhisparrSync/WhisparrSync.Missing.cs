@@ -101,8 +101,7 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // The catalogue's own size, never the number missing. A size that cannot be answered is null,
-    // so the host draws no badge.
+    // A figure that cannot be answered is null, so the host draws no badge.
     internal static async Task<Results<Ok<MissingCountView>, BadRequest, ForbiddenProblem>>
         ReadMissingCountAsync(
             EntityRoute route,
@@ -201,6 +200,8 @@ public sealed partial class WhisparrSync
             SizeIsLowerBound: false,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
+            ExcludedCount: 0,
+            UnmatchedVideos: null,
             page,
             perPage,
             LastPage: 1,

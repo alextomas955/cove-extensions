@@ -62,6 +62,7 @@ function mountCard(
     createElement(MissingCard, {
       card: { ...SCENE, ...over },
       provider: "StashDB",
+      onStudioPage: true,
       selected: props.selected ?? false,
       selecting: false,
       onToggleSelect: () => undefined,

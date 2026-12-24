@@ -57,6 +57,8 @@ internal sealed class RecordingOwnedScenes(params string[] owned) : IOwnedSceneP
 
     public List<IReadOnlyList<string>> Asked { get; } = [];
 
+    public VideosWithoutSourceId WithoutSourceId { get; init; } = new(0, 0);
+
     public Task<IReadOnlySet<string>> ReadOwnedAsync(
         string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
     {
@@ -65,6 +67,10 @@ internal sealed class RecordingOwnedScenes(params string[] owned) : IOwnedSceneP
         return Task.FromResult<IReadOnlySet<string>>(
             providerSceneIds.Where(_owned.Contains).ToHashSet(StringComparer.Ordinal));
     }
+
+    public Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+        WhisparrEntityKind kind, int coveId, string identityEndpoint, CancellationToken ct)
+        => Task.FromResult(WithoutSourceId);
 }
 
 // The planner over stubs, wired as the container wires it: one naming source shared by the resolver

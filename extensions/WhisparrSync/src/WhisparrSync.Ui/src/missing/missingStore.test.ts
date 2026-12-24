@@ -17,7 +17,7 @@ describe("createMissingStore", () => {
   it("resets what the presses claimed when a different entity mounts", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
     store.beginCardAction(STUDIO, "scene-on-page-1", "monitor");
 
     store.mounted(OTHER_STUDIO);
@@ -34,7 +34,7 @@ describe("createMissingStore", () => {
   it("paints no press on a card the landed page does not carry", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     store.beginCardAction(STUDIO, "scene-on-page-2", "monitor");
 
@@ -52,7 +52,7 @@ describe("createMissingStore", () => {
     expect(seen).toBe(1);
 
     stop();
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
     expect(seen).toBe(1);
   });
 });
@@ -81,10 +81,10 @@ describe("what the selection's own verb leaves behind", () => {
   it("drops what the last press produced when the page under it changes", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
     store.bulkSettled(STUDIO, { kind: "refused", sentence: "Nothing was changed." });
 
-    store.landed(STUDIO, answerFor(2));
+    store.landed(STUDIO, answerFor(2), 0);
 
     expect(store.getSnapshot().bulk).toEqual({ kind: "atRest" });
   });
@@ -94,13 +94,13 @@ describe("what the selection's own verb leaves behind", () => {
   it("lets a page that has landed replace the state the last press claimed", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
     store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" } as never);
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
 
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     expect(store.getSnapshot().cardActions[scene].optimistic).toBeNull();
   });
@@ -110,12 +110,12 @@ describe("what the selection's own verb leaves behind", () => {
   it("keeps what an unsettled press claimed when a page lands under it", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "monitor");
 
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
     expect(store.getSnapshot().cardActions[scene].inFlight).toBe("monitor");
@@ -124,7 +124,7 @@ describe("what the selection's own verb leaves behind", () => {
   it("draws an unmonitor press as unmonitored while it is in the air", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "unmonitor");
@@ -137,7 +137,7 @@ describe("what the selection's own verb leaves behind", () => {
   it("draws a search that found no entry as not added", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "search");
@@ -152,12 +152,12 @@ describe("what the selection's own verb leaves behind", () => {
   it("confirms a search Whisparr took until the next press on that card", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "search");
     store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
     expect(store.getSnapshot().cardActions[scene].searchSent).toBe(true);
 
     store.beginCardAction(STUDIO, scene, "monitor");
@@ -167,7 +167,7 @@ describe("what the selection's own verb leaves behind", () => {
   it("confirms no search for a Monitor that took", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "monitor");
@@ -243,7 +243,7 @@ describe("what a finished run left unchanged", () => {
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
 
     store.runEnded(STUDIO, "job-1", REFUSALS);
-    store.landed(STUDIO, answerFor(1));
+    store.landed(STUDIO, answerFor(1), 0);
 
     expect(store.getSnapshot().runRefusals).toEqual(REFUSALS);
   });

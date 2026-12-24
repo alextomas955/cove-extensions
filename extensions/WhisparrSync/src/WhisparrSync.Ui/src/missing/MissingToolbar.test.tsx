@@ -48,6 +48,7 @@ function mountToolbar(
     runUnderWay?: boolean;
     read?: AsyncRead;
     noCatalogue?: boolean;
+    listIsIncomplete?: boolean;
   } = {},
   onMonitorAll: () => void = () => undefined,
   setupReason: string | null = null,
@@ -62,6 +63,8 @@ function mountToolbar(
       runUnderWay={over.runUnderWay ?? false}
       kind={over.kind ?? "studio"}
       read={over.read ?? READ}
+      listIsIncomplete={over.listIsIncomplete ?? false}
+      provider="StashDB"
       catalogue={
         over.noCatalogue === true
           ? undefined
@@ -106,6 +109,44 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_MONITOR_ALL }));
   expect(started).toEqual([1]);
+});
+
+// Whisparr cannot be told which of the listed scenes the reader has, so it downloads them again.
+test.each([
+  [
+    41,
+    { count: 40, total: 153 },
+    "This can download scenes you already have, because 40 of your 153 videos have no StashDB ID.",
+  ],
+  [
+    1,
+    { count: 1, total: 12 },
+    "This can download a scene you already have, because 1 of your 12 videos has no StashDB ID.",
+  ],
+])(
+  "monitoring %i listed scenes warns about the videos that cannot be matched, and unmonitoring does not",
+  async (catalogueSize, videos, warning) => {
+    const user = userEvent.setup();
+    const unmatchedVideos = { ...videos, sourceDomain: "stashdb.org" };
+    mountToolbar([YEAR], { catalogueSize, view: { unmatchedVideos } });
+
+    await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
+    expect(screen.getByRole("dialog").textContent).toContain(warning);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL }));
+    expect(screen.getByRole("dialog").textContent).not.toContain("you already have");
+  },
+);
+
+test("states no range over a list the notice above it calls incomplete", () => {
+  const range = { rangeFrom: 1, rangeTo: 1 };
+  const { unmount } = mountToolbar([YEAR], { catalogueSize: 1, view: range });
+  expect(screen.getByRole("status").textContent).toBe("1–1 of 1");
+  unmount();
+
+  mountToolbar([YEAR], { catalogueSize: 1, view: range, listIsIncomplete: true });
+  expect(screen.queryByRole("status")).toBeNull();
 });
 
 test("unmonitor all confirms with its own sentence and sends only the unmonitor", async () => {
@@ -269,6 +310,8 @@ test("Refresh waits while the list is being read, and says so", async () => {
       runUnderWay={false}
       kind="studio"
       read={NOT_YET_READ}
+      listIsIncomplete={false}
+      provider="StashDB"
     />,
   );
 
@@ -313,6 +356,8 @@ test("clearing the search from outside the box leaves it cleared after the settl
             runUnderWay={false}
             kind="studio"
             read={READ}
+            listIsIncomplete={false}
+            provider="StashDB"
           />
           <button
             type="button"
@@ -356,6 +401,8 @@ test("a typed search is written once typing settles, and not before", async () =
         runUnderWay={false}
         kind="studio"
         read={READ}
+        listIsIncomplete={false}
+        provider="StashDB"
       />,
     );
 

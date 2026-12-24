@@ -133,7 +133,8 @@ When the button can do nothing, its menu opens with only the reason. With no Whi
 connected, that reason is _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr
 Sync._ The path is a link to the settings tab when your Cove account can open Cove's settings.
 
-A studio or performer added with **Add without monitoring** on the Missing tab looks not monitored,
+A studio or performer added with **Add without monitoring** or **Add all scenes to Whisparr** on the
+Missing tab looks not monitored,
 because Whisparr monitors none of its scenes. Its name is **Whisparr: Unmonitored**. Its menu offers
 to monitor it, **Add my scenes**, **Link my files** and **Search all monitored**. **Unmonitor** is
 unavailable.

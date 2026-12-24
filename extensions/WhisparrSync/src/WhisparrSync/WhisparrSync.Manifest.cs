@@ -15,6 +15,8 @@ public sealed partial class WhisparrSync
 
     private const int MissingTabOrder = 150;
 
+    private const string MissingTabIcon = "list-x";
+
     // Derived from the mapped route, so the endpoint the host calls and the endpoint this extension
     // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
     // {coveId} for the binding every entity route shares.
@@ -103,7 +105,8 @@ public sealed partial class WhisparrSync
                 label: MissingTabLabel,
                 componentName: MissingTabComponentName,
                 order: MissingTabOrder,
-                countEndpoint: MissingCountEndpointFor("studio"))
+                countEndpoint: MissingCountEndpointFor("studio"),
+                icon: MissingTabIcon)
             .AddAction(
                 id: "whisparr-monitor-selected-studios",
                 label: "Whisparr",
@@ -132,7 +135,8 @@ public sealed partial class WhisparrSync
                     label: MissingTabLabel,
                     componentName: MissingTabComponentName,
                     order: MissingTabOrder,
-                    countEndpoint: MissingCountEndpointFor("performer"))
+                    countEndpoint: MissingCountEndpointFor("performer"),
+                    icon: MissingTabIcon)
                 .AddSlot(
                     "performers-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
                 .AddSlot(

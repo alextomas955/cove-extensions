@@ -11,19 +11,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
-  ADD_TO_WHISPARR_WITHOUT_MONITORING,
-  ADDING_TO_WHISPARR,
-  catalogueNeverRead,
-  catalogueStillArriving,
+  catalogueCanStillGrow,
   catalogueStoppedShort,
   ENTRY_OFFER_NOT_READ,
-  LIST_EVERY_SCENE_DID_NOT_TAKE,
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_PAGES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_PROVIDER_ID_FOR_ENTITY,
+  ONLY_NEW_RELEASES_LISTED,
+  showUnmatchedVideos,
   THE_METADATA_SOURCE,
-  WAITING_FOR_WHISPARR,
+  unmatchedVideosLine,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
 import { catalogueGap, type CatalogueGap } from "./missingIngestLogic";
@@ -31,18 +29,22 @@ import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
 import { deriveGridState, fillNames } from "./missingStatesLogic";
 import { selectionOutcomeLine } from "./missingSelectionLogic";
-import type { MissingTrackOutcome, WhisparrEntityKind } from "../wire";
+import type { MissingTrackOutcome, MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
-import { useCanOpenSettings, useChangeReadiness } from "../common/lib/useSetupReadiness";
-import { DisabledControl } from "../common/ui/DisabledControl";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
+import {
+  useCanChangeWhisparr,
+  useCanOpenSettings,
+  useChangeReadiness,
+} from "../common/lib/useSetupReadiness";
+import { InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { EMPTY_STATE_CLASS } from "../common/ui/textRoles";
+import { CatalogueNotice } from "./CatalogueNotice";
 import { MissingGrid } from "./MissingGrid";
 import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
 import { MissingSelectionBar } from "./MissingSelectionBar";
-import { MissingToolbar, TOOLBAR_ACTION_CLASS } from "./MissingToolbar";
+import { MissingToolbar } from "./MissingToolbar";
 import { useMissing } from "./useMissing";
 import { useMissingUrlState } from "./useMissingUrlState";
 
@@ -64,11 +66,35 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
 };
 
-const GAP_SENTENCE: Record<CatalogueGap["cause"], (listed: number, counted: number) => string> = {
-  arriving: catalogueStillArriving,
-  stopped: catalogueStoppedShort,
-  neverRead: catalogueNeverRead,
-};
+// The sentence above the cards of a list that is short for good or can still grow, or null where the
+// notice says more or nothing is short.
+function shortListLine(gap: CatalogueGap | null): string | null {
+  if (gap?.counted == null) return null;
+  switch (gap.cause) {
+    case "canStillGrow":
+      return catalogueCanStillGrow(gap.listed, gap.counted);
+    case "stopped":
+      return catalogueStoppedShort(gap.listed, gap.counted);
+    case "notAsked":
+    case "adding":
+      return null;
+  }
+}
+
+/**
+ * The entity's Videos tab, narrowed to the videos with no ID from the source. Cove reads the filter
+ * from the address. Alone, the endpoint criterion compares by substring, so the domain covers every
+ * spelling of the source's address.
+ */
+function unmatchedVideosAddress({ sourceDomain }: MissingUnmatchedVideos): string {
+  const query = new URLSearchParams({
+    tab: "videos",
+    filters: JSON.stringify({
+      remoteIdCriterion: { value: sourceDomain, modifier: "EXCLUDES" },
+    }),
+  });
+  return `${window.location.pathname}?${query.toString()}`;
+}
 
 export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>) {
   const kind = readEntityKind(window.location.pathname);
@@ -97,10 +123,12 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // Where the add control that opened the panel sits, or null while the panel is closed.
   const [choosingAt, setChoosingAt] = useState<DOMRect | null>(null);
   const setupReason = useChangeReadiness();
+  const canChange = useCanChangeWhisparr();
   const coveLinks = useCanOpenSettings();
   const entityName = `this ${kind}`;
   const page = state.view;
   const provider = page?.providerName ?? THE_METADATA_SOURCE;
+  const unmatchedVideos = page?.unmatchedVideos ?? null;
 
   const loadedPageIds = useMemo(
     () => (page?.cards ?? []).map((card) => card.providerSceneId),
@@ -119,9 +147,6 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     [selectIds],
   );
 
-  // The ticks are dropped once the run has finished, not when it starts: while it is under way the
-  // cards it covers say so, and a reader who could not see which ones were picked would have no
-  // idea what the run was working through.
   const gap = page === null ? null : catalogueGap(page, state.entity, state.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
   const searchActive = view.q !== "";
@@ -134,25 +159,14 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     entity: state.entity,
     arrival: state.arrival,
   });
-  // In these states the grid states the gap in place of the cards, so the line would repeat it.
-  const gapIsStatedByTheGrid =
-    gridKind === "fullListNotRead" ||
-    gridKind === "scenesStillArriving" ||
-    gridKind === "scenesNotAddedYet";
-
-  // The gap line draws it at the toolbar's size, and the panel in place of the grid at its own.
-  const addWithoutMonitoring = (className?: string) => (
-    <AddWithoutMonitoring
-      inFlight={track.kind === "inFlight"}
-      refused={track.kind === "refused"}
-      setupReason={setupReason}
-      coveLinks={coveLinks}
-      className={className}
-      onPress={() => {
-        trackEntity("trackOnly");
-      }}
-    />
-  );
+  const listIsIncomplete = gap?.cause === "notAsked" || gap?.cause === "adding";
+  // Drawn above cards alone. A grid with none states its own reason.
+  const listLine =
+    page === null || page.cards.length === 0
+      ? null
+      : state.entity?.scope === "futureScenes"
+        ? ONLY_NEW_RELEASES_LISTED
+        : shortListLine(gap);
 
   // The last page's only scene left the list, or the address named a page the list no longer has.
   const lastPageInstead =
@@ -167,7 +181,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // mark or page through, so the grid's sentence stands alone. A refused read after a page landed
   // still holds that page, so the page itself is no guide.
   const gridStandsAlone = gridKind === "noInstanceConnected" || gridKind === "listNotPermitted";
+  // An entity Whisparr does not have, and one whose first scenes are still to be added, have nothing
+  // to search or mark either. Each says so with the control that adds them.
+  const noListYet = gridKind === "entityNotInWhisparr" || gridKind === "statedByTheNotice";
 
+  // The ticks are dropped once the run has finished, not when it starts: while it is under way the
+  // cards it covers say so, and a reader who could not see which ones were picked would have no
+  // idea what the run was working through.
   const runUnderWay = state.running !== null;
   const runFinished = !runUnderWay && state.bulk.kind === "atRest";
   useEffect(() => {
@@ -176,7 +196,21 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
 
   return (
     <div className="mx-auto max-w-7xl px-4">
-      {gridStandsAlone ? null : (
+      {gap === null || !listIsIncomplete || gridStandsAlone ? null : (
+        <CatalogueNotice
+          gap={gap}
+          provider={provider}
+          entityName={entityName}
+          canChange={canChange}
+          setupReason={setupReason}
+          coveLinks={coveLinks}
+          track={track}
+          onAdd={() => {
+            trackEntity("trackOnly");
+          }}
+        />
+      )}
+      {gridStandsAlone || noListYet ? null : (
         <>
           <MissingToolbar
             view={view}
@@ -190,6 +224,8 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             }}
             kind={kind}
             catalogue={page ?? undefined}
+            listIsIncomplete={listIsIncomplete}
+            provider={provider}
             read={state.read}
             setupReason={setupReason}
             runUnderWay={runUnderWay}
@@ -221,68 +257,73 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           <RefusalNotice reason={setupReason} coveLinks={coveLinks} />
         </div>
       )}
-      {/* Under the bar carrying the range, because it qualifies that figure: the list is short
-          while Whisparr is still reading the entity's catalogue in, or for good once it stopped. */}
-      {gap === null || gapIsStatedByTheGrid || gridStandsAlone ? null : (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-secondary">
-          <p role="status" aria-live="polite">
-            {fillNames(GAP_SENTENCE[gap.cause](gap.listed, gap.counted), provider, entityName)}
-          </p>
-          {gap.cause === "neverRead" ? addWithoutMonitoring(TOOLBAR_ACTION_CLASS) : null}
-        </div>
+      {listLine === null || gridStandsAlone ? null : (
+        <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
+          {fillNames(listLine, provider, entityName)}
+        </p>
       )}
-      <MissingGrid
-        read={state.read}
-        view={page}
-        kind={gridKind}
-        gap={gap}
-        surroundings={{
-          provider,
-          entityName,
-          addWithoutMonitoring: addWithoutMonitoring(),
-          coveLinks,
-          add: {
-            onAdd: (anchor) => {
-              setChoosingAt(anchor);
-              readEntryOffer();
+      {unmatchedVideos === null || gridStandsAlone ? null : (
+        <p className="mb-3 text-sm text-secondary">
+          {fillNames(unmatchedVideosLine(unmatchedVideos), provider, entityName)}{" "}
+          <InAppLink href={unmatchedVideosAddress(unmatchedVideos)}>
+            {showUnmatchedVideos(unmatchedVideos.count)}
+          </InAppLink>
+        </p>
+      )}
+      {gridKind === "statedByTheNotice" ? null : (
+        <MissingGrid
+          read={state.read}
+          view={page}
+          kind={gridKind}
+          gap={gap}
+          surroundings={{
+            entityKind: kind,
+            provider,
+            entityName,
+            coveLinks,
+            add: {
+              onAdd: (anchor) => {
+                setChoosingAt(anchor);
+                readEntryOffer();
+              },
+              inFlight: track.kind === "inFlight",
+              offerReading: entryOffer.kind === "reading",
+              setupReason,
+              refusal:
+                track.kind === "refused"
+                  ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
+                  : null,
             },
-            inFlight: track.kind === "inFlight",
-            offerReading: entryOffer.kind === "reading",
+            onClearFilters: filtersActive
+              ? () => {
+                  setView({ ...view, filters: {} });
+                }
+              : null,
+            onClearSearch: searchActive
+              ? () => {
+                  setView({ ...view, q: "" });
+                }
+              : null,
+          }}
+          cards={{
+            selected: selectedIds,
+            selecting: selectedIds.size > 0,
+            onToggleSelect: toggle,
+            actions: state.cardActions,
+            running: state.running,
+            onMonitor: (providerSceneId) => {
+              pressCard("monitor", providerSceneId);
+            },
+            onUnmonitor: (providerSceneId) => {
+              pressCard("unmonitor", providerSceneId);
+            },
+            onSearch: (providerSceneId) => {
+              pressCard("search", providerSceneId);
+            },
             setupReason,
-            refusal:
-              track.kind === "refused"
-                ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
-                : null,
-          },
-          onClearFilters: filtersActive
-            ? () => {
-                setView({ ...view, filters: {} });
-              }
-            : null,
-          onClearSearch: searchActive
-            ? () => {
-                setView({ ...view, q: "" });
-              }
-            : null,
-        }}
-        cards={{
-          selected: selectedIds,
-          selecting: selectedIds.size > 0,
-          onToggleSelect: toggle,
-          actions: state.cardActions,
-          running: state.running,
-          onMonitor: (providerSceneId) => {
-            pressCard("monitor", providerSceneId);
-          },
-          onUnmonitor: (providerSceneId) => {
-            pressCard("unmonitor", providerSceneId);
-          },
-          onSearch: (providerSceneId) => {
-            pressCard("search", providerSceneId);
-          },
-          setupReason,
-        }}
-      />
+          }}
+        />
+      )}
       {/* The panel opens once the offer has answered, so its rows are never a guess. A read that
           did not arrive opens it on the reason instead of leaving the press with no result. */}
       {choosingAt === null ||
@@ -303,7 +344,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           }}
         />
       )}
-      {page === null || gridStandsAlone ? null : (
+      {page === null || gridStandsAlone || noListYet ? null : (
         <div className="mt-4">
           <DetailListPagination
             filter={{ page: clampToReachable(page.page, page), perPage: page.perPage }}
@@ -316,41 +357,5 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         </div>
       )}
     </div>
-  );
-}
-
-function AddWithoutMonitoring({
-  inFlight,
-  refused,
-  setupReason,
-  coveLinks,
-  className,
-  onPress,
-}: Readonly<{
-  inFlight: boolean;
-  refused: boolean;
-  /** Why nothing can be sent while a setup check fails, or null once every check passed. */
-  setupReason: string | null;
-  /** False for an account Cove shows no settings page to. */
-  coveLinks: boolean;
-  className: string | undefined;
-  onPress: () => void;
-}>) {
-  return (
-    <>
-      <DisabledControl
-        name={inFlight ? ADDING_TO_WHISPARR : ADD_TO_WHISPARR_WITHOUT_MONITORING}
-        variant="ghost"
-        busy={inFlight}
-        reason={setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null)}
-        className={className}
-        onClick={onPress}
-      />
-      <OutcomeLine
-        kind="error"
-        sentence={refused ? LIST_EVERY_SCENE_DID_NOT_TAKE : null}
-        coveLinks={coveLinks}
-      />
-    </>
   );
 }
