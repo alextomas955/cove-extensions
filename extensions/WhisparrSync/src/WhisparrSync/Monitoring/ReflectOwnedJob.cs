@@ -223,12 +223,13 @@ public static class ReflectOwnedJob
     // Runs as System for the reason an entity's run does. A scene naming no file is placed by the
     // folder its first file sits in, as an entity's run places it. No catalogue read is waited for: the
     // instance already holds the scene's entry or it does not, and the run says which.
-    // handedOver is told each scene whose files Whisparr took or already records in the tree.
+    // answered is told each scene Whisparr's answers settled, and whether Whisparr took its files or
+    // already records them in the tree. A scene it is not told of can be tried again.
     internal static Task<ReflectOwnedRun> RunScenesAsync(
         IReadOnlyList<SceneToLink> linking,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
-        Action<SceneToLink> handedOver,
+        Action<SceneToLink, bool> answered,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
@@ -253,10 +254,11 @@ public static class ReflectOwnedJob
             foreach (var scene in linking)
             {
                 var tally = new LinkTally();
+                bool isAnswered;
                 try
                 {
                     aimed.Unanswered.ThrowIfStopped();
-                    await LinkSceneAsync(aimed, instanceRoots, cards, scene, tally, ct)
+                    isAnswered = await LinkSceneAsync(aimed, instanceRoots, cards, scene, tally, ct)
                         .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -270,9 +272,9 @@ public static class ReflectOwnedJob
                 }
 
                 total.Add(tally.Total);
-                if (tally.Total is { FilesAttached: > 0, FilesRefused: 0 })
+                if (isAnswered)
                 {
-                    handedOver(scene);
+                    answered(scene, tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
                 }
             }
 
@@ -280,7 +282,8 @@ public static class ReflectOwnedJob
         });
     }
 
-    private static async Task LinkSceneAsync(
+    // False where Whisparr gave no answer that says what it did with the scene.
+    private static async Task<bool> LinkSceneAsync(
         EntityLinkAiming aimed,
         IReadOnlyList<string> instanceRoots,
         ILibraryCardIdentityPort cards,
@@ -290,7 +293,7 @@ public static class ReflectOwnedJob
     {
         if (await PlaceOfAsync(cards, scene, ct).ConfigureAwait(false) is not { } place)
         {
-            return;
+            return true;
         }
 
         var tree = place.OnlyFile is { } file
@@ -298,8 +301,11 @@ public static class ReflectOwnedJob
             : aimed.Tree;
         var scenes = new SceneTreeLinking(
             aimed.Link, instanceRoots, acts: true, tree, tally, aimed.ReadFile);
-        tally.Add((await HandOverAsync(aimed, scenes, place.Folder, scene.RemoteId, ct, place.OnlyFile)
-            .ConfigureAwait(false)).Run);
+        var (run, unread) = await HandOverAsync(
+                aimed, scenes, place.Folder, scene.RemoteId, ct, place.OnlyFile)
+            .ConfigureAwait(false);
+        tally.Add(run);
+        return unread is null;
     }
 
     // The folder that decides the library path, and the one file to link where the scene names it.

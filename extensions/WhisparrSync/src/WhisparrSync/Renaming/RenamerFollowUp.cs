@@ -5,8 +5,9 @@ namespace WhisparrSync.Renaming;
 
 // One download in the library that Whisparr records under the library's own file name. The file is the
 // row the follow-up scan covers once the scene is linked. TellRenamer is set where no update of the
-// video was raised that Renamer could act on.
-internal sealed record DownloadToLink(int VideoId, string RemoteId, int FileId, bool TellRenamer);
+// video was raised that Renamer could act on. Unanswered counts the jobs that got no answer about it.
+internal sealed record DownloadToLink(
+    int VideoId, string RemoteId, int FileId, bool TellRenamer, int Unanswered = 0);
 
 // What an import leaves to do where Renamer is active. Renamer renames the library's own file. A
 // download outside the tree is recorded in Whisparr under that file's name, so a rename makes Whisparr
@@ -25,6 +26,10 @@ internal sealed class RenamerFollowUp(
 {
     // The most downloads one job links.
     internal const int BatchCeiling = 100;
+
+    // The jobs one download is given to while Whisparr answers none of them. Without a last one, a
+    // scene Whisparr always fails on would start a job for ever and hold back every later download.
+    internal const int UnansweredCeiling = 3;
 
     private readonly Lock _gate = new();
 
@@ -101,6 +106,22 @@ internal sealed class RenamerFollowUp(
 
             _waitsForSetup = true;
             NoteAllForTheScanUnderTheLock();
+        }
+    }
+
+    // Of what a job took, keeps the downloads Whisparr gave no answer about for a later job. That job
+    // waits for the setup checks too, because an instance that stopped answering fails them.
+    public void Unanswered(IEnumerable<DownloadToLink> taken)
+    {
+        DownloadToLink[] again =
+        [
+            .. taken
+                .Select(download => download with { Unanswered = download.Unanswered + 1 })
+                .Where(download => download.Unanswered < UnansweredCeiling),
+        ];
+        if (again.Length > 0)
+        {
+            WaitForSetup(again);
         }
     }
 

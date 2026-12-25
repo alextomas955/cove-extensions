@@ -234,6 +234,7 @@ Soon after Whisparr reports a download, Cove starts a background job named **[Wh
 downloads**. It links only the downloaded file, not the scene's other files. When Whisparr has taken
 the file, Renamer renames it, if its **Auto-rename on update** is on. Cove then makes the previews.
 
+- If Whisparr stops answering while the job runs, Cove tries the rest again later, up to three times.
 - If Whisparr did not take the file, the download is not renamed automatically. Select **Link my
   files** on the scene's studio or on one of its performers before you rename it yourself.
 - While a [setup check](./settings#setup-check) fails, Cove starts no job. It makes the previews, and
