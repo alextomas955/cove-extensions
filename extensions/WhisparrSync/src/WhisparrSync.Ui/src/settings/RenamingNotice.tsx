@@ -4,7 +4,7 @@
  *
  * The line under the box outlives it, because a decision that was carried out takes the box away.
  */
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RenamingAction, WhisparrRenamingView } from "../wire";
@@ -26,8 +26,10 @@ import {
   RENAMER_IS_OFF,
   RENAMER_IS_ON_AGAIN,
   RENAMER_NAMES_YOUR_FILES,
+  RENAMING_ALREADY_DECIDED,
   RENAMING_CAN_BE_TURNED_BACK_ON,
   RENAMING_DISMISS,
+  RENAMING_DISMISSED,
   RENAMING_IS_ON_AGAIN,
   RENAMING_LEAVE_OFF,
   RENAMING_STAYS_OFF,
@@ -52,8 +54,19 @@ export function RenamingNotice({
   const canChange = useCanChangeWhisparr();
   const action = useRenamingAction();
   const notice = renamingNotice(renaming);
-  const said = outcomeOf(action);
-  if (renaming === null || (notice === null && said === null)) return null;
+  const said = outcomeOf(action, notice);
+
+  // The pressed button goes with the box, and the browser then drops focus to the top of the page.
+  const wrapper = useRef<HTMLDivElement>(null);
+  const boxIsGone = notice === null;
+  const isSaid = said !== null;
+  useEffect(() => {
+    if (boxIsGone && document.activeElement === document.body) wrapper.current?.focus();
+  }, [boxIsGone, isSaid]);
+
+  // Kept while an action is on its way, so the live region is there before its answer.
+  if (renaming === null || (notice === null && said === null && action.acting === null))
+    return null;
 
   const control = (
     does: RenamingAction,
@@ -75,7 +88,7 @@ export function RenamingNotice({
   const offers = notice === "offer";
 
   return (
-    <div>
+    <div ref={wrapper} tabIndex={-1} className="outline-none">
       {notice === null ? null : (
         <NoticeBox
           titleId={titleId}
@@ -113,11 +126,10 @@ export function RenamingNotice({
   );
 }
 
-function outcomeOf({
-  acting,
-  answered,
-  error,
-}: UseRenamingAction): { kind: StatusKind; sentence: string } | null {
+function outcomeOf(
+  { acting, answered, error }: UseRenamingAction,
+  notice: ReturnType<typeof renamingNotice>,
+): { kind: StatusKind; sentence: string } | null {
   if (acting !== null) return null;
   if (error !== null) {
     return {
@@ -134,16 +146,18 @@ function outcomeOf({
       return { kind: "warning", sentence: RENAMER_IS_ON_AGAIN };
     case "notAnswered":
       return { kind: "error", sentence: COULD_NOT_REACH_WHISPARR };
+    case "nothingTurnedOff":
+      return { kind: "warning", sentence: RENAMING_ALREADY_DECIDED };
     case "refused":
       return { kind: "error", sentence: INSTANCE_REFUSED };
     case "done":
-      return DONE[answered.action];
+      // Under a later offer it would seem to speak of that one.
+      return answered.action === "acknowledge" && notice !== null ? null : DONE[answered.action];
   }
 }
 
-// A dismissed notice is gone, which is all the person asked for.
-const DONE: Record<RenamingAction, { kind: StatusKind; sentence: string } | null> = {
-  acknowledge: null,
+const DONE: Record<RenamingAction, { kind: StatusKind; sentence: string }> = {
+  acknowledge: { kind: "muted", sentence: RENAMING_DISMISSED },
   leaveOff: { kind: "muted", sentence: RENAMING_STAYS_OFF },
   turnBackOn: { kind: "success", sentence: RENAMING_IS_ON_AGAIN },
 };

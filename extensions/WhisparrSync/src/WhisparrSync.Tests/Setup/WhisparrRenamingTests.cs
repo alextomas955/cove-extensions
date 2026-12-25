@@ -165,6 +165,12 @@ public sealed class WhisparrRenamingTests : IDisposable
                 RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, false, false)),
             left);
         Assert.Null(await RecordedAsync());
+
+        // Another window can still show the offer.
+        Assert.Equal(
+            RenamingActionOutcome.NothingTurnedOff, (await renaming.TurnBackOnAsync(TestCt)).Outcome);
+        Assert.Equal(
+            RenamingActionOutcome.NothingTurnedOff, (await renaming.LeaveOffAsync(TestCt)).Outcome);
         Assert.Single(instance.Writes);
     }
 
