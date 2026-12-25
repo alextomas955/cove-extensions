@@ -56,7 +56,7 @@ internal static class CatalogueSceneProjector
         var performers = new List<WhisparrCataloguePerformer>(Math.Min(ids.Count, names.Count));
         for (var at = 0; at < ids.Count && at < names.Count; at++)
         {
-            performers.Add(new WhisparrCataloguePerformer(ids[at], names[at], null));
+            performers.Add(new WhisparrCataloguePerformer(ids[at], names[at]));
         }
 
         return performers;

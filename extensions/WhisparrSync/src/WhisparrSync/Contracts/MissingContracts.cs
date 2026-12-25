@@ -224,7 +224,7 @@ public enum MissingSceneActionRefusal
 }
 
 /// <summary>One performer named on a catalogue scene.</summary>
-public sealed record MissingPerformerChip(string ProviderPerformerId, string Name, string? ImageUrl);
+public sealed record MissingPerformerChip(string ProviderPerformerId, string Name);
 
 /// <summary>One catalogue scene, with its status already derived.</summary>
 /// <remarks>

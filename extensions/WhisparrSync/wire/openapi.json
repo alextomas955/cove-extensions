@@ -4619,8 +4619,7 @@
       "MissingPerformerChip": {
         "required": [
           "providerPerformerId",
-          "name",
-          "imageUrl"
+          "name"
         ],
         "type": "object",
         "properties": {
@@ -4629,12 +4628,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "imageUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },

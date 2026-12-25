@@ -392,8 +392,7 @@ internal sealed class MissingPagePlanner(
             scene.StudioName,
             scene.Description,
             [.. scene.Performers.Select(
-                performer => new MissingPerformerChip(
-                    performer.ForeignId, performer.Name, performer.ImageUrl))],
+                performer => new MissingPerformerChip(performer.ForeignId, performer.Name))],
             scene.Tags,
             scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
 

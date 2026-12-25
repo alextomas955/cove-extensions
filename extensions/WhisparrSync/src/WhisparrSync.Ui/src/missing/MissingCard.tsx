@@ -343,8 +343,8 @@ function Cover({ coverUrl, title }: Readonly<{ coverUrl: string | null; title: s
   return <CoverImage src={coverUrl} alt={title} loading="lazy" className="h-full w-full" />;
 }
 
-// A provider performer carries no Cove id, so there is no page for a chip to lead to. The
-// no-picture fallback is the glyph Cove's own performer badge falls back to.
+// A provider performer carries no Cove id, so there is no page for a chip to lead to. The glyph is
+// the one Cove's own performer badge draws for a performer with no picture.
 function PerformerChips({ performers }: Readonly<{ performers: readonly MissingPerformerChip[] }>) {
   const overflow = overflowChipCount(performers);
 
@@ -355,16 +355,7 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
           key={performer.providerPerformerId}
           className="performer-badge flex min-w-0 items-center gap-1 rounded-full border border-border bg-surface px-1.5 py-0.5"
         >
-          {performer.imageUrl === null ? (
-            <User className="h-3.5 w-3.5 flex-shrink-0 text-muted" aria-hidden="true" />
-          ) : (
-            <img
-              src={performer.imageUrl}
-              alt=""
-              loading="lazy"
-              className="h-4 w-4 flex-shrink-0 rounded-full object-cover"
-            />
-          )}
+          <User className="h-3.5 w-3.5 flex-shrink-0 text-muted" aria-hidden="true" />
           <span className="truncate text-[10px] text-secondary" style={CHIP_NAME_WIDTH}>
             {performer.name}
           </span>

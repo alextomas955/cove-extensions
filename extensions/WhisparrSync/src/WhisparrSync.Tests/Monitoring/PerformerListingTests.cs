@@ -186,7 +186,7 @@ public sealed class PerformerListingTests
     private static WhisparrCatalogueScene Scene(string id, params string[] performers)
         => RecordingWhisparrClient.CatalogueScene(id) with
         {
-            Performers = [.. performers.Select(performer => new WhisparrCataloguePerformer(performer, performer, null))],
+            Performers = [.. performers.Select(performer => new WhisparrCataloguePerformer(performer, performer))],
         };
 
     private static List<int[]> SentIds(MonitorHost host, string verb)

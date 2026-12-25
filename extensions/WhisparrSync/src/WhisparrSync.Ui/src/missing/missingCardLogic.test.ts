@@ -22,7 +22,7 @@ import {
 } from "./missingCardLogic";
 
 function chip(id: string): MissingPerformerChip {
-  return { providerPerformerId: id, name: `Performer ${id}`, imageUrl: null };
+  return { providerPerformerId: id, name: `Performer ${id}` };
 }
 
 function scene(overrides: Partial<MissingCard> = {}): MissingCard {

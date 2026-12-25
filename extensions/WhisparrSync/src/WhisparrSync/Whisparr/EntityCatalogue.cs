@@ -1,7 +1,7 @@
 namespace WhisparrSync.Whisparr;
 
 /// <summary>One performer an instance names on a catalogue scene.</summary>
-public sealed record WhisparrCataloguePerformer(string ForeignId, string Name, string? ImageUrl);
+public sealed record WhisparrCataloguePerformer(string ForeignId, string Name);
 
 /// <summary>One scene of an entity's catalogue, as the connected instance holds it.</summary>
 /// <remarks>

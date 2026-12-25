@@ -172,7 +172,7 @@ public sealed class MissingQueryBindingTests
                 null,
                 null,
                 null,
-                [new WhisparrCataloguePerformer("mia", "Mia", null)],
+                [new WhisparrCataloguePerformer("mia", "Mia")],
                 [],
                 Monitored: false,
                 HasFile: false,

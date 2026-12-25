@@ -733,7 +733,7 @@ public sealed class MissingPagePlannerTests
             cover,
             null,
             null,
-            performer is null ? [] : [new WhisparrCataloguePerformer(performer, performer, null)],
+            performer is null ? [] : [new WhisparrCataloguePerformer(performer, performer)],
             tag is null ? [] : [tag],
             monitored,
             HasFile: false,
