@@ -495,6 +495,26 @@ test("a read that did not reach Whisparr offers Try again, which reads the setup
   ]);
 });
 
+test("a read Whisparr refused for its API key says so and offers no Try again", async () => {
+  const keyRejected = setupFailing({
+    kind: "connection",
+    subject: null,
+    reason: "keyRejected",
+    agreement: null,
+  });
+  onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient(keyRejected)));
+
+  await screen.findByRole("region");
+  expect(notices()).toEqual([
+    [
+      "Whisparr refused the API key",
+      "Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.",
+    ],
+  ]);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
 test("a verb holds every control until it is answered, then the scene is read back", async () => {
   const user = userEvent.setup();
   let settle: () => void = () => undefined;

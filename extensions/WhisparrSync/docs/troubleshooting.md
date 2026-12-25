@@ -509,6 +509,7 @@ Where Whisparr uses ThePornDB, the messages name ThePornDB instead of StashDB.
 | Cove could not check the Whisparr Sync setup          | Reload the page. The buttons stay unavailable until Cove can check it.                                                                                  |
 | Whisparr is not connected                             | Connect it in **Settings → Extensions → Whisparr Sync**.                                                                                                |
 | Cove could not reach Whisparr                         | Check that Whisparr is running, then select **Try again**. See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr). |
+| Whisparr refused the API key                          | Copy the key from Whisparr's **Settings** → **General** into **Settings → Extensions → Whisparr Sync**.                                                 |
 | Cove could not read this again                        | The tab shows the last values it read, which can be out of date. Select **Try again**.                                                                  |
 | Cove could not read the quality profile from Whisparr | Select **Try again**.                                                                                                                                   |
 | Cove could not read this scene from Whisparr          | Select **Try again**.                                                                                                                                   |

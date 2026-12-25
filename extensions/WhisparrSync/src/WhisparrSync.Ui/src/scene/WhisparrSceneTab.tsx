@@ -27,6 +27,7 @@ import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   downloadStage,
+  KEY_REFUSED_ELSEWHERE,
   OPEN_IN_WHISPARR,
   READ_IS_STALE,
   SCENE_FACT_PROFILE,
@@ -172,7 +173,12 @@ function SceneSurface({
   /** False for an account that cannot change Whisparr. */
   canChange: boolean;
 }>) {
-  const refusal = sceneReadRefusal(view.refusal, view.source);
+  const setupReason = useSetupReadiness();
+  // The scene read gives one answer for a Whisparr that is not running and one that refuses the API
+  // key. Only the setup says that the key is why.
+  const keyRefused =
+    view.refusal === "didNotReachWhisparr" && setupReason === KEY_REFUSED_ELSEWHERE;
+  const refusal = keyRefused ? setupReason : sceneReadRefusal(view.refusal, view.source);
   // Reading again needs the same permission the refused read needed.
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
@@ -195,6 +201,7 @@ function SceneSurface({
           view={view}
           coveLinks={coveLinks}
           canChange={canChange}
+          setupReason={setupReason}
           tryAgain={tryAgain}
         />
       ) : (
@@ -202,7 +209,7 @@ function SceneSurface({
           reason={refusal}
           coveLinks={coveLinks}
           // Every other refusal answers the same way when asked again.
-          onTryAgain={view.refusal === "didNotReachWhisparr" ? tryAgain : null}
+          onTryAgain={view.refusal === "didNotReachWhisparr" && !keyRefused ? tryAgain : null}
         />
       )}
     </>
@@ -214,16 +221,16 @@ function ReadScene({
   view,
   coveLinks,
   canChange,
+  setupReason,
   tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   coveLinks: boolean;
   canChange: boolean;
+  setupReason: string | null;
   tryAgain: (() => void) | null;
 }>) {
-  const setupReason = useSetupReadiness();
-
   const offered = sceneControls(view);
   const linkRunning = scene.linkRun?.state === "running";
   const file = canChange ? fileNotice(view, linkRunning) : null;
