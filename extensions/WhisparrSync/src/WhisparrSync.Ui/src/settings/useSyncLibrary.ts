@@ -18,6 +18,7 @@ import {
   whisparrSyncGetSyncPreviewQueryKey,
   whisparrSyncStartSyncPreviewMutation,
   whisparrSyncStartSyncRunMutation,
+  type BulkJobStatus,
   type SyncPreviewRead,
   type SyncPreviewView,
 } from "../wire";
@@ -70,6 +71,12 @@ export interface UseSyncLibrary {
   /** Whether the enqueue was refused, in which case nothing was changed. */
   readonly refused: boolean;
   readonly sync: () => void;
+}
+
+function resultOf(run: BulkJobStatus | undefined): SyncRunResult | null {
+  if (run?.status !== "completed" || run.summary === null) return null;
+  // A sync counts a scene Whisparr already had as skipped, which is not a fault.
+  return { summary: run.summary, partial: (run.entitiesRefused ?? 0) > 0 };
 }
 
 export function useSyncLibrary(): UseSyncLibrary {
@@ -223,14 +230,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     recountFailed,
     syncRunning,
     runFailed: run !== undefined && runHasStopped(run.status) && run.status !== "completed",
-    runResult:
-      run?.status === "completed" && run.summary !== null
-        ? {
-            summary: run.summary,
-            // A sync counts a scene Whisparr already had as skipped, which is not a fault.
-            partial: (run.entitiesRefused ?? 0) > 0,
-          }
-        : null,
+    runResult: resultOf(run),
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,
