@@ -140,11 +140,48 @@ public sealed class ImportCoreIdentityTests
     {
         var log = new CapturingLogger<ImportCoreIdentityTests>();
         var ingest = new Ingest(log);
-        ingest.Library.EnrichmentFailure = new OperationCanceledException();
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken);
+        ingest.Library.Enriching = stopping.Cancel;
+        ingest.Library.EnrichmentFailure = new OperationCanceledException(stopping.Token);
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => ingest.DeliverAsync());
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ingest.DeliverAsync(ct: stopping.Token));
 
         Assert.DoesNotContain(log.Entries, entry => entry.EventId == ContainedEnrichmentEventId);
+    }
+
+    // A request past its time limit raises the same type a shutdown does, and nothing was cancelled.
+    [Fact]
+    public async Task ASourceThatDoesNotAnswerInTimeStillLeavesTheFileImported()
+    {
+        var log = new CapturingLogger<ImportCoreIdentityTests>();
+        var ingest = new Ingest(log);
+        ingest.Library.EnrichmentFailure = new TaskCanceledException();
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
+
+        Assert.Single(log.Entries, entry => entry.EventId == ContainedEnrichmentEventId);
+    }
+
+    // The scene kept its identifier and got nothing else, so the next delivery of the file asks the
+    // source again. Once it has details it is not asked a third time.
+    [Fact]
+    public async Task ASceneTheSourceCouldNotAnswerForGetsItsDetailsOnTheNextDelivery()
+    {
+        var ingest = new Ingest();
+        ingest.Library.EnrichmentFailure = new HttpRequestException();
+        await ingest.DeliverAsync();
+        ingest.Library.Held[VerifiedPath] = new HeldFile(1);
+        ingest.Library.WithNoDetails.Add(1);
+        ingest.Library.EnrichmentFailure = null;
+
+        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync());
+        Assert.Equal(2, ingest.Library.Enriched.Count);
+
+        ingest.Library.WithNoDetails.Clear();
+        await ingest.DeliverAsync();
+        Assert.Equal(2, ingest.Library.Enriched.Count);
+        Assert.Single(ingest.Library.Stamped);
     }
 
     private sealed class Ingest(ILogger? log = null)
@@ -157,11 +194,12 @@ public sealed class ImportCoreIdentityTests
 
         public Task<ImportOutcome> DeliverAsync(
             MetadataSource source = MetadataSource.StashDb,
-            string? remoteId = RemoteId)
+            string? remoteId = RemoteId,
+            CancellationToken? ct = null)
             => ImportCores.Over(WhisparrRoot, Library, Paths, Store, log: log)
                 .IngestAsync(
                     new ImportCandidate(
                         source, ReportedPath, ReportedSize, remoteId),
-                    TestContext.Current.CancellationToken);
+                    ct ?? TestContext.Current.CancellationToken);
     }
 }

@@ -115,7 +115,7 @@ public sealed class CoveLibraryPortTests
     // Ordered rather than whichever row the database answers first, so a second reading of one item
     // names the same folder and an arrival is not placed somewhere new on a redelivery.
     [Fact]
-    public async Task TheFileAnItemHoldsIsOnePathAndAnItemHoldingNoneAnswersNothing()
+    public async Task TheFilesAnItemHoldsAreAnsweredInPathOrderAndAnItemHoldingNoneAnswersNothing()
     {
         await using var library = await LibraryFixture.CreateAsync();
         var videoId = await library.SeedVideoWithFileAsync("/data/second.mp4");
@@ -123,8 +123,24 @@ public sealed class CoveLibraryPortTests
         var holdingNothing = await library.SeedVideoWithFileAsync("/data/other.mp4");
         Assert.Equal(1, await library.Port.DetachSupersededFilesAsync(holdingNothing, "/data/none.mp4", Ct));
 
-        Assert.Equal("/data/first.mp4", await library.Port.HeldFilePathOfAsync(videoId, Ct));
-        Assert.Null(await library.Port.HeldFilePathOfAsync(holdingNothing, Ct));
+        Assert.Equal(
+            ["/data/first.mp4", "/data/second.mp4"], await library.Port.HeldFilePathsOfAsync(videoId, Ct));
+        Assert.Empty(await library.Port.HeldFilePathsOfAsync(holdingNothing, Ct));
+    }
+
+    // Details are applied over a scene's own values, so any one of them keeps a reader's scene from
+    // being given the source's record again.
+    [Fact]
+    public async Task ASceneWithAnyDetailOfItsOwnIsNotReadAsHavingNone()
+    {
+        await using var library = await LibraryFixture.CreateAsync();
+        var bare = await library.SeedVideoWithFileAsync("/data/bare.mp4");
+        var titled = await library.SeedVideoWithFileAsync("/data/titled.mp4", title: "A Title");
+        var dated = await library.SeedVideoWithFileAsync("/data/dated.mp4", date: new DateOnly(2020, 1, 1));
+
+        Assert.True(await library.Port.HasNoDetailsAsync(bare, Ct));
+        Assert.False(await library.Port.HasNoDetailsAsync(titled, Ct));
+        Assert.False(await library.Port.HasNoDetailsAsync(dated, Ct));
     }
 
     // The scan service is a double, because this extension does not reference the assembly the real one

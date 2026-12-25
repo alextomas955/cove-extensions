@@ -80,6 +80,10 @@ export const IMPORT_CAUSE_AMBIGUOUS_IDENTITY =
 export const IMPORT_CAUSE_HELD_WITHOUT_SCENE =
   "Cove could not tell which scene this file belongs to. Cove did not import it.";
 
+/** Cove holds the file on one video, and another video carries the scene's ID. */
+export const IMPORT_CAUSE_HELD_BY_ANOTHER_VIDEO =
+  "Cove has this file on a different video from the one with this scene's ID. If they are the same scene, select both on the Videos page and select Merge.";
+
 /** Heads one Whisparr root folder's outstanding refusals. */
 export function importRefusalsUnderRootHeading(root: string): string {
   return `Under ${root}`;

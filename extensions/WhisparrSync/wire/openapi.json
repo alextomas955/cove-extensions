@@ -4027,7 +4027,8 @@
           "noLibraryFolders",
           "importUnavailable",
           "ambiguousIdentity",
-          "heldWithoutScene"
+          "heldWithoutScene",
+          "heldByAnotherVideo"
         ]
       },
       "ImportRetryOutcome": {

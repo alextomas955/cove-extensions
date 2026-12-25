@@ -29,6 +29,7 @@ public sealed class ImportBannerEndpointTests
         (ImportRefusalCause.ImportUnavailable, "importUnavailable"),
         (ImportRefusalCause.AmbiguousIdentity, "ambiguousIdentity"),
         (ImportRefusalCause.HeldWithoutScene, "heldWithoutScene"),
+        (ImportRefusalCause.HeldByAnotherVideo, "heldByAnotherVideo"),
     ];
 
     [Fact]

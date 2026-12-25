@@ -258,6 +258,7 @@ files, and under each file the reason:
 | Cove's import was not available when this file arrived.                                                                                                              | The file is already in your library path. Run a library scan in Cove to import it.                                                                                                     |
 | More than one Cove video has this scene's ID. Select those videos on the Videos page and select Merge.                                                               | Merge the duplicate videos in Cove.                                                                                                                                                    |
 | Cove could not tell which scene this file belongs to. Cove did not import it.                                                                                        | Cove matches the file to a scene by its StashDB or ThePornDB ID. Check that the scene has an ID in Whisparr, and that a Cove video has the same ID.                                    |
+| Cove has this file on a different video from the one with this scene's ID. If they are the same scene, select both on the Videos page and select Merge.              | Merge the two videos in Cove. If they are different scenes, correct the ID on the video that has the wrong one.                                                                        |
 
 A file leaves the block by itself in two cases:
 

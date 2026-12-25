@@ -15,4 +15,8 @@ internal sealed record ImportCandidate(
     MetadataSource? Source,
     string ReportedPath,
     long? ReportedSize,
-    string? RemoteId);
+    string? RemoteId)
+{
+    // The backstop reads the record at its mark on every pass.
+    public bool ReadByAnEarlierPass { get; init; }
+}

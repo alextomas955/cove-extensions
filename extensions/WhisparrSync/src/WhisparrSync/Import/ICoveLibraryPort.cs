@@ -115,12 +115,12 @@ public interface ICoveLibraryPort
     /// </returns>
     Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct);
 
-    /// <summary>Where the library keeps the file <paramref name="videoId"/> holds.</summary>
+    /// <summary>Where the library keeps the files <paramref name="videoId"/> holds.</summary>
     /// <returns>
-    /// Null where the item holds no file. One row whatever the item holds, ordered by path, so two
-    /// readings of one item answer the same file.
+    /// Empty where the item holds no file. Ordered by path, so two readings of one item name the same
+    /// file first. Bounded by one item's file count, never by the library.
     /// </returns>
-    Task<string?> HeldFilePathOfAsync(int videoId, CancellationToken ct);
+    Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct);
 
     /// <summary>
     /// Clears the video key on every file row of <paramref name="videoId"/> except the row at
@@ -170,11 +170,17 @@ public interface ICoveLibraryPort
     /// <returns>Whether a row was written.</returns>
     Task<bool> StampIdentityAsync(int videoId, string endpoint, string remoteId, CancellationToken ct);
 
+    /// <summary>
+    /// Whether every field <see cref="EnrichAsync"/> would overwrite on <paramref name="videoId"/> is
+    /// blank.
+    /// </summary>
+    Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct);
+
     /// <summary>Applies the source's record for <paramref name="remoteId"/> to <paramref name="videoId"/>.</summary>
     /// <remarks>
     /// The host applies its record with the overwriting default when no import configuration is
     /// passed, and no configuration at that call would make a second application safe. A caller
-    /// must never make this call twice for one scene.
+    /// must never repeat this call for a scene that has details.
     /// </remarks>
     /// <returns>Whether the host could be reached and applied a record.</returns>
     /// <exception cref="InvalidOperationException">

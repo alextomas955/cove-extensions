@@ -117,6 +117,23 @@ public sealed class ImportCoreArrivalTests
         Assert.Single(ingest.Library.Imported);
     }
 
+    // The reader renamed or moved the file after the first delivery, so no row is at the name the
+    // arrival would be placed under. The scene's own file is the arrival's bytes.
+    [Fact]
+    public async Task ASecondDeliveryOfAnArrivalTheReaderRenamedGivesItNoSecondNameAndNoSecondRow()
+    {
+        var ingest = new Ingest();
+        ingest.Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
+        ingest.Links.PlaceLink(ReadersOwnName, ArrivalInTheTree);
+        ingest.Holds(ReadersOwnName);
+        ingest.Links.AnswerLink(OrdinaryPath, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync());
+
+        Assert.Empty(ingest.Library.Imported);
+        Assert.DoesNotContain("link", ingest.Links.Calls.Select(call => call.Verb));
+    }
+
     // A library run hands the instance one of these per owned file, and the instance reports every
     // one of them back. Placed and registered they become a second row per file, carrying no title
     // and sitting at the top of the reader's library root under a file number.

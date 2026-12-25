@@ -189,6 +189,62 @@ public sealed class BackstopPassTests
             Assert.Single(pass.Library.Scans).Order());
     }
 
+    // The record at the mark is read again by every pass. A scan for it each time would keep an
+    // exclusive job in Cove's queue for as long as nothing newer arrives.
+    [Fact]
+    public async Task ALaterPassOverTheSameNewestRecordStartsNoSecondScan()
+    {
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
+        pass.Answering(Page([Noon]));
+        await pass.RunAsync();
+        pass.Library.Held["/data/scene.mp4"] = new HeldFile(1);
+
+        await pass.RunAsync();
+
+        Assert.Equal(2, pass.Client.Histories.Count);
+        Assert.Single(pass.Library.Scans);
+    }
+
+    // A success clears the refusals listed for its root. The record at the mark is the oldest of the
+    // three and is already in the library, so it says nothing about the two that came after it.
+    [Fact]
+    public async Task FilesThatDidNotArriveStayListedPastAnOlderFileThatIsInTheLibrary()
+    {
+        using var pass = new Pass(mark: Noon.AddMinutes(-2));
+        pass.Answering(PageOfDistinctPaths(3));
+        pass.Paths.Absent.UnionWith(["/data/scene0.mp4", "/data/scene1.mp4"]);
+        pass.Library.Held["/data/scene2.mp4"] = new HeldFile(1);
+
+        await pass.RunAsync();
+
+        Assert.Equal(
+            [PathOf(0), PathOf(1)],
+            Assert.Single((await pass.StoredAsync()).InstanceSettings.ImportRefusals)
+                .NewestPaths.Select(entry => entry.Path));
+    }
+
+    // An answer nobody got says nothing about the files, so moving the mark would skip them for good.
+    [Fact]
+    public async Task APassThatCannotReadTheRootFoldersKeepsTheMarkAndTheNextTakesTheFilesIn()
+    {
+        var mark = Noon.AddMinutes(-5);
+        var unreachable = new RecordingWhisparrClient();
+        unreachable.Unreachable.Add(nameof(IWhisparrClient.ReadRootFoldersAsync));
+        using var pass = new Pass(mark) { Roots = InstanceRoots.ReadFrom(unreachable) };
+        pass.Answering(PageOfDistinctPaths(3), PageOfDistinctPaths(3));
+
+        var first = await pass.RunAsync();
+
+        Assert.Equal(BackstopPassOutcome.RefusedUnreachable, first.Outcome);
+        Assert.Equal(mark, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
+
+        pass.Roots = InstanceRoots.Of("/whisparr-media");
+        await pass.RunAsync();
+
+        Assert.Equal(3, pass.Library.Imported.Count);
+        Assert.Empty((await pass.StoredAsync()).InstanceSettings.ImportRefusals);
+    }
+
     // Control for the test above: without it, a pass that started a scan on every run would satisfy the
     // same "exactly one scan" assertion.
     [Fact]
@@ -405,8 +461,8 @@ public sealed class BackstopPassTests
         Assert.Equal(BackstopPassOutcome.Walked, result.Outcome);
         Assert.Equal(Noon, (await pass.StoredAsync()).Connection?.BackstopWatermarkUtc);
         Assert.Equal(
-            [.. Enumerable.Range(0, 61).Select(offset => LibraryPathOf(NewestRecordId - offset))],
-            pass.Library.Imported.Select(import => import.Path));
+            [.. Enumerable.Range(0, 61).Select(offset => LibraryPathOf(NewestRecordId - offset)).Order()],
+            pass.Library.Imported.Select(import => import.Path).Order());
     }
 
     // A bulk import of more than one page of records at one instant produces two pages with the same
@@ -807,6 +863,9 @@ public sealed class BackstopPassTests
 
         public PresentPaths Paths { get; } = new();
 
+        // Replaced between passes to change what the instance answers for its root folders.
+        public ReportedRootPort Roots { get; set; } = InstanceRoots.Of("/whisparr-media");
+
         // The metadata servers Cove holds. Replaced to add or remove one between passes.
         public ProviderEndpointPort Providers { get; set; } = TestProviderCatalogues.EverySource();
 
@@ -831,7 +890,7 @@ public sealed class BackstopPassTests
                         Log),
                     Gate,
                     new ImportCore(
-                        InstanceRoots.Of("/whisparr-media"),
+                        Roots,
                         Library,
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),

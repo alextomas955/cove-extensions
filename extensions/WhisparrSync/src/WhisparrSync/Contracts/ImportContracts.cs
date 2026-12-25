@@ -80,6 +80,12 @@ public enum ImportRefusalCause
     /// named, either because it named none or because none matches.
     /// </summary>
     HeldWithoutScene,
+
+    /// <summary>
+    /// The library holds the file on one item, and another item carries the identifier the delivery
+    /// named.
+    /// </summary>
+    HeldByAnotherVideo,
 }
 
 /// <summary>One offending path, and why it was not imported.</summary>

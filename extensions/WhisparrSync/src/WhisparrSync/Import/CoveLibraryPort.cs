@@ -187,21 +187,14 @@ internal sealed class CoveLibraryPort(
         return file => file.Path.ToUpper() == folded;
     }
 
-    public async Task<string?> HeldFilePathOfAsync(int videoId, CancellationToken ct)
-    {
-        // One row, ordered so an item holding several answers the same one every time. The
-        // ordering and the limit are the database's: an item reaches the size of the library.
-        var paths = await db.Set<VideoFile>()
+    public async Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct)
+        => await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(file => file.VideoId == videoId)
             .OrderBy(file => file.Path)
             .Select(file => file.Path)
-            .Take(1)
             .ToListAsync(ct)
             .ConfigureAwait(false);
-
-        return paths.Count == 0 ? null : paths[0];
-    }
 
     public async Task<IdentityResolution> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)
@@ -258,6 +251,20 @@ internal sealed class CoveLibraryPort(
         await SaveAsync(ct).ConfigureAwait(false);
         return true;
     }
+
+    public Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct)
+        => db.Set<Video>()
+            .AsNoTracking()
+            .AnyAsync(
+                video => video.Id == videoId
+                    && string.IsNullOrWhiteSpace(video.Title)
+                    && string.IsNullOrWhiteSpace(video.Code)
+                    && string.IsNullOrWhiteSpace(video.Details)
+                    && string.IsNullOrWhiteSpace(video.Director)
+                    && video.Date == null
+                    && video.ProductionDate == null
+                    && video.StudioId == null,
+                ct);
 
     public async Task<bool> EnrichAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
