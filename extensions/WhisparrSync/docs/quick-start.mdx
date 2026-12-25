@@ -63,8 +63,10 @@ If step 2 says _Whisparr could not reach Cove at these addresses:_ instead, see
 ![The setup check titled Whisparr Sync is set up, naming the connected Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
 
 When no check fails, the steps go away and the section is titled **Whisparr Sync is set up**. A
-check marked **Warning** blocks nothing. Until every check passes, Whisparr Sync changes nothing in
-Whisparr except the webhook registration, which is how the webhook check passes.
+check marked **Warning** blocks nothing. Until every check passes, Whisparr Sync makes at most two
+changes in Whisparr: it adds the import webhook, and it turns Whisparr's own file renaming off if
+you use the Renamer extension. See
+[Who names a new download](./linking#who-names-a-new-download).
 [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
 ## 5. Add your library to Whisparr

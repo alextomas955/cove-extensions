@@ -109,14 +109,31 @@ select **Check again**.
 | Metadata source      | Whisparr asks for the source during its first-time setup. Finish that setup in Whisparr.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Cove metadata server | This check only warns, but Cove holds Whisparr's imports until it passes, so no scene arrives without its details. In Cove, go to **Settings → Data Sources & Data → Metadata Servers** and add the server with its API key. Cove imports the held files within 15 minutes. Without the server, the Missing tab cannot list scenes either.                                                                                                                                                                                    |
 | Root folder          | When Whisparr has no root folder, add one in Whisparr's **Settings → Media Management**, in **Root Folders**. When a root folder matches no Cove library path, add the folder that holds it as a library path in Cove, or remove the root folder from Whisparr. If Cove cannot work out the path Whisparr uses, enter it under [Folder paths in Whisparr](./settings#folder-paths-in-whisparr). A library path Cove has scanned no video in yet gives Cove nothing to compare with: add one video to it and scan the library. |
-| File renaming        | In Whisparr, go to **Settings → Media Management**. In **Movie Naming**, turn **Rename Movies** and **Rename Scenes** off, then save. With renaming on, Whisparr moves the files Cove gives it out of the folders Cove made for them.                                                                                                                                                                                                                                                                                         |
+| File renaming        | In Whisparr, go to **Settings → Media Management** and select **Show Advanced**. In **File Management**, turn **Automatically Rename Folders and Files** off, then save. With it on, Whisparr moves the files Cove gives it out of the folders Cove made for them. If the check only warns, see [File renaming warns while Renamer is on](#file-renaming-warns-while-renamer-is-on).                                                                                                                                          |
 | Hard links           | In Whisparr, go to **Settings → Media Management**. In **Importing**, turn **Use Hardlinks instead of Copy** on, then save. With it off, Whisparr copies every file in full and your library uses twice the disk.                                                                                                                                                                                                                                                                                                             |
 | Library write access | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Import webhook       | In the second setup step, select **Connect Whisparr to Cove**.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Monitor New Items    | This check only warns. In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr adds the new scenes it finds for a studio or performer you monitor, but does not monitor them, so it does not download them.                                                                                                                                                                                                                                                             |
 
-When Cove cannot read a Whisparr setting, the check fails and says so. Cove does not assume a value.
-Check that Whisparr is running, then select **Check again**.
+When Cove cannot read a Whisparr setting, the check fails or warns, and says so. Cove does not assume
+a value. Check that Whisparr is running, then select **Check again**.
+
+### File renaming warns while Renamer is on
+
+Renamer names your files, so Cove turns Whisparr's **Rename Movies** and **Rename Scenes** off. The
+warning means they are still on: Whisparr did not answer, or did not accept the change. It blocks
+nothing. Until it is gone, new downloads arrive under Whisparr's name.
+
+1. Select **Check again**. Cove tries the change again.
+2. If the warning stays, in Whisparr go to **Settings → Media Management**. In **Movie Naming**, turn
+   **Rename Movies** and **Rename Scenes** off, then save.
+3. If Whisparr does not save, it marks a naming format that it no longer accepts. Correct that format,
+   then save again.
+
+### A scene shows an extra file after a rename in Whisparr
+
+**Rename Files** or **Preview Rename** was used on a scene that Cove linked. See
+[Do not rename linked scenes in Whisparr](./linking#do-not-rename-linked-scenes-in-whisparr).
 
 ### The library write access check fails
 

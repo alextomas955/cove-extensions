@@ -26,8 +26,10 @@ sync also adds the scenes Whisparr does not have yet.
 [setup check](./settings#setup-check) fails. The top of the **Whisparr Sync**
 settings tab lists each check that fails. Three of its checks govern linking:
 
-- **File renaming**: Whisparr's **Rename Movies** and **Rename Scenes** must be off. With renaming
-  on, Whisparr moves what it imports out of the folder Cove made for it.
+- **File renaming**: Whisparr's **Automatically Rename Folders and Files** must be off. With it on,
+  Whisparr moves the second names out of the folders Cove made for them each time it refreshes a
+  scene. **Rename Movies** and **Rename Scenes** are different settings. See
+  [Who names a new download](#who-names-a-new-download).
 - **Hard links**: Whisparr's **Use Hardlinks instead of Copy** must be on. With it off, Whisparr
   copies every file in full and your library uses twice the disk.
 - **Library write access**: Cove must be able to write in each library path that matches a Whisparr root
@@ -35,6 +37,42 @@ settings tab lists each check that fails. Three of its checks govern linking:
 
 A run checks the setup again when it starts. If a check fails then, the run sends nothing to
 Whisparr, builds no folder and makes no second name.
+
+## Do not rename linked scenes in Whisparr
+
+Do not use Whisparr's **Rename Files** or **Preview Rename** on a scene whose file Cove linked, on
+the scene's own page, from a list or from a studio or performer. This applies to everyone, whether
+Whisparr's rename settings are on or off. Cove cannot block it.
+
+They do not rename your file. They move its second name out of `.wsync`, into a folder and a name
+that Whisparr makes up. Cove's next scan can then list that name as a second file of the same
+video. The next linking run makes a new second name in `.wsync`, but it leaves the extra one where
+Whisparr put it, because Cove never deletes a name it did not make.
+
+If Whisparr has a scene at your own file, because no linking run has reached it yet, both rename your
+file itself.
+
+To rename files you own, use the [Renamer extension](/extensions/renamer).
+
+## Who names a new download
+
+**Rename Movies** and **Rename Scenes**, in Whisparr's **Settings → Media Management**, decide the
+name of each file Whisparr downloads from then on. They do not rename the files you already own.
+
+- **Without the Renamer extension**, the two settings are yours to choose. With them on, a new
+  download arrives in your library under the name Whisparr gives it. With them off, it keeps its
+  release name.
+- **With the Renamer extension on**, Renamer names your files. Cove turns the two settings off in
+  Whisparr, and the settings tab says so. A new download keeps its release name until Renamer
+  renames it. Renamer does that on its own only while its **Auto-rename on update** is on, which is
+  off by default. See [Rename automatically](/extensions/renamer/how-to/rename-automatically).
+
+Cove turns the settings off when you connect Whisparr, when you select **Check again**, soon after
+you turn Renamer on, and every 15 minutes after that. It changes no other naming setting.
+
+If you turn Renamer off or uninstall it, Cove changes nothing back on its own. You can then have Cove
+turn on again the settings it turned off, or leave them off. If you turn them on in Whisparr
+yourself, Cove leaves them on.
 
 ## What Whisparr shows you now
 
@@ -63,9 +101,11 @@ Cove's own library scan never looks inside it. The folder carries a `.coveignore
 line is `*`, which is how Cove is told to skip everything below a folder, so the second names never
 turn up in your library as duplicates.
 
-**Whisparr builds folders in there too.** Once an entry is registered inside `.wsync`, anything
-Whisparr imports for that entry lands in a folder Whisparr composes for itself under the same place,
-named its own way. So folders will appear in there that Cove did not make.
+**Whisparr puts files in there too.** When Whisparr downloads a better file for a scene that already
+has one, the new file goes in that scene's folder inside `.wsync`, and Cove gives it a name in your
+library. The first download for a scene that has no file goes in the folder that Whisparr's own
+folder format names, under its root folder. That is usually a folder in your library that you can
+see.
 
 ## When you rename, move or delete a file
 
