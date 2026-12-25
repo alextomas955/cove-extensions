@@ -305,7 +305,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<IJobService>(host.Jobs);
         builder.Services.AddSingleton(ImportCores.FollowingUp(
             host.FollowUpScan,
-            new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, videoId =>
+            new RenamerFollowUp(RenamerHost.WithRenamer().Presence, host.FollowUpScan, videoId =>
             {
                 host.UpdatesPublished.Add(videoId);
                 return host.Renaming();

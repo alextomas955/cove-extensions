@@ -2,6 +2,7 @@ using System.Globalization;
 using Cove.Plugins;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Import;
 using WhisparrSync.Renaming;
 using WhisparrSync.Tests.TestSupport;
@@ -10,23 +11,57 @@ namespace WhisparrSync.Tests.Renaming;
 
 public sealed class RenamerFollowUpTests
 {
-    // One job for a batch, and a batch never larger than one job may link.
-    [Fact]
-    public void ABurstStartsOneJobForEachFullBatchAndOneForTheRest()
-    {
-        var started = new List<IReadOnlyList<DownloadToLink>>();
-        var followUp = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => Task.CompletedTask);
+    private readonly FollowUpScanCoalescer _scan =
+        new(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance);
 
+    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void AJobTakesAtMostItsCeilingAndLeavesTheRestForTheNext()
+    {
+        var followUp = FollowUp();
         for (var video = 1; video <= RenamerFollowUp.BatchCeiling + 1; video++)
         {
-            followUp.NoteToLink(new DownloadToLink(
-                video, video.ToString(CultureInfo.InvariantCulture), video, TellRenamer: true));
+            followUp.NoteToLink(Download(video, video));
         }
 
-        followUp.StartLinking();
-        followUp.StartLinking();
+        Assert.Equal(RenamerFollowUp.BatchCeiling, followUp.Take().Count);
+        Assert.True(followUp.AnyToLink);
+        Assert.Single(followUp.Take());
+        Assert.False(followUp.AnyToLink);
+    }
 
-        Assert.Equal([RenamerFollowUp.BatchCeiling, 1], started.Select(batch => batch.Count));
+    // Whisparr records the file it was given last. The backstop can read the earlier download's record
+    // after the later one arrived.
+    [Theory]
+    [InlineData(1000, 1001)]
+    [InlineData(1001, 1000)]
+    public async Task OfTwoDownloadsOfOneVideoTheLaterIsLinkedAndTheOtherScanned(int first, int second)
+    {
+        var followUp = FollowUp();
+
+        followUp.NoteToLink(Download(1, first));
+        followUp.NoteToLink(Download(1, second) with { TellRenamer = false });
+
+        Assert.Equal(Download(1, 1001), Assert.Single(followUp.Take()));
+        Assert.Equal(["file 1000"], await ScannedAsync());
+    }
+
+    // Nothing says when the setup checks will pass, and the files need their previews before that.
+    [Fact]
+    public async Task DownloadsThatWaitForTheSetupAreScannedNowAndStayLeftToLink()
+    {
+        var followUp = FollowUp();
+        followUp.NoteToLink(Download(1, 1000));
+
+        followUp.WaitForSetup([Download(2, 1001)]);
+        followUp.NoteToLink(Download(3, 1002));
+
+        Assert.True(followUp.WaitsForSetup);
+        Assert.Equal(["file 1000", "file 1001", "file 1002"], await ScannedAsync());
+        followUp.SetupIsReady();
+        Assert.False(followUp.WaitsForSetup);
+        Assert.Equal([1, 2, 3], followUp.Take().Select(download => download.VideoId));
     }
 
     // Resolved from the container the extension composes, over Cove's own extension manager. The event
@@ -63,5 +98,23 @@ public sealed class RenamerFollowUpTests
 
         Assert.True(renamed);
         Assert.Equal(new ExtensionEvent("video.updated", "video", 7), Assert.Single(cove.Events));
+    }
+
+    private RenamerFollowUp FollowUp()
+        => new(RenamerHost.WithRenamer().Presence, _scan, _ => Task.CompletedTask);
+
+    private static DownloadToLink Download(int videoId, int fileId)
+        => new(videoId, videoId.ToString(CultureInfo.InvariantCulture), fileId, TellRenamer: true);
+
+    private async Task<IEnumerable<string>> ScannedAsync()
+    {
+        var library = new RecordingLibrary(reached: true, ["/data"]);
+        for (var file = 1000; file < 1003; file++)
+        {
+            library.FilePaths[file] = "file " + file.ToString(CultureInfo.InvariantCulture);
+        }
+
+        await _scan.FlushAsync(library, TestCt);
+        return Assert.Single(library.Scans).Order(StringComparer.Ordinal);
     }
 }

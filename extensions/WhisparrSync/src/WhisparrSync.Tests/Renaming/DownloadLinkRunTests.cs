@@ -1,6 +1,7 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Renaming;
 using WhisparrSync.Tests.TestSupport;
@@ -96,6 +97,32 @@ public sealed class DownloadLinkRunTests
         Assert.Equal(RenamerFollowUp.BatchCeiling, host.UpdatesPublished.Count);
         Assert.Empty(early.Scans);
         Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
+    }
+
+    // Whisparr is reached for nothing while a setup check fails. The files need their previews before
+    // the check passes, and their links after it.
+    [Fact]
+    public async Task WhereASetupCheckFailsAtTheStartOfTheJobTheDownloadsAreScannedAndLinkedByALaterJob()
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var downloads = await SeedDownloadsAsync(host);
+        host.Setup = MonitorHost.NotReady;
+
+        Enqueue(host, downloads);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Empty(host.Client.Acting);
+        Assert.Empty(host.TreeLinks.Links);
+        Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
+        Assert.True(RenamerIn(host).WaitsForSetup);
+
+        host.Setup = MonitorHost.Ready;
+        Enqueue(host);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(2, host.TreeLinks.Links.Count);
+        Assert.Equal(downloads.Select(download => download.VideoId), host.UpdatesPublished);
+        Assert.False(RenamerIn(host).AnyToLink);
     }
 
     // Whisparr holds no entry for the scenes, so nothing is linked. Whisparr would lose a file Renamer
@@ -239,8 +266,20 @@ public sealed class DownloadLinkRunTests
     }
 
     private static void Enqueue(MonitorHost host, IReadOnlyList<DownloadToLink> downloads)
-        => host.Extension.EnqueueDownloadLink(
-            host.Services.GetRequiredService<IServiceScopeFactory>(), downloads);
+    {
+        foreach (var download in downloads)
+        {
+            RenamerIn(host).NoteToLink(download);
+        }
+
+        Enqueue(host);
+    }
+
+    private static void Enqueue(MonitorHost host)
+        => host.Extension.EnqueueDownloadLink(host.Services.GetRequiredService<IServiceScopeFactory>());
+
+    private static RenamerFollowUp RenamerIn(MonitorHost host)
+        => host.Services.GetRequiredService<ImportFollowUp>().Renamer;
 
     private static async Task<IReadOnlyList<DownloadToLink>> SeedDownloadsAsync(MonitorHost host)
     {

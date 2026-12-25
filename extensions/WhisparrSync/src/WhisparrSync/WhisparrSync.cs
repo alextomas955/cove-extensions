@@ -123,8 +123,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
                 services.GetRequiredService<IServiceScopeFactory>(), remoteIds, ct)),
             new RenamerFollowUp(
                 services.GetRequiredService<RenamerPresence>(),
-                downloads => EnqueueDownloadLink(
-                    services.GetRequiredService<IServiceScopeFactory>(), downloads),
+                services.GetRequiredService<FollowUpScanCoalescer>(),
                 // What Cove's event bus does with this event, except that it can be awaited.
                 videoId => Task.Run(() => services.GetRequiredService<ExtensionManager>()
                     .DispatchEventAsync(new ExtensionEvent("video.updated", "video", videoId))))));
