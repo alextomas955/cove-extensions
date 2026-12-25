@@ -75,6 +75,8 @@ named its own way. So folders will appear in there that Cove did not make.
   second name on the new drive, moves Whisparr's entry to the folder there, and takes the name on
   the old drive back, which frees the bytes it was still holding.
 - **You delete it.** The next run takes the second name back, and the space comes back with it.
+- **You delete it and add another file for the same scene.** The next **Link my files** run gives
+  Whisparr the new file.
 
 ## What a run tells you
 

@@ -133,6 +133,11 @@ internal sealed class SceneTreeLinking(
     // with a history entry and a notification for each. So a file still there is counted and nothing
     // is sent.
     //
+    // A link with no other name is one whose file left the library, for example because the reader
+    // replaced it. Where another link still has its library name, the links without one are left
+    // out, held or not. Where none has, the count settles nothing: some network shares report one
+    // name for every file.
+    //
     // Answers whether the instance gave no answer for one of the files or for an import.
     internal async Task<bool> AttachInTreeAsync(
         AddressedTree addressed, int entityId, string? heldFile, CancellationToken ct)
@@ -140,24 +145,32 @@ internal sealed class SceneTreeLinking(
         ArgumentNullException.ThrowIfNull(addressed);
 
         var scene = new RegisteredScene(entityId, addressed.OnInstance);
-        var identified = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
+        var linked = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
+        var inLibrary = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
+        var recorded = false;
         foreach (var name in tree.Links.NamesIn(addressed.EntityFolder))
         {
-            if (string.Equals(name, heldFile, StringComparison.Ordinal))
-            {
-                tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
-                return false;
-            }
-
+            recorded |= string.Equals(name, heldFile, StringComparison.Ordinal);
             if (PathCandidateGuard.CandidateUnder(addressed.EntityFolder, name) is { } path
                 && tree.Links.Identify(path) is { } file
                 && TreePathGuard.IsComposedName(name, file.Identity))
             {
-                identified[name] = scene;
+                linked[name] = scene;
+                if (file.Names > 1)
+                {
+                    inLibrary[name] = scene;
+                }
             }
         }
 
-        var (run, unread) = await AttachAsync(addressed.OnInstance, identified, ct)
+        var files = inLibrary.Count > 0 ? inLibrary : linked;
+        if (recorded && (files.ContainsKey(heldFile!) || !linked.ContainsKey(heldFile!)))
+        {
+            tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
+            return false;
+        }
+
+        var (run, unread) = await AttachAsync(addressed.OnInstance, files, ct)
             .ConfigureAwait(false);
         tally.Add(run);
         return unread;
