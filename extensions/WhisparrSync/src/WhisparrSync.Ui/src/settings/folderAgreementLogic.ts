@@ -3,11 +3,11 @@ import type {
   FolderAgreementRootLine,
   FolderMappingSaveResult,
 } from "../wire";
+import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../common/ui/copy";
 import {
   folderAgreementTriedSentence,
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
-  FOLDER_INSTANCE_DECLARES_NO_ROOT,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
   FOLDER_NO_FILE_TO_PROBE_WITH,
@@ -30,7 +30,7 @@ export type FolderSaveAnswer =
 
 // Keyed by the wire enum, so a refusal added to it fails this build until it gets a sentence.
 const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
-  instanceDeclaresNoRoot: FOLDER_INSTANCE_DECLARES_NO_ROOT,
+  instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noFileToProbeWith: FOLDER_NO_FILE_TO_PROBE_WITH,
   nothingResolved: FOLDER_NOTHING_RESOLVED,
   moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,

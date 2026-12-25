@@ -106,11 +106,11 @@ export async function sceneBatchSelected(
       body: { entityType: payload.entityType, verb: chosen.verb, coveIds: payload.entityIds },
       throwOnError: true,
     }));
-  } catch (refusal) {
+  } catch (error) {
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay, where the choice was made.
-    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(refusal)));
+    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(error)));
     return { cancelled: true };
   }
 

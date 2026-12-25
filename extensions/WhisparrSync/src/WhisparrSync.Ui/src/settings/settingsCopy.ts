@@ -8,12 +8,7 @@ import type {
   WhisparrRenamingView,
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import {
-  INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  SETUP_CHECK_NAME,
-  SOURCE_NAME,
-  groupThousands,
-} from "../common/ui/copy.ts";
+import { SETUP_CHECK_NAME, SOURCE_NAME, groupThousands } from "../common/ui/copy.ts";
 
 /** "a", "a and b", "a, b and c". */
 function listWithAnd(items: readonly string[]): string {
@@ -178,9 +173,6 @@ export const FOLDER_NOTHING_RESOLVED =
 /** Several candidates held one, so which of them the folder means was not settled. */
 export const FOLDER_MORE_THAN_ONE_RESOLVED =
   "Whisparr has this file at more than one path. Enter the right one.";
-
-/** The instance declares no folder of its own to rebuild a path under. */
-export const FOLDER_INSTANCE_DECLARES_NO_ROOT = INSTANCE_OFFERS_NO_ROOT_FOLDER;
 
 /** Cove holds no file under this folder to establish the agreement from. Nothing is misconfigured. */
 export const FOLDER_NO_FILE_TO_PROBE_WITH =
