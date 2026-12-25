@@ -12,7 +12,8 @@ internal readonly record struct SceneProfileNames(
 
 // The cutoff is an id on the profile, not a name, and not a member of the scene at all, so it
 // resolves against the profile's own items or it resolves to nothing. An id there names either one
-// quality or a whole group of them.
+// quality or a whole group of them. Whisparr keeps the id on a profile that allows no
+// upgrades and does not use it there, so it is named only where the profile allows them.
 internal static class SceneCutoffProjector
 {
     // A null answer, an unsuccessful one and one that cannot be read each establish nothing. A
@@ -45,13 +46,19 @@ internal static class SceneCutoffProjector
 
                 return new SceneProfileNames(
                     SceneRowProjector.TextIn(profile, "name"),
-                    NumberIn(profile, "cutoff") is { } cutoff ? NameOf(profile, cutoff) : null,
+                    AllowsUpgrades(profile) && NumberIn(profile, "cutoff") is { } cutoff
+                        ? NameOf(profile, cutoff)
+                        : null,
                     ReadDidNotComplete: false);
             }
         }
 
         return default;
     }
+
+    private static bool AllowsUpgrades(JsonElement profile)
+        => profile.TryGetProperty("upgradeAllowed", out var allowed)
+            && allowed.ValueKind == JsonValueKind.True;
 
     // Only a group carries an id of its own, so a group is matched on the item's id and a single
     // quality on its quality's. A group's leaves are walked too, because a group's members are
