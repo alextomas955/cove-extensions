@@ -124,7 +124,7 @@ internal sealed class BackstopPass(
         }
 
         // The pass boundary is a batch boundary: one scan covers whatever this walk imported.
-        followUp.Scan.Flush(library);
+        await followUp.Scan.FlushAsync(library, ct).ConfigureAwait(false);
         return walk;
     }
 

@@ -23,13 +23,15 @@ public enum LibraryImportOutcome
 /// <remarks>
 /// The video key is null when the call registered nothing.
 /// <para>
-/// <c>HeldBefore</c> is the rows the item held before the call. The host announces the import before
-/// the call returns, so another extension can have renamed the new file already. A row's key does not
-/// change then, and its path does.
+/// <c>FileId</c> is the row the call attached to the item, and <c>HeldBefore</c> is the rows the item
+/// held before the call. The host announces the import before the call returns, so another extension
+/// can have renamed the new file already. A row's key does not change then, and its path does.
 /// </para>
 /// </remarks>
 public sealed record LibraryImport(LibraryImportOutcome Outcome, int? VideoId)
 {
+    public int? FileId { get; init; }
+
     public IReadOnlyList<int> HeldBefore { get; init; } = [];
 }
 
@@ -40,7 +42,7 @@ public sealed record LibraryImport(LibraryImportOutcome Outcome, int? VideoId)
 /// library holds nothing here" would hand the host's own import a path it already has a row for and
 /// no item to attach it to, which is the one input that import answers by throwing.
 /// </remarks>
-public sealed record HeldFile(int? VideoId);
+public sealed record HeldFile(int FileId, int? VideoId);
 
 /// <summary>Which video a remote identifier names, or why none can be named.</summary>
 /// <remarks>
@@ -152,11 +154,14 @@ public interface ICoveLibraryPort
     Task<int> DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct);
 
-    /// <summary>Starts one host scan over <paramref name="paths"/> and returns without waiting.</summary>
+    /// <summary>Starts one host scan over the files at the rows in <paramref name="fileIds"/>.</summary>
     /// <remarks>
+    /// Returns without waiting for the scan. Each path is read here, because the host skips a path
+    /// with no file at it and a file can be renamed after its import.
+    /// <para>
     /// The host's enqueue deduplicates nothing and defaults to exclusive, so one call per imported
-    /// file would serialise a burst of grabs into a burst of library scans. A caller passes the
-    /// verified absolute paths of a batch.
+    /// file would serialise a burst of grabs into a burst of library scans. A caller passes a batch.
+    /// </para>
     /// <para>
     /// Otherwise-unchanged discovered files are included in the asset-generation pass: the files
     /// were registered before the scan job starts, so a pass that skipped them would find nothing
@@ -164,7 +169,7 @@ public interface ICoveLibraryPort
     /// </para>
     /// </remarks>
     /// <returns>Whether the host's scan service could be reached at all.</returns>
-    bool StartFollowUpScan(IReadOnlyList<string> paths);
+    Task<bool> StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct);
 
     /// <summary>Which video carries <paramref name="remoteId"/> for the source at <paramref name="endpoint"/>.</summary>
     /// <remarks>

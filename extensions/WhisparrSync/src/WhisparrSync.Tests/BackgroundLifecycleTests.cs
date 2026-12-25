@@ -245,7 +245,8 @@ public sealed class BackgroundLifecycleTests
 
         // The quiet period is below the wake period, so the first wake is the one the second advance
         // delivers, and the batch has already fallen quiet by then.
-        followUp.NoteImported("/data/scene.mp4", noted);
+        await followUp.NoteImportedAsync(
+            noted.Adds("/data/scene.mp4"), noted, TestContext.Current.CancellationToken);
         clock.Advance(FollowUpScanCoalescer.QuietPeriod);
 
         clock.Advance(WorkerPeriod);
@@ -391,7 +392,8 @@ public sealed class BackgroundLifecycleTests
         var worker = extension.RunAsync(services, stop.Token);
         await clock.TimerCreatedAsync();
 
-        followUp.NoteImported("/data/scene.mp4", library);
+        await followUp.NoteImportedAsync(
+            library.Adds("/data/scene.mp4"), library, TestContext.Current.CancellationToken);
         clock.Advance(FollowUpScanCoalescer.QuietPeriod);
         clock.Advance(WorkerPeriod);
 
@@ -510,7 +512,8 @@ public sealed class BackgroundLifecycleTests
 
         // Noted with no wake between it and the stop, so the batch is still pending when the token
         // is cancelled.
-        followUp.NoteImported("/data/scene.mp4", library);
+        await followUp.NoteImportedAsync(
+            library.Adds("/data/scene.mp4"), library, TestContext.Current.CancellationToken);
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
 
@@ -518,7 +521,7 @@ public sealed class BackgroundLifecycleTests
         Assert.True(worker.IsCanceled, "the worker did not end as cancelled");
 
         // Dropped rather than left pending: a flush afterwards finds nothing.
-        followUp.Flush(library);
+        await followUp.FlushAsync(library, TestContext.Current.CancellationToken);
         Assert.Empty(library.Scans);
     }
 

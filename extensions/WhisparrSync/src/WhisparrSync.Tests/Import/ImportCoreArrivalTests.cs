@@ -320,7 +320,7 @@ public sealed class ImportCoreArrivalTests
             Present = { [ArrivalInTheTree] = ReportedSize, [OrdinaryPath] = ReportedSize },
         };
 
-        public void Holds(string path) => Library.Held[path] = new HeldFile(1);
+        public void Holds(string path) => Library.Holds(path, 1);
 
         public void HoldsACopyAt(string path, FileIdentity identity, long size)
         {

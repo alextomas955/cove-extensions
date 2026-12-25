@@ -69,7 +69,17 @@ internal sealed class CoveLibraryPort(
                 await RestoreTitleAsync(imported, earlierTitle, ct).ConfigureAwait(false);
             }
 
-            return new LibraryImport(LibraryImportOutcome.Registered, imported) { HeldBefore = heldBefore };
+            return new LibraryImport(LibraryImportOutcome.Registered, imported)
+            {
+                FileId = await db.Set<VideoFile>()
+                    .AsNoTracking()
+                    .Where(file => file.VideoId == imported && !heldBefore.Contains(file.Id))
+                    .OrderByDescending(file => file.Id)
+                    .Select(file => (int?)file.Id)
+                    .FirstOrDefaultAsync(ct)
+                    .ConfigureAwait(false),
+                HeldBefore = heldBefore,
+            };
         }
         // The two the host's own import raises: the file is gone by the time it looks, and the row
         // it resolved is claimed by no item. Narrow on purpose, so a broader failure is not hidden.
@@ -142,20 +152,31 @@ internal sealed class CoveLibraryPort(
         return detached.Count;
     }
 
-    public bool StartFollowUpScan(IReadOnlyList<string> paths)
+    public async Task<bool> StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(fileIds);
 
-        if (scan is null || paths.Count == 0)
+        if (scan is null)
         {
-            return scan is not null;
+            return false;
         }
 
-        scan.StartScan(new ScanOperationOptions
+        var paths = await db.Set<VideoFile>()
+            .AsNoTracking()
+            .Where(file => fileIds.Contains(file.Id))
+            .Select(file => file.Path)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        if (paths.Count > 0)
         {
-            Paths = [.. paths],
-            IncludeUnchangedFilesInAssetGeneration = true,
-        });
+            scan.StartScan(new ScanOperationOptions
+            {
+                Paths = paths,
+                IncludeUnchangedFilesInAssetGeneration = true,
+            });
+        }
+
         return true;
     }
 
@@ -163,17 +184,12 @@ internal sealed class CoveLibraryPort(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        // Answered from how many rows came back rather than from the projected value. The video key
-        // is nullable, so a single projected key cannot say whether there was a row to project.
-        var keys = await db.Set<VideoFile>()
+        return await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(IsAt(path))
-            .Select(file => file.VideoId)
-            .Take(1)
-            .ToListAsync(ct)
+            .Select(file => new HeldFile(file.Id, file.VideoId))
+            .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
-
-        return keys.Count == 0 ? null : new HeldFile(keys[0]);
     }
 
     // The instance can spell a folder in another case than the library does. Where the platform's file

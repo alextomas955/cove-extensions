@@ -148,7 +148,7 @@ public sealed class ImportCoreIdempotencyTests
 
         Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync());
 
-        ingest.FollowUp.Flush(ingest.Library);
+        await ingest.FollowUp.FlushAsync(ingest.Library, TestContext.Current.CancellationToken);
         Assert.Equal([VerifiedPath], Assert.Single(ingest.Library.Scans));
         Assert.Equal(
             OtherWhisparrRoot,
@@ -167,9 +167,9 @@ public sealed class ImportCoreIdempotencyTests
 
         public StubPaths Paths { get; } = new() { Present = { [VerifiedPath] = ReportedSize } };
 
-        public void Holds(string path) => Library.Held[path] = new HeldFile(1);
+        public void Holds(string path) => Library.Holds(path, 1);
 
-        public void HoldsDetached(string path) => Library.Held[path] = new HeldFile(null);
+        public void HoldsDetached(string path) => Library.Holds(path, null);
 
         public FollowUpScanCoalescer FollowUp { get; } = new(new FixedClock(Now), NullLogger<FollowUpScanCoalescer>.Instance);
 

@@ -36,8 +36,8 @@ public sealed class CoveLibraryPortTests
         var videoId = await library.SeedVideoWithFileAsync("/data/Studio/scene.mp4");
 
         Assert.Equal(
-            IgnoresCase ? new HeldFile(videoId) : null,
-            await library.Port.HeldFileAtAsync("/data/studio/Scene.mp4", Ct));
+            IgnoresCase ? videoId : null,
+            (await library.Port.HeldFileAtAsync("/data/studio/Scene.mp4", Ct))?.VideoId);
     }
 
     // The database folds only ASCII letters, where .NET folds the others too.
@@ -52,7 +52,7 @@ public sealed class CoveLibraryPortTests
         var videoId = await library.SeedVideoWithFileAsync(stored);
 
         Assert.Equal(
-            new HeldFile(videoId), await library.Port.HeldFileAtAsync("/data/Café/scene.mp4", Ct));
+            videoId, (await library.Port.HeldFileAtAsync("/data/Café/scene.mp4", Ct))?.VideoId);
     }
 
     // The host announces the import before it returns, so Renamer can have renamed the upgrade by the
@@ -149,6 +149,34 @@ public sealed class CoveLibraryPortTests
         Assert.Equal(
             ["/data/first.mp4", "/data/second.mp4"], await library.Port.HeldFilePathsOfAsync(videoId, Ct));
         Assert.Empty(await library.Port.HeldFilePathsOfAsync(holdingNothing, Ct));
+    }
+
+    // The host skips a scan target with no file at it, so a scan given the name the file was imported
+    // under makes no previews for it.
+    [Fact]
+    public async Task AFollowUpScanCoversAFileUnderTheNameItWasGivenAfterItsImport()
+    {
+        var host = new TitleFillingScanService { RenamesTo = "A Title.mp4" };
+        await using var library = await LibraryFixture.CreateAsync(scan: host);
+        host.Library = library;
+        var videoId = await library.SeedVideoWithFileAsync("/data/first.mp4", title: "A Title");
+        var imported = await library.Port.ImportVideoAsync("/data/second.mp4", videoId, Ct);
+
+        Assert.True(await library.Port.StartFollowUpScanAsync([Assert.IsType<int>(imported.FileId)], Ct));
+
+        Assert.Equal(["/data/A Title.mp4"], Assert.Single(host.Scans)?.Paths ?? []);
+    }
+
+    // A scan of nothing would still wait its turn as an exclusive job.
+    [Fact]
+    public async Task AFollowUpScanOverFilesTheLibraryNoLongerHoldsStartsNone()
+    {
+        var host = new TitleFillingScanService();
+        await using var library = await LibraryFixture.CreateAsync(scan: host);
+
+        Assert.True(await library.Port.StartFollowUpScanAsync([404], Ct));
+
+        Assert.Empty(host.Scans);
     }
 
     // Details are applied over a scene's own values, so any one of them keeps a reader's scene from
@@ -486,7 +514,13 @@ public sealed class CoveLibraryPortTests
         // The name another extension gives the file before the import returns.
         public string? RenamesTo { get; init; }
 
-        public string StartScan(ScanOperationOptions? options = null) => throw new NotSupportedException();
+        public List<ScanOperationOptions?> Scans { get; } = [];
+
+        public string StartScan(ScanOperationOptions? options = null)
+        {
+            Scans.Add(options);
+            return "scan";
+        }
 
         public async Task<int> ImportDownloadedVideoAsync(string path, int? videoId, CancellationToken ct = default)
         {
