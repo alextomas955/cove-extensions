@@ -221,9 +221,9 @@ file** links one scene. Its progress is in **Settings → Operations → Jobs**.
 - While a [setup check](./settings#setup-check) fails, the job sends nothing to Whisparr. It
   tries the same files again after the next scan.
 
-A scene's **Whisparr** tab warns about a file Whisparr does not have and offers **Link my file**,
+A scene's **Whisparr** tab says when Whisparr does not have your file and offers **Link my file**,
 which links that one scene. See
-[Control one scene](./scenes#when-whisparr-has-no-file-for-a-scene-cove-has).
+[When Whisparr does not have your file](./scenes#when-whisparr-does-not-have-your-file).
 
 ## Link new downloads while Renamer is on
 

@@ -99,7 +99,7 @@ async function open(
   if (started === undefined) throw new Error("the handler never started");
   // The panel opens at once, and its rows or its reason arrive with the setup read.
   await waitFor(() => {
-    expect(screen.queryByText("Cove is checking the Whisparr Sync setup.")).toBeNull();
+    expect(screen.queryByText("Checking the Whisparr Sync setup")).toBeNull();
   });
   return { running: started };
 }
@@ -335,7 +335,7 @@ test("a failed setup check is stated over the selection, offers no row and posts
   const { running } = await open("video", [1, 2]);
 
   const sentence =
-    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   expect(panelText()).toContain(sentence);
   expect(labels()).toEqual([BULK_CLOSE]);
   // The row that takes focus carries the reason, so a screen reader hears why there is no choice.
@@ -354,7 +354,7 @@ test("a run the route refuses for an incomplete setup states this product's own 
           title: "Conflict",
           status: 409,
           detail:
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
           code: "SETUP_INCOMPLETE",
         }),
         { status: 409, headers: { "Content-Type": "application/problem+json" } },

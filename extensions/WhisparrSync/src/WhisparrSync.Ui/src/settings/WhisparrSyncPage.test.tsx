@@ -209,7 +209,7 @@ test("while Cove checks a saved connection again, its fields stay in the first s
   await screen.findByText("Settings saved.");
 
   const status = screen.getByRole("region", { name: "Set up Whisparr Sync" });
-  expect(within(status).getByText("Cove is checking the Whisparr Sync setup.")).toBeDefined();
+  expect(within(status).getByText("Checking the Whisparr Sync setup")).toBeDefined();
   expect(screen.getByLabelText("API key")).toBeDefined();
   expect(
     screen.queryByRole("button", { name: (name) => name.startsWith("Connection") }),

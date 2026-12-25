@@ -43,6 +43,8 @@ export interface SceneDetail {
   readonly actionRefusal: SceneRefusalKind | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
+  /** The last verb came after the last Link my file press and after what that press started. */
+  readonly verbIsLatest: boolean;
   /** Carries out one verb for this scene and then reads its facts back. */
   readonly act: (verb: SceneVerb) => void;
   /** Reads the scene and the setup again, after a read that did not reach Whisparr. */
@@ -176,6 +178,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error),
     actionRefusal: answer === null ? null : answer.refusal,
     searchIsWithWhisparr: answer?.searchIsWithWhisparr ?? false,
+    verbIsLatest: own && mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {
       mutation.mutate({ coveId, verb });
     },
@@ -187,6 +190,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     linkRefusal: linked === null ? null : linked.refusal,
     linkRun,
     linkFile: () => {
+      mutation.reset();
       link.mutate(coveId);
     },
   };

@@ -148,8 +148,8 @@ below, so on an older Cove this extension is not offered to you in the first pla
   Whisparr's file list shows afterwards, and the setup it depends on.
 - [Browse what you do not own](./whisparr-sync/missing) - the Missing tab, what its number counts, and why a
   control you expected may be absent.
-- [Control one scene, or a selection of scenes](./whisparr-sync/scenes) - the scene tab, its four
-  controls and the videos selection bar.
+- [Control one scene, or a selection of scenes](./whisparr-sync/scenes) - the scene tab, its
+  buttons and the videos selection bar.
 - [Show Whisparr status on library cards](./whisparr-sync/library-status) - the toolbar button, the badge on
   each card, what turning the badges on costs, and where no badge can appear.
 - [Troubleshooting](./whisparr-sync/troubleshooting) - what each message means when something does not work, and

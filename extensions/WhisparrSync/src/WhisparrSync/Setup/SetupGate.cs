@@ -54,7 +54,7 @@ internal static class SetupGate
             + (FirstFailing(view) is { } failing
                 ? "The " + Named(failing.Kind) + " check failed. "
                 : string.Empty)
-            + "Finish it in Settings → Extensions → Whisparr Sync.";
+            + "Finish the setup in Settings → Extensions → Whisparr Sync.";
     }
 
     // The settings page makes the connection its first step and the webhook its second, so the

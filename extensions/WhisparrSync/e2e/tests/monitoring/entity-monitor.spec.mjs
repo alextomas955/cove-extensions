@@ -33,7 +33,7 @@ import {
 
 // Typed by hand, because its wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO =
-  'Cove has no StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Add the StashDB ID under "Remote IDs" in the studio\'s Edit dialog.';
+  'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;

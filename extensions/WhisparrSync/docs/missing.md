@@ -212,9 +212,8 @@ Search are the only actions on the tab that download.**
 A button whose request is still on its way shows a spinner and is unavailable. A request that failed
 puts the card back as it was and states the reason under the buttons.
 
-A search Whisparr took is confirmed beneath the buttons: "Whisparr is searching for this scene. What
-it downloads appears in Cove after the import." The line goes the next time you select a button on
-that card.
+A search Whisparr took is confirmed beneath the buttons: _Whisparr is searching for this scene._ The
+line goes the next time you select a button on that card.
 
 If you select **Search** on a scene Whisparr does not have, the card says _Monitor this scene first._
 rather than reporting a failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
