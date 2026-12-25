@@ -601,6 +601,8 @@ public sealed class MissingMonitorAllTests
         Assert.Equal(
             "Nothing was monitored. Whisparr refused all 85 scenes.",
             Assert.Single(progress.Summaries));
+        Assert.Equal([85], progress.DeclaredUnitCounts);
+        Assert.Equal(85, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
     }
 
     // A catalogue the instance's own list could not be read for is not one with nothing missing.

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -671,6 +672,7 @@ public sealed class MissingBulkRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(expected, Assert.Single(progress.Summaries));
+        Assert.Equal(holdsOne ? 1 : 2, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Skipped));
     }
 
     [Theory]
@@ -720,6 +722,13 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "1 scene unmonitored, 1 failed.",
             Assert.Single(progress.Summaries));
+        Assert.Equal([2], progress.DeclaredUnitCounts);
+        Assert.Equal(
+            [
+                (FirstScene, JobUnitOutcome.Succeeded, true),
+                (SecondScene, JobUnitOutcome.Failed, true),
+            ],
+            progress.Units.Select(unit => (unit.UnitId, unit.Outcome!.Value, unit.Disposed)));
     }
 
     [Fact]
@@ -776,6 +785,9 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "Whisparr is searching for 2 scenes. 1 skipped because Whisparr does not have it.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Skipped],
+            progress.Units.Select(unit => unit.Outcome!.Value));
     }
 
     // A command naming no scene would run over nothing, which reads like a search that found nothing.
@@ -846,6 +858,7 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "Nothing was searched. Whisparr refused the search.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     [Theory]

@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
             return;
         }
 
-        var run = await MarkListedScenesAsync(batch, checkedAddress, scopes, ct).ConfigureAwait(false);
+        var run = await MarkListedScenesAsync(batch, checkedAddress, scopes, progress, ct).ConfigureAwait(false);
 
         var summary = MissingBulkJob.SummaryOf(run, batch.Verb);
         progress.SetSummary(summary);
@@ -50,17 +50,19 @@ public sealed partial class WhisparrSync
     }
 
     // Reached by the Monitor all and Unmonitor all runs, and by monitoring an entity the instance
-    // already held, whose listed scenes the entity's own flag does not reach.
+    // already held, whose listed scenes the entity's own flag does not reach. progress is null for the
+    // second, whose run reports units of its own.
     private async Task<MissingBulkRun> MarkListedScenesAsync(
         MissingMonitorAllBatch batch,
         string? checkedAddress,
         IServiceScopeFactory scopes,
+        CoreJobProgress? progress,
         CancellationToken ct)
     {
         try
         {
             return await MissingMonitorAllJob
-                .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, ct)
+                .RunAsync(batch, scopes, AimAsync, ReadScenesAsync, progress, ct)
                 .ConfigureAwait(false);
         }
         finally

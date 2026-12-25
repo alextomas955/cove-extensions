@@ -5,6 +5,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync;
 
@@ -24,6 +25,21 @@ public sealed partial class WhisparrSync
         var run = await RunAsSystem
             .RunInSystemScopeAsync(scopes, services => SearchSelectionAsync(batch, checkedAddress, services, ct))
             .ConfigureAwait(false);
+
+        // One command carried every scene, so the units are reported from its one answer.
+        if (run.Outcome != MissingBulkSearchOutcome.NotStarted)
+        {
+            var rest = run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined
+                ? JobUnitOutcome.Failed
+                : JobUnitOutcome.Skipped;
+            List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
+            progress.DeclareUnitCount(selected.Count);
+            for (var scene = 0; scene < selected.Count; scene++)
+            {
+                using var unit = progress.StartUnit(selected[scene]);
+                unit.Complete(scene < run.Searched ? JobUnitOutcome.Succeeded : rest);
+            }
+        }
 
         var summary = MissingBulkSearch.SummaryOf(run);
         progress.SetSummary(summary);

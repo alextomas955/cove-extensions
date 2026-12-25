@@ -44,6 +44,7 @@ public sealed partial class WhisparrSync
                     scopes,
                     (services, runCt) => ComposeSelectionMarkAsync(
                         batch, checkedAddress, services, runCt),
+                    progress,
                     ct)
                 .ConfigureAwait(false);
         }

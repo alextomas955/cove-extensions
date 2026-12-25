@@ -359,11 +359,13 @@ internal static class SyncLibraryPlanner
     // A scene the instance already held is skipped rather than succeeded: nothing changed, and the
     // host's aggregate counts the two apart. An entry this run moved succeeded, because the run did
     // change the instance.
-    private static JobUnitOutcome OutcomeFor(SceneRegistration registration) => registration switch
+    internal static JobUnitOutcome OutcomeFor(SceneRegistration registration) => registration switch
     {
         SceneRegistration.Registered => JobUnitOutcome.Succeeded,
         SceneRegistration.Moved => JobUnitOutcome.Succeeded,
-        SceneRegistration.AlreadyHeld or SceneRegistration.Excluded => JobUnitOutcome.Skipped,
+        SceneRegistration.AlreadyHeld
+            or SceneRegistration.Excluded
+            or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
         _ => JobUnitOutcome.Failed,
     };
 }

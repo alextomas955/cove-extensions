@@ -1,3 +1,4 @@
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
@@ -35,6 +36,7 @@ public static class MissingMonitorAllJob
         Func<IServiceProvider, CancellationToken, Task<SceneMarking>> aiming,
         Func<IServiceProvider, MissingMonitorAllBatch, CancellationToken,
             Task<IReadOnlyList<string>?>> readScenes,
+        IJobProgress? progress,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(batch);
@@ -62,7 +64,7 @@ public static class MissingMonitorAllJob
 
             return providerSceneIds is null
                 ? new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead)
-                : await MissingBulkJob.MarkAsync(providerSceneIds, marking, ct).ConfigureAwait(false);
+                : await MissingBulkJob.MarkAsync(providerSceneIds, marking, progress, ct).ConfigureAwait(false);
         });
     }
 }

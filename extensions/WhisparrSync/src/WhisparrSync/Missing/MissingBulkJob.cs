@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
@@ -73,14 +74,20 @@ internal sealed class MissingBulkTally(MonitorRefusalKind addRefusal)
     private readonly RegistrationTally _counts = new();
     private int _offered;
 
-    internal async Task OfferAsync(
+    internal async Task<JobUnitOutcome> OfferAsync(
         string providerSceneId,
         Func<string, CancellationToken, Task<SceneRegistration>> mark,
         CancellationToken ct)
     {
         _offered++;
 
-        _counts.Record(await mark(providerSceneId, ct).ConfigureAwait(false));
+        var registration = await mark(providerSceneId, ct).ConfigureAwait(false);
+        _counts.Record(registration);
+
+        // A scene with no row is a failure only where the run was to add it.
+        return registration is SceneRegistration.NotHeld && addRefusal is not MonitorRefusalKind.None
+            ? JobUnitOutcome.Failed
+            : SyncLibraryPlanner.OutcomeFor(registration);
     }
 
     internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)
@@ -96,11 +103,6 @@ internal sealed class MissingBulkTally(MonitorRefusalKind addRefusal)
 
     internal MissingBulkRun Finished()
     {
-        if (_offered == 0)
-        {
-            return MissingBulkJob.Untaken;
-        }
-
         var run = StoppedAs(MissingBulkRunOutcome.Completed);
         return run.Failed == _offered
             ? run with { Outcome = MissingBulkRunOutcome.EverySceneFailed }
@@ -121,6 +123,7 @@ public static class MissingBulkJob
         MissingBulkBatch batch,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SceneMarking>> aiming,
+        IJobProgress progress,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(batch);
@@ -130,7 +133,7 @@ public static class MissingBulkJob
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             var marking = await aiming(services, ct).ConfigureAwait(false);
-            return await MarkAsync(batch.ProviderSceneIds, marking, ct).ConfigureAwait(false);
+            return await MarkAsync(batch.ProviderSceneIds, marking, progress, ct).ConfigureAwait(false);
         });
     }
 
@@ -194,9 +197,13 @@ public static class MissingBulkJob
 
     // Repeats are dropped before any request: a page's selection can carry one identifier twice,
     // and offering it twice issues two adds.
+    //
+    // progress is null where the marking is one step of a run that reports units of its own. The host
+    // takes one declared count, before the first unit.
     internal static async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
         SceneMarking marking,
+        IJobProgress? progress,
         CancellationToken ct)
     {
         if (marking.Mark is not { } mark)
@@ -204,15 +211,23 @@ public static class MissingBulkJob
             return MissingBulkRun.NotStarted(marking.Refusal);
         }
 
+        List<string> scenes = [.. providerSceneIds.Distinct(StringComparer.Ordinal)];
+        if (scenes.Count == 0)
+        {
+            return Untaken;
+        }
+
         var tally = new MissingBulkTally(marking.Refusal);
 
         try
         {
-            ct.ThrowIfCancellationRequested();
-            foreach (var providerSceneId in providerSceneIds.Distinct(StringComparer.Ordinal))
+            progress?.DeclareUnitCount(scenes.Count);
+            foreach (var providerSceneId in scenes)
             {
                 ct.ThrowIfCancellationRequested();
-                await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
+                using var unit = progress?.StartUnit(providerSceneId);
+                var outcome = await tally.OfferAsync(providerSceneId, mark, ct).ConfigureAwait(false);
+                unit?.Complete(outcome);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

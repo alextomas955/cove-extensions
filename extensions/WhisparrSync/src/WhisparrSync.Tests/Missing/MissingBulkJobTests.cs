@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
@@ -31,6 +32,7 @@ public sealed class MissingBulkJobTests
                 seen = scoped.GetRequiredService<ICurrentPrincipalAccessor>().Current?.Kind;
                 return Task.FromResult(SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured));
             },
+            new RecordingJobProgress(),
             TestCt);
 
         Assert.NotNull(run);

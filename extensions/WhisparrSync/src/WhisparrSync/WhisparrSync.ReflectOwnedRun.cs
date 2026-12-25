@@ -57,6 +57,7 @@ public sealed partial class WhisparrSync
                     new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
                     checkedAddress,
                     scopes,
+                    progress: null,
                     ct)
                 .ConfigureAwait(false);
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
