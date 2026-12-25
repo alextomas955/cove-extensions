@@ -73,6 +73,9 @@ On a page that has cards, in a mode with no place for a badge, the row under the
 badges are there, with nothing more to select. On a page with no cards, for example when a filter matches
 nothing, the row stays empty.
 
+A group can also hold images and galleries, and their cards show no badge in any mode. On a group page
+that draws no video card, the row says "Whisparr status shows only on video cards in Grid."
+
 ## When a card shows No usable ID
 
 Whisparr Sync asks Whisparr about an entity by the ID your library already stores for it, from the

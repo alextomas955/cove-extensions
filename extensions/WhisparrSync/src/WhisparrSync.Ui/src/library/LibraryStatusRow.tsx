@@ -12,7 +12,6 @@ import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
 import { useCanOpenSettings, useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import {
   CHECKING_WHISPARR,
-  NO_PLACE_FOR_A_CARD_STATUS_HERE,
   noUsableIdHelp,
   ON_SCREEN,
   ON_THIS_PAGE,
@@ -34,8 +33,8 @@ import type { LibraryCardKind, WhisparrEntityState } from "../wire";
 import { DownloadedMark } from "./CardStatusBadge";
 import { registerStatusRow, rereadCardStatusPage } from "./cardStatusStore";
 import {
-  cardsHaveNoSlot,
   drawsOnlyNearbyCards,
+  noCardSlotSentence,
   PAGE_REFUSAL_READS_AGAIN,
   PAGE_REFUSAL_SENTENCES,
   type ListContext,
@@ -130,7 +129,9 @@ function LibraryStatusRow({
     return null;
   }
 
-  const noSlot = settled && cardsHaveNoSlot({ registered, totalCount, isLoading, listKey });
+  const noSlot = settled
+    ? noCardSlotSentence({ registered, totalCount, isLoading, listKey })
+    : null;
   const counting = answered < registered;
   const scope = drawsOnlyNearbyCards(filter?.perPage, totalCount) ? ON_SCREEN : ON_THIS_PAGE;
 
@@ -156,8 +157,8 @@ function LibraryStatusRow({
 
   let strip: ReactNode = null;
   if (registered === 0) {
-    if (noSlot) {
-      strip = <p className={SENTENCE_CLASS}>{NO_PLACE_FOR_A_CARD_STATUS_HERE}</p>;
+    if (noSlot !== null) {
+      strip = <p className={SENTENCE_CLASS}>{noSlot}</p>;
     } else if (isLoading === true || (totalCount > 0 && !settled)) {
       strip = <Checking />;
     }
@@ -248,7 +249,7 @@ function LibraryStatusRow({
   // has settled, so a screen reader hears the result rather than every subtotal.
   let announced: ReactNode = null;
   if (registered === 0) {
-    announced = noSlot ? NO_PLACE_FOR_A_CARD_STATUS_HERE : null;
+    announced = noSlot;
   } else if (refused) {
     announced = refusalSentence;
   } else if (answered > 0 && !counting) {

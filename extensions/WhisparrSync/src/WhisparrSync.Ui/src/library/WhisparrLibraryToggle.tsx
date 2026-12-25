@@ -6,14 +6,10 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import {
-  HIDE_WHISPARR_STATUS,
-  NO_PLACE_FOR_A_CARD_STATUS_HERE,
-  SHOW_WHISPARR_STATUS,
-} from "../common/ui/copy";
+import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import { cardStatusRefusal, registeredCardCount, subscribeCardStatus } from "./cardStatusStore";
-import { cardsHaveNoSlot, PAGE_REFUSAL_SENTENCES, type ListContext } from "./libraryTallyLogic";
+import { noCardSlotSentence, PAGE_REFUSAL_SENTENCES, type ListContext } from "./libraryTallyLogic";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
 
 // A badge registers in its own effect and the coalescer folds the registrations one tick later, so
@@ -54,9 +50,7 @@ export function WhisparrLibraryToggle({ totalCount, isLoading, listKey }: Readon
   // reason follows it.
   let pageReason = PAGE_REFUSAL_SENTENCES[refusal];
   if (settled && registered === 0) {
-    pageReason = cardsHaveNoSlot({ registered, totalCount, isLoading, listKey })
-      ? NO_PLACE_FOR_A_CARD_STATUS_HERE
-      : null;
+    pageReason = noCardSlotSentence({ registered, totalCount, isLoading, listKey });
   }
   const reason = on ? pageReason : null;
   const spoken = reason === null ? name : `${name}. ${reason}`;

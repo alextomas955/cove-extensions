@@ -29,6 +29,10 @@ export const CHECKING_WHISPARR = "Checking Whisparr";
 /** The badges are on where the display mode draws none, said on the control that turned them on. */
 export const NO_PLACE_FOR_A_CARD_STATUS_HERE = "Select Grid to see Whisparr status on the cards.";
 
+/** The same on a group's items, which can all be images or galleries with Grid already selected. */
+export const NO_PLACE_FOR_A_GROUP_ITEM_STATUS_HERE =
+  "Whisparr status shows only on video cards in Grid.";
+
 /**
  * Each scene verb's label on the surfaces that offer it and in its job title. The scene tab's add
  * is the exception and reads {@link SCENE_ADD}.

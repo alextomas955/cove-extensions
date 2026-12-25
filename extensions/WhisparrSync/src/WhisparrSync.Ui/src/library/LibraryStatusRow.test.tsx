@@ -481,16 +481,16 @@ test("a page with no cards draws no row", async () => {
 });
 
 // A group can hold only images, whose cards show no status in Grid mode either.
-test("a group whose items show no status does not say to select Grid", async () => {
+test("a group with no status on its cards says where the status shows, not to select Grid", async () => {
   showBadges();
 
   render(withQueryClient(<WhisparrVideoLibraryRow totalCount={4} listKey="groupitems" />));
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve));
-  });
 
-  expect(screen.queryByText(WHISPARR_LOGO_NAME)).toBeNull();
-  expect(announced()).toBe("");
+  const sentence = "Whisparr status shows only on video cards in Grid.";
+  await waitFor(() => {
+    expect(rowText()).toBe(`${WHISPARR_LOGO_NAME}${sentence}`);
+  });
+  expect(announced()).toBe(sentence);
 });
 
 // Holding a file is a fact about one scene, and the exclusion list is read for scenes only. No answer
