@@ -185,6 +185,23 @@ test("a file with no known scene offers the Remote IDs step only where Whisparr 
   expect(screen.getByRole("button", { name: "Try again /media/sent.mp4" })).toBeTruthy();
 });
 
+test("a file whose delivery Cove did not keep is not said to have no ID", () => {
+  show({
+    view: listing(
+      refused("/media/old.mp4", "heldWithoutScene", { canRetry: false, hasSceneId: false }),
+    ),
+  });
+
+  expect(groups()).toEqual([
+    [
+      "Cove could not tell which scene the file belongs to",
+      `Add the scene's ID to the scene's video, under "Remote IDs" on its Edit tab.`,
+      "/media/old.mp4",
+    ],
+  ]);
+  expect(screen.queryAllByRole("button", { name: /^Try again/ })).toEqual([]);
+});
+
 test.each([
   [true, 1],
   [false, 0],

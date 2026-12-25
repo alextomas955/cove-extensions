@@ -16,7 +16,8 @@ export interface ListedImportFile extends ImportRetryRequest {
 export function importGroups(view: ImportBannerView | null): readonly ImportGroup[] {
   const files = (view?.roots ?? []).flatMap(({ root, newestPaths }) =>
     newestPaths.map(({ path, cause, canRetry, hasSceneId }): ListedImportFile => {
-      const reason = cause === "heldWithoutScene" && !hasSceneId ? "noSceneId" : cause;
+      // Only a file that can be tried again has the delivery that says whether Whisparr sent an ID.
+      const reason = cause === "heldWithoutScene" && canRetry && !hasSceneId ? "noSceneId" : cause;
       return { root, path, reason, canRetry: canRetry && reason !== "noSceneId" };
     }),
   );
