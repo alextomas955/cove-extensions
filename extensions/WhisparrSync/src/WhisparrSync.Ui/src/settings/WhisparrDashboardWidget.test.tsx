@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { SETUP_READY, answerSetup, setupFailing } from "../common/lib/testSetup";
+import { SETUP_READY, answerSetup, setupFailing, setupRenaming } from "../common/lib/testSetup";
 import type { SetupCheckView, WhisparrActivityView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -61,6 +61,22 @@ test("each row shows its label and a pending value while its read has not answer
   await screen.findByText("Ready");
   expect(rows()).toEqual(["Setup: Ready", "Queue: …", "Last import: …"]);
 });
+
+test.each([
+  [false, "Setup: ReadyCove turned off Whisparr's file renaming because Renamer is on."],
+  [true, "Setup: Ready"],
+])(
+  "the setup row says that Whisparr's renaming went off until it is dismissed: %s",
+  async (acknowledged, setup) => {
+    mount(
+      { queueCount: 3, lastImportAtUtc: null },
+      setupRenaming({ renamerActive: true, renameScenesTurnedOff: true, acknowledged }),
+    );
+
+    await screen.findByText("3 items");
+    expect(rows()[0]).toBe(setup);
+  },
+);
 
 test.each([
   [0, "Empty"],
