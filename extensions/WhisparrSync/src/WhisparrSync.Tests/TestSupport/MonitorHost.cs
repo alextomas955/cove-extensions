@@ -280,7 +280,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         host.CardIdentities = new LibraryCardIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.CardIdentities);
         host.Folders = new CountRecordingFolders(new EntityFolderPort(host._db), host.RootCounts);
-        host._sampleFiles = new SampleFilePort(host._db);
+        host._sampleFiles = new SampleFilePort(host._db, new PresentPaths());
         builder.Services.AddSingleton(host.Folders);
         builder.Services.AddSingleton<ISampleFilePort>(host._sampleFiles);
 

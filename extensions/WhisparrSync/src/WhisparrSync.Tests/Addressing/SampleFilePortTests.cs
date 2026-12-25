@@ -3,11 +3,12 @@ using Cove.Core.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Addressing;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Addressing;
 
-// One row whatever the root holds. A library reaches millions of files, so a read that materialised
-// a root's files to pick one would answer correctly and be unusable.
+// A bounded read whatever the root holds. A library reaches millions of files, so a read that
+// materialised a root's files to pick one would answer correctly and be unusable.
 public sealed class SampleFilePortTests : IAsyncLifetime
 {
     private const string Root = "/library/vixen";
@@ -32,7 +33,7 @@ public sealed class SampleFilePortTests : IAsyncLifetime
     {
         var seeded = await SeedFileAsync(Root + "/2026", 41);
 
-        var sample = await new SampleFilePort(_db).ReadSampleFileAsync(Root, TestCt);
+        var sample = await PortOver().ReadSampleFileAsync(Root, TestCt);
 
         Assert.NotNull(sample);
         Assert.Equal(seeded, sample.Path);
@@ -44,7 +45,7 @@ public sealed class SampleFilePortTests : IAsyncLifetime
     {
         await SeedFileAsync("/elsewhere/2026", 41);
 
-        Assert.Null(await new SampleFilePort(_db).ReadSampleFileAsync(Root, TestCt));
+        Assert.Null(await PortOver().ReadSampleFileAsync(Root, TestCt));
     }
 
     [Theory]
@@ -55,7 +56,7 @@ public sealed class SampleFilePortTests : IAsyncLifetime
     {
         var seeded = await SeedFileAsync(Root + "/2026", 41);
 
-        var sample = await new SampleFilePort(_db).ReadSampleFileAsync(spelling, TestCt);
+        var sample = await PortOver().ReadSampleFileAsync(spelling, TestCt);
 
         Assert.NotNull(sample);
         Assert.Equal(seeded, sample.Path);
@@ -67,13 +68,26 @@ public sealed class SampleFilePortTests : IAsyncLifetime
     {
         await SeedFileAsync(Root + "/2026", 41);
         await SeedFileAsync(Root + "/2025", 42);
-        var port = new SampleFilePort(_db);
+        var port = PortOver();
 
         var first = await port.ReadSampleFileAsync(Root, TestCt);
         var second = await port.ReadSampleFileAsync(Root, TestCt);
 
         Assert.NotNull(first);
         Assert.Equal(first.Path, second?.Path);
+    }
+
+    // The first file was replaced or deleted since the last scan. Whisparr cannot have it at the size
+    // the library holds, so asking about it would refuse a library path that is set up correctly.
+    [Fact]
+    public async Task AFileNoLongerOnDiskAtItsSizeIsPassedOverForOneThatIs()
+    {
+        await SeedFileAsync(Root + "/2025", 41);
+        var onDisk = await SeedFileAsync(Root + "/2026", 42);
+
+        var sample = await PortOver(sizeOnDisk: 42).ReadSampleFileAsync(Root, TestCt);
+
+        Assert.Equal(onDisk, sample?.Path);
     }
 
     // The prefix carries the separator, so a sibling whose name begins with the root's own does not
@@ -83,13 +97,15 @@ public sealed class SampleFilePortTests : IAsyncLifetime
     {
         await SeedFileAsync(Root + "22/2026", 41);
 
-        Assert.Null(await new SampleFilePort(_db).ReadSampleFileAsync(Root, TestCt));
+        Assert.Null(await PortOver().ReadSampleFileAsync(Root, TestCt));
     }
 
     [Fact]
     public async Task ABlankRootIsRefused()
         => await Assert.ThrowsAsync<ArgumentException>(
-            () => new SampleFilePort(_db).ReadSampleFileAsync("  ", TestCt));
+            () => PortOver().ReadSampleFileAsync("  ", TestCt));
+
+    private SampleFilePort PortOver(long? sizeOnDisk = null) => new(_db, new PresentPaths(sizeOnDisk));
 
     private async Task<string> SeedFileAsync(string folderPath, long size)
     {

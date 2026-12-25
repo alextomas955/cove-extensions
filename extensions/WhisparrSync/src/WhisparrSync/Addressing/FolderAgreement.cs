@@ -128,9 +128,23 @@ public static class FolderAgreement
 
         // The folder is the root itself, which a library uses for files as readily as any folder
         // under it. Its tail is empty rather than absent, and it addresses to the instance root.
-        return PathCandidateGuard.TailBelow(folder, coveRoot) is { } tail
+        var addressed = PathCandidateGuard.TailBelow(folder, coveRoot) is { } tail
             ? PathCandidateGuard.CandidateUnder(instanceRoot, tail)
             : PathCandidateGuard.Normalize(instanceRoot).TrimEnd('/');
+        return addressed is null ? null : AsTheInstanceSpells(addressed);
+    }
+
+    // Whisparr on Windows refuses a drive path spelled with forward slashes, and a bare drive with
+    // no separator after it. Every path is composed here with forward slashes, so one is respelled
+    // before it is sent.
+    internal static string AsTheInstanceSpells(string path)
+    {
+        if (path is not [var drive, ':', ..] || !char.IsAsciiLetter(drive))
+        {
+            return path;
+        }
+
+        return path.Length == 2 ? path + '\\' : path.Replace('/', '\\');
     }
 
     // A candidate was formed as a declared root followed by this tail, so what remains is that
@@ -140,7 +154,7 @@ public static class FolderAgreement
     {
         var suffix = "/" + PathCandidateGuard.Normalize(tail).TrimStart('/');
         return candidate.EndsWith(suffix, StringComparison.Ordinal)
-            ? candidate[..^suffix.Length]
+            ? AsTheInstanceSpells(candidate[..^suffix.Length])
             : null;
     }
 

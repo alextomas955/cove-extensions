@@ -76,8 +76,9 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapGet(FolderMappingsRoute,
-            (ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
-                => ReadFolderMappingsAsync(principal, options, ct))
+            (ICurrentPrincipalAccessor principal, OptionsStore options, ICoveLibraryPort library,
+             CancellationToken ct)
+                => ReadFolderMappingsAsync(principal, options, library, ct))
             .WithName("WhisparrSyncGetFolderMappings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -295,17 +296,25 @@ public sealed partial class WhisparrSync
     // the library's.
     internal static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
         ReadFolderMappingsAsync(
-            ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
+            ICurrentPrincipalAccessor principal,
+            OptionsStore options,
+            ICoveLibraryPort library,
+            CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
         {
             return new ForbiddenProblem();
         }
 
+        // Only a check or a run over a root clears its refusal, and neither visits a path that is no
+        // longer a library path.
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
         return TypedResults.Ok(
-            OutboundRefusalProjector.View(instance.OutboundRefusals, instance.OutboundMappings));
+            OutboundRefusalProjector.View(
+                [.. instance.OutboundRefusals.Where(
+                    refusal => library.LibraryRoots.Any(root => SameRoot(root, refusal.Root)))],
+                instance.OutboundMappings));
     }
 
     // A typed mapping is stored only where the probe found the library's own sample file at the
@@ -330,18 +339,20 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(request);
         var options = whisparr.Options;
 
+        // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
+        // removed.
+        if (string.IsNullOrWhiteSpace(request.InstancePath))
+        {
+            await StoreAsync(request.CoveRoot, mapping: null).ConfigureAwait(false);
+            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.Removed));
+        }
+
         // The host's own spelling of the root, not the caller's: what is stored has to key the same
         // way the sample-file read and the folder loop key it.
         if (library.LibraryRoots.FirstOrDefault(root => SameRoot(root, request.CoveRoot))
             is not { } coveRoot)
         {
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));
-        }
-
-        if (string.IsNullOrWhiteSpace(request.InstancePath))
-        {
-            await StoreAsync(mapping: null, clearRefusal: false).ConfigureAwait(false);
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.Removed));
         }
 
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
@@ -363,12 +374,12 @@ public sealed partial class WhisparrSync
 
         // The spelling the probe verified rather than the one that was typed, so what is stored is
         // what the instance answered to.
-        await StoreAsync(agreed, clearRefusal: true).ConfigureAwait(false);
+        await StoreAsync(coveRoot, agreed).ConfigureAwait(false);
 
         return TypedResults.Ok(
             Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
 
-        Task StoreAsync(string? mapping, bool clearRefusal)
+        Task StoreAsync(string root, string? mapping)
             => gate.MutateAsync(
                 options,
                 stored => stored with
@@ -377,14 +388,14 @@ public sealed partial class WhisparrSync
                     {
                         OutboundMappings = OutboundRefusalProjector.WithMapping(
                             stored.InstanceSettings.OutboundMappings,
-                            coveRoot,
+                            root,
                             mapping),
-                        OutboundRefusals = clearRefusal
-                            ? OutboundRefusalProjector.Fold(
+                        OutboundRefusals = mapping is null
+                            ? stored.InstanceSettings.OutboundRefusals
+                            : OutboundRefusalProjector.Fold(
                                 stored.InstanceSettings.OutboundRefusals,
                                 refused: null,
-                                [coveRoot])
-                            : stored.InstanceSettings.OutboundRefusals,
+                                [root]),
                     },
                 },
                 ct);

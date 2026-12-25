@@ -32,8 +32,8 @@ public enum FolderMappingSaveOutcome
 
 /// <summary>Where an operator states one Cove library root is on the connected instance.</summary>
 /// <param name="CoveRoot">
-/// The library root the mapping is for. Refused unless it is one of the host's configured library
-/// paths.
+/// The library root the mapping is for. A mapping is stored only for one of the host's configured
+/// library paths, and is removed for any path.
 /// </param>
 /// <param name="InstancePath">
 /// Where the instance holds that root. Blank removes the mapping already stored for it.

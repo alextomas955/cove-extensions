@@ -23,7 +23,7 @@ public sealed class FolderMappingRouteTests
     [Fact]
     public async Task TheReadAnswersOneLinePerRootTheInstanceCouldNotSee()
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await MonitorHost.CreateAsync(libraryConfig: ServingTheRoot());
         await StoreAsync(host, stored => stored with
         {
             InstanceSettings = stored.InstanceSettings with
@@ -55,6 +55,49 @@ public sealed class FolderMappingRouteTests
     {
         await using var host = await MonitorHost.CreateAsync();
 
+        Assert.Empty((await host.ReadFolderMappingsAsync()).Roots);
+    }
+
+    // The library path was taken out of Cove after a run refused it. Nothing asks about it again, so
+    // nothing would ever clear the refusal, and the person has no path left to correct.
+    [Fact]
+    public async Task ARefusalForAPathNoLongerInTheLibraryIsNotListed()
+    {
+        await using var host = await MonitorHost.CreateAsync(libraryConfig: ServingTheRoot());
+        await StoreAsync(host, stored => stored with
+        {
+            InstanceSettings = stored.InstanceSettings with
+            {
+                OutboundRefusals =
+                [
+                    new OutboundRootRefusal
+                    {
+                        Root = "H:/Elsewhere",
+                        Refusal = FolderAgreementRefusal.NothingResolved,
+                    },
+                ],
+            },
+        });
+
+        Assert.Empty((await host.ReadFolderMappingsAsync()).Roots);
+    }
+
+    [Fact]
+    public async Task AMappingForAPathNoLongerInTheLibraryCanBeRemoved()
+    {
+        await using var host = await MonitorHost.CreateAsync(libraryConfig: ServingTheRoot());
+        await StoreAsync(host, stored => stored with
+        {
+            InstanceSettings = stored.InstanceSettings with
+            {
+                OutboundMappings =
+                    [new OutboundRootMapping { CoveRoot = "H:/Elsewhere", InstanceRoot = Mapping }],
+            },
+        });
+
+        var removed = await host.SaveFolderMappingAsync("H:/Elsewhere", "");
+
+        Assert.Equal(FolderMappingSaveOutcome.Removed, removed.Outcome);
         Assert.Empty((await host.ReadFolderMappingsAsync()).Roots);
     }
 
@@ -187,6 +230,9 @@ public sealed class FolderMappingRouteTests
         AnotherLength,
     }
 
+    private static CoveConfiguration ServingTheRoot()
+        => new() { CovePaths = [new CovePath { Path = CoveRoot }] };
+
     // Loaded and saved rather than written fresh, so the connection the host configured survives
     // and the save route still resolves an instance.
     private static async Task StoreAsync(
@@ -212,7 +258,7 @@ public sealed class FolderMappingRouteTests
         var host = await MonitorHost.CreateAsync(
             principal: principal,
             bytes: bytes,
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
+            libraryConfig: ServingTheRoot());
 
         var studioId = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
