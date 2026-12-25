@@ -13,43 +13,78 @@ public sealed class RenamingRouteTests
 {
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
-    // The two routes a reader is answered on send nothing either: every page asks them, so a write
-    // there would let any viewer change Whisparr.
+    // Every page asks the two routes a reader is answered on, and a reading asks Whisparr. A write
+    // there would let any viewer change it.
     [Fact]
     public async Task AReaderChangesNothingInWhisparrOnAnySetupRoute()
     {
         var instance = new NamingInstance(scenes: true);
         await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), bytes: instance.Handler);
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
+            bytes: instance.Handler,
+            checkedOver: Answering());
         host.Extensions.Install();
 
-        var read = await host.Http.GetAsync(host.RouteUnder("/setup"), TestCt);
-        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var read = await host.Http.GetFromJsonAsync<SetupCheckView>(host.SetupRoute, TestCt);
+        Assert.Equal(
+            SetupFailureReason.RenamingOn,
+            read!.Items.Single(item => item.Kind is SetupCheckKind.Renaming).Reason);
         Assert.Equal(HttpStatusCode.OK, await PostAsync(host, "/setup/read-again"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/check"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "acknowledge"));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "leaveOff"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "turnBackOn"));
 
-        Assert.Empty(instance.Handler.Requests);
+        Assert.All(
+            instance.Handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
     }
 
-    [Fact]
-    public async Task ACheckAskedForByAPersonWhoMayConfigureTurnsRenamingOffFirst()
+    // The second reading is taken only where the first is out of date.
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 1)]
+    public async Task ACheckAskedForByAPersonWhoMayConfigureTurnsRenamingOffAndSaysSo(
+        bool scenes, int readings)
     {
-        var instance = new NamingInstance(scenes: true);
-        await using var host = await MonitorHost.CreateAsync(bytes: instance.Handler);
+        var instance = new NamingInstance(scenes: scenes);
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: instance.Handler, checkedOver: Answering());
         host.Extensions.Install();
 
-        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, "/setup/check"));
+        var answered = await SendAsync(host, "/setup/check", null);
+        var view = await answered.Content.ReadFromJsonAsync<SetupCheckView>(TestCt);
 
         Assert.Equal(new RenamingFlags(false, false), instance.Flags);
+        Assert.Equal(new WhisparrRenamingView(true, false, scenes, false), view!.Renaming);
+        Assert.Equal(
+            SetupCheckState.Passed,
+            view.Items.Single(item => item.Kind is SetupCheckKind.Renaming).State);
+        Assert.Equal(readings, host.SetupReadings);
+    }
+
+    // Anything asked after the connection check takes a whole request timeout of its own.
+    [Fact]
+    public async Task ACheckOfAWhisparrThatDoesNotAnswerAsksNothingAfterTheConnection()
+    {
+        var instance = new NamingInstance(scenes: true);
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: instance.Handler,
+            checkedOver: StatusRecordingHandler.ReachingNothing().Tester());
+        host.Extensions.Install();
+
+        var answered = await SendAsync(host, "/setup/check", null);
+        var view = await answered.Content.ReadFromJsonAsync<SetupCheckView>(TestCt);
+
+        Assert.Equal(SetupFailureReason.Unreachable, view!.Items[0].Reason);
+        Assert.Empty(instance.Handler.Requests);
     }
 
     [Fact]
     public async Task ThePersonAcknowledgesTheChangeAndTurnsItBackOnOnceRenamerIsOff()
     {
         var instance = new NamingInstance(movies: true);
-        await using var host = await MonitorHost.CreateAsync(bytes: instance.Handler);
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: instance.Handler, checkedOver: Answering());
         host.Extensions.Install();
         await PostAsync(host, "/setup/check");
 
@@ -94,6 +129,8 @@ public sealed class RenamingRouteTests
                 renaming,
                 TestCt);
     }
+
+    private static ConnectionTester Answering() => StatusRecordingHandler.Reporting("5.0.0.320").Tester();
 
     private static async Task<HttpStatusCode> PostAsync(
         MonitorHost host, string route, string? action = null)

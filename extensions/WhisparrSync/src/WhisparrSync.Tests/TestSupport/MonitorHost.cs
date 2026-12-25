@@ -226,6 +226,9 @@ internal sealed class MonitorHost : IAsyncDisposable
     // read the request bodies that actually leave rather than the arguments a seam was handed. The
     // two are different facts: what a call site supplied is not what the client composes from it, and
     // the composed body is what an instance acts on.
+    //
+    // With a connection tester supplied, the shipped setup check takes each reading instead of the
+    // stated view, so a case sees what a reading itself sends.
     public static async Task<MonitorHost> CreateAsync(
         FakePrincipalAccessor? principal = null,
         string? apiKey = StoredKey,
@@ -235,7 +238,8 @@ internal sealed class MonitorHost : IAsyncDisposable
         CoveConfiguration? metadataConfig = null,
         CoveConfiguration? libraryConfig = null,
         TimeProvider? clock = null,
-        SetupCheckView? setup = null)
+        SetupCheckView? setup = null,
+        ConnectionTester? checkedOver = null)
     {
         var host = new MonitorHost { Setup = setup ?? Ready };
         (host._db, host._connection) = await CoveContextFactory.CreateSqliteContextAsync();
@@ -390,7 +394,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         // Minimal-API binding resolves a handler's services before the handler runs, so a route a
         // case drives for its gate alone still needs one.
         // Its probe reaches nothing, so a case that got past the gate fails rather than answering.
-        builder.Services.AddSingleton(StatusRecordingHandler.ReachingNothing().Tester());
+        builder.Services.AddSingleton(checkedOver ?? StatusRecordingHandler.ReachingNothing().Tester());
         builder.Services.AddSingleton<ConnectionTestRunner>();
         builder.Services.AddSingleton(clock ?? TimeProvider.System);
         builder.Services.AddScoped(_ => new CallbackSecretPort(
@@ -404,10 +408,20 @@ internal sealed class MonitorHost : IAsyncDisposable
                 "/api/extensions/" + host.ExtensionId + "/callback",
                 NullLogger<NotificationPort>.Instance));
         builder.Services.AddSingleton(new RegistrationGate());
+        builder.Services.AddSingleton(new ReportedRootCache(TimeProvider.System));
+        builder.Services.AddSingleton(new FolderAgreementCache(TimeProvider.System));
+        builder.Services.AddScoped<LibraryPathCheck>();
+        builder.Services.AddScoped<SetupCheck>();
+        var shippedCheck = checkedOver is null ? null : WhisparrSyncFixture.ShippedSetupChecking();
         var setupHold = new SetupReadingHold(
-            (_, _) =>
+            (services, ct) =>
             {
                 host.SetupReadings++;
+                if (shippedCheck is not null)
+                {
+                    return shippedCheck(services, ct);
+                }
+
                 var reading = host._readingAtRunStart ?? new SetupReading(host.SetupAddress, host.Setup);
                 host._readingAtRunStart = null;
                 return Task.FromResult(reading);
