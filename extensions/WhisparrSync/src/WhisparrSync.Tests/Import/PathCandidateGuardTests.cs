@@ -143,6 +143,15 @@ public sealed class PathCandidateGuardTests
         Assert.Equal(["/data/scenes/scene.mp4"], reading.Candidates);
     }
 
+    [Fact]
+    public void ALibraryOnAWindowsNetworkShareKeepsTheShareInEveryCandidate()
+    {
+        var reading = PathCandidateGuard.Read(
+            "/media/studio/../scene.mp4", ["/media"], [@"\\nas\media"]);
+
+        Assert.Equal(["//nas/media/scene.mp4"], reading.Candidates);
+    }
+
     // The line a refusal is counted under is blank here, which is the case the banner most needs to
     // show: the delivery named a path its own instance cannot place.
     [Fact]
