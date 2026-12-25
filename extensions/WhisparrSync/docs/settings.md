@@ -173,8 +173,8 @@ says what to do for each reason.
 Fix the reason first. Then select **Try again** beside the file. Cove runs its import for that one
 file again, with what Whisparr reported when the file arrived.
 
-- If Cove imports the file, the file leaves the block. Like any import, this clears the whole line
-  of its root folder.
+- If Cove imports the file, only that file leaves the block, and the number beside its root folder
+  goes down by one. The other files of the root folder stay listed or counted.
 - If Cove still cannot import the file, the file stays listed under the reason Cove found this
   time. Under the file, the page shows _Cove tried again and could not import this file._
   The sentence shows until you leave or reload the page, or select **Try again** on another file.

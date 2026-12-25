@@ -20,8 +20,9 @@ internal sealed record ImportCandidate(
     // The backstop reads the record at its mark on every pass.
     public bool ReadByAnEarlierPass { get; init; }
 
-    // The backstop reads newer history first, so a refusal can be listed for a file newer than this
-    // one. This file's success then says nothing about that one.
+    // The backstop reads newer history first, and Try again runs a delivery from the past, so a
+    // refusal can be listed for a file newer than this one. This file's success then says nothing
+    // about that one, and takes only this file off the list.
     public bool FollowsANewerRefusal { get; init; }
 
     // The size a history record gives. Apart from ReportedSize because it never decides which file a

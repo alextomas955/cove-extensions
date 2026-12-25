@@ -292,7 +292,10 @@ public sealed partial class WhisparrSync
             var outcome = await services.GetRequiredService<ImportCore>()
                 .IngestAsync(
                     new ImportCandidate(
-                        delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId),
+                        delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
+                    {
+                        FollowsANewerRefusal = true,
+                    },
                     ct)
                 .ConfigureAwait(false);
 
