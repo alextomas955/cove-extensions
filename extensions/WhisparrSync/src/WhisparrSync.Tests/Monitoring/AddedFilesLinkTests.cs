@@ -17,6 +17,14 @@ public sealed class AddedFilesLinkTests
 
     private const string SceneAfter = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
+    private const string Archive = "/config/archive";
+
+    private const string ArchiveNotLinked =
+        " 1 imported by Whisparr. Nothing under /config/archive was linked: Cove could not read "
+            + "Whisparr's answer about /config/library/scene 3.mp4.";
+
+    private static readonly string[] ArchivedScenes = [SceneBefore, "5f0e6a52-91c7-4d0b-8a43-6f1f0c2b7d11"];
+
     private const string HeldWithNoFile =
         """[{"id":31,"monitored":true,"hasFile":false,"path":"/config/library/elsewhere"}]""";
 
@@ -202,6 +210,36 @@ public sealed class AddedFilesLinkTests
         Assert.Equal(
             new DateTimeOffset(2026, 3, 2, 0, 0, 0, TimeSpan.Zero),
             (await host.Options.LoadAsync(TestCt)).LinkAfterScan!.AddedAtUtc);
+    }
+
+    // Whisparr sends a folder listing too large to read. It sends the same one after every scan.
+    [Fact]
+    public async Task ALibraryPathWhoseAnswerCannotBeUsedHoldsBackNoFileInAnother()
+    {
+        await using var host = await HostWithAnArchiveAsync(RecordingWhisparrClient.Json(200, string.Empty));
+
+        await ScanAsync(host);
+
+        Assert.EndsWith(ArchiveNotLinked, await RerunAsync(host));
+        Assert.Equal([ArchivedScenes[0], ArchivedScenes[1], SceneAfter], host.Client.SceneStatuses);
+    }
+
+    [Fact]
+    public async Task ALibraryPathWhisparrNeverAnswersAboutHoldsBackTheFilesInAnotherForThreeScansOnly()
+    {
+        await using var host = await HostWithAnArchiveAsync(RecordingWhisparrClient.Json(500, string.Empty));
+
+        await ScanAndRunAsync(host);
+        await ScanAndRunAsync(host);
+        Assert.Equal([ArchivedScenes[0], ArchivedScenes[0]], host.Client.SceneStatuses);
+
+        Assert.EndsWith(ArchiveNotLinked, await ScanAndRunAsync(host));
+        Assert.Equal(
+            [ArchivedScenes[0], ArchivedScenes[0], .. ArchivedScenes, SceneAfter],
+            host.Client.SceneStatuses);
+        var enqueued = host.Jobs.Enqueued.Count;
+        await ScanAsync(host);
+        Assert.Equal(enqueued, host.Jobs.Enqueued.Count);
     }
 
     [Fact]
@@ -567,6 +605,31 @@ public sealed class AddedFilesLinkTests
         return (mark.AddedAtUtc, mark.FileId, mark.FailedRuns);
     }
 
+    // Two files Cove added under a library path Whisparr answers about as given, then one under the
+    // library path it answers about in full.
+    private static async Task<MonitorHost> HostWithAnArchiveAsync(WhisparrResponse aboutTheArchive)
+    {
+        var host = await LinkingHost(roots: [Archive, CoveRoot]);
+        var day = 0;
+        foreach (var (remoteId, folder) in new[]
+        {
+            (ArchivedScenes[0], Archive), (ArchivedScenes[1], Archive), (SceneAfter, CoveRoot + "/vixen"),
+        })
+        {
+            var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+                MonitorHost.StoredEndpoint, remoteId);
+            await host.SeedSceneFileAsync(
+                scene, folder, new DateTime(2026, 3, ++day, 0, 0, 0, DateTimeKind.Utc));
+        }
+
+        await MarkAsync(host, Mark);
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadInstanceFolderAsync),
+            aboutTheArchive,
+            RecordingWhisparrClient.Json(200, await host.SharedMountListingAsync()));
+        return host;
+    }
+
     // Two scenes with no identifier: one whose file Cove added before the setting was turned on,
     // and one whose file a run then passed.
     private static async Task<(int Fresh, int Old)> PassedUnidentifiedAsync(MonitorHost host)
@@ -632,10 +695,14 @@ public sealed class AddedFilesLinkTests
         return progress.Summaries[^1];
     }
 
-    private static async Task<MonitorHost> LinkingHost(TimeProvider? clock = null)
+    private static async Task<MonitorHost> LinkingHost(
+        TimeProvider? clock = null, string[]? roots = null)
     {
         var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] },
+            libraryConfig: new CoveConfiguration
+            {
+                CovePaths = [.. (roots ?? [CoveRoot]).Select(root => new CovePath { Path = root })],
+            },
             clock: clock ?? new WaitingClock());
         host.Client
             .AnsweringThatScenesAreHeldElsewhere()

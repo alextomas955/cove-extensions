@@ -17,7 +17,15 @@ public sealed record FolderCandidates(
 /// Refusal is null. Tried lists the candidates in the order they were formed.
 /// </remarks>
 public sealed record FolderAgreementReading(
-    string? InstanceRoot, FolderAgreementRefusal? Refusal, IReadOnlyList<string> Tried);
+    string? InstanceRoot, FolderAgreementRefusal? Refusal, IReadOnlyList<string> Tried)
+{
+    /// <summary>Whether the refusal is a request the instance gave no answer to.</summary>
+    /// <remarks>
+    /// False where an answer arrived that could not be used, such as a listing past the read bound.
+    /// The same request gets the same answer again, so a caller has nothing to wait for.
+    /// </remarks>
+    public bool Unanswered { get; init; }
+}
 
 /// <summary>
 /// What one Cove library root and the roots an instance declares make of each other.

@@ -17,6 +17,8 @@ public sealed record LinkAfterScanMark
     /// after the mark, because Whisparr's answer about it could not be read.
     /// </summary>
     /// <remarks>
+    /// <see cref="FailedRemoteId"/> holds the library path of that file instead where the missing
+    /// answer was about the path, because every scene in it meets the same one.
     /// A run that only a video's update started counts nothing. Any move of the mark resets the
     /// count, and so does another scene at the same position.
     /// </remarks>

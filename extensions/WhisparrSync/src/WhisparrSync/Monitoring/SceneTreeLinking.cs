@@ -109,8 +109,7 @@ internal sealed class SceneTreeLinking(
 
     // The declared root on the same filesystem as this folder, or null where none is. Addressed
     // through the same held reading every folder under that root uses, so it costs no request
-    // beyond the first folder under each. Unread where the instance's answer about it could not be
-    // read.
+    // beyond the first folder under each. Unread where the instance gave no answer about it.
     private async Task<(string? Root, bool Unread)> RootReachingAsync(
         string folder, CancellationToken ct)
     {
@@ -119,7 +118,7 @@ internal sealed class SceneTreeLinking(
             addressed.InstancePath is { } onInstance
                 ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
                 : null,
-            addressed.Refusal is FolderAgreementRefusal.ProbeCouldNotBeRead);
+            addressed.Unanswered);
     }
 
     // Every link this product made in the entity's own folder is one of that entity's files, so each
