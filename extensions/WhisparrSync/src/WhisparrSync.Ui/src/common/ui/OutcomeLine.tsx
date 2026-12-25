@@ -4,9 +4,9 @@
  * The live region is mounted before any answer arrives, because a screen reader announces a change
  * to a region it already knows and not a region that appears with its text in it.
  */
-import { Check, TriangleAlert } from "lucide-react";
-import { hueColor, StatusText, useLightScheme, type StatusKind } from "@cove-extensions/ui-shared";
+import { StatusText, type StatusKind } from "@cove-extensions/ui-shared";
 
+import { MarkedLine } from "./MarkedLine";
 import { PlaceSentence } from "./PlaceSentence";
 
 /** An outcome as a mark beside plain text: a green tick, or an amber triangle where it failed. */
@@ -23,23 +23,15 @@ export function MarkedOutcomeLine({
   coveLinks: boolean;
   size?: "xs" | "sm";
 }>) {
-  const light = useLightScheme();
-  const Mark = failed ? TriangleAlert : Check;
   return (
     <p role="status" aria-live="polite">
       {sentence === null ? null : (
-        <span
-          className={`flex items-start gap-2 text-secondary ${size === "xs" ? "text-xs" : "text-sm"}`}
-        >
-          <Mark
-            className={`shrink-0 ${size === "xs" ? "mt-px h-3.5 w-3.5" : "mt-0.5 h-4 w-4"}`}
-            style={{ color: hueColor(failed ? "amber" : "green", light) }}
-            aria-hidden="true"
-          />
-          <span className="min-w-0">
-            <PlaceSentence sentence={sentence} coveLinks={coveLinks} />
-          </span>
-        </span>
+        <MarkedLine
+          mark={failed ? "problem" : "done"}
+          sentence={sentence}
+          coveLinks={coveLinks}
+          size={size}
+        />
       )}
     </p>
   );
