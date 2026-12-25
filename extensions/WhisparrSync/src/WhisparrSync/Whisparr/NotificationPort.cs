@@ -8,9 +8,9 @@ namespace WhisparrSync.Whisparr;
 
 /// <summary>What one registration attempt turned out to be, read back off the instance.</summary>
 /// <remarks>
-/// The status is decided by re-reading the notification list after the write, never by the status of
-/// the write. An acceptance says a request was well formed; it does not say the notification now
-/// points anywhere. The refusal names the instance's own property name and error code.
+/// The status is decided by re-reading the notification list after an accepted write. An acceptance
+/// alone says a request was well formed; it does not say the notification now points anywhere. The
+/// refusal names the instance's own property name and error code.
 /// <para>
 /// <c>Tests</c> holds the instance's test of each address offered, in the order offered, up to and
 /// including the first it reached. It is empty when the instance declared no Webhook connection.
@@ -71,6 +71,10 @@ internal sealed class NotificationPort(
         => flag.Contains("health", StringComparison.OrdinalIgnoreCase)
             || flag.Contains("applicationupdate", StringComparison.OrdinalIgnoreCase);
 
+    // Whisparr sends an import under the first, and only with the second on when the file replaces
+    // one it already held.
+    private static readonly string[] ImportTriggers = ["onDownload", "onUpgrade"];
+
     // What a test that got no answer within the transport's bound reports, and a connection the
     // instance found nothing at.
     internal const string NoAnswer = "no answer";
@@ -108,7 +112,14 @@ internal sealed class NotificationPort(
                 RegistrationStatus.NotCheckedYet, null, false, "the instance declared no Webhook connection");
         }
 
-        var listed = await FindRegistrationAsync(instance, ct).ConfigureAwait(false);
+        // Without the list, an entry already there would be missed and a second one created.
+        if (Parsed(await instance.ListNotificationsAsync(ct).ConfigureAwait(false)) is not JsonArray list)
+        {
+            return new CallbackRegistrationOutcome(
+                RegistrationStatus.NotCheckedYet, null, false, "the instance did not return its list of connections");
+        }
+
+        var listed = RegistrationIn(list);
         var created = listed is null;
         JsonObject BodyFor(string address)
             => listed is null
@@ -134,10 +145,12 @@ internal sealed class NotificationPort(
             : await instance.UpdateNotificationAsync(
                 IdOf(listed), BodyFor(callbackAddress), ct).ConfigureAwait(false);
 
-        // The read-back is the answer. The write's status is read only to name a refusal the
-        // read-back would otherwise report as a bare absence.
+        // An accepted write is confirmed by the read-back. A refused update leaves the earlier entry,
+        // which can hold this same address beside an older secret, so the address alone settles
+        // nothing.
         var readBack = await ReadAsync(binding, ct).ConfigureAwait(false);
-        var refusal = readBack.Status == RegistrationStatus.Registered
+        var refusal = written.StatusCode is >= 200 and < 300
+            && readBack.Status == RegistrationStatus.Registered
             && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal)
                 ? null
                 : RefusalOf(written, secret, readBack.StoredAddress, callbackAddress);
@@ -255,13 +268,6 @@ internal sealed class NotificationPort(
             .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation);
     }
 
-    private async Task<JsonObject?> FindRegistrationAsync(
-        IWhisparrClient instance, CancellationToken ct)
-    {
-        var answered = await instance.ListNotificationsAsync(ct).ConfigureAwait(false);
-        return Parsed(answered) is JsonArray list ? RegistrationIn(list) : null;
-    }
-
     // A webhook added by hand carries whatever name the person gave it, so an entry is also this
     // extension's when it is a Webhook calling this extension's route.
     private JsonObject? RegistrationIn(JsonArray list)
@@ -300,7 +306,8 @@ internal sealed class NotificationPort(
     }
 
     // Built from what the instance returned rather than from a fresh object, so fields that build
-    // carries and this one does not survive the write.
+    // carries and this one does not survive the write. The import triggers are turned on, because an
+    // entry without them delivers no import. Every other trigger stays as the person set it.
     private static JsonObject UpdateBody(
         JsonObject listed, string callbackAddress, string secret)
     {
@@ -308,6 +315,19 @@ internal sealed class NotificationPort(
         var replacing = FieldsFor(callbackAddress, secret)
             .OfType<JsonObject>()
             .ToDictionary(field => WhisparrPayloadReader.Text(field, "name")!, field => field, StringComparer.Ordinal);
+
+        if (FieldValue(listed, HeadersField) is JsonArray held && replacing[HeadersField]["value"] is JsonArray sent)
+        {
+            foreach (var header in held.OfType<JsonObject>().Where(IsNotTheSecret))
+            {
+                sent.Add(header.DeepClone());
+            }
+        }
+
+        foreach (var trigger in ImportTriggers.Where(body.ContainsKey))
+        {
+            body[trigger] = true;
+        }
 
         var fields = body["fields"] as JsonArray ?? [];
         var merged = new JsonArray();
@@ -331,6 +351,10 @@ internal sealed class NotificationPort(
         body["fields"] = merged;
         return body;
     }
+
+    private static bool IsNotTheSecret(JsonObject header)
+        => !string.Equals(
+            WhisparrPayloadReader.Text(header, "key"), SecretHeaderName, StringComparison.OrdinalIgnoreCase);
 
     private static JsonArray FieldsFor(string callbackAddress, string secret)
         =>
@@ -412,10 +436,17 @@ internal sealed class NotificationPort(
     // The write's status is named beside what the read-back found, because "accepted, and it did not
     // take" and "refused" send a user somewhere different.
     private static string DescribeMismatch(int writeStatus, string? storedAddress, string callbackAddress)
-        => storedAddress is null
-            ? $"the write answered {writeStatus} and the instance holds no connection under this name"
+    {
+        if (storedAddress is null)
+        {
+            return $"the write answered {writeStatus} and the instance holds no connection under this name";
+        }
+
+        return string.Equals(storedAddress, callbackAddress, StringComparison.Ordinal)
+            ? $"the write answered {writeStatus} and the instance kept the connection it already had"
             : $"the write answered {writeStatus} and the instance holds '{storedAddress}' under this "
                 + $"name rather than '{callbackAddress}'";
+    }
 
     private static int IdOf(JsonObject listed)
         => listed["id"] is JsonValue value && value.TryGetValue<int>(out var id)
