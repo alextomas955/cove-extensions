@@ -141,14 +141,16 @@ public sealed class CoveLibraryPortTests
     [Fact]
     public async Task TheFilesAnItemHoldsAreAnsweredInPathOrderAndAnItemHoldingNoneAnswersNothing()
     {
+        var before = DateTimeOffset.UtcNow;
         await using var library = await LibraryFixture.CreateAsync();
         var videoId = await library.SeedVideoWithFileAsync("/data/second.mp4");
         await library.AttachFileAsync(videoId, "/data/first.mp4");
         var holdingNothing = await library.SeedVideoAsync();
 
-        Assert.Equal(
-            ["/data/first.mp4", "/data/second.mp4"], await library.Port.HeldFilePathsOfAsync(videoId, Ct));
-        Assert.Empty(await library.Port.HeldFilePathsOfAsync(holdingNothing, Ct));
+        var held = await library.Port.HeldNamesOfAsync(videoId, Ct);
+        Assert.Equal(["/data/first.mp4", "/data/second.mp4"], held.Select(name => name.Path));
+        Assert.All(held, name => Assert.InRange(name.AddedAtUtc, before, DateTimeOffset.UtcNow));
+        Assert.Empty(await library.Port.HeldNamesOfAsync(holdingNothing, Ct));
     }
 
     // The host skips a scan target with no file at it, so a scan given the name the file was imported

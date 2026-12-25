@@ -31,6 +31,7 @@ public sealed class HistoryProjectorTests
         Assert.Equal(MetadataSource.StashDb, reading.Candidate?.Source);
         Assert.Null(reading.Candidate?.ReportedSize);
         Assert.Equal(2000000, reading.Candidate?.RecordedSize);
+        Assert.Equal(new DateTimeOffset(2026, 8, 30, 12, 0, 0, TimeSpan.Zero), reading.Candidate?.RecordedAt);
         Assert.Null(reading.Candidate?.RemoteId);
     }
 

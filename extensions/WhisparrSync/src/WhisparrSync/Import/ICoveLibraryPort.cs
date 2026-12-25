@@ -44,6 +44,10 @@ public sealed record LibraryImport(LibraryImportOutcome Outcome, int? VideoId)
 /// </remarks>
 public sealed record HeldFile(int FileId, int? VideoId);
 
+/// <summary>Where the library keeps one file, and when Cove first added that file.</summary>
+/// <remarks>A rename or a move inside Cove keeps the row, so it keeps the instant too.</remarks>
+public sealed record HeldName(string Path, DateTimeOffset AddedAtUtc);
+
 /// <summary>Which video a remote identifier names, or why none can be named.</summary>
 /// <remarks>
 /// Exactly one of the three states is reachable, and nothing outside <see cref="ICoveLibraryPort"/>
@@ -127,12 +131,12 @@ public interface ICoveLibraryPort
     /// </returns>
     Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct);
 
-    /// <summary>Where the library keeps the files <paramref name="videoId"/> holds.</summary>
+    /// <summary>The files <paramref name="videoId"/> holds.</summary>
     /// <returns>
     /// Empty where the item holds no file. Ordered by path, so two readings of one item name the same
     /// file first. Bounded by one item's file count, never by the library.
     /// </returns>
-    Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct);
+    Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct);
 
     /// <summary>
     /// Clears the video key on the file rows of <paramref name="videoId"/> that
