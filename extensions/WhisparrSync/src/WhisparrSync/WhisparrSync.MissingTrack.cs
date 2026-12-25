@@ -201,6 +201,7 @@ public sealed partial class WhisparrSync
             MonitorRefusalKind.NotConfigured
                 or MonitorRefusalKind.DidNotReachWhisparr
                 or MonitorRefusalKind.AnswerTooLargeToRead
+                or MonitorRefusalKind.MetadataSourceNotRead
                 or MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 => MissingTrackOutcome.NotStarted,
             MonitorRefusalKind.InstanceDidNotReportTheChange => MissingTrackOutcome.NotConfirmed,

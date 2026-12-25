@@ -35,9 +35,13 @@ public sealed partial class WhisparrSync
 
         // Why a verb refuses where Source is null.
         internal MonitorRefusalKind SourceRefusal
-            => SourceAnswered
-                ? MonitorRefusalKind.InstanceRefused
-                : MonitorRefusalKind.DidNotReachWhisparr;
+            => (SourceAnswered, SourceStatus) switch
+            {
+                (false, _) => MonitorRefusalKind.DidNotReachWhisparr,
+                (_, { } status) when WhisparrResponse.OutcomeOf(status) is not MonitorRefusalKind.None
+                    => MonitorRefusalKind.InstanceRefused,
+                _ => MonitorRefusalKind.MetadataSourceNotRead,
+            };
     }
 
     // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any

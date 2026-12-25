@@ -570,6 +570,36 @@ public sealed class MissingBulkRouteTests
             Assert.Single(progress.Summaries));
     }
 
+    // Whisparr answered and refused nothing, so its log holds no reason.
+    [Theory]
+    [InlineData("monitor", "Nothing was monitored. Cove could not read which metadata source Whisparr uses.")]
+    [InlineData("search", "Nothing was searched. Cove could not read which metadata source Whisparr uses.")]
+    public async Task ARunWhoseWhisparrNamesASourceCoveDoesNotReadSaysSo(string verb, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, "{\"sceneMetadataSource\":\"stashDb\",\"locked\":false}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, "{\"sceneMetadataSource\":\"somewhereElse\"}"));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(expected, failure.Message);
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+        Assert.Empty(host.Client.Acting);
+    }
+
     // Whisparr refused nothing here, so a line that says it did sends a reader to Whisparr's log.
     [Theory]
     [InlineData(

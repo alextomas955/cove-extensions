@@ -267,6 +267,7 @@ public static class MonitoringBulkJob
             MonitorRefusalKind.InstanceRefused
                 or MonitorRefusalKind.DidNotReachWhisparr
                 or MonitorRefusalKind.AnswerTooLargeToRead
+                or MonitorRefusalKind.MetadataSourceNotRead
                 or MonitorRefusalKind.InstanceDidNotReportTheChange => JobUnitOutcome.Failed,
             MonitorRefusalKind.NotConfigured
                 or MonitorRefusalKind.CallerMayNotReachThisEntity

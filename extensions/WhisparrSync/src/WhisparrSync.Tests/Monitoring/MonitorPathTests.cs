@@ -510,17 +510,21 @@ public sealed class MonitorPathTests
         Assert.Equal("didNotReachWhisparr", body["refusal"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task AMountReadWhoseSourceReadIsTurnedDownSaysTheInstanceRefused()
+    // An answer that names a source Cove does not read is no refusal.
+    [Theory]
+    [InlineData(401, "{}", MonitorRefusalKind.InstanceRefused)]
+    [InlineData(200, "{\"sceneMetadataSource\":\"somewhereElse\"}", MonitorRefusalKind.MetadataSourceNotRead)]
+    public async Task AMountReadWhoseSourceReadNamesNoSourceSaysWhy(
+        int status, string body, MonitorRefusalKind expected)
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(401, "{}"));
+            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(status, body));
         var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.ReadMonitoringAsync(studioId);
 
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(expected, view.Refusal);
     }
 
     [Fact]

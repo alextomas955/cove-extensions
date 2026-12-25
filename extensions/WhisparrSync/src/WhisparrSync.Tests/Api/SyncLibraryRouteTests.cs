@@ -450,6 +450,24 @@ public sealed class SyncLibraryRouteTests
             Assert.Single(progress.Summaries));
     }
 
+    // The page reads the summary of a failed run.
+    [Fact]
+    public async Task ARunThatGotNoAnswerAboutTheMetadataSourceFailsSayingWhy()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        const string reason =
+            "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
+        Assert.Equal(reason, failure.Message);
+        Assert.Equal(reason, Assert.Single(progress.Summaries));
+    }
+
     // The run acts through a connection it resolves after its own checks, so a save between the two
     // would offer the library to an instance nothing checked.
     [Fact]

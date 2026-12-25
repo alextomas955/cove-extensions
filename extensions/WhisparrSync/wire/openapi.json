@@ -4816,6 +4816,7 @@
           "didNotReachWhisparr",
           "instanceRefused",
           "answerTooLargeToRead",
+          "metadataSourceNotRead",
           "instanceHoldsNoSuchEntity",
           "instanceDidNotReportTheChange"
         ]

@@ -6,6 +6,8 @@ namespace WhisparrSync.Monitoring;
 // itself and the browser words it; a run has only its one line.
 internal static class RunRefusal
 {
+    internal const string SourceNotRead = "Cove could not read which metadata source Whisparr uses.";
+
     // Every member a run can be refused with is named, so one added without a sentence throws rather
     // than arriving under another's.
     internal static string SentenceFor(MonitorRefusalKind refusal)
@@ -30,6 +32,7 @@ internal static class RunRefusal
                 => "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
             MonitorRefusalKind.AnswerTooLargeToRead
                 => "Whisparr's answer is too large for Cove to read.",
+            MonitorRefusalKind.MetadataSourceNotRead => SourceNotRead,
             MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 => "Whisparr does not have this studio or performer.",
             _ => throw new ArgumentOutOfRangeException(

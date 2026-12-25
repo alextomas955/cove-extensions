@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
 
             if (reached.Source is not { } source)
             {
-                throw new InvalidOperationException(SourceNotRead);
+                throw NothingAdded(reached.SourceRefusal, progress);
             }
 
             // Which library roots this instance can reach, worked out once per run. Asked through
@@ -168,8 +168,7 @@ public sealed partial class WhisparrSync
 
     // A count or a run that cannot tell which source the library's identifiers are compared in
     // ends rather than reading every scene as unidentified.
-    private const string SourceNotRead =
-        "Nothing was compared. Cove could not read which metadata source Whisparr uses.";
+    private const string SourceNotRead = "Nothing was compared. " + RunRefusal.SourceNotRead;
 
     // Resolved out of the run's elevated services, and one step per run: it remembers which library
     // roots it has already written the host's ignore file at, so a run over a library of scenes
