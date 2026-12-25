@@ -1297,3 +1297,18 @@ test.each([
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(posted()).toEqual([]);
 });
+
+// The page can move the control with no scroll and no resize, such as when an image above it loads.
+test("an outcome is drawn beneath the control where it is now, not where it was at first", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+  render(studio(1));
+  await openMenu(user);
+  control().getBoundingClientRect = () => new DOMRect(400, 300, 40, 40);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+  await confirm(SCOPE_FUTURE_SCENES, user);
+  await screen.findByText("Monitored: new releases.");
+
+  expect(noticeRegion().parentElement?.style.top).toBe("344px");
+});

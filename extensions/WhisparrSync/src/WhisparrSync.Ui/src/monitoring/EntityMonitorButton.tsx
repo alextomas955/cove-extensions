@@ -161,7 +161,6 @@ function EntityMonitorControl({
   const [dismissedSentence, setDismissedSentence] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
-  const placement = useAnchoredTo(triggerRef, noticeRef);
 
   const view = monitoring.view;
   const whisparrUrl = view?.whisparrUrl ?? null;
@@ -196,6 +195,8 @@ function EntityMonitorControl({
   // One representation of "the menu is on screen", so the notice's two homes cannot both render.
   const openMenu = open ? menu : null;
   const standaloneNotice = openMenu === null ? outcome : null;
+  const standaloneSentence = standaloneNotice?.sentence ?? null;
+  const placement = useAnchoredTo(triggerRef, noticeRef, standaloneSentence);
 
   // Inside the panel, above the rows it reports on. The view's own refusal and the setup reason are
   // stated here only, where the rows they concern are on screen, rather than beside the control on
@@ -216,7 +217,6 @@ function EntityMonitorControl({
 
   // In the capture phase, which the press or key that closed the menu has already passed, so the
   // notice that gesture moves beneath the control stays until the next one.
-  const standaloneSentence = standaloneNotice?.sentence ?? null;
   useEffect(() => {
     if (standaloneSentence === null) return;
     const onPointerDown = (event: PointerEvent) => {
