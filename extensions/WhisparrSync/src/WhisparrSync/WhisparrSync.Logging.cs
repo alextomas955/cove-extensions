@@ -364,6 +364,11 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] looking at Whisparr's file renaming settings failed; the next catch-up pass tries again")]
     internal static partial void RenamingFaulted(ILogger logger, Exception failure);
 
+    [LoggerMessage(
+        EventId = 2160, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] checking that Whisparr can still reach Cove failed; the next catch-up pass tries again")]
+    internal static partial void CallbackRepairFaulted(ILogger logger, Exception failure);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.

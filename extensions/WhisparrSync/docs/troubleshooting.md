@@ -196,6 +196,10 @@ To give Whisparr an address yourself:
 While Cove's sign-in is off, do not use `host.docker.internal`. See
 [Connecting signs you out](#connecting-signs-you-out).
 
+Cove's container can get a new IP address when it restarts. Soon after Cove starts, it checks the
+address Whisparr has. If that IP address is no longer Cove's, and Whisparr cannot reach it, Cove gives
+Whisparr the new one. It does not change an address that is a name.
+
 If Whisparr still cannot reach Cove, add the webhook yourself. Open **Add the webhook in Whisparr
 yourself** and follow the steps there. See [Import webhook](./settings#import-webhook).
 
