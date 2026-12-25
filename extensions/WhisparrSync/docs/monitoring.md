@@ -167,7 +167,8 @@ downloaded.
   monitored and has no file.
 - **A scene Whisparr already has is left alone.** Cove counts it and changes nothing about it.
 - **A scene you excluded in Whisparr is left out** and stays excluded. A scene Whisparr excluded
-  itself because of its release date is added.
+  itself because of its release date is added, even if you excluded one of its performers or tags in
+  Whisparr.
 - Only the scenes Cove can name are added. A video with no ID from the metadata source Whisparr
   uses is left out.
 - Each scene added carries the first quality profile Whisparr offers. It goes in the Whisparr root
