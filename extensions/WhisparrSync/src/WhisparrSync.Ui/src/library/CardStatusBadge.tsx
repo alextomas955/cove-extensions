@@ -6,13 +6,12 @@
  * cards.
  */
 import { useId, type CSSProperties, type ReactNode } from "react";
-import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { notLinkedReason } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
-import { StateChip } from "../common/ui/StateChip";
+import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
+import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import type { LibraryCardKind } from "../wire";
 import { badgeChipFor } from "./badgeChipLogic";
@@ -78,12 +77,7 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
         // by, so the instance was never asked. Drawn rather than left blank, because a card with no
         // badge among cards that have one cannot be told from one still being read.
         <ReasonedMark reason={notLinkedReason(kind, source)}>
-          <StatusPill
-            variant={NOT_LINKED_MARKER.variant}
-            icon={<StateGlyph iconKey={NOT_LINKED_MARKER.iconKey} />}
-          >
-            {NOT_LINKED_MARKER.label}
-          </StatusPill>
+          <NotLinkedChip />
         </ReasonedMark>
       ) : chip === null || state === null ? null : (
         <>

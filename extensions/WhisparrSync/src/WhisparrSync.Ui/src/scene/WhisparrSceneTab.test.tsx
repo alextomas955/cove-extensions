@@ -209,7 +209,7 @@ test.each([
     'Remove the wrong ones under "Remote IDs" on the video\'s Edit tab.',
   ],
 ] as const)(
-  "a %s answer states its reason and draws no fact block",
+  "a %s answer names the missing ID, states its reason and draws no fact block",
   async (refusal, title, body) => {
     onRoute(
       "GET",
@@ -224,6 +224,7 @@ test.each([
 
     expect(await screen.findByRole("region", { name: title })).toBeTruthy();
     expect(notices()).toEqual([[title, body]]);
+    expect(screen.getByRole("group", { name: "Whisparr, No usable ID" })).toBeTruthy();
     expect(labels()).toEqual([]);
   },
 );

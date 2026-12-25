@@ -21,8 +21,8 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { MarkedOutcomeLine } from "../common/ui/OutcomeLine";
-import { StateChip } from "../common/ui/StateChip";
-import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
+import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
+import { NOT_LINKED_MARKER, STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
@@ -77,6 +77,9 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const view = scene.view;
   const chip: WhisparrEntityState | null =
     view?.state ?? (region.status === "reading" ? null : "statusUnknown");
+  const notLinked =
+    view?.refusal === "noIdentityInThisNamespace" ||
+    view?.refusal === "severalIdentitiesInThisNamespace";
   const couldNotBeRead = (
     <Problem
       reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
@@ -102,7 +105,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         aria-label={
           chip === null
             ? WHISPARR_LOGO_NAME
-            : `${WHISPARR_LOGO_NAME}, ${STATE_VOCABULARY[chip].label}`
+            : `${WHISPARR_LOGO_NAME}, ${(notLinked ? NOT_LINKED_MARKER : STATE_VOCABULARY[chip]).label}`
         }
         tabIndex={-1}
         className="flex items-center justify-between focus:outline-none"
@@ -110,7 +113,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         <h3>
           <WhisparrHeading className="text-sm font-semibold uppercase tracking-wide text-muted" />
         </h3>
-        {chip === null ? null : <StateChip state={chip} />}
+        {notLinked ? <NotLinkedChip /> : chip === null ? null : <StateChip state={chip} />}
       </div>
       <AsyncRegion
         state={region}
