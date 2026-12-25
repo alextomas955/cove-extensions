@@ -119,6 +119,11 @@ export function stoppedMonitoringResult(noun: WhisparrEntityKind): string {
   return `Whisparr stopped monitoring this ${noun}.`;
 }
 
+/** A scope change on an entity Whisparr stopped monitoring after the menu read it. */
+export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
+  return `Whisparr does not monitor this ${noun} now. Select the row again to monitor it.`;
+}
+
 /** The result line after Whisparr took a search for everything it monitors for one entity. */
 export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";
 

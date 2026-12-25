@@ -49,6 +49,7 @@ import {
   RUN_IS_WAITING,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
+  scopeNeedsMonitoring,
   searchAllMonitoredConfirmation,
   SETUP_IS_BEING_CHECKED,
   severalLinksFromTheInstanceSource,
@@ -413,6 +414,12 @@ export function controlNotice({
 
   const refused = describeMonitorRefusal(answered.answer.refusal, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
+
+  // The scope route leaves the flag alone, so a studio that is not monitored stays so. The read
+  // that follows makes the same row the one that starts monitoring.
+  if (answered.verb === "scope" && answered.answer.monitored === false) {
+    return { mark: "problem", sentence: scopeNeedsMonitoring(about.kind) };
+  }
 
   const result = directResult(answered, about.kind);
   if (result !== null) return { mark: "done", sentence: result };

@@ -472,6 +472,13 @@ describe("what the control says about a change that started no run", () => {
   });
 });
 
+it("says that a scope change did not start monitoring a studio Whisparr no longer monitors", () => {
+  expect(noticeAfter("scope", { refusal: "none", monitored: false, scope: null })).toEqual({
+    mark: "problem",
+    sentence: "Whisparr does not monitor this studio now. Select the row again to monitor it.",
+  });
+});
+
 describe("an action already on its way", () => {
   it("disables every item and says what is being waited for", () => {
     for (const kind of ENTITY_KINDS) {
