@@ -74,7 +74,7 @@ function emptyToNull(raw: string | null): string | null {
 }
 
 // Each pair is its own encoded segment, so a provider value carrying the separators survives the
-// round trip.
+// round trip. A pair a broken link cut short does not decode and is left out.
 function readFilters(raw: string | null): Readonly<Record<string, string>> {
   if (raw === null || raw === "") {
     return {};
@@ -86,13 +86,21 @@ function readFilters(raw: string | null): Readonly<Record<string, string>> {
     if (at <= 0) {
       continue;
     }
-    const key = decodeURIComponent(pair.slice(0, at));
-    const value = decodeURIComponent(pair.slice(at + 1));
-    if (key !== "" && value !== "") {
+    const key = decoded(pair.slice(0, at));
+    const value = decoded(pair.slice(at + 1));
+    if (key !== null && key !== "" && value !== null && value !== "") {
       filters[key] = value;
     }
   }
   return filters;
+}
+
+function decoded(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
 }
 
 /**
