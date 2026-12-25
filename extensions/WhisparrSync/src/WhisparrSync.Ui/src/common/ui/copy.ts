@@ -1007,11 +1007,11 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   rootNotInCoveLibrary:
     "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
   renameFoldersOn:
-    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management.',
+    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management. It moves linked files out of the folders Cove made for them.',
   renameFoldersUnreadable:
     'Cove could not read Whisparr\'s "Automatically Rename Folders and Files" setting.',
   renamingOn:
-    'Renamer names your files, so turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
+    'Renamer and Whisparr both rename files. Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
   renamingUnreadable: "Renamer is on, and Cove could not read whether Whisparr renames files too.",
   hardLinksOff:
     'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management.',
