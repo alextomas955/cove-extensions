@@ -66,6 +66,29 @@ public sealed class ImportRetryEndpointTests
             StringComparison.Ordinal);
     }
 
+    // The other files of the root are still not in the library, whichever side of this one they
+    // arrived on and whether or not the line still lists them.
+    [Fact]
+    public async Task TryAgainThatTakesAFileInLeavesTheOtherFilesOfItsRootListedAndCounted()
+    {
+        var retry = new Retry();
+        await retry.DeliverAsync("/whisparr-media/unlisted.mp4");
+        await retry.DeliverAsync("/whisparr-media/older.mp4");
+        await retry.DeliverAsync();
+        await retry.DeliverAsync("/whisparr-media/newer.mp4");
+        retry.Paths.Present[LibraryPath] = 10;
+
+        var answered = ValueOf<ImportRetryResult>(await retry.RunAsync(Configure()));
+
+        Assert.Equal(ImportRetryOutcome.InLibrary, answered.Outcome);
+        var line = Assert.Single(answered.Banner.Roots);
+        Assert.Equal(WhisparrRoot, line.Root);
+        Assert.Equal(3, line.CountSinceLastSuccess);
+        Assert.Equal(
+            ["/whisparr-media/newer.mp4", "/whisparr-media/older.mp4"],
+            line.NewestPaths.Select(listed => listed.Path));
+    }
+
     [Fact]
     public async Task TryAgainOnAFileStillMissingAnswersRefusedAndKeepsTheLine()
     {
@@ -197,9 +220,9 @@ public sealed class ImportRetryEndpointTests
 
         public ProviderEndpointPort Providers { get; set; } = TestProviderCatalogues.EverySource();
 
-        public Task<ImportOutcome> DeliverAsync()
+        public Task<ImportOutcome> DeliverAsync(string path = ReportedPath)
             => Core().IngestAsync(
-                new ImportCandidate(MetadataSource.StashDb, ReportedPath, 10, RemoteId), TestCt);
+                new ImportCandidate(MetadataSource.StashDb, path, 10, RemoteId), TestCt);
 
         public async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RunAsync(
             FakePrincipalAccessor caller, string root = WhisparrRoot)
