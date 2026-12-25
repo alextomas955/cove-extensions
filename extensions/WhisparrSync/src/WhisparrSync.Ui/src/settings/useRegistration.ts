@@ -49,6 +49,11 @@ export interface UseRegistration {
   readonly refusal: string | null;
   /** The addresses the last registration tried and Whisparr could not reach, held the same way. */
   readonly unreached: readonly UnreachedAddress[];
+  /**
+   * The address the last registration was stored at, or null once the field holds another one or the
+   * status no longer reads as registered.
+   */
+  readonly reached: string | null;
   /** Has Whisparr try the addresses Cove finds for itself. */
   readonly connect: () => void;
   /** Has Whisparr try `address` alone. */
@@ -57,6 +62,10 @@ export interface UseRegistration {
   /** Puts the callback secret on the clipboard, for the header of a webhook added by hand. */
   readonly copySecret: () => void;
   readonly copyResult: CopyResult;
+}
+
+function isStored(answered: CallbackView): boolean {
+  return answered.refusal === null && answered.unreached.length === 0;
 }
 
 export function useRegistration(): UseRegistration {
@@ -78,7 +87,7 @@ export function useRegistration(): UseRegistration {
       setAnswer(answered);
       // A registration that took is stored, so the answer's addresses are authoritative again.
       // One that did not is not stored, and what was typed stays to be corrected.
-      if (answered.refusal === null && answered.unreached.length === 0) {
+      if (isStored(answered)) {
         setTypedAddress(null);
         setTypedUrl(null);
       }
@@ -90,6 +99,14 @@ export function useRegistration(): UseRegistration {
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
     },
   });
+
+  const reached =
+    registering.isSuccess &&
+    isStored(registering.data) &&
+    typedAddress === null &&
+    query.data?.status === "registered"
+      ? query.data.coveAddress
+      : null;
 
   const writeToClipboard = (text: string, target: CopyTarget) => {
     // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
@@ -130,6 +147,7 @@ export function useRegistration(): UseRegistration {
     registerFailed: registering.isError,
     refusal: answer?.refusal ?? null,
     unreached: answer?.unreached ?? [],
+    reached,
     connect: () => {
       registering.mutate({ body: { callbackAddress: null } });
     },

@@ -783,6 +783,20 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("the Import webhook row says that Whisparr reaches Cove once the address works, until another is typed", async () => {
+  const reached = "Whisparr reaches Cove at http://cove:5073.";
+  onRoute("POST", "callback/register", CALLBACK);
+  const user = await openPage();
+  await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
+  expect(screen.queryByText(reached)).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
+  expect(await screen.findByText(reached)).toBeDefined();
+
+  await user.type(screen.getByLabelText("Address Whisparr can reach Cove at"), "1");
+  expect(screen.queryByText(reached)).toBeNull();
+});
+
 test("a row that comes back holding an edit opens without taking the focus, and stays open when the edit is undone", async () => {
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Change Import webhook" }));

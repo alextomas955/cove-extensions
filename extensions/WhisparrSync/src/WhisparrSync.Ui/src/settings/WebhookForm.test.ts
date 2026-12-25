@@ -38,6 +38,7 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
       registerFailed: false,
       refusal: null,
       unreached: [],
+      reached: null,
       connect: () => undefined,
       tryAddress: () => undefined,
       copy: () => undefined,

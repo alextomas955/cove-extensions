@@ -44,6 +44,7 @@ import {
   WEBHOOK_TRYING,
   WEBHOOK_UNREACHED,
   WEBHOOK_URL,
+  webhookReachedSentence,
   webhookRefusedSentence,
 } from "./settingsCopy";
 import type { CopyResult, CopyTarget, UseRegistration } from "./useRegistration";
@@ -63,7 +64,8 @@ export function WebhookForm({
   /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
-  const { view, registering, connecting, registerFailed, refusal, unreached } = registration;
+  const { view, registering, connecting, registerFailed, refusal, unreached, reached } =
+    registration;
   // The field and the by-hand steps join the setup step once an attempt did not register, and stay
   // while the next one runs.
   const [offered, setOffered] = useState(false);
@@ -75,6 +77,7 @@ export function WebhookForm({
   let registerAnswer: string | null = null;
   if (registerFailed) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
   else if (refusal !== null) registerAnswer = webhookRefusedSentence(refusal);
+  else if (reached !== null) registerAnswer = webhookReachedSentence(reached);
 
   // Directly above the control it warns about.
   const lockOutNote =
@@ -101,7 +104,7 @@ export function WebhookForm({
         </div>
       ) : null}
 
-      <OutcomeLine kind="error" sentence={registerAnswer} />
+      <OutcomeLine kind={reached === null ? "error" : "success"} sentence={registerAnswer} />
 
       {unreached.length === 0 ? null : (
         <div role="alert" className="space-y-1">
