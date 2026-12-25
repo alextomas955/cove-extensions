@@ -36,8 +36,10 @@ public sealed class OutboundFolderPathTests
             host.Bytes!.Requests,
             sent => sent.Path.EndsWith("/manualimport", StringComparison.Ordinal));
 
-        Assert.Contains("\"path\":\"" + InstanceFolder + "/", read.Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("Downloads", read.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(HttpMethod.Get, read.Method);
+        var asked = Uri.UnescapeDataString(host.Bytes.Targets[host.Bytes.Requests.IndexOf(read)]);
+        Assert.Contains("folder=" + InstanceFolder + "/", asked, StringComparison.Ordinal);
+        Assert.DoesNotContain("Downloads", asked, StringComparison.OrdinalIgnoreCase);
 
         var probe = host.Bytes.Requests.FindIndex(
             sent => sent.Path.EndsWith("/filesystem", StringComparison.Ordinal));

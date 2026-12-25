@@ -14,13 +14,22 @@ internal sealed partial class WhisparrInstance
         => GeneratedReadAsync(
             api => api.Api<WhisparrApi.INamingConfigApi>().GetConfigNamingAsync(ct));
 
-    // The instance's own reading of the file itself. Sent under the library budget: it opens the
-    // file and reads it, which on a large one runs past the ordinary budget.
-    public Task<WhisparrResponse> ReadFileAsync(OwnedFilePlacement file, CancellationToken ct)
-        => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IManualImportApi>().PostManualimportAsync(
-                WhisparrBodyProjector.ReadOwnedFile(file), ct),
+    // The parameter is named for a folder and takes one file's path too. The same route's POST looks
+    // like a reading of one file and takes the quality off the name alone, which records a file
+    // whose name states none as the lowest one. Naming the scene here would make the instance ignore
+    // the path and answer with the scene's whole folder.
+    //
+    // Sent under the library budget: the instance opens the file and reads it, which on a large one
+    // runs past the ordinary budget.
+    public Task<WhisparrResponse> ReadFileAsync(string path, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        return GeneratedReadAsync(
+            api => api.Api<WhisparrApi.IManualImportApi>().GetManualimportAsync(
+                folder: path, filterExistingFiles: false, cancellationToken: ct),
             WhisparrTransport.LibraryReadTimeout);
+    }
 
     public Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
         => GeneratedReadAsync(

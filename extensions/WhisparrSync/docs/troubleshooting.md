@@ -364,7 +364,7 @@ So does the job that links new files after a Cove scan. That job also has two li
 | Some files were not linked: Whisparr has their scene under a different root folder from the files. Nothing was copied.            | Whisparr copies a file it imports across two root folders, so Cove leaves the file out rather than make a second copy. Check that each Cove library path is matched to the right Whisparr root folder under [Folder paths in Whisparr](./settings#folder-paths-in-whisparr), then run **Link my files** again.                                                          |
 | No files were linked: Whisparr has no root folder, so Cove could not check whether an import would copy the data.                 | Whisparr gave Cove no root folder, or Cove could not read them. Add a root folder in Whisparr's **Settings → Media Management**, in **Root Folders**, or check that Whisparr is reachable, then run **Link my files** again.                                                                                                                                            |
 | Some files were not linked: Cove could not create a hard link to them. Give the account Cove runs as write access to those files. | See the Linux paragraph under this table.                                                                                                                                                                                                                                                                                                                               |
-| Some files were not imported: Whisparr gave no quality for them.                                                                  | Whisparr did not answer, or it has no quality for these files. Check that Whisparr is running and can open the files, then run **Link my files** again. Whisparr reads no quality for a `.webm` file, so Cove cannot hand one over.                                                                                                                                     |
+| Some files were not imported: Whisparr gave no quality for them.                                                                  | Whisparr did not answer, or it has no quality for these files. Check that Whisparr is running and can open the files, then run **Link my files** again. For a `.webm` file, Whisparr also needs **Analyze video files** on, in **Settings → Media Management**.                                                                                                         |
 | Nothing under \<folder\> was linked: Cove cannot write inside that library path.                                                  | Give Cove write access to that library path. See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                         |
 
 **On Linux, Cove also has to be able to write the file it is linking.** The kernel refuses a second
@@ -380,6 +380,13 @@ Whisparr has not finished reading the studio's or performer's catalog, so it doe
 the scenes Cove linked files for yet. A library sync does not wait for that read. See
 [What a run tells you](./linking#what-a-run-tells-you), then
 [Starting the run that finishes the job](./linking#starting-the-run-that-finishes-the-job).
+
+### Whisparr shows the wrong quality for a linked file
+
+Whisparr opens each linked file to read its quality. If **Analyze video files** is off in Whisparr's
+**Settings → Media Management**, it shows a low quality such as WEBDL-480p for most files, and may
+download them again. Turn the setting on before you link files. To correct a file that is already
+linked, change its quality on the scene's page in Whisparr.
 
 ### Whisparr shows a scene as missing that Cove has
 

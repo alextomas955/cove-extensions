@@ -173,7 +173,7 @@ internal static class ReflectOwnedPlanner
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
-        Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> readFile,
+        Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
@@ -188,7 +188,7 @@ internal static class ReflectOwnedPlanner
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
-        Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> readFile,
+        Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
         [EnumeratorCancellation] CancellationToken ct)
     {
         if (identified.Count == 0)
@@ -218,8 +218,7 @@ internal static class ReflectOwnedPlanner
                 continue;
             }
 
-            var read = await readFile(new OwnedFilePlacement(path, scene.EntityId), ct)
-                .ConfigureAwait(false);
+            var read = await readFile(path, ct).ConfigureAwait(false);
             if (ReadingOf(read?.Body) is not { } stated)
             {
                 notRead++;

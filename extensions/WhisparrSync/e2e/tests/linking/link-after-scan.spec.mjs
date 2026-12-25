@@ -13,7 +13,7 @@ import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import { fileRowsAfter } from "../../lib/reflect-owned-steps.mjs";
 import { hostJobs, videosIn } from "../../lib/steps.mjs";
 import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
-import { ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
+import { changeMediaManagement, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const COVE_SHARED = "/shared";
 
@@ -53,11 +53,17 @@ test("a file scanned before its scene is identified is linked when the Tagger id
     title: "Respiratory Dickstress",
     monitored: true,
   });
+  // On in a new Whisparr. The fixture turns it off.
+  await changeMediaManagement(instance, { enableMediaInfo: true });
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, linkAfterScan: true });
   expect(saved.json?.linkAfterScan, `the setting was not saved: ${saved.text}`).toBe(true);
 
   const path = `${COVE_SHARED}/media/incoming/new file 1080p.mp4`;
-  await placeVideoUnregistered({ container: isolatedCove.container, destPath: path });
+  await placeVideoUnregistered({
+    container: isolatedCove.container,
+    fixtureName: "test-video-1080p.mp4",
+    destPath: path,
+  });
   await sharedBetweenBothProducts(isolatedCove.container, COVE_SHARED);
   const scan = await api.post("/api/jobs/scan");
   expect(scan.status, `the scan was refused: ${scan.text}`).toBeLessThan(300);
@@ -87,4 +93,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   const { settled, value, note } = await fileRowsAfter(instance, entry.id);
   expect(settled, `Whisparr reports no file for the scene; last read: ${note}`).toBe(true);
   expect(value).toHaveLength(1);
+  // The linked name states no quality, so only the video itself can answer this.
+  expect(value[0].relativePath).not.toContain("1080p");
+  expect(value[0].quality.quality.resolution, "Whisparr recorded another quality").toBe(1080);
 });
