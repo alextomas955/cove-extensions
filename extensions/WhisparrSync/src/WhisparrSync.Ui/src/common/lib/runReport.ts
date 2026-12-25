@@ -38,6 +38,7 @@ export async function reportWhenRunEnds(
 
 // The job's own summary where any item failed or was skipped, or the run stopped short. Null where
 // every item took the change, or where the run has not stopped.
+// A run the setup check stopped completes with no count at all, and its summary says why.
 // A video run counts a scene already in the asked-for state as skipped, and the count cannot tell
 // it from a scene Cove did not send. So a video run reports only a failure or a stop.
 function partialRunLine(kind: LibraryCardKind, status: BulkJobStatus): string | null {
@@ -46,6 +47,9 @@ function partialRunLine(kind: LibraryCardKind, status: BulkJobStatus): string | 
     case "running":
       return null;
     case "completed": {
+      if ((status.entitiesTotal ?? 0) === 0) {
+        return status.summary ?? RUN_FINISHED;
+      }
       const passedOver = kind === "video" ? 0 : (status.entitiesPassedOver ?? 0);
       return (status.entitiesRefused ?? 0) + passedOver === 0
         ? null
