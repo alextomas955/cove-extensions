@@ -7,7 +7,8 @@ namespace WhisparrSync;
 // fault.
 internal static class SummaryCounts
 {
-    internal const string NoAnswer = "with no answer from Whisparr";
+    // Whisparr can have answered: an answer past the read limit is counted here too.
+    internal const string NoAnswer = "with no readable answer from Whisparr";
 
     internal static string Figures(params ReadOnlySpan<(int Count, string Words)> figures)
     {

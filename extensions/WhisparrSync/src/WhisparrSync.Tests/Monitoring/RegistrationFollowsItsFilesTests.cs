@@ -209,6 +209,20 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.DoesNotContain(Scene, ending, StringComparison.Ordinal);
     }
 
+    // Whisparr answered the move, and the read limit is Cove's own.
+    [Fact]
+    public async Task AMoveAnsweredTooLargeToReadIsNotCountedAsRefused()
+    {
+        await using var host = await HostAsync(
+            recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.TooLargeToRead());
+        await SeedSceneOnAsync(host, DriveB);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
+
+        Assert.Equal(
+            "0 scenes added, 1 with no readable answer from Whisparr.", failure.Message);
+    }
+
     private static IEnumerable<ActingCall> Moves(MonitorHost host)
         => host.Client.Acting.Where(
             call => call.Verb == nameof(IWhisparrClient.MoveEntityFolderAsync));

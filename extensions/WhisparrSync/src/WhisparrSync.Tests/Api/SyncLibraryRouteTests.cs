@@ -631,7 +631,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.Equal(
-            "0 scenes added, 3 with no answer from Whisparr, then Whisparr stopped answering. "
+            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering. "
                 + "0 imported by Whisparr.",
             progress.Summaries[^1]);
         Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);

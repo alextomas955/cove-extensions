@@ -22,7 +22,8 @@ internal enum SceneRegistration
 
     Refused,
 
-    // The request left, and no whole answer said whether the instance took it.
+    // No readable answer says whether the instance took it. Also a scene that was sent no add, because
+    // the read that says whether it is excluded had no readable answer.
     Unanswered,
 }
 

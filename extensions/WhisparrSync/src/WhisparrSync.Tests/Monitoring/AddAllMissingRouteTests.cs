@@ -251,7 +251,7 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
         Assert.Equal(
-            "0 scenes added, 3 with no answer from Whisparr, then Whisparr stopped answering.",
+            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
             Assert.Single(progress.Summaries));
     }
 
@@ -307,7 +307,7 @@ public sealed class AddAllMissingRouteTests
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 with no answer from Whisparr. ",
+            "0 scenes added, 1 with no readable answer from Whisparr. ",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }

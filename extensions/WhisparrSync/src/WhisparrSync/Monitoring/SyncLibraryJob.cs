@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
@@ -275,9 +276,9 @@ public static class SyncLibraryJob
             },
             RelocationAct.Declined => answered with
             {
-                Registration = relocated.Answer is null
-                    ? SceneRegistration.Unanswered
-                    : SceneRegistration.Refused,
+                Registration = relocated.Answer?.Outcome() is MonitorRefusalKind.InstanceRefused
+                    ? SceneRegistration.Refused
+                    : SceneRegistration.Unanswered,
                 Answer = relocated.Answer,
             },
             _ => answered,

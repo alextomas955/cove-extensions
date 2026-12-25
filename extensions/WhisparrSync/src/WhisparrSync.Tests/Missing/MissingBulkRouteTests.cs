@@ -652,8 +652,8 @@ public sealed class MissingBulkRouteTests
 
     // The first scene is flipped on its row and the second is added.
     [Theory]
-    [InlineData(null, "0 scenes monitored, 2 with no answer from Whisparr.")]
-    [InlineData(409, "0 scenes monitored, 1 failed, 1 with no answer from Whisparr.")]
+    [InlineData(null, "0 scenes monitored, 2 with no readable answer from Whisparr.")]
+    [InlineData(409, "0 scenes monitored, 1 failed, 1 with no readable answer from Whisparr.")]
     public async Task ASceneWithNoAnswerIsNotCountedAsRefused(int? flipAnswer, string expected)
     {
         var progress = new RecordingJobProgress();
@@ -863,7 +863,7 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.SetSceneMonitoredAsync)));
         Assert.Equal(
-            "0 scenes monitored, 3 with no answer from Whisparr, then Whisparr stopped answering.",
+            "0 scenes monitored, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
             Assert.Single(progress.Summaries));
     }
 
