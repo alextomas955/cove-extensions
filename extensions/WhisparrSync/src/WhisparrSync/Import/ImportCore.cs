@@ -442,7 +442,8 @@ internal sealed class ImportCore(
                 ImportRefusalProjector.Succeed(
                     stored.InstanceSettings.ImportRefusals,
                     reading.RefusalRoot,
-                    candidate.ReportedPath)),
+                    candidate.ReportedPath,
+                    clearsItsRoot: !candidate.FollowsANewerRefusal)),
             ct).ConfigureAwait(false);
 
         if (!string.IsNullOrWhiteSpace(candidate.RemoteId))

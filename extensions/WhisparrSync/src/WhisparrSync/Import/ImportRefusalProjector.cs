@@ -100,17 +100,18 @@ public static class ImportRefusalProjector
     /// imported or found already held.
     /// </summary>
     /// <remarks>
-    /// Clears the root's line and removes <paramref name="path"/> from every other line. Answers
+    /// Clears the root's line and removes <paramref name="path"/> from every other line. Where
+    /// <paramref name="clearsItsRoot"/> is false, the root's line loses only that path too. Answers
     /// with an aggregate equal to <paramref name="current"/> when neither is listed, so a working
     /// setup never writes the blob to say nothing changed.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="current"/> is null.</exception>
     public static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string? root, string? path)
+        IReadOnlyList<ImportRootRefusals> current, string? root, string? path, bool clearsItsRoot = true)
     {
         ArgumentNullException.ThrowIfNull(current);
 
-        var key = ImportRootRefusals.NormaliseRoot(root);
+        var key = clearsItsRoot ? ImportRootRefusals.NormaliseRoot(root) : null;
 
         // Built so the path carries the stored entry's length bound, as in the refusal fold.
         var taken = new ImportRefusalEntry { Path = path ?? "" }.Path;
@@ -151,11 +152,11 @@ public static class ImportRefusalProjector
         return kept;
     }
 
-    // current with path off every line but key's. A line whose listed paths are all gone keeps the
+    // current with path off every line but key's, or off every line where key is null. A line whose listed paths are all gone keeps the
     // count of its older, unlisted refusals. Their causes were not kept, so only a success from its
     // root or a dismiss clears them.
     private static List<ImportRootRefusals> OffOtherLines(
-        IReadOnlyList<ImportRootRefusals> current, string key, string path)
+        IReadOnlyList<ImportRootRefusals> current, string? key, string path)
     {
         List<ImportRootRefusals> kept = [];
         foreach (var entry in current)
