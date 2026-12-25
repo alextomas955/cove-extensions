@@ -98,7 +98,7 @@ public sealed class MissingQueryBindingTests
     {
         var answered = await WhisparrSync.ReadMissingPageAsync(
             new EntityRoute("studio", 7),
-            new MissingNarrowing(1, 120, null, null, null, null, null),
+            new MissingNarrowing(1, 100, null, null, null, null, null),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             WhisparrOver(new RecordingWhisparrClient().ReadingStashDb()),
             new ProviderEndpointPort(null),
@@ -109,7 +109,7 @@ public sealed class MissingQueryBindingTests
     }
 
     [Theory]
-    [InlineData(121)]
+    [InlineData(101)]
     [InlineData(1000)]
     public async Task APageSizeAboveTheBoundIsRefused(int perPage)
     {

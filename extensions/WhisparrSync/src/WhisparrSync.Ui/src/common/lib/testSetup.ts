@@ -44,7 +44,7 @@ export const SETUP_READY: SetupCheckView = {
     acknowledged: false,
   },
   maxSelected: 1000,
-  maxSearched: 120,
+  maxSearched: 100,
 };
 
 /**

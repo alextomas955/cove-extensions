@@ -127,7 +127,7 @@ public sealed class MissingBulkRouteTests
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedIdentifiedStudioAsync();
 
-        var page = Enumerable.Range(0, 120)
+        var page = Enumerable.Range(0, 100)
             .Select(index => $"023bacff-8d1d-4f27-bac5-bdaf833f{index:D5}")
             .ToArray();
 

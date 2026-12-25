@@ -100,10 +100,10 @@ describe("a hand-edited address shows the catalogue rather than an error", () =>
     }
   });
 
-  // Cove's page size list goes to 1000, and the server refuses a page above 120.
+  // Cove's page size list goes to 1000, and the server refuses a page above 100.
   it("holds a page size to the most the server puts on a page, read or written", () => {
-    expect(readMissingView("wsmPerPage=1000").perPage).toBe(120);
-    expect(writeMissingView("", { ...DEFAULT_VIEW, perPage: 250 })).toBe("wsmPerPage=120");
+    expect(readMissingView("wsmPerPage=1000").perPage).toBe(100);
+    expect(writeMissingView("", { ...DEFAULT_VIEW, perPage: 250 })).toBe("wsmPerPage=100");
   });
 
   it("leaves out a filter value cut short and keeps the rest", () => {

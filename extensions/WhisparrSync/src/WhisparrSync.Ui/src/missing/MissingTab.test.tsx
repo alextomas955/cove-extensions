@@ -65,7 +65,7 @@ const DetailListToolbar: typeof Host.DetailListToolbar = ({
         onFilterChange({ ...filter, perPage: Number(event.target.value), page: 1 });
       }}
     >
-      {[40, 120, 250].map((size) => (
+      {[40, 100, 250].map((size) => (
         <option key={size}>{size}</option>
       ))}
     </select>
@@ -785,7 +785,7 @@ test("the search, the sort and the page size read the first page of the list the
 });
 
 // The server refuses a larger page.
-test("a page size above 120 reads 120 scenes and shows 120", async () => {
+test("a page size above 100 reads 100 scenes and shows 100", async () => {
   const user = userEvent.setup();
   tabOver(FIVE_PAGES);
   await screen.findByText(CARD.title);
@@ -794,9 +794,9 @@ test("a page size above 120 reads 120 scenes and shows 120", async () => {
   await user.selectOptions(size, "250");
 
   await waitFor(() => {
-    expect(lastRead()).toBe("page=1&perPage=120");
+    expect(lastRead()).toBe("page=1&perPage=100");
   });
-  expect(size.value).toBe("120");
+  expect(size.value).toBe("100");
 });
 
 test("a list of more than one page is paged above and below the cards", async () => {

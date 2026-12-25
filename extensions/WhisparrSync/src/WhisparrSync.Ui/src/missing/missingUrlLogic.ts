@@ -17,7 +17,7 @@ const MISSING_URL_KEYS = {
 const DEFAULT_PER_PAGE = 40;
 
 // The most scenes the server puts on one page. It refuses a larger page.
-const MAX_PER_PAGE = 120;
+const MAX_PER_PAGE = 100;
 
 /** What a shared link to this tab carries. */
 export interface MissingView {
