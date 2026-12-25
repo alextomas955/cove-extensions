@@ -325,7 +325,7 @@ and load balancers record URLs in their logs. Cove sets that header for you.
 | Connect Whisparr to Cove | In the second setup step, when it is still current. Has Whisparr test the addresses above and gives Whisparr the webhook at the first one it reached. Then reads Whisparr's connection list back and reports what it found there. Unavailable until the connection check passes. |
 | Try this address         | Beside the address field. Has Whisparr test that address alone and gives Whisparr the webhook there if Whisparr reached it. Unavailable while the field is empty.                                                                                                                |
 | Copy URL                 | Under **Add the webhook in Whisparr yourself**. Copies the webhook URL, for pasting into Whisparr yourself.                                                                                                                                                                      |
-| Copy header value        | Under **Add the webhook in Whisparr yourself**. Copies the webhook secret, for the header of a webhook you add in Whisparr yourself. The page shows the header name and hides the value.                                                                                         |
+| Copy header value        | Under **Add the webhook in Whisparr yourself**. Copies the webhook secret, for the header of a webhook you add in Whisparr yourself. The page shows the header name. It shows the value only when your browser does not let Cove copy it.                                        |
 
 Connecting twice leaves one entry: the second connection moves the existing one rather than adding
 a second.

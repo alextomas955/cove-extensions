@@ -83,6 +83,8 @@ test("each copy outcome is drawn beside the control that copied", () => {
   expect(
     within(rowOf("Copy header value")).getByText(WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED),
   ).toBeDefined();
+  // The answer asks the reader to select the value, so the value has to be there to select.
+  expect(within(rowOf("Copy header value")).getByText(REGISTERED.secret)).toBeDefined();
 });
 
 test("the header a webhook added by hand needs is shown with its value masked and a control to copy it", async () => {
