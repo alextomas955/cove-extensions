@@ -483,6 +483,25 @@ export function controlNotice({
   }
 }
 
+function refusedMenu(
+  refusal: EntityMonitoringView["refusal"],
+  sentence: string,
+  setupReason: string | null,
+): MonitorMenu {
+  // Whisparr answers a wrong API key as a refusal, and only the setup says that the key is why.
+  const keyRefused = refusal === "instanceRefused" && setupReason === KEY_REFUSED_ELSEWHERE;
+  return {
+    reason: {
+      kind: refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
+      sentence: keyRefused ? setupReason : sentence,
+    },
+    items: [],
+    // Every other refusal answers the same way when asked again.
+    offersReadAgain:
+      refusal === "didNotReachWhisparr" || (refusal === "instanceRefused" && !keyRefused),
+  };
+}
+
 /**
  * The menu for one entity.
  *
@@ -502,21 +521,7 @@ export function monitorMenu(
   // The server's kind chooses the sentence. What Whisparr has for the entity is then unknown, so no
   // item can be offered against it.
   const refused = describeMonitorRefusal(view.refusal, view, "read");
-  if (refused !== null) {
-    // Whisparr answers a wrong API key as a refusal, and only the setup says that the key is why.
-    const keyRefused = view.refusal === "instanceRefused" && setupReason === KEY_REFUSED_ELSEWHERE;
-    return {
-      reason: {
-        kind: view.refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
-        sentence: keyRefused ? setupReason : refused,
-      },
-      items: [],
-      // Every other refusal answers the same way when asked again.
-      offersReadAgain:
-        view.refusal === "didNotReachWhisparr" ||
-        (view.refusal === "instanceRefused" && !keyRefused),
-    };
-  }
+  if (refused !== null) return refusedMenu(view.refusal, refused, setupReason);
 
   if (!canChange) {
     return {
