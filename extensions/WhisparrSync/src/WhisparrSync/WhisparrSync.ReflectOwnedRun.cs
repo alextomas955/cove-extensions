@@ -152,7 +152,7 @@ public sealed partial class WhisparrSync
         }
 
         ReflectOwnedRun run;
-        string? left;
+        AddedFilesLeft? left;
         try
         {
             (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
@@ -171,13 +171,12 @@ public sealed partial class WhisparrSync
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
-        if (run.LeftFilesUnlinked || left is ReflectOwnedJob.AddedFilesUnreadSentence)
+        if (run.LeftFilesUnlinked || left is AddedFilesLeft.UnreadAnswer)
         {
             ReflectOwnedJob.ReportUnfinished(progress);
         }
 
-        var summary = ReflectOwnedJob.SummaryOf(run);
-        progress.SetSummary(left is null ? summary : summary + " " + left);
+        progress.SetSummary(ReflectOwnedJob.SummaryOf(run, left));
         ct.ThrowIfCancellationRequested();
     }
 
