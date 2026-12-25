@@ -113,10 +113,9 @@ public sealed partial class WhisparrSync
         }
 
         var defaults = await ReadAddDefaultsAsync(target, log, composeAdd, ct).ConfigureAwait(false);
-        if (defaults?.Defaults is not { } composeWith)
+        if (defaults.Defaults is not { } composeWith)
         {
-            return EntityMonitoringView.Refused(
-                kind, defaults?.Refusal ?? MonitorRefusalKind.DidNotReachWhisparr);
+            return EntityMonitoringView.Refused(kind, defaults.Refusal);
         }
 
         var added = await ContainedAsync(

@@ -225,7 +225,7 @@ public sealed partial class WhisparrSync
                     : null,
                 runCt)
             .ConfigureAwait(false);
-        if (defaults?.Defaults is not { } composeWith)
+        if (defaults.Defaults is not { } composeWith)
         {
             return null;
         }

@@ -265,11 +265,6 @@ public sealed partial class WhisparrSync
         var read = await ReadAddDefaultsAsync(
                 target, log, EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)), ct)
             .ConfigureAwait(false);
-        if (read is null)
-        {
-            return new MissingTrackResult(MissingTrackOutcome.NotStarted);
-        }
-
         if (read.Defaults is not { } defaults)
         {
             return new MissingTrackResult(OutcomeOf(read.Refusal));

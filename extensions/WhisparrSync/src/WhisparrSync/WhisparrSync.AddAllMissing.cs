@@ -109,10 +109,9 @@ public sealed partial class WhisparrSync
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
         var defaults = await ReadAddDefaultsAsync(target, _log, composeAdd, ct).ConfigureAwait(false);
-        if (defaults?.Defaults is not { } composeWith)
+        if (defaults.Defaults is not { } composeWith)
         {
-            return new AddAllMissingResolution(
-                null, defaults?.Refusal ?? MonitorRefusalKind.DidNotReachWhisparr);
+            return new AddAllMissingResolution(null, defaults.Refusal);
         }
 
         return new AddAllMissingResolution(

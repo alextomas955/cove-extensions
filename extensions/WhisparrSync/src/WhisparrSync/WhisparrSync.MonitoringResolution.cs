@@ -220,9 +220,10 @@ public sealed partial class WhisparrSync
     }
 
     // The profile and the root an add names are the instance's own, read rather than assumed: an add
-    // naming either one the instance does not hold is refused by it. Null where either read did not
-    // arrive. A caller passing no composeAdd keeps the run-wide root.
-    private static async Task<AddDefaultsResolution?> ReadAddDefaultsAsync(
+    // naming either one the instance does not hold is refused by it. An answer that is not a success
+    // lists nothing, so it is refused as itself and not as an instance that offers none. A caller
+    // passing no composeAdd keeps the run-wide root.
+    private static async Task<AddDefaultsResolution> ReadAddDefaultsAsync(
         MonitoringTarget target,
         ILogger log,
         Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>? composeAdd,
@@ -230,13 +231,18 @@ public sealed partial class WhisparrSync
     {
         var profiles = await ContainedAsync(
             () => target.Instance.ReadQualityProfilesAsync(ct), target, log, ct).ConfigureAwait(false);
-        var roots = profiles is null
-            ? null
-            : await ContainedAsync(
-                () => target.Instance.ReadRootFoldersAsync(ct), target, log, ct).ConfigureAwait(false);
-        if (profiles is null || roots is null)
+        if (profiles?.Outcome() is not MonitorRefusalKind.None)
         {
-            return null;
+            return AddDefaultsResolution.Refused(
+                profiles?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr);
+        }
+
+        var roots = await ContainedAsync(
+            () => target.Instance.ReadRootFoldersAsync(ct), target, log, ct).ConfigureAwait(false);
+        if (roots?.Outcome() is not MonitorRefusalKind.None)
+        {
+            return AddDefaultsResolution.Refused(
+                roots?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);

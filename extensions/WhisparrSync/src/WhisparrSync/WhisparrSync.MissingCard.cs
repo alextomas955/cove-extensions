@@ -112,11 +112,6 @@ public sealed partial class WhisparrSync
         var defaults = await ReadAddDefaultsAsync(
             target, log, EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId)), ct)
             .ConfigureAwait(false);
-        if (defaults is null)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
         if (defaults.Defaults is not { } composeWith)
         {
             return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal)));
@@ -363,6 +358,7 @@ public sealed partial class WhisparrSync
                 => MissingSceneActionRefusal.InstanceOffersNoRootFolder,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => MissingSceneActionRefusal.NoAgreedRootForThisEntity,
+            MonitorRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
             _ => MissingSceneActionRefusal.InstanceRefused,
         };
 }

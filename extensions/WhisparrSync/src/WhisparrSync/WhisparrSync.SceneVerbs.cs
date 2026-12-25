@@ -82,11 +82,6 @@ public sealed partial class WhisparrSync
         var defaults = await ReadAddDefaultsAsync(
             target, log, EntityRootThrough(scopes, target, FilesOfVideo(coveId)), ct)
             .ConfigureAwait(false);
-        if (defaults is null)
-        {
-            return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
-        }
-
         if (defaults.Defaults is not { } composeWith)
         {
             return ActionRefused(SceneRefusalFor(defaults.Refusal));
