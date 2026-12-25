@@ -373,7 +373,7 @@ internal sealed class ImportCore(
         var endpoint = IdentityEndpoint.Resolve(
             source,
             stored.MetadataProviderEndpoints,
-            library.ConfiguredMetadataEndpoints);
+            library.ReadConfiguredMetadataEndpoints());
 
         return new DeliveredIdentity(
             endpoint,

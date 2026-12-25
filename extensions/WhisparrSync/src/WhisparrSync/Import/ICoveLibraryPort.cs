@@ -111,7 +111,7 @@ public interface ICoveLibraryPort
     /// stamp written under a different spelling of the same source acquires a second row on the
     /// next merge, with nothing at the database level to prevent it.
     /// </remarks>
-    IReadOnlyList<string> ConfiguredMetadataEndpoints { get; }
+    IReadOnlyList<string> ReadConfiguredMetadataEndpoints();
 
     /// <summary>Registers the file at <paramref name="path"/> as a video.</summary>
     /// <remarks>

@@ -25,7 +25,7 @@ internal sealed class CoveLibraryPort(
 {
     public IReadOnlyList<string> LibraryRoots => ReadLibraryRoots(config);
 
-    public IReadOnlyList<string> ConfiguredMetadataEndpoints
+    public IReadOnlyList<string> ReadConfiguredMetadataEndpoints()
         => config is null
             ? []
             : [.. config.Scraping.MetadataServers
