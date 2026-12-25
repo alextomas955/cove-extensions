@@ -247,6 +247,32 @@ public sealed class ReflectOwnedRouteTests
         Assert.Single(AttachedRows(host));
     }
 
+    // The link to the deleted file is still in the folder, and Whisparr still records it.
+    [Fact]
+    public async Task AFileTheReaderReplacedIsHandedOverOnceInPlaceOfTheDeletedOne()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        var deleted = await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen");
+        await RunAsync(host, "studio", studioId);
+        var deletedLink = Assert.Single(host.TreeLinks.NamesIn(FolderOf(Scene)));
+        AnsweringWithTheFile(host, deletedLink);
+        host.TreeLinks.Forget(deleted);
+        await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen");
+
+        await RunAsync(host, "studio", studioId);
+
+        var newLink = Assert.Single(host.TreeLinks.NamesIn(FolderOf(Scene)), name => name != deletedLink);
+        string[] handedOver = [FolderOf(Scene) + "/" + deletedLink, FolderOf(Scene) + "/" + newLink];
+        Assert.Equal(handedOver, AttachedRows(host).Select(row => row["path"]!.GetValue<string>()));
+
+        AnsweringWithTheFile(host, newLink);
+        await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(2, AttachedRows(host).Count);
+    }
+
     // A file Whisparr downloaded keeps Whisparr's name beside the link Cove made to it.
     [Fact]
     public async Task ADownloadTheInstanceAlreadyRecordsIsNotHandedOverAgainForItsLink()
