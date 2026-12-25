@@ -226,6 +226,41 @@ test.each([
   expect(document.activeElement).toBe(screen.getByRole("button", { name: landsOn }));
 });
 
+function MenuUnderANotice(props: Readonly<{ onClose: () => void }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useOverlayKeys(ref, { nav: "menu", onClose: props.onClose });
+  return (
+    <div ref={ref}>
+      <a href="/settings">Settings</a>
+      <div role="menu">
+        <button type="button" role="menuitem">
+          First
+        </button>
+        <button type="button" role="menuitem">
+          Last
+        </button>
+      </div>
+    </div>
+  );
+}
+
+test("Tab reaches a link above the rows before it closes the menu", async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  render(<MenuUnderANotice onClose={onClose} />);
+  const link = screen.getByRole("link", { name: "Settings" });
+
+  await user.keyboard("{ArrowDown}{Shift>}{Tab}{/Shift}");
+  expect(document.activeElement).toBe(link);
+
+  await user.keyboard("{Tab}");
+  expect(document.activeElement).toBe(named("First"));
+  expect(onClose).not.toHaveBeenCalled();
+
+  await user.keyboard("{Tab}");
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 // --- Dialog mode ---
 
 function Panel(props: Readonly<{ enabled: boolean; onClose: () => void }>) {
