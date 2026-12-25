@@ -56,6 +56,9 @@ export function createBatchCoalescer<V>(
   const holders = new Map<string, number>();
   const values = new Map<string, V | null>();
   const listeners = new Set<() => void>();
+  // The fetch each key was last sent in. A re-read can overlap an earlier fetch of the same key, and
+  // the earlier answer can land last.
+  const latest = new Map<string, symbol>();
   let queued = new Set<string>();
   let flushScheduled = false;
 
@@ -72,6 +75,9 @@ export function createBatchCoalescer<V>(
     // One fetch at a time: the reads behind each one are sequential against a third party.
     let sending = need;
     while (sending.length > 0) {
+      const sent = Symbol();
+      for (const key of sending) latest.set(key, sent);
+
       let answered: FetchedBatch<V> | null = null;
       try {
         answered = await fetchBatch(sending, values.size === 0);
@@ -83,13 +89,14 @@ export function createBatchCoalescer<V>(
       // fetch that answered nothing and claimed no remainder has said all it can.
       const again = new Set(
         answered?.moreNotAnswered === true
-          ? sending.filter((key) => !answered.answers.has(key))
+          ? sending.filter((key) => latest.get(key) === sent && !answered.answers.has(key))
           : [],
       );
 
       for (const key of sending) {
-        // A key every holder released while the fetch was in flight is not stored.
-        if (!holders.has(key) || again.has(key)) continue;
+        // A key every holder released while the fetch was in flight is not stored, and neither is one
+        // asked about again since.
+        if (latest.get(key) !== sent || again.has(key)) continue;
         values.set(key, answered?.answers.get(key) ?? null);
       }
       notify();
@@ -104,6 +111,7 @@ export function createBatchCoalescer<V>(
 
     for (const key of held) {
       values.delete(key);
+      latest.delete(key);
       queued.add(key);
     }
 
@@ -143,6 +151,7 @@ export function createBatchCoalescer<V>(
         }
         holders.delete(key);
         values.delete(key);
+        latest.delete(key);
         queued.delete(key);
       };
     },

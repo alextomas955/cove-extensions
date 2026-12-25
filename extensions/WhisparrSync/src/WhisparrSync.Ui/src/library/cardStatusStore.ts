@@ -169,22 +169,26 @@ export function cardIsRunning(kind: LibraryCardKind, coveId: number): boolean {
  * Reads the named cards again, for a caller that changed what the instance holds for them.
  *
  * Narrowed to those cards rather than the whole page, so repainting a page over one changed card
- * spends no read on the rest.
- * The page-level reason is dropped with the answers, because the read that follows establishes its
- * own.
+ * spends no read on the rest. A page with a reason in force is read again whole: the reason covers
+ * every card with no answer, so a read of the named cards alone cannot replace it.
  */
 function rereadCardStatus(kind: LibraryCardKind, coveIds: readonly number[]): void {
   const held = coalescers.get(kind);
   if (held === undefined) return;
 
-  refusals.delete(kind);
-  held.reread(coveIds.map(String));
+  const keys = coveIds.map(String);
+  if (cardStatusRefusalFor(kind) !== "none" && keys.some((key) => held.settled(key))) {
+    rereadCardStatusPage(kind);
+    return;
+  }
+  held.reread(keys);
 }
 
 /**
  * Reads every card of `kind` on screen again, for a page whose read answered nothing.
  *
- * The page-level reason is dropped with the answers, as `rereadCardStatus` drops it.
+ * The page-level reason is dropped with the answers, because the read that follows establishes its
+ * own.
  */
 export function rereadCardStatusPage(kind: LibraryCardKind): void {
   const held = coalescers.get(kind);
@@ -218,11 +222,12 @@ export function cardStatusRefusalFor(kind: LibraryCardKind): LibraryPageRefusal 
  * Why the page could not be answered for, or that it could, read across every kind.
  *
  * For the toolbar control only, which does not read which list page it is on. Every other surface
- * has a kind and reads `cardStatusRefusalFor`.
+ * has a kind and reads `cardStatusRefusalFor`. A kind with no card on screen is left out, because its
+ * reason belongs to a page the reader has left.
  */
 export function cardStatusRefusal(): LibraryPageRefusal {
-  for (const refusal of refusals.values()) {
-    if (refusal !== "none") return refusal;
+  for (const [kind, refusal] of refusals) {
+    if (refusal !== "none" && registeredCardCountFor(kind) > 0) return refusal;
   }
   return "none";
 }

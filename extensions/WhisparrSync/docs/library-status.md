@@ -106,6 +106,9 @@ button and in the count row above the cards, in place of the figures:
 | Cove could not read the Whisparr status.                                            | The request to Cove itself did not answer, so whether Whisparr was asked is not known.                                          |
 | Your Cove account cannot read Whisparr status. It needs the Videos view permission. | Cove refused the read. See [Permissions](#permissions).                                                                         |
 
+When Cove could read only some of the cards, the count row shows their figures and the reason beside
+them. The other cards show no badge.
+
 After the second and the third, the count row offers **Try again**. It reads the setup and the cards
 again. After the fourth it offers nothing, because reading again needs the same permission.
 
