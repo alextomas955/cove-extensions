@@ -539,6 +539,8 @@ Cove keeps an extension's data when you uninstall it. After you uninstall Whispa
 - Cove's database still holds its settings, the Whisparr address, the Whisparr API key and the
   webhook secret. If you install Whisparr Sync again, they come back.
 - Whisparr still has the **Cove Whisparr Sync** webhook connection. Its calls to Cove fail.
+- The `.wsync` folders stay in your library paths. Whisparr reads the files you linked through them, so
+  keep them while you use Whisparr with this library. They take no extra disk space.
 - If Cove turned Whisparr's **Rename Movies**, **Rename Scenes** or **Automatically Rename Folders and
   Files** off, they stay off. Turn them on in Whisparr's **Settings → Media Management** if you want
   them.
