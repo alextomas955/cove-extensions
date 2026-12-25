@@ -316,6 +316,21 @@ describe("one refusal, one sentence", () => {
     expect(offered).toEqual(["didNotReachWhisparr", "instanceRefused"]);
   });
 
+  it("names the refused API key as the setup does, and offers no new read for it", () => {
+    const keyRefused =
+      "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.";
+    const refused = view({ kind: "studio", refusal: "instanceRefused" });
+
+    const menu = monitorMenu(refused, false, keyRefused, true);
+    expect(menu.reason).toEqual({ kind: "problem", sentence: keyRefused });
+    expect(menu.offersReadAgain).toBe(false);
+
+    const failingElsewhere = "Whisparr Sync setup is not finished.";
+    expect(monitorMenu(refused, false, failingElsewhere, true).reason?.sentence).toBe(
+      EXPECTED_READ_NOTICE.instanceRefused,
+    );
+  });
+
   it("states a missing permission as a permission, and every other refusal as a problem", () => {
     const kindOf = (refusal: MonitorRefusalKind) =>
       monitorMenu(view({ kind: "studio", refusal }), false, null, true).reason?.kind;

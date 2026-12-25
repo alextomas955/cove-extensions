@@ -29,6 +29,7 @@ import {
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
+  KEY_REFUSED_ELSEWHERE,
   LINK_MY_FILES_DETAIL,
   monitoredScopeResult,
   monitorSelectionTitle,
@@ -451,14 +452,18 @@ export function monitorMenu(
   // item can be offered against it.
   const refused = describeMonitorRefusal(view.refusal, view, "read");
   if (refused !== null) {
+    // Whisparr answers a wrong API key as a refusal, and only the setup says that the key is why.
+    const keyRefused = view.refusal === "instanceRefused" && setupReason === KEY_REFUSED_ELSEWHERE;
     return {
       reason: {
         kind: view.refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
-        sentence: refused,
+        sentence: keyRefused ? setupReason : refused,
       },
       items: [],
       // Every other refusal answers the same way when asked again.
-      offersReadAgain: view.refusal === "didNotReachWhisparr" || view.refusal === "instanceRefused",
+      offersReadAgain:
+        view.refusal === "didNotReachWhisparr" ||
+        (view.refusal === "instanceRefused" && !keyRefused),
     };
   }
 

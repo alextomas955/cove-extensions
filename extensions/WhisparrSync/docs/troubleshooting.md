@@ -168,8 +168,10 @@ user that owns your library instead, which is normally the user Whisparr runs as
 A control that changes Whisparr reads _Whisparr Sync setup is not finished. The \<check\> check
 failed. Finish the setup in Settings → Extensions → Whisparr Sync._ While the connection check fails,
 it reads _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync._ instead, or
-_Cove could not reach Whisparr. Check that Whisparr is running._ when Whisparr does not answer. Fix that
-check, as [A setup check fails](#a-setup-check-fails) describes.
+_Cove could not reach Whisparr. Check that Whisparr is running._ when Whisparr does not answer. When
+Whisparr does not accept the API key, it reads _Whisparr refused the API key. Copy the key from Whisparr's
+Settings → General into Settings → Extensions → Whisparr Sync._ Fix that check, as
+[A setup check fails](#a-setup-check-fails) describes.
 
 A job that you start, or that starts when you turn monitoring on, checks the setup again when it
 begins, because Whisparr's settings can change after you start it. If a check fails then, the job sends
@@ -458,6 +460,7 @@ Cove shows one reason, not several. Open the button's menu to read it.
 | Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                              | Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr status read needs, so reading again would be refused too. Ask an administrator to add it to your role.                                  |
 | Your Cove account cannot change Whisparr. It needs permission to configure extensions.                                           | The menu has no rows that change anything. See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr).                                                                             |
 | Cove is waiting for Whisparr.                                                                                                    | A request is still on its way. Every row is unavailable until it settles.                                                                                                                                                                 |
+| Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.        | Whisparr does not accept the API key that Cove has. Copy the key again.                                                                                                                                                                   |
 | Whisparr refused the request. The reason is in Whisparr's System → Log Files.                                                    | Whisparr refused the read the page opens with. Select **Try again** after you fix the cause.                                                                                                                                              |
 
 The first sentence of a problem is the heading of a box in the menu, and the rest is under it. Except

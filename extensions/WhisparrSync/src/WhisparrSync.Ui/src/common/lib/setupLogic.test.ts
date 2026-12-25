@@ -6,6 +6,8 @@ import { SETUP_READY, setupFailing } from "./testSetup";
 // Copied from the copy table, so a reason naming the wrong check reads differently.
 const CONNECTION_FAILED =
   "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
+const KEY_FAILED =
+  "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.";
 const WEBHOOK_FAILED =
   "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
@@ -35,6 +37,12 @@ const RENAMING_ONLY = setupFailing({
 const CONNECTION = setupFailing({
   kind: "connection",
   subject: null,
+  reason: "notConfigured",
+  agreement: null,
+});
+const KEY_REJECTED = setupFailing({
+  kind: "connection",
+  subject: null,
   reason: "keyRejected",
   agreement: null,
 });
@@ -57,6 +65,9 @@ describe("the reason a control that changes Whisparr states", () => {
     );
     expect(setupBlockReason({ view: CONNECTION, failed: false, refused: false })).toBe(
       CONNECTION_FAILED,
+    );
+    expect(setupBlockReason({ view: KEY_REJECTED, failed: false, refused: false })).toBe(
+      KEY_FAILED,
     );
     expect(setupBlockReason({ view: UNREACHABLE, failed: false, refused: false })).toBe(
       "Cove could not reach Whisparr. Check that Whisparr is running.",

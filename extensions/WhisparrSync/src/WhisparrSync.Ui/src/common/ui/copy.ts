@@ -1211,7 +1211,8 @@ export function setupIncompleteReason(
   reason: SetupFailureReason | null = null,
 ): string {
   if (kind === "connection") {
-    return reason === "unreachable" ? COULD_NOT_REACH_WHISPARR : NO_INSTANCE_CONNECTED;
+    if (reason === "unreachable") return COULD_NOT_REACH_WHISPARR;
+    return reason === "keyRejected" ? KEY_REFUSED_ELSEWHERE : NO_INSTANCE_CONNECTED;
   }
   if (kind === undefined) {
     return `Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
