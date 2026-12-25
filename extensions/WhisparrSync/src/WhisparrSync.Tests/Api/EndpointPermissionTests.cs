@@ -206,7 +206,6 @@ public sealed class EndpointPermissionTests : IDisposable
             new ConnectionTestRequest("http://whisparr:6969", "a-key"),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             runner,
-            renaming: null!,
             TestCt);
 
         Assert.Equal(403, StatusOf(refused));
@@ -216,7 +215,6 @@ public sealed class EndpointPermissionTests : IDisposable
             new ConnectionTestRequest("http://whisparr:6969", "a-key"),
             Configure(),
             runner,
-            renaming: null!,
             TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
@@ -247,16 +245,19 @@ public sealed class EndpointPermissionTests : IDisposable
     {
         var (store, options) = NewStore();
         var credentials = _tables.Credentials;
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        var whisparr = new NamingInstance().Access(options, credentials);
+        var renaming = RenamerHost.WithoutRenamer().Renaming(whisparr, gate);
         var save = new WhisparrSyncSettingsSaveRequest(
             new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "a-key"));
 
         var refused = await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
             save,
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            options,
-            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
-            credentials,
+            whisparr,
+            gate,
             TimeProvider.System,
+            renaming,
             TestCt);
 
         Assert.Equal(403, StatusOf(refused));
@@ -264,7 +265,7 @@ public sealed class EndpointPermissionTests : IDisposable
         Assert.Equal(0, store.SetCallCount);
 
         var answered = await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
-            save, Configure(), options, new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance), credentials, TimeProvider.System, TestCt);
+            save, Configure(), whisparr, gate, TimeProvider.System, renaming, TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
         Assert.Equal("a-key", _tables.StoredConnection()?.ApiKey);

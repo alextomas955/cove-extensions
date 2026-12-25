@@ -3,7 +3,7 @@
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, switchRenamer, test } from "../../lib/connected-fixture.mjs";
-import { CALLBACK_REGISTER_ROUTE, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
+import { SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import { namingSettings } from "../../lib/reflect-owned-steps.mjs";
 import { changeMediaManagement } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -67,13 +67,11 @@ test.describe("a Renamer that is on", () => {
 
   test("turns Whisparr's renaming off when Whisparr is connected, and changes no other naming setting", async ({
     connected,
-    isolatedCove,
   }) => {
-    const { api, instance, namingAtConnect } = connected;
-    // The settings page's Connect saves the connection and then registers the webhook.
-    await api.post(CALLBACK_REGISTER_ROUTE, { callbackAddress: isolatedCove.internalBaseUrl });
+    const { instance, namingAtConnect } = connected;
 
-    expect(await renamingTurnedOff(instance)).toEqual({
+    // Read once, because the worker would turn it off later without the save.
+    expect(await namingSettings(instance)).toEqual({
       ...namingAtConnect,
       renameMovies: false,
       renameScenes: false,

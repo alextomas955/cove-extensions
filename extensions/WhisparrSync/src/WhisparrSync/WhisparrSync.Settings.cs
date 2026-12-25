@@ -27,8 +27,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(ConnectionTestRoute,
             (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
-             ConnectionTestRunner runner, WhisparrRenaming renaming, CancellationToken ct)
-                => ConnectionTestAsync(request, principal, runner, renaming, ct))
+             ConnectionTestRunner runner, CancellationToken ct)
+                => ConnectionTestAsync(request, principal, runner, ct))
             .WithName("WhisparrSyncTestConnection")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -44,9 +44,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(SettingsRoute,
             (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             OptionsStore options, OptionsWriteGate gate, CredentialPort credentials,
-             TimeProvider clock, CancellationToken ct)
-                => SaveSettingsAsync(request, principal, options, gate, credentials, clock, ct))
+             WhisparrAccess whisparr, OptionsWriteGate gate, TimeProvider clock,
+             WhisparrRenaming renaming, CancellationToken ct)
+                => SaveSettingsAsync(request, principal, whisparr, gate, clock, renaming, ct))
             .WithName("WhisparrSyncSaveSettings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -115,7 +115,6 @@ public sealed partial class WhisparrSync
         ConnectionTestRequest request,
         ICurrentPrincipalAccessor principal,
         ConnectionTestRunner runner,
-        WhisparrRenaming renaming,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -131,14 +130,7 @@ public sealed partial class WhisparrSync
                 await runner.TestTransientAsync(request.Address, request.ApiKey, ct).ConfigureAwait(false));
         }
 
-        // The stored instance alone. A test of an address that is not saved changes nothing there.
-        var tested = await runner.TestStoredAsync(ct).ConfigureAwait(false);
-        if (tested.Kind is ConnectionFailureKind.Connected)
-        {
-            await renaming.SettleAsync(ct).ConfigureAwait(false);
-        }
-
-        return TypedResults.Ok(tested);
+        return TypedResults.Ok(await runner.TestStoredAsync(ct).ConfigureAwait(false));
     }
 
     // The answer cannot carry an API key: the view has no member that could hold one, and only a
@@ -158,10 +150,10 @@ public sealed partial class WhisparrSync
     internal static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
-        OptionsStore options,
+        WhisparrAccess whisparr,
         OptionsWriteGate gate,
-        CredentialPort credentials,
         TimeProvider clock,
+        WhisparrRenaming renaming,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -183,16 +175,16 @@ public sealed partial class WhisparrSync
         string? addressBefore = null;
         var persisted = await gate
             .MutateAfterAsync(
-                options,
+                whisparr.Options,
                 async (_, writeCt) =>
                 {
                     // The address this save replaces, read inside the gate. It decides whether the
                     // blob's record still describes the instance it was written against, so a read
                     // taken before the gate could clear a record the save did not move.
-                    addressBefore = (await credentials.ReadConnectionAsync(writeCt)
+                    addressBefore = (await whisparr.Credentials.ReadConnectionAsync(writeCt)
                         .ConfigureAwait(false))?.Address;
 
-                    await credentials.ApplyAsync(
+                    await whisparr.Credentials.ApplyAsync(
                         SettingsProjector.CredentialWriteFor(request.Connection, addressBefore),
                         SettingsProjector.AddressFor(request.Connection, addressBefore),
                         now,
@@ -203,8 +195,14 @@ public sealed partial class WhisparrSync
                 replaceUnreadable: true)
             .ConfigureAwait(false);
 
+        // The worker notices Renamer turning on, not a new instance under a Renamer already on.
+        if (request.Connection is not null)
+        {
+            await renaming.SettleAsync(ct).ConfigureAwait(false);
+        }
+
         return TypedResults.Ok(
-            await ProjectSettingsAsync(persisted, credentials, ct).ConfigureAwait(false));
+            await ProjectSettingsAsync(persisted, whisparr.Credentials, ct).ConfigureAwait(false));
     }
 
     // The configure tier, which is what Cove's own bulk extension-data route already requires to

@@ -7,7 +7,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Renaming;
-using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -596,15 +595,10 @@ public sealed class BackgroundLifecycleTests
             .AddScoped(resolved => NewPass(
                 pass, clock, followUp, resolved.GetRequiredService<OptionsWriteGate>()))
             .AddSingleton((extensions ?? RenamerHost.WithoutRenamer()).Presence)
-            .AddScoped(resolved => new WhisparrRenaming(
-                new WhisparrAccess(
+            .AddScoped(resolved => (extensions ?? RenamerHost.WithoutRenamer()).Renaming(
+                (naming ?? new NamingInstance()).Access(
                     new OptionsStore(new FakeStore(), NullLogger.Instance),
-                    ExtensionTables.HoldingTheTestInstance(),
-                    (naming ?? new NamingInstance()).Source,
-                    new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-                    SetupHolds.HoldingNothing(),
-                    NullLogger.Instance),
-                resolved.GetRequiredService<RenamerPresence>(),
+                    ExtensionTables.HoldingTheTestInstance()),
                 resolved.GetRequiredService<OptionsWriteGate>()));
 
         if (library is not null)

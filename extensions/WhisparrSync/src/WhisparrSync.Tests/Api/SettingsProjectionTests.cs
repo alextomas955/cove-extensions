@@ -23,6 +23,8 @@ public sealed class SettingsProjectionTests
         var options = new OptionsStore(store, NullLogger.Instance);
         using var tables = new ExtensionTables().Holding("http://whisparr:6969", key);
         var credentials = tables.Credentials;
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        var whisparr = new NamingInstance().Access(options, credentials);
 
         // A reading the blob keeps, so what the blob does not hold is read against a blob that holds
         // something. Without it a save at this address stores nothing, and every absence would pass.
@@ -37,10 +39,10 @@ public sealed class SettingsProjectionTests
             new WhisparrSyncSettingsSaveRequest(
                 new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, key)),
             FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
-            options,
-            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
-            credentials,
+            whisparr,
+            gate,
             TimeProvider.System,
+            RenamerHost.WithoutRenamer().Renaming(whisparr, gate),
             TestContext.Current.CancellationToken);
 
         var read = await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(

@@ -1,5 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Connection;
+using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -35,6 +38,15 @@ internal sealed class NamingInstance
 
     public WhisparrClientSource Source
         => TestWhisparrClient.SourceOver(new HttpClient(Handler), Handler);
+
+    public WhisparrAccess Access(OptionsStore options, CredentialPort credentials)
+        => new(
+            options,
+            credentials,
+            Source,
+            new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+            SetupHolds.HoldingNothing(),
+            NullLogger.Instance);
 
     public RenamingFlags Flags => RenamingFlags.In(Naming.ToJsonString())!.Value;
 

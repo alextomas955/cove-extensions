@@ -251,15 +251,19 @@ public sealed class SettingsEndpointTests : IDisposable
 
     private async Task<WhisparrSyncSettingsView> SaveAsync(
         OptionsStore options, WhisparrSyncSettingsSaveRequest request)
-        => ValueOf<WhisparrSyncSettingsView>(
+    {
+        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        var whisparr = new NamingInstance().Access(options, _tables.Credentials);
+        return ValueOf<WhisparrSyncSettingsView>(
             await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
                 request,
                 Configure(),
-                options,
-                new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
-                _tables.Credentials,
+                whisparr,
+                gate,
                 new FixedClock(Now),
+                RenamerHost.WithoutRenamer().Renaming(whisparr, gate),
                 TestCt));
+    }
 
     private async Task<CallbackView> RegisterAsync(
         OptionsStore options,
