@@ -19,10 +19,7 @@ import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-s
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
 const NAMING_PATH = "/api/v5/config/naming";
-
-// The naming members the instance states its renaming of a movie row under, one per kind of row the
-// extension can meet. The JAV member is left alone: the extension handles scene items only.
-const RENAMING_MEMBERS = ["renameMovies", "renameScenes"];
+const RENAME_FOLDERS_SETTING = "autoRenameFolders";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -73,9 +70,15 @@ export async function changeNaming(instance, change) {
   return reported;
 }
 
-/** Sets whether the instance renames what it takes in. */
-export const renameOnImport = (instance, on) =>
-  changeNaming(instance, Object.fromEntries(RENAMING_MEMBERS.map((member) => [member, on])));
+/** Turns the instance's automatic folder rename on or off. */
+export async function setRenameFolders(instance, on) {
+  const reported = await changeMediaManagement(instance, { [RENAME_FOLDERS_SETTING]: on });
+  if (reported[RENAME_FOLDERS_SETTING] !== on) {
+    throw new Error(
+      `setRenameFolders: the instance reports ${RENAME_FOLDERS_SETTING}=${JSON.stringify(reported[RENAME_FOLDERS_SETTING])} after being asked for ${String(on)}, so the check below is not about what this spec set`,
+    );
+  }
+}
 
 /** Monitors the seeded studio from its own page, and waits for the instance's row to say so. */
 export async function monitorStudio(page, baseUrl, studio, studioMonitored) {

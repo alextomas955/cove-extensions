@@ -117,7 +117,7 @@ public sealed class WhisparrInstanceRequestTests
         using var http = new HttpClient(handler);
         var client = TestWhisparrClient.Over(http, handler);
 
-        await client.ReadHardlinkSettingAsync(TestCt);
+        await client.ReadMediaManagementAsync(TestCt);
         await client.AttachOwnedFilesAsync(new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt);
 
         Assert.Equal("/api/v5/config/mediamanagement", handler.Requests[0].Path);

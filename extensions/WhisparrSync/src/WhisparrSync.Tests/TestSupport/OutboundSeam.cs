@@ -35,7 +35,7 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.MoveEntityFolderAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.ReadFileAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadRecordedFilesAsync)] = WhisparrVerbClass.Read,
-            [nameof(IWhisparrClient.ReadHardlinkSettingAsync)] = WhisparrVerbClass.Read,
+            [nameof(IWhisparrClient.ReadMediaManagementAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadNamingSettingsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.ReadHostSettingsAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.AttachOwnedFilesAsync)] = WhisparrVerbClass.Act,

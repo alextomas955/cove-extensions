@@ -405,8 +405,8 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
             EntityId = entityId,
         });
 
-    public Task<WhisparrResponse> ReadHardlinkSettingAsync(CancellationToken ct)
-        => RecordActing(Call(nameof(ReadHardlinkSettingAsync)));
+    public Task<WhisparrResponse> ReadMediaManagementAsync(CancellationToken ct)
+        => RecordActing(Call(nameof(ReadMediaManagementAsync)));
 
     public Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
         => RecordActing(Call(nameof(ReadNamingSettingsAsync)));

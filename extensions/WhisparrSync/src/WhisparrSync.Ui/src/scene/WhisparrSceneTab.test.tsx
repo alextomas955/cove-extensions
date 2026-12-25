@@ -601,7 +601,7 @@ test("a failed setup check disables all four controls and states its reason once
   const failing = setupFailing({
     kind: "renaming",
     subject: null,
-    reason: "renamingOn",
+    reason: "renameFoldersOn",
     agreement: null,
   });
   await mount(view({ state: "notAdded" }), createSetupQueryClient(failing));
@@ -628,7 +628,7 @@ test.each([
     const failing = setupFailing({
       kind: "renaming",
       subject: null,
-      reason: "renamingOn",
+      reason: "renameFoldersOn",
       agreement: null,
     });
     await mount(
@@ -651,7 +651,7 @@ test("a press refused for the setup reads it again and states the failed check, 
   const failing = setupFailing({
     kind: "renaming",
     subject: null,
-    reason: "renamingOn",
+    reason: "renameFoldersOn",
     agreement: null,
   });
   onRoute("GET", "setup", failing);

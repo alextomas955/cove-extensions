@@ -257,13 +257,14 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct);
 
-    /// <summary>Reads whether the instance links a file into place rather than copying it.</summary>
+    /// <summary>Reads the instance's whole media management resource.</summary>
     /// <remarks>
-    /// Attaching an owned file transfers no file data while this setting is on. With it off every
-    /// import mode duplicates the data, so the setup check reads it and nothing is attached while it
-    /// is off.
+    /// The setup check takes two settings from it. Attaching an owned file transfers no file data
+    /// while the hard-link setting is on, and with it off every import mode duplicates the data. With
+    /// the automatic folder rename on, the instance moves the attached files itself. Nothing is
+    /// attached while either is wrong.
     /// </remarks>
-    Task<WhisparrResponse> ReadHardlinkSettingAsync(CancellationToken ct);
+    Task<WhisparrResponse> ReadMediaManagementAsync(CancellationToken ct);
 
     /// <summary>Reads the instance's whole naming resource.</summary>
     /// <remarks>

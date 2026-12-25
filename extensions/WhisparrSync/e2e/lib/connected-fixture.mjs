@@ -15,7 +15,7 @@ import {
   startProviderStub,
   STASHDB_STUB_SERVER,
 } from "./provider-stub.mjs";
-import { changeNaming, setHardLinks } from "./reflect-owned-steps.mjs";
+import { changeNaming, setHardLinks, setRenameFolders } from "./reflect-owned-steps.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   SETUP_CHECK_ROUTE,
@@ -279,6 +279,7 @@ const connectedTest = base.extend({
         renameScenes: false,
         ...whisparrNaming,
       });
+      await setRenameFolders(instance, false);
       await setHardLinks(instance, true);
 
       await connectWhisparr(api, whisparr);

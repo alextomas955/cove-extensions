@@ -540,7 +540,7 @@ const WEBHOOK_MISSING = setupFailing({
 const RENAMING_ON = setupFailing({
   kind: "renaming",
   subject: null,
-  reason: "renamingOn",
+  reason: "renameFoldersOn",
   agreement: null,
 });
 

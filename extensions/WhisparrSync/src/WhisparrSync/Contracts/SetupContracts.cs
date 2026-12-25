@@ -21,7 +21,11 @@ public enum SetupCheckKind
     /// <summary>Every root folder the instance declares is one of Cove's library paths.</summary>
     RootFolders,
 
-    /// <summary>The instance leaves the names of the files it takes in alone.</summary>
+    /// <summary>The instance moves no file on its own, and does not name files beside Renamer.</summary>
+    /// <remarks>
+    /// Fails on the setting that moves files. Warns on the settings that name them, and only while
+    /// the Renamer extension is active.
+    /// </remarks>
     Renaming,
 
     /// <summary>The instance links imported files rather than copying them.</summary>
@@ -56,7 +60,7 @@ public enum SetupCheckState
 /// <remarks>
 /// Each member belongs to one <see cref="SetupCheckKind"/>. A setting a blocking check depends on
 /// fails that check when the instance did not answer for it: acting on a setting nobody read is how
-/// a silent full copy happens. The two warning checks warn instead.
+/// a silent full copy happens. A reason that only warns says so.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupFailureReason
@@ -88,10 +92,18 @@ public enum SetupFailureReason
     /// <summary>No Cove library path agrees with this root folder.</summary>
     RootNotInCoveLibrary,
 
-    /// <summary>The instance renames the files it takes in.</summary>
+    /// <summary>The instance moves the files it holds to folders of its own on each refresh.</summary>
+    RenameFoldersOn,
+
+    /// <summary>The instance's automatic folder rename setting could not be read.</summary>
+    RenameFoldersUnreadable,
+
+    /// <summary>The instance names the files it downloads, and so does Renamer. Warns.</summary>
     RenamingOn,
 
-    /// <summary>The instance's naming settings could not be read.</summary>
+    /// <summary>
+    /// The instance's naming settings could not be read, and Renamer is active. Warns.
+    /// </summary>
     RenamingUnreadable,
 
     /// <summary>The instance copies imported files rather than linking them.</summary>
@@ -112,13 +124,15 @@ public enum SetupFailureReason
     /// <summary>The instance's connection list could not be read.</summary>
     RegistrationUnreadable,
 
-    /// <summary>Cove has no metadata server with an API key for the instance's metadata source.</summary>
+    /// <summary>
+    /// Cove has no metadata server with an API key for the instance's metadata source. Warns.
+    /// </summary>
     NoMetadataServer,
 
-    /// <summary>The instance adds the new scenes it finds unmonitored.</summary>
+    /// <summary>The instance adds the new scenes it finds unmonitored. Warns.</summary>
     MonitorNewItemsOff,
 
-    /// <summary>The instance's Monitor New Items setting could not be read.</summary>
+    /// <summary>The instance's Monitor New Items setting could not be read. Warns.</summary>
     MonitorNewItemsUnreadable,
 }
 

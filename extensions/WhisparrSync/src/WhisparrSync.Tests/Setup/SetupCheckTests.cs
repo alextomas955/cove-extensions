@@ -46,7 +46,7 @@ public sealed class SetupCheckTests : IDisposable
             nameof(IWhisparrClient.ReadNamingSettingsAsync),
             RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
         .Answering(
-            nameof(IWhisparrClient.ReadHardlinkSettingAsync),
+            nameof(IWhisparrClient.ReadMediaManagementAsync),
             RecordingWhisparrClient.Json(200, ProbeFixtures.Read(MediaManagementFixture)))
         .Answering(
             nameof(IWhisparrClient.ListNotificationsAsync),
@@ -78,6 +78,8 @@ public sealed class SetupCheckTests : IDisposable
     private readonly OptionsStore _options = new(new FakeStore(), NullLogger.Instance);
 
     private readonly CapturingLogger<SetupCheckTests> _log = new();
+
+    private RenamerPresence _renamer = RenamerHost.Presence();
 
     public SetupCheckTests() => _coveRoot = _library;
 
@@ -285,16 +287,59 @@ public sealed class SetupCheckTests : IDisposable
     }
 
     [Theory]
-    [InlineData(nameof(IWhisparrClient.ReadNamingSettingsAsync), """{"renameMovies":false,"renameScenes":true}""", SetupCheckKind.Renaming, SetupFailureReason.RenamingOn)]
-    [InlineData(nameof(IWhisparrClient.ReadHardlinkSettingAsync), """{"copyUsingHardlinks":false}""", SetupCheckKind.HardLinks, SetupFailureReason.HardLinksOff)]
+    [InlineData("""{"autoRenameFolders":true,"copyUsingHardlinks":true}""", SetupCheckKind.Renaming, SetupFailureReason.RenameFoldersOn)]
+    [InlineData("""{"copyUsingHardlinks":true}""", SetupCheckKind.Renaming, SetupFailureReason.RenameFoldersUnreadable)]
+    [InlineData("""{"autoRenameFolders":false,"copyUsingHardlinks":false}""", SetupCheckKind.HardLinks, SetupFailureReason.HardLinksOff)]
     public async Task AnInstanceSettingThatWouldMoveOrCopyAFileFailsItsCheck(
-        string verb, string body, SetupCheckKind kind, SetupFailureReason reason)
+        string body, SetupCheckKind kind, SetupFailureReason reason)
     {
-        _instance.Answering(verb, RecordingWhisparrClient.Json(200, body));
+        _instance.Answering(
+            nameof(IWhisparrClient.ReadMediaManagementAsync), RecordingWhisparrClient.Json(200, body));
 
         var reading = await RunAsync();
 
         Assert.Equal(Failed(kind, reason), Single(reading, kind));
+        Assert.False(reading.View.Ready);
+        Assert.Single(
+            _instance.Verbs, verb => verb == nameof(IWhisparrClient.ReadMediaManagementAsync));
+    }
+
+    // Whisparr's naming is the person's own choice unless Renamer names the same files. A Cove whose
+    // extension list cannot be asked gives no reason to complain about a setting either.
+    [Theory]
+    [InlineData(RenamerState.Absent)]
+    [InlineData(RenamerState.Disabled)]
+    [InlineData(RenamerState.Unresolvable)]
+    public async Task WhisparrsOwnRenamingPassesWhileRenamerIsNotActive(RenamerState state)
+    {
+        _renamer = await RenamerHost.PresenceAsync(state);
+
+        foreach (var naming in new[] { """{"renameMovies":true,"renameScenes":true}""", "" })
+        {
+            _instance.Answering(
+                nameof(IWhisparrClient.ReadNamingSettingsAsync), RecordingWhisparrClient.Json(200, naming));
+
+            Assert.Equal(
+                SetupCheckState.Passed, Single(await RunAsync(), SetupCheckKind.Renaming).State);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"renameMovies":true,"renameScenes":false}""", SetupFailureReason.RenamingOn)]
+    [InlineData("""{"renameMovies":false,"renameScenes":true}""", SetupFailureReason.RenamingOn)]
+    [InlineData("{}", SetupFailureReason.RenamingUnreadable)]
+    public async Task WhisparrsRenamingWarnsBesideRenamerAndTheSetupStaysReady(
+        string naming, SetupFailureReason reason)
+    {
+        _renamer = await RenamerHost.PresenceAsync(RenamerState.Active);
+        _instance.Answering(
+            nameof(IWhisparrClient.ReadNamingSettingsAsync), RecordingWhisparrClient.Json(200, naming));
+
+        var reading = await RunAsync();
+
+        Assert.Equal(
+            Warned(SetupCheckKind.Renaming, reason), Single(reading, SetupCheckKind.Renaming));
+        Assert.True(reading.View.Ready);
     }
 
     // An unread setting fails rather than reading as the safe answer: acting on a setting nobody
@@ -313,18 +358,6 @@ public sealed class SetupCheckTests : IDisposable
     public void AnAbsentOrUnreadableHardLinkSettingIsUnreadable(string? body)
         => Assert.Equal(SetupFailureReason.HardLinksUnreadable, SetupCheck.HardLinkReason(body));
 
-    // The instance states its renaming under two members, one per kind of entry it holds. Either
-    // one renames the file this product linked.
-    [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void EitherRenamingMemberOnIsRenaming(bool movies, bool scenes)
-        => Assert.Equal(
-            SetupFailureReason.RenamingOn,
-            SetupCheck.RenamingReason(
-                $$"""{"renameMovies":{{(movies ? "true" : "false")}},"renameScenes":{{(scenes ? "true" : "false")}}}"""));
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -336,8 +369,8 @@ public sealed class SetupCheckTests : IDisposable
     [InlineData("""{"renameMovies":"false","renameScenes":"false"}""")]
     [InlineData("""{"renameMovies":0,"renameScenes":0}""")]
     [InlineData("""{"RenameMovies":false,"RenameScenes":false}""")]
-    public void AnUnreadableNamingBodyIsUnreadable(string? body)
-        => Assert.Equal(SetupFailureReason.RenamingUnreadable, SetupCheck.RenamingReason(body));
+    public void ANamingBodyAnsweringNeitherFlagIsUnreadable(string? body)
+        => Assert.Null(RenamingFlags.In(body));
 
     // A library path that is a file has no folder to make the tree in, on every platform.
     [Fact]
@@ -497,7 +530,7 @@ public sealed class SetupCheckTests : IDisposable
                 new ProviderEndpointPort(_cove),
                 _gate,
                 TimeProvider.System)
-            .RunAsync(TestCt);
+            .RunAsync(_renamer.IsActive(), TestCt);
     }
 
     // A volume that makes the tree and refuses every second name.

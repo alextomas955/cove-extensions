@@ -149,8 +149,8 @@ internal sealed record ReflectOwnedRun(
 internal sealed record PlannedFiles(
     JsonArray? Entries, int LeftUnderAnotherRoot, int NotRead = 0, bool Unread = false);
 
-// The hard-link and naming settings are read by the setup check before a run starts, and a run
-// whose check is not ready never reaches this planner.
+// The hard-link and folder rename settings are read by the setup check before a run starts, and a
+// run whose check is not ready never reaches this planner.
 //
 // Quality and languages are the instance's own reading of each file, read one file at a time,
 // never composed: the submit path refuses a row missing either. Nothing outlives one batch.

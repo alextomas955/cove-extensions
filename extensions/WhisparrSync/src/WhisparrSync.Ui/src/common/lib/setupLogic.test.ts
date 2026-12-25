@@ -22,14 +22,14 @@ const RENAMING_THEN_CALLBACK = {
   ...CALLBACK_ONLY,
   items: CALLBACK_ONLY.items.map((item) =>
     item.kind === "renaming"
-      ? { ...item, state: "failed" as const, reason: "renamingOn" as const }
+      ? { ...item, state: "failed" as const, reason: "renameFoldersOn" as const }
       : item,
   ),
 };
 const RENAMING_ONLY = setupFailing({
   kind: "renaming",
   subject: null,
-  reason: "renamingOn",
+  reason: "renameFoldersOn",
   agreement: null,
 });
 const CONNECTION = setupFailing({

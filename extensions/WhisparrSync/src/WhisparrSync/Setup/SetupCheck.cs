@@ -33,9 +33,7 @@ internal sealed class SetupCheck(
 
     internal const string MonitorNewItemsSetting = "whisparrMonitorNewItems";
 
-    // Any of these on renames the file, so they are taken together. The jav member is not read: this
-    // product attaches no file to a jav item.
-    private static readonly string[] RenamingMembers = ["renameMovies", "renameScenes"];
+    internal const string RenameFoldersSetting = "autoRenameFolders";
 
     private static readonly SetupCheckKind[] AfterTheConnection =
     [
@@ -49,7 +47,8 @@ internal sealed class SetupCheck(
         SetupCheckKind.MonitorNewItems,
     ];
 
-    public async Task<SetupReading> RunAsync(CancellationToken ct)
+    /// <summary>Takes the reading. <paramref name="renamerActive"/> is null where Cove cannot say.</summary>
+    public async Task<SetupReading> RunAsync(bool? renamerActive, CancellationToken ct)
     {
         var items = new List<SetupCheckItem>();
         var resolution = await OutboundPair.ResolveAsync(whisparr.Credentials, ct)
@@ -88,16 +87,15 @@ internal sealed class SetupCheck(
         await OutboundRefusalProjector.RecordAsync(
             gate, whisparr.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
 
-        items.Add(Item(
-            SetupCheckKind.Renaming,
-            RenamingReason(await BodyOfAsync(
-                    () => instance.ReadNamingSettingsAsync(ct), connected, ct)
-                .ConfigureAwait(false))));
-        items.Add(Item(
-            SetupCheckKind.HardLinks,
-            HardLinkReason(await BodyOfAsync(
-                    () => instance.ReadHardlinkSettingAsync(ct), connected, ct)
-                .ConfigureAwait(false))));
+        var naming = await BodyOfAsync(() => instance.ReadNamingSettingsAsync(ct), connected, ct)
+            .ConfigureAwait(false);
+        var mediaManagement = await BodyOfAsync(
+                () => instance.ReadMediaManagementAsync(ct), connected, ct)
+            .ConfigureAwait(false);
+        items.Add(RenameFoldersReason(mediaManagement) is { } movesFiles
+            ? Item(SetupCheckKind.Renaming, movesFiles)
+            : Warned(SetupCheckKind.Renaming, RenamingReason(renamerActive, naming)));
+        items.Add(Item(SetupCheckKind.HardLinks, HardLinkReason(mediaManagement)));
 
         if (roots.Agreed.Count == 0)
         {
@@ -161,29 +159,43 @@ internal sealed class SetupCheck(
         return linksIntoPlace ? null : SetupFailureReason.HardLinksOff;
     }
 
-    /// <summary>Why the instance's naming settings fail the check, or null where it renames nothing.</summary>
+    /// <summary>
+    /// Why the instance's automatic folder rename fails the check, or null where it is off.
+    /// </summary>
     /// <remarks>
-    /// With renaming on, the instance moves every file out of the folder this product named and into
-    /// a format of its own, or fails the attach. Every member read has to answer: a body answering
-    /// none of them fails rather than reading as an off nobody read.
+    /// With it on, each refresh of a scene moves its file to the folder the instance composes, which
+    /// takes a linked name out of the folder this product made for it. It does so with both naming
+    /// flags off.
     /// </remarks>
-    internal static SetupFailureReason? RenamingReason(string? naming)
+    internal static SetupFailureReason? RenameFoldersReason(string? mediaManagement)
     {
-        var settings = WhisparrPayloadReader.ObjectIn(naming);
-        var renaming = false;
-        foreach (var member in RenamingMembers)
+        if (WhisparrPayloadReader.ObjectIn(mediaManagement) is not { } settings
+            || WhisparrPayloadReader.Flag(settings, RenameFoldersSetting) is not { } movesFiles)
         {
-            if (settings?[member] is not JsonValue setting
-                || !setting.TryGetValue<bool>(out var renames))
-            {
-                return SetupFailureReason.RenamingUnreadable;
-            }
-
-            renaming |= renames;
+            return SetupFailureReason.RenameFoldersUnreadable;
         }
 
-        return renaming ? SetupFailureReason.RenamingOn : null;
+        return movesFiles ? SetupFailureReason.RenameFoldersOn : null;
     }
+
+    /// <summary>
+    /// Why the instance's naming settings warn, or null where they may stay as they are.
+    /// </summary>
+    /// <remarks>
+    /// The two flags decide only the name the instance gives a file it downloads. They move no file
+    /// and touch no name this product made, so they matter only beside Renamer, which names the same
+    /// files. The instance's naming is turned off while Renamer is active, so a flag still on here is
+    /// one that was not turned off.
+    /// </remarks>
+    internal static SetupFailureReason? RenamingReason(bool? renamerActive, string? naming)
+        => renamerActive is not true
+            ? null
+            : RenamingFlags.In(naming) switch
+            {
+                null => SetupFailureReason.RenamingUnreadable,
+                { Any: true } => SetupFailureReason.RenamingOn,
+                _ => null,
+            };
 
     private async Task<SetupFailureReason?> ConnectionReasonAsync(
         WhisparrBinding binding, CancellationToken ct)
