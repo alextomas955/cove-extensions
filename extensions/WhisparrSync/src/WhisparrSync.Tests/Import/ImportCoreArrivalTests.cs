@@ -36,11 +36,14 @@ public sealed class ImportCoreArrivalTests
     private const string ReportedHandover = WhisparrRoot + "/.wsync/tt1234567/" + HandoverName;
     private const string HandoverInTheTree = CoveRoot + "/.wsync/tt1234567/" + HandoverName;
 
+    private const string OnAnotherDrive = CoveRoot + "/archive/a scene the reader named.mp4";
+
     private const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000004";
     private const long ReportedSize = 10;
 
     private static readonly FileIdentity TheArrival = new(56, 0x100);
     private static readonly FileIdentity TheEarlierDownload = new(56, 0x300);
+    private static readonly FileIdentity TheCopyOnAnotherDrive = new(57, 0x100);
     private static readonly FileIdentity TheHandedOverFile = new(0x38, 0x200000007e4eb);
     private static readonly DateTimeOffset Changed = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -132,6 +135,70 @@ public sealed class ImportCoreArrivalTests
 
         Assert.Empty(ingest.Library.Imported);
         Assert.DoesNotContain("link", ingest.Links.Calls.Select(call => call.Verb));
+    }
+
+    // A move to another drive copies the file, so the arrival left in the tree is no longer the
+    // library's file by identity. The name it was first placed under is free again.
+    [Fact]
+    public async Task ADownloadMovedToAnotherDriveIsNotImportedAgain()
+    {
+        var ingest = new Ingest();
+        ingest.HoldsACopyAt(OnAnotherDrive, TheCopyOnAnotherDrive, ReportedSize);
+
+        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync());
+
+        Assert.Empty(ingest.Library.Imported);
+        Assert.DoesNotContain("link", ingest.Links.Calls.Select(call => call.Verb));
+    }
+
+    [Fact]
+    public async Task AnUpgradeOfASceneWhoseFileIsOnAnotherDriveIsImported()
+    {
+        var ingest = new Ingest();
+        ingest.HoldsACopyAt(OnAnotherDrive, TheCopyOnAnotherDrive, ReportedSize - 1);
+        ingest.Links.AnswerLink(CoveRoot + "/archive/Scene.2026.mp4", LinkOutcome.OnAnotherDevice);
+        ingest.Links.AnswerLink(PlacedInTheLibrary, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
+
+        Assert.Equal((PlacedInTheLibrary, (int?)1), Assert.Single(ingest.Library.Imported));
+    }
+
+    // Two mounts of one drive report one volume, and a move between them copies too. History repeats
+    // an import, where a delivery can be a release downloaded again.
+    [Theory]
+    [InlineData(null, ImportOutcome.Imported)]
+    [InlineData(ReportedSize, ImportOutcome.AlreadyHeld)]
+    public async Task ACopyOnTheSameVolumeSettlesAHistoryRecordAndNotADelivery(
+        long? recordedSize, ImportOutcome expected)
+    {
+        var ingest = new Ingest();
+        ingest.HoldsACopyAt(PlacedInTheLibrary, TheEarlierDownload, ReportedSize);
+        ingest.Links.AnswerLink(PlacedBesideTheEarlierFile, LinkOutcome.Linked);
+
+        Assert.Equal(expected, await ingest.DeliverAsync(recordedSize: recordedSize));
+    }
+
+    // The file was renamed after Whisparr reported it. The control is a scene holding only a file of
+    // another size, whose missing download is still listed.
+    [Theory]
+    [InlineData(ReportedSize, ImportOutcome.AlreadyHeld)]
+    [InlineData(ReportedSize - 1, ImportOutcome.RefusedNotFound)]
+    public async Task ARecordWhoseFileWasRenamedIsListedOnlyWhereTheSceneHoldsNoFileOfThatSize(
+        long heldSize, ImportOutcome expected)
+    {
+        var ingest = new Ingest();
+        ingest.HoldsACopyAt(ReadersOwnName, TheEarlierDownload, heldSize);
+        ingest.Paths.Present.Remove(OrdinaryPath);
+
+        Assert.Equal(
+            expected,
+            await ingest.DeliverAsync(reportedPath: ReportedOrdinaryPath, recordedSize: ReportedSize));
+
+        Assert.Empty(ingest.Library.Imported);
+        Assert.Equal(
+            expected is ImportOutcome.RefusedNotFound ? 1 : 0,
+            (await ingest.StoredAsync()).InstanceSettings.ImportRefusals.Count);
     }
 
     // A library run hands the instance one of these per owned file, and the instance reports every
@@ -255,6 +322,14 @@ public sealed class ImportCoreArrivalTests
 
         public void Holds(string path) => Library.Held[path] = new HeldFile(1);
 
+        public void HoldsACopyAt(string path, FileIdentity identity, long size)
+        {
+            Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
+            Links.Place(path, identity, Changed);
+            Paths.Present[path] = size;
+            Holds(path);
+        }
+
         // The reader's own file, the second name the linking half made for it in the entity's
         // folder, and the library row that was there before either.
         //
@@ -273,12 +348,18 @@ public sealed class ImportCoreArrivalTests
             => new OptionsStore(Store, NullLogger.Instance).LoadAsync(TestContext.Current.CancellationToken);
 
         public Task<ImportOutcome> DeliverAsync(
-            string reportedPath = ReportedArrival, string root = WhisparrRoot)
+            string reportedPath = ReportedArrival, string root = WhisparrRoot, long? recordedSize = null)
             => ImportCores.Over(
                     root, Library, Paths, Store, links: Links)
                 .IngestAsync(
                     new ImportCandidate(
-                        MetadataSource.StashDb, reportedPath, ReportedSize, RemoteId),
+                        MetadataSource.StashDb,
+                        reportedPath,
+                        recordedSize is null ? ReportedSize : null,
+                        RemoteId)
+                    {
+                        RecordedSize = recordedSize,
+                    },
                     TestContext.Current.CancellationToken);
     }
 }

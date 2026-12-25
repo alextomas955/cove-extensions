@@ -52,6 +52,14 @@ internal static class WhisparrPayloadReader
         return string.IsNullOrWhiteSpace(rendered) ? null : rendered;
     }
 
+    // Null where the member is absent or is no whole number. History spells a size as text and the
+    // webhook as a number.
+    internal static long? WholeNumber(JsonObject? parent, string member)
+        => long.TryParse(
+            RenderedText(parent, member), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                ? number
+                : null;
+
     internal static bool? Flag(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 

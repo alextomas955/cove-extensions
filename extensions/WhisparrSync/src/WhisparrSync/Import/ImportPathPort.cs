@@ -11,9 +11,9 @@ public sealed record ProbedPath(bool Exists, long? Size);
 /// Narrow on purpose: no method moves, renames, deletes, opens or writes, so no call site can
 /// express one.
 /// <para>
-/// The path it takes is always one <see cref="PathCandidateGuard"/> constructed. Nothing here
-/// re-checks containment, so a caller handing it a reported string directly would be probing the
-/// whole filesystem.
+/// The path it takes is one <see cref="PathCandidateGuard"/> constructed or one the library holds.
+/// Nothing here re-checks containment, so a caller handing it a reported string directly would be
+/// probing the whole filesystem.
 /// </para>
 /// </remarks>
 public interface IImportPathPort

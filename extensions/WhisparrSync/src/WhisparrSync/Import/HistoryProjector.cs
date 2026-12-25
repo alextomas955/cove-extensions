@@ -95,14 +95,13 @@ internal static class HistoryProjector
             return new HistoryReading(HistoryProjectionOutcome.Ignored, null);
         }
 
-        if (WhisparrPayloadReader.RenderedText(record["data"] as JsonObject, "importedPath")
+        var data = record["data"] as JsonObject;
+        if (WhisparrPayloadReader.RenderedText(data, "importedPath")
             is not { } path)
         {
             return new HistoryReading(HistoryProjectionOutcome.NoReadablePath, null);
         }
 
-        // No size: a history record has not been shown to carry one, and a guessed member name
-        // reads as absent either way.
         return new HistoryReading(
             HistoryProjectionOutcome.Projected,
             new ImportCandidate(
@@ -112,7 +111,10 @@ internal static class HistoryProjector
                 // The embedded movie's foreign id, which is the identifier in whichever source the
                 // instance reads. A record that embeds no entity is imported without an identifier
                 // rather than refused.
-                WhisparrPayloadReader.RemoteId(record["movie"] as JsonObject, "foreignId")));
+                WhisparrPayloadReader.RemoteId(record["movie"] as JsonObject, "foreignId"))
+            {
+                RecordedSize = WhisparrPayloadReader.WholeNumber(data, "size"),
+            });
     }
 
     private static DateTimeOffset? InstantOf(JsonObject? record)
