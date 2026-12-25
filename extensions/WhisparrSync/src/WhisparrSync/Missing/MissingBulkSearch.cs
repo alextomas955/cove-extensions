@@ -26,16 +26,17 @@ internal enum MissingBulkSearchOutcome
     Declined,
 }
 
-// Counts only: a member listing the identifiers would grow with the selection.
+// Searched holds the provider ids the command named, so each scene's unit reports its own outcome. It
+// is bounded by the selection one request carries.
 internal sealed record MissingBulkSearchRun(
     MissingBulkSearchOutcome Outcome,
-    int Searched = 0,
+    IReadOnlyCollection<string> Searched,
     int WithoutAnEntry = 0,
     int Excluded = 0,
     MonitorRefusalKind Refusal = MonitorRefusalKind.None)
 {
     internal static MissingBulkSearchRun NotStarted(MonitorRefusalKind refusal)
-        => new(MissingBulkSearchOutcome.NotStarted, Refusal: refusal);
+        => new(MissingBulkSearchOutcome.NotStarted, [], Refusal: refusal);
 }
 
 /// <summary>The one line a search over a selection of catalogue scenes reports.</summary>
@@ -49,7 +50,7 @@ internal static class MissingBulkSearch
         {
             MissingBulkSearchOutcome.Searching => string.Create(
                 CultureInfo.InvariantCulture,
-                $"Whisparr is searching for {Scenes(run.Searched)}.{Skipped(run)}"),
+                $"Whisparr is searching for {Scenes(run.Searched.Count)}.{Skipped(run)}"),
             MissingBulkSearchOutcome.Unconfirmed
                 => "Whisparr accepted the search, but Cove could not confirm it." + Skipped(run),
             MissingBulkSearchOutcome.NothingToSearch when run.Excluded > 0

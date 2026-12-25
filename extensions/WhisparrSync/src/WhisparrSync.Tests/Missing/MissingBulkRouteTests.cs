@@ -845,8 +845,12 @@ public sealed class MissingBulkRouteTests
             "Whisparr is searching for 2 scenes. 1 skipped because Whisparr does not have it.",
             Assert.Single(progress.Summaries));
         Assert.Equal(
-            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Skipped],
-            progress.Units.Select(unit => unit.Outcome!.Value));
+            [
+                (FirstScene, JobUnitOutcome.Succeeded),
+                (SecondScene, JobUnitOutcome.Skipped),
+                (ThirdScene, JobUnitOutcome.Succeeded),
+            ],
+            progress.Units.Select(unit => (unit.UnitId, unit.Outcome!.Value)));
     }
 
     // A command naming no scene would run over nothing, which reads like a search that found nothing.
