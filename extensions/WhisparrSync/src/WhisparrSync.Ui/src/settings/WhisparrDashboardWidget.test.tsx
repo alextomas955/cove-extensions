@@ -154,6 +154,30 @@ test.each([
   expect(rows()).toEqual(["Setup: Ready", "Queue: Could not read", lastImport]);
 });
 
+test("a queue route that keeps failing is asked at growing waits, then left", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    mount(() => jsonResponse({}, 500));
+    await screen.findByText("Ready");
+    await screen.findAllByText("Could not read");
+
+    for (const [wait, expectedReads] of [
+      [5_100, 2],
+      [5_100, 2],
+      [5_100, 3],
+      [20_000, 4],
+    ] as const) {
+      await act(() => vi.advanceTimersByTimeAsync(wait));
+      expect(callsTo("GET", "activity")).toHaveLength(expectedReads);
+    }
+
+    await act(() => vi.advanceTimersByTimeAsync(30 * 60_000));
+    expect(callsTo("GET", "activity")).toHaveLength(13);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("the settings button opens this extension's settings tab", async () => {
   const user = userEvent.setup();
   const onNavigate = vi.fn();
