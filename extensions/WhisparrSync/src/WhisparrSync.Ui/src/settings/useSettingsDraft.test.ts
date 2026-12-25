@@ -9,6 +9,7 @@ import { createSetupQueryClient, SETUP_READY } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncGetSettingsOptions,
+  whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
   type ConnectionTestView,
   type WhisparrSyncSettingsView,
@@ -279,16 +280,6 @@ test("an address edit that does not move the address keeps the result on screen"
   expect(hook.result.current.test.phase).toBe("answered");
 });
 
-test("an address edit that moves the address retires the result", async () => {
-  const hook = await withAnswer();
-
-  act(() => {
-    hook.result.current.editAddress("http://whisparr:6970");
-  });
-
-  expect(hook.result.current.test.phase).toBe("none");
-});
-
 test("emptying the address field retires the result", async () => {
   const hook = await withAnswer();
 
@@ -299,26 +290,80 @@ test("emptying the address field retires the result", async () => {
   expect(hook.result.current.test.phase).toBe("none");
 });
 
-test("an answer that lands late describes the address the test ran against", async () => {
-  const hook = await mount();
-  const answer = held();
-  onRoute("POST", "connection/test", answer.reply);
+type Draft = ReturnType<typeof useSettingsDraft>;
 
+const CONNECTION_EDITS: [string, (draft: Draft) => void][] = [
+  [
+    "another address",
+    (draft) => {
+      draft.editAddress("http://elsewhere:6969");
+    },
+  ],
+  [
+    "another key",
+    (draft) => {
+      draft.editKey("a-new-key");
+    },
+  ],
+  [
+    "the removal of the key",
+    (draft) => {
+      draft.clearStoredKey(true);
+    },
+  ],
+];
+
+test.each(CONNECTION_EDITS)("typing %s retires the result", async (_named, edit) => {
+  const hook = await withAnswer();
+
+  act(() => {
+    edit(hook.result.current);
+  });
+
+  expect(hook.result.current.test.phase).toBe("none");
+});
+
+test("discarding a typed key retires the result of a test that used it", async () => {
+  const hook = await mount();
+  act(() => {
+    hook.result.current.editKey("a-new-key");
+  });
   act(() => {
     hook.result.current.runTest();
   });
-  act(() => {
-    hook.result.current.editAddress("http://elsewhere:6969");
-  });
-  answer.release(answerFor("http://whisparr:6969", "unreachable"));
-
   await waitFor(() => {
     expect(hook.result.current.test.phase).toBe("answered");
   });
-  const { test: result, draft } = hook.result.current;
-  expect(draft.address).toBe("http://elsewhere:6969");
-  expect(result.phase === "none" ? null : result.address).toBe("http://whisparr:6969");
+
+  act(() => {
+    hook.result.current.discard();
+  });
+
+  expect(hook.result.current.test.phase).toBe("none");
 });
+
+test.each(CONNECTION_EDITS)(
+  "an answer that lands after the form holds %s is not shown",
+  async (_named, edit) => {
+    const client = createTestQueryClient();
+    const hook = await mount(client);
+    const answer = held();
+    onRoute("POST", "connection/test", answer.reply);
+
+    act(() => {
+      hook.result.current.runTest();
+    });
+    act(() => {
+      edit(hook.result.current);
+    });
+    answer.release(answerFor("http://whisparr:6969", "connected"));
+
+    await waitFor(() => {
+      expect(client.isMutating(), "the test never answered").toBe(0);
+    });
+    expect(hook.result.current.test.phase).toBe("none");
+  },
+);
 
 test("a test started while another is in flight supersedes it", async () => {
   const client = createTestQueryClient();
@@ -387,6 +432,61 @@ test("a typed web address is the one a save sends", async () => {
     expect(hook.result.current.save).toEqual({ status: "saved" });
   });
   expect(callsTo("PUT", "settings")[0].body).toMatchObject({ webAddress: "http://localhost:6969" });
+});
+
+test("a setting changed while a save is in flight stays unsaved once the save lands", async () => {
+  const hook = await mount();
+  const saved = held();
+  onRoute("PUT", "settings", saved.reply);
+  act(() => {
+    hook.result.current.editWebAddress("http://localhost:6969/");
+  });
+  act(() => {
+    hook.result.current.saveDraft();
+  });
+  await waitFor(() => {
+    expect(callsTo("PUT", "settings")).toHaveLength(1);
+  });
+
+  act(() => {
+    hook.result.current.editBehavior("replace");
+  });
+  saved.release({ ...STORED, webAddress: "http://localhost:6969" });
+
+  await waitFor(() => {
+    expect(hook.result.current.save).toEqual({ status: "saved" });
+  });
+  expect(hook.result.current.draft).toMatchObject({
+    webAddress: "http://localhost:6969",
+    upgradeBehavior: "replace",
+  });
+});
+
+// Another tab can save a setting while this one holds an edit.
+test("a setting saved elsewhere is not put back by a save of another one", async () => {
+  const client = createTestQueryClient();
+  const hook = await mount(client);
+  act(() => {
+    hook.result.current.editWebAddress("http://localhost:6969");
+  });
+
+  onRoute("GET", "settings", { ...STORED, performersInWhisparr: "hiddenByWhisparr" });
+  await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSettingsQueryKey() }));
+  await waitFor(() => {
+    expect(hook.result.current.draft.performersInWhisparr).toBe("hiddenByWhisparr");
+  });
+  onRoute("PUT", "settings", STORED);
+  act(() => {
+    hook.result.current.saveDraft();
+  });
+
+  await waitFor(() => {
+    expect(callsTo("PUT", "settings")).toHaveLength(1);
+  });
+  expect(callsTo("PUT", "settings")[0].body).toMatchObject({
+    webAddress: "http://localhost:6969",
+    performersInWhisparr: null,
+  });
 });
 
 // A control that returned to idle with nothing said would read as a click that never registered.

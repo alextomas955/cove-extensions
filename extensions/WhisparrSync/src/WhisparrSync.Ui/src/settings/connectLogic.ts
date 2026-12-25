@@ -39,25 +39,25 @@ export function sentenceForKind(
 }
 
 /**
- * Trims space and trailing separators. Nothing is added: an address with no scheme is left without
- * one, so it is refused and named rather than guessed at.
+ * Trims space and trailing separators, and folds the case of the scheme and host. Nothing is added:
+ * an address with no scheme is left without one, so it is refused and named rather than guessed at.
  */
 function normaliseAddress(raw: string): string {
   const trimmed = raw.trim();
   let end = trimmed.length;
   while (trimmed.endsWith("/", end)) end -= 1;
-  return trimmed.slice(0, end);
+  return trimmed.slice(0, end).replace(/^[^/]*\/\/[^/]*/, (origin) => origin.toLowerCase());
 }
 
 /**
  * Whether `next` points somewhere other than `previous`, and so whether a result taken against the
  * previous one still describes the field.
  *
- * The comparison folds case, as the server's own same-address rule does. A browser that did not
- * would discard a result the server would have kept.
+ * Letter case counts in the path, because a reverse proxy can serve Whisparr under a path that is
+ * case-sensitive.
  */
 export function isAddressEdit(previous: string, next: string): boolean {
-  return normaliseAddress(previous).toLowerCase() !== normaliseAddress(next).toLowerCase();
+  return normaliseAddress(previous) !== normaliseAddress(next);
 }
 
 /**
