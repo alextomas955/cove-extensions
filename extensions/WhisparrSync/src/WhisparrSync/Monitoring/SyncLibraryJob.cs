@@ -361,7 +361,7 @@ public static class SyncLibraryJob
                     && answered.Registration is not SceneRegistration.Refused
                     && EntryToAttachTo(answered) is { } entry)
                 {
-                    await linking.Tree.AttachInTreeAsync(addressed, entry.EntityId, null, ct)
+                    await linking.Tree.AttachInTreeAsync(addressed, entry.EntityId, null, null, ct)
                         .ConfigureAwait(false);
                 }
             }

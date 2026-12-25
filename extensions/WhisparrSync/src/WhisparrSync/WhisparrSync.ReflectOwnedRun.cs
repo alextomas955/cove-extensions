@@ -72,9 +72,9 @@ public sealed partial class WhisparrSync
     // Each scene through the same hand-over an entity's run gives its own, so the scene gets the same
     // folder, the same names and the same entry.
     private async Task RunSceneLinksAsync(
-        IReadOnlyList<(int CoveId, string RemoteId)> scenes,
+        IReadOnlyList<SceneToLink> scenes,
         IServiceScopeFactory scopes,
-        Action<int> handedOver,
+        Action<SceneToLink> handedOver,
         CoreJobProgress progress,
         CancellationToken ct)
     {

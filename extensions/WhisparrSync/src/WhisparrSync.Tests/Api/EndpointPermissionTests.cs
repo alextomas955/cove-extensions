@@ -367,6 +367,9 @@ public sealed class EndpointPermissionTests : IDisposable
             => throw new InvalidOperationException(
                 "An unmatched scene must reach no read of its files.");
 
+        public Task<LibraryFilePlace?> PlaceOfFileAsync(int coveId, int fileId, CancellationToken ct)
+            => throw new InvalidOperationException("No route reads where one file is.");
+
         public Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
             LinkAfterScanMark after, int take, CancellationToken ct)
             => throw new InvalidOperationException("No route reads the files a scan added.");
