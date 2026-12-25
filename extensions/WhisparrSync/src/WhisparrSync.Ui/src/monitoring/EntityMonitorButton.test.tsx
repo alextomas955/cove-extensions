@@ -713,6 +713,97 @@ test("a scope change that started no run states the scope it left", async () => 
   });
 });
 
+const NOT_REACHED = "Cove could not reach Whisparr. Check that Whisparr is running.";
+
+async function pressScope(label: string, user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: label }));
+  await confirm(label, user);
+}
+
+// The change can reach Whisparr although its answer never reaches the browser.
+test("a press that got no answer has the state read again, and states no failure over the state it asked for", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () => {
+    readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+    return Promise.reject(new Error("the connection dropped"));
+  };
+  render(studio(1));
+
+  await pressScope(SCOPE_ALL_SCENES, user);
+
+  expect(
+    await screen.findByRole("button", { name: "Whisparr: Monitored, all scenes" }),
+  ).toBeTruthy();
+  expect(notices()).toEqual([]);
+});
+
+test("a press that got no answer keeps its failure while the state is not the one it asked for", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () => {
+    readAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+    return Promise.reject(new Error("the connection dropped"));
+  };
+  render(studio(1));
+
+  await pressScope(SCOPE_ALL_SCENES, user);
+
+  expect(
+    await screen.findByRole("button", { name: "Whisparr: Monitored, new releases" }),
+  ).toBeTruthy();
+  expect(notices()).toEqual([NOT_FINISHED]);
+});
+
+// The state was there before the press, so it does not show that the job was started again.
+test("a second press on All Scenes that got no answer states the failure", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  actionAnswer = () => Promise.reject(new Error("the connection dropped"));
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES, checked: true }));
+  await confirm(SCOPE_ALL_SCENES, user);
+
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+  await answered();
+  expect(notices()).toEqual([NOT_FINISHED]);
+});
+
+test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored studio", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  render(studio(1));
+  await openMenu(user);
+  actionAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+  readAnswer = () => jsonResponse(view());
+
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+
+  await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
+  await answered();
+  expect(notices()).toEqual([]);
+});
+
+// Monitor links files after Whisparr answers, so without that answer they are not linked.
+test("Monitor whose answer Whisparr lost still says so over a monitored studio", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () => {
+    readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+    return jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+  };
+  render(studio(1));
+
+  await pressScope(SCOPE_ALL_SCENES, user);
+
+  expect(
+    await screen.findByRole("button", { name: "Whisparr: Monitored, all scenes" }),
+  ).toBeTruthy();
+  expect(notices()).toEqual([NOT_REACHED]);
+});
+
 // The change and the job it starts have one line between them: the change until the job fails.
 test.each([
   [

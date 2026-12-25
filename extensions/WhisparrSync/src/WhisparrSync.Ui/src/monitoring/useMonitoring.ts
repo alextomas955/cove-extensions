@@ -20,6 +20,7 @@ import {
   type BulkJobStatus,
   type EntityMonitoringView,
   type MonitorEntityRequest,
+  type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
@@ -32,12 +33,14 @@ import {
   useSetupReadAgain,
 } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type {
-  AnsweredAction,
-  EntityRun,
-  MonitorActionAnswer,
-  MonitorActionRoute,
-  SelectableKind,
+import {
+  showsStateAskedFor,
+  startsALinkingJob,
+  type AnsweredAction,
+  type EntityRun,
+  type MonitorActionAnswer,
+  type MonitorActionRoute,
+  type SelectableKind,
 } from "./monitorMenuLogic";
 
 export interface Monitoring {
@@ -49,7 +52,8 @@ export interface Monitoring {
   /** An action is in flight, so the control is not pressable again. */
   readonly acting: boolean;
   /**
-   * The last action produced no answer at all.
+   * The last action produced no answer at all, and the read after it does not show the state it
+   * asked for.
    *
    * Records that it produced none, never what the answer said. Whisparr can answer a refused add
    * with a stack trace in the body, and a field holding that invites something to render it.
@@ -61,7 +65,8 @@ export interface Monitoring {
    */
   readonly actionNotAllowed: boolean;
   /**
-   * The last action the server answered, or null.
+   * The last action the server answered, or null. Null too where Whisparr's own answer was lost and
+   * the read after it shows that the change was made in full.
    *
    * Held apart from the view, whose read composes no add: a refusal for want of an add default is
    * in this answer alone, and the read that follows every action answers with no refusal.
@@ -73,9 +78,9 @@ export interface Monitoring {
    * Carries out one verb for this entity and then reads the state back.
    *
    * @param verb the route this verb is served at, off the entity's own base
-   * @param body what that route is sent. Only monitor and scope read one.
+   * @param scope the scope the route is sent, or null. Only monitor and scope read one.
    */
-  readonly act: (verb: MonitorActionRoute, body: MonitorEntityRequest) => void;
+  readonly act: (verb: MonitorActionRoute, scope: MonitorScope | null) => void;
   /** Reads the entity and the setup again, after a read that did not reach Whisparr. */
   readonly readAgain: () => void;
 }
@@ -123,7 +128,9 @@ function entityRun(
 interface MonitorAction {
   readonly entity: MonitoredEntity;
   readonly verb: MonitorActionRoute;
-  readonly body: MonitorEntityRequest;
+  readonly scope: MonitorScope | null;
+  /** The state was there before the press, so seeing it after says nothing about the press. */
+  readonly alreadyShown: boolean;
 }
 
 export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring {
@@ -139,12 +146,13 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
-    mutationFn: async ({ entity, verb, body }: MonitorAction): Promise<MonitorActionAnswer> =>
-      (await MONITOR_ACTIONS[verb](entity, body)).data,
+    mutationFn: async ({ entity, verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
+      (await MONITOR_ACTIONS[verb](entity, { scope })).data,
     meta: OWN_FEEDBACK,
     // The Missing tab beside this control lists what the reader does not own, and a verb here
-    // changes that list too.
-    onSuccess: (_answer, { entity }) => {
+    // changes that list too. After a failure too: the change can reach Whisparr and its answer not
+    // reach the browser.
+    onSettled: (_answer, _error, { entity }) => {
       void queryClient.invalidateQueries({
         queryKey: whisparrSyncGetMonitoringQueryKey({ path: entity }),
       });
@@ -160,8 +168,20 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const own =
     mutation.variables?.entity.kind === kind && mutation.variables.entity.coveId === coveId;
 
+  const asked = own ? mutation.variables : undefined;
+  const tookEffect =
+    asked !== undefined &&
+    !asked.alreadyShown &&
+    showsStateAskedFor(query.data ?? null, asked.verb, asked.scope);
+  const lostAnswerSettled =
+    tookEffect &&
+    mutation.data?.refusal === "didNotReachWhisparr" &&
+    !startsALinkingJob(asked.verb, asked.scope);
+
   const answered =
-    own && mutation.isSuccess ? { verb: mutation.variables.verb, answer: mutation.data } : null;
+    own && mutation.isSuccess && !lostAnswerSettled
+      ? { verb: mutation.variables.verb, answer: mutation.data }
+      : null;
   const jobId = answered?.answer.jobId ?? null;
 
   const status = useQuery({
@@ -197,12 +217,17 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error),
+    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error) && !tookEffect,
     actionNotAllowed: own && mutation.isError && isReadinessRefusal(mutation.error),
     answered,
     run,
-    act: (verb, body) => {
-      mutation.mutate({ entity: { kind, coveId }, verb, body });
+    act: (verb, scope) => {
+      mutation.mutate({
+        entity: { kind, coveId },
+        verb,
+        scope,
+        alreadyShown: showsStateAskedFor(query.data ?? null, verb, scope),
+      });
     },
     readAgain: () => {
       setupAgain.readAgain(() => void query.refetch());

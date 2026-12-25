@@ -45,7 +45,7 @@ import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { useAnchoredTo } from "../common/ui/useAnchoredTo";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
-import type { EntityMonitoringView, MonitorEntityRequest } from "../wire";
+import type { EntityMonitoringView } from "../wire";
 import {
   cannotBeUndone,
   controlNotice,
@@ -125,11 +125,6 @@ function noticeOf({ kind, sentence }: MenuReason): ChoiceNotice {
   return kind === "problem"
     ? { kind: "box", tone: "problem", text: noticeTextOf(sentence) }
     : { kind: "line", mark: kind === "busy" ? "busy" : null, sentence };
-}
-
-// An item expressing no scope sends none rather than a default.
-function bodyFor(item: MonitorMenuItem): MonitorEntityRequest {
-  return { scope: item.item === "scope" ? item.scope : null };
 }
 
 export function WhisparrStudioActions({ studio }: Readonly<{ studio: { id: number } }>) {
@@ -236,7 +231,8 @@ function EntityMonitorControl({
 
   const act = (route: MonitorActionRoute, item: MonitorMenuItem) => {
     setDismissedSentence(null);
-    monitoring.act(route, bodyFor(item));
+    // An item expressing no scope sends none rather than a default.
+    monitoring.act(route, item.item === "scope" ? item.scope : null);
   };
 
   // In the capture phase, which the press or key that closed the menu has already passed, so the

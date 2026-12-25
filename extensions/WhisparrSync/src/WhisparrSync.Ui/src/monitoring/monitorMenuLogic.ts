@@ -367,6 +367,34 @@ export function cannotBeUndone(item: MenuRow): boolean {
   return item.item === "scope" && item.scope === "futureScenes";
 }
 
+/**
+ * Whether the entity's read shows the state that a press on `verb` asks for. A verb that only starts
+ * a job or a search leaves no state to show.
+ *
+ * @param scope the scope the press sent, or null where it named none
+ */
+export function showsStateAskedFor(
+  view: EntityMonitoringView | null,
+  verb: MonitorActionRoute,
+  scope: MonitorScope | null,
+): boolean {
+  if (view?.refusal !== "none") return false;
+  switch (verb) {
+    case "monitor":
+    case "scope":
+      return view.monitored && (scope === null || view.scope === scope);
+    case "unmonitor":
+      return !view.monitored;
+    default:
+      return false;
+  }
+}
+
+/** Whether a change that Whisparr took is followed by a job that links files. */
+export function startsALinkingJob(verb: MonitorActionRoute, scope: MonitorScope | null): boolean {
+  return verb === "monitor" || (verb === "scope" && scope === "allScenes");
+}
+
 /** The last gesture's answer, and the mark it is stated with. */
 export interface Outcome {
   readonly mark: LineMark;
