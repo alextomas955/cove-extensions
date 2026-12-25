@@ -14,12 +14,7 @@ import {
 import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { fileRowsAfter, namingSettings } from "../../lib/reflect-owned-steps.mjs";
 import { linkMyFiles, videoDetail, videosIn } from "../../lib/steps.mjs";
-import {
-  identityOf,
-  libraryMediaUnder,
-  sharedBetweenBothProducts,
-  TREE_FOLDER,
-} from "../../lib/tree-steps.mjs";
+import { identityOf, libraryMediaUnder, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { commandsNamed } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const COVE_SHARED = "/shared";
@@ -82,8 +77,7 @@ test("with Whisparr's renaming on, linking keeps the library's names, and a down
     expect(await commandsNamed(instance, "ManualImport")).toEqual(attached);
 
     // Whisparr takes its own name for the earlier file away, in a folder Cove made. The two run as
-    // different users here.
-    await sharedBetweenBothProducts(cove, COVE_SHARED);
+    // different users here, so the import fails where that folder shuts Whisparr out.
     await download(instance, owned.id);
     const upgradePath = `${COVE_SHARED}/mine/Tushy Raw 2025-02-02 Owned Scene ${run}.mp4`;
     await pollUntil(

@@ -90,7 +90,7 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
                 return FolderEnsured.AlreadyThere;
             }
 
-            Directory.CreateDirectory(path);
+            MakeWithItsParentsPermissions(path);
             return Directory.Exists(path) ? FolderEnsured.Created : FolderEnsured.NotThere;
         }
         catch (Exception ex) when (Unreadable(ex))
@@ -156,13 +156,37 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
                 return true;
             }
 
-            Directory.CreateDirectory(treeRoot);
+            if (!Directory.Exists(treeRoot))
+            {
+                MakeWithItsParentsPermissions(treeRoot);
+            }
+
             File.WriteAllText(ignoreFile, IgnoreEverything);
             return File.Exists(ignoreFile);
         }
         catch (Exception ex) when (Unreadable(ex))
         {
             return false;
+        }
+    }
+
+    // Whisparr replaces and deletes the files in these folders, and it often runs as another user. A
+    // new folder on Linux keeps group and other write off, whatever the library folder allows.
+    private static void MakeWithItsParentsPermissions(string path)
+    {
+        Directory.CreateDirectory(path);
+        if (OperatingSystem.IsWindows() || Path.GetDirectoryName(path) is not { Length: > 0 } parent)
+        {
+            return;
+        }
+
+        try
+        {
+            File.SetUnixFileMode(path, File.GetUnixFileMode(parent));
+        }
+        catch (Exception ex) when (Unreadable(ex))
+        {
+            // Some network mounts keep no permissions and refuse to set any. The folder is usable.
         }
     }
 

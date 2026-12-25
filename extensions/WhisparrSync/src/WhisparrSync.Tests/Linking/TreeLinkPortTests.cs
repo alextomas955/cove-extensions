@@ -141,6 +141,27 @@ public sealed class TreeLinkPortTests : IDisposable
     }
 
     [Fact]
+    public void AFolderMadeUnderAFolderOthersCanWriteInLetsThemWriteInItToo()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows folders take their permissions from the folder above by themselves");
+            return;
+        }
+
+        const UnixFileMode Shared = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute;
+        File.SetUnixFileMode(_root, Shared);
+        var tree = At("tree");
+
+        Assert.True(_port.WriteIgnore(tree));
+        Assert.Equal(FolderEnsured.Created, _port.EnsureFolder(Path.Combine(tree, "scene")));
+
+        Assert.Equal(Shared, File.GetUnixFileMode(tree));
+        Assert.Equal(Shared, File.GetUnixFileMode(Path.Combine(tree, "scene")));
+    }
+
+    [Fact]
     public void AListingAnswersTheNamesDirectlyInsideTheFolder()
     {
         Place("scene.mp4");
