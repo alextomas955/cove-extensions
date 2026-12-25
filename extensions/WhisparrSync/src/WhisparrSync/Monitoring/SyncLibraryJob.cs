@@ -353,9 +353,13 @@ public static class SyncLibraryJob
 
             // A scene in the tree attaches from its own folder in this run. One left outside it is
             // held for the library folder's own pass, which attaches as the walk leaves the folder.
+            // Where the instance refused the move, its entry is still at another folder, so it gets
+            // no file from this one.
             if (placed.Addressed is { } addressed)
             {
-                if (addressed.HoldsALink && EntryToAttachTo(answered) is { } entry)
+                if (addressed.HoldsALink
+                    && answered.Registration is not SceneRegistration.Refused
+                    && EntryToAttachTo(answered) is { } entry)
                 {
                     await linking.Tree.AttachInTreeAsync(addressed, entry.EntityId, null, ct)
                         .ConfigureAwait(false);
