@@ -138,6 +138,9 @@ describe("a connection failure reads the same on the test and on the setup check
     expect(copy.connectionFailure("unreachable", "http://whisparr:6969")).toBe(
       "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address.",
     );
+    expect(copy.connectionFailure("unreachable", "http://localhost:6969")).toBe(
+      "Cove could not reach Whisparr at http://localhost:6969. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.",
+    );
     expect(copy.connectionFailure("notWhisparr", "http://whisparr:6969")).toBe(
       "http://whisparr:6969 is not the Whisparr API. Check the address and any URL base.",
     );

@@ -1,7 +1,13 @@
 import { expect, test } from "vitest";
 
 import type { SetupCheckItem, SetupCheckKind, SetupCheckState, SetupFailureReason } from "../wire";
-import { sentenceFor, setupSteps, webAddressIsUnusable, whisparrBase } from "./setupStatusLogic";
+import {
+  isBareName,
+  sentenceFor,
+  setupSteps,
+  webAddressIsUnusable,
+  whisparrBase,
+} from "./setupStatusLogic";
 
 function check(
   kind: SetupCheckKind,
@@ -138,6 +144,18 @@ test.each([
   { webAddress: " https://whisparr.example ", base: "https://whisparr.example" },
 ])("links open Whisparr at $base for the web address '$webAddress'", ({ webAddress, base }) => {
   expect(whisparrBase(webAddress, "http://whisparr:6969")).toBe(base);
+});
+
+test.each([
+  { address: "http://whisparr:6969", bare: true },
+  { address: "http://whisparr", bare: true },
+  { address: "http://localhost:6969", bare: false },
+  { address: "http://192.168.1.10:6969", bare: false },
+  { address: "https://whisparr.example", bare: false },
+  { address: "whisparr", bare: false },
+  { address: "", bare: false },
+])("the address '$address' is a bare name: $bare", ({ address, bare }) => {
+  expect(isBareName(address)).toBe(bare);
 });
 
 test.each([

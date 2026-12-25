@@ -952,6 +952,8 @@ export function fullAddressNeeded(field: string): string {
 /** A key Whisparr turned down, stated beside the key field, whose helper says where the key is. */
 export const KEY_REFUSED = "Whisparr refused the API key.";
 
+const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
+
 /**
  * A connection failure, worded the same for the connection test and for the stored setup check.
  *
@@ -964,8 +966,11 @@ export function connectionFailure(
 ): string {
   switch (reason) {
     case "unreachable":
-      return address === null
-        ? "Cove could not reach Whisparr. Start Whisparr, or correct the address."
+      if (address === null) {
+        return "Cove could not reach Whisparr. Start Whisparr, or correct the address.";
+      }
+      return LOOPBACK_ADDRESS.test(address)
+        ? `Cove could not reach Whisparr at ${address}. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`
         : `Cove could not reach Whisparr at ${address}. Start Whisparr, or correct the address.`;
     case "keyRejected":
       return `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`;
@@ -1016,13 +1021,14 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
   hardLinksOff:
     'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management.',
   hardLinksUnreadable: "Cove could not read Whisparr's hard-link setting.",
-  notWritable: "Give the account Cove runs as write access to this library path.",
+  notWritable:
+    "Cove cannot write in this library path. Give the user Cove runs as write access to it. In Docker, run Cove as the user that owns the folder.",
   linkRefused:
     "Cove can write here, but this drive does not allow hard links. Move the library to a drive that does.",
   notRegistered: "Whisparr does not have Cove's import webhook yet.",
   registrationUnreadable: "Cove could not read Whisparr's connections.",
   noMetadataServer:
-    "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.",
+    "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
   monitorNewItemsOff:
     'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes.',
   monitorNewItemsUnreadable: 'Cove could not read Whisparr\'s "Monitor New Items" setting.',

@@ -12,13 +12,13 @@ description: What each Whisparr Sync message means when something does not work,
 **Connect**, and **Test connection** once a connection is stored, give one of five answers when they
 fail. Each one sends you somewhere different.
 
-| The page says                                                                                                                                                                             | What it means                                                                                                            |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Enter the full Whisparr address, with http:// or https://.                                                                                                                                | The address has no `http://` or `https://` in front, so nothing was tried.                                               |
-| Cove could not reach Whisparr at \<address\>…                                                                                                                                             | The request left Cove and got no answer. Check the address and port, and that Whisparr is running.                       |
-| Whisparr refused the API key…                                                                                                                                                             | Something answered and refused the key. Check the key, not the address.                                                  |
-| \<address\> is not the Whisparr API…                                                                                                                                                      | Something is at that address, but it is not Whisparr's API.                                                              |
-| That address is \<app\> \<version\>. Enter the Whisparr v5 address. / That address is Whisparr \<version\>. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance. | Whisparr's API answered on a version this extension does not manage, or another \*arr application answered in its place. |
+| The page says                                                                                                                                                                             | What it means                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter the full Whisparr address, with http:// or https://.                                                                                                                                | The address has no `http://` or `https://` in front, so nothing was tried.                                                            |
+| Cove could not reach Whisparr at \<address\>…                                                                                                                                             | The request left Cove and got no answer. Check the address and port, and that Whisparr is running. In Docker, do not use `localhost`. |
+| Whisparr refused the API key…                                                                                                                                                             | Something answered and refused the key. Check the key, not the address.                                                               |
+| \<address\> is not the Whisparr API…                                                                                                                                                      | Something is at that address, but it is not Whisparr's API.                                                                           |
+| That address is \<app\> \<version\>. Enter the Whisparr v5 address. / That address is Whisparr \<version\>. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance. | Whisparr's API answered on a version this extension does not manage, or another \*arr application answered in its place.              |
 
 The address is the one Cove reaches Whisparr on, which is not always the one your browser uses. If
 Cove runs in a container, that is usually the container name and port rather than `localhost`.
@@ -142,12 +142,24 @@ The check names the library path. Cove either could not write in it, or could no
 second name there.
 
 - **Cove cannot write in the folder.** Give the user that Cove runs as write access to the library
-  path. If Cove runs in Docker, check two things in Cove's container settings. The library mount
-  must not end in `:ro`, which makes it read-only. The user the container runs as must own the
-  folder, or belong to a group that can write it. Many images set that user with `PUID` and `PGID`.
+  path. If Cove runs in Docker, see [Give Cove's container write access](#give-coves-container-write-access).
 - **The storage refuses a second name.** Hard links work only on storage that supports them. Drives
   formatted as FAT32 or exFAT do not, and some network shares do not. Move the library to storage
   that supports hard links.
+
+#### Give Cove's container write access
+
+Cove's Docker image runs as user and group `1655`, and does not read `PUID` or `PGID`. Run it as the
+user that owns your library instead, which is normally the user Whisparr runs as:
+
+1. In Cove's container settings, make sure the library mount does not end in `:ro`, which makes it
+   read-only.
+2. Find the user and group that own the library: run `ls -ln` on the folder that holds it. The third
+   and fourth columns are the two numbers.
+3. Stop Cove, then make those numbers the owner of the folders you mount at `/config`, `/generated`,
+   `/cache` and `/backups`. For example: `sudo chown -R 1000:1000 ./cove/config`.
+4. In Cove's service in the compose file, add the same numbers: `user: "1000:1000"`.
+5. Start Cove, then select **Check again**.
 
 ### A control or a job says Whisparr Sync setup is not finished
 
