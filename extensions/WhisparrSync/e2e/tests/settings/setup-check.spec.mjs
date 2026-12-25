@@ -12,7 +12,7 @@ import {
 import { SETUP_STEP_CHECKS } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute } from "../../lib/contract.mjs";
-import { monitorStudio, renameOnImport, setHardLinks } from "../../lib/reflect-owned-steps.mjs";
+import { monitorStudio, setHardLinks, setRenameFolders } from "../../lib/reflect-owned-steps.mjs";
 import { checkSetupAgain, visit } from "../../lib/steps.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
@@ -46,7 +46,7 @@ async function expectOnlyFailing(page, baseUrl, kind, reason) {
   ).toContainText(drawnFailure(reason));
 }
 
-test("renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and restoring both passes", async ({
+test("automatic folder renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and restoring both passes", async ({
   page,
   baseUrl,
   connected,
@@ -54,8 +54,8 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
   const { api, instance, studio, studioMonitored } = connected;
 
   // Renaming goes first because its sentence is the longer one, which the viewport check needs.
-  await renameOnImport(instance, true);
-  await expectOnlyFailing(page, baseUrl, "renaming", "renamingOn");
+  await setRenameFolders(instance, true);
+  await expectOnlyFailing(page, baseUrl, "renaming", "renameFoldersOn");
   const blockSentence = setupIncompleteReason("renaming");
 
   const refused = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/monitor`), {
@@ -63,7 +63,7 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
   });
   expect(
     { status: refused.status, code: refused.json?.code ?? null },
-    `monitoring the studio with renaming on answered ${refused.text.slice(0, 300)}`,
+    `monitoring the studio with folder renaming on answered ${refused.text.slice(0, 300)}`,
   ).toEqual({ status: 409, code: "SETUP_INCOMPLETE" });
   expect(
     await studioMonitored(),
@@ -89,7 +89,7 @@ test("renaming on or hard links off in Whisparr each fail only their own check, 
     ratio: 0.99,
   });
 
-  await renameOnImport(instance, false);
+  await setRenameFolders(instance, false);
   await setHardLinks(instance, false);
   await expectOnlyFailing(page, baseUrl, "hardLinks", "hardLinksOff");
 

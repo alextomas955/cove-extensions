@@ -6,7 +6,7 @@ namespace WhisparrSync.Whisparr;
 // The reads a linking run takes before it acts, and the submit that attaches what it composed.
 internal sealed partial class WhisparrInstance
 {
-    public Task<WhisparrResponse> ReadHardlinkSettingAsync(CancellationToken ct)
+    public Task<WhisparrResponse> ReadMediaManagementAsync(CancellationToken ct)
         => GeneratedReadAsync(
             api => api.Api<WhisparrApi.IMediaManagementConfigApi>().GetConfigMediamanagementAsync(ct));
 

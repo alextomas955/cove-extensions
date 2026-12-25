@@ -95,7 +95,7 @@ const UNREACHABLE = reading(
 const RENAMING_ON = reading(
   check("connection", "passed"),
   check("callback", "passed"),
-  check("renaming", "failed", "renamingOn"),
+  check("renaming", "failed", "renameFoldersOn"),
 );
 
 // The numbered steps, each read as one line of text.
@@ -122,7 +122,7 @@ test("a setting left to change is listed in the current third step, after two do
         reason: "rootNotInCoveLibrary",
         agreement: "nothingResolved",
       },
-      check("renaming", "failed", "renamingOn"),
+      check("renaming", "failed", "renameFoldersOn"),
       check("callback", "passed"),
       check("monitorNewItems", "warning", "monitorNewItemsOff"),
     ),
@@ -137,7 +137,7 @@ test("a setting left to change is listed in the current third step, after two do
       "FailedRoot folder/mnt/other" +
       'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
       "FailedFile renaming" +
-      'Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management (opens in a new tab).' +
+      'Turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab).' +
       "WarningMonitor New Items" +
       'Turn on "Monitor New Items" in Whisparr\'s Settings → General (opens in a new tab) so that Whisparr downloads new scenes.' +
       "Check again",
@@ -177,7 +177,7 @@ test("a missing webhook makes connecting Whisparr to Cove the current step, and 
     "setup",
     reading(
       check("connection", "passed"),
-      check("renaming", "failed", "renamingOn"),
+      check("renaming", "failed", "renameFoldersOn"),
       check("callback", "failed", "notRegistered"),
     ),
   );

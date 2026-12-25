@@ -11,7 +11,7 @@ function check(
   return { kind, state, subject: null, reason, agreement: null };
 }
 
-const RENAMING_ON = check("renaming", "failed", "renamingOn");
+const RENAMING_ON = check("renaming", "failed", "renameFoldersOn");
 const MONITOR_OFF = check("monitorNewItems", "warning", "monitorNewItemsOff");
 
 test.each([

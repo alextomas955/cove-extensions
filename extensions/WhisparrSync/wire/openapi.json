@@ -5114,6 +5114,8 @@
           "rootsUnreadable",
           "noRootFolders",
           "rootNotInCoveLibrary",
+          "renameFoldersOn",
+          "renameFoldersUnreadable",
           "renamingOn",
           "renamingUnreadable",
           "hardLinksOff",
