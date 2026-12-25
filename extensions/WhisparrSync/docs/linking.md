@@ -12,7 +12,9 @@ none of your files move.
 This runs when you select **Link my files** on a studio or a performer, when you add one to
 Whisparr from its Missing tab, when you turn monitoring on, and as part of a library run from the **Whisparr Sync** settings tab. It also runs after each Cove
 library scan, if you turn that on. See
-[Link new files after each Cove scan](#link-new-files-after-each-cove-scan).
+[Link new files after each Cove scan](#link-new-files-after-each-cove-scan). While the Renamer
+extension is on, it also runs for each file Whisparr downloads into your library. See
+[Link new downloads while Renamer is on](#link-new-downloads-while-renamer-is-on).
 
 **Link my files** and the runs that start when you add a studio or performer or turn monitoring on
 hand over only the scenes Whisparr already has. A run that starts with an add first waits for
@@ -65,7 +67,9 @@ name of each file Whisparr downloads from then on. They do not rename the files 
 - **With the Renamer extension on**, Renamer names your files. Cove turns the two settings off in
   Whisparr, and the settings tab says so. A new download keeps its release name until Renamer
   renames it. Renamer does that on its own only while its **Auto-rename on update** is on, which is
-  off by default. See [Rename automatically](/extensions/renamer/how-to/rename-automatically).
+  off by default. See [Rename automatically](/extensions/renamer/how-to/rename-automatically). Cove
+  links the download first. See
+  [Link new downloads while Renamer is on](#link-new-downloads-while-renamer-is-on).
 
 Cove turns the settings off when you connect Whisparr, when you select **Check again**, soon after
 you turn Renamer on, and every 15 minutes after that. It changes no other naming setting.
@@ -116,7 +120,9 @@ see.
   the old drive back, which frees the bytes it was still holding. A file that Whisparr downloaded
   into `.wsync` also has the name Whisparr gave it there. No run removes that name, so the old drive
   keeps the bytes until you delete the file in Whisparr.
-- **You delete it.** The next run takes the second name back, and the space comes back with it.
+- **You delete it.** The next run takes the second name back, and the space comes back with it. A
+  file that Whisparr downloaded into `.wsync` is the exception. No run removes the name Whisparr gave
+  it there, so the space comes back when you delete the file in Whisparr.
 - **You delete it and add another file for the same scene.** The next **Link my files** run gives
   Whisparr the new file.
 
@@ -216,3 +222,23 @@ file** links one scene. Its progress is in **Settings → Operations → Jobs**.
 A scene's **Whisparr** tab warns about a file Whisparr does not have and offers **Link my file**,
 which links that one scene. See
 [Control one scene](./scenes#when-whisparr-has-no-file-for-a-scene-cove-has).
+
+## Link new downloads while Renamer is on
+
+Whisparr records a new download under the name the file has in your library. If Renamer changed that
+name, Whisparr would lose the file and download it again. So while the Renamer extension is on, Cove
+links each new download before Renamer renames it. There is nothing to turn on, and **Link new files
+after each Cove scan** does not change it.
+
+Soon after Whisparr reports a download, Cove starts a background job named **[Whisparr Sync] Link new
+downloads**. It links only the downloaded file, not the scene's other files. When Whisparr has taken
+the file, Renamer renames it, if its **Auto-rename on update** is on. Cove then makes the previews.
+
+- If Whisparr did not take the file, the download is not renamed automatically. Select **Link my
+  files** on the scene's studio or on one of its performers before you rename it yourself.
+- While a [setup check](./settings#setup-check) fails, Cove starts no job. It makes the previews, and
+  links the downloads after the check passes again. If Cove restarts before that, link them with
+  **Link my files**.
+- If you cancel the job before it starts, Cove starts it again. If you cancel it while it runs, its
+  downloads are not renamed automatically.
+- A download that Whisparr puts in `.wsync` needs no link, so Renamer can rename it at once.
