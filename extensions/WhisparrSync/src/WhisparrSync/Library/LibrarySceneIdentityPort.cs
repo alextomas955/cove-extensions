@@ -12,6 +12,8 @@ namespace WhisparrSync.Library;
 // against the assembly its context lives in, and the host registers the context as the base type.
 // The de-duplication and the ordering are the database's and nothing here collects. A set assembled
 // in memory would cost one loaded row per identified scene, so it would grow with the library.
+// The host's context retries failed commands, and EF Core buffers a query's whole result under a
+// retrying strategy, so a streamed read here still holds its projected rows until it ends.
 // The host's endpoint rule is applied in memory. Comparing the two spellings as strings would answer
 // that a video the host treats as identified carries no identity.
 internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore options)
@@ -123,8 +125,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     //
     // Each identifier is placed under the first folder its files sit in, so the set and the count
     // this yields are the identity stream's own. Both reads are narrowed to one root at a time and
-    // ordered by path, so they meet in step and the walk holds one row from each however large the
-    // library is.
+    // ordered by path, so they meet in step.
     public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
@@ -229,6 +230,19 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
                 yield return new LibrarySceneInFolder(folder, null);
             }
         }
+
+        // The two reads are separate statements, so a folder renamed or emptied between them is in the
+        // first and not in the second. Its row matches no folder and holds back every row after it.
+        while (held)
+        {
+            var row = identities.Current;
+            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+            {
+                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId);
+            }
+
+            held = await MoveToAPlacedRowAsync(identities, includes).ConfigureAwait(false);
+        }
     }
 
     // Skips rows this walk is not about, so the reader only ever sees rows whose folder the folder
@@ -311,33 +325,27 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         return videos is null ? files : files.Where(file => videos.Any(id => id == file.VideoId));
     }
 
-    // Derived as the library's scene count minus the videos an identity row names, because the
-    // same-source rule cannot be expressed as a query. The rows arrive ordered by video, so a video
-    // already counted is recognised from the one before it and the walk holds one row at a time.
+    // Derived as the library's scene count minus the videos an identity row names. The same-source
+    // rule cannot be expressed as a query, so it picks the stored endpoint spellings first. Those are
+    // a handful however large the library is, and the database counts the videos carrying one.
     public async Task<int> CountUnidentifiedAsync(
         MetadataSource source, CancellationToken ct)
     {
         var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
         var scenes = await db.Set<Video>().AsNoTracking().CountAsync(ct).ConfigureAwait(false);
 
-        var carried = db.Set<VideoRemoteId>()
-            .AsNoTracking()
-            .Select(row => new { row.VideoId, row.Endpoint, row.RemoteId })
-            .Distinct()
-            .OrderBy(row => row.VideoId)
-            .AsAsyncEnumerable();
+        var rows = db.Set<VideoRemoteId>().AsNoTracking();
+        var stored = await rows.Select(row => row.Endpoint).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        var spellings = stored
+            .Where(endpoint => EndpointMatchGuard.SameSource(endpoint, namespaced))
+            .ToList();
 
-        var identified = 0;
-        int? counted = null;
-        await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (row.VideoId != counted
-                && IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-            {
-                identified++;
-                counted = row.VideoId;
-            }
-        }
+        var identified = await rows
+            .Where(row => spellings.Contains(row.Endpoint) && !string.IsNullOrWhiteSpace(row.RemoteId))
+            .Select(row => row.VideoId)
+            .Distinct()
+            .CountAsync(ct)
+            .ConfigureAwait(false);
 
         // Never below zero. The two reads are separate statements, so a video deleted between them
         // would otherwise make the skipped count read as a negative number on the page.

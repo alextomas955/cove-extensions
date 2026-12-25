@@ -72,6 +72,10 @@ public interface ILibrarySceneIdentityPort
     /// <see cref="SceneIdentities"/> is.
     /// </para>
     /// <para>
+    /// A folder renamed or emptied while the walk runs can be answered once more, after the others,
+    /// with the identifiers the walk could not place in order.
+    /// </para>
+    /// <para>
     /// An identifier whose files sit in several folders is carried under the first of them in path
     /// order and under no other, and one the library holds no file for is carried under no folder
     /// at all, so the identifiers this member yields are the same set, and the same number, as
