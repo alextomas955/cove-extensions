@@ -58,10 +58,13 @@ function rectOf(anchor: Anchor): DOMRect | null {
 /**
  * @param anchor the control the overlay belongs to, or undefined to centre the overlay
  * @param overlayRef the overlay itself, whose content height decides which side it opens to
+ * @param content what an overlay that stays mounted between uses states, so it is placed again when
+ * that changes
  */
 export function useAnchoredTo(
   anchor: Anchor | undefined,
   overlayRef: RefObject<HTMLElement | null>,
+  content: string | null = null,
 ): AnchoredPlacement {
   const [placement, setPlacement] = useState<AnchoredPlacement>(
     anchor === undefined
@@ -107,7 +110,7 @@ export function useAnchoredTo(
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [anchor, overlayRef]);
+  }, [anchor, overlayRef, content]);
 
   return placement;
 }
