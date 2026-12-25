@@ -165,12 +165,19 @@ public sealed record WhisparrSyncInstanceSettings
 }
 
 /// <summary>The rename settings of one instance that were on until Cove turned them off.</summary>
-/// <remarks>Never both false: a record naming neither setting is stored as none.</remarks>
+/// <remarks>Never all false: a record naming no setting is stored as none.</remarks>
 public sealed record RenamingTurnedOff
 {
     public bool Movies { get; init; }
 
     public bool Scenes { get; init; }
+
+    /// <summary>Whether the instance's automatic rename of folders and files was turned off.</summary>
+    /// <remarks>
+    /// Named while Renamer is active and never offered back after it: with the setting on, setup
+    /// fails with or without Renamer.
+    /// </remarks>
+    public bool Folders { get; init; }
 
     /// <summary>Whether the person has been told, while Renamer was active.</summary>
     public bool Acknowledged { get; init; }
@@ -179,10 +186,15 @@ public sealed record RenamingTurnedOff
 
     // A setting the instance has on was turned on again by the person, so it is no longer one Cove
     // turned off.
-    internal RenamingTurnedOff? StillOff(RenamingFlags now)
+    internal RenamingTurnedOff? StillOff(RenamingFlags? now, bool foldersOn)
     {
-        var left = this with { Movies = Movies && !now.Movies, Scenes = Scenes && !now.Scenes };
-        return left.Flags.Any ? left : null;
+        var left = this with
+        {
+            Movies = Movies && now is not { Movies: true },
+            Scenes = Scenes && now is not { Scenes: true },
+            Folders = Folders && !foldersOn,
+        };
+        return left.Flags.Any || left.Folders ? left : null;
     }
 }
 

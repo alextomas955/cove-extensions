@@ -415,6 +415,10 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         RenamingFlags members, bool enabled, CancellationToken ct)
         => RecordActing(Call(nameof(SetRenamingAsync)));
 
+    public Task<WhisparrResponse> SetMediaManagementAsync(
+        string member, bool enabled, CancellationToken ct)
+        => RecordActing(Call(nameof(SetMediaManagementAsync)));
+
     public Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct)
         => RecordActing(Call(nameof(ReadHostSettingsAsync)));
 

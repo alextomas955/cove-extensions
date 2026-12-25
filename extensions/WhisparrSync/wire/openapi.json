@@ -644,6 +644,67 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/setup/setting": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncChangeSetupSetting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupSettingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupSettingResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/setup/read-again": {
       "post": {
         "tags": [
@@ -5118,6 +5179,13 @@
           "sceneIsAlreadyExcluded"
         ]
       },
+      "SettingChangeOutcome": {
+        "enum": [
+          "done",
+          "notAnswered",
+          "refused"
+        ]
+      },
       "SetupCheckItem": {
         "required": [
           "kind",
@@ -5236,6 +5304,34 @@
           "monitorNewItemsUnreadable",
           null
         ]
+      },
+      "SetupSetting": {
+        "enum": [
+          "renameFolders",
+          "hardLinks"
+        ]
+      },
+      "SetupSettingRequest": {
+        "required": [
+          "setting"
+        ],
+        "type": "object",
+        "properties": {
+          "setting": {
+            "$ref": "#/components/schemas/SetupSetting"
+          }
+        }
+      },
+      "SetupSettingResult": {
+        "required": [
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/SettingChangeOutcome"
+          }
+        }
       },
       "SyncEnqueued": {
         "required": [
@@ -5463,6 +5559,7 @@
           "renamerActive",
           "renameMoviesTurnedOff",
           "renameScenesTurnedOff",
+          "renameFoldersTurnedOff",
           "acknowledged"
         ],
         "type": "object",
@@ -5477,6 +5574,9 @@
             "type": "boolean"
           },
           "renameScenesTurnedOff": {
+            "type": "boolean"
+          },
+          "renameFoldersTurnedOff": {
             "type": "boolean"
           },
           "acknowledged": {

@@ -356,8 +356,8 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2158, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the file renaming settings of Whisparr at {Host} were not changed ({Reason})")]
-    internal static partial void RenamingNotChanged(ILogger logger, string host, string reason);
+        Message = "[WhisparrSync] a setting of Whisparr at {Host} was not changed ({Reason})")]
+    internal static partial void SettingNotChanged(ILogger logger, string host, string reason);
 
     [LoggerMessage(
         EventId = 2159, Level = LogLevel.Error,

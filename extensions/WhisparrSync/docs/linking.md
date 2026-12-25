@@ -30,10 +30,12 @@ settings tab lists each check that fails. Three of its checks govern linking:
 
 - **File renaming**: Whisparr's **Automatically Rename Folders and Files** must be off. With it on,
   Whisparr moves the second names out of the folders Cove made for them each time it refreshes a
-  scene. **Rename Movies** and **Rename Scenes** are different settings. See
+  scene. **Turn it off** on the check turns it off. While the Renamer extension is on, Cove does that by
+  itself. **Rename Movies** and **Rename Scenes** are different settings. See
   [Who names a new download](#who-names-a-new-download).
 - **Hard links**: Whisparr's **Use Hardlinks instead of Copy** must be on. With it off, Whisparr
-  copies every file in full and your library uses twice the disk.
+  copies every file in full and your library uses twice the disk. **Turn it on** on the check turns it
+  on.
 - **Library write access**: Cove must be able to write in each library path that matches a Whisparr root
   folder, and give a file a second name there.
 

@@ -23,6 +23,8 @@ public sealed partial class WhisparrSync
     private string AccessRoute => RouteBase + "/access";
     private string SetupCheckRoute => RouteBase + "/setup/check";
     private string SetupRenamingRoute => RouteBase + "/setup/renaming";
+
+    private string SetupSettingRoute => RouteBase + "/setup/setting";
     private string SetupReadAgainRoute => RouteBase + "/setup/read-again";
     private string HealthRoute => RouteBase + "/whisparr-health";
     private string ActivityRoute => RouteBase + "/activity";

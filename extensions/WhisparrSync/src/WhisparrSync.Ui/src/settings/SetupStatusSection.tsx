@@ -25,7 +25,9 @@ import type {
   WhisparrSyncSettingsView,
 } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
+import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
@@ -42,6 +44,7 @@ import {
   SETUP_READY,
   SETUP_TITLE,
   SETUP_WARNING,
+  WAITING_FOR_WHISPARR,
   setupPassedChecks,
 } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
@@ -70,6 +73,8 @@ import {
   shouldShowLessPrivateFormNote,
 } from "./registrationLogic";
 import { describeInstant } from "./relativeTimeLogic";
+import { SettingFix } from "./SettingFix";
+import { fixableSetting, fixOutcome } from "./settingFixLogic";
 import {
   isDrawnAsFailed,
   sentenceFor,
@@ -79,6 +84,7 @@ import {
   type StepState,
 } from "./setupStatusLogic";
 import type { UseSetupCheck } from "./useSetupCheck";
+import { useSettingFix, type UseSettingFix } from "./useSettingFix";
 import type { SaveState } from "./useSettingsDraft";
 
 interface ConnectFormProps extends ConnectionFieldsProps {
@@ -126,7 +132,32 @@ export function SetupStatusSection(props: Readonly<SetupStatusSectionProps>) {
   return <CheckedSetup {...props} />;
 }
 
-function CheckedSetup({
+// The outcome is said here once the check it is about is gone, and in the check until then.
+function CheckedSetup(props: Readonly<CheckedSetupProps>) {
+  const { view } = props.setup;
+  const fix = useSettingFix(view?.checkedAtUtc, props.settings.connection.address);
+  const outcome = fix.answered === null ? null : fixOutcome(fix.answered, view?.items ?? []);
+  const said = outcome === null || outcome.stillFails ? null : outcome;
+  const line = useKeptFocus(said !== null, said !== null);
+  return (
+    <div>
+      <CheckedSetupCard {...props} fix={fix} />
+      <div ref={line} tabIndex={-1} className="outline-none">
+        <OutcomeLine
+          kind={said?.kind ?? "muted"}
+          sentence={said?.sentence ?? null}
+          whisparrBase={baseOf(props.settings)}
+          className={said === null ? undefined : "mt-2"}
+        />
+      </div>
+    </div>
+  );
+}
+
+const baseOf = ({ webAddress, connection }: WhisparrSyncSettingsView) =>
+  whisparrBase(webAddress, connection.address);
+
+function CheckedSetupCard({
   setup,
   settings,
   now,
@@ -135,7 +166,8 @@ function CheckedSetup({
   testAnswered,
   webhookForm,
   folderPrompts,
-}: Readonly<CheckedSetupProps>) {
+  fix,
+}: Readonly<CheckedSetupProps & { fix: UseSettingFix }>) {
   // Check again would show a reading that the next read refuses again, so it is not offered.
   if (setup.refused) {
     return (
@@ -151,15 +183,27 @@ function CheckedSetup({
   const items = view?.items ?? [];
   const steps = setupSteps(items);
   const region = deriveAsyncRegionState(setup.read);
-  const checkAgain = <CheckAgain setup={setup} />;
-  const reasonOf = (item: SetupCheckItem, lead: boolean) => (
-    <Reason
-      item={item}
-      address={settings.connection.address}
-      whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
-      failed={lead && isDrawnAsFailed(item)}
-    />
-  );
+  const checkAgain = <CheckAgain setup={setup} fix={fix} />;
+  const base = baseOf(settings);
+  const reasonOf = (item: SetupCheckItem, lead: boolean) => {
+    const setting = fixableSetting(item);
+    return setting === null ? (
+      <Reason
+        item={item}
+        address={settings.connection.address}
+        whisparrBase={base}
+        failed={lead && isDrawnAsFailed(item)}
+      />
+    ) : (
+      <SettingFix
+        setting={setting}
+        items={items}
+        checking={setup.checking}
+        whisparrBase={base}
+        fix={fix}
+      />
+    );
+  };
   const leadOf = (kind: SetupCheckKind) => {
     const item = items.find((candidate) => candidate.kind === kind);
     return item === undefined ? null : reasonOf(item, true);
@@ -439,15 +483,19 @@ function ConnectForm({ test, save, signInNote, onConnect, ...fields }: Readonly<
   );
 }
 
-function CheckAgain({ setup }: Readonly<{ setup: UseSetupCheck }>) {
+function CheckAgain({ setup, fix }: Readonly<{ setup: UseSetupCheck; fix: UseSettingFix }>) {
+  const waiting = fix.fixing === null ? null : WAITING_FOR_WHISPARR;
   return (
     <div className="flex items-center gap-3" aria-busy={setup.checking}>
       <DisabledControl
         name={SETUP_CHECK_AGAIN}
         variant="ghost"
-        reason={setup.checking ? SETUP_IS_BEING_CHECKED : null}
+        reason={setup.checking ? SETUP_IS_BEING_CHECKED : waiting}
         busy={setup.checking}
-        onClick={setup.checkAgain}
+        onClick={() => {
+          fix.forget();
+          setup.checkAgain();
+        }}
       />
     </div>
   );

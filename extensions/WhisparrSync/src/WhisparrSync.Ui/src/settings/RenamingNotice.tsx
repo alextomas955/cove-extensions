@@ -4,22 +4,17 @@
  *
  * The line under the box outlives it, because a decision that was carried out takes the box away.
  */
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import type { StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RenamingAction, WhisparrRenamingView } from "../wire";
 import { useCanChangeWhisparr } from "../common/lib/useSetupReadiness";
-import { isPermissionRefusal } from "../common/lib/wireErrors";
-import {
-  ACTION_DID_NOT_REACH_WHISPARR,
-  CHANGE_NEEDS_CONFIGURE_PERMISSION,
-  COULD_NOT_REACH_WHISPARR,
-  INSTANCE_REFUSED,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
+import { useKeptFocus } from "../common/lib/useKeptFocus";
+import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { CHANGE_NOT_TAKEN, requestFailure } from "./changeFailureLogic";
 import { renamingNotice } from "./renamingLogic";
 import {
   DOWNLOAD_KEEPS_ITS_RELEASE_NAME,
@@ -56,13 +51,8 @@ export function RenamingNotice({
   const notice = renamingNotice(renaming);
   const said = outcomeOf(action, notice);
 
-  // The pressed button goes with the box, and the browser then drops focus to the top of the page.
-  const wrapper = useRef<HTMLDivElement>(null);
-  const boxIsGone = notice === null;
-  const isSaid = said !== null;
-  useEffect(() => {
-    if (boxIsGone && document.activeElement === document.body) wrapper.current?.focus();
-  }, [boxIsGone, isSaid]);
+  // The pressed button goes with the box.
+  const wrapper = useKeptFocus(notice === null, said !== null);
 
   // Kept while an action is on its way, so the live region is there before its answer.
   if (renaming === null || (notice === null && said === null && action.acting === null))
@@ -132,24 +122,18 @@ function outcomeOf(
 ): { kind: StatusKind; sentence: string } | null {
   if (acting !== null) return null;
   if (error !== null) {
-    return {
-      kind: "error",
-      sentence: isPermissionRefusal(error)
-        ? CHANGE_NEEDS_CONFIGURE_PERMISSION
-        : ACTION_DID_NOT_REACH_WHISPARR,
-    };
+    return { kind: "error", sentence: requestFailure(error) };
   }
   switch (answered?.outcome) {
     case undefined:
       return null;
     case "renamerActive":
       return { kind: "warning", sentence: RENAMER_IS_ON_AGAIN };
-    case "notAnswered":
-      return { kind: "error", sentence: COULD_NOT_REACH_WHISPARR };
     case "nothingTurnedOff":
       return { kind: "warning", sentence: RENAMING_ALREADY_DECIDED };
+    case "notAnswered":
     case "refused":
-      return { kind: "error", sentence: INSTANCE_REFUSED };
+      return { kind: "error", sentence: CHANGE_NOT_TAKEN[answered.outcome] };
     case "done":
       // Under a later offer it would seem to speak of that one.
       return answered.action === "acknowledge" && notice !== null ? null : DONE[answered.action];

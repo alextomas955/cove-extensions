@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
@@ -35,6 +36,7 @@ public sealed class RenamingRouteTests
         Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "acknowledge"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "leaveOff"));
         Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "turnBackOn"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await ChangeAsync(host, "renameFolders")).StatusCode);
 
         Assert.All(
             instance.Handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
@@ -42,12 +44,13 @@ public sealed class RenamingRouteTests
 
     // The second reading is taken only where the first is out of date.
     [Theory]
-    [InlineData(true, 2)]
-    [InlineData(false, 1)]
+    [InlineData(true, false, 2)]
+    [InlineData(false, true, 2)]
+    [InlineData(false, false, 1)]
     public async Task ACheckAskedForByAPersonWhoMayConfigureTurnsRenamingOffAndSaysSo(
-        bool scenes, int readings)
+        bool scenes, bool folders, int readings)
     {
-        var instance = new NamingInstance(scenes: scenes);
+        var instance = new NamingInstance(scenes: scenes, folders: folders);
         await using var host = await MonitorHost.CreateAsync(
             bytes: instance.Handler, checkedOver: Answering());
         host.Extensions.Install();
@@ -56,7 +59,8 @@ public sealed class RenamingRouteTests
         var view = await answered.Content.ReadFromJsonAsync<SetupCheckView>(TestCt);
 
         Assert.Equal(new RenamingFlags(false, false), instance.Flags);
-        Assert.Equal(new WhisparrRenamingView(true, false, scenes, false), view!.Renaming);
+        Assert.False(instance.FoldersOn);
+        Assert.Equal(new WhisparrRenamingView(true, false, scenes, folders, false), view!.Renaming);
         Assert.Equal(
             SetupCheckState.Passed,
             view.Items.Single(item => item.Kind is SetupCheckKind.Renaming).State);
@@ -90,17 +94,59 @@ public sealed class RenamingRouteTests
         await PostAsync(host, "/setup/check");
 
         Assert.Equal(
-            """{"outcome":"done","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"acknowledged":true}}""",
+            """{"outcome":"done","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":true}}""",
             await ActAsync(host, "acknowledge"));
         Assert.Equal(
-            """{"outcome":"renamerActive","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"acknowledged":true}}""",
+            """{"outcome":"renamerActive","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":true}}""",
             await ActAsync(host, "turnBackOn"));
 
         await host.Extensions.DisableAsync();
         Assert.Equal(
-            """{"outcome":"done","renaming":{"renamerActive":false,"renameMoviesTurnedOff":false,"renameScenesTurnedOff":false,"acknowledged":false}}""",
+            """{"outcome":"done","renaming":{"renamerActive":false,"renameMoviesTurnedOff":false,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":false}}""",
             await ActAsync(host, "turnBackOn"));
         Assert.Equal(new RenamingFlags(true, false), instance.Flags);
+    }
+
+    // The two settings fail setup with or without Renamer, so a person without it needs them too.
+    [Theory]
+    [InlineData("renameFolders", "autoRenameFolders", false)]
+    [InlineData("hardLinks", "copyUsingHardlinks", true)]
+    public async Task ASettingThatFailsSetupIsChangedAndNothingElseIs(
+        string setting, string member, bool enabled)
+    {
+        var instance = new NamingInstance(scenes: true);
+        instance.MediaManagement[member] = !enabled;
+        var before = instance.MediaManagement.DeepClone();
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: instance.Handler, checkedOver: Answering());
+
+        var answered = await ChangeAsync(host, setting);
+
+        Assert.Equal("""{"outcome":"done"}""", await answered.Content.ReadAsStringAsync(TestCt));
+        Assert.Equal(enabled, instance.MediaManagement[member]!.GetValue<bool>());
+        instance.MediaManagement[member] = !enabled;
+        Assert.True(
+            JsonNode.DeepEquals(before, instance.MediaManagement), instance.MediaManagement.ToJsonString());
+        Assert.True(instance.Flags.Scenes);
+    }
+
+    [Theory]
+    [InlineData(true, "refused")]
+    [InlineData(false, "notAnswered")]
+    public async Task ASettingWhisparrDoesNotSayItChangedIsNotReportedAsDone(bool refuses, string outcome)
+    {
+        var instance = new NamingInstance(folders: true)
+        {
+            RefusesTheWrite = refuses,
+            FailsAfterTheWrite = !refuses,
+        };
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: instance.Handler, checkedOver: Answering());
+
+        var answered = await ChangeAsync(host, "renameFolders");
+
+        Assert.Equal(
+            $$"""{"outcome":"{{outcome}}"}""", await answered.Content.ReadAsStringAsync(TestCt));
     }
 
     [Fact]
@@ -139,6 +185,10 @@ public sealed class RenamingRouteTests
 
     private static async Task<string> ActAsync(MonitorHost host, string action)
         => await (await SendAsync(host, "/setup/renaming", action)).Content.ReadAsStringAsync(TestCt);
+
+    private static Task<HttpResponseMessage> ChangeAsync(MonitorHost host, string setting)
+        => host.Http.PostAsync(
+            host.RouteUnder("/setup/setting"), JsonContent.Create(new { setting }), TestCt);
 
     private static Task<HttpResponseMessage> SendAsync(MonitorHost host, string route, string? action)
         => host.Http.PostAsync(

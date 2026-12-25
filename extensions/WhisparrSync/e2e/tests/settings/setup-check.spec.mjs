@@ -4,16 +4,19 @@
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
-  SETUP_FAILURE,
   SETUP_READY,
   setupIncompleteReason,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { SETUP_STEP_CHECKS } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import {
+  SETTING_FIX,
+  SETUP_STEP_CHECKS,
+} from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute } from "../../lib/contract.mjs";
 import { monitorStudio, setHardLinks, setRenameFolders } from "../../lib/reflect-owned-steps.mjs";
 import { checkSetupAgain, visit } from "../../lib/steps.mjs";
+import { mediaManagement } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
 
@@ -23,12 +26,8 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // reading never holds the broken check alone.
 test.use({ stashdbStub: true });
 
-// The first sentence says what to change. It ends on a Whisparr place, which is drawn as a link that
-// carries an off-screen "(opens in a new tab)" before the full stop.
-const drawnFailure = (reason) => SETUP_FAILURE[reason].split(/\.(?: |$)/)[0];
-
 /** Runs the check again and asserts that only the named check fails, and that the current step lists it. */
-async function expectOnlyFailing(page, baseUrl, kind, reason) {
+async function expectOnlyFailing(page, baseUrl, kind, { reason, why }) {
   const failed = await checkSetupAgain(page, baseUrl);
   expect(
     failed.items.filter((item) => item.state !== "passed"),
@@ -42,11 +41,18 @@ async function expectOnlyFailing(page, baseUrl, kind, reason) {
   await expect(step).toContainText(SETUP_CHECK_NAME[kind]);
   await expect(
     step,
-    "the current step does not say what to change in Whisparr, so a reader cannot fix it",
-  ).toContainText(drawnFailure(reason));
+    "the current step does not say what is wrong in Whisparr, so a reader cannot fix it",
+  ).toContainText(why);
 }
 
-test("automatic folder renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and restoring both passes", async ({
+/** Presses the failed check's own button, and waits for the reading that passes. */
+async function fixIt(page, { button, done }) {
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await expect(page.getByText(done, { exact: true })).toBeVisible({ timeout: CONTROL_BUDGET_MS });
+  await expect(page.getByText(SETUP_READY, { exact: true })).toBeVisible();
+}
+
+test("automatic folder renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and the check's own button puts each right", async ({
   page,
   baseUrl,
   connected,
@@ -55,7 +61,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
 
   // Renaming goes first because its sentence is the longer one, which the viewport check needs.
   await setRenameFolders(instance, true);
-  await expectOnlyFailing(page, baseUrl, "renaming", "renameFoldersOn");
+  await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
   const blockSentence = setupIncompleteReason("renaming");
 
   const refused = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/monitor`), {
@@ -89,20 +95,17 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
     ratio: 0.99,
   });
 
-  await setRenameFolders(instance, false);
-  await setHardLinks(instance, false);
-  await expectOnlyFailing(page, baseUrl, "hardLinks", "hardLinksOff");
+  await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
+  await fixIt(page, SETTING_FIX.renameFolders);
 
-  await setHardLinks(instance, true);
-  const passed = await checkSetupAgain(page, baseUrl);
+  const linking = await mediaManagement(instance);
+  await setHardLinks(instance, false);
+  await expectOnlyFailing(page, baseUrl, "hardLinks", SETTING_FIX.hardLinks);
+  await fixIt(page, SETTING_FIX.hardLinks);
   expect(
-    passed.ready,
-    `after restoring both settings the check read ${JSON.stringify(passed)}`,
-  ).toBe(true);
-  await expect(page.getByText(SETUP_READY, { exact: true })).toBeVisible({
-    timeout: CONTROL_BUDGET_MS,
-  });
-  await expect(page.getByText(drawnFailure("hardLinksOff"))).toHaveCount(0);
+    await mediaManagement(instance),
+    "the button changed another media management setting",
+  ).toEqual({ ...linking, enableMediaInfo: false });
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 });

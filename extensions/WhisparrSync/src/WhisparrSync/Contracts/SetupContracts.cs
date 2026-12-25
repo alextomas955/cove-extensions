@@ -166,26 +166,29 @@ public sealed record SetupCheckView(
 
 /// <summary>What Cove did about Whisparr's own file naming, and whether the person has seen it.</summary>
 /// <remarks>
-/// <c>RenamerActive</c> is null where Cove could not say. While it is true, the two settings named
-/// here were turned off for Renamer. Once it is not, the person may turn them back on or leave them
-/// off, and a change they acknowledged earlier reads as not acknowledged so that it is offered.
+/// <c>RenamerActive</c> is null where Cove could not say. While it is true, the settings named here
+/// were turned off for Renamer. Once it is not, the person may turn the movie and scene settings back
+/// on or leave them off, and a change they acknowledged earlier reads as not acknowledged so that it
+/// is offered. The folder setting is not offered, because setup fails while it is on.
 /// </remarks>
 public sealed record WhisparrRenamingView(
     bool? RenamerActive,
     bool RenameMoviesTurnedOff,
     bool RenameScenesTurnedOff,
+    bool RenameFoldersTurnedOff,
     bool Acknowledged)
 {
-    // A setting the naming body states as on is left out, so a record the person has made moot is
-    // not offered before the next write clears it.
+    // A setting the instance states as on is left out, so a record the person has made moot is not
+    // offered before the next write clears it.
     internal static WhisparrRenamingView From(
-        bool? renamerActive, RenamingTurnedOff? recorded, string? naming)
+        bool? renamerActive, RenamingTurnedOff? recorded, string? naming, bool foldersOn)
     {
-        var standing = RenamingFlags.In(naming) is { } now ? recorded?.StillOff(now) : recorded;
+        var standing = recorded?.StillOff(RenamingFlags.In(naming), foldersOn);
         return new WhisparrRenamingView(
             renamerActive,
             standing is { Movies: true },
             standing is { Scenes: true },
+            standing is { Folders: true },
             standing is { Acknowledged: true } && renamerActive is true);
     }
 }
@@ -200,7 +203,7 @@ public enum RenamingAction
     /// <summary>Leave the settings off for good, once Renamer is not active.</summary>
     LeaveOff,
 
-    /// <summary>Turn on again exactly the settings Cove turned off.</summary>
+    /// <summary>Turn on again the movie and scene settings Cove turned off, and no other.</summary>
     TurnBackOn,
 }
 
@@ -214,8 +217,8 @@ public enum RenamingActionOutcome
     RenamerActive,
 
     /// <summary>
-    /// Cove has no record of a setting it turned off, so nothing was sent. The person decided in
-    /// another window, or connected another Whisparr.
+    /// Cove has no record of a movie or scene setting it turned off, so nothing was sent. The person
+    /// decided in another window, or connected another Whisparr.
     /// </summary>
     NothingTurnedOff,
 
@@ -233,3 +236,33 @@ public sealed record RenamingActionRequest(RenamingAction Action);
 /// <summary>The outcome, and what Cove records about Whisparr's naming after it.</summary>
 public sealed record RenamingActionResult(
     RenamingActionOutcome Outcome, WhisparrRenamingView Renaming);
+
+/// <summary>A Whisparr setting that fails a setup check and that Cove can change.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum SetupSetting
+{
+    /// <summary>The automatic rename of folders and files, which setup needs off.</summary>
+    RenameFolders,
+
+    /// <summary>Hard links instead of copies, which setup needs on.</summary>
+    HardLinks,
+}
+
+/// <summary>What came of one change to a Whisparr setting.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum SettingChangeOutcome
+{
+    Done,
+
+    /// <summary>
+    /// Whisparr is not connected, or gave no answer that says whether it took the change.
+    /// </summary>
+    NotAnswered,
+
+    /// <summary>Whisparr answered and did not take the change.</summary>
+    Refused,
+}
+
+public sealed record SetupSettingRequest(SetupSetting Setting);
+
+public sealed record SetupSettingResult(SettingChangeOutcome Outcome);

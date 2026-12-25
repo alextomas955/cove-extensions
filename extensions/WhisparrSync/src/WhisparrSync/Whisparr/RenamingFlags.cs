@@ -17,9 +17,11 @@ public readonly record struct RenamingFlags(bool Movies, bool Scenes)
     // Null unless both members answer: a body answering neither is not an instance that renames
     // nothing.
     internal static RenamingFlags? In(string? naming)
-        => WhisparrPayloadReader.ObjectIn(naming) is { } settings
-            && WhisparrPayloadReader.Flag(settings, MoviesMember) is { } movies
-            && WhisparrPayloadReader.Flag(settings, ScenesMember) is { } scenes
+        => WhisparrPayloadReader.ObjectIn(naming) is { } settings ? In(settings) : null;
+
+    internal static RenamingFlags? In(JsonObject naming)
+        => WhisparrPayloadReader.Flag(naming, MoviesMember) is { } movies
+            && WhisparrPayloadReader.Flag(naming, ScenesMember) is { } scenes
                 ? new RenamingFlags(movies, scenes)
                 : null;
 

@@ -69,6 +69,7 @@ tab when your Cove account can open Cove's settings. These stay available:
   state.
 - Every setting under [Options](#options).
 - **Connect Whisparr to Cove** and **Try this address**, once the connection check passes.
+- **Turn it off** and **Turn it on**, the buttons on two of [the checks](#the-checks).
 - **Count what would sync**, once the connection check passes. **Sync library to Whisparr** stays
   on the page, unavailable, with the reason, such as _Unavailable until the Import webhook check
   passes._ **Also monitor your scenes in Whisparr** appears when setup is finished and a count
@@ -101,28 +102,37 @@ Whisparr, the first step also says when Whisparr last answered a connection test
 [A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. A check
 that warns blocks nothing.
 
+Two checks have a button that changes the setting in Whisparr for you. When the **File renaming**
+check fails, **Turn it off** turns **Automatically Rename Folders and Files** off. When the **Hard
+links** check fails, **Turn it on** turns **Use Hardlinks instead of Copy** on. Neither changes any
+other Whisparr setting. An account without permission to configure extensions sees what to change in
+Whisparr instead of the button.
+
 The library write access check runs only on library paths that match a Whisparr root folder. It
 leaves the `.wsync` folder and its `.coveignore` file in place. See
 [What appears in your library paths](./linking#what-appears-in-your-library-paths).
 
 ### Whisparr's own file renaming
 
-Whisparr can name the files it downloads, and so can the Renamer extension. While Renamer is on, Cove
-turns **Rename Movies** and **Rename Scenes** off in Whisparr's **Settings → Media Management**. A
-notice at the top of this tab, _Renamer names your files_, then says which of the two it turned off.
-**Dismiss** takes the notice away. If Whisparr does not accept the change, the **File renaming** check
-warns and says what to turn off yourself.
+Whisparr can rename files, and so can the Renamer extension. While Renamer is on, Cove turns three
+settings off in Whisparr's **Settings → Media Management**: **Rename Movies**, **Rename Scenes** and
+**Automatically Rename Folders and Files**. A notice at the top of this tab, _Renamer names your
+files_, then says which of them it turned off. **Dismiss** takes the notice away. If Whisparr does not
+accept a change, the **File renaming** check fails or warns.
 
-Without Renamer, or while it is off, the two settings are yours and Cove does not change them. Once
-you turn Renamer off, the notice reads _Renamer is off_ and holds two buttons:
+Without Renamer, or while it is off, **Rename Movies** and **Rename Scenes** are yours and Cove does
+not change them. Once you turn Renamer off, the notice reads _Renamer is off_ and holds two buttons:
 
-- **Turn on Whisparr's renaming** turns on again exactly what Cove turned off. It is unavailable
-  while Cove cannot reach Whisparr.
+- **Turn on Whisparr's renaming** turns **Rename Movies** and **Rename Scenes** on again, if Cove
+  turned them off. It is unavailable while Cove cannot reach Whisparr.
 - **Leave it off** changes nothing in Whisparr, and Cove does not ask again.
 
 The notice can take up to a minute to follow a change to Renamer. When you save a different Whisparr
 address, Cove forgets what it turned off, so turn the two settings on in Whisparr yourself if you
 want them. See [Who names a new download](./linking#who-names-a-new-download).
+
+**Automatically Rename Folders and Files** must stay off with or without Renamer, so Cove never offers
+to turn it back on.
 
 ## Whisparr on your dashboard
 
@@ -523,8 +533,9 @@ Cove keeps an extension's data when you uninstall it. After you uninstall Whispa
 - Cove's database still holds its settings, the Whisparr address, the Whisparr API key and the
   webhook secret. If you install Whisparr Sync again, they come back.
 - Whisparr still has the **Cove Whisparr Sync** webhook connection. Its calls to Cove fail.
-- If Cove turned Whisparr's **Rename Movies** or **Rename Scenes** off, they stay off. Turn them on
-  in Whisparr's **Settings → Media Management** if you want them.
+- If Cove turned Whisparr's **Rename Movies**, **Rename Scenes** or **Automatically Rename Folders and
+  Files** off, they stay off. Turn them on in Whisparr's **Settings → Media Management** if you want
+  them.
 
 To also remove the API key and the webhook connection:
 

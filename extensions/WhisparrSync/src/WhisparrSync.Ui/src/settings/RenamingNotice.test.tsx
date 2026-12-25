@@ -59,6 +59,7 @@ const NOTHING: WhisparrRenamingView = {
   renamerActive: false,
   renameMoviesTurnedOff: false,
   renameScenesTurnedOff: false,
+  renameFoldersTurnedOff: false,
   acknowledged: false,
 };
 const RENAMER_ON = setupRenaming({
@@ -90,9 +91,14 @@ function answerAction(outcome: RenamingActionOutcome, renaming: WhisparrRenaming
 
 test.each([
   [
-    "both settings",
-    RENAMER_ON,
-    "Cove turned off Rename Scenes and Rename Movies in Whisparr, so that only Renamer names files.",
+    "every setting",
+    setupRenaming({ ...RENAMER_ON.renaming, renameFoldersTurnedOff: true }),
+    "Cove turned off Rename Scenes, Rename Movies and Automatically Rename Folders and Files in Whisparr, so that only Renamer names files.",
+  ],
+  [
+    "folders only",
+    setupRenaming({ renamerActive: true, renameFoldersTurnedOff: true }),
+    "Cove turned off Automatically Rename Folders and Files in Whisparr, so that only Renamer names files.",
   ],
   [
     "scenes only",
@@ -136,6 +142,10 @@ test("with Renamer off, the notice offers to turn Whisparr's renaming back on", 
 test.each([
   ["it was dismissed", { renamerActive: true, renameScenesTurnedOff: true, acknowledged: true }],
   ["Cove turned nothing off", { renamerActive: true }],
+  [
+    "Renamer is off and only the folder setting was turned off",
+    { renamerActive: false, renameFoldersTurnedOff: true },
+  ],
   ["Cove cannot tell whether Renamer is on", { renamerActive: null, renameScenesTurnedOff: true }],
 ])("no notice stands where %s", async (_, renaming) => {
   await openPage(setupRenaming(renaming));
