@@ -584,6 +584,10 @@ The scene is on Whisparr's exclusion list. Whisparr itself would still act on an
 exclusion** on the scene's **Whisparr** tab, or the **Remove exclusion** row in the videos selection
 bar for several scenes.
 
+The Missing tab refuses **Monitor** and **Search** for an excluded scene too. A scene there has no
+**Whisparr** tab, so remove its exclusion in Whisparr, under **Settings** → **Import Lists** →
+**Import List Exclusions**.
+
 ## Monitoring
 
 ### Unmonitor did not stop a download

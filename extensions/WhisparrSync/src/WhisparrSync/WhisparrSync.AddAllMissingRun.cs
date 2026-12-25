@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -9,6 +10,10 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
+    private const string NothingWasAdded =
+        "Nothing was added. Whisparr did not give Cove what it needs to add scenes. Check that Whisparr "
+        + "is running, then select Add my scenes again.";
+
     // The scenes are added unmonitored, so the run links their files in the same job: an owned
     // scene Whisparr holds with no file reads as missing. Cancellation is rethrown after the summary
     // is written, so the host classifies the run as cancelled while the reader is still told what
@@ -20,6 +25,13 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
+        var (notReady, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (notReady is not null)
+        {
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + notReady);
+            return;
+        }
+
         var added = await AddAllMissingJob.RunAsync(kind, coveId, scopes, AddAimAsync, ct)
             .ConfigureAwait(false);
         var summary = AddAllMissingJob.SummaryOf(added);
@@ -42,13 +54,13 @@ public sealed partial class WhisparrSync
 
         async Task<string> LinkAddedAsync()
         {
-            var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+            var (refused, linkAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
             if (refused is not null)
             {
                 return "No files were linked. " + refused;
             }
 
-            var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(checkedAddress), progress, ct)
+            var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(linkAddress), progress, ct)
                 .ConfigureAwait(false);
             await RecordRootReadingsAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
             stoppedAnswering = linked.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
@@ -59,19 +71,24 @@ public sealed partial class WhisparrSync
         async Task<AddAllMissingAiming?> AddAimAsync(IServiceProvider services, CancellationToken runCt)
         {
             if (await ResolveTargetAsync(
-                    WhisparrAccess.ForRun(services),
+                    WhisparrAccess.ForRun(services, checkedAddress),
                     runCt).ConfigureAwait(false) is not { } target)
             {
                 return null;
             }
 
-            return (await ResolveAddAllMissingAsync(
+            var resolved = await ResolveAddAllMissingAsync(
                 kind,
                 coveId,
                 target,
                 services.GetRequiredService<IEntityIdentityPort>(),
                 EntityRootIn(services, target, FilesOfEntity(kind, coveId)),
-                runCt).ConfigureAwait(false)).Aiming;
+                runCt).ConfigureAwait(false);
+
+            // The request that queued the run resolved the same values, so a refusal here is
+            // something that changed since or a read that did not arrive. Failed rather than read as
+            // a library with no scene to add.
+            return resolved.Aiming ?? throw new InvalidOperationException(NothingWasAdded);
         }
     }
 }

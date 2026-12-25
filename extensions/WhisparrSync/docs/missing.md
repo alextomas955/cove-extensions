@@ -217,6 +217,10 @@ If you select **Search** on a scene Whisparr does not have, the card says _Monit
 rather than reporting a failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
 again.
 
+**Monitor** and **Search** send nothing for a scene you excluded in Whisparr. The card says _This
+scene is excluded in Whisparr. Remove its exclusion there first._ An excluded scene is on this tab
+only when you excluded it after the tab read the list.
+
 Both buttons need permission to configure extensions. Without it, every button on the tab is
 unavailable and the tab says _Your Cove account cannot change Whisparr. It needs permission to
 configure extensions._ Reading the tab needs Cove's **Videos** view permission (`videos.read`).
@@ -245,7 +249,8 @@ confirm first, because Whisparr downloads each scene when your indexers offer it
 progress and its result appear in **Settings → Operations → Jobs**, under a name such as
 **[Whisparr Sync] Monitor 3 scenes, Vixen**. It ends with a count such as _10 scenes monitored, 1
 already monitored, 1 failed._ A scene Whisparr already monitored counts as already monitored and is
-not written again. **Unmonitor** reads the same way, with "unmonitored". While it runs, each ticked
+not written again. A scene you excluded in Whisparr is left out and counted as "excluded in
+Whisparr". **Unmonitor** reads the same way, with "unmonitored". While it runs, each ticked
 card shows **Working** in place of its pill. When the job ends, the cards show what Whisparr now
 has.
 
@@ -253,7 +258,7 @@ The bar also carries **Search**. It asks Whisparr to search every indexer for th
 to download what it finds. Cove asks you to confirm first, and the confirmation names how many
 scenes you ticked. Whisparr gets one search for all of them, in one background job. The job ends
 with how many scenes Whisparr is searching for. A ticked scene Whisparr does not have is not
-searched, and the job says how many were skipped.
+searched, and neither is one you excluded in Whisparr. The job says how many of each were skipped.
 
 A started job clears the ticks. A request refused before the job started keeps them and says why
 in red under the selection bar, so you can fix the cause and try again. When a job ends with scenes

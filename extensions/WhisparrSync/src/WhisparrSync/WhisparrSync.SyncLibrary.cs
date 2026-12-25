@@ -16,6 +16,8 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
+    private readonly Lock _syncRunGate = new();
+
     private void MapSyncLibraryEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(SyncPreviewRoute,
@@ -124,6 +126,9 @@ public sealed partial class WhisparrSync
     // read from the host's job list, which answers false the moment a run ends and empties on a
     // restart. The held counts are forgotten here rather than when the run starts, so the read
     // the page sends straight after the enqueue cannot answer the counts the run is about to change.
+    //
+    // The check and the enqueue are one step under the gate: two presses at once would each find no
+    // run and start one.
     internal Results<Ok<SyncEnqueued>, ForbiddenProblem> EnqueueSyncRun(
         SyncRunRequest? request,
         ICurrentPrincipalAccessor principal,
@@ -137,21 +142,24 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (SyncRunInFlight(jobs) is { } running)
-        {
-            return TypedResults.Ok(new SyncEnqueued(running.Id, SyncRefusalKind.AlreadyRunning));
-        }
-
         var alsoMonitor = request?.AlsoMonitor ?? false;
 
-        var started = jobs.Enqueue(
-            OwnJobTypePrefix + SyncLibraryJob.JobId,
-            $"[{Name}] Sync library to Whisparr",
-            (progress, runCt) => RunSyncLibraryAsync(alsoMonitor, scopes, progress, runCt),
-            exclusive: false);
-        counts.Forget();
+        lock (_syncRunGate)
+        {
+            if (SyncRunInFlight(jobs) is { } running)
+            {
+                return TypedResults.Ok(new SyncEnqueued(running.Id, SyncRefusalKind.AlreadyRunning));
+            }
 
-        return TypedResults.Ok(new SyncEnqueued(started, SyncRefusalKind.None));
+            var started = jobs.Enqueue(
+                OwnJobTypePrefix + SyncLibraryJob.JobId,
+                $"[{Name}] Sync library to Whisparr",
+                (progress, runCt) => RunSyncLibraryAsync(alsoMonitor, scopes, progress, runCt),
+                exclusive: false);
+            counts.Forget();
+
+            return TypedResults.Ok(new SyncEnqueued(started, SyncRefusalKind.None));
+        }
     }
 
     private JobInfo? SyncRunInFlight(IJobService jobs)

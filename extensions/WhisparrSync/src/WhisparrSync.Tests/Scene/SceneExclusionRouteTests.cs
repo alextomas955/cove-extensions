@@ -25,6 +25,25 @@ public sealed class SceneExclusionRouteTests
         [{"id":41,"monitored":true,"hasFile":false}]
         """;
 
+    // Whisparr turns down the first add of a scene older than the studio's date and excludes it, so a
+    // reader who removed the exclusion and pressed Add again would meet the same refusal every time.
+    [Fact]
+    public async Task ASceneOlderThanItsStudiosDateIsAddedByOnePress()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "[]"))
+            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, "{}"));
+        host.Client.DateGated.Add(SceneId);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+
+        var result = await host.SceneActionAsync(coveId, "add");
+
+        Assert.Equal(SceneRefusalKind.None, result.Refusal);
+        Assert.Equal(
+            2, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
+    }
+
     [Fact]
     public async Task ExcludingASceneTheListAlreadyNamesAnswersAlreadyExcludedAndSendsNothing()
     {

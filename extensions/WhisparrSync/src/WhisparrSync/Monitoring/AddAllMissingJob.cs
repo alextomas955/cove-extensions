@@ -2,7 +2,6 @@ using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
@@ -10,7 +9,7 @@ namespace WhisparrSync.Monitoring;
 // the root at any time.
 internal sealed record AddAllMissingAiming(
     MetadataSource Source,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> Register,
+    Func<string, CancellationToken, Task<SceneRegistration>> Register,
     Func<CancellationToken, Task> RefreshCatalogue);
 
 /// <summary>The add-all-missing job's id and the scene loop one entity's run goes through.</summary>
@@ -65,6 +64,7 @@ public static class AddAllMissingJob
         return SummaryCounts.Figures(
                 (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
                 (run.AlreadyHeld, "already in Whisparr"),
+                (run.Excluded, "excluded in Whisparr"),
                 (run.Refused, "failed"))
             + ending + ".";
     }

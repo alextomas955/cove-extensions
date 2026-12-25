@@ -25,6 +25,9 @@ internal sealed record SyncRegistration(
             answered,
             MonitoringProjector.EntityIdIn(answered?.Body));
 
+    // On the instance's exclusion list, so no add was sent.
+    internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded, null, null);
+
     // The instance said it holds the scene before any add was sent.
     internal static SyncRegistration HeldAs(SceneOnInstance row)
         => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
@@ -71,7 +74,8 @@ internal sealed record SyncLibraryRun(
     int Monitored,
     int MonitorRefused,
     int Offered,
-    int Moved);
+    int Moved,
+    int Excluded = 0);
 
 // What a run walks and what it does with each identifier.
 //
@@ -208,10 +212,11 @@ internal static class SyncLibraryPlanner
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
             tally.Record(answered);
 
-            // Skipped only where the offer was refused: there is no entry on the instance there to
-            // set a flag on.
+            // Skipped where the offer was refused or left out: there is no entry on the instance
+            // there to set a flag on.
             if (source.Monitor is not null
-                && answered.Registration is not SceneRegistration.Refused)
+                && answered.Registration
+                    is not (SceneRegistration.Refused or SceneRegistration.Excluded))
             {
                 tally.RecordMonitoring(
                     await source.Monitor(identity, answered, ct).ConfigureAwait(false));
@@ -279,7 +284,8 @@ internal static class SyncLibraryPlanner
                 _monitoring.Monitored,
                 _monitoring.Refused,
                 Offered,
-                _counts.Moved);
+                _counts.Moved,
+                _counts.Excluded);
     }
 
     // Composed under the invariant culture with a grouped format, so one figure reads the same
@@ -312,6 +318,7 @@ internal static class SyncLibraryPlanner
                 (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
                 (run.AlreadyHeld, "already in Whisparr"),
                 (run.Moved, "moved to the root holding their files"),
+                (run.Excluded, "excluded in Whisparr"),
                 (run.Refused, "failed"))
             + Monitoring(run, monitoring) + ending + ".";
     }
@@ -351,7 +358,7 @@ internal static class SyncLibraryPlanner
     {
         SceneRegistration.Registered => JobUnitOutcome.Succeeded,
         SceneRegistration.Moved => JobUnitOutcome.Succeeded,
-        SceneRegistration.AlreadyHeld => JobUnitOutcome.Skipped,
+        SceneRegistration.AlreadyHeld or SceneRegistration.Excluded => JobUnitOutcome.Skipped,
         _ => JobUnitOutcome.Failed,
     };
 }

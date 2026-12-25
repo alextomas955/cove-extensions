@@ -10,10 +10,14 @@ internal sealed partial class WhisparrInstance
 {
     private static readonly JsonSerializerOptions ExclusionRowShape = new(JsonSerializerDefaults.Web);
 
-    // The two members of an exclusion row that are read, declared with no others so a row costs one
+    // The members of an exclusion row that are read, declared with no others so a row costs one
     // small object dropped before the next. The id is the row's own, which the removing route
     // addresses; the foreign id is the scene's.
-    private sealed record ExclusionRow(int Id, string? ForeignId);
+    private sealed record ExclusionRow(int Id, string? ForeignId, string? Reason);
+
+    // The reasons Whisparr writes on the row it makes when it turns down a scene for its release date.
+    private static bool IsDateGate(string? reason)
+        => reason is "studioAfterDate" or "performerAfterDate";
 
     public Task<WhisparrResponse> AddSceneExclusionAsync(
         string foreignId, string? title, CancellationToken ct)
@@ -96,7 +100,7 @@ internal sealed partial class WhisparrInstance
 
         // A non-positive identifier is no address the removing route could take.
         return rows?.FirstOrDefault(row => row is { Id: >= 1 }) is { } row
-            ? SceneExclusionLookup.At(row.Id)
+            ? SceneExclusionLookup.At(row.Id, IsDateGate(row.Reason))
             : SceneExclusionLookup.NamesNoExclusion;
     }
 

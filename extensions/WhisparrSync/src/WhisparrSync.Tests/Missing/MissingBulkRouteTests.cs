@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -317,33 +319,42 @@ public sealed class MissingBulkRouteTests
         Assert.Equal([SecondScene], AddedIn(host));
     }
 
+    // An add for a scene the instance already holds is refused, so a run that sent adds in place of
+    // the list it could not read would report scenes as failed that it never looked at.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AMonitoringRunWhoseCatalogueReadFailedStillRegistersThroughTheAdd(bool timedOut)
+    [InlineData(false, "monitor")]
+    [InlineData(true, "monitor")]
+    [InlineData(false, "unmonitor")]
+    public async Task ARunWhoseCatalogueReadFailedSendsNothingAndFailsSayingWhy(bool timedOut, string verb)
     {
+        var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
         (timedOut ? host.Client.TimingOut : host.Client.Unreachable)
             .Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
         var studioId = await host.SeedIdentifiedStudioAsync();
 
         await ReadEnqueuedAsync(
-            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
-        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene, SecondScene }, verb })));
+        await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
-        Assert.Equal([FirstScene, SecondScene], AddedIn(host));
+        Assert.Empty(AddedIn(host));
+        Assert.Equal(
+            $"0 scenes {verb}ed, then Whisparr stopped answering.",
+            Assert.Single(progress.Summaries));
     }
 
-    // The add that stands in for a failed catalogue read meets every scene Whisparr already holds,
-    // and its refusal says nothing about whether that scene is monitored.
+    // Whisparr can gain a scene between the catalogue read and the add, and its refusal says nothing
+    // about whether that scene is monitored.
     [Fact]
     public async Task AnAddWhisparrRefusesAsAlreadyHeldCountsAsRefusedNotAlreadyMonitored()
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
-        host.Client.Unreachable.Add(nameof(RecordingWhisparrClient.ReadEntityCatalogueAsync));
         host.Client.Answering(
             nameof(RecordingWhisparrClient.AddSceneAsync),
             RecordingWhisparrClient.Json(200, "{}"),
@@ -359,6 +370,158 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "1 scene monitored, 1 failed.",
             Assert.Single(progress.Summaries));
+    }
+
+    // Whisparr would monitor an excluded scene and download it.
+    [Fact]
+    public async Task AMonitoringRunLeavesOutTheScenesOnTheExclusionListAndCountsThem()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [
+                RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811),
+                RecordingWhisparrClient.CatalogueScene(SecondScene, instanceSceneId: 812),
+            ];
+        host.Client.Excluded[SecondScene] = 57;
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal([811], FlippedIn(host));
+        Assert.Equal("1 scene monitored, 1 excluded in Whisparr.", Assert.Single(progress.Summaries));
+    }
+
+    [Theory]
+    [InlineData(true, "Nothing was searched. 1 skipped because it is excluded in Whisparr.")]
+    [InlineData(false, "Whisparr is searching for 1 scene. 1 skipped because it is excluded in Whisparr.")]
+    public async Task ASearchLeavesOutTheScenesOnTheExclusionListAndCountsThem(
+        bool onlyTheExcluded, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [
+                RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811),
+                RecordingWhisparrClient.CatalogueScene(SecondScene, instanceSceneId: 812),
+            ];
+        host.Client.Excluded[SecondScene] = 57;
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.SearchScenesAsync), RecordingWhisparrClient.Json(201, QueuedCommandRow))
+            .Answering(
+                nameof(IWhisparrClient.ReadCommandAsync), RecordingWhisparrClient.Json(200, QueuedCommandRow));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                onlyTheExcluded ? TickingToSearch(SecondScene) : TickingToSearch(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.DoesNotContain(812, SearchesIn(host).SelectMany(call => call.EntityIds ?? []));
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+    }
+
+    [Theory]
+    [InlineData("monitor", typeof(WhisparrStoppedAnsweringException))]
+    [InlineData("search", typeof(InvalidOperationException))]
+    public async Task ARunWhoseExclusionListDidNotArriveSendsNothingAndIsRecordedAsFailed(
+        string verb, Type failure)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
+        host.Client.ExclusionListDoesNotArrive = true;
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
+
+        await Assert.ThrowsAsync(
+            failure, () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+        Assert.Empty(FlippedIn(host));
+        Assert.Empty(SearchesIn(host));
+    }
+
+    // The job can wait behind others for a long time after the route checked the setup.
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("search")]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy(string verb)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
+        host.Client.Verbs.Clear();
+        host.Setup = MonitorHost.NotReady;
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(host.Client.Verbs);
+        Assert.Equal(
+            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
+                + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+            Assert.Single(progress.Summaries));
+    }
+
+    // A save between the run's checks and its first request would send the selection to an instance
+    // nothing checked.
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("search")]
+    public async Task ARunWhoseConnectionMovedAfterItsChecksSendsNothing(string verb)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
+        host.Client.Verbs.Clear();
+        host.SetupAddress = "http://before-the-save:6969";
+
+        await Assert.ThrowsAsync<ConnectionChangedException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+        Assert.Empty(host.Client.Verbs);
+    }
+
+    [Fact]
+    public async Task AnUnmonitoringRunOverAnEntityFoundByItsNameFlipsItsRows()
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            catalogue: new StubProviderCatalogue(
+                lookup: ProviderIdentityLookup.Matched(MonitorHost.StudioRemoteIdValue)));
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, monitored: true, instanceSceneId: 811)];
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, TickingToUnmonitor(FirstScene)));
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal([811], FlippedIn(host));
     }
 
     [Fact]

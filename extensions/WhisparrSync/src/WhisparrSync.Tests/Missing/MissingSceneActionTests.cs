@@ -5,6 +5,7 @@ using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
+using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -29,6 +30,8 @@ public sealed class MissingSceneActionTests
 
     private const string PostedCommandRow =
         """{"id":9001,"name":"MoviesSearch","status":"queued"}""";
+
+    private const string NoExclusions = "[]";
 
     private static string HeldSceneRow(bool monitored)
         => $$"""[{"id":{{SceneOnTheInstance}},"monitored":{{(monitored ? "true" : "false")}}}]""";
@@ -245,9 +248,10 @@ public sealed class MissingSceneActionTests
     [Fact]
     public async Task TheBodyTheInstanceReceivesAcquiresNothing()
     {
-        // The catalogue is read first, and an instance holding no entry for the entity is what
-        // sends this scene down the add.
+        // The exclusion list and the catalogue are read first, and an instance holding no entry for
+        // the entity is what sends this scene down the add.
         var handler = BodyRecordingHandler.AnsweringInTurn(
+            (HttpStatusCode.OK, NoExclusions),
             (HttpStatusCode.NotFound, ""),
             (HttpStatusCode.OK, MonitorHost.UnsortedProfiles),
             (HttpStatusCode.OK, MonitorHost.OneRootFolder),
@@ -274,16 +278,100 @@ public sealed class MissingSceneActionTests
         Assert.DoesNotContain("/command", add.Path, StringComparison.Ordinal);
     }
 
+    // Whisparr would take each of them and download a scene a person told it not to.
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("search")]
+    public async Task AnExcludedSceneIsRefusedByNameAndNothingIsSent(string verb)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            RecordingWhisparrClient.Json(200, HeldSceneRow(monitored: false)));
+        host.Client.Excluded[SceneId] = 57;
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var result = await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, $"missing/{SceneId}/{verb}", "{}"));
+
+        Assert.Equal(MissingSceneActionRefusal.SceneIsExcluded, result.Refusal);
+        Assert.DoesNotContain(nameof(IWhisparrClient.SetSceneMonitoredAsync), host.Client.Verbs);
+        Assert.DoesNotContain(nameof(IWhisparrClient.SearchScenesAsync), host.Client.Verbs);
+    }
+
+    // The tab finds an entity Cove stores no ID for by its name, so a card on it is pressed for a
+    // row only that name leads to.
+    [Theory]
+    [InlineData("monitor", MissingSceneState.Monitored)]
+    [InlineData("unmonitor", MissingSceneState.Unmonitored)]
+    public async Task ASceneOfAnEntityFoundByItsNameIsMarkedThroughItsRow(
+        string verb, MissingSceneState expected)
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            catalogue: new StubProviderCatalogue(
+                lookup: ProviderIdentityLookup.Matched(MonitorHost.StudioRemoteIdValue)));
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+
+        var result = await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, $"missing/{SceneId}/{verb}", "{}"));
+
+        Assert.Equal(expected, result.State);
+        Assert.Equal(
+            SceneOnTheInstance,
+            Assert.Single(
+                host.Client.Acting,
+                call => call.Verb == nameof(IWhisparrClient.SetSceneMonitoredAsync)).EntityId);
+    }
+
+    // The write can land without its answer arriving, so a page drawn from the held copy would show
+    // the state from before it.
+    [Fact]
+    public async Task AMarkWhoseAnswerDidNotArriveSendsTheNextPageReadToTheInstance()
+    {
+        var config = new CoveConfiguration();
+        config.Scraping.MetadataServers.Add(
+            new MetadataServerInstance
+            {
+                Endpoint = "https://stashdb.org/graphql",
+                ApiKey = "a-key",
+                Name = "stashdb",
+                MaxRequestsPerMinute = 0,
+            });
+        await using var host = await MonitorHost.CreateAsync(
+            catalogue: new StubProviderCatalogue(catalogueSize: 1), metadataConfig: config);
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)];
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.SetSceneMonitoredAsync));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var page = host.RouteFor("studio", studioId, "missing");
+
+        (await host.Http.GetAsync(page, TestCt)).EnsureSuccessStatusCode();
+        await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
+        host.Client.Verbs.Clear();
+        (await host.Http.GetAsync(page, TestCt)).EnsureSuccessStatusCode();
+
+        Assert.Contains(nameof(IWhisparrClient.ReadEntityCatalogueAsync), host.Client.Verbs);
+    }
+
     // An add composes its root folder from the studio's files, read as System, so a studio Cove hides
     // from the caller would still decide where the scene lands.
-    [Fact]
-    public async Task MarkingASceneUnderAStudioTheCallerCannotReadIsRefusedAndNothingIsSent()
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("search")]
+    public async Task ActingOnASceneUnderAStudioTheCallerCannotReadIsRefusedAndNothingIsSent(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedIdentifiedStudioAsync();
         host.Authz.Denying(EntityKinds.Studio, studioId);
 
-        var answered = await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}");
+        var answered = await host.PostRawAsync("studio", studioId, $"missing/{SceneId}/{verb}", "{}");
 
         Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
         Assert.Empty(host.Client.Verbs);
@@ -402,6 +490,7 @@ public sealed class MissingSceneActionTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn(
             (HttpStatusCode.OK, HeldSceneRow(monitored: true)),
+            (HttpStatusCode.OK, NoExclusions),
             (HttpStatusCode.Created, PostedCommandRow),
             (HttpStatusCode.OK, PostedCommandRow));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
@@ -424,10 +513,11 @@ public sealed class MissingSceneActionTests
     }
 
     [Fact]
-    public async Task TheSceneIsReadBeforeTheCommandAndTheCommandIsReadAfterIt()
+    public async Task TheSceneAndItsExclusionAreReadBeforeTheCommandAndTheCommandIsReadAfterIt()
     {
         var handler = BodyRecordingHandler.AnsweringInTurn(
             (HttpStatusCode.OK, HeldSceneRow(monitored: true)),
+            (HttpStatusCode.OK, NoExclusions),
             (HttpStatusCode.Created, PostedCommandRow),
             (HttpStatusCode.OK, PostedCommandRow));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
@@ -437,7 +527,7 @@ public sealed class MissingSceneActionTests
 
         // The source read comes first, because the scene is looked up by the identifier it names.
         Assert.Equal(
-            [HttpMethod.Get, HttpMethod.Get, HttpMethod.Post, HttpMethod.Get],
+            [HttpMethod.Get, HttpMethod.Get, HttpMethod.Get, HttpMethod.Post, HttpMethod.Get],
             handler.Requests.Select(sent => sent.Method));
     }
 
@@ -507,6 +597,7 @@ public sealed class MissingSceneActionTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn(
             (HttpStatusCode.OK, HeldSceneRow(monitored)),
+            (HttpStatusCode.OK, NoExclusions),
             (HttpStatusCode.Created, PostedCommandRow),
             (HttpStatusCode.OK, PostedCommandRow));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
@@ -553,6 +644,7 @@ public sealed class MissingSceneActionTests
     {
         var handler = BodyRecordingHandler.AnsweringInTurn(
             (HttpStatusCode.OK, HeldSceneRow(monitored: true)),
+            (HttpStatusCode.OK, NoExclusions),
             (HttpStatusCode.BadRequest, """{"message":"Unknown command type"}"""));
         await using var host = await MonitorHost.CreateAsync(bytes: handler);
         var studioId = await host.SeedIdentifiedStudioAsync();

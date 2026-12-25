@@ -4564,7 +4564,8 @@
           "instanceOffersNoQualityProfile",
           "instanceOffersNoRootFolder",
           "noAgreedRootForThisEntity",
-          "whisparrHasNoEntryForScene"
+          "whisparrHasNoEntryForScene",
+          "sceneIsExcluded"
         ]
       },
       "MissingSceneActionResult": {

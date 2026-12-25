@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Missing;
@@ -63,6 +65,34 @@ public sealed class InstanceCatalogueCacheTests
                 MetadataSource.StashDb,
                 WhisparrEntityKind.Studio,
                 "a-studio"));
+    }
+
+    // A mark drops what is held while a page is still reading the list from before it. Held
+    // afterwards, that list would draw the marked scene as unmarked until the entry expired.
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task AReadADropOvertookIsNotHeld(bool overtaken, int catalogueReads)
+    {
+        var cache = new InstanceCatalogueCache(TimeProvider.System);
+        var client = new RecordingWhisparrClient();
+        client.EntityCatalogues["a-studio"] = [RecordingWhisparrClient.CatalogueScene("a-scene")];
+        client.OnEntityCatalogueRead = overtaken ? cache.Forget : null;
+
+        await ReadAsync();
+        client.OnEntityCatalogueRead = null;
+        await ReadAsync();
+
+        Assert.Equal(catalogueReads, client.Verbs.Count);
+
+        Task ReadAsync() => cache.ReadAsync(
+            At("http://whisparr.invalid:6969"),
+            client,
+            MetadataSource.StashDb,
+            WhisparrEntityKind.Studio,
+            "a-studio",
+            NullLogger.Instance,
+            TestContext.Current.CancellationToken);
     }
 
     private static WhisparrBinding At(

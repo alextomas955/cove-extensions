@@ -23,7 +23,26 @@ public sealed class SceneExclusionLookupTests
             .FindSceneExclusionAsync(ProbeForeignId, TestCt);
 
         Assert.Equal($"/api/v5/exclusions?stashId={ProbeForeignId}", Assert.Single(handler.Targets));
-        Assert.Equal(SceneExclusionLookup.At(1), lookup);
+        // The recorded row carries the reason Whisparr writes for a scene older than the studio's date.
+        Assert.Equal(new SceneExclusionLookup(true, 1, ByDateGate: true), lookup);
+    }
+
+    [Theory]
+    [InlineData("performerAfterDate", true)]
+    [InlineData("manual", false)]
+    [InlineData("duringDelete", false)]
+    [InlineData("studioExclusion", false)]
+    public async Task OnlyAReasonNamingTheReleaseDateIsADateGate(string reason, bool byDateGate)
+    {
+        var handler = BodyRecordingHandler.Answering(
+            HttpStatusCode.OK, $$"""[{"id":7,"foreignId":"{{ProbeForeignId}}","reason":"{{reason}}"}]""");
+        using var http = new HttpClient(handler);
+
+        var lookup = await TestWhisparrClient.Over(http, handler)
+            .FindSceneExclusionAsync(ProbeForeignId, TestCt);
+
+        Assert.Equal(7, lookup.ExclusionId);
+        Assert.Equal(byDateGate, lookup.ByDateGate);
     }
 
     [Fact]

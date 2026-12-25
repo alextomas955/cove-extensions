@@ -42,9 +42,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MissingSceneSearchRoute,
             ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, [FromServices] InstanceCatalogueCache cache,
-             CancellationToken ct)
-                => SearchMissingSceneAsync(addressed, principal, whisparr, cache, ct))
+             [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
+             [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
+                => SearchMissingSceneAsync(addressed, principal, authz, whisparr, cache, ct))
             .WithName("WhisparrSyncSearchMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -64,7 +64,7 @@ public sealed partial class WhisparrSync
     {
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
-        var (_, cache, work) = entry;
+        var (_, cache, work, _) = entry;
         var (_, scopes, _) = work;
 
         var log = whisparr.Log;
@@ -88,6 +88,13 @@ public sealed partial class WhisparrSync
             is not { Source: { } source } target)
         {
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+        }
+
+        if (await ExclusionRefusalAsync(
+                new SceneVerbTarget(target, providerSceneId), selection: null, log, ct)
+                .ConfigureAwait(false) is var excluded and not SceneRefusalKind.None)
+        {
+            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(excluded)));
         }
 
         // The instance lists this tab's catalogue from its own rows, so a scene a reader can press
@@ -116,20 +123,20 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => target.Instance.AddSceneAsync(
-                providerSceneId, monitored: true, composeWith, ct),
+            () => AddPastDateGateAsync(
+                target.Instance, providerSceneId, monitored: true, composeWith, ct),
             target,
             log,
             ct).ConfigureAwait(false);
+
+        // An add can give the instance a row the held copy does not list, and one whose answer did
+        // not arrive may still have landed, so the next read reaches the instance.
+        cache.Forget();
 
         if (added is null)
         {
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
-
-        // An add that arrived can give the instance a row the held copy does not list, so the next
-        // read reaches the instance.
-        cache.Forget();
 
         return TypedResults.Ok(
             added.Outcome() is MonitorRefusalKind.None
@@ -199,15 +206,18 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (owning, coveId, providerSceneId) = scene;
-        var (identities, cache, _) = entry;
+        var (_, cache, _, resolver) = entry;
 
-        // An entity carrying no identifier in the instance's source has no catalogue to hold a row
-        // in, so the add is what registers the scene.
-        var identity = await identities.ResolveAsync(owning, coveId, source, ct)
+        // Resolved as the tab resolves it, by name where the library stores no identifier. An entity
+        // neither way identified has no catalogue to hold a row in, so the add is what registers the
+        // scene.
+        var identity = await resolver.ResolveAsync(owning, coveId, source, ct)
             .ConfigureAwait(false);
-        if (identity.ForeignId is not { Length: > 0 } foreignId)
+        if (identity.ProviderEntityId is not { Length: > 0 } foreignId)
         {
-            return null;
+            return identity.WasReached
+                ? null
+                : NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr);
         }
 
         var answered = await InstanceCatalogueCache.ReadUnheldAsync(
@@ -238,13 +248,14 @@ public sealed partial class WhisparrSync
             log,
             ct).ConfigureAwait(false);
 
+        // The flip is a write, and one whose answer did not arrive may still have landed, so what the
+        // instance now holds is its own to state on the next read.
+        cache.Forget();
+
         if (marked is null)
         {
             return NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr);
         }
-
-        // The flip is a write, so what the instance now holds is its own to state on the next read.
-        cache.Forget();
 
         if (marked.Outcome() is not MonitorRefusalKind.None)
         {
@@ -263,6 +274,7 @@ public sealed partial class WhisparrSync
         SearchMissingSceneAsync(
             MissingSceneRoute addressed,
             ICurrentPrincipalAccessor principal,
+            IAuthorizationService authz,
             WhisparrAccess whisparr,
             InstanceCatalogueCache cache,
             CancellationToken ct)
@@ -276,9 +288,14 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out _) || !IsBoundedSceneId(providerSceneId))
+        if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
         {
             return TypedResults.BadRequest();
+        }
+
+        if (!await CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        {
+            return new ForbiddenProblem();
         }
 
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
@@ -287,11 +304,18 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
         }
 
-        var (scene, _) = await ReadSceneRowAsync(
-            new SceneVerbTarget(target, providerSceneId), log, ct).ConfigureAwait(false);
+        var resolved = new SceneVerbTarget(target, providerSceneId);
+        var (scene, _) = await ReadSceneRowAsync(resolved, log, ct).ConfigureAwait(false);
         if (scene is null)
         {
             return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+        }
+
+        if (scene.State != MissingSceneState.NotAdded
+            && await ExclusionRefusalAsync(resolved, selection: null, log, ct).ConfigureAwait(false)
+                is var excluded and not SceneRefusalKind.None)
+        {
+            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(excluded)));
         }
 
         var outcome = await SearchRowAsync(scene, target, log, ct).ConfigureAwait(false);
@@ -321,6 +345,11 @@ public sealed partial class WhisparrSync
 
     private static MissingSceneActionResult NothingWasSent(MissingSceneActionRefusal refusal)
         => new(MissingSceneState.StatusUnknown, refusal);
+
+    private static MissingSceneActionRefusal ActionRefusalFor(SceneRefusalKind refusal)
+        => refusal is SceneRefusalKind.SceneIsExcluded
+            ? MissingSceneActionRefusal.SceneIsExcluded
+            : MissingSceneActionRefusal.DidNotReachWhisparr;
 
     private static MissingSceneActionRefusal ActionRefusalFor(MonitorRefusalKind refusal)
         => refusal switch

@@ -93,8 +93,8 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => ground.Resolved.Target.Instance.AddSceneAsync(
-                ground.Resolved.RemoteId, monitored: false, composeWith, ct),
+            () => AddPastDateGateAsync(
+                target.Instance, ground.Resolved.RemoteId, monitored: false, composeWith, ct),
             target,
             log,
             ct).ConfigureAwait(false);

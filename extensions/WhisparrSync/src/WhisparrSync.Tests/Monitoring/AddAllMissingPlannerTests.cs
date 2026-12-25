@@ -106,7 +106,7 @@ public sealed class AddAllMissingPlannerTests
         var run = await AddAllMissingPlanner.RunAsync(
             Identities([FirstScene, SecondScene]),
             (identity, ct) => identity == FirstScene
-                ? Task.FromResult<WhisparrResponse?>(null)
+                ? Task.FromResult(AddAllMissingPlanner.Classify(null))
                 : Register(client, identity, ct),
             ct => Refresh(client, ct),
             TestCt);
@@ -126,11 +126,11 @@ public sealed class AddAllMissingPlannerTests
         var run = await AddAllMissingPlanner.RunAsync(
             Identities([FirstScene, SecondScene]),
             (identity, ct) => identity == FirstScene
-                ? Task.FromResult<WhisparrResponse?>(
+                ? Task.FromResult(AddAllMissingPlanner.Classify(
                     new WhisparrResponse(200, "application/json", string.Empty)
                     {
                         Refusal = MonitorRefusalKind.AnswerTooLargeToRead,
-                    })
+                    }))
                 : Register(client, identity, ct),
             ct => Refresh(client, ct),
             TestCt);
@@ -228,9 +228,10 @@ public sealed class AddAllMissingPlannerTests
             ct => Refresh(client, ct),
             TestCt);
 
-    private static async Task<WhisparrResponse?> Register(
+    private static async Task<SceneRegistration> Register(
         RecordingWhisparrClient client, string identity, CancellationToken ct)
-        => await client.AddSceneAsync(identity, monitored: false, Defaults, ct);
+        => AddAllMissingPlanner.Classify(
+            await client.AddSceneAsync(identity, monitored: false, Defaults, ct));
 
     private static async Task Refresh(RecordingWhisparrClient client, CancellationToken ct)
         => await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 31, ct);

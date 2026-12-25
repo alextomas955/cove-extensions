@@ -325,6 +325,10 @@ export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
  */
 export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 
+/** A missing scene on Whisparr's exclusion list. The Missing tab has no control that removes one. */
+export const MISSING_SCENE_IS_EXCLUDED =
+  "This scene is excluded in Whisparr. Remove its exclusion there first.";
+
 /**
  * The accessible name of the product's mark, which carries no text of its own.
  *
