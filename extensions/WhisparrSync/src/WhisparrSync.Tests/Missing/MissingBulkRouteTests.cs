@@ -722,6 +722,45 @@ public sealed class MissingBulkRouteTests
             Assert.Single(progress.Summaries));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASearchWhisparrTookAndCoveCouldNotConfirmSaysSoAndIsNotRecordedAsFailed(
+        bool readBackAnswers)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [
+                RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811),
+                RecordingWhisparrClient.CatalogueScene(SecondScene),
+            ];
+        host.Client.Answering(
+            nameof(IWhisparrClient.SearchScenesAsync), RecordingWhisparrClient.Json(201, QueuedCommandRow));
+        if (readBackAnswers)
+        {
+            host.Client.Answering(
+                nameof(IWhisparrClient.ReadCommandAsync), RecordingWhisparrClient.Json(404, ""));
+        }
+        else
+        {
+            host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
+        }
+
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio", studioId, BulkVerb, TickingToSearch(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Single(SearchesIn(host));
+        Assert.Equal(
+            "Whisparr accepted the search, but Cove could not confirm it. 1 skipped because Whisparr "
+                + "does not have it.",
+            Assert.Single(progress.Summaries));
+    }
+
     [Fact]
     public async Task ASearchWhoseCatalogueDidNotArriveSendsNoCommandAndIsRecordedAsFailed()
     {

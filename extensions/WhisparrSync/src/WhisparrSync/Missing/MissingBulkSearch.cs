@@ -7,6 +7,9 @@ internal enum MissingBulkSearchOutcome
     // Whisparr took the one command, and reading it back by its id confirmed it.
     Searching,
 
+    // Whisparr took the one command, and reading it back by its id did not confirm it.
+    Unconfirmed,
+
     // Every selected scene has no Whisparr entry or is excluded, so the command had no scene to
     // name.
     NothingToSearch,
@@ -34,6 +37,8 @@ internal static class MissingBulkSearch
             MissingBulkSearchOutcome.Searching => string.Create(
                 CultureInfo.InvariantCulture,
                 $"Whisparr is searching for {Scenes(run.Searched)}.{Skipped(run)}"),
+            MissingBulkSearchOutcome.Unconfirmed
+                => "Whisparr accepted the search, but Cove could not confirm it." + Skipped(run),
             MissingBulkSearchOutcome.NothingToSearch when run.Excluded > 0
                 => "Nothing was searched." + Skipped(run),
             MissingBulkSearchOutcome.NothingToSearch

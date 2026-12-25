@@ -84,6 +84,8 @@ public sealed partial class WhisparrSync
         {
             SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
                 MissingBulkSearchOutcome.Searching, held.Count, withoutAnEntry, excluded),
+            SceneSearchOutcome.Unconfirmed => new MissingBulkSearchRun(
+                MissingBulkSearchOutcome.Unconfirmed, held.Count, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0),
             _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, 0, 0),

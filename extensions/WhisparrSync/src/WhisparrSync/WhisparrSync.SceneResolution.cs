@@ -132,9 +132,7 @@ public sealed partial class WhisparrSync
         }
 
         return row.InstanceId is { } sceneId
-            ? await SearchScenesConfirmedAsync(
-                    target, [sceneId], log, ct, unansweredReadBack: SceneSearchOutcome.Unconfirmed)
-                .ConfigureAwait(false)
+            ? await SearchScenesConfirmedAsync(target, [sceneId], log, ct).ConfigureAwait(false)
             : SceneSearchOutcome.Declined;
     }
 
@@ -143,11 +141,7 @@ public sealed partial class WhisparrSync
     // is the instance declining, not an accepted search: nothing was named that could be asked about
     // afterwards.
     private static async Task<SceneSearchOutcome> SearchScenesConfirmedAsync(
-        MonitoringTarget target,
-        IReadOnlyList<int> sceneIds,
-        ILogger log,
-        CancellationToken ct,
-        SceneSearchOutcome unansweredReadBack = SceneSearchOutcome.DidNotReach)
+        MonitoringTarget target, IReadOnlyList<int> sceneIds, ILogger log, CancellationToken ct)
     {
         var posted = await ContainedAsync(
             () => target.Instance.SearchScenesAsync(sceneIds, ct), target, log, ct).ConfigureAwait(false);
@@ -164,12 +158,7 @@ public sealed partial class WhisparrSync
 
         var readBack = await ContainedAsync(
             () => target.Instance.ReadCommandAsync(commandId, ct), target, log, ct).ConfigureAwait(false);
-        if (readBack is null)
-        {
-            return unansweredReadBack;
-        }
-
-        return CommandProjector.Confirmed(readBack, commandId)
+        return readBack is not null && CommandProjector.Confirmed(readBack, commandId)
             ? SceneSearchOutcome.Confirmed
             : SceneSearchOutcome.Unconfirmed;
     }
