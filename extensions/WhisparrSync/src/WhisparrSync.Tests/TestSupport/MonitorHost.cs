@@ -180,6 +180,9 @@ internal sealed class MonitorHost : IAsyncDisposable
     // The videos this host's runs raised an update for.
     public List<int> UpdatesPublished { get; } = [];
 
+    // Runs in place of the rename that an update starts.
+    public Func<Task> Renaming { get; set; } = () => Task.CompletedTask;
+
     // Held per host, as the shipped registration holds one per process, so a locked answer read by
     // one request is the one every later request in the case reads.
     public MetadataSourcePort Sources { get; } = new(NullLogger<MetadataSourcePort>.Instance);
@@ -302,7 +305,11 @@ internal sealed class MonitorHost : IAsyncDisposable
         builder.Services.AddSingleton<IJobService>(host.Jobs);
         builder.Services.AddSingleton(ImportCores.FollowingUp(
             host.FollowUpScan,
-            new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, host.UpdatesPublished.Add)));
+            new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, videoId =>
+            {
+                host.UpdatesPublished.Add(videoId);
+                return host.Renaming();
+            })));
         host.Identities = new EntityIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.Identities);
         builder.Services.AddSingleton(new LibraryStatusPort(host.Identities, NullLogger<LibraryStatusPort>.Instance));
@@ -922,10 +929,32 @@ internal sealed class MonitorHost : IAsyncDisposable
         return file.Path;
     }
 
+    // A scene with details, an identifier and one file for each identifier, seeded in one save because
+    // a save per scene makes the context rescan every entity it already tracks.
+    public async Task<IReadOnlyList<VideoFile>> SeedScenesWithAFileAsync(
+        string folderPath, IEnumerable<string> remoteIds)
+    {
+        var files = new List<VideoFile>();
+        foreach (var remoteId in remoteIds)
+        {
+            var file = await SceneFileAsync(null, folderPath);
+            file.Video = new Video
+            {
+                Title = file.Basename,
+                RemoteIds = [new VideoRemoteId { Endpoint = StoredEndpoint, RemoteId = remoteId }],
+            };
+            files.Add(file);
+        }
+
+        _db.AddRange(files);
+        await _db.SaveChangesAsync(TestCt);
+        return files;
+    }
+
     public async Task<int> FileIdAtAsync(string path)
         => (await _db.Set<VideoFile>().AsNoTracking().SingleAsync(file => file.Path == path, TestCt)).Id;
 
-    private async Task<VideoFile> SceneFileAsync(int videoId, string folderPath)
+    private async Task<VideoFile> SceneFileAsync(int? videoId, string folderPath)
     {
         var folder = await FolderAtAsync(folderPath);
         return new VideoFile

@@ -500,7 +500,7 @@ public sealed class BackgroundLifecycleTests
         var clock = new ManualTimeProvider(Start);
         var store = WatchedSeeded(EveryThirdWake);
         var started = new List<IReadOnlyList<DownloadToLink>>();
-        var renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => { });
+        var renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => Task.CompletedTask);
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
             clock,

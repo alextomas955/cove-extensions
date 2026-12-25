@@ -72,6 +72,32 @@ public sealed class DownloadLinkRunTests
         Assert.Equal([downloads[0].VideoId], host.UpdatesPublished);
     }
 
+    // The scan reads the files' names when it starts. As many downloads as one job takes are as many
+    // files as start a scan on their own.
+    [Fact]
+    public async Task AFullBatchIsScannedOnlyAfterEveryRenameHasFinished()
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        string[] sceneIds =
+            [.. Enumerable.Range(1, RenamerFollowUp.BatchCeiling).Select(_ => Guid.NewGuid().ToString())];
+        var files = await host.SeedScenesWithAFileAsync(CoveRoot + "/vixen", sceneIds);
+        DownloadToLink[] downloads =
+        [
+            .. files.Zip(sceneIds, (file, sceneId) =>
+                new DownloadToLink(file.VideoId!.Value, sceneId, file.Id, TellRenamer: true)),
+        ];
+        await host.ShareTheLibraryMountAsync();
+        var early = LibraryHolding(downloads);
+        host.Renaming = () => host.FollowUpScan.FlushAsync(early, TestCt);
+
+        Enqueue(host, downloads);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(RenamerFollowUp.BatchCeiling, host.UpdatesPublished.Count);
+        Assert.Empty(early.Scans);
+        Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
+    }
+
     // Whisparr holds no entry for the scenes, so nothing is linked. Whisparr would lose a file Renamer
     // renames now. The files still need previews.
     [Fact]
@@ -236,14 +262,20 @@ public sealed class DownloadLinkRunTests
     private static async Task<IReadOnlyList<string>> ScannedAsync(
         MonitorHost host, IReadOnlyList<DownloadToLink> downloads)
     {
+        var library = LibraryHolding(downloads);
+        await host.FollowUpScan.FlushAsync(library, TestCt);
+        return Assert.Single(library.Scans);
+    }
+
+    private static RecordingLibrary LibraryHolding(IReadOnlyList<DownloadToLink> downloads)
+    {
         var library = new RecordingLibrary(reached: true, [CoveRoot]);
         foreach (var download in downloads)
         {
             library.FilePaths[download.FileId] = NameOf(download.FileId);
         }
 
-        await host.FollowUpScan.FlushAsync(library, TestCt);
-        return Assert.Single(library.Scans);
+        return library;
     }
 
     private static string NameOf(int fileId)

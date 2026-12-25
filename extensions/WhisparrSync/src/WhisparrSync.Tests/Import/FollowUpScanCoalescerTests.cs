@@ -98,6 +98,26 @@ public sealed class FollowUpScanCoalescerTests
         Assert.Single(library.Scans);
     }
 
+    // A file noted while a rename may be going on waits for the quiet period, however many are noted.
+    [Fact]
+    public async Task FilesNotedAroundARenameStartNoScanAtTheCeilingAndLaterFillSeveral()
+    {
+        var library = new RecordingLibrary(reached: true, ["/data"]);
+        var followUp = new FollowUpScanCoalescer(
+            new MovableClock(Start), NullLogger<FollowUpScanCoalescer>.Instance);
+
+        for (var file = 0; file <= FollowUpScanCoalescer.PendingCeiling; file++)
+        {
+            followUp.Note(
+                library.Adds(string.Create(CultureInfo.InvariantCulture, $"/data/{file}.mp4")));
+        }
+
+        Assert.Empty(library.Scans);
+        await followUp.FlushAsync(library, Ct);
+        Assert.Equal(
+            [FollowUpScanCoalescer.PendingCeiling, 1], library.Scans.Select(paths => paths.Count));
+    }
+
     // The take and the note cannot interleave, so no import is left uncovered by arriving as a window
     // closed.
     [Fact]

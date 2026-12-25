@@ -234,29 +234,35 @@ internal sealed class ImportCore(
     // Renamer acts on an update, and Cove raises only a creation for a new video, before it has the
     // details Renamer names it from. So the update is raised here, once: by the delivery that saved the
     // details, or by the job that links the scene, where a rename would otherwise make Whisparr lose
-    // the file. Both note the file for the scan after the update, so the scan does not cover a name
-    // Renamer is about to change.
+    // the file. Both note the file for the scan after the rename. The rename is not waited for, because
+    // it can copy the file to another drive and Whisparr waits for the answer to a delivery.
+    //
+    // Cove itself raises an update for a new file of a video it already has. No answer says when that
+    // rename ends, so while Renamer is active no scan starts before the quiet period.
     private async Task FollowUpAsync(
         PathCandidateReading reading,
         TakenFile file,
         DeliveredIdentity? identity,
         CancellationToken ct)
     {
-        if (followUp.Renamer.IsActive
-            && identity is { RemoteId: var remoteId }
+        if (!followUp.Renamer.IsActive)
+        {
+            await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
+        }
+        else if (identity is { RemoteId: var remoteId }
             && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, library.LibraryRoots)))
         {
             followUp.Renamer.NoteToLink(new DownloadToLink(
                 file.VideoId, remoteId, file.FileId, file.MayBeNew || file.DetailsSaved));
-            return;
         }
-
-        if (followUp.Renamer.IsActive && file.DetailsSaved)
+        else if (file.DetailsSaved)
         {
-            followUp.Renamer.PublishUpdated(file.VideoId);
+            _ = followUp.RenameThenScanAsync(file.VideoId, file.FileId);
         }
-
-        await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
+        else
+        {
+            followUp.Scan.Note(file.FileId);
+        }
     }
 
     // A scene imported while this is so would get no details, and only the next delivery of its file
