@@ -240,8 +240,7 @@ export function SyncLibrarySection({
         <PortaledConfirm
           label={SYNC_LIBRARY}
           message={syncConfirmation(counts, counts.source, monitorAlso)}
-          // With monitoring on, Whisparr may download upgrades for the scenes it marks.
-          destructive={monitorAlso}
+          destructive={false}
           onConfirm={() => {
             setConfirming(false);
             setLastPress("sync");

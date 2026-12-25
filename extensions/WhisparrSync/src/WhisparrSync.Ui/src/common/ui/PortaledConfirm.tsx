@@ -20,7 +20,7 @@ export function PortaledConfirm({
   label: string;
   title?: string;
   message: string;
-  /** True where the action starts downloads or cannot be undone from Cove. */
+  /** True where Cove cannot undo the action. */
   destructive: boolean;
   onConfirm: () => void;
   onCancel: () => void;
