@@ -1,8 +1,5 @@
 namespace WhisparrSync.Whisparr;
 
-/// <summary>One file a reading is asked about: where it is, and the entry it belongs to.</summary>
-public readonly record struct OwnedFilePlacement(string Path, int EntityId);
-
 /// <summary>Which of the scenes asked about the instance's list excludes, and whether it was read.</summary>
 /// <remarks>
 /// A list that did not arrive whole is held apart from one naming no exclusion. The two are

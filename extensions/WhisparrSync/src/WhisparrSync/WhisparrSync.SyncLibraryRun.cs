@@ -227,10 +227,10 @@ public sealed partial class WhisparrSync
                 ct).ConfigureAwait(false);
         };
 
-    private Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadingFilesThrough(
+    private Func<string, CancellationToken, Task<WhisparrResponse?>> ReadingFilesThrough(
         MonitoringTarget target)
-        => (file, ct) => ContainedAsync(
-            () => target.Instance.ReadFileAsync(file, ct), target, _log, ct);
+        => (path, ct) => ContainedAsync(
+            () => target.Instance.ReadFileAsync(path, ct), target, _log, ct);
 
     // Reachable roots first, then the rest, one probe each: a root it cannot reach refuses every
     // folder under it, so asking per folder costs a request apiece to learn what the root already

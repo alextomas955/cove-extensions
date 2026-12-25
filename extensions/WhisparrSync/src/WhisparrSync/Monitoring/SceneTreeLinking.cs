@@ -19,7 +19,7 @@ internal sealed class SceneTreeLinking(
     bool acts,
     TreeAiming tree,
     LinkTally tally,
-    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> readFile)
+    Func<string, CancellationToken, Task<WhisparrResponse?>> readFile)
 {
     // Where one scene is to be registered: its own folder in the tree, or the declared root
     // reaching its library folder where no folder could be built. In its own folder the instance's

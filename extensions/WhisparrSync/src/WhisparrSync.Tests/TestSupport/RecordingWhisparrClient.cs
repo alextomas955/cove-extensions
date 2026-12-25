@@ -425,12 +425,11 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // The instance answers a reading with the row it was asked about, carrying the path it was
     // asked with. A canned body cannot carry a path a case never spells, so the row is composed
     // from the request and the quality alone is the case's to state.
-    public Task<WhisparrResponse> ReadFileAsync(OwnedFilePlacement file, CancellationToken ct)
+    public Task<WhisparrResponse> ReadFileAsync(string path, CancellationToken ct)
     {
         Acting.Add(Call(nameof(ReadFileAsync)) with
         {
-            Folder = file.Path,
-            EntityId = file.EntityId,
+            Folder = path,
         });
         Verbs.Add(nameof(ReadFileAsync));
 
@@ -441,8 +440,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
         var rows = new JsonArray(new JsonObject
         {
-            ["path"] = file.Path,
-            ["movieId"] = file.EntityId,
+            ["path"] = path,
             ["quality"] = new JsonObject { ["quality"] = new JsonObject { ["id"] = QualityRead } },
             ["languages"] = new JsonArray(new JsonObject { ["id"] = LanguageRead }),
         });

@@ -34,7 +34,7 @@ internal sealed record EntityLinkAiming(
     TreeAiming Tree,
     Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
     Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
-    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile,
+    Func<string, CancellationToken, Task<WhisparrResponse?>> ReadFile,
     Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue,
     Func<MonitoredEntity, CancellationToken, Task<ReflectOwnedRun>> ListPerformers)
 {

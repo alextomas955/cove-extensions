@@ -80,7 +80,7 @@ public sealed class ReflectOwnedPlannerTests
             ["E:\\media"],
             (file, _) =>
             {
-                asked.Add(file.Path);
+                asked.Add(file);
                 return Task.FromResult<WhisparrResponse?>(null);
             },
             TestContext.Current.CancellationToken);
@@ -159,7 +159,7 @@ public sealed class ReflectOwnedPlannerTests
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
-        Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> readFile,
+        Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
         CancellationToken ct)
     {
         var entries = new JsonArray();
@@ -182,11 +182,11 @@ public sealed class ReflectOwnedPlannerTests
     }
 
     // The instance answers a reading with the row it was asked about, carrying the quality it read
-    // off the whole path. Zero is what it answers where it read none.
-    private static string Read(OwnedFilePlacement file, int qualityId)
+    // from the file. Zero is what it answers where it read none.
+    private static string Read(string path, int qualityId)
         => new JsonArray(new JsonObject
         {
-            ["path"] = file.Path,
+            ["path"] = path,
             ["quality"] = new JsonObject { ["quality"] = new JsonObject { ["id"] = qualityId } },
             ["languages"] = new JsonArray(new JsonObject { ["id"] = qualityId == 0 ? 0 : 1 }),
         }).ToJsonString();

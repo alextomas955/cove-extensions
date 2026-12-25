@@ -237,18 +237,18 @@ public interface IWhisparrClient
     /// <exception cref="ArgumentException"><paramref name="directory"/> is blank.</exception>
     Task<WhisparrResponse> ReadInstanceFolderAsync(string directory, CancellationToken ct);
 
-    /// <summary>What the instance reads out of the file at <paramref name="file"/>.</summary>
+    /// <summary>What the instance reads out of the file at <paramref name="path"/>.</summary>
     /// <remarks>
     /// The quality and the languages an import must carry come from here rather than from anything
-    /// composed locally. The instance reads them off the whole path with the parser it uses on its
-    /// own imports, so a library named in any scheme is read the way that instance reads names.
+    /// composed locally. The instance opens the file and reads its picture size, so a file whose
+    /// name states no quality is read by what it holds, as on the instance's own imports.
     /// <para>
     /// One file per call. The instance opens each file it is asked about and reads it, and a request
     /// covering several costs the sum of them, so one slow file would carry the rest of the request
     /// past the budget and lose their readings with it.
     /// </para>
     /// </remarks>
-    Task<WhisparrResponse> ReadFileAsync(OwnedFilePlacement file, CancellationToken ct);
+    Task<WhisparrResponse> ReadFileAsync(string path, CancellationToken ct);
 
     /// <summary>Every file the instance records under its scene <paramref name="entityId"/>.</summary>
     /// <remarks>

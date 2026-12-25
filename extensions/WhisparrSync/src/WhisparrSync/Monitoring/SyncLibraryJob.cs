@@ -51,7 +51,7 @@ internal sealed record SyncLibraryAiming(
     Func<string, SyncRegistration, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
     Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
         Task<IReadOnlyDictionary<string, RegisteredScene>>> IdentifyFiles,
-    Func<OwnedFilePlacement, CancellationToken, Task<WhisparrResponse?>> ReadFile);
+    Func<string, CancellationToken, Task<WhisparrResponse?>> ReadFile);
 
 /// <summary>The figures a run's linking half gathers, carried across the whole walk.</summary>
 /// <remarks>
