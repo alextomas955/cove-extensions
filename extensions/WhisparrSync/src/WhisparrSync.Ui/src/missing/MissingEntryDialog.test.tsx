@@ -44,12 +44,31 @@ test("offers one row per mode the instance named", () => {
   ]);
 });
 
-test("answers a row that asks for no back catalogue straight away", async () => {
+test("answers the row that monitors nothing straight away", async () => {
+  const user = userEvent.setup();
+  const answers: (MissingEntryMode | null)[] = [];
+  open((mode) => answers.push(mode));
+
+  await user.click(screen.getByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(answers).toEqual(["trackOnly"]);
+});
+
+// Cove cannot take the older scenes off Whisparr's exclusion list.
+test("answers the new-releases row only once the confirmation is accepted", async () => {
   const user = userEvent.setup();
   const answers: (MissingEntryMode | null)[] = [];
   open((mode) => answers.push(mode));
 
   await user.click(screen.getByRole("menuitem", { name: /^Monitor new releases/ }));
+
+  expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
+  const confirmation = screen.getByRole("dialog", { name: "Monitor new releases" });
+  expect(confirmation.textContent).toContain(
+    "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
+  );
+
+  await user.click(within(confirmation).getByRole("button", { name: "Monitor new releases" }));
 
   expect(answers).toEqual(["monitorNewReleases"]);
 });

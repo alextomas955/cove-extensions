@@ -2,20 +2,21 @@
  * The panel the catalogue tab's add control opens: one row per way the connected instance can be
  * asked to add the entity.
  *
- * Nothing leaves the browser from here. The chosen mode is handed back, and the row that asks for the
- * back catalogue is handed back only once the confirmation in front of it has been accepted.
+ * Nothing leaves the browser from here. The chosen mode is handed back, and a row Cove cannot undo is
+ * handed back only once the confirmation in front of it has been accepted.
  */
 import { useState } from "react";
 
-import { ADD_TO_WHISPARR, BULK_CLOSE, allScenesConfirmation } from "../common/ui/copy";
+import { ADD_TO_WHISPARR, BULK_CLOSE } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
-import type { MissingEntryChoice, MissingEntryRow } from "./missingEntryLogic";
-
-// Every row here covers the one entity whose page the tab is open on.
-const ONE_ENTITY = 1;
+import {
+  ENTRY_CONFIRMATION,
+  type MissingEntryChoice,
+  type MissingEntryRow,
+} from "./missingEntryLogic";
 
 // The verb each row carries, so a mode keeps the shape it has in the entity menu.
 const ROW_ICON: Record<MissingEntryMode, RowIcon> = {
@@ -45,7 +46,9 @@ export function MissingEntryDialog({
   /** Called with the chosen mode, or with null when the reader leaves without choosing. */
   onChoose: (mode: MissingEntryMode | null) => void;
 }>) {
-  const [confirming, setConfirming] = useState<MissingEntryRow | null>(null);
+  const [confirming, setConfirming] = useState<{ row: MissingEntryRow; message: string } | null>(
+    null,
+  );
 
   const rows: EntryChoiceRow[] = choice.rows.map((row) => ({
     ...row,
@@ -56,12 +59,12 @@ export function MissingEntryDialog({
   if (confirming !== null) {
     return (
       <PortaledConfirm
-        label={confirming.label}
-        message={allScenesConfirmation(ONE_ENTITY, kind)}
-        // No later choice takes back the scenes it marks wanted.
+        label={confirming.row.label}
+        message={confirming.message}
+        // No later choice takes back what a confirmed row does.
         destructive
         onConfirm={() => {
-          onChoose(confirming.mode);
+          onChoose(confirming.row.mode);
         }}
         onCancel={() => {
           setConfirming(null);
@@ -84,8 +87,9 @@ export function MissingEntryDialog({
           return;
         }
 
-        if (row.addsTheBackCatalogue) {
-          setConfirming(row);
+        const message = ENTRY_CONFIRMATION[row.mode]?.(kind) ?? null;
+        if (message !== null) {
+          setConfirming({ row, message });
           return;
         }
 

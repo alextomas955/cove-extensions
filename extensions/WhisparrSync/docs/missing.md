@@ -65,6 +65,9 @@ offer it. To get older scenes now, it tells you to select **Search all monitored
 also says that selecting **Monitor new releases** later does not undo it. Select **Cancel** and
 nothing is sent.
 
+**Monitor new releases asks you to confirm too.** Whisparr adds every older scene to its exclusion
+list, and selecting **Monitor all scenes** later does not remove them.
+
 After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
 monitor rows do the same thing as the Whisparr button beside **Edit**; see
 [Monitor a studio or a performer](./monitoring).
