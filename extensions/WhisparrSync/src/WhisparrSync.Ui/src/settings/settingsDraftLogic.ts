@@ -87,8 +87,9 @@ export function isFirstRun({ connection }: WhisparrSyncSettingsView): boolean {
 }
 
 /**
- * The members a save would write. An address that differs from the stored one only by case or a trailing separator is not one of them, as the
- * server's own same-address rule is not moved by either. The web address follows the same rule.
+ * The members a save would write. An address that differs from the stored one only by the letter
+ * case of its scheme or host, or by a trailing separator, is not one of them. The web address
+ * follows the same rule.
  */
 export function unsavedFields(
   view: WhisparrSyncSettingsView,

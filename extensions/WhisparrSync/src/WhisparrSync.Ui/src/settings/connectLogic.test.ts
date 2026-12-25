@@ -106,11 +106,15 @@ describe("deciding whether a result still describes the field", () => {
     expect(isAddressEdit("http://whisparr:6969", "  http://whisparr:6969 ")).toBe(false);
   });
 
-  // The server's same-address rule folds case. A browser that did not would discard a result the
-  // server would have kept.
-  it("reports no edit for a change of letter case", () => {
+  it("reports no edit for a change of letter case in the scheme or host", () => {
     expect(isAddressEdit("http://whisparr:6969", "HTTP://WHISPARR:6969")).toBe(false);
     expect(isAddressEdit("HTTP://HOST:6969", "http://host:6969/")).toBe(false);
+  });
+
+  // A reverse proxy can serve Whisparr under a path that is case-sensitive.
+  it("reports an edit for a change of letter case in the path", () => {
+    expect(isAddressEdit("http://nas/Whisparr", "http://nas/whisparr")).toBe(true);
+    expect(isAddressEdit("http://nas/whisparr", "HTTP://NAS/whisparr/")).toBe(false);
   });
 
   it("reports an edit for a change that does", () => {

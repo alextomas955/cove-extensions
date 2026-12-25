@@ -273,10 +273,10 @@ the field says _Enter the API key from Whisparr's Settings → General._
 | Clear stored key | A link under the API key field. Marks the stored key for removal. It is removed when you save, not when you select this. The page says _The key is removed when you save._                                                                                                                                                  |
 | Keep stored key  | Undoes **Clear stored key** before you save.                                                                                                                                                                                                                                                                                |
 
-Editing the address clears a test result, because the result described the address that was in the
-field when it ran. Trailing slashes and letter case do not count as an edit. With the address edited
-and the key field blank, **Test connection** is unavailable and says _Enter the Whisparr API key to
-test this address._
+Editing the address or the key clears a test result, because the result described what was in the
+fields when it ran. A trailing slash does not count as an edit, and neither does letter case in the
+host name. Letter case in the path does. With the address edited and the key field blank, **Test
+connection** is unavailable and says _Enter the Whisparr API key to test this address._
 
 A failed test gives one of five answers. [Test connection fails](./troubleshooting#test-connection-fails)
 says what each one means.

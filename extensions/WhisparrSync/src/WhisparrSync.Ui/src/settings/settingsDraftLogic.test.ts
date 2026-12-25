@@ -40,6 +40,23 @@ describe("which members of a draft are unsaved", () => {
     ]);
   });
 
+  // Both addresses can carry a path behind a reverse proxy, where its case can matter.
+  it("is either address for a change of letter case in its path", () => {
+    const stored: WhisparrSyncSettingsView = {
+      ...STORED,
+      connection: { ...STORED.connection, address: "http://nas/Whisparr" },
+      webAddress: "https://nas/Whisparr",
+    };
+
+    expect(
+      unsavedFields(stored, {
+        ...draftFor(stored),
+        address: "http://nas/whisparr",
+        webAddress: "https://nas/whisparr",
+      }),
+    ).toEqual(["address", "webAddress"]);
+  });
+
   it("is the key for a typed one and for a removal, and never for a blank field", () => {
     expect(unsavedFields(STORED, { ...SAVED_DRAFT, apiKey: "typed" })).toEqual(["apiKey"]);
     expect(unsavedFields(STORED, { ...SAVED_DRAFT, keyCleared: true })).toEqual(["apiKey"]);
