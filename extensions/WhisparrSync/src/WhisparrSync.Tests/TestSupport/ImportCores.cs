@@ -4,6 +4,7 @@ using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -21,7 +22,8 @@ internal static class ImportCores
         OptionsWriteGate? gate = null,
         FollowUpScanCoalescer? followUp = null,
         ProviderEndpointPort? providers = null,
-        ILogger? log = null)
+        ILogger? log = null,
+        RenamerFollowUp? renamer = null)
         => new(
             root is null ? InstanceRoots.Of() : InstanceRoots.Of(root),
             library,
@@ -29,11 +31,14 @@ internal static class ImportCores
             new OptionsWriting(
                 new OptionsStore(store, NullLogger.Instance),
                 gate ?? new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance)),
-            FollowingUp(followUp ?? new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance)),
+            FollowingUp(followUp ?? new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance), renamer),
             providers ?? TestProviderCatalogues.EverySource(),
             log ?? NullLogger.Instance);
 
-    // Lists no performer.
-    public static ImportFollowUp FollowingUp(FollowUpScanCoalescer scan)
-        => new(scan, new ArrivedScenes((_, _) => Task.CompletedTask));
+    // Lists no performer, and runs without Renamer where a case names none.
+    public static ImportFollowUp FollowingUp(FollowUpScanCoalescer scan, RenamerFollowUp? renamer = null)
+        => new(
+            scan,
+            new ArrivedScenes((_, _) => Task.CompletedTask),
+            renamer ?? new RenamerFollowUp(RenamerHost.WithoutRenamer().Presence, _ => { }));
 }

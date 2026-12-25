@@ -4,6 +4,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Import;
 
@@ -118,17 +119,7 @@ internal sealed class ImportCore(
             return declined;
         }
 
-        if (repointedTo is { } upgraded)
-        {
-            await DetachSupersededAsync(upgraded, imported.HeldBefore, ct).ConfigureAwait(false);
-        }
-
-        if (identity is { } named && imported.VideoId is { } item)
-        {
-            await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
-        }
-
-        await ScanLaterAsync(imported.FileId, ct).ConfigureAwait(false);
+        await SettleAsync(reading, libraryPath, imported, repointedTo, identity, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
@@ -203,11 +194,63 @@ internal sealed class ImportCore(
             ct).ConfigureAwait(false);
     }
 
-    // Null where the row went away between the import and the reading of it, which leaves nothing to scan.
-    private Task ScanLaterAsync(int? fileId, CancellationToken ct)
-        => fileId is { } file
-            ? followUp.Scan.NoteImportedAsync(file, library, ct)
-            : Task.CompletedTask;
+    private async Task SettleAsync(
+        PathCandidateReading reading,
+        string libraryPath,
+        LibraryImport imported,
+        int? repointedTo,
+        DeliveredIdentity? identity,
+        CancellationToken ct)
+    {
+        if (repointedTo is { } upgraded)
+        {
+            await DetachSupersededAsync(upgraded, imported.HeldBefore, ct).ConfigureAwait(false);
+        }
+
+        if (identity is { } named && imported.VideoId is { } item)
+        {
+            await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
+        }
+
+        if (imported is { VideoId: { } holder, FileId: { } added })
+        {
+            await FollowUpAsync(reading, libraryPath, new TakenFile(holder, added), identity, ct)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private sealed record TakenFile(int VideoId, int FileId);
+
+    // Where the scene is to be linked first, the job that links it notes the file for the scan, so the
+    // scan does not cover a name Renamer is about to change.
+    private async Task FollowUpAsync(
+        PathCandidateReading reading,
+        string libraryPath,
+        TakenFile file,
+        DeliveredIdentity? identity,
+        CancellationToken ct)
+    {
+        if (followUp.Renamer.IsActive
+            && identity is { RemoteId: var remoteId }
+            && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, library.LibraryRoots))
+            && !IsLinked(libraryPath, remoteId))
+        {
+            followUp.Renamer.NoteToLink(new DownloadToLink(file.VideoId, remoteId, file.FileId));
+            return;
+        }
+
+        await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
+    }
+
+    // Read from the link itself. The number of names a file has does not answer it, because a torrent
+    // client's copy can be a hard link too.
+    private bool IsLinked(string libraryPath, string remoteId)
+        => PathCandidateGuard.MostSpecificRoot(libraryPath, library.LibraryRoots) is { } root
+            && TreePathGuard.TreeRootUnder(root) is { } tree
+            && TreePathGuard.EntityFolderIn(tree, remoteId) is { } folder
+            && filesystem.Links.Identify(libraryPath) is { } file
+            && TreePathGuard.LinkPathIn(folder, file.Identity, libraryPath) is { } link
+            && filesystem.Links.Identify(link) is not null;
 
     // A scene imported while this is so would get no details, and only the next delivery of its file
     // could add them. A delivery naming no source carries no identifier to stamp.
@@ -389,7 +432,8 @@ internal sealed class ImportCore(
             // same record has covered it.
             if (!candidate.ReadByAnEarlierPass)
             {
-                await ScanLaterAsync(row.FileId, ct).ConfigureAwait(false);
+                await FollowUpAsync(reading, path, new TakenFile(held, row.FileId), identity, ct)
+                    .ConfigureAwait(false);
             }
 
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);

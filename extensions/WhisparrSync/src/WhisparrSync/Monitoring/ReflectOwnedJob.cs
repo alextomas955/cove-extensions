@@ -213,14 +213,15 @@ public static class ReflectOwnedJob
         return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
     }
 
-    // Runs as System for the reason an entity's run does. The scene is placed by the folder its
+    // Runs as System for the reason an entity's run does. A scene is placed by the folder its
     // first file sits in, as an entity's run places it. No catalogue read is waited for: the
     // instance already holds the scene's entry or it does not, and the run says which.
-    internal static Task<ReflectOwnedRun> RunSceneAsync(
-        int coveId,
-        string remoteId,
+    // handedOver is told each scene Whisparr now records under a name in the tree.
+    internal static Task<ReflectOwnedRun> RunScenesAsync(
+        IReadOnlyList<(int CoveId, string RemoteId)> linking,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        Action<int> handedOver,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
@@ -240,27 +241,40 @@ public static class ReflectOwnedJob
                 return RootsUnread;
             }
 
-            var folder = await services.GetRequiredService<ILibraryCardIdentityPort>()
-                .FolderOfAsync(coveId, ct).ConfigureAwait(false);
-            if (folder is null)
+            var cards = services.GetRequiredService<ILibraryCardIdentityPort>();
+            var total = new LinkTally();
+            foreach (var (coveId, remoteId) in linking)
             {
-                return Untaken;
+                var tally = new LinkTally();
+                try
+                {
+                    aimed.Unanswered.ThrowIfStopped();
+                    if (await cards.FolderOfAsync(coveId, ct).ConfigureAwait(false) is { } folder)
+                    {
+                        var scenes = new SceneTreeLinking(
+                            aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+                        tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
+                            .ConfigureAwait(false)).Run);
+                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    total.Add(tally.Total);
+                    return total.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+                }
+                catch (WhisparrStoppedAnsweringException)
+                {
+                    return total.Total with { Outcome = ReflectOwnedRunOutcome.StoppedAnswering };
+                }
+
+                total.Add(tally.Total);
+                if (tally.Total is { FilesAttached: > 0, FilesRefused: 0 })
+                {
+                    handedOver(coveId);
+                }
             }
 
-            var tally = new LinkTally();
-            var scenes = new SceneTreeLinking(
-                aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
-            try
-            {
-                tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
-                    .ConfigureAwait(false)).Run);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
-            }
-
-            return tally.Total;
+            return total.Total;
         });
     }
 

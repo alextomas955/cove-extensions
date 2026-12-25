@@ -78,6 +78,14 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                     WhisparrSyncLog.FollowUpFaulted,
                     ct).ConfigureAwait(false);
                 await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
+                await ContainedAsync(
+                    () =>
+                    {
+                        followUp.Renamer.StartLinking();
+                        return Task.CompletedTask;
+                    },
+                    WhisparrSyncLog.FollowUpFaulted,
+                    ct).ConfigureAwait(false);
 
                 // Read each wake rather than once at the start, so a change to the interval takes
                 // effect within one wake. A read that failed falls back to the default rather than

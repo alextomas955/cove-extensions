@@ -14,6 +14,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoveConfiguration = Cove.Core.Interfaces.CoveConfiguration;
@@ -119,7 +120,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton(services => new ImportFollowUp(
             services.GetRequiredService<FollowUpScanCoalescer>(),
             new ArrivedScenes((remoteIds, ct) => ListScenePerformersAsync(
-                services.GetRequiredService<IServiceScopeFactory>(), remoteIds, ct))));
+                services.GetRequiredService<IServiceScopeFactory>(), remoteIds, ct)),
+            new RenamerFollowUp(
+                services.GetRequiredService<RenamerPresence>(),
+                downloads => EnqueueDownloadLink(
+                    services.GetRequiredService<IServiceScopeFactory>(), downloads))));
         services.AddScoped<BackstopPass>();
         services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
