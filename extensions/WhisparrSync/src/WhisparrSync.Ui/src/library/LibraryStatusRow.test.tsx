@@ -434,6 +434,19 @@ test("a page with no cards draws no row", async () => {
   expect(announced()).toBe("");
 });
 
+// A group can hold only images, whose cards show no status in Grid mode either.
+test("a group whose items show no status does not say to select Grid", async () => {
+  showBadges();
+
+  render(withQueryClient(<WhisparrVideoLibraryRow totalCount={4} listKey="groupitems" />));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
+  expect(screen.queryByText(WHISPARR_LOGO_NAME)).toBeNull();
+  expect(announced()).toBe("");
+});
+
 // Holding a file is a fact about one scene, and the exclusion list is read for scenes only. No answer
 // on the studio path carries either, so a figure there would claim something never asked.
 test("the studio row draws no file and no Excluded figure, because no studio answer carries either", async () => {

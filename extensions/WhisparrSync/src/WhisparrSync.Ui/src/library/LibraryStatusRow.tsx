@@ -36,6 +36,7 @@ import {
   cardsHaveNoSlot,
   PAGE_REFUSAL_READS_AGAIN,
   PAGE_REFUSAL_SENTENCES,
+  type ListContext,
 } from "./libraryTallyLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
@@ -80,9 +81,14 @@ function CountPill({ figure }: Readonly<{ figure: Figure }>) {
   );
 }
 
-type Props = Readonly<{ totalCount: number; isLoading: boolean }>;
+type Props = Readonly<ListContext>;
 
-function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: LibraryCardKind }) {
+function LibraryStatusRow({
+  kind,
+  totalCount,
+  isLoading,
+  listKey,
+}: Props & { kind: LibraryCardKind }) {
   const on = useLibraryStatusOn();
   const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
   const settled = useRegistrationsSettled(on);
@@ -103,7 +109,7 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
     return null;
   }
 
-  const noSlot = settled && cardsHaveNoSlot({ registered, totalCount, isLoading });
+  const noSlot = settled && cardsHaveNoSlot({ registered, totalCount, isLoading, listKey });
   const counting = answered < registered;
 
   const figures: Figure[] = [
@@ -228,7 +234,12 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
   return (
     <>
       {body === null ? null : (
-        <div className="mx-1 mt-1 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/80 px-3 py-2">
+        <div
+          // The toolbar of a list page is inset from its container, and the one in a detail page is not.
+          className={`flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card/80 px-3 py-2 ${
+            listKey === undefined ? "mx-1 mt-1" : ""
+          }`}
+        >
           <WhisparrHeading className={LABEL_CLASS} />
           {body}
         </div>

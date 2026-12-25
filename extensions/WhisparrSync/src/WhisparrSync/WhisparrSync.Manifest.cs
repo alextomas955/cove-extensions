@@ -130,6 +130,12 @@ public sealed partial class WhisparrSync
                 .AddSlot("videos-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
                 .AddSlot("video-card-content", componentName: "WhisparrVideoCardBadge", order: 100)
                 .AddSlot("videos-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
+
+                // The scene lists inside studio, performer, tag, gallery and group pages.
+                .AddSlot("videos-detail-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+                .AddSlot("videos-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
+                .AddSlot("groupitems-detail-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+                .AddSlot("groupitems-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
                 .AddSlot("performer-detail-actions", componentName: "WhisparrPerformerActions", order: 100)
                 .AddTab(
                     pageType: "performer",

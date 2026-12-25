@@ -16,6 +16,10 @@ public sealed class ManifestSurfaceTests
         "videos-list-toolbar-end",
         "video-card-content",
         "videos-list-row",
+        "videos-detail-list-toolbar-end",
+        "videos-detail-list-row",
+        "groupitems-detail-list-toolbar-end",
+        "groupitems-detail-list-row",
         "performer-detail-actions",
         "performers-list-toolbar-end",
         "performer-card-footer",
@@ -76,7 +80,8 @@ public sealed class ManifestSurfaceTests
             .Select(slot => slot.Split('-')[0])
             .Order();
         var pagesWithARow = slots
-            .Where(slot => slot.EndsWith("-list-row", StringComparison.Ordinal))
+            .Where(slot => slot.EndsWith("-list-row", StringComparison.Ordinal)
+                && !slot.EndsWith("-detail-list-row", StringComparison.Ordinal))
             .Select(slot => slot.Split('-')[0].TrimEnd('s'))
             .Order();
 
