@@ -197,7 +197,7 @@ public sealed class BackstopPassTests
         using var pass = new Pass(mark: Noon.AddMinutes(-5));
         pass.Answering(Page([Noon]));
         await pass.RunAsync();
-        pass.Library.Held["/data/scene.mp4"] = new HeldFile(1);
+        pass.Library.Holds("/data/scene.mp4", 1);
 
         await pass.RunAsync();
 
@@ -213,7 +213,7 @@ public sealed class BackstopPassTests
         using var pass = new Pass(mark: Noon.AddMinutes(-2));
         pass.Answering(PageOfDistinctPaths(3));
         pass.Paths.Absent.UnionWith(["/data/scene0.mp4", "/data/scene1.mp4"]);
-        pass.Library.Held["/data/scene2.mp4"] = new HeldFile(1);
+        pass.Library.Holds("/data/scene2.mp4", 1);
 
         await pass.RunAsync();
 

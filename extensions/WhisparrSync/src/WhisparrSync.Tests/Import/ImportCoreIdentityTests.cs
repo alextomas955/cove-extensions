@@ -171,7 +171,7 @@ public sealed class ImportCoreIdentityTests
         var ingest = new Ingest();
         ingest.Library.EnrichmentFailure = new HttpRequestException();
         await ingest.DeliverAsync();
-        ingest.Library.Held[VerifiedPath] = new HeldFile(1);
+        ingest.Library.Holds(VerifiedPath, 1);
         ingest.Library.WithNoDetails.Add(1);
         ingest.Library.EnrichmentFailure = null;
 

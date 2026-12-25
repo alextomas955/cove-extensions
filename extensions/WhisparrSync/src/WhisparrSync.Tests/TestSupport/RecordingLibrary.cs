@@ -58,7 +58,11 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         }
 
         return Task.FromResult(
-            new LibraryImport(LibraryImportOutcome.Registered, videoId ?? 1) { HeldBefore = HeldBefore });
+            new LibraryImport(LibraryImportOutcome.Registered, videoId ?? 1)
+            {
+                FileId = Adds(path),
+                HeldBefore = HeldBefore,
+            });
     }
 
     // The rows an import answers its item held before it.
@@ -73,15 +77,27 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         return Task.FromResult(superseded.Count);
     }
 
-    public bool StartFollowUpScan(IReadOnlyList<string> paths)
+    // Where each file row this library answered is now. A case moves a file by writing here.
+    public Dictionary<int, string> FilePaths { get; } = [];
+
+    public int Adds(string path)
+    {
+        var fileId = 1000 + FilePaths.Count;
+        FilePaths[fileId] = path;
+        return fileId;
+    }
+
+    public void Holds(string path, int? videoId) => Held[path] = new HeldFile(Adds(path), videoId);
+
+    public Task<bool> StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
         if (!FollowUpScanIsReachable)
         {
-            return false;
+            return Task.FromResult(false);
         }
 
-        Scans.Add(paths);
-        return true;
+        Scans.Add([.. fileIds.Select(fileId => FilePaths[fileId])]);
+        return Task.FromResult(true);
     }
 
     public Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct)

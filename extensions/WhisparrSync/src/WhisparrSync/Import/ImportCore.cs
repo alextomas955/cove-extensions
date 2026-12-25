@@ -128,7 +128,7 @@ internal sealed class ImportCore(
             await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
         }
 
-        followUp.Scan.NoteImported(libraryPath, library);
+        await ScanLaterAsync(imported.FileId, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
@@ -202,6 +202,12 @@ internal sealed class ImportCore(
             filesystem.Links,
             ct).ConfigureAwait(false);
     }
+
+    // Null where the row went away between the import and the reading of it, which leaves nothing to scan.
+    private Task ScanLaterAsync(int? fileId, CancellationToken ct)
+        => fileId is { } file
+            ? followUp.Scan.NoteImportedAsync(file, library, ct)
+            : Task.CompletedTask;
 
     // A scene imported while this is so would get no details, and only the next delivery of its file
     // could add them. A delivery naming no source carries no identifier to stamp.
@@ -383,7 +389,7 @@ internal sealed class ImportCore(
             // same record has covered it.
             if (!candidate.ReadByAnEarlierPass)
             {
-                followUp.Scan.NoteImported(path, library);
+                await ScanLaterAsync(row.FileId, ct).ConfigureAwait(false);
             }
 
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);

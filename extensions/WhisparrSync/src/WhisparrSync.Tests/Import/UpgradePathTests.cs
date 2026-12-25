@@ -60,7 +60,7 @@ public sealed class UpgradePathTests
     {
         var ingest = new Ingest();
         ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-        ingest.Library.Held["/data/held.mp4"] = new HeldFile(7);
+        ingest.Library.Holds("/data/held.mp4", 7);
         await ingest.StoreAsync(UpgradeBehavior.Replace);
 
         Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync("held.mp4"));
@@ -76,7 +76,7 @@ public sealed class UpgradePathTests
     {
         var ingest = new Ingest();
         ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-        ingest.Library.Held["/data/upgrade.mp4"] = new HeldFile(9);
+        ingest.Library.Holds("/data/upgrade.mp4", 9);
 
         Assert.Equal(ImportOutcome.RefusedHeldByAnotherVideo, await ingest.DeliverAsync("upgrade.mp4"));
 

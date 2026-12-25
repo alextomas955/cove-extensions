@@ -7,8 +7,9 @@ namespace WhisparrSync.Import;
 // serialised library scans.
 // The pending batch is held in memory only. A per-file collection must never be persisted to
 // extension storage.
-// A path is taken by exactly one batch: the take and the note run under one lock, so a path noted
+// A file is taken by exactly one batch: the take and the note run under one lock, so a file noted
 // while a batch starts belongs to the next batch.
+// Files are held by row and not by path, because a file can be renamed while its batch waits.
 internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUpScanCoalescer> log)
 {
     public static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(5);
@@ -18,7 +19,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
     public const int PendingCeiling = 100;
 
     private readonly Lock _gate = new();
-    private readonly HashSet<string> _pending = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _pending = [];
     private DateTimeOffset _notedAt;
 
     // Read before opening a scope, so a worker with nothing to cover resolves no host service.
@@ -34,14 +35,12 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
     }
 
     // Starts the batch here only at the ceiling. Every other batch is started by a flush.
-    public void NoteImported(string path, ICoveLibraryPort library)
+    public async Task NoteImportedAsync(int fileId, ICoveLibraryPort library, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        string[] full;
+        int[] full;
         lock (_gate)
         {
-            _pending.Add(path);
+            _pending.Add(fileId);
             _notedAt = clock.GetUtcNow();
             if (_pending.Count < PendingCeiling)
             {
@@ -51,22 +50,23 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
             full = TakeUnderTheLock();
         }
 
-        Start(full, library);
+        await StartAsync(full, library, ct).ConfigureAwait(false);
     }
 
     // Starts one scan over everything pending, whatever the quiet period says: a pass boundary is a
     // batch boundary.
-    public void Flush(ICoveLibraryPort library) => Start(Take(), library);
+    public Task FlushAsync(ICoveLibraryPort library, CancellationToken ct)
+        => StartAsync(Take(), library, ct);
 
-    public void FlushIfQuiet(ICoveLibraryPort library)
+    public async Task FlushIfQuietAsync(ICoveLibraryPort library, CancellationToken ct)
     {
-        string[] batch;
+        int[] batch;
         lock (_gate)
         {
             batch = HasFallenQuiet() ? TakeUnderTheLock() : [];
         }
 
-        Start(batch, library);
+        await StartAsync(batch, library, ct).ConfigureAwait(false);
     }
 
     // Drops the pending batch during shutdown rather than starting a scan against a stopping host.
@@ -82,7 +82,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
 
     private bool HasFallenQuiet() => clock.GetUtcNow() - _notedAt >= QuietPeriod;
 
-    private string[] Take()
+    private int[] Take()
     {
         lock (_gate)
         {
@@ -90,7 +90,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         }
     }
 
-    private string[] TakeUnderTheLock()
+    private int[] TakeUnderTheLock()
     {
         if (_pending.Count == 0)
         {
@@ -102,7 +102,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         return batch;
     }
 
-    private void Start(string[] batch, ICoveLibraryPort library)
+    private async Task StartAsync(int[] batch, ICoveLibraryPort library, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(library);
 
@@ -111,7 +111,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
             return;
         }
 
-        if (!library.StartFollowUpScan(batch))
+        if (!await library.StartFollowUpScanAsync(batch, ct).ConfigureAwait(false))
         {
             WhisparrSyncLog.FollowUpScanUnavailable(log, batch.Length);
         }

@@ -21,6 +21,8 @@ public sealed class FollowUpScanCoalescerTests
 
     private static readonly DateTimeOffset Start = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);
 
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public async Task TenImportsInsideOneQuietPeriodStartOneScanCoveringAllTenPaths()
     {
@@ -36,7 +38,7 @@ public sealed class FollowUpScanCoalescerTests
         }
 
         ingest.Clock.Advance(FollowUpScanCoalescer.QuietPeriod);
-        ingest.FollowUp.FlushIfQuiet(ingest.Library);
+        await ingest.FollowUp.FlushIfQuietAsync(ingest.Library, Ct);
 
         Assert.Equal(expected.Order(), Assert.Single(ingest.Library.Scans).Order());
     }
@@ -51,8 +53,8 @@ public sealed class FollowUpScanCoalescerTests
         Assert.Equal(ImportOutcome.RefusedNotFound, await ingest.DeliverMissingAsync());
 
         ingest.Clock.Advance(FollowUpScanCoalescer.QuietPeriod);
-        ingest.FollowUp.FlushIfQuiet(ingest.Library);
-        ingest.FollowUp.Flush(ingest.Library);
+        await ingest.FollowUp.FlushIfQuietAsync(ingest.Library, Ct);
+        await ingest.FollowUp.FlushAsync(ingest.Library, Ct);
 
         Assert.Empty(ingest.Library.Scans);
     }
@@ -64,18 +66,18 @@ public sealed class FollowUpScanCoalescerTests
         await ingest.DeliverAsync(0);
 
         ingest.Clock.Advance(FollowUpScanCoalescer.QuietPeriod - TimeSpan.FromMilliseconds(1));
-        ingest.FollowUp.FlushIfQuiet(ingest.Library);
+        await ingest.FollowUp.FlushIfQuietAsync(ingest.Library, Ct);
         Assert.Empty(ingest.Library.Scans);
 
         ingest.Clock.Advance(TimeSpan.FromMilliseconds(1));
-        ingest.FollowUp.FlushIfQuiet(ingest.Library);
+        await ingest.FollowUp.FlushIfQuietAsync(ingest.Library, Ct);
         Assert.Single(ingest.Library.Scans);
     }
 
     // A further import restarts the quiet period, and the ceiling is what bounds a burst that never
     // falls quiet, in both what it holds and how long it waits.
     [Fact]
-    public void ABatchReachingItsCeilingIsStartedWithoutWaitingToFallQuiet()
+    public async Task ABatchReachingItsCeilingIsStartedWithoutWaitingToFallQuiet()
     {
         var library = new RecordingLibrary(reached: true, ["/data"]);
         var clock = new MovableClock(Start);
@@ -83,30 +85,32 @@ public sealed class FollowUpScanCoalescerTests
 
         for (var file = 0; file < FollowUpScanCoalescer.PendingCeiling; file++)
         {
-            followUp.NoteImported(
-                string.Create(CultureInfo.InvariantCulture, $"/data/{file}.mp4"), library);
+            await followUp.NoteImportedAsync(
+                library.Adds(string.Create(CultureInfo.InvariantCulture, $"/data/{file}.mp4")),
+                library,
+                Ct);
         }
 
         Assert.Equal(FollowUpScanCoalescer.PendingCeiling, Assert.Single(library.Scans).Count);
 
         // The batch was taken rather than copied: a flush straight afterwards has nothing left.
-        followUp.Flush(library);
+        await followUp.FlushAsync(library, Ct);
         Assert.Single(library.Scans);
     }
 
     // The take and the note cannot interleave, so no import is left uncovered by arriving as a window
     // closed.
     [Fact]
-    public void APathNotedAfterAFlushIsCoveredByTheNextOne()
+    public async Task AFileNotedAfterAFlushIsCoveredByTheNextOne()
     {
         var library = new RecordingLibrary(reached: true, ["/data"]);
         var clock = new MovableClock(Start);
         var followUp = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
 
-        followUp.NoteImported("/data/first.mp4", library);
-        followUp.Flush(library);
-        followUp.NoteImported("/data/second.mp4", library);
-        followUp.Flush(library);
+        await followUp.NoteImportedAsync(library.Adds("/data/first.mp4"), library, Ct);
+        await followUp.FlushAsync(library, Ct);
+        await followUp.NoteImportedAsync(library.Adds("/data/second.mp4"), library, Ct);
+        await followUp.FlushAsync(library, Ct);
 
         Assert.Equal(["/data/first.mp4"], library.Scans[0]);
         Assert.Equal(["/data/second.mp4"], library.Scans[1]);
@@ -114,16 +118,16 @@ public sealed class FollowUpScanCoalescerTests
     }
 
     [Fact]
-    public void APendingBatchIsDroppedRatherThanFlushedAndTheDropIsReportedOnce()
+    public async Task APendingBatchIsDroppedRatherThanFlushedAndTheDropIsReportedOnce()
     {
         var library = new RecordingLibrary(reached: true, ["/data"]);
         var log = new CapturingLogger<FollowUpScanCoalescer>();
         var followUp = new FollowUpScanCoalescer(new MovableClock(Start), log);
 
-        followUp.NoteImported("/data/first.mp4", library);
-        followUp.NoteImported("/data/second.mp4", library);
+        await followUp.NoteImportedAsync(library.Adds("/data/first.mp4"), library, Ct);
+        await followUp.NoteImportedAsync(library.Adds("/data/second.mp4"), library, Ct);
         followUp.Drop();
-        followUp.Flush(library);
+        await followUp.FlushAsync(library, Ct);
 
         Assert.Empty(library.Scans);
         Assert.Single(log.Entries, entry => entry.EventId == BatchDroppedEventId);
@@ -146,7 +150,7 @@ public sealed class FollowUpScanCoalescerTests
         await ingest.SeedAsync();
 
         await ingest.DeliverAsync(0);
-        var afterOne = await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken);
+        var afterOne = await ingest.Store.GetAllAsync(Ct);
 
         for (var scene = 1; scene < 10; scene++)
         {
@@ -154,10 +158,10 @@ public sealed class FollowUpScanCoalescerTests
         }
 
         ingest.Clock.Advance(FollowUpScanCoalescer.QuietPeriod);
-        ingest.FollowUp.FlushIfQuiet(ingest.Library);
+        await ingest.FollowUp.FlushIfQuietAsync(ingest.Library, Ct);
 
         Assert.Single(ingest.Library.Scans);
-        Assert.Equal(afterOne, await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(afterOne, await ingest.Store.GetAllAsync(Ct));
     }
 
     // The refusals are for paths outside every declared root, which no successful import clears.
@@ -167,10 +171,10 @@ public sealed class FollowUpScanCoalescerTests
         var ingest = new Ingest();
 
         await DeliverMixedAsync(ingest, 10, 29);
-        var early = await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken);
+        var early = await ingest.Store.GetAllAsync(Ct);
 
         await DeliverMixedAsync(ingest, 30, 99);
-        var late = await ingest.Store.GetAllAsync(TestContext.Current.CancellationToken);
+        var late = await ingest.Store.GetAllAsync(Ct);
 
         Assert.Equal([OptionsStore.Key], late.Keys);
         Assert.Equal(early[OptionsStore.Key].Length, late[OptionsStore.Key].Length);
@@ -189,14 +193,14 @@ public sealed class FollowUpScanCoalescerTests
     }
 
     [Fact]
-    public void ABatchTheHostsScanServiceCannotTakeIsReportedOnce()
+    public async Task ABatchTheHostsScanServiceCannotTakeIsReportedOnce()
     {
         var library = new RecordingLibrary(reached: true, ["/data"]) { FollowUpScanIsReachable = false };
         var log = new CapturingLogger<FollowUpScanCoalescer>();
         var followUp = new FollowUpScanCoalescer(new MovableClock(Start), log);
 
-        followUp.NoteImported("/data/first.mp4", library);
-        followUp.Flush(library);
+        await followUp.NoteImportedAsync(library.Adds("/data/first.mp4"), library, Ct);
+        await followUp.FlushAsync(library, Ct);
 
         Assert.Empty(library.Scans);
         Assert.Single(log.Entries, entry => entry.EventId == ScanUnavailableEventId);
@@ -219,7 +223,7 @@ public sealed class FollowUpScanCoalescerTests
         public Task SeedAsync()
             => new OptionsStore(Store, NullLogger.Instance).SaveAsync(
                 new WhisparrSyncOptions { CallbackHost = "http://cove:5073" },
-                TestContext.Current.CancellationToken);
+                Ct);
 
         public async Task<(string Path, ImportOutcome Outcome)> DeliverAsync(int scene, string? remoteId = null)
         {
@@ -241,6 +245,6 @@ public sealed class FollowUpScanCoalescerTests
                 .IngestAsync(
                     new ImportCandidate(
                         MetadataSource.StashDb, reportedPath, ReportedSize, remoteId),
-                    TestContext.Current.CancellationToken);
+                    Ct);
     }
 }

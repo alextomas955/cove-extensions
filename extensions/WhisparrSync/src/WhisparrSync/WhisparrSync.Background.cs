@@ -74,7 +74,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 // Before the interval gate: the live channel's batch is covered whether or not this
                 // wake is a backstop wake, so the follow-up does not wait on the backstop interval.
                 await ContainedAsync(
-                    () => FollowUpAsync(scopes, followUp.Scan),
+                    () => FollowUpAsync(scopes, followUp.Scan, ct),
                     WhisparrSyncLog.FollowUpFaulted,
                     ct).ConfigureAwait(false);
                 await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
@@ -136,7 +136,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
     // The scope is opened only for a batch that is due, so a worker with nothing to cover resolves
     // no host service and touches no database.
     private static async Task FollowUpAsync(
-        IServiceScopeFactory scopes, FollowUpScanCoalescer followUp)
+        IServiceScopeFactory scopes, FollowUpScanCoalescer followUp, CancellationToken ct)
     {
         if (!followUp.ScanIsDue)
         {
@@ -145,11 +145,8 @@ public sealed partial class WhisparrSync : IBackgroundExtension
 
         await RunAsSystem.RunInSystemScopeAsync(
             scopes,
-            scope =>
-            {
-                followUp.FlushIfQuiet(scope.GetRequiredService<ICoveLibraryPort>());
-                return Task.CompletedTask;
-            }).ConfigureAwait(false);
+            scope => followUp.FlushIfQuietAsync(scope.GetRequiredService<ICoveLibraryPort>(), ct))
+            .ConfigureAwait(false);
     }
 
     private static async Task PassAsync(IServiceScopeFactory scopes, CancellationToken ct)

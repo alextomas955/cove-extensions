@@ -195,7 +195,7 @@ public sealed class ImportCoreRefusalTests
         ingest.Library.IdentityIsAmbiguous = refusal == Refusal.TwoScenesCarryTheIdentifier;
         if (refusal == Refusal.HeldWithNoSceneAndNoIdentifier)
         {
-            ingest.Library.Held["/data/scene.mp4"] = new HeldFile(null);
+            ingest.Library.Holds("/data/scene.mp4", null);
         }
 
         return ingest;
