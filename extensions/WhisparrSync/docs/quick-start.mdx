@@ -14,8 +14,11 @@ into your library.
 - Whisparr v5, with its first-time setup finished. Whisparr v5 has no release channel yet, so use a
   develop build.
 - A Whisparr root folder that is one of your Cove library paths, or a folder inside one.
-- In Cove, a metadata server for the source Whisparr uses, StashDB or ThePornDB, with its API
-  key. Add it under **Settings → Data Sources & Data → Metadata Servers**.
+- In Cove, a metadata server for the source Whisparr uses, with its API key. Add it under
+  **Settings → Data Sources & Data → Metadata Servers**. The endpoint is
+  `https://stashdb.org/graphql` for StashDB, or `https://theporndb.net/graphql` for ThePornDB.
+- Cove can write in that library path. Cove's Docker image runs as user `1655`, which often cannot.
+  See [The library write access check fails](./troubleshooting#the-library-write-access-check-fails).
 - A Cove account that may change application settings and configure extensions. Cove's owner account
   can. See
   [Who can open and change these settings](./settings#who-can-open-and-change-these-settings).
@@ -31,10 +34,12 @@ Whisparr Sync then appears under **Extensions** in the settings menu.
 
 1. In **Settings**, under **Extensions**, select **Whisparr Sync**.
 2. In **Whisparr address**, enter the address Cove reaches Whisparr on, including the port, such as
-   `http://whisparr:6969`.
+   `http://whisparr:6969`. If Cove runs in Docker, `localhost` is Cove's own container, so use
+   Whisparr's container name or the computer's IP address. If you enter a container name, also enter
+   the address your browser opens Whisparr at in **Whisparr web address**.
 3. In **API key**, paste the key from Whisparr's **Settings → General**.
 
-   ![The first setup step, Connect to Whisparr, with the address and API key fields, a note about Cove sign-in, the Connect button and the two steps that follow.](./img/connection.jpg)
+   ![The first setup step, Connect to Whisparr, with the address, API key and web address fields, a note about Cove sign-in, the Connect button and the two steps that follow.](./img/connection.jpg)
 
 4. Select **Connect**. Cove tests the address and key and saves them. Then Whisparr tries the
    addresses this computer has, and Cove gives Whisparr the import webhook at the first one it

@@ -5,7 +5,7 @@
  * The API key travels in only. No prop can carry a stored key, so the pill reports presence and
  * never a value.
  */
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Field, INPUT_CLASS, StatusPill, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
 import type { WhisparrSyncSettingsView } from "../wire";
@@ -31,7 +31,7 @@ import {
 } from "./settingsCopy";
 import { invalidFieldOf, testOutcome, type TransientTest } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
-import { webAddressIsUnusable } from "./setupStatusLogic";
+import { isBareName, webAddressIsUnusable } from "./setupStatusLogic";
 
 export interface ConnectionFieldsProps {
   settings: WhisparrSyncSettingsView;
@@ -63,6 +63,8 @@ export function ConnectionFields({
   const { keyIsSet } = settings.connection;
   const invalid = invalidFieldOf(test);
   const webAddressErrorId = useId();
+  // Read as the field is left, so the disclosure does not open and close while a name is typed.
+  const [leftAddress, setLeftAddress] = useState(draft.address);
   const webAddressUnusable = webAddressIsUnusable(draft.webAddress);
   let keyHelper = keyIsSet ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_WHERE;
   if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
@@ -70,17 +72,23 @@ export function ConnectionFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field label={CONNECT_ADDRESS} helper={CONNECT_ADDRESS_HELPER}>
-          {(id, helperId) => (
-            <TextInput
-              id={id}
-              describedBy={idList(helperId, invalid === "address" ? resultId : undefined)}
-              invalid={invalid === "address" ? true : undefined}
-              value={draft.address}
-              onChange={onAddressChange}
-            />
-          )}
-        </Field>
+        <div
+          onBlur={() => {
+            setLeftAddress(draft.address);
+          }}
+        >
+          <Field label={CONNECT_ADDRESS} helper={CONNECT_ADDRESS_HELPER}>
+            {(id, helperId) => (
+              <TextInput
+                id={id}
+                describedBy={idList(helperId, invalid === "address" ? resultId : undefined)}
+                invalid={invalid === "address" ? true : undefined}
+                value={draft.address}
+                onChange={onAddressChange}
+              />
+            )}
+          </Field>
+        </div>
 
         <div>
           <Field label={CONNECT_API_KEY} helper={keyHelper}>
@@ -114,7 +122,7 @@ export function ConnectionFields({
         </div>
       </div>
 
-      <details open={settings.webAddress !== ""}>
+      <details open={settings.webAddress !== "" || isBareName(leftAddress)}>
         <summary className={DISCLOSURE_SUMMARY_CLASS}>{CONNECT_WEB_ADDRESS_SUMMARY}</summary>
         <div className="mt-3">
           <Field label={CONNECT_WEB_ADDRESS} helper={CONNECT_WEB_ADDRESS_HELPER}>

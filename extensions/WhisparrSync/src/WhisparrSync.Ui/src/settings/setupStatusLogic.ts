@@ -124,6 +124,15 @@ export function whisparrBase(webAddress: string, address: string): string {
   return /^https?:\/\//i.test(webAddress.trim()) ? webAddress.trim() : address;
 }
 
+/**
+ * Whether the Whisparr address is a bare name, such as a container's, which only the other
+ * containers on its network resolve.
+ */
+export function isBareName(address: string): boolean {
+  const host = /^https?:\/\/([^/:?#]+)/i.exec(address.trim())?.[1] ?? "";
+  return /^[^.[]+$/.test(host) && host.toLowerCase() !== "localhost";
+}
+
 /** Whether a typed web address is one a browser cannot open: not blank, and with no http scheme. */
 export function webAddressIsUnusable(webAddress: string): boolean {
   return webAddress.trim() !== "" && !/^https?:\/\//i.test(webAddress.trim());

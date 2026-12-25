@@ -433,7 +433,7 @@ test("a ready setup shows no steps and lists each warning with what to change", 
   expect(screen.queryByRole("listitem", { current: "step" })).toBeNull();
   expect(screen.getAllByRole("list")[0].textContent).toBe(
     "WarningCove metadata server" +
-      "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.",
+      "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
   );
   expect(screen.getByRole("group").textContent).toBe(
     "2 checks passedWhisparr connectionImport webhook",

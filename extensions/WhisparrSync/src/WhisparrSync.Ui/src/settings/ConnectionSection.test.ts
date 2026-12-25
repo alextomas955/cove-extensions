@@ -94,6 +94,22 @@ test.each([
   expect(within(host).queryByRole("textbox", { description })).toBe(field);
 });
 
+test("leaving the address field with a container name in it opens the web address field", async () => {
+  const user = userEvent.setup();
+  const stored = { ...STORED, address: "" };
+  const typed = (address: string) => section({ stored, draft: { ...NO_DRAFT, address } });
+  const { container: host, rerender } = render(typed("http://192.168.1.10:6969"));
+  const disclosure = host.querySelector("details");
+  expect(disclosure?.open).toBe(false);
+
+  await user.click(within(host).getByRole("textbox", { name: CONNECT_ADDRESS }));
+  rerender(typed("http://whisparr:6969"));
+  expect(disclosure?.open).toBe(false);
+  await user.tab();
+
+  expect(disclosure?.open).toBe(true);
+});
+
 test("a web address with no scheme is marked and described by what it needs", () => {
   const { container: host } = render(
     section({ draft: { ...NO_DRAFT, webAddress: "whisparr.lan" } }),
