@@ -326,7 +326,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
 
   return (
     <div>
-      {gap === null || !listIsIncomplete || gridStandsAlone ? null : (
+      {gap !== null && listIsIncomplete && !gridStandsAlone && (
         <CatalogueNotice
           gap={gap}
           provider={provider}
@@ -341,13 +341,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         />
       )}
       {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
-      {setupReason === null || gridStandsAlone ? null : (
+      {setupReason !== null && !gridStandsAlone && (
         <div className="mb-3">
           <RefusalNotice reason={setupReason} coveLinks={coveLinks} />
         </div>
       )}
       {/* Cove's own panel for a failed list takes no sentence of ours, so the cause is stated here. */}
-      {listNotRead === null ? null : (
+      {listNotRead !== null && (
         <p role="alert" className="mb-3 text-sm text-secondary">
           {fillNames(listNotRead, provider, entityName)}
         </p>
@@ -408,7 +408,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             coveLinks={coveLinks}
             className={lineAboveCards === null ? undefined : "mb-2"}
           />
-          {listLine === null ? null : (
+          {listLine !== null && (
             <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
               {fillNames(listLine, provider, entityName)}
             </p>
@@ -418,16 +418,14 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         </ListPage>
       ) : (
         <>
-          {showsControls ? <div className="mb-4 flex justify-end">{listActions}</div> : null}
+          {showsControls && <div className="mb-4 flex justify-end">{listActions}</div>}
           {unmatchedLine}
           {grid}
         </>
       )}
       {/* The panel opens once the offer has answered, so its rows are never a guess. A read that
           did not arrive opens it on the reason instead of leaving the press with no result. */}
-      {choosingAt === null ||
-      entryOffer.kind === "unread" ||
-      entryOffer.kind === "reading" ? null : (
+      {choosingAt !== null && entryOffer.kind !== "unread" && entryOffer.kind !== "reading" && (
         <MissingEntryDialog
           kind={kind}
           anchor={choosingAt}

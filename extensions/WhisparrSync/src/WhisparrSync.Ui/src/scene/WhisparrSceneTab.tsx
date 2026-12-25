@@ -150,7 +150,7 @@ function Problem({
 }>) {
   return (
     <Notice tone="problem" text={noticeTextOf(reason)} coveLinks={coveLinks}>
-      {onTryAgain === null ? null : (
+      {onTryAgain !== null && (
         <DisabledControl name={TRY_AGAIN} reason={null} onClick={onTryAgain} variant="ghost" fill />
       )}
     </Notice>
@@ -188,13 +188,13 @@ function SceneSurface({
 
   return (
     <>
-      {stale ? (
+      {stale && (
         <Problem
           reason={staleReason}
           coveLinks={coveLinks}
           onTryAgain={scene.readRefused ? null : scene.retry}
         />
-      ) : null}
+      )}
       {refusal === null ? (
         <ReadScene
           scene={scene}
@@ -272,7 +272,7 @@ function ReadScene({
 
   return (
     <>
-      {offered.explanation === null ? null : (
+      {offered.explanation !== null && (
         <p className="text-sm text-secondary">{offered.explanation}</p>
       )}
       {view.state === "statusUnknown" ? (
@@ -280,10 +280,10 @@ function ReadScene({
       ) : view.profileReadDidNotComplete ? (
         <Problem reason={SCENE_PROFILE_NOT_READ} coveLinks={coveLinks} onTryAgain={tryAgain} />
       ) : null}
-      {!canChange || setupReason === null || checkingSetup ? null : (
+      {canChange && setupReason !== null && !checkingSetup && (
         <Problem reason={setupReason} coveLinks={coveLinks} />
       )}
-      {file === null ? null : (
+      {file !== null && (
         <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
           <DisabledControl
             name={linkRunning ? SCENE_LINKING : SCENE_LINK_MY_FILE}
@@ -294,14 +294,14 @@ function ReadScene({
           />
         </Notice>
       )}
-      {blockedDownload === null ? null : (
+      {blockedDownload !== null && (
         <Notice tone="problem" text={blockedDownload} coveLinks={coveLinks} />
       )}
-      {view.download != null && blockedDownload === null ? (
+      {view.download != null && blockedDownload === null && (
         <DownloadProgress download={view.download} />
-      ) : null}
-      {isHeld(view.state) ? <SceneFacts view={view} /> : null}
-      {canChange && offered.controls.length > 0 ? (
+      )}
+      {isHeld(view.state) && <SceneFacts view={view} />}
+      {canChange && offered.controls.length > 0 && (
         <div className="space-y-2">
           <div className="flex gap-2">
             {offered.controls.map((control) => (
@@ -318,14 +318,10 @@ function ReadScene({
               />
             ))}
           </div>
-          {captions.length === 0 ? null : (
-            <p className="text-xs text-secondary">{captions.join(" ")}</p>
-          )}
+          {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
-      ) : null}
-      {canChange ? null : (
-        <p className="text-sm text-secondary">{CHANGE_NEEDS_CONFIGURE_PERMISSION}</p>
       )}
+      {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_CONFIGURE_PERMISSION}</p>}
       <div>
         <p role="status" aria-live="polite">
           {canChange && (checkingSetup || acting) ? (
@@ -395,9 +391,9 @@ function DownloadProgress({ download }: Readonly<{ download: SceneDownload }>) {
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 text-sm text-foreground">
         <span>{stage}</span>
-        {download.percent === null ? null : <span>{`${String(download.percent)}%`}</span>}
+        {download.percent !== null && <span>{`${String(download.percent)}%`}</span>}
       </div>
-      {download.percent === null ? null : <ProgressBar percent={download.percent} label={stage} />}
+      {download.percent !== null && <ProgressBar percent={download.percent} label={stage} />}
     </div>
   );
 }

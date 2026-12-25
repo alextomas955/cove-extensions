@@ -183,7 +183,7 @@ function LibraryStatusRow({
               count={tally.states[state]}
             />
           ))}
-          {notLinked === 0 ? null : (
+          {notLinked !== 0 && (
             <button
               type="button"
               aria-expanded={helpOpen}
@@ -201,7 +201,7 @@ function LibraryStatusRow({
               </CountPill>
             </button>
           )}
-          {files === 0 ? null : (
+          {files !== 0 && (
             <span className="inline-flex border-l border-border pl-3">
               <DownloadedMark count={files} />
             </span>
@@ -209,11 +209,11 @@ function LibraryStatusRow({
         </span>
         {/* A page is answered a batch at a time, so a subtotal is on screen well before the read
             finishes and reads exactly like a finished one. */}
-        {counting ? <Checking /> : null}
-        {notLinked > 0 && helpOpen ? (
+        {counting && <Checking />}
+        {notLinked > 0 && helpOpen && (
           <p className={`w-full ${SENTENCE_CLASS}`}>{noUsableIdHelp(kind, source)}</p>
-        ) : null}
-        {plainReason === null ? null : <p className={`w-full ${SENTENCE_CLASS}`}>{plainReason}</p>}
+        )}
+        {plainReason !== null && <p className={`w-full ${SENTENCE_CLASS}`}>{plainReason}</p>}
       </>
     );
   }
@@ -229,7 +229,7 @@ function LibraryStatusRow({
         wide
         heading="h2"
       >
-        {PAGE_REFUSAL_READS_AGAIN[refusal] ? (
+        {PAGE_REFUSAL_READS_AGAIN[refusal] && (
           <DisabledControl
             name={TRY_AGAIN}
             reason={setupAgain.pending ? WAITING_FOR_WHISPARR : null}
@@ -241,7 +241,7 @@ function LibraryStatusRow({
             variant="ghost"
             className="shrink-0 justify-center"
           />
-        ) : null}
+        )}
       </Notice>
     );
 
@@ -262,28 +262,28 @@ function LibraryStatusRow({
               {tally.states[state]} {STATE_VOCABULARY[state].label}
             </li>
           ))}
-          {notLinked === 0 ? null : (
+          {notLinked !== 0 && (
             <li>
               {notLinked} {NOT_LINKED_MARKER.label}
             </li>
           )}
-          {files === 0 ? null : (
+          {files !== 0 && (
             <li>
               {files} {FILE_MARKER.label}
             </li>
           )}
         </ul>
-        {refusalSentence === null ? null : <p>{refusalSentence}</p>}
+        {refusalSentence !== null && <p>{refusalSentence}</p>}
       </>
     );
   }
 
   return (
     <>
-      {strip === null && notice === null ? null : (
+      {(strip !== null || notice !== null) && (
         // The toolbar of a list page is inset from its container, and the one in a detail page is not.
         <div className={`space-y-1 ${listKey === undefined ? "mx-1 mt-1" : ""}`}>
-          {strip === null ? null : <Strip>{strip}</Strip>}
+          {strip !== null && <Strip>{strip}</Strip>}
           {notice}
         </div>
       )}

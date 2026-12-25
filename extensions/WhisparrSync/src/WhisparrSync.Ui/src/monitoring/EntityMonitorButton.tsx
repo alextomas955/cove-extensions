@@ -283,7 +283,7 @@ function EntityMonitorControl({
           if (!waiting) setOpen(!open);
         }}
       >
-        {showsMonitored ? <span className="absolute inset-0 rounded-lg bg-accent/10" /> : null}
+        {showsMonitored && <span className="absolute inset-0 rounded-lg bg-accent/10" />}
         {waiting ? (
           <Spinner className="relative h-4 w-4" />
         ) : (
@@ -291,7 +291,7 @@ function EntityMonitorControl({
             <WhisparrLogo className="h-4 w-4" />
           </span>
         )}
-        {showsMonitored ? (
+        {showsMonitored && (
           <svg
             viewBox="0 0 24 24"
             className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-card text-accent"
@@ -306,10 +306,10 @@ function EntityMonitorControl({
           >
             <path d="M20 6 9 17l-5-5" />
           </svg>
-        ) : null}
+        )}
       </button>
 
-      {openMenu === null ? null : (
+      {openMenu !== null && (
         <ChoiceOverlay<MenuChoice>
           name={name}
           state={monitoring.readRefused ? null : menuState(view, region.status === "failed")}
@@ -364,7 +364,7 @@ function EntityMonitorControl({
         </ChoiceOverlay>
       )}
 
-      {confirming === null ? null : (
+      {confirming !== null && (
         <PortaledConfirm
           label={confirming.item.label}
           message={confirming.message}
@@ -391,7 +391,7 @@ function EntityMonitorControl({
             aria-live="polite"
             className={standalone === null ? undefined : NOTICE_SURFACE_CLASS}
           >
-            {standalone === null ? null : <MarkedLine {...standalone} coveLinks={coveLinks} />}
+            {standalone !== null && <MarkedLine {...standalone} coveLinks={coveLinks} />}
           </p>
         </div>,
         document.body,

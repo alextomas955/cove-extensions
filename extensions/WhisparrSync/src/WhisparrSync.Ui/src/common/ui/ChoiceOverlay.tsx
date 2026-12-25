@@ -115,7 +115,7 @@ function Row<TRow extends ChoiceRow>({
       <row.icon className={GLYPH_CLASS} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{row.label}</span>
-        {detail === null ? null : (
+        {detail !== null && (
           <span id={detailId} className={HELPER_CLASS}>
             {detail}
           </span>
@@ -216,7 +216,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
         />
       ) : (
         <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={leave}>
-          {tryAgain === null ? null : (
+          {tryAgain !== null && (
             <DisabledControl
               name={TRY_AGAIN}
               reason={tryAgain.reason}
@@ -247,23 +247,23 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
     >
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <WhisparrHeading className={HEADING_CLASS} />
-        {state === null ? null : <StateChip state={state} />}
+        {state !== null && <StateChip state={state} />}
       </div>
 
-      {children == null ? null : <div className="px-3 pb-2">{children}</div>}
+      {children != null && <div className="px-3 pb-2">{children}</div>}
 
       {status}
 
-      {offersOnlyTryAgain ? null : (
+      {!offersOnlyTryAgain && (
         <div role="menu" aria-label={name} className="flex flex-col">
           {rows.map((row, index) => (
             <Fragment key={row.key}>
-              {row.startsGroup === true && index > 0 ? <Separator /> : null}
+              {row.startsGroup === true && index > 0 && <Separator />}
               <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
             </Fragment>
           ))}
 
-          {links.length === 0 ? null : <Separator />}
+          {links.length !== 0 && <Separator />}
           {links.map((link) => (
             <a
               key={link.key}
@@ -275,13 +275,13 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
               onClick={leave}
               className={ONE_LINE_ROW_CLASS}
             >
-              {radioColumn ? <span className="h-3.5 w-3.5 shrink-0" /> : null}
+              {radioColumn && <span className="h-3.5 w-3.5 shrink-0" />}
               <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
               <span className="flex-1">{link.label}</span>
             </a>
           ))}
 
-          {empty ? (
+          {empty && (
             <button
               type="button"
               role="menuitem"
@@ -292,7 +292,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
               <X className={GLYPH_CLASS} aria-hidden="true" />
               <span className="flex-1">{closeLabel}</span>
             </button>
-          ) : null}
+          )}
         </div>
       )}
     </div>,

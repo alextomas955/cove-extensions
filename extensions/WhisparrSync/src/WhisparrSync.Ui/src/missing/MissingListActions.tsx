@@ -98,7 +98,7 @@ export function MissingListActions({
       {/* A studio's and a performer's catalogue is bounded by the entity, so the server can walk
           it. A tag's spans the library and is unbounded, so the controls are absent rather than
           disabled: nothing the reader can do would make them available. */}
-      {kind === "tag" ? null : (
+      {kind !== "tag" && (
         <>
           <ListAction
             name={MISSING_MONITOR_ALL}
@@ -119,7 +119,7 @@ export function MissingListActions({
         </>
       )}
 
-      {confirming === null || catalogue === undefined ? null : (
+      {confirming !== null && catalogue !== undefined && (
         <PortaledConfirm
           label={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
           message={

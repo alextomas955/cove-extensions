@@ -87,9 +87,9 @@ export function WebhookForm({
 
   return (
     <div className="space-y-3">
-      {mode === "setup" ? <p className={HELPER_CLASS}>{WEBHOOK_STEP_BODY}</p> : null}
+      {mode === "setup" && <p className={HELPER_CLASS}>{WEBHOOK_STEP_BODY}</p>}
       {lockOutNote}
-      {mode === "setup" && !withAddress ? (
+      {mode === "setup" && !withAddress && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
             <DisabledControl
@@ -102,11 +102,11 @@ export function WebhookForm({
           </div>
           <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} />
         </div>
-      ) : null}
+      )}
 
       <OutcomeLine kind={reached === null ? "error" : "success"} sentence={registerAnswer} />
 
-      {unreached.length === 0 ? null : (
+      {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">
           <StatusText kind="error">{WEBHOOK_UNREACHED}</StatusText>
           <ul className="list-none space-y-1">
@@ -119,7 +119,7 @@ export function WebhookForm({
         </div>
       )}
 
-      {withAddress ? (
+      {withAddress && (
         <>
           <Field label={WEBHOOK_ADDRESS} helper={WEBHOOK_ADDRESS_HELPER}>
             {(id, describedBy) => (
@@ -153,7 +153,7 @@ export function WebhookForm({
             <ByHand registration={registration} whisparrBase={whisparrBase} />
           </Disclosure>
         </>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -193,7 +193,7 @@ function ByHand({
           </div>
         )}
       </Field>
-      {view === null ? null : (
+      {view !== null && (
         <div className="flex flex-wrap items-center gap-3">
           <span className={VALUE_MONO_CLASS}>{view.secretHeader}</span>
           <span className={`break-all ${VALUE_MONO_CLASS}`}>

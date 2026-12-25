@@ -119,7 +119,7 @@ export function WhisparrDashboardWidget() {
             : { title: WIDGET_SETUP_NOT_FINISHED, body: setupReason }
         }
       >
-        {canOpenSettings ? (
+        {canOpenSettings && (
           <Button
             onClick={() => {
               void navigateToUrl(SETTINGS_HREF);
@@ -127,7 +127,7 @@ export function WhisparrDashboardWidget() {
           >
             {WIDGET_OPEN_SETTINGS}
           </Button>
-        ) : null}
+        )}
       </WidgetNotice>
     );
   } else {
@@ -148,15 +148,15 @@ export function WhisparrDashboardWidget() {
     body = (
       <>
         <dl className="flex flex-wrap gap-x-6 gap-y-1">
-          {unread ? <Value label={WIDGET_SETUP}>{NOT_READ}</Value> : null}
+          {unread && <Value label={WIDGET_SETUP}>{NOT_READ}</Value>}
           <Value label={WIDGET_QUEUE}>{queue}</Value>
           <Value label={WIDGET_LAST_IMPORT}>{lastImport}</Value>
         </dl>
-        {renamingNotice(renaming) === "renamerNames" ? (
+        {renamingNotice(renaming) === "renamerNames" && (
           <p>
             <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
           </p>
-        ) : null}
+        )}
       </>
     );
   }
@@ -169,11 +169,11 @@ export function WhisparrDashboardWidget() {
           {WIDGET_TITLE}
         </h2>
         {/* A notice about the setup carries its own way there. */}
-        {canOpenSettings && !refused && (!failed || unreachable) ? (
+        {canOpenSettings && !refused && (!failed || unreachable) && (
           <InAppLink href={SETTINGS_HREF} className={HEADER_LINK_CLASS}>
             {WIDGET_OPEN_SETTINGS}
           </InAppLink>
-        ) : null}
+        )}
       </div>
       <div className="space-y-2 px-1">{body}</div>
     </section>

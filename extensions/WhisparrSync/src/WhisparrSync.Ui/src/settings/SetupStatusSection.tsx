@@ -224,14 +224,14 @@ function CheckedSetupCard({
       registration.view?.status === "registered" && registration.view.lastImportAtUtc === null;
     return (
       <StatusCard version={settings.connection.recordedVersion} checkAgain={checkAgain}>
-        {setup.checkFailed ? (
+        {setup.checkFailed && (
           <p>
             <StatusText kind="error" size="sm">
               {SETUP_CHECK_AGAIN_FAILED}
             </StatusText>
           </p>
-        ) : null}
-        {region.outage ? <RefusalNotice reason={READ_IS_STALE} /> : null}
+        )}
+        {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
         <RegistrationStatus
           registration={registration}
           now={now}
@@ -239,7 +239,7 @@ function CheckedSetupCard({
           // The next step says more than that no import arrived.
           sentenceShown={onGoToSync === null || !noImportYet}
         />
-        {onGoToSync === null ? null : <NextStep onGoToSync={onGoToSync} />}
+        {onGoToSync !== null && <NextStep onGoToSync={onGoToSync} />}
         <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
         <WhisparrMessages whisparrBase={base} />
         <PassedChecks
@@ -269,11 +269,11 @@ function CheckedSetupCard({
       headerRight={checkAgainInHeader ? checkAgain : undefined}
     >
       {/* With no result on screen, the failed read's own sentence already says so. */}
-      {setup.checkFailed && view !== null ? (
+      {setup.checkFailed && view !== null && (
         <div>
           <StatusText kind="error">{SETUP_CHECK_AGAIN_FAILED}</StatusText>
         </div>
-      ) : null}
+      )}
       <AsyncRegion
         state={region}
         // The connection fields stay under the sentence while a saved connection is checked again.
@@ -306,9 +306,7 @@ function CheckedSetupCard({
             }}
             connect={
               <>
-                {connectionUnreachable(items) ? (
-                  <LastReachable settings={settings} now={now} />
-                ) : null}
+                {connectionUnreachable(items) && <LastReachable settings={settings} now={now} />}
                 {connectionControls}
               </>
             }
@@ -431,7 +429,7 @@ function Steps({
           detail={steps[key] === "done" ? details[key] : null}
           lead={steps[key] === "current" ? leads[key] : null}
         >
-          {steps[key] === "current" ? bodies[key] : null}
+          {steps[key] === "current" && bodies[key]}
         </Step>
       ))}
     </ol>
@@ -482,14 +480,14 @@ function Step({
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${failed ? FAILED_MARKER_CLASS : MARKER_CLASS[state]}`}
         style={failed ? { color: failedColor, borderColor: failedColor } : undefined}
       >
-        {state === "done" ? (
+        {state === "done" && (
           <>
             <StateGlyph iconKey="check" />
             <span style={OFF_SCREEN}>{SETUP_STEP_DONE}</span>
           </>
-        ) : null}
-        {state === "done" ? null : number}
-        {failed ? <span style={OFF_SCREEN}>{SETUP_FAILED}</span> : null}
+        )}
+        {state !== "done" && number}
+        {failed && <span style={OFF_SCREEN}>{SETUP_FAILED}</span>}
       </span>
       <div className="min-w-0 flex-1 space-y-3">
         <div>
@@ -523,7 +521,7 @@ function ConnectForm({ test, save, signInNote, onConnect, ...fields }: Readonly<
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
         <ConnectionFields {...fields} test={test} resultId={resultId} />
       </fieldset>
-      {signInNote ? <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} /> : null}
+      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
         <DisabledControl
           name={connecting ? SETUP_CONNECTING : SETUP_CONNECT}
@@ -684,18 +682,18 @@ function RegistrationStatus({
   const described = view === null ? null : describeRegistration(view, now);
   const status = (
     <>
-      {described !== null && sentenceShown ? (
+      {described !== null && sentenceShown && (
         <p>
           <StatusText kind={described.tone} size={size}>
             {described.sentence}
           </StatusText>
         </p>
-      ) : null}
-      {view !== null && shouldShowLessPrivateFormNote(view) ? (
+      )}
+      {view !== null && shouldShowLessPrivateFormNote(view) && (
         <div className="w-full">
           <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} />
         </div>
-      ) : null}
+      )}
     </>
   );
   return (

@@ -89,10 +89,10 @@ export function ImportBanner({
   if (groups.length === 0 && !unlisted) {
     return (
       <>
-        {retried === null ? null : (
+        {retried !== null && (
           <MarkedOutcomeLine sentence={retried} failed={notTried} coveLinks size="xs" />
         )}
-        {state.status === "failed" || state.outage ? (
+        {(state.status === "failed" || state.outage) && (
           <Notice
             tone="problem"
             text={{ title: IMPORT_NOT_CHECKED, body: null }}
@@ -103,7 +103,7 @@ export function ImportBanner({
               {TRY_AGAIN}
             </Button>
           </Notice>
-        ) : null}
+        )}
       </>
     );
   }
@@ -138,13 +138,13 @@ export function ImportBanner({
           />
         </div>
         <div className="space-y-4">
-          {state.outage ? (
+          {state.outage && (
             <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)} coveLinks>
               <Button variant="ghost" onClick={onReread}>
                 {TRY_AGAIN}
               </Button>
             </Notice>
-          ) : null}
+          )}
           {groups.map((group) => (
             <div key={group.key} className="space-y-3 border-t border-border pt-4">
               <div className="space-y-1">
@@ -168,11 +168,11 @@ export function ImportBanner({
             </div>
           ))}
           <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-6">
-            {unlisted ? (
+            {unlisted && (
               <p className="min-w-0 flex-1 text-sm text-secondary">
                 <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} />
               </p>
-            ) : null}
+            )}
             <DisabledControl
               name={IMPORT_DISMISS}
               variant="ghost"
@@ -187,7 +187,7 @@ export function ImportBanner({
         </div>
       </div>
 
-      {confirming ? (
+      {confirming && (
         <PortaledConfirm
           label={IMPORT_DISMISS}
           message={IMPORT_DISMISS_CONFIRM}
@@ -201,7 +201,7 @@ export function ImportBanner({
             setConfirming(false);
           }}
         />
-      ) : null}
+      )}
     </SectionCard>
   );
 }
@@ -230,7 +230,7 @@ function ImportFileRow({
           <p className={`mt-1 ${HELPER_CLASS}`}>{IMPORT_CANNOT_TRY_AGAIN}</p>
         )}
       </div>
-      {file.canRetry ? (
+      {file.canRetry && (
         <DisabledControl
           name={busy ? IMPORT_TRYING_AGAIN : TRY_AGAIN}
           nameSuffix={file.path}
@@ -242,7 +242,7 @@ function ImportFileRow({
             onRetry({ root: file.root, path: file.path });
           }}
         />
-      ) : null}
+      )}
     </li>
   );
 }

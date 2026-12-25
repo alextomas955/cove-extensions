@@ -140,7 +140,7 @@ export function SyncLibrarySection({
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
-      {syncRunning ? null : (
+      {!syncRunning && (
         <>
           <AsyncRegion
             state={preview}
@@ -152,14 +152,14 @@ export function SyncLibrarySection({
             failed={<StatusText kind="error">{failure}</StatusText>}
           />
 
-          {setupReason === null && identified ? (
+          {setupReason === null && identified && (
             <div title={starting ? SYNC_IS_STARTING : undefined}>
               <Toggle
                 label={
                   <span className="text-foreground">
                     {SYNC_ALSO_MONITOR}
                     {/* A title reaches a pointer alone, so the name carries the reason too. */}
-                    {starting ? <span style={OFF_SCREEN}>{SYNC_IS_STARTING}</span> : null}
+                    {starting && <span style={OFF_SCREEN}>{SYNC_IS_STARTING}</span>}
                   </span>
                 }
                 helper={SYNC_MONITORED_MAY_UPGRADE}
@@ -168,13 +168,13 @@ export function SyncLibrarySection({
                 disabled={starting}
               />
             </div>
-          ) : null}
+          )}
 
           <div
             className="flex flex-wrap items-center gap-3"
             aria-busy={counting || starting ? true : undefined}
           >
-            {counts === null ? null : (
+            {counts !== null && (
               <DisabledControl
                 name={SYNC_LIBRARY}
                 variant="primary"
@@ -198,17 +198,15 @@ export function SyncLibrarySection({
               }}
             />
             <p role="status">
-              {counting ? (
+              {counting && (
                 <span className="flex items-center gap-2 text-secondary">
                   <Spinner className="h-4 w-4 shrink-0" />
                   <StatusText kind="muted">{SYNC_IS_COUNTING}</StatusText>
                 </span>
-              ) : null}
-              {countFinished ? (
-                <span style={OFF_SCREEN}>{syncCountFinishedSentence(counts)}</span>
-              ) : null}
+              )}
+              {countFinished && <span style={OFF_SCREEN}>{syncCountFinishedSentence(counts)}</span>}
             </p>
-            {counting ? null : (
+            {!counting && (
               <Age
                 sentence={ageSentence({
                   counts,
@@ -224,19 +222,19 @@ export function SyncLibrarySection({
 
       <div>
         <div ref={running} tabIndex={-1} role="status" className="outline-none">
-          {syncRunning ? (
+          {syncRunning && (
             <span className="flex items-center gap-2 text-sm text-secondary">
               <Spinner className="h-4 w-4 shrink-0" />
               <span className="min-w-0">
                 <PlaceSentence sentence={SYNC_ALREADY_RUNNING} />
               </span>
             </span>
-          ) : null}
+          )}
         </div>
         <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} />
       </div>
 
-      {!confirming || counts === null ? null : (
+      {confirming && counts !== null && (
         <PortaledConfirm
           label={SYNC_LIBRARY}
           message={syncConfirmation(counts, counts.source, monitorAlso)}
@@ -317,9 +315,7 @@ function Figure({
     <div className="min-w-0 space-y-0.5">
       <p className="text-xl font-semibold text-foreground">{groupThousands(value)}</p>
       <p className="text-sm text-secondary">{label}</p>
-      {children === null || children === undefined ? null : (
-        <p className={HELPER_CLASS}>{children}</p>
-      )}
+      {children !== null && children !== undefined && <p className={HELPER_CLASS}>{children}</p>}
     </div>
   );
 }
