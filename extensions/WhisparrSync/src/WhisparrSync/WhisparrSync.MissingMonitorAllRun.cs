@@ -1,9 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -21,7 +24,14 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var run = await MarkListedScenesAsync(batch, checkedAddress: null, scopes, ct).ConfigureAwait(false);
+        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+            return;
+        }
+
+        var run = await MarkListedScenesAsync(batch, checkedAddress, scopes, ct).ConfigureAwait(false);
 
         var summary = MissingBulkJob.SummaryOf(run, batch.Verb);
         progress.SetSummary(summary);
@@ -70,7 +80,7 @@ public sealed partial class WhisparrSync
 
         Task<IReadOnlyList<string>?> ReadScenesAsync(
             IServiceProvider services, MissingMonitorAllBatch reading, CancellationToken runCt)
-            => ReadMonitorAllScenesAsync(services, reading, _log, runCt);
+            => ReadMonitorAllScenesAsync(services, reading, checkedAddress, _log, runCt);
     }
 
     // Null where the set could not be derived. It uses the same request shape as the grid's read,
@@ -79,17 +89,34 @@ public sealed partial class WhisparrSync
     private static async Task<IReadOnlyList<string>?> ReadMonitorAllScenesAsync(
         IServiceProvider services,
         MissingMonitorAllBatch batch,
+        string? checkedAddress,
         ILogger log,
         CancellationToken ct)
     {
         var (context, _) = await ResolveMissingContextAsync(
-                WhisparrAccess.ForRun(services),
+                WhisparrAccess.ForRun(services, checkedAddress),
                 services.GetRequiredService<ProviderEndpointPort>(),
                 ct)
             .ConfigureAwait(false);
         if (context is null)
         {
             return null;
+        }
+
+        // The planner takes the endpoint owned scenes are matched under from the provider, and reads
+        // nothing from the provider itself for an entity carrying its own identifier. A library with
+        // no metadata server set up therefore marks the same scenes as one with it.
+        if (context.Provider is null)
+        {
+            context = context with
+            {
+                Provider = new ResolvedProvider(
+                    await IdentityEndpoint.NamespacedAsync(
+                            services.GetRequiredService<OptionsStore>(), context.Source, ct)
+                        .ConfigureAwait(false),
+                    ApiKey: string.Empty,
+                    MaxRequestsPerMinute: 0),
+            };
         }
 
         var request = new MissingPageRequest(

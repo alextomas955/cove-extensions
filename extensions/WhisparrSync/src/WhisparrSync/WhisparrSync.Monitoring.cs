@@ -58,9 +58,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MonitorScopeRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => SetMonitorScopeAsync(
-                    route, request, principal, whisparr, identities, ct))
+                    route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncSetMonitorScope")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -242,7 +242,7 @@ public sealed partial class WhisparrSync
 
             if (flipped is null)
             {
-                return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
+                return EntityMonitoringView.Refused(kind, MonitorRefusalKind.DidNotReachWhisparr);
             }
 
             var refused = flipped.Outcome();
@@ -312,10 +312,10 @@ public sealed partial class WhisparrSync
             log,
             ct).ConfigureAwait(false);
 
+        var refused = searched?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
         return TypedResults.Ok(
-            searched is null
-                || searched.Outcome() != MonitorRefusalKind.None
-                    ? EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused)
+            refused != MonitorRefusalKind.None
+                    ? EntityMonitoringView.Refused(entityKind, refused)
                     : EntityMonitoringView.State(
                         entityKind,
                         present: true,
@@ -330,13 +330,17 @@ public sealed partial class WhisparrSync
     // The flag is left as the instance reports it. Widening a scope is not the same gesture as
     // monitoring, so reporting a monitored state the caller did not ask for would report something
     // that did not happen.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    //
+    // A monitored studio set to its whole back catalogue starts the run a monitor at that scope
+    // starts, because the instance leaves the scenes it already lists unmonitored either way.
+    internal async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         SetMonitorScopeAsync(
             EntityRoute route,
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             IEntityIdentityPort identities,
+            BackgroundWork work,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -363,9 +367,19 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        return TypedResults.Ok(
-            await ChangingHeldEntityAsync(entityKind, coveId, target, identities, log, Scoping, ct)
-                .ConfigureAwait(false));
+        var view = await ChangingHeldEntityAsync(
+                entityKind, coveId, target, identities, log, Scoping, ct)
+            .ConfigureAwait(false);
+        if (view is
+            {
+                Refusal: MonitorRefusalKind.None, Monitored: true, Scope: MonitorScope.AllScenes,
+            })
+        {
+            await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: true, ct)
+                .ConfigureAwait(false);
+        }
+
+        return TypedResults.Ok(view);
 
         async Task<EntityMonitoringView> Scoping(
             HeldActing acting, int entityId, bool monitored, CancellationToken changeCt)
@@ -385,7 +399,7 @@ public sealed partial class WhisparrSync
 
             if (applied is null)
             {
-                return EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.InstanceRefused);
+                return EntityMonitoringView.Refused(entityKind, MonitorRefusalKind.DidNotReachWhisparr);
             }
 
             var refused = applied.Outcome();

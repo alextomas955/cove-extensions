@@ -308,6 +308,9 @@ screen shows **Working** in place of its pill. When the job ends, the cards
 show what Whisparr now has. It needs permission to configure extensions, as each card's own
 **Monitor** does.
 
+Cove checks the setup again when the job starts. If a check fails, nothing is changed and the result
+says which one.
+
 The run reads the list once, when it starts. If the list cannot be read, the run marks nothing. This
 includes a list where Whisparr did not answer with its exclusion list, because that list would carry
 the scenes you excluded. The job is recorded as failed and its result reads _Nothing was monitored.

@@ -472,6 +472,40 @@ public sealed class MonitorPathTests
         Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, view.Refusal);
     }
 
+    private const string HeldUnmonitored = """{"id":1,"monitored":false}""";
+
+    // Whisparr can go down while a passing setup reading is still held, so a press reaches these.
+    [Theory]
+    [InlineData("monitor", HeldUnmonitored, nameof(IWhisparrClient.ReadMetadataSourceAsync))]
+    [InlineData("monitor", HeldUnmonitored, nameof(IWhisparrClient.ReadStudioAsync))]
+    [InlineData("monitor", null, nameof(IWhisparrClient.ReadQualityProfilesAsync))]
+    [InlineData("monitor", HeldUnmonitored, nameof(IWhisparrClient.MonitorStudioAtAsync))]
+    [InlineData("unmonitor", MonitorHost.AddedStudio, nameof(IWhisparrClient.ReadStudioAsync))]
+    [InlineData("unmonitor", MonitorHost.AddedStudio, nameof(IWhisparrClient.SetStudioMonitoredAsync))]
+    [InlineData("scope", MonitorHost.AddedStudio, nameof(IWhisparrClient.SetStudioScopeAsync))]
+    [InlineData("search-all-monitored", MonitorHost.AddedStudio, nameof(IWhisparrClient.SearchMonitoredAsync))]
+    [InlineData("add-all-missing", MonitorHost.AddedStudio, nameof(IWhisparrClient.ReadMetadataSourceAsync))]
+    [InlineData("add-all-missing", MonitorHost.AddedStudio, nameof(IWhisparrClient.ReadQualityProfilesAsync))]
+    [InlineData("reflect-owned", MonitorHost.AddedStudio, nameof(IWhisparrClient.ReadMetadataSourceAsync))]
+    public async Task APressThatGetsNoAnswerSaysWhisparrWasNotReached(
+        string verb, string? held, string timingOut)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.TimingOut.Add(timingOut);
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(held is null ? 404 : 200, held ?? string.Empty));
+        var studioId = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        using var answered = await host.PostRawAsync(
+            "studio", studioId, verb, """{"scope":"futureScenes"}""");
+
+        answered.EnsureSuccessStatusCode();
+        var body = JsonNode.Parse(
+            await answered.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        Assert.Equal("didNotReachWhisparr", body["refusal"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task AMountReadWhoseSourceReadIsTurnedDownSaysTheInstanceRefused()
     {

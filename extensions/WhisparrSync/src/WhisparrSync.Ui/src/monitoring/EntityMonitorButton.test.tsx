@@ -463,13 +463,25 @@ test("while Whisparr has not answered a press, the menu says it is waiting", asy
   expect(notices()).toEqual(["Cove is waiting for Whisparr."]);
 });
 
-test("pressing the scope already selected sends nothing and asks nothing", async () => {
+test("pressing All Scenes again asks and sends it, so a job that stopped can be repeated", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
   render(studio(1));
   await openMenu(user);
 
   await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES, checked: true }));
+  await confirm(SCOPE_ALL_SCENES, user);
+
+  expect(posted()).toEqual(["entity/studio/1/scope"]);
+});
+
+test("pressing New Releases while it is selected sends nothing and asks nothing", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, checked: true }));
 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(posted()).toEqual([]);

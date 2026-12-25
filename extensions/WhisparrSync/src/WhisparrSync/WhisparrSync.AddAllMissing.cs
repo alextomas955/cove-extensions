@@ -96,7 +96,7 @@ public sealed partial class WhisparrSync
     {
         if (target.Source is not { } source)
         {
-            return new AddAllMissingResolution(null, MonitorRefusalKind.InstanceRefused);
+            return new AddAllMissingResolution(null, target.SourceRefusal);
         }
 
         var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, _log, ct)
@@ -112,7 +112,7 @@ public sealed partial class WhisparrSync
         if (defaults?.Defaults is not { } composeWith)
         {
             return new AddAllMissingResolution(
-                null, defaults?.Refusal ?? MonitorRefusalKind.InstanceRefused);
+                null, defaults?.Refusal ?? MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         return new AddAllMissingResolution(

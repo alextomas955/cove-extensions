@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
 // work delegate is the core's. An unqualified reference compiles and means the other one.
@@ -22,7 +23,14 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var acting = new BulkVerbs(this, batch, caller, progress);
+        var (setupRefusal, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (setupRefusal is not null)
+        {
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + setupRefusal);
+            return;
+        }
+
+        var acting = new BulkVerbs(this, batch, caller, checkedAddress, progress);
         var run = await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
         if (run.Outcome == MonitorBulkOutcomeKind.Completed)
         {
@@ -64,9 +72,10 @@ public sealed partial class WhisparrSync
         WhisparrSync owner,
         MonitorBulkBatch batch,
         CovePrincipal? caller,
+        string? checkedAddress,
         CoreJobProgress progress)
     {
-        internal BatchTarget Target { get; } = new();
+        internal BatchTarget Target { get; } = new(checkedAddress);
 
         internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
 
@@ -126,9 +135,7 @@ public sealed partial class WhisparrSync
                 owner._log,
                 runCt).ConfigureAwait(false);
 
-            return searched is null
-                ? MonitorRefusalKind.InstanceRefused
-                : searched.Outcome();
+            return searched?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
         }
 
         private async Task<MonitorRefusalKind> ActOnOneAsync(

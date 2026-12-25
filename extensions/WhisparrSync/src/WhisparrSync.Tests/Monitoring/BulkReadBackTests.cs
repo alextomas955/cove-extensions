@@ -65,7 +65,7 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
@@ -88,7 +88,9 @@ public sealed class BulkReadBackTests
         await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        var unit = Assert.Single(progress.Units);
+        Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
+        Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
         Assert.Equal("0 studios monitored, 1 failed.", Assert.Single(progress.Summaries));
     }
 
@@ -130,7 +132,7 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
@@ -158,7 +160,7 @@ public sealed class BulkReadBackTests
 
         await host.PostBulkAsync(
             $$"""{"entityType":"{{Studios}}","verb":"monitor","scope":"allScenes","entityIds":[{{studio}}]}""");
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         var write = Assert.Single(
@@ -182,7 +184,7 @@ public sealed class BulkReadBackTests
         var studio = await host.SeedIdentifiedStudioAsync();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(

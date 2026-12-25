@@ -125,6 +125,17 @@ internal sealed class MonitorHost : IAsyncDisposable
     // names another one, because the stored connection is then not the one they read.
     public string SetupAddress { get; set; } = StoredAddress;
 
+    private SetupReading? _readingAtRunStart;
+
+    // The next reading still answers the setup as it stands, and every later one the change, so a
+    // run passes the check it starts with and meets the change at a later step.
+    public void ChangeSetupAfterTheRunStarts(SetupCheckView? view = null, string? address = null)
+    {
+        _readingAtRunStart = new SetupReading(SetupAddress, Setup);
+        Setup = view ?? Setup;
+        SetupAddress = address ?? SetupAddress;
+    }
+
     // How many setup readings were taken, so a case can tell a held reading from a fresh one.
     public int SetupReadings { get; private set; }
 
@@ -372,7 +383,9 @@ internal sealed class MonitorHost : IAsyncDisposable
             (_, _) =>
             {
                 host.SetupReadings++;
-                return Task.FromResult(new SetupReading(host.SetupAddress, host.Setup));
+                var reading = host._readingAtRunStart ?? new SetupReading(host.SetupAddress, host.Setup);
+                host._readingAtRunStart = null;
+                return Task.FromResult(reading);
             },
             clock ?? TimeProvider.System);
         builder.Services.AddSingleton(setupHold);

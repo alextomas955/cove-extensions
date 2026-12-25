@@ -37,7 +37,7 @@ public sealed class BulkReflectOwnedTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Client.SceneStatuses);
@@ -53,6 +53,29 @@ public sealed class BulkReflectOwnedTests
             Assert.Single(progress.Summaries));
     }
 
+    // A batch can wait behind a long job, so the setup the route checked may have changed before the
+    // batch sends its first request.
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("unmonitor")]
+    [InlineData("searchAllMonitored")]
+    public async Task ABatchWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy(string verb)
+    {
+        await using var host = await LinkingHost();
+        var seeded = await SeedAsync(host, 2);
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(Studios, verb, seeded.Ids);
+        host.Setup = MonitorHost.NotReady;
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Empty(host.Client.Verbs);
+        Assert.Equal(
+            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
+                + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+            Assert.Single(progress.Summaries));
+    }
+
     [Fact]
     public async Task WithTheConnectionMovedByTheLinkStepNothingIsLinked()
     {
@@ -61,7 +84,7 @@ public sealed class BulkReflectOwnedTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        host.SetupAddress = "http://after-the-save:6969";
+        host.ChangeSetupAfterTheRunStarts(address: "http://after-the-save:6969");
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Client.SceneStatuses);
@@ -96,7 +119,7 @@ public sealed class BulkReflectOwnedTests
         var readingsBeforeTheRun = host.SetupReadings;
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal(readingsBeforeTheRun, host.SetupReadings);
+        Assert.Equal(readingsBeforeTheRun + 1, host.SetupReadings);
         Assert.DoesNotContain(
             host.Client.Verbs,
             verb => verb

@@ -33,7 +33,27 @@ public sealed class ContainedTransportFailureTests
         Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
         var view = await MonitorHost.ReadViewAsync(answered);
         Assert.False(view.Monitored);
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(MonitorRefusalKind.DidNotReachWhisparr, view.Refusal);
+    }
+
+    // The add was accepted, so a refusal saying nothing was changed would be false.
+    [Fact]
+    public async Task AnAcceptedMonitorWhoseReadBackStopsPartWaySaysTheChangeWasNotReported()
+    {
+        var added = false;
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: Composed((sent, path) =>
+            {
+                added |= sent == HttpMethod.Post && path.EndsWith("/studio", StringComparison.Ordinal);
+                return added && sent == HttpMethod.Get
+                    && path.Contains("/studio/", StringComparison.Ordinal);
+            }));
+        var studio = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.MonitorAsync(studio);
+
+        Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
     }
 
     // A failure escaping the per-entity containment leaves the run before its closing count, losing
@@ -57,12 +77,12 @@ public sealed class ContainedTransportFailureTests
                 new ReportedUnit(
                     UnitOf(first),
                     JobUnitOutcome.Failed,
-                    nameof(MonitorRefusalKind.InstanceRefused),
+                    nameof(MonitorRefusalKind.DidNotReachWhisparr),
                     Disposed: true),
                 new ReportedUnit(
                     UnitOf(second),
                     JobUnitOutcome.Failed,
-                    nameof(MonitorRefusalKind.InstanceRefused),
+                    nameof(MonitorRefusalKind.DidNotReachWhisparr),
                     Disposed: true),
             ],
             progress.Units);
