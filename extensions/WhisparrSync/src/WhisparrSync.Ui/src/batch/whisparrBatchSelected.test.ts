@@ -122,7 +122,7 @@ beforeEach(() => {
   resetHost();
   answerSetup();
   onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-1" }, 202));
-  onRoute("GET", "job-status/job-1", { id: "job-1", status: "completed" });
+  onRoute("GET", "job-status/job-1", { id: "job-1", status: "completed", entitiesTotal: 2 });
 });
 
 afterEach(() => {
@@ -374,6 +374,7 @@ test("a run that left part of the selection unchanged states its summary over th
     id: "job-partial",
     status: "completed",
     summary: "1 scene added, 1 failed.",
+    entitiesTotal: 2,
     entitiesRefused: 1,
     entitiesPassedOver: 0,
   });
@@ -387,6 +388,28 @@ test("a run that left part of the selection unchanged states its summary over th
   await press(BULK_CLOSE);
 });
 
+// The host reports no counts for a run that reached no scene.
+test("a run the setup check stopped states its summary over the selection", async () => {
+  const summary = "Nothing was changed. Whisparr Sync setup is not finished.";
+  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-stopped" }, 202));
+  onRoute("GET", "job-status/job-stopped", {
+    id: "job-stopped",
+    status: "completed",
+    summary,
+    entitiesTotal: null,
+    entitiesRefused: null,
+    entitiesPassedOver: null,
+  });
+
+  const { running } = await open("video", [7, 8]);
+  await press(ADD);
+  await expect(running).resolves.toEqual({});
+
+  const menu = await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(menu.parentElement?.textContent).toContain(summary);
+  await press(BULK_CLOSE);
+});
+
 // The host counts a scene already in the asked-for state as skipped.
 test("a run whose unchanged scenes were all already in that state states nothing", async () => {
   onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-already" }, 202));
@@ -394,6 +417,7 @@ test("a run whose unchanged scenes were all already in that state states nothing
     id: "job-already",
     status: "completed",
     summary: "0 scenes added, 2 already in Whisparr.",
+    entitiesTotal: 2,
     entitiesRefused: 0,
     entitiesPassedOver: 2,
   });

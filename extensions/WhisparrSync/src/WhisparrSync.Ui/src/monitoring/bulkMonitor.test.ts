@@ -97,7 +97,7 @@ beforeEach(() => {
   testIndex++;
   jobId = `job-${testIndex}`;
   onRoute("POST", BULK, () => jsonResponse({ jobId }, 202));
-  onRoute("GET", jobStatusRoute(), { id: jobId, status: "completed" });
+  onRoute("GET", jobStatusRoute(), { id: jobId, status: "completed", entitiesTotal: 2 });
 });
 
 afterEach(() => {
