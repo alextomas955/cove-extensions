@@ -134,11 +134,16 @@ public static class FolderAgreement
         return addressed is null ? null : AsTheInstanceSpells(addressed);
     }
 
-    // Whisparr on Windows refuses a drive path spelled with forward slashes, and a bare drive with
-    // no separator after it. Every path is composed here with forward slashes, so one is respelled
-    // before it is sent.
+    // Whisparr on Windows refuses a drive path or a network share spelled with forward slashes, and
+    // a bare drive with no separator after it. Every path is composed here with forward slashes, so
+    // one is respelled before it is sent. Two leading slashes name a share.
     internal static string AsTheInstanceSpells(string path)
     {
+        if (path.StartsWith("//", StringComparison.Ordinal))
+        {
+            return path.Replace('/', '\\');
+        }
+
         if (path is not [var drive, ':', ..] || !char.IsAsciiLetter(drive))
         {
             return path;
