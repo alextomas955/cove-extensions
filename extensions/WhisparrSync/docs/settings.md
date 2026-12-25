@@ -15,7 +15,8 @@ Sync** and shows three numbered steps:
 
 1. **Connect to Whisparr**: enter the [address and the API key](#fields), then select **Connect**.
    Cove tests the pair and stores it only when Whisparr accepts it. Then Cove does the second step
-   too. Connecting downloads nothing.
+   too. Connecting downloads nothing. While the Renamer extension is on, connecting also turns
+   [Whisparr's own file renaming](#whisparrs-own-file-renaming) off.
    If the connection check fails later, this step holds the address, the API key and **Test
    connection** again. Correct them, then select **Save changes**.
 2. **Let Whisparr tell Cove about downloads**: Cove finds an address Whisparr can reach it at and
@@ -85,24 +86,35 @@ The checks run in this order. A check that needs an earlier check to pass does n
 check passes. When the connection check fails, no other check runs. When Cove cannot reach
 Whisparr, the first step also says when Whisparr last answered a connection test.
 
-| Check                                          | Passes when                                                                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Whisparr connection                            | An address and an API key are stored, Whisparr answers at that address, accepts the key and is Whisparr v5.  |
-| Metadata source                                | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                          |
-| Cove metadata server (warns only)              | Cove has a metadata server, with an API key, for the source Whisparr uses.                                   |
-| Root folder, one row per Whisparr root folder  | The root folder is one of Cove's library paths, or a folder inside one, at the path Whisparr reaches it at.  |
-| File renaming                                  | Whisparr's **Rename Movies** and **Rename Scenes** are both off.                                             |
-| Hard links                                     | Whisparr's **Use Hardlinks instead of Copy** is on.                                                          |
-| Library write access, one row per library path | Cove can make its `.wsync` folder in the library path, write a file in it, and give that file a second name. |
-| Import webhook                                 | Whisparr has Cove's import webhook.                                                                          |
-| Monitor New Items (warns only)                 | Whisparr's **Monitor New Items** is on.                                                                      |
+| Check                                          | Passes when                                                                                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whisparr connection                            | An address and an API key are stored, Whisparr answers at that address, accepts the key and is Whisparr v5.                                                               |
+| Metadata source                                | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                                                                                       |
+| Cove metadata server (warns only)              | Cove has a metadata server, with an API key, for the source Whisparr uses.                                                                                                |
+| Root folder, one row per Whisparr root folder  | The root folder is one of Cove's library paths, or a folder inside one, at the path Whisparr reaches it at.                                                               |
+| File renaming                                  | Whisparr's **Automatically Rename Folders and Files** is off. While the Renamer extension is on, this check also warns when **Rename Movies** or **Rename Scenes** is on. |
+| Hard links                                     | Whisparr's **Use Hardlinks instead of Copy** is on.                                                                                                                       |
+| Library write access, one row per library path | Cove can make its `.wsync` folder in the library path, write a file in it, and give that file a second name.                                                              |
+| Import webhook                                 | Whisparr has Cove's import webhook.                                                                                                                                       |
+| Monitor New Items (warns only)                 | Whisparr's **Monitor New Items** is on.                                                                                                                                   |
 
-[A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. The two
-warning checks warn instead of failing.
+[A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. A check
+that warns blocks nothing.
 
 The library write access check runs only on library paths that match a Whisparr root folder. It
 leaves the `.wsync` folder and its `.coveignore` file in place. See
 [What appears in your library paths](./linking#what-appears-in-your-library-paths).
+
+### Whisparr's own file renaming
+
+Whisparr can name the files it downloads, and so can the Renamer extension. While Renamer is on, Cove
+turns **Rename Movies** and **Rename Scenes** off in Whisparr's **Settings → Media Management**, and
+this section says which of the two it turned off. If Whisparr does not accept the change, the
+**File renaming** check warns and says what to turn off yourself.
+
+Without Renamer, or while it is off, the two settings are yours and Cove does not change them. Once
+you turn Renamer off, Cove can turn on again exactly what it turned off, when you ask it to. See
+[Who names a new download](./linking#who-names-a-new-download).
 
 ## Whisparr on your dashboard
 
@@ -503,6 +515,8 @@ Cove keeps an extension's data when you uninstall it. After you uninstall Whispa
 - Cove's database still holds its settings, the Whisparr address, the Whisparr API key and the
   webhook secret. If you install Whisparr Sync again, they come back.
 - Whisparr still has the **Cove Whisparr Sync** webhook connection. Its calls to Cove fail.
+- If Cove turned Whisparr's **Rename Movies** or **Rename Scenes** off, they stay off. Turn them on
+  in Whisparr's **Settings → Media Management** if you want them.
 
 To also remove the API key and the webhook connection:
 

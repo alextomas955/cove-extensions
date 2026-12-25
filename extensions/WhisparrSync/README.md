@@ -46,8 +46,9 @@ lists the permission each part needs.
 
 Every action that changes Whisparr stays unavailable while a setup check fails. The message links
 to the settings tab, which shows which check failed. The checks are
-the connection, the metadata source, Whisparr's root folders, Whisparr's renaming and hard-link
-settings, Cove's write access to the library paths, and the registered import callback. Two more
+the connection, the metadata source, Whisparr's root folders, Whisparr's automatic folder renaming
+and hard-link settings, Cove's write access to the library paths, and the registered import
+callback. Two more
 checks only warn and block nothing: whether Cove has a metadata server for Whisparr's metadata
 source, and whether Whisparr's Monitor New Items setting is on. Until Cove has that metadata
 server, it holds Whisparr's imports and takes them in once the server is added. The
@@ -55,6 +56,10 @@ server, it holds Whisparr's imports and takes them in once the server is added. 
 says what each check means, and
 [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting#a-setup-check-fails)
 says how to fix each one.
+
+While the Renamer extension is on, this extension turns Whisparr's **Rename Movies** and **Rename
+Scenes** off, so that only one of the two names your files. It turns them back on only when you ask,
+once Renamer is off. Without Renamer it leaves both as you set them.
 
 It also calls a second third party: the metadata source the connected Whisparr uses, StashDB or
 ThePornDB, using the key Cove already holds for it. It asks for a scene count, a name lookup, covers
