@@ -127,16 +127,8 @@ export function SyncLibrarySection({
     preview.status === "content" &&
     !preview.outage;
 
-  let outcome: { kind: StatusKind; sentence: string | null } = { kind: "muted", sentence: null };
-  if (!syncRunning && lastPress !== "count") {
-    if (refused) outcome = { kind: "error", sentence: RUN_WAS_NOT_STARTED };
-    else if (runFailed) outcome = { kind: "error", sentence: SYNC_DID_NOT_FINISH };
-    else if (runResult !== null)
-      outcome = {
-        kind: runResult.partial ? "warning" : "success",
-        sentence: syncResultSentence(runResult.summary),
-      };
-  }
+  const outcome =
+    syncRunning || lastPress === "count" ? null : syncOutcome({ refused, runFailed, runResult });
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
@@ -153,21 +145,7 @@ export function SyncLibrarySection({
           />
 
           {setupReason === null && identified && (
-            <div title={starting ? SYNC_IS_STARTING : undefined}>
-              <Toggle
-                label={
-                  <span className="text-foreground">
-                    {SYNC_ALSO_MONITOR}
-                    {/* A title reaches a pointer alone, so the name carries the reason too. */}
-                    {starting && <span style={OFF_SCREEN}>{SYNC_IS_STARTING}</span>}
-                  </span>
-                }
-                helper={SYNC_MONITORED_MAY_UPGRADE}
-                checked={monitorAlso}
-                onChange={onMonitorAlso}
-                disabled={starting}
-              />
-            </div>
+            <AlsoMonitor checked={monitorAlso} onChange={onMonitorAlso} starting={starting} />
           )}
 
           <div
@@ -231,7 +209,7 @@ export function SyncLibrarySection({
             </span>
           )}
         </div>
-        <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} />
+        <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} />
       </div>
 
       {confirming && counts !== null && (
@@ -250,6 +228,48 @@ export function SyncLibrarySection({
         />
       )}
     </SectionCard>
+  );
+}
+
+/** How the last sync this page started came out, or null where it has nothing to say yet. */
+function syncOutcome({
+  refused,
+  runFailed,
+  runResult,
+}: Pick<SyncLibrarySectionProps, "refused" | "runFailed" | "runResult">): {
+  kind: StatusKind;
+  sentence: string;
+} | null {
+  if (refused) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
+  if (runFailed) return { kind: "error", sentence: SYNC_DID_NOT_FINISH };
+  if (runResult === null) return null;
+  return {
+    kind: runResult.partial ? "warning" : "success",
+    sentence: syncResultSentence(runResult.summary),
+  };
+}
+
+function AlsoMonitor({
+  checked,
+  onChange,
+  starting,
+}: Readonly<{ checked: boolean; onChange: (checked: boolean) => void; starting: boolean }>) {
+  return (
+    <div title={starting ? SYNC_IS_STARTING : undefined}>
+      <Toggle
+        label={
+          <span className="text-foreground">
+            {SYNC_ALSO_MONITOR}
+            {/* A title reaches a pointer alone, so the name carries the reason too. */}
+            {starting && <span style={OFF_SCREEN}>{SYNC_IS_STARTING}</span>}
+          </span>
+        }
+        helper={SYNC_MONITORED_MAY_UPGRADE}
+        checked={checked}
+        onChange={onChange}
+        disabled={starting}
+      />
+    </div>
   );
 }
 
