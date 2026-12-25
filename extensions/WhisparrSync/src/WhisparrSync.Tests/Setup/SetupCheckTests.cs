@@ -113,7 +113,7 @@ public sealed class SetupCheckTests : IDisposable
             ],
             reading.View.Items.Select(item => (item.Kind, item.Subject)));
         Assert.All(reading.View.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
-        Assert.Equal((1000, 100), (reading.View.MaxSelected, reading.View.MaxSearched));
+        Assert.Equal((1000, 120), (reading.View.MaxSelected, reading.View.MaxSearched));
         Assert.Equal(
             [".coveignore"],
             Directory.EnumerateFiles(_library, "*", SearchOption.AllDirectories).Select(Path.GetFileName));

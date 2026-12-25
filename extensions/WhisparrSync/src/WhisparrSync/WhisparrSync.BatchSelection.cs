@@ -10,8 +10,9 @@ public sealed partial class WhisparrSync
     internal const int MaxEntityIdsPerRequest = 1000;
 
     // The search verb becomes one search per scene against every indexer the instance has, so it
-    // takes a lower bound than the other verbs.
-    internal const int MaxSceneSearchIdsPerRequest = 100;
+    // takes a lower bound than the other verbs. The Missing tab can search one full page, so the bound
+    // is the size of its largest page.
+    internal const int MaxSceneSearchIdsPerRequest = MaxMissingPerPage;
 
     // The bound is applied before anything is encoded, so nothing is partially applied, and the
     // refusal carries the bound so the browser can name the limit. An empty selection is refused

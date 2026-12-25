@@ -677,9 +677,9 @@ catalog you marked wanted, open the entity's **Missing** tab and select **Unmoni
 
 ### A selection is refused
 
-One gesture takes at most 1000 studios, performers or scenes, and 100 scenes for the videos
+One gesture takes at most 1000 studios, performers or scenes, and 120 scenes for the videos
 selection's **Search** row. With more than 1000 selected, the panel says _Too many studios selected.
-Select 1,000 or fewer._ and offers no row. With more than 100 videos selected, only **Search** is
-unavailable, and it says _Select 100 or fewer scenes to search._ Select fewer and repeat over the rest.
+Select 1,000 or fewer._ and offers no row. With more than 120 videos selected, only **Search** is
+unavailable, and it says _Select 120 or fewer scenes to search._ Select fewer and repeat over the rest.
 A selection that lists every entity of a
 kind reaches the limit on a library of any size.

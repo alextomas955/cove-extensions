@@ -18,7 +18,7 @@ public sealed class SceneBatchBoundTests
     private const int Bound = 1000;
 
     // The search verb takes a lower bound, because its cost multiplies outside Cove.
-    private const int SearchBound = 100;
+    private const int SearchBound = 120;
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 

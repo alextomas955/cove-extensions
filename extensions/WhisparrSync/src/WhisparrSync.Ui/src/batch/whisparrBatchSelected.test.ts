@@ -194,13 +194,13 @@ function videos(count: number): number[] {
 }
 
 test("a selection larger than one search may hold keeps Search in its place, unavailable with its limit", async () => {
-  const { running } = await open("video", videos(101));
+  const { running } = await open("video", videos(121));
 
   const search = screen.getByRole("menuitem", {
-    name: "Search. Select 100 or fewer scenes to search.",
+    name: "Search. Select 120 or fewer scenes to search.",
   });
   expect(search.getAttribute("aria-disabled")).toBe("true");
-  expect(search.textContent).toBe("SearchSelect 100 or fewer scenes to search.");
+  expect(search.textContent).toBe("SearchSelect 120 or fewer scenes to search.");
   expect(
     screen
       .getAllByRole("menuitem")
@@ -313,9 +313,9 @@ test("a refusal at the shipped bound states the sentence naming that bound", asy
 });
 
 test("a refusal at the search bound states the sentence naming its own lower limit", async () => {
-  const stated = await refusedWith(() => tooMany("TOO_MANY_SEARCH_IDS", 100));
+  const stated = await refusedWith(() => tooMany("TOO_MANY_SEARCH_IDS", 120));
 
-  expect(stated).toEqual(["Select 100 or fewer scenes at a time", "Nothing was changed."]);
+  expect(stated).toEqual(["Select 120 or fewer scenes at a time", "Nothing was changed."]);
   // The chooser, the confirmation, and the chooser again to state the refusal.
   expect(opened).toBe(3);
 });

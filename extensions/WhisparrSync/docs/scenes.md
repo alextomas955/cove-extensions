@@ -182,13 +182,13 @@ One gesture is bounded, and which limit applies depends on the row.
 | Rows             | Limit       |
 | ---------------- | ----------- |
 | 1, 2, 3, 5 and 6 | 1000 scenes |
-| 4, Search        | 100 scenes  |
+| 4, Search        | 120 scenes  |
 
 Search has the lower limit because its cost multiplies outside Cove: one request becomes one search
 per scene against every indexer Whisparr has.
 
-The panel states the limit before you select anything. With more than 100 scenes selected, **Search** is
-unavailable and says _Select 100 or fewer scenes to search._ The other rows still work. With more than
+The panel states the limit before you select anything. With more than 120 scenes selected, **Search** is
+unavailable and says _Select 120 or fewer scenes to search._ The other rows still work. With more than
 1000 selected, the panel says _Too many scenes selected. Select 1,000 or fewer._ and offers no row. Cove
 keeps your selection, so you can select fewer and repeat over the rest.
 
