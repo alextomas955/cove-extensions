@@ -61,7 +61,7 @@ internal sealed class SetupCheck(
         if (connection is not null)
         {
             items.AddRange(AfterTheConnection.Select(NotRun));
-            return await ReadingAsync(items, null).ConfigureAwait(false);
+            return await ReadingAsync(items, null, null).ConfigureAwait(false);
         }
 
         var connected = resolution.Binding!;
@@ -120,9 +120,10 @@ internal sealed class SetupCheck(
                     () => instance.ReadHostSettingsAsync(ct), connected, ct)
                 .ConfigureAwait(false))));
 
-        return await ReadingAsync(items, naming).ConfigureAwait(false);
+        return await ReadingAsync(items, naming, mediaManagement).ConfigureAwait(false);
 
-        async Task<SetupReading> ReadingAsync(IReadOnlyList<SetupCheckItem> read, string? naming)
+        async Task<SetupReading> ReadingAsync(
+            IReadOnlyList<SetupCheckItem> read, string? naming, string? mediaManagement)
         {
             var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
             return new SetupReading(
@@ -132,7 +133,10 @@ internal sealed class SetupCheck(
                     clock.GetUtcNow(),
                     read,
                     WhisparrRenamingView.From(
-                        renamerActive, stored.Connection?.RenamingTurnedOff, naming)));
+                        renamerActive,
+                        stored.Connection?.RenamingTurnedOff,
+                        naming,
+                        RenameFoldersReason(mediaManagement) is SetupFailureReason.RenameFoldersOn)));
         }
     }
 

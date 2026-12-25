@@ -1,11 +1,11 @@
-// What the Renamer beside Whisparr Sync does to Whisparr's own renaming settings, and the one
-// setting that fails the setup check with or without it.
+// What the Renamer beside Whisparr Sync does to Whisparr's own rename settings, one of which fails the
+// setup check without it.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, switchRenamer, test } from "../../lib/connected-fixture.mjs";
 import { SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import { namingSettings } from "../../lib/reflect-owned-steps.mjs";
-import { changeMediaManagement } from "../../lib/whisparr-sync-fixtures.mjs";
+import { changeMediaManagement, mediaManagement } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Two wakes of the shipped worker, with room for the write itself.
 const TWO_WAKES_MS = 70_000;
@@ -40,7 +40,7 @@ async function readyWithFolderRenaming(api, instance, on) {
 test.describe("a Renamer that is off", () => {
   test.use({ renamer: "disabled" });
 
-  test("leaves Whisparr's renaming on, and turning it on turns that off and changes no other naming setting", async ({
+  test("leaves Whisparr's renaming on, and turning it on turns every rename setting off and changes nothing else", async ({
     connected,
   }) => {
     const { api, instance, namingAtConnect } = connected;
@@ -48,6 +48,7 @@ test.describe("a Renamer that is off", () => {
     expect(await readyWithFolderRenaming(api, instance, true)).toBe(false);
     expect(await readyWithFolderRenaming(api, instance, false)).toBe(true);
     expect(await namingSettings(instance)).toEqual(namingAtConnect);
+    const moving = await changeMediaManagement(instance, { autoRenameFolders: true });
 
     await switchRenamer(api, "enabled");
 
@@ -56,8 +57,15 @@ test.describe("a Renamer that is off", () => {
       renameMovies: false,
       renameScenes: false,
     });
-    expect(await readyWithFolderRenaming(api, instance, true)).toBe(false);
-    expect(await readyWithFolderRenaming(api, instance, false)).toBe(true);
+    await pollUntil(
+      () => mediaManagement(instance),
+      (settings) => !settings.autoRenameFolders,
+      { timeoutMs: TWO_WAKES_MS, intervalMs: 1_000, label: "folder renaming to be turned off" },
+    );
+    expect(await mediaManagement(instance)).toEqual({ ...moving, autoRenameFolders: false });
+
+    expect(await readyWithFolderRenaming(api, instance, true)).toBe(true);
+    expect((await mediaManagement(instance)).autoRenameFolders).toBe(false);
   });
 });
 

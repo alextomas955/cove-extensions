@@ -84,7 +84,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     public RenamerHost Extensions { get; } = RenamerHost.WithoutRenamer();
 
     /// <summary>The naming part of a setup reading for a Cove without Renamer.</summary>
-    public static WhisparrRenamingView NoRenaming { get; } = new(false, false, false, false);
+    public static WhisparrRenamingView NoRenaming { get; } = new(false, false, false, false, false);
 
     /// <summary>A setup reading with every check passed.</summary>
     public static SetupCheckView Ready { get; } = new(true, DateTimeOffset.UnixEpoch, [], NoRenaming);

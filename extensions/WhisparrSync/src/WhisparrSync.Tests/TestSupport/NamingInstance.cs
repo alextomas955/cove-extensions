@@ -7,28 +7,51 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-/// <summary>An instance that holds its naming resource and replaces the whole of it on a write.</summary>
+/// <summary>
+/// An instance that holds its naming and media management resources and replaces the whole of one on
+/// a write.
+/// </summary>
 internal sealed class NamingInstance
 {
     // A member no release this product knows declares, beside the resource an instance answered with.
     private const string UnknownMember = "laterFormat";
 
-    public NamingInstance(bool movies = false, bool scenes = false)
+    public NamingInstance(bool movies = false, bool scenes = false, bool folders = false)
     {
         Naming = Assert.IsType<JsonObject>(
             JsonNode.Parse(ProbeFixtures.Read("whisparr-v5-5.0.0.320-naming.json")));
         Naming[UnknownMember] = new JsonObject { ["kept"] = "{Scene Title}" };
         Person(movies, scenes);
+        MediaManagement = new JsonObject
+        {
+            ["id"] = 1,
+            ["recycleBin"] = "/config/recycle",
+            ["copyUsingHardlinks"] = true,
+            ["autoRenameFolders"] = folders,
+            [UnknownMember] = "kept",
+        };
         Handler = BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
             Answer, (method, _) => StopsAnsweringTheWrite && method == HttpMethod.Put);
     }
 
     public JsonObject Naming { get; private set; }
 
+    public JsonObject MediaManagement { get; private set; }
+
+    public bool FoldersOn => MediaManagement["autoRenameFolders"]!.GetValue<bool>();
+
     public BodyRecordingHandler Handler { get; }
 
     /// <summary>Answers a write as an instance whose stored formats no longer validate.</summary>
-    public bool RefusesTheWrite { get; set; }
+    public bool RefusesTheWrite
+    {
+        get => RefusesNaming && RefusesMediaManagement;
+        set => RefusesNaming = RefusesMediaManagement = value;
+    }
+
+    public bool RefusesNaming { get; set; }
+
+    public bool RefusesMediaManagement { get; set; }
 
     /// <summary>Takes a write and drops the connection inside the answer.</summary>
     public bool StopsAnsweringTheWrite { get; set; }
@@ -69,29 +92,37 @@ internal sealed class NamingInstance
 
     private (HttpStatusCode Status, string Answer) Answer(HttpMethod method, string path)
     {
-        if (path != "/api/v5/config/naming")
+        var naming = path == "/api/v5/config/naming";
+        if (!naming && path != "/api/v5/config/mediamanagement")
         {
-            // What else the setup check reads. Only the folder setting is held here.
+            // What else the setup check reads.
             Assert.Equal(HttpMethod.Get, method);
-            return path == "/api/v5/config/mediamanagement"
-                ? (HttpStatusCode.OK, """{"autoRenameFolders":false}""")
-                : (HttpStatusCode.NotFound, "");
+            return (HttpStatusCode.NotFound, "");
         }
 
         WhileAnswering();
         if (method == HttpMethod.Get)
         {
-            return (HttpStatusCode.OK, Naming.ToJsonString());
+            return (HttpStatusCode.OK, (naming ? Naming : MediaManagement).ToJsonString());
         }
 
-        if (RefusesTheWrite)
+        if (naming ? RefusesNaming : RefusesMediaManagement)
         {
             return (HttpStatusCode.BadRequest, """[{"propertyName":"StandardSceneFormat"}]""");
         }
 
-        Naming = Assert.IsType<JsonObject>(JsonNode.Parse(Handler.Requests[^1].Body));
+        var sent = Assert.IsType<JsonObject>(JsonNode.Parse(Handler.Requests[^1].Body));
+        if (naming)
+        {
+            Naming = sent;
+        }
+        else
+        {
+            MediaManagement = sent;
+        }
+
         return FailsAfterTheWrite
             ? (HttpStatusCode.BadGateway, "")
-            : (HttpStatusCode.Accepted, Naming.ToJsonString());
+            : (HttpStatusCode.Accepted, sent.ToJsonString());
     }
 }

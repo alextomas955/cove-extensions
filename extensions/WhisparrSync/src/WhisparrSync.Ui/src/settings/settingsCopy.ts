@@ -4,6 +4,8 @@ import type {
   PerformersInWhisparr,
   SetupCheckKind,
   UpgradeBehavior,
+  SetupFailureReason,
+  SetupSetting,
   WhisparrRenamingView,
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
@@ -893,11 +895,15 @@ export const RENAMER_NAMES_YOUR_FILES = "Renamer names your files";
  * @param turnedOff the settings Cove turned off, at least one of them
  */
 export function renamingTurnedOff(
-  turnedOff: Pick<WhisparrRenamingView, "renameScenesTurnedOff" | "renameMoviesTurnedOff">,
+  turnedOff: Pick<
+    WhisparrRenamingView,
+    "renameScenesTurnedOff" | "renameMoviesTurnedOff" | "renameFoldersTurnedOff"
+  >,
 ): string {
   const settings = [
     turnedOff.renameScenesTurnedOff ? "Rename Scenes" : null,
     turnedOff.renameMoviesTurnedOff ? "Rename Movies" : null,
+    turnedOff.renameFoldersTurnedOff ? "Automatically Rename Folders and Files" : null,
   ].filter((setting) => setting !== null);
   return `Cove turned off ${listWithAnd(settings)} in Whisparr, so that only Renamer names files.`;
 }
@@ -935,6 +941,33 @@ export const RENAMING_ALREADY_DECIDED =
 export const RENAMING_DISMISSED = "Notice dismissed.";
 
 export const RENAMER_IS_ON_AGAIN = "Renamer is on again, so Whisparr's file renaming stays off.";
+
+/** For each Whisparr setting Cove can change: the check it fails, and what the card says of it. */
+export const SETTING_FIX: Record<
+  SetupSetting,
+  {
+    check: SetupCheckKind;
+    reason: SetupFailureReason;
+    why: string;
+    button: string;
+    done: string;
+  }
+> = {
+  renameFolders: {
+    check: "renaming",
+    reason: "renameFoldersOn",
+    why: '"Automatically Rename Folders and Files" is on in Whisparr. It moves linked files out of the folders Cove made for them.',
+    button: "Turn it off",
+    done: 'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
+  },
+  hardLinks: {
+    check: "hardLinks",
+    reason: "hardLinksOff",
+    why: '"Use Hardlinks instead of Copy" is off in Whisparr, so each linked file would take up space twice.',
+    button: "Turn it on",
+    done: 'Cove turned on "Use Hardlinks instead of Copy" in Whisparr.',
+  },
+};
 
 /** The dashboard widget's heading, and the name it is offered under. */
 export const WIDGET_TITLE = "Whisparr Sync";

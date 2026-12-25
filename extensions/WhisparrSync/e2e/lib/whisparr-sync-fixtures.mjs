@@ -188,6 +188,10 @@ export async function whisparrAcquisitionSurface(api) {
 const MEDIA_MANAGEMENT_ROUTE = "/api/v5/config/mediamanagement";
 const isSettings = (json) => typeof json === "object" && json !== null && !Array.isArray(json);
 
+/** Every media management setting the instance holds, as it reports them. */
+export const mediaManagement = (api) =>
+  instanceRead(api, MEDIA_MANAGEMENT_ROUTE, "settings", isSettings);
+
 /**
  * Rewrites the instance's media-management settings with `change` applied, and answers with what
  * the instance then reports.
@@ -196,14 +200,14 @@ const isSettings = (json) => typeof json === "object" && json !== null && !Array
  * sent: a body carrying only the change would blank the rest.
  */
 export async function changeMediaManagement(api, change) {
-  const current = await instanceRead(api, MEDIA_MANAGEMENT_ROUTE, "settings", isSettings);
+  const current = await mediaManagement(api);
   const written = await api.put(MEDIA_MANAGEMENT_ROUTE, { ...current, ...change });
   if (written.status >= 300) {
     throw new Error(
       `whisparr instance: PUT ${MEDIA_MANAGEMENT_ROUTE} answered ${String(written.status)}: ${String(written.text).slice(0, 300)}`,
     );
   }
-  return await instanceRead(api, MEDIA_MANAGEMENT_ROUTE, "settings", isSettings);
+  return await mediaManagement(api);
 }
 
 /** One entity as the instance holds it right now, or null where it holds none. */

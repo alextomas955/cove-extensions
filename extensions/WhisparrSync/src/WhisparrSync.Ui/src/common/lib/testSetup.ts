@@ -40,6 +40,7 @@ export const SETUP_READY: SetupCheckView = {
     renamerActive: false,
     renameMoviesTurnedOff: false,
     renameScenesTurnedOff: false,
+    renameFoldersTurnedOff: false,
     acknowledged: false,
   },
 };

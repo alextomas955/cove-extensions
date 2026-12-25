@@ -39,12 +39,13 @@ A Whisparr Sync widget for Cove's home dashboard states whether the setup is com
 are in Whisparr's download queue, and when the last import arrived. It changes nothing.
 
 Cove shows the settings tab only to an account that may change application settings. Every control
-that changes Whisparr needs permission to configure extensions, and an account without it sees each
-such control as unavailable, with that reason. The
+that changes Whisparr needs permission to configure extensions. Outside the settings tab, an account
+without it sees each such control as unavailable, with that reason. The
 [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#who-can-open-and-change-these-settings)
 lists the permission each part needs.
 
-Every action that changes Whisparr stays unavailable while a setup check fails. The message links
+Every action that changes Whisparr stays unavailable while a setup check fails, except the buttons that
+fix the setup itself. The message links
 to the settings tab, which shows which check failed. The checks are
 the connection, the metadata source, Whisparr's root folders, Whisparr's automatic folder renaming
 and hard-link settings, Cove's write access to the library paths, and the registered import
@@ -57,9 +58,10 @@ says what each check means, and
 [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting#a-setup-check-fails)
 says how to fix each one.
 
-While the Renamer extension is on, this extension turns Whisparr's **Rename Movies** and **Rename
-Scenes** off, so that only one of the two names your files. It turns them back on only when you ask,
-once Renamer is off. Without Renamer it leaves both as you set them.
+While the Renamer extension is on, this extension turns Whisparr's **Rename Movies**, **Rename
+Scenes** and **Automatically Rename Folders and Files** off, so that only Renamer names your files. It
+turns the first two back on only when you ask, once Renamer is off. Without Renamer it leaves those two
+as you set them. The third must be off for setup to pass, with or without Renamer.
 
 It also calls a second third party: the metadata source the connected Whisparr uses, StashDB or
 ThePornDB, using the key Cove already holds for it. It asks for a scene count, a name lookup, covers

@@ -460,7 +460,7 @@ public sealed class SetupCheckTests : IDisposable
         Assert.Single(_log.Entries);
     }
 
-    // The person turned one of the two on again, so only the other is still one Cove turned off. With
+    // The person turned two on again, so only the third is still one Cove turned off. With
     // Renamer gone, an acknowledged change is theirs to decide about again.
     [Theory]
     [InlineData(RenamerState.Active, true, true)]
@@ -479,6 +479,7 @@ public sealed class SetupCheckTests : IDisposable
                     {
                         Movies = true,
                         Scenes = true,
+                        Folders = true,
                         Acknowledged = true,
                     },
                 },
@@ -487,11 +488,14 @@ public sealed class SetupCheckTests : IDisposable
         _instance.Answering(
             nameof(IWhisparrClient.ReadNamingSettingsAsync),
             RecordingWhisparrClient.Json(200, """{"renameMovies":true,"renameScenes":false}"""));
+        _instance.Answering(
+            nameof(IWhisparrClient.ReadMediaManagementAsync),
+            RecordingWhisparrClient.Json(200, """{"autoRenameFolders":true,"copyUsingHardlinks":true}"""));
 
         var reading = await RunAsync();
 
         Assert.Equal(
-            new WhisparrRenamingView(active, false, true, acknowledged), reading.View.Renaming);
+            new WhisparrRenamingView(active, false, true, false, acknowledged), reading.View.Renaming);
     }
 
     private async Task<RegistrationStatus?> RecordedCallbackAsync()

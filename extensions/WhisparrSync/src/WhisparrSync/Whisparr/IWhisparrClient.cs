@@ -284,6 +284,16 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> SetRenamingAsync(RenamingFlags members, bool enabled, CancellationToken ct);
 
+    /// <summary>
+    /// Turns the media management setting <paramref name="member"/> on or off, and changes nothing
+    /// else in the media management resource.
+    /// </summary>
+    /// <remarks>
+    /// The instance checks the whole resource on a write, so it can refuse one for another setting,
+    /// such as a recycle bin folder that is gone.
+    /// </remarks>
+    Task<WhisparrResponse> SetMediaManagementAsync(string member, bool enabled, CancellationToken ct);
+
     /// <summary>Reads the instance's whole general settings resource.</summary>
     /// <remarks>
     /// A read, for the setup check's Monitor New Items reading. Like the naming resource, the route

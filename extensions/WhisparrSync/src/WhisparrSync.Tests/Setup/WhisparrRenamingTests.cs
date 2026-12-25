@@ -11,8 +11,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Setup;
 
-// Over the shipped seam and an instance that replaces its whole naming resource on a write, so what
-// a write leaves out is lost here as it is in Whisparr.
+// Over the shipped seam and an instance that replaces a whole settings resource on a write, so what a
+// write leaves out is lost here as it is in Whisparr.
 public sealed class WhisparrRenamingTests : IDisposable
 {
     private const string Address = "http://whisparr:6969";
@@ -55,6 +55,47 @@ public sealed class WhisparrRenamingTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WithRenamerOnTheFolderRenameIsTurnedOffAndNothingElseChanges(bool scenes)
+    {
+        var instance = new NamingInstance(scenes: scenes, folders: true);
+        var before = instance.MediaManagement.DeepClone();
+
+        Assert.True(await Over(instance, RenamerHost.WithRenamer().Presence).SettleAsync(TestCt));
+
+        Assert.False(instance.FoldersOn);
+        instance.MediaManagement["autoRenameFolders"] = true;
+        Assert.True(
+            JsonNode.DeepEquals(before, instance.MediaManagement), instance.MediaManagement.ToJsonString());
+        Assert.False(instance.Flags.Any);
+        Assert.Equal(new RenamingTurnedOff { Scenes = scenes, Folders = true }, await RecordedAsync());
+    }
+
+    // Setup fails while the setting is on, with or without Renamer, so an offer to turn it back on
+    // would break the setup.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARenamerTurnedOffNeverOffersTheFolderRenameBack(bool scenes)
+    {
+        var instance = new NamingInstance(scenes: scenes, folders: true);
+        var renamer = RenamerHost.WithRenamer();
+        var renaming = Over(instance, renamer.Presence);
+        await renaming.SettleAsync(TestCt);
+        await renamer.DisableAsync();
+
+        Assert.Equal(
+            scenes ? RenamingActionOutcome.Done : RenamingActionOutcome.NothingTurnedOff,
+            (await renaming.TurnBackOnAsync(TestCt)).Outcome);
+        await renaming.SettleAsync(TestCt);
+
+        Assert.False(instance.FoldersOn);
+        Assert.Equal(scenes, instance.Flags.Scenes);
+        Assert.Null(await RecordedAsync());
+    }
+
+    [Theory]
     [InlineData(RenamerState.Absent)]
     [InlineData(RenamerState.Disabled)]
     [InlineData(RenamerState.Unresolvable)]
@@ -68,16 +109,41 @@ public sealed class WhisparrRenamingTests : IDisposable
         Assert.Null(await RecordedAsync());
     }
 
-    [Fact]
-    public async Task ARefusedWriteIsContainedWithOneLineAndRecordsNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARefusedWriteIsContainedWithOneLineAndRecordsNothing(bool scenes)
     {
-        var instance = new NamingInstance(scenes: true) { RefusesTheWrite = true };
+        var instance = new NamingInstance(scenes: scenes, folders: !scenes) { RefusesTheWrite = true };
 
         await Over(instance, RenamerHost.WithRenamer().Presence).SettleAsync(TestCt);
 
-        Assert.True(instance.Flags.Scenes);
+        Assert.Equal(scenes, instance.Flags.Scenes);
+        Assert.Equal(!scenes, instance.FoldersOn);
         Assert.Null(await RecordedAsync());
         Assert.Equal(LogLevel.Warning, Assert.Single(_log.Entries).Level);
+    }
+
+    // Whisparr checks each resource on its own, so a recycle bin folder that is gone refuses one write
+    // and not the other.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARefusalOfOneChangeLeavesTheOtherMadeAndRecorded(bool refusesNaming)
+    {
+        var instance = new NamingInstance(scenes: true, folders: true)
+        {
+            RefusesNaming = refusesNaming,
+            RefusesMediaManagement = !refusesNaming,
+        };
+
+        Assert.True(await Over(instance, RenamerHost.WithRenamer().Presence).SettleAsync(TestCt));
+
+        Assert.Equal(refusesNaming, instance.Flags.Scenes);
+        Assert.Equal(!refusesNaming, instance.FoldersOn);
+        Assert.Equal(
+            new RenamingTurnedOff { Scenes = !refusesNaming, Folders = refusesNaming },
+            await RecordedAsync());
     }
 
     // Whisparr may have taken the write, so the record stands. Without it the person would never be
@@ -153,16 +219,16 @@ public sealed class WhisparrRenamingTests : IDisposable
 
         Assert.False(instance.Flags.Scenes);
         Assert.Equal(
-            new WhisparrRenamingView(false, false, true, Acknowledged: false),
+            new WhisparrRenamingView(false, false, true, false, Acknowledged: false),
             WhisparrRenamingView.From(
-                renamer.Presence.IsActive(), await RecordedAsync(), instance.Naming.ToJsonString()));
+                renamer.Presence.IsActive(), await RecordedAsync(), instance.Naming.ToJsonString(), foldersOn: false));
 
         // Leaving it off is the person's answer, so it is not offered a second time.
         var left = await renaming.LeaveOffAsync(TestCt);
 
         Assert.Equal(
             new RenamingActionResult(
-                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, false, false)),
+                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, false, false, false)),
             left);
         Assert.Null(await RecordedAsync());
 
@@ -187,7 +253,7 @@ public sealed class WhisparrRenamingTests : IDisposable
 
         Assert.Equal(
             new RenamingActionResult(
-                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, true, false)),
+                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, true, false, false)),
             answered);
         Assert.True(await RecordedAsync() is { Scenes: true });
     }
@@ -227,7 +293,7 @@ public sealed class WhisparrRenamingTests : IDisposable
 
         Assert.Equal(
             new RenamingActionResult(
-                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, false, false)),
+                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, false, false, false)),
             turnedOn);
         Assert.True(JsonNode.DeepEquals(before, instance.Naming), instance.Naming.ToJsonString());
         Assert.Null(await RecordedAsync());

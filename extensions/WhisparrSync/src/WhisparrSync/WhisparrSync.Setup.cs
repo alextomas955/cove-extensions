@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Setup;
 
@@ -37,6 +38,15 @@ public sealed partial class WhisparrSync
              WhisparrRenaming renaming, CancellationToken ct)
                 => ActOnRenamingAsync(request, principal, renaming, ct))
             .WithName("WhisparrSyncActOnRenaming")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .DropsSetupReading();
+
+        endpoints.MapPost(SetupSettingRoute,
+            (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
+             WhisparrAccess whisparr, CancellationToken ct)
+                => ChangeSetupSettingAsync(request, principal, whisparr, ct))
+            .WithName("WhisparrSyncChangeSetupSetting")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
             .DropsSetupReading();
@@ -103,6 +113,28 @@ public sealed partial class WhisparrSync
             RenamingAction.LeaveOff => renaming.LeaveOffAsync(ct),
             _ => renaming.AcknowledgeAsync(ct),
         }).ConfigureAwait(false));
+    }
+
+    internal static async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
+        SetupSettingRequest request,
+        ICurrentPrincipalAccessor principal,
+        WhisparrAccess whisparr,
+        CancellationToken ct)
+    {
+        if (!HasConfigurePermission(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        ArgumentNullException.ThrowIfNull(request);
+
+        var change = request.Setting is SetupSetting.RenameFolders
+            ? SettingChange.MediaManagement(SetupCheck.RenameFoldersSetting, enabled: false)
+            : SettingChange.MediaManagement(SetupCheck.HardLinkSetting, enabled: true);
+        return TypedResults.Ok(new SetupSettingResult(
+            await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is { } binding
+                ? await change.ApplyAsync(whisparr, binding, ct).ConfigureAwait(false)
+                : SettingChangeOutcome.NotAnswered));
     }
 
     internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(

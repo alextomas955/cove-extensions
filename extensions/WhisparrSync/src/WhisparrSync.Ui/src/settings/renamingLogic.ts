@@ -14,7 +14,11 @@ export function renamingNotice(
   renaming: WhisparrRenamingView | null,
 ): "renamerNames" | "offer" | null {
   if (renaming === null) return null;
-  if (!renaming.renameMoviesTurnedOff && !renaming.renameScenesTurnedOff) return null;
-  if (renaming.renamerActive === true) return renaming.acknowledged ? null : "renamerNames";
-  return renaming.renamerActive === false ? "offer" : null;
+  const naming = renaming.renameMoviesTurnedOff || renaming.renameScenesTurnedOff;
+  if (renaming.renamerActive === true) {
+    const owed = naming || renaming.renameFoldersTurnedOff;
+    return owed && !renaming.acknowledged ? "renamerNames" : null;
+  }
+  // The folder setting alone is never offered back, because setup fails while it is on.
+  return naming && renaming.renamerActive === false ? "offer" : null;
 }
