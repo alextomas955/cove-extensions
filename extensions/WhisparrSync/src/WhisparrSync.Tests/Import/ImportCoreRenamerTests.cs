@@ -35,8 +35,7 @@ public sealed class ImportCoreRenamerTests
 
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(InTheLibrary));
 
-        var batch = Assert.Single(ingest.StartedLinking());
-        var download = Assert.Single(batch);
+        var download = Assert.Single(ingest.LeftToLink());
         Assert.Equal((1, RemoteId, true), (download.VideoId, download.RemoteId, download.TellRenamer));
         Assert.Equal(InTheLibrary, ingest.Library.FilePaths[download.FileId]);
         Assert.Empty(ingest.UpdatesPublished);
@@ -53,7 +52,7 @@ public sealed class ImportCoreRenamerTests
 
         await ingest.DeliverAsync(InTheLibrary);
 
-        Assert.Empty(ingest.StartedLinking());
+        Assert.Empty(ingest.LeftToLink());
         Assert.Empty(ingest.UpdatesPublished);
         Assert.Equal([InTheLibrary], await ingest.ScannedAsync());
     }
@@ -67,17 +66,17 @@ public sealed class ImportCoreRenamerTests
 
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(InTheTree));
 
-        Assert.Empty(ingest.StartedLinking());
+        Assert.Empty(ingest.LeftToLink());
         Assert.Equal([PlacedFromTheTree], await ingest.ScannedAsync());
     }
 
     // The backstop reads the delivery's own record later, and the record at its mark on every pass. A
     // link on disk does not say that Whisparr took it.
     [Theory]
-    [InlineData(false, 1)]
-    [InlineData(true, 0)]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ADownloadWithALinkOnDiskIsLinkedAgainUnlessAnEarlierPassReadItsRecord(
-        bool readByAnEarlierPass, int jobs)
+        bool readByAnEarlierPass)
     {
         var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
         ingest.Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
@@ -88,7 +87,7 @@ public sealed class ImportCoreRenamerTests
             ImportOutcome.AlreadyHeld,
             await ingest.DeliverAsync(InTheLibrary, readByAnEarlierPass));
 
-        Assert.Equal(jobs, ingest.StartedLinking().Count);
+        Assert.Equal(readByAnEarlierPass, ingest.LeftToLink().Count == 0);
     }
 
     // Cove raises only a creation for a new video, and Renamer listens for updates.
@@ -181,12 +180,11 @@ public sealed class ImportCoreRenamerTests
             new(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance);
 
         private readonly PresentPaths _paths = new(Size);
-        private readonly List<IReadOnlyList<DownloadToLink>> _started = [];
         private readonly RenamerFollowUp _renamer;
 
         public Ingest(RenamerPresence renamer)
         {
-            _renamer = new RenamerFollowUp(renamer, _started.Add, videoId =>
+            _renamer = new RenamerFollowUp(renamer, _scan, videoId =>
             {
                 UpdatesPublished.Add(videoId);
                 return Renaming;
@@ -221,11 +219,7 @@ public sealed class ImportCoreRenamerTests
                     },
                     TestCt);
 
-        public List<IReadOnlyList<DownloadToLink>> StartedLinking()
-        {
-            _renamer.StartLinking();
-            return _started;
-        }
+        public IReadOnlyList<DownloadToLink> LeftToLink() => _renamer.Take();
 
         public async Task<IReadOnlyList<string>> ScannedAsync()
         {

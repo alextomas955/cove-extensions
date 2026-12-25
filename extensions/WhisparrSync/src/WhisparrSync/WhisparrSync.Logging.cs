@@ -117,7 +117,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2113, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a follow-up scan could not be started; the next wake tries again")]
+        Message = "[WhisparrSync] what an import left to do could not be started; the next wake tries again")]
     internal static partial void FollowUpFaulted(ILogger logger, Exception failure);
 
     [LoggerMessage(

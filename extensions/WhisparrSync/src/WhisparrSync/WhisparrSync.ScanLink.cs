@@ -115,8 +115,11 @@ public sealed partial class WhisparrSync
         });
 
     private bool AddedFilesLinkPending(BackgroundWork work)
-        => work.Jobs.GetAllJobs().Any(job =>
-            string.Equals(job.Type, OwnJobTypePrefix + ReflectOwnedJob.AddedFilesJobId, StringComparison.Ordinal)
+        => HasPendingJob(work.Jobs, ReflectOwnedJob.AddedFilesJobId);
+
+    private bool HasPendingJob(IJobService jobs, string jobId)
+        => jobs.GetAllJobs().Any(job =>
+            string.Equals(job.Type, OwnJobTypePrefix + jobId, StringComparison.Ordinal)
             && job.Status is JobStatus.Pending);
 
     // The host dispatches events at the same time as each other, so the check and the enqueue are one

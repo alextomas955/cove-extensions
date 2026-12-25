@@ -4,21 +4,68 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Renaming;
+using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // One job for the batch, and exclusive for the reason one scene's is.
-    internal void EnqueueDownloadLink(
-        IServiceScopeFactory scopes, IReadOnlyList<DownloadToLink> downloads)
+    // Only a held setup reading is consulted, as a scan does: the job would refuse and send nothing.
+    private void StartLinkingDownloads(
+        IServiceProvider services, IServiceScopeFactory scopes, RenamerFollowUp renamer)
+    {
+        if (!renamer.AnyToLink)
+        {
+            return;
+        }
+
+        if (!renamer.IsActive)
+        {
+            renamer.LeaveToTheScan();
+        }
+        else if (!renamer.WaitsForSetup)
+        {
+            if (services.GetRequiredService<SetupReadingHold>().HeldNotReady)
+            {
+                renamer.WaitForSetup([]);
+            }
+            else
+            {
+                EnqueueDownloadLink(scopes);
+            }
+        }
+    }
+
+    private static async Task ReadSetupAgainAsync(
+        IServiceProvider services,
+        IServiceScopeFactory scopes,
+        RenamerFollowUp renamer,
+        CancellationToken ct)
+    {
+        if (renamer.WaitsForSetup
+            && (await services.GetRequiredService<SetupReadingHold>().ReadAsync(scopes, ct)
+                .ConfigureAwait(false)).View.Ready)
+        {
+            renamer.SetupIsReady();
+        }
+    }
+
+    // A job still waiting to start takes what has arrived when it does, so no second one is enqueued.
+    // Exclusive for the reason one scene's is.
+    internal void EnqueueDownloadLink(IServiceScopeFactory scopes)
     {
         using var scope = scopes.CreateScope();
-        scope.ServiceProvider.GetRequiredService<IJobService>().Enqueue(
-            OwnJobTypePrefix + ReflectOwnedJob.JobId,
+        var jobs = scope.ServiceProvider.GetRequiredService<IJobService>();
+        if (HasPendingJob(jobs, ReflectOwnedJob.DownloadsJobId))
+        {
+            return;
+        }
+
+        jobs.Enqueue(
+            OwnJobTypePrefix + ReflectOwnedJob.DownloadsJobId,
             $"[{Name}] Link new downloads",
-            (progress, ct) => RunDownloadLinkAsync(downloads, scopes, progress, ct),
+            (progress, ct) => RunDownloadLinkAsync(scopes, progress, ct),
             exclusive: true);
     }
 
@@ -30,15 +77,15 @@ public sealed partial class WhisparrSync
     // linked still needs its previews. They are noted once every rename has finished, because the scan
     // reads their names when it starts.
     private async Task RunDownloadLinkAsync(
-        IReadOnlyList<DownloadToLink> downloads,
-        IServiceScopeFactory scopes,
-        CoreJobProgress progress,
-        CancellationToken ct)
+        IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
     {
+        using var scope = scopes.CreateScope();
+        var followUp = scope.ServiceProvider.GetRequiredService<ImportFollowUp>();
+        var downloads = followUp.Renamer.Take();
         var linked = new HashSet<int>();
         try
         {
-            await RunSceneLinksAsync(
+            var setupIsReady = await RunSceneLinksAsync(
                     [.. downloads.Select(download => new SceneToLink(
                         download.VideoId, download.RemoteId, download.FileId))],
                     scopes,
@@ -46,12 +93,19 @@ public sealed partial class WhisparrSync
                     progress,
                     ct)
                 .ConfigureAwait(false);
+            if (setupIsReady)
+            {
+                followUp.Renamer.SetupIsReady();
+            }
+            else
+            {
+                followUp.Renamer.WaitForSetup(downloads);
+            }
         }
         finally
         {
             await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
-                var followUp = services.GetRequiredService<ImportFollowUp>();
                 var library = services.GetRequiredService<ICoveLibraryPort>();
                 foreach (var download in downloads)
                 {

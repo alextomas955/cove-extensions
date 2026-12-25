@@ -81,7 +81,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 await ContainedAsync(
                     () =>
                     {
-                        followUp.Renamer.StartLinking();
+                        StartLinkingDownloads(services, scopes, followUp.Renamer);
                         return Task.CompletedTask;
                     },
                     WhisparrSyncLog.FollowUpFaulted,
@@ -125,6 +125,10 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 }
 
                 lastPassStartedAt = clock.GetUtcNow();
+                await ContainedAsync(
+                    () => ReadSetupAgainAsync(services, scopes, followUp.Renamer, ct),
+                    WhisparrSyncLog.FollowUpFaulted,
+                    ct).ConfigureAwait(false);
                 await ContainedAsync(
                     () => PassAsync(scopes, ct),
                     WhisparrSyncLog.BackstopPassFaulted,

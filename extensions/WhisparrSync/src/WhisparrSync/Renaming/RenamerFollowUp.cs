@@ -1,3 +1,4 @@
+using WhisparrSync.Import;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync.Renaming;
@@ -12,18 +13,24 @@ internal sealed record DownloadToLink(int VideoId, string RemoteId, int FileId, 
 // lose the file and download it again. Linking the scene first makes Whisparr record the name in the
 // tree, which no rename changes.
 //
+// A download stays here until a job that has started takes it, because Cove drops a job cancelled
+// before it started without running any of it.
+//
 // Held in memory only. A download a restart loses keeps the library's name in Whisparr until its scene
 // is linked.
 internal sealed class RenamerFollowUp(
     RenamerPresence renamer,
-    Action<IReadOnlyList<DownloadToLink>> startLinking,
+    FollowUpScanCoalescer scan,
     Func<int, Task> raiseUpdated)
 {
-    // What one job links, and the most that waits for a wake.
+    // The most downloads one job links.
     internal const int BatchCeiling = 100;
 
     private readonly Lock _gate = new();
-    private readonly List<DownloadToLink> _pending = [];
+
+    // By video, because Whisparr records one file for a scene.
+    private readonly OrderedDictionary<int, DownloadToLink> _toLink = [];
+    private bool _waitsForSetup;
 
     // An unread answer counts as absent, so nothing changes for a reader who may not have Renamer.
     public bool IsActive => renamer.IsActive() is true;
@@ -32,32 +39,112 @@ internal sealed class RenamerFollowUp(
     // once that rename has.
     public Task RaiseUpdatedAsync(int videoId) => raiseUpdated(videoId);
 
+    public bool AnyToLink
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _toLink.Count > 0;
+            }
+        }
+    }
+
+    // Whether the downloads wait for the setup checks to pass, so no job is started for them.
+    public bool WaitsForSetup
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _waitsForSetup && _toLink.Count > 0;
+            }
+        }
+    }
+
     public void NoteToLink(DownloadToLink download)
     {
         lock (_gate)
         {
-            _pending.Add(download);
-            if (_pending.Count < BatchCeiling)
+            KeepUnderTheLock(download);
+            if (_waitsForSetup)
             {
-                return;
+                scan.Note(download.FileId);
             }
         }
-
-        StartLinking();
     }
 
-    public void StartLinking()
+    public IReadOnlyList<DownloadToLink> Take()
     {
-        DownloadToLink[] batch;
         lock (_gate)
         {
-            batch = [.. _pending];
-            _pending.Clear();
+            DownloadToLink[] batch = [.. _toLink.Values.Take(BatchCeiling)];
+            foreach (var download in batch)
+            {
+                _toLink.Remove(download.VideoId);
+            }
+
+            return batch;
+        }
+    }
+
+    // Keeps every download, and those a job took and could not link, until SetupIsReady. Nothing says
+    // when that will be, so their files are left to the scan now.
+    public void WaitForSetup(IReadOnlyList<DownloadToLink> taken)
+    {
+        lock (_gate)
+        {
+            foreach (var download in taken)
+            {
+                KeepUnderTheLock(download);
+            }
+
+            _waitsForSetup = true;
+            NoteAllForTheScanUnderTheLock();
+        }
+    }
+
+    public void SetupIsReady()
+    {
+        lock (_gate)
+        {
+            _waitsForSetup = false;
+        }
+    }
+
+    // For a Renamer that was turned off: no rename is left to protect the downloads from.
+    public void LeaveToTheScan()
+    {
+        lock (_gate)
+        {
+            NoteAllForTheScanUnderTheLock();
+            _toLink.Clear();
+            _waitsForSetup = false;
+        }
+    }
+
+    // Of two files of one video the later one is Whisparr's now. The other still needs its previews.
+    private void KeepUnderTheLock(DownloadToLink download)
+    {
+        if (_toLink.TryGetValue(download.VideoId, out var other))
+        {
+            var (later, earlier) = other.FileId > download.FileId ? (other, download) : (download, other);
+            if (later.FileId != earlier.FileId)
+            {
+                scan.Note(earlier.FileId);
+            }
+
+            download = later with { TellRenamer = later.TellRenamer || earlier.TellRenamer };
         }
 
-        if (batch.Length > 0)
+        _toLink[download.VideoId] = download;
+    }
+
+    private void NoteAllForTheScanUnderTheLock()
+    {
+        foreach (var download in _toLink.Values)
         {
-            startLinking(batch);
+            scan.Note(download.FileId);
         }
     }
 }

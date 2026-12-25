@@ -54,6 +54,9 @@ public static class ReflectOwnedJob
     /// <summary>The job that links the files a Cove library scan added.</summary>
     public const string AddedFilesJobId = "link-added-files";
 
+    /// <summary>The id of the run over the files Whisparr has just downloaded.</summary>
+    public const string DownloadsJobId = "link-new-downloads";
+
     internal const string MoreAddedFilesLeftSentence =
         "Cove added more files than one job takes. The job after each later scan takes the next "
         + "ones.";

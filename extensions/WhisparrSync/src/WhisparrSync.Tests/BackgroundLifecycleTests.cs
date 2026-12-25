@@ -1,4 +1,5 @@
 using Cove.Core.Auth;
+using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -494,33 +495,131 @@ public sealed class BackgroundLifecycleTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
     }
 
+    // Cove drops a job cancelled while it waited to start without running any of it.
     [Fact]
-    public async Task DownloadsLeftToLinkAreStartedOnAWake()
+    public async Task DownloadsAreLinkedByOneWaitingJobAndByAnotherWhereThatOneWasCancelled()
     {
         var clock = new ManualTimeProvider(Start);
         var store = WatchedSeeded(EveryThirdWake);
-        var started = new List<IReadOnlyList<DownloadToLink>>();
-        var renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => Task.CompletedTask);
-        var extension = WhisparrSyncFixture.Create();
+        var jobs = new RecordingJobService();
+        var scan = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
+        var renamer = new RenamerFollowUp(
+            RenamerHost.WithRenamer().Presence, scan, _ => Task.CompletedTask);
         await using var services = WorkerServices(
             clock,
             new PassInstance(clock, blocking: false),
             store,
-            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
+            scan,
             new RecordingLibrary(reached: true, ["/data"]),
-            renamer: renamer);
+            renamer: renamer,
+            jobs: jobs);
         using var stop = new CancellationTokenSource();
 
-        var worker = extension.RunAsync(services, stop.Token);
+        var worker = WhisparrSyncFixture.Create().RunAsync(services, stop.Token);
         await clock.TimerCreatedAsync();
 
+        // Each read comes after the step that starts the job, on the same wake.
         renamer.NoteToLink(new DownloadToLink(1, "a scene", 1000, TellRenamer: true));
+        for (var wake = 1; wake <= 2; wake++)
+        {
+            clock.Advance(WorkerPeriod);
+            await store.ReadAsync(wake);
+            Assert.Single(jobs.Enqueued);
+        }
+
+        Assert.True(jobs.Cancel(Assert.Single(jobs.GetAllJobs()).Id));
         clock.Advance(WorkerPeriod);
+        await store.ReadAsync(3);
 
-        // Read after the step that starts the job, on the same wake.
-        await store.ReadAsync(1);
+        Assert.Equal(2, jobs.Enqueued.Count);
+        Assert.True(renamer.AnyToLink);
 
-        Assert.Single(started);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
+    }
+
+    // The job would refuse and send nothing, and one for each wake would fill Cove's job list.
+    [Fact]
+    public async Task WhileASetupCheckFailsNoJobIsStartedAndTheDownloadsAreLinkedOnceAPassFindsItReady()
+    {
+        var clock = new ManualTimeProvider(Start);
+        var store = WatchedSeeded(EveryThirdWake);
+        var pass = new PassInstance(clock, blocking: false);
+        var jobs = new RecordingJobService();
+        var library = new RecordingLibrary(reached: true, ["/data"]);
+        var scan = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
+        var renamer = new RenamerFollowUp(
+            RenamerHost.WithRenamer().Presence, scan, _ => Task.CompletedTask);
+        var view = MonitorHost.NotReady;
+        var setup = new SetupReadingHold(
+            (_, _) => Task.FromResult(new SetupReading("http://whisparr:6969", view)), clock);
+        await using var services = WorkerServices(
+            clock, pass, store, scan, library, renamer: renamer, jobs: jobs, setup: setup);
+        await setup.FreshAsync(
+            services.GetRequiredService<IServiceScopeFactory>(), TestContext.Current.CancellationToken);
+        using var stop = new CancellationTokenSource();
+
+        var worker = WhisparrSyncFixture.Create().RunAsync(services, stop.Token);
+        await clock.TimerCreatedAsync();
+
+        renamer.NoteToLink(
+            new DownloadToLink(1, "a scene", library.Adds("/data/scene.mp4"), TellRenamer: true));
+        clock.Advance(WorkerPeriod);
+        await pass.ReturnedAsync(1);
+        view = MonitorHost.Ready;
+        for (var wake = 2; wake <= 4; wake++)
+        {
+            clock.Advance(WorkerPeriod);
+            await store.ReadAsync(wake);
+            Assert.Empty(jobs.Enqueued);
+        }
+
+        Assert.Equal(["/data/scene.mp4"], Assert.Single(library.Scans));
+
+        await pass.ReturnedAsync(2);
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(5);
+        Assert.Single(jobs.Enqueued);
+
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
+    }
+
+    [Fact]
+    public async Task DownloadsLeftWhenRenamerIsTurnedOffAreScannedAndNotLinked()
+    {
+        var clock = new ManualTimeProvider(Start);
+        var store = WatchedSeeded(EveryThirdWake);
+        var jobs = new RecordingJobService();
+        var library = new RecordingLibrary(reached: true, ["/data"]);
+        var scan = new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance);
+        var extensions = RenamerHost.WithRenamer();
+        var renamer = new RenamerFollowUp(extensions.Presence, scan, _ => Task.CompletedTask);
+        await using var services = WorkerServices(
+            clock,
+            new PassInstance(clock, blocking: false),
+            store,
+            scan,
+            library,
+            renamer: renamer,
+            jobs: jobs);
+        using var stop = new CancellationTokenSource();
+
+        var worker = WhisparrSyncFixture.Create().RunAsync(services, stop.Token);
+        await clock.TimerCreatedAsync();
+
+        renamer.NoteToLink(
+            new DownloadToLink(1, "a scene", library.Adds("/data/scene.mp4"), TellRenamer: true));
+        await extensions.DisableAsync();
+        for (var wake = 1; wake <= 2; wake++)
+        {
+            clock.Advance(WorkerPeriod);
+            await store.ReadAsync(wake);
+        }
+
+        Assert.Empty(jobs.Enqueued);
+        Assert.False(renamer.AnyToLink);
+        Assert.Equal(["/data/scene.mp4"], Assert.Single(library.Scans));
 
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
@@ -584,16 +683,21 @@ public sealed class BackgroundLifecycleTests
         ICoveLibraryPort? library,
         RenamerHost? extensions = null,
         NamingInstance? naming = null,
-        RenamerFollowUp? renamer = null)
+        RenamerFollowUp? renamer = null,
+        RecordingJobService? jobs = null,
+        SetupReadingHold? setup = null)
     {
         var options = new OptionsStore(store, NullLogger.Instance);
         var services = new ServiceCollection()
             .AddSingleton(clock)
             .AddSingleton(ImportCores.FollowingUp(followUp, renamer))
+            .AddSingleton<IJobService>(jobs ?? new RecordingJobService())
+            .AddSingleton(setup ?? SetupHolds.HoldingNothing())
+            .AddScoped(_ => ExtensionTables.HoldingTheTestInstance())
             .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddScoped(_ => options)
             .AddScoped(resolved => NewPass(
-                pass, clock, followUp, resolved.GetRequiredService<OptionsWriteGate>()))
+                pass, clock, followUp, library, resolved.GetRequiredService<OptionsWriteGate>()))
             .AddSingleton((extensions ?? RenamerHost.WithoutRenamer()).Presence)
             .AddScoped(resolved => (extensions ?? RenamerHost.WithoutRenamer()).Renaming(
                 (naming ?? new NamingInstance()).Access(
@@ -612,7 +716,11 @@ public sealed class BackgroundLifecycleTests
     // The real pass over a connection of its own. Its options are held apart from the store the
     // worker reads the interval from, so a case counting that store's reads counts the worker's alone.
     private static BackstopPass NewPass(
-        PassInstance instance, TimeProvider clock, FollowUpScanCoalescer followUp, OptionsWriteGate gate)
+        PassInstance instance,
+        TimeProvider clock,
+        FollowUpScanCoalescer followUp,
+        ICoveLibraryPort? held,
+        OptionsWriteGate gate)
     {
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         options
@@ -621,7 +729,7 @@ public sealed class BackgroundLifecycleTests
                 TestContext.Current.CancellationToken)
             .GetAwaiter()
             .GetResult();
-        var library = new RecordingLibrary(reached: true, ["/data"]);
+        var library = held ?? new RecordingLibrary(reached: true, ["/data"]);
 
         return new BackstopPass(
             new WhisparrAccess(

@@ -194,10 +194,7 @@ public sealed class BackstopPassTests
     [Fact]
     public async Task WithRenamerActiveAPassLeavesTheScanToTheQuietPeriod()
     {
-        using var pass = new Pass(mark: Noon.AddMinutes(-5))
-        {
-            Renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, _ => Task.CompletedTask),
-        };
+        using var pass = new Pass(mark: Noon.AddMinutes(-5)) { RenamerIsActive = true };
         pass.Answering(Page([]));
         await pass.FollowUp.NoteImportedAsync(
             pass.Library.Adds("/data/scene.mp4"), pass.Library, TestContext.Current.CancellationToken);
@@ -900,7 +897,7 @@ public sealed class BackstopPassTests
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
 
-        public RenamerFollowUp? Renamer { get; init; }
+        public bool RenamerIsActive { get; init; }
 
         public PresentPaths Paths { get; } = new();
 
@@ -935,17 +932,25 @@ public sealed class BackstopPassTests
                         Library,
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),
-                        ImportCores.FollowingUp(FollowUp, Renamer),
+                        FollowingUp(),
                         Providers,
                         NullLogger.Instance),
                     new FixedClock(Now),
-                    ImportCores.FollowingUp(FollowUp, Renamer),
+                    FollowingUp(),
                     Library,
                     _trail)
                 .RunAsync(TestContext.Current.CancellationToken);
 
         public Task<WhisparrSyncOptions> StoredAsync()
             => _options.LoadAsync(TestContext.Current.CancellationToken);
+
+        private ImportFollowUp FollowingUp()
+            => ImportCores.FollowingUp(
+                FollowUp,
+                RenamerIsActive
+                    ? new RenamerFollowUp(
+                        RenamerHost.WithRenamer().Presence, FollowUp, _ => Task.CompletedTask)
+                    : null);
 
         private IWhisparrClient ClientForRun()
         {

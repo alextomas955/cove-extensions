@@ -54,7 +54,17 @@ internal sealed class RecordingJobService : IJobService
         _jobs[jobId] = _jobs[jobId] with { Status = JobStatus.Completed };
     }
 
-    public bool Cancel(string jobId) => false;
+    // The host drops a job cancelled before it started without calling its body.
+    public bool Cancel(string jobId)
+    {
+        if (_jobs.GetValueOrDefault(jobId) is not { Status: JobStatus.Pending } pending)
+        {
+            return false;
+        }
+
+        _jobs[jobId] = pending with { Status = JobStatus.Cancelled };
+        return true;
+    }
 
     public bool ReorderQueued(string jobId, string? beforeJobId) => false;
 

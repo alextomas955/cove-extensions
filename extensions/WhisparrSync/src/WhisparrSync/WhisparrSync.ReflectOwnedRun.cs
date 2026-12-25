@@ -70,8 +70,8 @@ public sealed partial class WhisparrSync
     }
 
     // Each scene through the same hand-over an entity's run gives its own, so the scene gets the same
-    // folder, the same names and the same entry.
-    private async Task RunSceneLinksAsync(
+    // folder, the same names and the same entry. False where a setup check failed and nothing was sent.
+    private async Task<bool> RunSceneLinksAsync(
         IReadOnlyList<SceneToLink> scenes,
         IServiceScopeFactory scopes,
         Action<SceneToLink> handedOver,
@@ -82,7 +82,7 @@ public sealed partial class WhisparrSync
         if (refused is not null)
         {
             progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
-            return;
+            return false;
         }
 
         var run = await ReflectOwnedJob.RunScenesAsync(
@@ -98,6 +98,8 @@ public sealed partial class WhisparrSync
         {
             throw new WhisparrStoppedAnsweringException();
         }
+
+        return true;
     }
 
     private async Task RunAddedFilesLinkAsync(
