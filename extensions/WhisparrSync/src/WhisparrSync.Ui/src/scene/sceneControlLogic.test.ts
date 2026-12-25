@@ -228,6 +228,13 @@ describe("the line after a press", () => {
   ])("does not say that nothing was changed for a %s Exclude", (refusal, sentence) => {
     expect(actionLine(pressed({ verb: "exclude", refusal }))).toEqual({ sentence, failed: true });
   });
+
+  it("does not say that nothing was changed for an Exclude with no answer", () => {
+    expect(actionLine(pressed({ verb: "exclude", failed: true }))).toEqual({
+      sentence: "Cove could not finish the change. Try again.",
+      failed: true,
+    });
+  });
 });
 
 describe("what a read's own refusal states", () => {

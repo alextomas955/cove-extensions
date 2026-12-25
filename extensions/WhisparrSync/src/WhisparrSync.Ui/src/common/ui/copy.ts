@@ -145,7 +145,7 @@ export const STATUS_COULD_NOT_BE_READ = "Cove could not read the Whisparr status
 export const ACTION_DID_NOT_REACH_WHISPARR =
   "Cove could not finish the change. Nothing was changed. Try again.";
 
-/** An action on a studio or performer page that did not finish. */
+/** An action on a studio or performer page, or an Exclude on a scene, that did not finish. */
 export const CHANGE_DID_NOT_FINISH = "Cove could not finish the change. Try again.";
 
 /** An action on a studio or performer page that Whisparr declined. */

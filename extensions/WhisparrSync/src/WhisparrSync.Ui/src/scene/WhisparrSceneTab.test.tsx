@@ -553,7 +553,7 @@ test.each([
   [
     "no answer at all",
     () => Promise.reject(new Error("nothing answered")),
-    copy.ACTION_DID_NOT_REACH_WHISPARR,
+    "Cove could not finish the change. Try again.",
   ],
 ])("a verb met with %s states that beneath the controls", async (_named, reply, sentence) => {
   const user = userEvent.setup();
@@ -564,6 +564,17 @@ test.each([
 
   expect((await screen.findByText(sentence)).closest("[role='status']")).not.toBeNull();
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
+});
+
+test("the scene is read again after an Exclude with no answer, which can have unmonitored it", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/exclude", () => Promise.reject(new Error("nothing answered")));
+  await mount(view());
+
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  await user.click(control("Exclude"));
+
+  expect(await screen.findByRole("button", { name: "Monitor" })).toBeTruthy();
 });
 
 test("an add the instance cannot place is stated on screen with the settings path as a link", async () => {

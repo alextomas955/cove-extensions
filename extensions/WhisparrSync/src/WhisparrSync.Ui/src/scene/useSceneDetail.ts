@@ -91,7 +91,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
     mutationFn: async ({ coveId: id, verb }: SceneAction) =>
       (await SCENE_VERBS[verb]({ path: { coveId: id }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
-    onSuccess: (_answer, { coveId: id }) => {
+    // After a failure too: Exclude can unmonitor the scene and then get no answer.
+    onSettled: (_answer, _error, { coveId: id }) => {
       // Not awaited: the controls are released when the verb is answered, not when the read lands.
       void queryClient.invalidateQueries({
         queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId: id } }),

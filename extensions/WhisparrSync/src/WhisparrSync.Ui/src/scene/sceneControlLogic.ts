@@ -15,6 +15,7 @@ import {
   ACTION_DID_NOT_REACH_WHISPARR,
   callerMayNotReach,
   callerMayNotRead,
+  CHANGE_DID_NOT_FINISH,
   COULD_NOT_REACH_WHISPARR,
   DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
   DOWNLOAD_REASON_IS_IN_WHISPARR,
@@ -241,12 +242,18 @@ export interface SceneActionOutcome {
 
 /** What the last press did, or null where the tab already shows it. */
 export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
+  // Exclude can unmonitor the scene and then fail to exclude it, so its failure and its refusal are
+  // stated in the sentences that do not say that nothing was changed.
+  const excluding = action.verb === "exclude";
   // A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined.
-  if (action.failed) return { sentence: ACTION_DID_NOT_REACH_WHISPARR, failed: true };
-  // Exclude can unmonitor the scene and then fail to exclude it, so its refusal is stated in the
-  // sentences that do not say that nothing was changed.
+  if (action.failed) {
+    return {
+      sentence: excluding ? CHANGE_DID_NOT_FINISH : ACTION_DID_NOT_REACH_WHISPARR,
+      failed: true,
+    };
+  }
   const refused =
-    action.verb === "exclude" && action.refusal !== null
+    excluding && action.refusal !== null
       ? sceneReadRefusal(action.refusal, action.source)
       : verbRefusal(action.refusal, action.source);
   if (refused !== null) return { sentence: refused, failed: true };
