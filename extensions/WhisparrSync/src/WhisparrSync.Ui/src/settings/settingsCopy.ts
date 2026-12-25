@@ -295,7 +295,7 @@ export const WEBHOOK_COPY = "Copy URL";
 export const WEBHOOK_BY_HAND =
   'Add a Webhook connection in Whisparr\'s Settings → Connect. Paste the URL into "Webhook URL". Add this header under "Headers".';
 
-/** Stands where the webhook secret would be. The secret is copied, never shown. */
+/** Stands where the webhook secret would be. The secret is shown only where it cannot be copied. */
 export const WEBHOOK_SECRET_MASK = "••••••••";
 
 /** The control that puts the header's value, the webhook secret, on the clipboard. */

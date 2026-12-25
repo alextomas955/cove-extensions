@@ -162,7 +162,9 @@ function ByHand({
   registration,
   whisparrBase,
 }: Readonly<{ registration: UseRegistration; whisparrBase: string }>) {
-  const { view, url } = registration;
+  const { view, url, copyResult } = registration;
+  // Without a clipboard the reader copies the value from the page, so it has to be on the page.
+  const secretShown = copyResult.status === "failed" && copyResult.target === "secret";
   return (
     <div className="space-y-4">
       <p className={HELPER_CLASS}>
@@ -187,21 +189,23 @@ function ByHand({
               showReason
               onClick={registration.copy}
             />
-            <CopyOutcome result={registration.copyResult} target="url" />
+            <CopyOutcome result={copyResult} target="url" />
           </div>
         )}
       </Field>
       {view === null ? null : (
         <div className="flex flex-wrap items-center gap-3">
           <span className={VALUE_MONO_CLASS}>{view.secretHeader}</span>
-          <span className={VALUE_MONO_CLASS}>{WEBHOOK_SECRET_MASK}</span>
+          <span className={`break-all ${VALUE_MONO_CLASS}`}>
+            {secretShown ? view.secret : WEBHOOK_SECRET_MASK}
+          </span>
           <DisabledControl
             name={WEBHOOK_COPY_SECRET}
             variant="ghost"
             reason={null}
             onClick={registration.copySecret}
           />
-          <CopyOutcome result={registration.copyResult} target="secret" />
+          <CopyOutcome result={copyResult} target="secret" />
         </div>
       )}
     </div>
