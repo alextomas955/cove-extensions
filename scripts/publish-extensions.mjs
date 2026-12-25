@@ -6,6 +6,7 @@
 //
 // No extension is named below. The selection predicate is the one playwright.config.mjs derives its
 // projects from, so an extension that gains an e2e suite gains its publish step with no edit here.
+// Catalog names given as arguments narrow the run to those entries.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -132,7 +133,11 @@ function publishEntry(entry, label) {
 
 function main() {
   const entries = readCatalogEntries();
-  const selected = entries.filter((entry) => entry.e2ePath && entry.e2eProject);
+  const named = process.argv.slice(2);
+  const selected = entries.filter(
+    (entry) =>
+      entry.e2ePath && entry.e2eProject && (named.length === 0 || named.includes(entry.name)),
+  );
 
   // Printed on every run, pass or fail: a step whose only output is its exit status cannot be told
   // apart from one that examined nothing.

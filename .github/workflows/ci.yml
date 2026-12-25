@@ -288,6 +288,18 @@ jobs:
           npm ci --ignore-scripts
           npm run install:browsers --workspace @cove-extensions/e2e
 
+      # Some Whisparr Sync specs run the Renamer in the same Cove. A release tag builds only its own
+      # extension, so there can be no build output of the Renamer to download.
+      - uses: actions/setup-dotnet@v6
+        if: matrix.extension.e2eProject == 'whisparr-sync'
+        with:
+          global-json-file: global.json
+      - name: Build the Renamer for the specs that run both extensions
+        if: matrix.extension.e2eProject == 'whisparr-sync'
+        run: |
+          node scripts/generate-wire-types.mjs --extension com.alextomas955.renamer
+          node scripts/publish-extensions.mjs Renamer
+
       # Testcontainers does not report a failed pull. It fails later with "No such image", which names
       # no cause.
       - name: Pull the ghcr.io images
