@@ -50,7 +50,7 @@ public sealed class ReflectOwnedJobTests
         var link = new ReflectOwnedAiming(
             (folder, _) => Task.FromResult(
                 new AddressedFolder(folder, null, "/config/library", [])),
-            (_, _) => Task.FromResult(true));
+            (_, _) => Task.FromResult<WhisparrResponse?>(null));
         var links = new InMemoryTreeLinks();
 
         return (_, _) => Task.FromResult<EntityLinkAiming?>(new EntityLinkAiming(

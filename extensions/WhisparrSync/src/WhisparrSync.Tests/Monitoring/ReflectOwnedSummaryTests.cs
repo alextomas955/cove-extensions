@@ -284,6 +284,13 @@ public sealed class ReflectOwnedSummaryTests
                     LinksOnAnotherDevice = 2,
                 }));
 
+    [Fact]
+    public void ARunWhoseLinkedFilesWhisparrReadNoQualityForSaysWhyTheyWereNotImported()
+        => Assert.Equal(
+            "2 files linked, 0 imported by Whisparr. Some files were not imported: Whisparr gave no "
+                + "quality for them.",
+            ReflectOwnedJob.SummaryOf(Completed with { LinksMade = 2, FilesNotRead = 2 }));
+
     private static ReflectOwnedRun Completed { get; } =
         new(ReflectOwnedRunOutcome.Completed, 0, 0);
 

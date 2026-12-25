@@ -247,6 +247,54 @@ public sealed class ReflectOwnedRouteTests
         Assert.Single(AttachedRows(host));
     }
 
+    // A file Whisparr downloaded keeps Whisparr's name beside the link Cove made to it.
+    [Fact]
+    public async Task ADownloadTheInstanceAlreadyRecordsIsNotHandedOverAgainForItsLink()
+    {
+        await using var host = await HeldHost();
+        var (studioId, file) = await SeedStudioSceneAsync(host, Scene);
+        const string Downloaded = "Studio - Title WEBDL-1080p.mp4";
+        Assert.Equal(
+            LinkOutcome.Linked, host.TreeLinks.Link(file, FolderOf(Scene) + "/" + Downloaded));
+        AnsweringWithTheFile(host, Downloaded);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.EndsWith("1 imported by Whisparr.", line);
+        Assert.Empty(AttachedRows(host));
+    }
+
+    [Fact]
+    public async Task OnlyTheLinksCoveMadeAreHandedOver()
+    {
+        await using var host = await HeldHost();
+        var (studioId, file) = await SeedStudioSceneAsync(host, Scene);
+        Assert.Equal(LinkOutcome.Linked, host.TreeLinks.Link(file, FolderOf(Scene) + "/movie.nfo"));
+
+        await RunAsync(host, "studio", studioId);
+
+        Assert.EndsWith(".mp4", Assert.Single(AttachedRows(host))["path"]!.GetValue<string>());
+    }
+
+    // Whisparr drops its record of the scene's file when the folder it is moved to holds none.
+    [Fact]
+    public async Task ASceneIsNotMovedToAFolderItsFileCouldNotBeLinkedInto()
+    {
+        await using var host = await HeldHost();
+        host.TreeLinks.RefusesLinks = true;
+        var (studioId, _) = await SeedStudioSceneAsync(host, Scene);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal(
+            "1 folder created, 0 imported by Whisparr. Some files were not linked: Cove could not "
+                + "create a hard link to them. Give the account Cove runs as write access to those "
+                + "files.",
+            line);
+        Assert.Empty(Calls(host, nameof(IWhisparrClient.MoveEntityFolderAsync)));
+        Assert.Empty(AttachedRows(host));
+    }
+
     [Fact]
     public async Task AFileTheInstanceRecordsUnderAnotherNameIsReplacedByTheLinkedOne()
     {

@@ -112,6 +112,38 @@ public sealed class RegistrationFollowsItsFilesTests
             host.Client.Verbs.Count(verb => verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
     }
 
+    // Whisparr drops its record of the scene's file when the folder it is moved to holds none.
+    [Fact]
+    public async Task AsceneWhoseFileCouldNotBeLinkedIsNotMoved()
+    {
+        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
+        host.TreeLinks.RefusesLinks = true;
+        await SeedSceneOnAsync(host, DriveB);
+
+        await host.RunLibrarySyncAsync();
+
+        Assert.Empty(Moves(host));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task AheldSceneCoveCannotMakeAFolderForHasItsFileHandedOverOnlyWhereTheInstanceHasNone(
+        bool hasFile, int handedOver)
+    {
+        await using var host = await HostAsync(recordedAt: DriveB + "/scenes/held");
+        host.TreeLinks.RefusesWrites = true;
+        host.Client.HeldSceneCards[Scene] =
+            new WhisparrHeldCard(true, hasFile, 31, DriveB + "/scenes/held");
+        await SeedSceneOnAsync(host, DriveB);
+
+        await host.RunLibrarySyncAsync();
+
+        Assert.Equal(
+            handedOver,
+            host.Client.Verbs.Count(verb => verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
+    }
+
     // The name left on the drive the file is no longer on. Nothing here removes it: no library file
     // answers to it any more, which is what the pass over the tree's own folders decides from.
     [Fact]

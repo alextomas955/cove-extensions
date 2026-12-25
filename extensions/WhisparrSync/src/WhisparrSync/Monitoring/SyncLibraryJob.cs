@@ -19,11 +19,15 @@ internal sealed record TreeAiming(
     Func<string, string, CancellationToken, IAsyncEnumerable<string>> FilesOfScene);
 
 /// <summary>One entity's folder in the tree, as both systems spell it.</summary>
-internal sealed record AddressedTree(string CoveRoot, string EntityFolder, string OnInstance);
+/// <remarks><c>HoldsALink</c> is false where no file of the entity could be linked into it.</remarks>
+internal sealed record AddressedTree(
+    string CoveRoot, string EntityFolder, string OnInstance, bool HoldsALink);
 
 // A null Addressed is a scene registered the way it was before this product built folders. The
-// placement still carries a root, so nothing about that path changes.
-internal sealed record SceneInTree(EntityPlacement Placement, AddressedTree? Addressed)
+// placement still carries a root, so nothing about that path changes. Unread is a scene with no
+// folder because the instance's answer about its path could not be read.
+internal sealed record SceneInTree(
+    EntityPlacement Placement, AddressedTree? Addressed, bool Unread = false)
 {
     internal static SceneInTree Nowhere { get; } = new(EntityPlacement.Nowhere, null);
 }
@@ -169,10 +173,9 @@ public static class SyncLibraryJob
         {
             ArgumentNullException.ThrowIfNull(answered);
 
-            if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
+            if (EntryToAttachTo(answered) is { } entry)
             {
-                _registeredHere[remoteId] = new RegisteredScene(
-                    entityId, MonitoringProjector.PathIn(answered.Answer?.Body));
+                _registeredHere[remoteId] = entry;
             }
         }
 
@@ -218,11 +221,26 @@ public static class SyncLibraryJob
                         : null);
             }
 
-            return await tree.AttachAsync(
+            return (await tree.AttachAsync(
                 onInstance,
                 await library.IdentifyFiles(folder, registered, ct).ConfigureAwait(false),
-                ct).ConfigureAwait(false);
+                ct).ConfigureAwait(false)).Run;
         }
+    }
+
+    // The entry a scene's files attach to, by the instance's own id for it. A held scene that did
+    // not move has no answer naming its entry. Its row names it, and is used only where the row
+    // records no file.
+    private static RegisteredScene? EntryToAttachTo(SyncRegistration answered)
+    {
+        if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
+        {
+            return new RegisteredScene(entityId, MonitoringProjector.PathIn(answered.Answer?.Body));
+        }
+
+        return answered.Held is { HasFile: false, InstanceId: { } heldId } held
+            ? new RegisteredScene(heldId, held.Path)
+            : null;
     }
 
     /// <summary>What one entity's build did, as the run's own tally carries it.</summary>
@@ -323,8 +341,9 @@ public static class SyncLibraryJob
             // only once the folder and its links exist: the instance rewrites its own file records to
             // the new folder without reading it. A scene this run built no folder for is left
             // registered where it is. A scene that moved is reported as moved rather than as
-            // already held.
-            if (placed.Addressed is not null
+            // already held. A folder with no link in it is not moved to: the instance deletes its
+            // record of a file when the folder holds none.
+            if (placed.Addressed is { HoldsALink: true }
                 && answered.Registration is SceneRegistration.AlreadyHeld)
             {
                 answered = Reported(
@@ -334,15 +353,11 @@ public static class SyncLibraryJob
 
             // A scene in the tree attaches from its own folder in this run. One left outside it is
             // held for the library folder's own pass, which attaches as the walk leaves the folder.
-            // A held scene that did not move has no answer naming its entry. Its row names it, and is
-            // used only where the row records no file.
             if (placed.Addressed is { } addressed)
             {
-                if ((MonitoringProjector.EntityIdIn(answered.Answer?.Body)
-                        ?? (answered.Held is { HasFile: false } held ? held.InstanceId : null))
-                    is { } entityId)
+                if (addressed.HoldsALink && EntryToAttachTo(answered) is { } entry)
                 {
-                    await linking.Tree.AttachInTreeAsync(addressed, entityId, null, ct)
+                    await linking.Tree.AttachInTreeAsync(addressed, entry.EntityId, null, ct)
                         .ConfigureAwait(false);
                 }
             }

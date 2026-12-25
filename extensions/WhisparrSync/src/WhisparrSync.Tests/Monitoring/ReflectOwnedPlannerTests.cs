@@ -107,6 +107,7 @@ public sealed class ReflectOwnedPlannerTests
 
         Assert.Null(planned.Entries);
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
+        Assert.Equal(1, planned.NotRead);
     }
 
     // A folder of a few thousand files reads for about a second a file. Held back until the last one
@@ -163,19 +164,21 @@ public sealed class ReflectOwnedPlannerTests
     {
         var entries = new JsonArray();
         var left = 0;
+        var notRead = 0;
         await foreach (var batch in ReflectOwnedPlanner
             .ComposedFilesAsync(
                 instanceFolder, identified, instanceRoots, readFile, ct)
             .ConfigureAwait(false))
         {
             left += batch.LeftUnderAnotherRoot;
+            notRead += batch.NotRead;
             foreach (var entry in batch.Entries ?? [])
             {
                 entries.Add(entry!.DeepClone());
             }
         }
 
-        return new PlannedFiles(entries.Count == 0 ? null : entries, left);
+        return new PlannedFiles(entries.Count == 0 ? null : entries, left, notRead);
     }
 
     // The instance answers a reading with the row it was asked about, carrying the quality it read
@@ -209,12 +212,13 @@ public sealed class ReflectOwnedPlannerTests
             LinksAlreadyThere: 12,
             LinksOnAnotherDevice: 13,
             LinksRefused: 14,
-            FilesRefused: 15);
+            FilesRefused: 15,
+            FilesNotRead: 16);
 
         var total = first.Plus(first);
 
         Assert.Equal(
-            [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30],
+            [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32],
             new[]
             {
                 total.FoldersAttached,
@@ -232,6 +236,7 @@ public sealed class ReflectOwnedPlannerTests
                 total.LinksOnAnotherDevice,
                 total.LinksRefused,
                 total.FilesRefused,
+                total.FilesNotRead,
             });
         Assert.True(first.Plus(first with { NoIdentifiedScene = true }).NoIdentifiedScene);
     }

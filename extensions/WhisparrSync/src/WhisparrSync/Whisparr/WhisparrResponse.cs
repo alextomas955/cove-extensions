@@ -38,6 +38,11 @@ public sealed record WhisparrResponse(int StatusCode, string? ContentType, strin
             ? MonitorRefusalKind.None
             : MonitorRefusalKind.InstanceRefused;
 
+    // No answer arrived, or the instance failed while it answered. The same request can succeed
+    // later, which a refusal the instance stated does not promise.
+    internal static bool NotAnswered(WhisparrResponse? answer)
+        => answer is null or { StatusCode: >= 500 };
+
     // A 403 folds in: an instance behind an auth proxy is unobserved, and the key is the setting to
     // check when the status came from Whisparr.
     internal static bool KeyRejectedBy(int? statusCode)

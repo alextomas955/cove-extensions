@@ -81,7 +81,10 @@ internal sealed record ReflectOwnedRun(
     int PerformersListed = 0,
     // The listing step stopped before it reached every performer it meant to list, or never read
     // the entity's catalogue at all.
-    bool PerformersNotAllListed = false)
+    bool PerformersNotAllListed = false,
+    // Files Whisparr stated no quality for, or gave no answer about. An import needs a quality, so
+    // none of them was handed over.
+    int FilesNotRead = 0)
 {
     // Folds one folder's run into the total a library-wide walk carries. The counts add; the two
     // lists are unioned, because each names a library root and an operator creates those by hand,
@@ -112,7 +115,8 @@ internal sealed record ReflectOwnedRun(
             Union(RootsWithNoTree, other.RootsWithNoTree, root => root),
             NoIdentifiedScene || other.NoIdentifiedScene,
             PerformersListed + other.PerformersListed,
-            PerformersNotAllListed || other.PerformersNotAllListed);
+            PerformersNotAllListed || other.PerformersNotAllListed,
+            FilesNotRead + other.FilesNotRead);
     }
 
     private static IReadOnlyList<T>? Union<T>(
@@ -138,10 +142,12 @@ internal sealed record ReflectOwnedRun(
     }
 }
 
-// The count travels with the entries because the entries reach the instance through an early
+// The counts travel with the entries because the entries reach the instance through an early
 // continue when there are none, and a count carried elsewhere would be lost exactly on the batch
-// whose every file was left out.
-internal sealed record PlannedFiles(JsonArray? Entries, int LeftUnderAnotherRoot);
+// whose every file was left out. Unread is a file whose read got no answer, which a later try may
+// get.
+internal sealed record PlannedFiles(
+    JsonArray? Entries, int LeftUnderAnotherRoot, int NotRead = 0, bool Unread = false);
 
 // The hard-link and naming settings are read by the setup check before a run starts, and a run
 // whose check is not ready never reaches this planner.
@@ -161,7 +167,8 @@ internal static class ReflectOwnedPlanner
     // own; this asks about the files the reader does own and nothing else.
     //
     // The quality and the languages are the instance's own reading of each file, never composed
-    // here. A file it reads no quality for is left out rather than sent with one nobody stated.
+    // here. A file it reads no quality for is counted and left out rather than sent with one nobody
+    // stated.
     internal static IAsyncEnumerable<PlannedFiles> ComposedFilesAsync(
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
@@ -193,6 +200,8 @@ internal static class ReflectOwnedPlanner
         var files = new JsonArray();
         var attached = 0;
         var leftUnderAnotherRoot = 0;
+        var notRead = 0;
+        var unread = false;
         foreach (var (fileName, scene) in identified)
         {
             ct.ThrowIfCancellationRequested();
@@ -213,6 +222,8 @@ internal static class ReflectOwnedPlanner
                 .ConfigureAwait(false);
             if (ReadingOf(read?.Body) is not { } stated)
             {
+                notRead++;
+                unread |= WhisparrResponse.NotAnswered(read);
                 continue;
             }
 
@@ -235,15 +246,18 @@ internal static class ReflectOwnedPlanner
                 continue;
             }
 
-            yield return new PlannedFiles(files, leftUnderAnotherRoot);
+            yield return new PlannedFiles(files, leftUnderAnotherRoot, notRead, unread);
             files = [];
             attached = 0;
             leftUnderAnotherRoot = 0;
+            notRead = 0;
+            unread = false;
         }
 
-        if (attached > 0 || leftUnderAnotherRoot > 0)
+        if (attached > 0 || leftUnderAnotherRoot > 0 || notRead > 0)
         {
-            yield return new PlannedFiles(attached == 0 ? null : files, leftUnderAnotherRoot);
+            yield return new PlannedFiles(
+                attached == 0 ? null : files, leftUnderAnotherRoot, notRead, unread);
         }
     }
 

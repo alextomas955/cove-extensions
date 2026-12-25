@@ -1,6 +1,7 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -38,9 +39,8 @@ internal sealed class SceneTreeLinking(
             return placed;
         }
 
-        return new SceneInTree(
-            new EntityPlacement(await RootReachingAsync(folder, ct).ConfigureAwait(false), null),
-            null);
+        var (root, unread) = await RootReachingAsync(folder, ct).ConfigureAwait(false);
+        return new SceneInTree(new EntityPlacement(root, null), null, unread);
     }
 
     // Null where the folder sits under no library root, where the build produced no folder, or
@@ -103,29 +103,38 @@ internal sealed class SceneTreeLinking(
 
         return new SceneInTree(
             new EntityPlacement(root, onInstance),
-            new AddressedTree(addressed.CoveRoot, entityFolder, onInstance));
+            new AddressedTree(
+                addressed.CoveRoot, entityFolder, onInstance, built.Linked + built.AlreadyThere > 0));
     }
 
     // The declared root on the same filesystem as this folder, or null where none is. Addressed
     // through the same held reading every folder under that root uses, so it costs no request
-    // beyond the first folder under each.
-    private async Task<string?> RootReachingAsync(string folder, CancellationToken ct)
+    // beyond the first folder under each. Unread where the instance's answer about it could not be
+    // read.
+    private async Task<(string? Root, bool Unread)> RootReachingAsync(
+        string folder, CancellationToken ct)
     {
         var addressed = await aim.Address(folder, ct).ConfigureAwait(false);
-        return addressed.InstancePath is { } onInstance
-            ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
-            : null;
+        return (
+            addressed.InstancePath is { } onInstance
+                ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
+                : null,
+            addressed.Refusal is FolderAgreementRefusal.ProbeCouldNotBeRead);
     }
 
-    // The entity's own folder holds links to that entity's files and to nothing else, so every
-    // name in it attaches to the one entry named. The names are read from the folder rather than
-    // carried out of the build: the build holds nothing per file, and this folder's contents are
-    // one entity's, not the library's.
+    // Every link this product made in the entity's own folder is one of that entity's files, so each
+    // attaches to the one entry named. The names are read from the folder rather than carried out of
+    // the build: the build holds nothing per file, and this folder's contents are one entity's, not
+    // the library's. The instance keeps its own downloads, images and metadata files there too, and
+    // none of those is handed over.
     //
-    // heldFile is the name the instance already records a file under in this folder. Handing that
-    // file over again makes the instance delete its record of it and import it anew, with a history
-    // entry and a notification for each, so a folder holding nothing else is counted and not sent.
-    internal async Task AttachInTreeAsync(
+    // heldFile is the name the instance already records a file under in this folder. It records one
+    // file per entry, and handing over any file here makes it delete that record and import anew,
+    // with a history entry and a notification for each. So a file still there is counted and nothing
+    // is sent.
+    //
+    // Answers whether the instance gave no answer for one of the files or for an import.
+    internal async Task<bool> AttachInTreeAsync(
         AddressedTree addressed, int entityId, string? heldFile, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(addressed);
@@ -134,25 +143,33 @@ internal sealed class SceneTreeLinking(
         var identified = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
         foreach (var name in tree.Links.NamesIn(addressed.EntityFolder))
         {
-            identified[name] = scene;
+            if (string.Equals(name, heldFile, StringComparison.Ordinal))
+            {
+                tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
+                return false;
+            }
+
+            if (PathCandidateGuard.CandidateUnder(addressed.EntityFolder, name) is { } path
+                && tree.Links.Identify(path) is { } file
+                && TreePathGuard.IsComposedName(name, file.Identity))
+            {
+                identified[name] = scene;
+            }
         }
 
-        if (heldFile is not null && identified.Count == 1 && identified.ContainsKey(heldFile))
-        {
-            tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
-            return;
-        }
-
-        tally.Add(
-            await AttachAsync(addressed.OnInstance, identified, ct)
-                .ConfigureAwait(false));
+        var (run, unread) = await AttachAsync(addressed.OnInstance, identified, ct)
+            .ConfigureAwait(false);
+        tally.Add(run);
+        return unread;
     }
 
     // The files of one folder the instance can open, each already paired with the entry it belongs
     // to. What decides which entry a file reaches is settled by the caller: the instance reads a
     // studio and a date out of a file name, so a library whose names it cannot parse gets nothing
     // attached however certainly the library knows which entry the file is.
-    internal async Task<ReflectOwnedRun> AttachAsync(
+    //
+    // Unread where the instance gave no answer for a file or for an import.
+    internal async Task<(ReflectOwnedRun Run, bool Unread)> AttachAsync(
         string onInstance,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         CancellationToken ct)
@@ -160,8 +177,10 @@ internal sealed class SceneTreeLinking(
         var filesAttached = 0;
         var filesRefused = 0;
         var leftUnderAnotherRoot = 0;
+        var notRead = 0;
         var anyAttached = false;
         var anyRefused = false;
+        var unread = false;
 
         // Each batch is sent as it is composed. The whole folder held back until the last file was
         // read would show nothing for as long as the reads took and lose all of it on a stop.
@@ -170,12 +189,15 @@ internal sealed class SceneTreeLinking(
             .ConfigureAwait(false))
         {
             leftUnderAnotherRoot += planned.LeftUnderAnotherRoot;
+            notRead += planned.NotRead;
+            unread |= planned.Unread;
             if (planned.Entries is not { } files)
             {
                 continue;
             }
 
-            if (await aim.Attach(files, ct).ConfigureAwait(false))
+            var answer = await aim.Attach(files, ct).ConfigureAwait(false);
+            if (answer?.Outcome() is MonitorRefusalKind.None)
             {
                 anyAttached = true;
                 filesAttached += files.Count;
@@ -184,15 +206,19 @@ internal sealed class SceneTreeLinking(
             {
                 anyRefused = true;
                 filesRefused += files.Count;
+                unread |= WhisparrResponse.NotAnswered(answer);
             }
         }
 
-        return new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed,
-            anyAttached ? 1 : 0,
-            anyAttached || !anyRefused ? 0 : 1,
-            EntriesLeftUnderAnotherRoot: leftUnderAnotherRoot,
-            FilesAttached: filesAttached,
-            FilesRefused: filesRefused);
+        return (
+            new ReflectOwnedRun(
+                ReflectOwnedRunOutcome.Completed,
+                anyAttached ? 1 : 0,
+                anyAttached || !anyRefused ? 0 : 1,
+                EntriesLeftUnderAnotherRoot: leftUnderAnotherRoot,
+                FilesAttached: filesAttached,
+                FilesRefused: filesRefused,
+                FilesNotRead: notRead),
+            unread);
     }
 }
