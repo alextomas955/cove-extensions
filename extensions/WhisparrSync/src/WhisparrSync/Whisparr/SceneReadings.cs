@@ -23,9 +23,11 @@ public sealed record SceneExclusionReading(bool ReadCompleted, IReadOnlySet<stri
 /// <summary>What one exclusion-list read established about one scene.</summary>
 /// <remarks>
 /// A false read-completed flag claims nothing about the instance. The exclusion id is the exclusion
-/// row's own identifier, null where the list named no exclusion for the scene.
+/// row's own identifier, null where the list named no exclusion for the scene. By date gate is an
+/// exclusion Whisparr made itself, for a scene released before the date a studio or performer is
+/// monitored from.
 /// </remarks>
-public sealed record SceneExclusionLookup(bool ReadCompleted, int? ExclusionId)
+public sealed record SceneExclusionLookup(bool ReadCompleted, int? ExclusionId, bool ByDateGate = false)
 {
     /// <summary>No whole answer arrived, so nothing about the instance was established.</summary>
     public static SceneExclusionLookup DidNotComplete { get; } = new(false, null);
@@ -33,5 +35,6 @@ public sealed record SceneExclusionLookup(bool ReadCompleted, int? ExclusionId)
     /// <summary>The list was read and names no exclusion for the scene.</summary>
     public static SceneExclusionLookup NamesNoExclusion { get; } = new(true, null);
 
-    public static SceneExclusionLookup At(int exclusionId) => new(true, exclusionId);
+    public static SceneExclusionLookup At(int exclusionId, bool byDateGate = false)
+        => new(true, exclusionId, byDateGate);
 }

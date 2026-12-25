@@ -15,12 +15,13 @@ public sealed partial class WhisparrSync
     // the reader is told why. A stop propagates as a cancellation.
     private async Task RunMissingBulkSearchAsync(
         MissingBulkBatch batch,
+        string? checkedAddress,
         IServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
         var run = await RunAsSystem
-            .RunInSystemScopeAsync(scopes, services => SearchSelectionAsync(batch, services, ct))
+            .RunInSystemScopeAsync(scopes, services => SearchSelectionAsync(batch, checkedAddress, services, ct))
             .ConfigureAwait(false);
 
         var summary = MissingBulkSearch.SummaryOf(run);
@@ -35,12 +36,16 @@ public sealed partial class WhisparrSync
     // The command names the instance's own scene ids, and the selection carries the provider's, so
     // the entity's catalogue is read once to translate them. One command carries every scene, so each
     // is searched once. A scene the instance holds no row for has no id to name and is counted apart.
+    // So is a scene on the exclusion list, which Whisparr would search for and download.
     private async Task<MissingBulkSearchRun> SearchSelectionAsync(
-        MissingBulkBatch batch, IServiceProvider services, CancellationToken ct)
+        MissingBulkBatch batch,
+        string? checkedAddress,
+        IServiceProvider services,
+        CancellationToken ct)
     {
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
-        if (await ResolveTargetAsync(WhisparrAccess.ForRun(services), ct)
+        if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
                 .ConfigureAwait(false) is not { Source: { } source } target)
         {
             return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
@@ -57,20 +62,28 @@ public sealed partial class WhisparrSync
                 : new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
         }
 
-        List<int> held = [.. selected
-            .Where(rows.ContainsKey)
+        var exclusions = await ReadExclusionsAsync(target, selected, ct).ConfigureAwait(false);
+        if (!exclusions.ReadCompleted)
+        {
+            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+        }
+
+        List<string> known = [.. selected.Where(rows.ContainsKey)];
+        List<int> held = [.. known
+            .Where(providerSceneId => !exclusions.Excluded.Contains(providerSceneId))
             .Select(providerSceneId => rows[providerSceneId].InstanceSceneId)];
-        var withoutAnEntry = selected.Count - held.Count;
+        var withoutAnEntry = selected.Count - known.Count;
+        var excluded = known.Count - held.Count;
         if (held.Count == 0)
         {
             return new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.NothingToSearch, 0, withoutAnEntry);
+                MissingBulkSearchOutcome.NothingToSearch, 0, withoutAnEntry, excluded);
         }
 
         return await SearchScenesConfirmedAsync(target, held, _log, ct).ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Searching, held.Count, withoutAnEntry),
+                MissingBulkSearchOutcome.Searching, held.Count, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0),
             _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, 0, 0),

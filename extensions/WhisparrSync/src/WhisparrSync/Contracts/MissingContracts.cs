@@ -212,6 +212,9 @@ public enum MissingSceneActionRefusal
     /// declining, which sends a reader somewhere different from every other value here.
     /// </remarks>
     WhisparrHasNoEntryForScene,
+
+    /// <summary>The scene is on the instance's exclusion list, so nothing was sent.</summary>
+    SceneIsExcluded,
 }
 
 /// <summary>One performer named on a catalogue scene.</summary>

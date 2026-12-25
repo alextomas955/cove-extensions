@@ -85,7 +85,7 @@ public sealed partial class WhisparrSync
 
             return new SyncLibraryAiming(
                 source,
-                // A scene the instance holds is found by a lookup and sent no add. Where the lookup
+                // A scene the instance holds is found by a lookup and sent no add. Where that lookup
                 // did not answer, the add's own refusal still tells a held scene from a declined one.
                 async (identity, placement, sceneCt) =>
                 {
@@ -96,8 +96,7 @@ public sealed partial class WhisparrSync
                         return SyncRegistration.HeldAs(held);
                     }
 
-                    return SyncRegistration.Offered(
-                        await register(identity, placement, sceneCt).ConfigureAwait(false));
+                    return await register(identity, placement, sceneCt).ConfigureAwait(false);
                 },
                 MonitorFor(alsoMonitor, reached),
                 Link: AimedAt(reached, services),

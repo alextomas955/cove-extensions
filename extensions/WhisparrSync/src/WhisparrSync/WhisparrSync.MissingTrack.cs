@@ -142,7 +142,7 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        var (identities, cache, work) = entry;
+        var (identities, cache, work, _) = entry;
         var (_, scopes, _) = work;
 
         var (monitoring, listedScenesUnmarked) = await MonitorResolvedAsync(
@@ -217,7 +217,7 @@ public sealed partial class WhisparrSync
             ILogger log,
             CancellationToken ct)
     {
-        var (identities, cache, work) = entry;
+        var (identities, cache, work, _) = entry;
         var (_, scopes, _) = work;
 
         var identity = await identities

@@ -341,10 +341,12 @@ internal sealed class MonitorHost : IAsyncDisposable
         // The planner and the run's performer step read the library through the one port.
         var owned = new OwnedScenePort(host._db);
         builder.Services.AddSingleton<IOwnedScenePort>(owned);
+        var resolver = new MissingIdentityResolver(
+            host.Identities, catalogues, new EntityNamePort(host._db));
+        builder.Services.AddSingleton(resolver);
         builder.Services.AddSingleton(
             new MissingPagePlanner(
-                new MissingIdentityResolver(
-                    host.Identities, catalogues, new EntityNamePort(host._db)),
+                resolver,
                 catalogues,
                 owned,
                 catalogueCache));
@@ -394,7 +396,8 @@ internal sealed class MonitorHost : IAsyncDisposable
             services => new MissingEntryAccess(
                 services.GetRequiredService<IEntityIdentityPort>(),
                 services.GetRequiredService<InstanceCatalogueCache>(),
-                services.GetRequiredService<BackgroundWork>()));
+                services.GetRequiredService<BackgroundWork>(),
+                resolver));
         builder.Services.AddSingleton(new OptionsWriting(options, host._writeGate));
         builder.Services.AddSingleton(
             services => new CallbackAddressing(

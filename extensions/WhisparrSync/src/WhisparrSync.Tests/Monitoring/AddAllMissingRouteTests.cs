@@ -255,6 +255,100 @@ public sealed class AddAllMissingRouteTests
             Assert.Single(progress.Summaries));
     }
 
+    // An add takes a scene off the exclusion list. A person put the first one there. Whisparr put
+    // the second one there itself, for its release date, and turned down the first add of the third.
+    [Fact]
+    public async Task ASceneAPersonExcludedIsLeftOutAndOneOlderThanTheStudiosDateIsAdded()
+    {
+        const string olderScene = "7d1e5a0c-2b44-4f1a-9c3e-5b6a7c8d9e0f";
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(
+            nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
+        host.Client.Excluded[FirstScene] = 57;
+        host.Client.Excluded[SecondScene] = 58;
+        host.Client.DateGated.UnionWith([SecondScene, olderScene]);
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, olderScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            [SecondScene, olderScene, olderScene],
+            host.Client.Acting
+                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
+                .Select(call => call.ForeignId));
+        Assert.StartsWith(
+            "2 scenes added, 1 excluded in Whisparr. ",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
+    // The scene may be excluded, and an add would lift that.
+    [Fact]
+    public async Task ASceneWhoseExclusionCouldNotBeReadIsSentNoAddAndCountsAsFailed()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.ExclusionLookupDoesNotArrive = true;
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
+        Assert.StartsWith(
+            "0 scenes added, 1 failed. ", Assert.Single(progress.Summaries), StringComparison.Ordinal);
+    }
+
+    // Read as a studio with no scene to add, the reader would look for IDs their videos already have.
+    [Fact]
+    public async Task ARunThatCouldNotReadWhatAnAddNeedsFailsSayingSo()
+    {
+        await using var host = await HoldingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+
+        Assert.Equal(
+            "Nothing was added. Whisparr did not give Cove what it needs to add scenes. Check that "
+                + "Whisparr is running, then select Add my scenes again.",
+            failure.Message);
+    }
+
+    // The job can wait behind others for a long time after the route checked the setup.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    {
+        await using var host = await HoldingHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        var progress = new RecordingJobProgress();
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        host.Client.Verbs.Clear();
+        host.Setup = MonitorHost.NotReady;
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(host.Client.Verbs);
+        Assert.StartsWith(
+            "Nothing was changed. Whisparr Sync setup is not finished.",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
     private static async Task<MonitorHost> HoldingHost()
     {
         var host = await MonitorHost.CreateAsync(

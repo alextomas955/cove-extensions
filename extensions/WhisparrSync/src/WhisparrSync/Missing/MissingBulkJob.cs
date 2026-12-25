@@ -35,7 +35,7 @@ internal enum MissingBulkRunOutcome
 
 // Counts only: a member listing the identifiers would grow with the selection.
 internal sealed record MissingBulkRun(
-    MissingBulkRunOutcome Outcome, int Marked, int AlreadyHeld, int Refused);
+    MissingBulkRunOutcome Outcome, int Marked, int AlreadyHeld, int Refused, int Excluded = 0);
 
 // The counts one marking run keeps and the rule that reads its outcome off them, shared by the
 // selection run and the whole-catalogue run because both report through one result type.
@@ -55,7 +55,12 @@ internal sealed class MissingBulkTally
     }
 
     internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)
-        => new(outcome, _counts.Registered, _counts.AlreadyHeld, _counts.Refused);
+        => new(
+            outcome,
+            _counts.Registered,
+            _counts.AlreadyHeld,
+            _counts.Refused,
+            _counts.Excluded);
 
     internal MissingBulkRun Finished()
     {
@@ -65,7 +70,7 @@ internal sealed class MissingBulkTally
         }
 
         return StoppedAs(
-            _counts.Registered == 0 && _counts.AlreadyHeld == 0
+            _counts.Refused == _offered
                 ? MissingBulkRunOutcome.EverythingRefused
                 : MissingBulkRunOutcome.Completed);
     }
@@ -137,6 +142,7 @@ public static class MissingBulkJob
         return SummaryCounts.Figures(
                 (run.Marked, $"{SummaryCounts.Scenes(run.Marked)} {did}"),
                 (run.AlreadyHeld, $"already {did}"),
+                (run.Excluded, "excluded in Whisparr"),
                 (run.Refused, "failed"))
             + ending + ".";
     }

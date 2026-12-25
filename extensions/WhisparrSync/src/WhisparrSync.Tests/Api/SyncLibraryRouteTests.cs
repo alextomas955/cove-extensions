@@ -73,6 +73,25 @@ public sealed class SyncLibraryRouteTests
         Assert.Single(host.Jobs.Enqueued);
     }
 
+    // The second press reaches the enqueue after the first has found no run and before the first
+    // one's job is listed. It ends inside the wait only where nothing holds it back.
+    [Fact]
+    public async Task ASecondPressThatArrivesWhileTheFirstIsEnqueuedStartsNoSecondRun()
+    {
+        await using var host = await HoldingHost();
+        Task<SyncEnqueued>? second = null;
+        host.Jobs.OnEnqueue = () =>
+        {
+            second = Task.Run(() => RunAsync(host), TestCt);
+            SpinWait.SpinUntil(() => second.IsCompleted, TimeSpan.FromSeconds(1));
+        };
+
+        await RunAsync(host);
+
+        Assert.Equal(SyncRefusalKind.AlreadyRunning, (await second!).Refusal);
+        Assert.Single(host.Jobs.Enqueued);
+    }
+
     // A count taken while a run is in flight would describe a library the run is still changing.
     [Fact]
     public async Task ACountIsRefusedByNameWhileARunIsInFlight()
@@ -165,6 +184,34 @@ public sealed class SyncLibraryRouteTests
                 .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
                 .Select(call => call.ForeignId));
         Assert.StartsWith("1 scene added, 1 already in Whisparr.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
+    // An add takes a scene off the exclusion list, and with monitoring on Whisparr would then
+    // download what a person told it not to.
+    [Fact]
+    public async Task ASceneAPersonExcludedIsSentNoAddAndNoMonitorAndIsCounted()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"));
+        host.Client.Excluded[SecondScene] = 57;
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await RunAsync(host, alsoMonitor: true);
+        var progress = new RecordingJobProgress();
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            FirstScene,
+            Assert.Single(
+                host.Client.Acting,
+                call => call.Verb == nameof(IWhisparrClient.AddSceneAsync)).ForeignId);
+        Assert.StartsWith(
+            "1 scene added, 1 excluded in Whisparr, 1 monitored.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
     }
 
     // The numeric id is not an identifier this product holds. It comes off the accepted add's

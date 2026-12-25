@@ -161,6 +161,8 @@ downloaded.
 - The scenes are added **unmonitored**. You already own them, and Whisparr downloads a scene that is
   monitored and has no file.
 - **A scene Whisparr already has is left alone.** Cove counts it and changes nothing about it.
+- **A scene you excluded in Whisparr is left out** and stays excluded. A scene Whisparr excluded
+  itself because of its release date is added.
 - Only the scenes Cove can name are added. A video with no ID from the metadata source Whisparr
   uses is left out.
 - Each scene added carries the first quality profile Whisparr offers. It goes in the Whisparr root
@@ -171,9 +173,9 @@ downloaded.
 Once every scene has been added, Cove asks Whisparr to re-read the entity's catalog, then does
 what **Link my files** does. The job carries the entity's name, such as **[Whisparr Sync] Add my
 scenes, Vixen**. The result says how many scenes were added and how many were already in Whisparr,
-and how many failed when any did, such as _120 scenes added, 30 already in Whisparr, 4 failed._
-Then it gives the linking counts. When it
-ends, the entity page reads Whisparr again.
+how many you excluded in Whisparr, and how many failed. A count of zero is left out, such as _120
+scenes added, 30 already in Whisparr, 4 failed._ Then it gives the linking counts. When it ends, the
+entity page reads Whisparr again.
 
 ### Link my files
 

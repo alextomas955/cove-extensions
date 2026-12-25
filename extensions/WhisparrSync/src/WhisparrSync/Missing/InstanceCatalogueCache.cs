@@ -33,6 +33,10 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         string ForeignId, DateTimeOffset HeldAt,
         WhisparrEntityCatalogue Answer)? _held;
 
+    // How many times what is held was dropped. A read that a drop overtook describes the instance
+    // from before the write the drop followed, so it is not held.
+    private int _dropped;
+
     internal WhisparrEntityCatalogue? Held(
         WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
@@ -83,10 +87,17 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
             return held;
         }
 
+        var dropped = Volatile.Read(ref _dropped);
         var answered = await ReadUnheldAsync(instance, kind, foreignId, log, ct).ConfigureAwait(false);
         if (answered.Refusal is WhisparrCatalogueRefusal.None or WhisparrCatalogueRefusal.TooLargeToRead)
         {
-            Hold(binding, source, kind, foreignId, answered);
+            lock (_gate)
+            {
+                if (_dropped == dropped)
+                {
+                    Hold(binding, source, kind, foreignId, answered);
+                }
+            }
         }
 
         return answered;
@@ -122,6 +133,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         lock (_gate)
         {
             _held = null;
+            _dropped++;
         }
     }
 }

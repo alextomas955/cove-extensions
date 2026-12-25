@@ -14,6 +14,9 @@ internal enum SceneRegistration
     // add-all-missing run never answers this.
     Moved,
 
+    // On the instance's exclusion list, so it was sent no request that would take it off.
+    Excluded,
+
     Refused,
 }
 
@@ -26,6 +29,8 @@ internal sealed class RegistrationTally
     internal int AlreadyHeld { get; private set; }
 
     internal int Moved { get; private set; }
+
+    internal int Excluded { get; private set; }
 
     internal int Refused { get; private set; }
 
@@ -41,6 +46,9 @@ internal sealed class RegistrationTally
                 break;
             case SceneRegistration.Moved:
                 Moved++;
+                break;
+            case SceneRegistration.Excluded:
+                Excluded++;
                 break;
             case SceneRegistration.Refused:
                 Refused++;
@@ -66,7 +74,7 @@ internal enum AddAllMissingRunOutcome
 
 // Counts only. A member listing the identifiers would grow with the entity.
 internal sealed record AddAllMissingRun(
-    AddAllMissingRunOutcome Outcome, int Registered, int AlreadyHeld, int Refused);
+    AddAllMissingRunOutcome Outcome, int Registered, int AlreadyHeld, int Refused, int Excluded = 0);
 
 // Offers one entity's scenes, one bounded request each. Each identifier is offered, counted and
 // dropped, so nothing grows with the entity. Whether a scene is already held is the instance's own
@@ -110,7 +118,7 @@ internal static class AddAllMissingPlanner
     // run, because a run that did nothing still appears in the host's job list.
     internal static async Task<AddAllMissingRun> RunAsync(
         IAsyncEnumerable<string> identities,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> register,
+        Func<string, CancellationToken, Task<SceneRegistration>> register,
         Func<CancellationToken, Task> refreshCatalogue,
         CancellationToken ct)
     {
@@ -129,21 +137,16 @@ internal static class AddAllMissingPlanner
                 ct.ThrowIfCancellationRequested();
                 offered++;
 
-                tally.Record(Classify(await register(identity, ct).ConfigureAwait(false)));
+                tally.Record(await register(identity, ct).ConfigureAwait(false));
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new AddAllMissingRun(
-                AddAllMissingRunOutcome.Cancelled, tally.Registered, tally.AlreadyHeld, tally.Refused);
+            return Ended(AddAllMissingRunOutcome.Cancelled);
         }
         catch (WhisparrStoppedAnsweringException)
         {
-            return new AddAllMissingRun(
-                AddAllMissingRunOutcome.StoppedAnswering,
-                tally.Registered,
-                tally.AlreadyHeld,
-                tally.Refused);
+            return Ended(AddAllMissingRunOutcome.StoppedAnswering);
         }
 
         if (offered == 0)
@@ -153,8 +156,10 @@ internal static class AddAllMissingPlanner
 
         await refreshCatalogue(ct).ConfigureAwait(false);
 
-        return new AddAllMissingRun(
-            AddAllMissingRunOutcome.Completed, tally.Registered, tally.AlreadyHeld, tally.Refused);
+        return Ended(AddAllMissingRunOutcome.Completed);
+
+        AddAllMissingRun Ended(AddAllMissingRunOutcome outcome)
+            => new(outcome, tally.Registered, tally.AlreadyHeld, tally.Refused, tally.Excluded);
     }
 
     private static bool NamesASceneAlreadyHeld(string? body)

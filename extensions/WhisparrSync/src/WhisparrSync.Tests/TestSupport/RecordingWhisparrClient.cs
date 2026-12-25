@@ -69,6 +69,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // batch read and the single lookup answer from this one list.
     public Dictionary<string, int> Excluded { get; } = new(StringComparer.Ordinal);
 
+    // The scenes released before the date their studio or performer is monitored from.
+    public HashSet<string> DateGated { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The exclusion list answers as one that did not arrive whole.</summary>
     public bool ExclusionListDoesNotArrive { get; set; }
 
@@ -83,6 +86,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     // identifier absent from these is one the batch answers no row for.
     public Dictionary<string, WhisparrHeldCard> HeldEntityCards { get; }
         = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Runs while a catalogue read is on its way, before it answers.</summary>
+    public Action? OnEntityCatalogueRead { get; set; }
 
     public Dictionary<string, WhisparrHeldCard> HeldSceneCards { get; }
         = new(StringComparer.OrdinalIgnoreCase);
@@ -351,12 +357,20 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public Task<WhisparrResponse> AddSceneAsync(
         string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
-        => RecordActing(Call(nameof(AddSceneAsync)) with
+    {
+        var answered = RecordActing(Call(nameof(AddSceneAsync)) with
         {
             ForeignId = foreignId,
             Monitored = monitored,
             Defaults = defaults,
         });
+
+        // The first add of a scene older than the gate is turned down and excluded, and an add for
+        // an excluded scene is taken.
+        return DateGated.Contains(foreignId) && Excluded.TryAdd(foreignId, 1)
+            ? Task.FromResult(Json(409, "{}"))
+            : answered;
+    }
 
     public Task<WhisparrResponse> MoveEntityFolderAsync(
         int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
@@ -537,6 +551,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     {
         Verbs.Add(nameof(ReadEntityCatalogueAsync));
         ThrowIfUnreachable(nameof(ReadEntityCatalogueAsync));
+        OnEntityCatalogueRead?.Invoke();
 
         return Task.FromResult(
             EntityCatalogues.TryGetValue(foreignId, out var scenes)
@@ -556,7 +571,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
         return Task.FromResult(
             Excluded.TryGetValue(foreignId, out var exclusionId)
-                ? SceneExclusionLookup.At(exclusionId)
+                ? SceneExclusionLookup.At(exclusionId, DateGated.Contains(foreignId))
                 : SceneExclusionLookup.NamesNoExclusion);
     }
 
