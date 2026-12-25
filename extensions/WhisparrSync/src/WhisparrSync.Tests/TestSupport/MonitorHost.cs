@@ -24,6 +24,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
@@ -176,6 +177,9 @@ internal sealed class MonitorHost : IAsyncDisposable
     public FollowUpScanCoalescer FollowUpScan { get; } = new(
         TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance);
 
+    // The videos this host's runs raised an update for.
+    public List<int> UpdatesPublished { get; } = [];
+
     // Held per host, as the shipped registration holds one per process, so a locked answer read by
     // one request is the one every later request in the case reads.
     public MetadataSourcePort Sources { get; } = new(NullLogger<MetadataSourcePort>.Instance);
@@ -296,7 +300,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         }
 
         builder.Services.AddSingleton<IJobService>(host.Jobs);
-        builder.Services.AddSingleton(ImportCores.FollowingUp(host.FollowUpScan));
+        builder.Services.AddSingleton(ImportCores.FollowingUp(
+            host.FollowUpScan,
+            new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, host.UpdatesPublished.Add)));
         host.Identities = new EntityIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.Identities);
         builder.Services.AddSingleton(new LibraryStatusPort(host.Identities, NullLogger<LibraryStatusPort>.Instance));
@@ -662,6 +668,10 @@ internal sealed class MonitorHost : IAsyncDisposable
     public async Task<int> SeedSceneUnderIdentifiedStudioAsync(
         string? endpoint, string? remoteId, string? title = null)
         => await SeedSceneAsync(await SeedIdentifiedStudioAsync(), null, endpoint, remoteId, title);
+
+    // What a scene looks like after its import where the metadata server gave no answer.
+    public Task<int> SeedSceneWithNoDetailsAsync(string endpoint, string remoteId)
+        => SeedSceneAsync(null, null, endpoint, remoteId, title: string.Empty);
 
     // Linked through the join row rather than through the studio column, so a source reading the
     // studio column answers nothing here.

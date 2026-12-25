@@ -40,5 +40,5 @@ internal static class ImportCores
         => new(
             scan,
             new ArrivedScenes((_, _) => Task.CompletedTask),
-            renamer ?? new RenamerFollowUp(RenamerHost.WithoutRenamer().Presence, _ => { }));
+            renamer ?? new RenamerFollowUp(RenamerHost.WithoutRenamer().Presence, _ => { }, _ => { }));
 }

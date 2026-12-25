@@ -22,6 +22,10 @@ public sealed partial class WhisparrSync
             exclusive: true);
     }
 
+    // Renamer is told of the scenes that were linked and no others, because a rename of the rest would
+    // make Whisparr lose the file. A video still without details is left out: the delivery that saves
+    // them raises its update.
+    //
     // The files are noted for the scan however the linking ends, because a file that could not be
     // linked still needs its previews.
     private async Task RunDownloadLinkAsync(
@@ -30,12 +34,13 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
+        var linked = new HashSet<int>();
         try
         {
             await RunSceneLinksAsync(
                     [.. downloads.Select(download => (download.VideoId, download.RemoteId))],
                     scopes,
-                    _ => { },
+                    coveId => linked.Add(coveId),
                     progress,
                     ct)
                 .ConfigureAwait(false);
@@ -44,11 +49,19 @@ public sealed partial class WhisparrSync
         {
             await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
-                var scan = services.GetRequiredService<ImportFollowUp>().Scan;
+                var followUp = services.GetRequiredService<ImportFollowUp>();
                 var library = services.GetRequiredService<ICoveLibraryPort>();
                 foreach (var download in downloads)
                 {
-                    await scan.NoteImportedAsync(download.FileId, library, CancellationToken.None)
+                    if (download.TellRenamer
+                        && linked.Contains(download.VideoId)
+                        && !await library.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
+                            .ConfigureAwait(false))
+                    {
+                        followUp.Renamer.PublishUpdated(download.VideoId);
+                    }
+
+                    await followUp.Scan.NoteImportedAsync(download.FileId, library, CancellationToken.None)
                         .ConfigureAwait(false);
                 }
             }).ConfigureAwait(false);

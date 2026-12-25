@@ -17,6 +17,8 @@ public sealed class DownloadLinkRunTests
     private static readonly string[] SceneIds =
         ["023bacff-8d1d-4f27-bac5-bdaf833f5616", "7c1b0f7e-1f0c-4c55-9a53-0a4f1f5f0a11"];
 
+    private const string BareSceneId = "c0a4d6a1-5b0e-4a5e-8d1b-2d3f0c9b7e42";
+
     // The file Whisparr has just imported, under the library's own name.
     private const string HoldingTheDownload =
         """
@@ -52,9 +54,31 @@ public sealed class DownloadLinkRunTests
         Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
     }
 
-    // Whisparr holds no entry for the scenes, so nothing is linked. The files still need previews.
+    // Renamer names a file from the details, so an update before them renames nothing.
     [Fact]
-    public async Task ADownloadThatCouldNotBeLinkedIsStillNotedForTheScan()
+    public async Task RenamerIsToldOfALinkedSceneWithDetailsWhereNoOtherUpdateWasRaised()
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var downloads = await SeedDownloadsAsync(host);
+        var bare = await host.SeedSceneWithNoDetailsAsync(MonitorHost.StoredEndpoint, BareSceneId);
+        await host.SeedSceneFileAsync(bare, CoveRoot + "/vixen");
+        await host.ShareTheLibraryMountAsync();
+
+        Enqueue(host, [
+            downloads[0],
+            downloads[1] with { TellRenamer = false },
+            new DownloadToLink(bare, BareSceneId, 100 + bare, TellRenamer: true),
+        ]);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(3, host.TreeLinks.Links.Count);
+        Assert.Equal([downloads[0].VideoId], host.UpdatesPublished);
+    }
+
+    // Whisparr holds no entry for the scenes, so nothing is linked. Whisparr would lose a file Renamer
+    // renames now. The files still need previews.
+    [Fact]
+    public async Task ADownloadThatCouldNotBeLinkedIsNotedForTheScanAndNotToldToRenamer()
     {
         await using var host = await DownloadedAsync("[]");
         var downloads = await SeedDownloadsAsync(host);
@@ -63,6 +87,7 @@ public sealed class DownloadLinkRunTests
         await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
 
         Assert.Empty(host.TreeLinks.Links);
+        Assert.Empty(host.UpdatesPublished);
         Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
     }
 
@@ -78,7 +103,7 @@ public sealed class DownloadLinkRunTests
             var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
                 MonitorHost.StoredEndpoint, sceneId);
             await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-            downloads.Add(new DownloadToLink(coveId, sceneId, 100 + coveId));
+            downloads.Add(new DownloadToLink(coveId, sceneId, 100 + coveId, TellRenamer: true));
         }
 
         await host.ShareTheLibraryMountAsync();

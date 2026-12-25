@@ -501,7 +501,7 @@ public sealed class BackgroundLifecycleTests
         var clock = new ManualTimeProvider(Start);
         var store = WatchedSeeded(EveryThirdWake);
         var started = new List<IReadOnlyList<DownloadToLink>>();
-        var renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add);
+        var renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => { });
         var extension = WhisparrSyncFixture.Create();
         await using var services = WorkerServices(
             clock,
@@ -515,7 +515,7 @@ public sealed class BackgroundLifecycleTests
         var worker = extension.RunAsync(services, stop.Token);
         await clock.TimerCreatedAsync();
 
-        renamer.NoteToLink(new DownloadToLink(1, "a scene", 1000));
+        renamer.NoteToLink(new DownloadToLink(1, "a scene", 1000, TellRenamer: true));
         clock.Advance(WorkerPeriod);
 
         // Read after the step that starts the job, on the same wake.

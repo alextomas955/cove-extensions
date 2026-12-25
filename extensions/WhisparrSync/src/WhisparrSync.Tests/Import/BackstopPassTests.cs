@@ -8,6 +8,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -187,6 +188,25 @@ public sealed class BackstopPassTests
         Assert.Equal(
             pass.Library.Imported.Select(import => import.Path).Order(),
             Assert.Single(pass.Library.Scans).Order());
+    }
+
+    // The scan reads where the files are when it starts, so it waits for the renames the pass caused.
+    [Fact]
+    public async Task WithRenamerActiveAPassLeavesTheScanToTheQuietPeriod()
+    {
+        using var pass = new Pass(mark: Noon.AddMinutes(-5))
+        {
+            Renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, _ => { }),
+        };
+        pass.Answering(Page([]));
+        await pass.FollowUp.NoteImportedAsync(
+            pass.Library.Adds("/data/scene.mp4"), pass.Library, TestContext.Current.CancellationToken);
+
+        await pass.RunAsync();
+
+        Assert.Empty(pass.Library.Scans);
+        await pass.FollowUp.FlushAsync(pass.Library, TestContext.Current.CancellationToken);
+        Assert.Single(pass.Library.Scans);
     }
 
     // The record at the mark is read again by every pass. A scan for it each time would keep an
@@ -880,6 +900,8 @@ public sealed class BackstopPassTests
 
         public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
 
+        public RenamerFollowUp? Renamer { get; init; }
+
         public PresentPaths Paths { get; } = new();
 
         // Replaced between passes to change what the instance answers for its root folders.
@@ -913,11 +935,11 @@ public sealed class BackstopPassTests
                         Library,
                         new ImportFilesystem(Paths, new InMemoryTreeLinks()),
                         new OptionsWriting(_options, Gate),
-                        ImportCores.FollowingUp(FollowUp),
+                        ImportCores.FollowingUp(FollowUp, Renamer),
                         Providers,
                         NullLogger.Instance),
                     new FixedClock(Now),
-                    ImportCores.FollowingUp(FollowUp),
+                    ImportCores.FollowingUp(FollowUp, Renamer),
                     Library,
                     _trail)
                 .RunAsync(TestContext.Current.CancellationToken);

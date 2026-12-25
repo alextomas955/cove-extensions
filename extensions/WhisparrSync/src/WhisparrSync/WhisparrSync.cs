@@ -1,3 +1,4 @@
+using Cove.Core.Events;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Cove.Sdk;
@@ -124,7 +125,9 @@ public sealed partial class WhisparrSync : FullExtensionBase
             new RenamerFollowUp(
                 services.GetRequiredService<RenamerPresence>(),
                 downloads => EnqueueDownloadLink(
-                    services.GetRequiredService<IServiceScopeFactory>(), downloads))));
+                    services.GetRequiredService<IServiceScopeFactory>(), downloads),
+                videoId => services.GetRequiredService<IEventBus>().Publish(
+                    new EntityEvent(EventType.VideoUpdated, "Video", videoId)))));
         services.AddScoped<BackstopPass>();
         services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
