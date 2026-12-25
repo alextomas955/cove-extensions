@@ -2,10 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using Cove.Core.Auth;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
-using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -69,43 +67,30 @@ public sealed class RenamingRouteTests
         Assert.Equal(new RenamingFlags(true, false), instance.Flags);
     }
 
-    // The settings page tests an address before it saves it and the stored one after. Only the
-    // second is the instance Cove works with.
     [Fact]
-    public async Task ConnectingTurnsRenamingOffAndATestOfAnUnsavedAddressDoesNot()
+    public async Task SavingTheConnectionTurnsRenamingOffAndSavingAnotherSettingAsksNothing()
     {
         var instance = new NamingInstance(scenes: true);
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        var credentials = ExtensionTables.HoldingTheTestInstance();
-        var runner = new ConnectionTestRunner(
-            StatusRecordingHandler.Reporting("5.0.0.320").Tester(),
-            options,
-            gate,
-            credentials,
-            TimeProvider.System);
-        var renaming = new WhisparrRenaming(
-            new WhisparrAccess(
-                options,
-                credentials,
-                instance.Source,
-                new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-                SetupHolds.HoldingNothing(),
-                NullLogger.Instance),
-            RenamerHost.WithRenamer().Presence,
-            gate);
+        using var tables = new ExtensionTables().Holding("http://whisparr:6969", "a-key");
+        var whisparr = instance.Access(options, tables.Credentials);
+        var renaming = RenamerHost.WithRenamer().Renaming(whisparr, gate);
 
-        await TestAsync(new ConnectionTestRequest("http://whisparr:6969", "a-key"));
+        await SaveAsync(new WhisparrSyncSettingsSaveRequest(Connection: null, LinkAfterScan: true));
         Assert.Empty(instance.Handler.Requests);
 
-        await TestAsync(new ConnectionTestRequest(null, null));
+        await SaveAsync(new WhisparrSyncSettingsSaveRequest(
+            new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "a-key")));
         Assert.Equal(new RenamingFlags(false, false), instance.Flags);
 
-        Task TestAsync(ConnectionTestRequest request)
-            => global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
+        Task SaveAsync(WhisparrSyncSettingsSaveRequest request)
+            => global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
                 request,
                 FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
-                runner,
+                whisparr,
+                gate,
+                TimeProvider.System,
                 renaming,
                 TestCt);
     }

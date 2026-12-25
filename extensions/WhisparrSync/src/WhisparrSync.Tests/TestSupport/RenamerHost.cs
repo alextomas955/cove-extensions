@@ -1,6 +1,8 @@
 using Cove.Plugins;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
+using WhisparrSync.Options;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -25,6 +27,9 @@ internal sealed class RenamerHost
 
     public RenamerPresence Presence
         => new(new ServiceCollection().AddSingleton(_manager).BuildServiceProvider());
+
+    public WhisparrRenaming Renaming(WhisparrAccess whisparr, OptionsWriteGate gate)
+        => new(whisparr, Presence, gate);
 
     public static RenamerHost WithoutRenamer() => new();
 
