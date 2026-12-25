@@ -188,7 +188,8 @@ public sealed partial class WhisparrSync
                         writeCt).ConfigureAwait(false);
                 },
                 stored => SettingsProjector.Apply(stored, request, addressBefore, now),
-                ct)
+                ct,
+                replaceUnreadable: true)
             .ConfigureAwait(false);
 
         return TypedResults.Ok(

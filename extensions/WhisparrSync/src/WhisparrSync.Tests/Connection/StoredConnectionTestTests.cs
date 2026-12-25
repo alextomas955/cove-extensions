@@ -161,8 +161,7 @@ public sealed class StoredConnectionTestTests : IDisposable
         Assert.Single(instance.Calls);
     }
 
-    // A save never stores a blank key, since clearing the key deletes the row, but a hand-edited row
-    // can hold one.
+    // Clearing the key leaves the address stored beside a blank one.
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -185,9 +184,12 @@ public sealed class StoredConnectionTestTests : IDisposable
     [InlineData(StoredAddress, StoredAddress + "/", true)]
     [InlineData(StoredAddress, "HTTP://WHISPARR:6969", true)]
     [InlineData(StoredAddress, "  " + StoredAddress + "  ", true)]
+    [InlineData("http://whisparr:80", "http://whisparr/", true)]
+    [InlineData("https://whisparr.example/base", "https://whisparr.example:443/base/", true)]
+    [InlineData("http://whisparr", "https://whisparr", false)]
     [InlineData(StoredAddress, StoredAddress + ":6970", false)]
     [InlineData(StoredAddress, "https://whisparr-other:6969", false)]
-    public void ATrailingSeparatorAndLetterCaseAreNotAChangeOfAddress(
+    public void AnotherSpellingOfOneAddressIsNotAChangeOfAddress(
         string stored, string typed, bool same)
         => Assert.Equal(same, ConnectionTester.IsSameAddress(stored, typed));
 

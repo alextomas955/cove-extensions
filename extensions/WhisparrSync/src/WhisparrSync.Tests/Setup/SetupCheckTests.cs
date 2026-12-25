@@ -71,6 +71,8 @@ public sealed class SetupCheckTests : IDisposable
     // Shared across readings, as the singletons are in production.
     private readonly FolderAgreementCache _agreements = new(TimeProvider.System);
 
+    private readonly MetadataSourcePort _sources = new(NullLogger<MetadataSourcePort>.Instance);
+
     private readonly OptionsWriteGate _gate = new(NullLogger<OptionsWriteGate>.Instance);
 
     private readonly OptionsStore _options = new(new FakeStore(), NullLogger.Instance);
@@ -112,6 +114,21 @@ public sealed class SetupCheckTests : IDisposable
         Assert.Equal(
             [".coveignore"],
             Directory.EnumerateFiles(_library, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+    }
+
+    // A reinstalled Whisparr answers at the same address with the other source locked, and Cove has
+    // no metadata server for that one.
+    [Fact]
+    public async Task ACheckReadsTheSourceAgainAfterAnotherInstanceTookTheAddress()
+    {
+        Assert.True((await RunAsync()).View.Ready);
+        _instance.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"tpdb","locked":true}"""));
+
+        var reading = await RunAsync();
+
+        Assert.NotEqual(SetupCheckState.Passed, Single(reading, SetupCheckKind.MetadataServer).State);
     }
 
     [Fact]
@@ -471,7 +488,7 @@ public sealed class SetupCheckTests : IDisposable
                     options,
                     _credentials,
                     source,
-                    new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                    _sources,
                     SetupHolds.HoldingNothing(),
                     _log),
                 _status.Tester(),

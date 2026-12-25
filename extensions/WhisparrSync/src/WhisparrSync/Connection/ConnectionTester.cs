@@ -68,11 +68,15 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
     internal static string NormaliseAddress(string? address)
         => (address ?? "").Trim().TrimEnd('/');
 
-    // A trailing separator and letter case do not count as an edit, so neither discards a reading
-    // taken against the address before it.
+    // A trailing separator, letter case and a scheme's default port do not count as an edit, so none
+    // of them discards a reading taken against the address before it. A binding holds its address
+    // without the default port, and the stored text is as it was typed.
     internal static bool IsSameAddress(string? left, string? right)
-        => string.Equals(
-            NormaliseAddress(left), NormaliseAddress(right), StringComparison.OrdinalIgnoreCase);
+        => string.Equals(Comparable(left), Comparable(right), StringComparison.OrdinalIgnoreCase);
+
+    private static string Comparable(string? address)
+        => NormaliseAddress(
+            WhisparrBinding.TryReadAddress(address, out var read) ? read.ToString() : address);
 
     // Applies fold to the options the gate holds, telling it whether the stored connection still
     // names probedAddress. The address is read under the gate rather than before it: a save
