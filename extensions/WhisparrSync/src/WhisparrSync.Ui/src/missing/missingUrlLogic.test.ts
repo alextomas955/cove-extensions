@@ -94,4 +94,10 @@ describe("a hand-edited address shows the catalogue rather than an error", () =>
       expect(readMissingView(`wsmPage=${raw}`).page).toBe(1);
     }
   });
+
+  it("leaves out a filter value cut short and keeps the rest", () => {
+    expect(readMissingView("wsmFilters=year%3A2024%2Ctag%3A50%25").filters).toEqual({
+      year: "2024",
+    });
+  });
 });
