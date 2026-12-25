@@ -46,8 +46,9 @@ internal sealed record SceneMarking(
     internal static SceneMarking NotStarted(MonitorRefusalKind refusal) => new(null, refusal);
 }
 
-// Counts only: a member listing the identifiers would grow with the selection. NotHeld counts the
-// scenes with no row that were sent nothing, and Refusal is why the run could not add them.
+// Counts only: a member listing the identifiers would grow with the selection. Refusal is why the run
+// did not start, or why it added none of the NotAdded scenes. It is None beside a NotAdded count
+// where the sum of several runs has more than one reason.
 internal sealed record MissingBulkRun(
     MissingBulkRunOutcome Outcome,
     int Marked = 0,
@@ -56,11 +57,9 @@ internal sealed record MissingBulkRun(
     int Excluded = 0,
     int Unanswered = 0,
     int NotHeld = 0,
+    int NotAdded = 0,
     MonitorRefusalKind Refusal = MonitorRefusalKind.None)
 {
-    // A scene with no row is a failure only where the run was to add it.
-    internal int NotAdded => Refusal is MonitorRefusalKind.None ? 0 : NotHeld;
-
     internal int Failed => Refused + Unanswered + NotAdded;
 
     internal static MissingBulkRun NotStarted(MonitorRefusalKind refusal)
@@ -83,11 +82,7 @@ internal sealed class MissingBulkTally(MonitorRefusalKind addRefusal)
 
         var registration = await mark(providerSceneId, ct).ConfigureAwait(false);
         _counts.Record(registration);
-
-        // A scene with no row is a failure only where the run was to add it.
-        return registration is SceneRegistration.NotHeld && addRefusal is not MonitorRefusalKind.None
-            ? JobUnitOutcome.Failed
-            : SyncLibraryPlanner.OutcomeFor(registration);
+        return SyncLibraryPlanner.OutcomeFor(registration);
     }
 
     internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)
@@ -99,6 +94,7 @@ internal sealed class MissingBulkTally(MonitorRefusalKind addRefusal)
             _counts.Excluded,
             _counts.Unanswered,
             _counts.NotHeld,
+            _counts.NotAdded,
             addRefusal);
 
     internal MissingBulkRun Finished()
@@ -176,23 +172,25 @@ public static class MissingBulkJob
                 $"Nothing was {did}. Whisparr refused all {run.Refused} {SummaryCounts.Scenes(run.Refused)}.");
         }
 
-        var notHeld = run.NotHeld - run.NotAdded;
         if (run.Outcome == MissingBulkRunOutcome.Completed
-            && notHeld > 0
+            && run.NotHeld > 0
             && run is { Marked: 0, AlreadyHeld: 0, Excluded: 0, Failed: 0 })
         {
-            return $"Nothing was {did}. Whisparr does not have the selected scenes.";
+            return $"Nothing was {did}. Whisparr does not have these scenes.";
         }
 
         return SummaryCounts.Figures(
                 (run.Marked, $"{SummaryCounts.Scenes(run.Marked)} {did}"),
                 (run.AlreadyHeld, $"already {did}"),
                 (run.Excluded, "excluded in Whisparr"),
-                (notHeld, "not in Whisparr"),
-                (run.Refused + run.NotAdded, "failed"),
-                (run.Unanswered, SummaryCounts.NoAnswer))
+                (run.NotHeld, "not in Whisparr"),
+                (run.Refused, "failed"),
+                (run.Unanswered, SummaryCounts.NoAnswer),
+                (run.NotAdded, "not added to Whisparr"))
             + ending + "."
-            + (run.NotAdded > 0 ? " " + RunRefusal.SentenceFor(run.Refusal) : string.Empty);
+            + (run.NotAdded > 0 && run.Refusal is not MonitorRefusalKind.None
+                ? " " + RunRefusal.SentenceFor(run.Refusal)
+                : string.Empty);
     }
 
     // Repeats are dropped before any request: a page's selection can carry one identifier twice,

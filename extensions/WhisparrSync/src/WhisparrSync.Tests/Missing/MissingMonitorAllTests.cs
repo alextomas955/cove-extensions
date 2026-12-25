@@ -461,6 +461,44 @@ public sealed class MissingMonitorAllTests
             progress.Units.Select(unit => unit.Outcome));
     }
 
+    // The scenes of each studio were not added for a different reason, so one reason would be false for
+    // the other studio.
+    [Fact]
+    public async Task ASelectionWhoseStudiosFailedForDifferentReasonsGivesNoneOfThem()
+    {
+        const string otherStudio = "b1c2d3e4-f5a6-4708-9192-a3b4c5d6e7f8";
+        await using var host = await HostOverAsync(PagedCatalogue());
+        AnsweringThePageReads(host);
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene("023bacff-8d1d-4f27-bac5-bdaf833f5616")];
+        host.Client.EntityCatalogues[otherStudio] =
+            [RecordingWhisparrClient.CatalogueScene("7d1e5a0c-2b44-4f1a-9c3e-5b6a7c8d9e0f")];
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes));
+        var first = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        var second = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, otherStudio);
+
+        await host.PostBulkAsync(
+            $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{first}},{{second}}]}""");
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadQualityProfilesAsync),
+                RecordingWhisparrClient.Json(200, "[]"),
+                RecordingWhisparrClient.Json(200, """[{"id":4,"name":"HD"}]"""))
+            .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.EndsWith(
+            " 0 scenes monitored, 2 not added to Whisparr.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SettingAMonitoredStudioToNewReleasesStartsNoRun()
     {

@@ -318,6 +318,15 @@ public sealed partial class WhisparrSync
             }
         }
 
+        // One reason is stated beside the sum, so two different ones leave none.
+        private static MonitorRefusalKind ReasonFor(MissingBulkRun before, MissingBulkRun run)
+            => (before.NotAdded, run.NotAdded) switch
+            {
+                (0, _) => run.Refusal,
+                (_, 0) => before.Refusal,
+                _ => before.Refusal == run.Refusal ? run.Refusal : MonitorRefusalKind.None,
+            };
+
         // After every entity is linked, for the reason linking waits for every monitor.
         private async Task MarkUnmarkedAsync(
             string checkedAddress, IServiceScopeFactory scopes, CancellationToken ct)
@@ -343,7 +352,6 @@ public sealed partial class WhisparrSync
                     is MissingBulkRunOutcome.Cancelled or MissingBulkRunOutcome.StoppedAnswering
                     ? run.Outcome
                     : MissingBulkRunOutcome.Completed;
-                var withoutTheAdd = Marking is { NotAdded: > 0 } earlier ? earlier : run;
                 Marking = Marking is { } before
                     ? new MissingBulkRun(
                         outcome,
@@ -352,7 +360,8 @@ public sealed partial class WhisparrSync
                         before.Refused + run.Refused,
                         Unanswered: before.Unanswered + run.Unanswered,
                         NotHeld: before.NotHeld + run.NotHeld,
-                        Refusal: withoutTheAdd.Refusal)
+                        NotAdded: before.NotAdded + run.NotAdded,
+                        Refusal: ReasonFor(before, run))
                     : run;
 
                 if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)

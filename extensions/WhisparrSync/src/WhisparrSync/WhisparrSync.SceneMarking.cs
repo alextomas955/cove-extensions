@@ -81,9 +81,14 @@ public sealed partial class WhisparrSync
 
             if (rows?.GetValueOrDefault(providerSceneId) is not { } row)
             {
-                return adding?.Add is { } add
+                if (adding is null)
+                {
+                    return SceneRegistration.NotHeld;
+                }
+
+                return adding.Add is { } add
                     ? Offered(await add(providerSceneId, EntityPlacement.Nowhere, markCt).ConfigureAwait(false))
-                    : SceneRegistration.NotHeld;
+                    : SceneRegistration.NotAdded;
             }
 
             // Whisparr answers a write that changes nothing with success, so the write would count

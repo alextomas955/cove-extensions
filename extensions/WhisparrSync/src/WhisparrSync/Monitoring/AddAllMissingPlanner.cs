@@ -20,6 +20,9 @@ internal enum SceneRegistration
     // The instance holds no row for it and the run was not to add one, so nothing was sent.
     NotHeld,
 
+    // The instance holds no row for it, and the run could compose no add for it, so nothing was sent.
+    NotAdded,
+
     Refused,
 
     // No readable answer says whether the instance took it. Also a scene that was sent no add, because
@@ -40,6 +43,8 @@ internal sealed class RegistrationTally
     internal int Excluded { get; private set; }
 
     internal int NotHeld { get; private set; }
+
+    internal int NotAdded { get; private set; }
 
     internal int Refused { get; private set; }
 
@@ -63,6 +68,9 @@ internal sealed class RegistrationTally
                 break;
             case SceneRegistration.NotHeld:
                 NotHeld++;
+                break;
+            case SceneRegistration.NotAdded:
+                NotAdded++;
                 break;
             case SceneRegistration.Refused:
                 Refused++;

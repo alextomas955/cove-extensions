@@ -645,9 +645,38 @@ public sealed class MissingBulkRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            "1 scene monitored, 1 failed. Whisparr has no quality profile. Add one in Whisparr's "
-                + "Settings → Profiles.",
+            "1 scene monitored, 1 not added to Whisparr. Whisparr has no quality profile. Add one in "
+                + "Whisparr's Settings → Profiles.",
             Assert.Single(progress.Summaries));
+    }
+
+    // A new profile helps the scene that was not added and not the one Whisparr refused.
+    [Fact]
+    public async Task ARefusedSceneIsCountedApartFromTheOneTheMissingProfileKeptOut()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "0 scenes monitored, 1 failed, 1 not added to Whisparr. Whisparr has no quality profile. "
+                + "Add one in Whisparr's Settings → Profiles.",
+            Assert.Single(progress.Summaries));
+        Assert.Equal(
+            [JobUnitOutcome.Failed, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome!.Value));
     }
 
     // The first scene is flipped on its row and the second is added.
@@ -684,7 +713,7 @@ public sealed class MissingBulkRouteTests
     // Nothing was sent for a scene that Whisparr has no row for, so nothing was refused.
     [Theory]
     [InlineData(true, "1 scene unmonitored, 1 not in Whisparr.")]
-    [InlineData(false, "Nothing was unmonitored. Whisparr does not have the selected scenes.")]
+    [InlineData(false, "Nothing was unmonitored. Whisparr does not have these scenes.")]
     public async Task AnUnmonitoringRunCountsTheScenesWhisparrDoesNotHaveApart(bool holdsOne, string expected)
     {
         var progress = new RecordingJobProgress();
