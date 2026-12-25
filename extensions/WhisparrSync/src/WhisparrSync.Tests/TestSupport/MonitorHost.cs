@@ -545,6 +545,11 @@ internal sealed class MonitorHost : IAsyncDisposable
         await _db.SaveChangesAsync(TestCt);
     }
 
+    public void RenameFolder(string from, string to)
+        => _db.Set<Folder>()
+            .Where(folder => folder.Path == from)
+            .ExecuteUpdate(setters => setters.SetProperty(folder => folder.Path, to));
+
     // Folder paths sort as a linguistic collation sorts them, which puts "blacked" before "Brazzers".
     // SQLite compares text by its bytes unless a column says otherwise, so without this every case
     // orders paths the one way a PostgreSQL database created under a C locale does. The table is

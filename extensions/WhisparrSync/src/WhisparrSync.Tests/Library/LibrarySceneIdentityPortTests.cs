@@ -1,3 +1,4 @@
+using System.Collections;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
@@ -121,6 +122,45 @@ public sealed class LibrarySceneIdentityPortTests
         }
 
         Assert.Equal([("/m/blacked", null), ("/m/Brazzers", FirstScene)], walked);
+    }
+
+    // The library can change between the walk's two reads of it. Every scene is still offered, the
+    // ones after the renamed folder included.
+    [Fact]
+    public async Task AFolderRenamedDuringTheWalkHoldsBackNoScene()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedStudioAsync(null, null);
+        var renamed = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(renamed, "/library/a");
+        var after = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+        await host.SeedSceneFileAsync(after, "/library/b");
+
+        var walked = await WalkedAsync(
+            host, new RootsAskedMidWalk(() => host.RenameFolder("/library/a", "/library/z")));
+
+        Assert.Equal(
+            [FirstScene, SecondScene],
+            walked.Select(row => row.RemoteId).OfType<string>().Order(StringComparer.Ordinal));
+    }
+
+    // No root is named, and the first question about them comes between the identifier read and the
+    // folder read.
+    private sealed class RootsAskedMidWalk(Action onFirstAsked) : IReadOnlyList<string>
+    {
+        private Action? _onFirstAsked = onFirstAsked;
+
+        public int Count => 0;
+
+        public string this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
+
+        public IEnumerator<string> GetEnumerator()
+        {
+            Interlocked.Exchange(ref _onFirstAsked, null)?.Invoke();
+            return Enumerable.Empty<string>().GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     // One entity's walk reaches its own scenes and folders and nothing of another entity sharing
