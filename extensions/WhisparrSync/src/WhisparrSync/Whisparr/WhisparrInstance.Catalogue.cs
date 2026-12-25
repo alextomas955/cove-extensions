@@ -275,19 +275,24 @@ internal sealed partial class WhisparrInstance
     }
 
     // Raised rather than reduced to an empty set: a caller comparing its library against an empty
-    // set would report every scene it asked about as one the instance does not hold.
+    // set would report every scene it asked about as one the instance does not hold. The status is
+    // carried because a request that reached nothing raises the same type with none.
     private static IReadOnlyDictionary<string, WhisparrHeldCard> HeldIn(
         WhisparrResponse answered, IReadOnlyCollection<string> asked)
     {
         if (answered.Outcome() is not MonitorRefusalKind.None)
         {
             throw new HttpRequestException(
-                "The instance did not answer what it holds for the cards asked about.");
+                "The instance did not answer what it holds for the cards asked about.",
+                inner: null,
+                (HttpStatusCode)answered.StatusCode);
         }
 
         return HeldCardProjector.ByForeignId(answered.Body, asked)
             ?? throw new HttpRequestException(
-                "The instance's answer could not be read as the entries it holds.");
+                "The instance's answer could not be read as the entries it holds.",
+                inner: null,
+                (HttpStatusCode)answered.StatusCode);
     }
 
     // One key, single-valued: the route answers a one-row array, or an empty one for an id it

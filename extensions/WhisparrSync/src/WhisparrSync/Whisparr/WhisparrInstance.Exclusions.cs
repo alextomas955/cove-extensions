@@ -61,7 +61,7 @@ internal sealed partial class WhisparrInstance
         // The rows named before a read stopped are accurate and the rest were never seen, so what
         // was gathered is answered under the statement that the list was not read whole. A caller
         // deciding a scene is not excluded needs the whole list to have arrived.
-        var read = await OverExclusionRowsAsync(
+        var refusal = await OverExclusionRowsAsync(
             row =>
             {
                 if (row.ForeignId is { Length: > 0 } named
@@ -72,7 +72,12 @@ internal sealed partial class WhisparrInstance
             },
             ct).ConfigureAwait(false);
 
-        return read ? SceneExclusionReading.Naming(excluded) : SceneExclusionReading.DidNotComplete;
+        return refusal switch
+        {
+            MonitorRefusalKind.None => SceneExclusionReading.Naming(excluded),
+            MonitorRefusalKind.InstanceRefused => SceneExclusionReading.Refused,
+            _ => SceneExclusionReading.DidNotComplete,
+        };
     }
 
     // The instance filters this route on the stash id key, matched exactly against each row's
@@ -113,13 +118,14 @@ internal sealed partial class WhisparrInstance
             : SceneExclusionLookup.NamesNoExclusion;
     }
 
-    // Reads the whole exclusion list row by row, and answers whether a whole answer arrived and
-    // could be read.
+    // Reads the whole exclusion list row by row, and answers None where a whole answer arrived and
+    // could be read, or else why not.
     //
     // The whole list is read: the reduce asks about a batch of identifiers at once, which no single
     // filter value on the route expresses. The answer is read as it arrives and each row is dropped
     // before the next, so nothing here grows with what the instance holds.
-    private async Task<bool> OverExclusionRowsAsync(Action<ExclusionRow> visit, CancellationToken ct)
+    private async Task<MonitorRefusalKind> OverExclusionRowsAsync(
+        Action<ExclusionRow> visit, CancellationToken ct)
     {
         try
         {
@@ -138,11 +144,13 @@ internal sealed partial class WhisparrInstance
         {
             WhisparrSyncLog.ExclusionsReadContained(
                 log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return false;
+            return failure is JsonException
+                ? MonitorRefusalKind.InstanceRefused
+                : MonitorRefusalKind.DidNotReachWhisparr;
         }
     }
 
-    private async Task<bool> VisitRowsAsync(
+    private async Task<MonitorRefusalKind> VisitRowsAsync(
         HttpResponseMessage response, Action<ExclusionRow> visit, CancellationToken ct)
     {
         if (!response.IsSuccessStatusCode)
@@ -151,7 +159,7 @@ internal sealed partial class WhisparrInstance
                 log,
                 $"answered {(int)response.StatusCode}",
                 binding.BaseAddress.Host);
-            return false;
+            return MonitorRefusalKind.InstanceRefused;
         }
 
         var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -169,6 +177,6 @@ internal sealed partial class WhisparrInstance
             }
         }
 
-        return true;
+        return MonitorRefusalKind.None;
     }
 }

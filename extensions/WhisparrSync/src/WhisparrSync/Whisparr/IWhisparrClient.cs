@@ -393,7 +393,8 @@ public interface IWhisparrClient
     /// <exception cref="HttpRequestException">
     /// Nothing whole arrived, or the answer could not be read. Raised rather than answered as an
     /// empty set: an empty set reports every identifier asked about as one the instance holds none
-    /// of, which is the opposite of the truth.
+    /// of, which is the opposite of the truth. It carries a status code only where the instance
+    /// answered.
     /// </exception>
     Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct);

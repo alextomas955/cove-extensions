@@ -34,6 +34,13 @@ public enum LibraryStatusRefusalKind
 
     /// <summary>The instance was asked and no whole answer arrived.</summary>
     InstanceUnreachable,
+
+    /// <summary>The instance answered, and its answer was a refusal or could not be read.</summary>
+    /// <remarks>
+    /// Distinct from <see cref="InstanceUnreachable"/> because the instance is running, so a reader
+    /// told to start it would look in the wrong place.
+    /// </remarks>
+    InstanceRefused,
 }
 
 /// <summary>Which cards one status read is about.</summary>

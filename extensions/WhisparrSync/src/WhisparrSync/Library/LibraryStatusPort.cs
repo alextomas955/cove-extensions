@@ -16,8 +16,8 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
     // arrives per call, not per construction: the connection is a stored setting, so an instance
     // held from construction would predate it. A dropped read is reported apart from the readings, a
     // card the instance answered and established nothing about looking exactly like one whose read
-    // dropped.
-    public async Task<(IReadOnlyList<LibraryStatusRow> Rows, bool AnyReadDropped)>
+    // dropped. Dropped is why, and None where every read answered.
+    public async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadEntityCardsAsync(
             IWhisparrClient reading,
             WhisparrEntityKind kind,
@@ -39,7 +39,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
         }
 
         List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];
-        var held = await BatchedAsync(
+        var (held, dropped) = await BatchedAsync(
                 binding, asked, () => reading.ReadHeldEntitiesAsync(kind, asked, ct), ct)
             .ConfigureAwait(false);
 
@@ -53,7 +53,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
                 foreignId is null ? null : EntityReading(held, foreignId)));
         }
 
-        return (rows, held is null);
+        return (rows, dropped);
     }
 
     // Never excluded on this path: the exclusion list this product reads names scenes only, so an
@@ -87,7 +87,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
 
     // Costs one exclusion read for the whole set and one batch read for the page. The exclusion read
     // comes first, a scene that is both excluded and unheld reading as excluded.
-    public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, bool AnyReadDropped)>
+    public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             IWhisparrClient reading,
             WhisparrBinding binding,
@@ -105,7 +105,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
             .ConfigureAwait(false);
 
         List<string> asked = [.. identities.Select(identity => identity.RemoteId).Distinct()];
-        var held = await BatchedAsync(
+        var (held, dropped) = await BatchedAsync(
                 binding, asked, () => reading.ReadHeldSceneCardsAsync(asked, ct), ct)
             .ConfigureAwait(false);
 
@@ -130,31 +130,53 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
             readings[identity.CoveId] = new LibraryCardReading(state, inLibrary);
         }
 
-        return (readings, held is null || !excluded.ReadCompleted);
+        return (readings, DroppedOver(excluded, dropped));
     }
 
-    // One read for the whole page, null where it dropped. A contained failure reports no card rather
-    // than sending a read per card behind it: the page would then cost what the batch was there to
-    // avoid, against an instance that just failed.
-    private async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> BatchedAsync(
-        WhisparrBinding binding,
-        List<string> asked,
-        Func<Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> read,
-        CancellationToken ct)
+    // An answer to either read shows the instance is running, so a refusal outranks a read that
+    // reached nothing.
+    private static LibraryStatusRefusalKind DroppedOver(
+        SceneExclusionReading excluded, LibraryStatusRefusalKind batch)
+    {
+        if (excluded.ReadCompleted || batch is LibraryStatusRefusalKind.InstanceRefused)
+        {
+            return batch;
+        }
+
+        return excluded.InstanceAnswered
+            ? LibraryStatusRefusalKind.InstanceRefused
+            : LibraryStatusRefusalKind.InstanceUnreachable;
+    }
+
+    // One read for the whole page, null beside the reason where it dropped. A contained failure
+    // reports no card rather than sending a read per card behind it: the page would then cost what
+    // the batch was there to avoid, against an instance that just failed.
+    private async Task<(IReadOnlyDictionary<string, WhisparrHeldCard>? Held, LibraryStatusRefusalKind Dropped)>
+        BatchedAsync(
+            WhisparrBinding binding,
+            List<string> asked,
+            Func<Task<IReadOnlyDictionary<string, WhisparrHeldCard>>> read,
+            CancellationToken ct)
     {
         if (asked.Count == 0)
         {
-            return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
+            return (
+                new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal),
+                LibraryStatusRefusalKind.None);
         }
 
         try
         {
-            return await read().ConfigureAwait(false);
+            return (await read().ConfigureAwait(false), LibraryStatusRefusalKind.None);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             Contained(binding, failure);
-            return null;
+            return (
+                null,
+                failure is HttpRequestException { StatusCode: not null }
+                    ? LibraryStatusRefusalKind.InstanceRefused
+                    : LibraryStatusRefusalKind.InstanceUnreachable);
         }
     }
 

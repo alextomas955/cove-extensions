@@ -97,7 +97,7 @@ public sealed class LibraryStatusPortTests
         var answered = await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
             .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1), TestCt);
 
-        Assert.True(answered.AnyReadDropped);
+        Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, answered.Dropped);
         Assert.Equal(
             new LibraryCardReading(WhisparrEntityState.StatusUnknown, false), answered.Readings[1]);
     }
@@ -127,7 +127,7 @@ public sealed class LibraryStatusPortTests
         var answered = await new LibraryStatusPort(Nothing, NullLogger<LibraryStatusPort>.Instance)
             .ReadSceneCardsAsync(instance, Bound(), SceneIdentities(1, 2), TestCt);
 
-        Assert.True(answered.AnyReadDropped);
+        Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, answered.Dropped);
         Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), answered.Readings[1]);
         Assert.Equal(new LibraryCardReading(WhisparrEntityState.Excluded), answered.Readings[2]);
     }
@@ -141,7 +141,7 @@ public sealed class LibraryStatusPortTests
             .ReadEntityCardsAsync(
                 new TimingOut(), WhisparrEntityKind.Studio, Bound(), MetadataSource.StashDb, [1, 2], TestCt);
 
-        Assert.True(answered.AnyReadDropped);
+        Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, answered.Dropped);
         Assert.All(
             answered.Rows, row => Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), row.Reading));
     }
@@ -189,7 +189,7 @@ public sealed class LibraryStatusPortTests
 
         var read = await ReadEntitiesAsync(instance, [1, 2], recorded);
 
-        Assert.True(read.AnyReadDropped);
+        Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, read.Dropped);
         Assert.Equal([nameof(IWhisparrClient.ReadHeldEntitiesAsync)], instance.Verbs);
         Assert.All(
             read.Rows, row => Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), row.Reading));
@@ -263,7 +263,7 @@ public sealed class LibraryStatusPortTests
         return instance;
     }
 
-    private static Task<(IReadOnlyList<LibraryStatusRow> Rows, bool AnyReadDropped)> ReadEntitiesAsync(
+    private static Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)> ReadEntitiesAsync(
         RecordingWhisparrClient instance, IReadOnlyList<int> coveIds, ILogger<LibraryStatusPort>? log = null)
         => new LibraryStatusPort(Resolving, log ?? NullLogger<LibraryStatusPort>.Instance)
             .ReadEntityCardsAsync(

@@ -185,21 +185,92 @@ public sealed class LibraryStatusRouteTests
         var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
 
         Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
+        Assert.Equal(LibraryStatusRefusalKind.InstanceRefused, view.Refusal);
     }
 
     // The instance answers its headers and then stops sending, so the read is contained rather
     // than answered. Without this case a rule that never stated a reason would also pass.
-    [Fact]
-    public async Task AReadThatNeverCameBackIsStatedAsTheUnreachableReason()
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("video")]
+    public async Task AReadThatNeverCameBackIsStatedAsTheUnreachableReason(string kind)
     {
         await using var host = await MonitorHost.CreateAsync(
             bytes: BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
-        var studioId = await host.SeedIdentifiedStudioAsync();
+        var coveId = await SeedCardAsync(host, kind);
 
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
+        var view = await ReadAsync(await host.PostLibraryStatusAsync(kind, Asking(coveId)));
 
         Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
         Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, view.Refusal);
+    }
+
+    // Whisparr is running here, so the page must not send the reader to start it.
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("video")]
+    public async Task AReadWhisparrTurnedDownIsStatedApartFromOneItNeverAnswered(string kind)
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: BodyRecordingHandler.Answering(HttpStatusCode.Unauthorized, string.Empty));
+
+        var refusal = await RefusalOnTheWireAsync(host, kind);
+
+        Assert.Equal("instanceRefused", refusal);
+    }
+
+    [Fact]
+    public async Task ASourceReadWhisparrTurnedDownIsStatedAsTheRefusal()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(401, ""));
+
+        var refusal = await RefusalOnTheWireAsync(host, "studio");
+
+        Assert.Equal("instanceRefused", refusal);
+    }
+
+    // One of a video page's two reads is enough to leave every card unestablished, and an answer to
+    // either one shows that Whisparr is running.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, false)]
+    [InlineData(HttpStatusCode.Unauthorized, true)]
+    [InlineData(HttpStatusCode.OK, false)]
+    public async Task AnExclusionListWhisparrAnsweredWithoutGivingIsStatedAsTheRefusal(
+        HttpStatusCode exclusions, bool sceneReadStops)
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
+                (_, path) => IsExclusions(path)
+                    ? (exclusions, "<!doctype html><html></html>")
+                    : (HttpStatusCode.OK, "[]"),
+                (_, path) => sceneReadStops && !IsExclusions(path)));
+
+        var refusal = await RefusalOnTheWireAsync(host, "video");
+
+        Assert.Equal("instanceRefused", refusal);
+
+        static bool IsExclusions(string path)
+            => path.EndsWith("/exclusions", StringComparison.Ordinal);
+    }
+
+    private static async Task<int> SeedCardAsync(MonitorHost host, string kind)
+    {
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        return kind == "video"
+            ? await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene)
+            : studioId;
+    }
+
+    private static async Task<string?> RefusalOnTheWireAsync(MonitorHost host, string kind)
+    {
+        var answered = await host.PostLibraryStatusAsync(
+            kind, Asking(await SeedCardAsync(host, kind)));
+
+        answered.EnsureSuccessStatusCode();
+        using var body = JsonDocument.Parse(await answered.Content.ReadAsStringAsync(TestCt));
+        return body.RootElement.GetProperty("refusal").GetString();
     }
 
     // The route sits at the read tier, the tier a library viewer already holds.
