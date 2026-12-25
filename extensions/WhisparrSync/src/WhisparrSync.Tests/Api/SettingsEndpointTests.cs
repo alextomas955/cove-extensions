@@ -56,6 +56,26 @@ public sealed class SettingsEndpointTests : IDisposable
         Assert.Null(view.Connection.LastReachableAtUtc);
     }
 
+    // The next request to the new address would carry the key, and whoever may save settings cannot
+    // read it.
+    [Theory]
+    [InlineData(KeyWriteSignal.Keep, null)]
+    [InlineData(KeyWriteSignal.Replace, "")]
+    public async Task ASaveThatMovesTheAddressWithoutAKeyRemovesTheStoredOne(
+        KeyWriteSignal signal, string? submitted)
+    {
+        var (_, options) = await SeededAsync();
+        _tables.Holding(StoredAddress, StoredKey);
+
+        var view = await SaveAsync(
+            options, Saving("http://whisparr-somewhere-else:6969", signal, submitted));
+
+        Assert.False(view.Connection.KeyIsSet);
+        Assert.Equal(
+            new WhisparrStoredConnection("http://whisparr-somewhere-else:6969", ""),
+            _tables.StoredConnection());
+    }
+
     [Theory]
     [InlineData(StoredAddress)]
     [InlineData(StoredAddress + "/")]
@@ -70,6 +90,7 @@ public sealed class SettingsEndpointTests : IDisposable
         var view = await SaveAsync(options, Saving(address, KeyWriteSignal.Keep, null));
 
         Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
+        Assert.True(view.Connection.KeyIsSet);
         // Compared by the product's own rule: a save stores the address as it was typed, and case
         // is not an edit.
         Assert.True(ConnectionTester.IsSameAddress(StoredAddress, view.Connection.Address));

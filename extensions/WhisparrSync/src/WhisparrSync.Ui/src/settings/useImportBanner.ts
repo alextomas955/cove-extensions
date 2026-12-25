@@ -19,7 +19,7 @@ export interface ImportBannerRead {
   readonly view: ImportBannerView | null;
   /** Reads the block again. */
   readonly reread: () => void;
-  /** Clears what the block lists. */
+  /** Clears what the block lists. A problem recorded since it was read stays. */
   readonly dismiss: () => void;
   readonly dismissing: boolean;
   /** Whether the last dismiss did not reach Cove. */
@@ -76,7 +76,7 @@ export function useImportBanner(): ImportBannerRead {
       void query.refetch();
     },
     dismiss: () => {
-      if (!clearing.isPending) clearing.mutate({});
+      if (!clearing.isPending && query.data) clearing.mutate({ body: query.data });
     },
     dismissing: clearing.isPending,
     dismissFailed: clearing.isError,

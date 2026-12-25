@@ -32,7 +32,12 @@ import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WhisparrHealthSection } from "./WhisparrHealthSection";
 import { WebhookForm } from "./WebhookForm";
 import { stateOf } from "./folderAgreementLogic";
-import { isFirstRun, unsavedFields, unsavedSummary } from "./settingsDraftLogic";
+import {
+  isFirstRun,
+  saveUnavailability,
+  unsavedFields,
+  unsavedSummary,
+} from "./settingsDraftLogic";
 import { needsAStatedPath, setupSteps, whisparrBase } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
@@ -147,6 +152,7 @@ function Connected({
   const connectionReason = connectionBlockReason(setupRead);
   const checks = setup.view?.items ?? [];
   const unsaved = unsavedFields(settings, form.draft);
+  const saveReason = saveUnavailability(settings, form.draft);
 
   const steps = setupSteps(checks);
   // While the checks are read again the last reading decides where the connection is drawn, so a
@@ -264,11 +270,11 @@ function Connected({
       <SaveBar
         dirty={unsaved.length > 0}
         saving={form.save.status === "saving"}
-        canSave
+        canSave={saveReason === null}
         summary={
           <>
             <div className={SUBTITLE_CLASS}>{UNSAVED_CHANGES}</div>
-            <div className={`mt-0.5 ${HELPER_CLASS}`}>{unsavedSummary(unsaved)}</div>
+            <div className={`mt-0.5 ${HELPER_CLASS}`}>{saveReason ?? unsavedSummary(unsaved)}</div>
           </>
         }
         outcome={saveOutcome(form.save)}

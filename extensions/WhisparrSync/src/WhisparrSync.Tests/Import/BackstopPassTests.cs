@@ -927,7 +927,7 @@ public sealed class BackstopPassTests
                 {
                     before = (await _tables.Credentials.ReadConnectionAsync(writeCt))?.Address;
                     await _tables.Credentials.ApplyAsync(
-                        SettingsProjector.CredentialWriteFor(save.Connection),
+                        SettingsProjector.CredentialWriteFor(save.Connection, before),
                         SettingsProjector.AddressFor(save.Connection, before),
                         Now,
                         writeCt);

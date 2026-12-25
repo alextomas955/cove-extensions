@@ -249,7 +249,7 @@ with Whisparr v5 only. Whisparr v5 has no release channel yet, so use a develop 
 | Setting              | What it does                                                                                      | Default                                | Valid values                                                                                                                                                                                            |
 | -------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Whisparr address     | The address Cove itself reaches Whisparr on.                                                      | Empty                                  | An absolute `http` or `https` URL, including the port, for example `http://whisparr:6969`. No scheme is added for you: an address without one counts as no address, and the page asks you to enter one. |
-| API key              | The key Cove authenticates to that instance with. Read it from Whisparr's own Settings → General. | None stored                            | Whisparr's API key, as that instance shows it. Leave the field blank to keep the key already stored.                                                                                                    |
+| API key              | The key Cove authenticates to that instance with. Read it from Whisparr's own Settings → General. | None stored                            | Whisparr's API key, as that instance shows it. Leave the field blank to keep the key already stored. A different address needs its key typed again.                                                     |
 | Whisparr web address | Where your browser opens Whisparr. The **Open in Whisparr** links use it.                         | Empty, which uses the Whisparr address | An absolute `http` or `https` URL, including the port, for example `http://localhost:6969`. A value without a scheme counts as empty.                                                                   |
 
 The address is the one **Cove** reaches Whisparr on, which is not always the one your browser uses.
@@ -276,7 +276,8 @@ the field says _Enter the API key from Whisparr's Settings → General._
 Editing the address or the key clears a test result, because the result described what was in the
 fields when it ran. A trailing slash does not count as an edit, and neither does letter case in the
 host name. Letter case in the path does. With the address edited and the key field blank, **Test
-connection** is unavailable and says _Enter the Whisparr API key to test this address._
+connection** is unavailable and says _Enter the Whisparr API key to test this address._ **Save changes**
+is unavailable too, because Cove never sends a stored key to an address it was not entered for.
 
 A failed test gives one of five answers. [Test connection fails](./troubleshooting#test-connection-fails)
 says what each one means.

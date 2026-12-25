@@ -122,12 +122,15 @@ test.each([
     },
   },
   {
-    edited: "an address with the key field blank",
-    edit: retypeAddress,
-    named: "The Whisparr address is not saved yet.",
+    edited: "a changed address and its key",
+    edit: async (user: UserEvent) => {
+      await retypeAddress(user);
+      await user.type(screen.getByLabelText("API key"), "new-key");
+    },
+    named: "The Whisparr address and the API key are not saved yet.",
     sent: {
       ...NOTHING_ELSE,
-      connection: { address: "http://moved:6969", keyWrite: "keep", apiKey: null },
+      connection: { address: "http://moved:6969", keyWrite: "replace", apiKey: "new-key" },
     },
   },
   {
@@ -158,6 +161,19 @@ test.each([
 
   expect(await screen.findByText("Settings saved.")).not.toBeNull();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([sent]);
+});
+
+test("a changed address with the key field blank cannot be saved, and the bar says why", async () => {
+  const user = await openPage();
+
+  await retypeAddress(user);
+
+  expect(
+    screen.getByText("Enter the API key for the new Whisparr address, then save."),
+  ).not.toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" }).disabled).toBe(
+    true,
+  );
 });
 
 test("a closed options row shows what is stored, not an edit that is not saved or registered", async () => {

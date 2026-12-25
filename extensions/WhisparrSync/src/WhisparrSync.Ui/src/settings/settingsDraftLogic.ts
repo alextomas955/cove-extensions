@@ -14,12 +14,14 @@ import type {
   WhisparrSyncSettingsView,
 } from "../wire";
 import {
+  CONNECT_NEEDS_AN_ADDRESS_FIRST,
   FIELD_NAME_ADDRESS,
   FIELD_NAME_API_KEY,
   FIELD_NAME_LINK_AFTER_SCAN,
   FIELD_NAME_PERFORMERS,
   FIELD_NAME_UPGRADE_BEHAVIOR,
   FIELD_NAME_WEB_ADDRESS,
+  SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   unsavedFieldsSentence,
 } from "./settingsCopy";
 import { isAddressEdit } from "./connectLogic";
@@ -112,6 +114,22 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
     return "";
   }
   return unsavedFieldsSentence(fields.map((field) => FIELD_NAMES[field]));
+}
+
+/**
+ * Why the draft cannot be saved as it stands, or null where it can.
+ *
+ * The server keeps a stored key only for the address it was entered for. A changed address saved
+ * with a blank key field would remove the key without a word.
+ */
+export function saveUnavailability(
+  view: WhisparrSyncSettingsView,
+  draft: SettingsDraft,
+): string | null {
+  if (!unsavedFields(view, draft).includes("address") || keyWriteFor(draft) !== "keep") return null;
+  return draft.address.trim() === ""
+    ? CONNECT_NEEDS_AN_ADDRESS_FIRST
+    : SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS;
 }
 
 /**

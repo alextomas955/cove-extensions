@@ -265,12 +265,24 @@
             }
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/import/banner/dismiss": {
+      "post": {
         "tags": [
           "WhisparrSync"
         ],
         "operationId": "WhisparrSyncDismissImportBanner",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBannerView"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -306,6 +318,12 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
           }
         }
       }
