@@ -9,6 +9,7 @@ import {
   type ImportBannerView,
   type ImportRetryOutcome,
   type ImportRetryRequest,
+  type ImportRetryResult,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -37,6 +38,8 @@ export interface ImportBannerRead {
   readonly notTakenAgain: NotTakenAgain | null;
   /** The file the last run took in, or null. */
   readonly takenIn: string | null;
+  /** The file that was not run again because the list no longer has it, or null. */
+  readonly noLongerListed: string | null;
 }
 
 export interface NotTakenAgain {
@@ -57,6 +60,18 @@ function notTakenAgain(
 ): NotTakenAgain | null {
   if (target === undefined || (outcome !== "refused" && outcome !== "held")) return null;
   return { path: target.path, held: outcome === "held" };
+}
+
+// A file still listed says in its own row why it cannot be tried again.
+function noLongerListed(
+  result: ImportRetryResult | undefined,
+  target: ImportRetryRequest | undefined,
+): string | null {
+  if (target === undefined || result?.outcome !== "notRetryable") return null;
+  const listed = result.banner.roots.some(({ newestPaths }) =>
+    newestPaths.some(({ path }) => path === target.path),
+  );
+  return listed ? null : target.path;
 }
 
 export function useImportBanner(): ImportBannerRead {
@@ -99,5 +114,6 @@ export function useImportBanner(): ImportBannerRead {
     retryFailed: retrying.isError ? retrying.variables.body.path : null,
     notTakenAgain: notTakenAgain(retrying.data?.outcome, retrying.variables?.body),
     takenIn: takenIn(retrying.data?.outcome, retrying.variables?.body),
+    noLongerListed: noLongerListed(retrying.data, retrying.variables?.body),
   };
 }

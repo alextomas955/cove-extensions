@@ -32,6 +32,7 @@ import {
   IMPORT_TRYING_AGAIN,
   importedFile,
   importFilesNotListed,
+  importNoLongerListed,
 } from "./settingsCopy";
 import { hasUnlistedFiles, importGroups, type ListedImportFile } from "./importBannerLogic";
 import type { NotTakenAgain } from "./useImportBanner";
@@ -58,6 +59,8 @@ export interface ImportBannerProps {
   notTakenAgain: NotTakenAgain | null;
   /** The file the last run took in, or null. */
   takenIn: string | null;
+  /** The file that was not run again because the list no longer has it, or null. */
+  noLongerListed: string | null;
 }
 
 export function ImportBanner({
@@ -73,18 +76,21 @@ export function ImportBanner({
   retryFailed,
   notTakenAgain,
   takenIn,
+  noLongerListed,
 }: Readonly<ImportBannerProps>) {
   const [confirming, setConfirming] = useState(false);
   const state = deriveAsyncRegionState(read);
   const groups = importGroups(view);
   const unlisted = hasUnlistedFiles(view);
-  const imported = takenIn === null ? null : importedFile(takenIn);
+  let retried = takenIn === null ? null : importedFile(takenIn);
+  if (noLongerListed !== null) retried = importNoLongerListed(noLongerListed);
+  const notTried = noLongerListed !== null;
 
   if (groups.length === 0 && !unlisted) {
     return (
       <>
-        {imported === null ? null : (
-          <MarkedOutcomeLine sentence={imported} failed={false} coveLinks size="xs" />
+        {retried === null ? null : (
+          <MarkedOutcomeLine sentence={retried} failed={notTried} coveLinks size="xs" />
         )}
         {state.status === "failed" || state.outage ? (
           <Notice
@@ -102,7 +108,7 @@ export function ImportBanner({
     );
   }
 
-  const said = dismissFailed ? IMPORT_NOT_FINISHED : imported;
+  const said = dismissFailed ? IMPORT_NOT_FINISHED : retried;
   const retryable = groups.some((group) => group.files.some((file) => file.canRetry));
 
   function outcomeOf(path: string): string | null {
@@ -124,7 +130,12 @@ export function ImportBanner({
       {/* One block, so the empty live region adds no gap of its own. */}
       <div>
         <div className={said === null ? undefined : "pb-4"}>
-          <MarkedOutcomeLine sentence={said} failed={dismissFailed} coveLinks size="xs" />
+          <MarkedOutcomeLine
+            sentence={said}
+            failed={dismissFailed || notTried}
+            coveLinks
+            size="xs"
+          />
         </div>
         <div className="space-y-4">
           {state.outage ? (

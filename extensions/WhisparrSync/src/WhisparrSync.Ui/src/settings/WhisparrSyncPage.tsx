@@ -317,6 +317,7 @@ function Banner({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) 
       retryFailed={banner.retryFailed}
       notTakenAgain={banner.notTakenAgain}
       takenIn={banner.takenIn}
+      noLongerListed={banner.noLongerListed}
     />
   );
 }

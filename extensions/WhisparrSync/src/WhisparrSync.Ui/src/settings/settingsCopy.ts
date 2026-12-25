@@ -122,9 +122,18 @@ export const IMPORT_REASONS: Record<ImportRefusalCause | "noSceneId", ImportReas
   },
 };
 
+function fileNameIn(path: string): string {
+  return path.split(/[\\/]/).at(-1) ?? path;
+}
+
 /** @param path the file Try again brought into the library, as Whisparr spells it */
 export function importedFile(path: string): string {
-  return `${path.split(/[\\/]/).at(-1) ?? path} is in your Cove library.`;
+  return `${fileNameIn(path)} is in your Cove library.`;
+}
+
+/** @param path the file Try again was pressed for after the list lost it, as Whisparr spells it */
+export function importNoLongerListed(path: string): string {
+  return `Cove did not try ${fileNameIn(path)} again. It is no longer listed here.`;
 }
 
 /** @param besideAList whether the card also lists files by name */

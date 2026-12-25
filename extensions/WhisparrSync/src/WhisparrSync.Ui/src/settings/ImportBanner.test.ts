@@ -20,6 +20,7 @@ afterEach(cleanup);
 const CARD = "Cove did not import these files from Whisparr";
 const NOT_CHECKED = "Cove could not check for files it did not import";
 const IMPORTED = "a.mp4 is in your Cove library.";
+const NOT_TRIED = "Cove did not try a.mp4 again. It is no longer listed here.";
 
 const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
 const NOTHING: ImportBannerView = viewOf();
@@ -48,6 +49,7 @@ function show(props: Partial<ImportBannerProps>) {
       retrying: null,
       notTakenAgain: null,
       takenIn: null,
+      noLongerListed: null,
       ...props,
     }),
   );
@@ -358,4 +360,35 @@ test("the last file taken in takes the card away and leaves one line", async () 
 
   expect(await screen.findByText(IMPORTED)).toBeTruthy();
   expect(screen.queryByRole("region")).toBeNull();
+});
+
+// Another browser can dismiss the list after this one read it.
+test.each([
+  ["the list is empty", NOTHING],
+  ["other files are listed", listing(refused("/media/b.mp4", "unreadable"))],
+])(
+  "a file that is no longer listed says that it was not tried again when %s",
+  async (_, banner) => {
+    onRoute("POST", "import/banner/retry", { outcome: "notRetryable", banner });
+    const user = mount(RETRYABLE);
+
+    await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+
+    expect(await screen.findByText(NOT_TRIED)).toBeTruthy();
+  },
+);
+
+test("a file still listed that cannot be tried again says that alone", async () => {
+  onRoute("POST", "import/banner/retry", {
+    outcome: "notRetryable",
+    banner: listing(refused("/media/a.mp4", "unreadable", { canRetry: false })),
+  });
+  const user = mount(RETRYABLE);
+
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull();
+  });
+  expect(screen.queryByText(NOT_TRIED)).toBeNull();
 });
