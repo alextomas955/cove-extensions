@@ -17,9 +17,10 @@ public sealed class HistoryProjectorTests
     public void TheActedEventTypeIsTheHistorySpelling()
         => Assert.Equal("downloadFolderImported", HistoryProjector.ImportedEventType);
 
-    // A size has not been shown to live on a history record, so none is read, and a candidate with no
-    // size is verified on presence alone. A file an instance never matched is still a file to
-    // register, and the absent identifier is what tells a later match there is nothing to match on.
+    // Whisparr renders every value in a record's data as text. The size is kept apart from the reported
+    // one, so the candidate is verified on presence alone. A file an instance never matched is still a
+    // file to register, and the absent identifier is what tells a later match there is nothing to match
+    // on.
     [Fact]
     public void AnImportRecordProjectsToACandidateAtTheImportedPath()
     {
@@ -29,6 +30,7 @@ public sealed class HistoryProjectorTests
         Assert.Equal(ImportedPath, reading.Candidate?.ReportedPath);
         Assert.Equal(MetadataSource.StashDb, reading.Candidate?.Source);
         Assert.Null(reading.Candidate?.ReportedSize);
+        Assert.Equal(2000000, reading.Candidate?.RecordedSize);
         Assert.Null(reading.Candidate?.RemoteId);
     }
 
@@ -179,7 +181,7 @@ public sealed class HistoryProjectorTests
             ["eventType"] = HistoryProjector.ImportedEventType,
             ["date"] = date,
             ["sourceTitle"] = "Cove.E2E.Seeded.0.1080p.WEB-DL",
-            ["data"] = new JsonObject { ["importedPath"] = path },
+            ["data"] = new JsonObject { ["importedPath"] = path, ["size"] = "2000000" },
         };
 
     private static JsonObject Embedding(JsonObject movie)

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
@@ -72,7 +71,7 @@ internal static class WebhookProjector
             new ImportCandidate(
                 source,
                 path,
-                LongAt(file, "size"),
+                WhisparrPayloadReader.WholeNumber(file, "size"),
                 source is { } read ? RemoteId(body, read) : null));
     }
 
@@ -85,22 +84,4 @@ internal static class WebhookProjector
 
     private static JsonObject? ObjectAt(JsonObject? parent, string name)
         => parent?[name] as JsonObject;
-
-    private static long? LongAt(JsonObject parent, string name)
-    {
-        if (parent[name] is not JsonValue value)
-        {
-            return null;
-        }
-
-        if (value.TryGetValue<long>(out var number))
-        {
-            return number;
-        }
-
-        return value.TryGetValue<string>(out var text)
-            && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
-                ? parsed
-                : null;
-    }
 }

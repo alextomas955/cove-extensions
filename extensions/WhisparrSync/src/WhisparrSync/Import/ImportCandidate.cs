@@ -23,4 +23,8 @@ internal sealed record ImportCandidate(
     // The backstop reads newer history first, so a refusal can be listed for a file newer than this
     // one. This file's success then says nothing about that one.
     public bool FollowsANewerRefusal { get; init; }
+
+    // The size a history record gives. Apart from ReportedSize because it never decides which file a
+    // path names: the file at the path can have been replaced since the record was written.
+    public long? RecordedSize { get; init; }
 }

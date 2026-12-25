@@ -46,7 +46,8 @@ internal sealed class ImportCore(
             candidate.ReportedSize);
         if (resolution.Path is not { } path)
         {
-            return await RefusedAsync(
+            return await HeldUnderAnotherNameAsync(candidate, reading, resolution.Cause, ct)
+                .ConfigureAwait(false) ?? await RefusedAsync(
                 candidate,
                 reading,
                 resolution.Cause == ImportRefusalCause.AmbiguousCandidates
@@ -93,7 +94,7 @@ internal sealed class ImportCore(
         // Before the already-held reading, because that reading asks about the path the library
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
         // also keeps the dedupe that makes the two ingest channels register one file once.
-        if (await PlacedAsync(path, repointedTo, ct).ConfigureAwait(false) is not { } libraryPath)
+        if (await PlacedAsync(candidate, path, repointedTo, ct).ConfigureAwait(false) is not { } libraryPath)
         {
             return await RefusedAsync(
                 candidate,
@@ -132,22 +133,66 @@ internal sealed class ImportCore(
         return ImportOutcome.Imported;
     }
 
+    // A file renamed or moved since it was imported leaves nothing at the path the delivery names. It
+    // is in the library where the scene's video holds a file of the same size, so there is nothing to
+    // list. Its success says nothing about its root: no file was found there.
+    private async Task<ImportOutcome?> HeldUnderAnotherNameAsync(
+        ImportCandidate candidate,
+        PathCandidateReading reading,
+        ImportRefusalCause? cause,
+        CancellationToken ct)
+    {
+        if (cause is ImportRefusalCause.AmbiguousCandidates
+            || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
+            || await IdentifyAsync(candidate, ct).ConfigureAwait(false)
+                is not { Resolution.VideoId: { } video } identity)
+        {
+            return null;
+        }
+
+        var held = await library.HeldFilePathsOfAsync(video, ct).ConfigureAwait(false);
+        return held.FirstOrDefault(name => SizeAt(name) == size) is { } sameFile
+            ? await AlreadyHeldAsync(
+                    candidate with { FollowsANewerRefusal = true }, reading, sameFile, identity, video, ct)
+                .ConfigureAwait(false)
+            : null;
+    }
+
+    // Null where there is no file to size.
+    private long? SizeAt(string path) => filesystem.Paths.Probe(path).Size;
+
     // Where the library keeps this file, or null where it cannot be placed. The file of an earlier
     // delivery can have been renamed or moved since, so the arrival is compared with the files the
     // item holds before it is given a name. A new name for a file the item already holds would be
     // registered as a second one.
-    private async Task<string?> PlacedAsync(string path, int? repointedTo, CancellationToken ct)
+    //
+    // A move to another drive copies the file, so its identity changes and its size does not. Two
+    // mounts of one drive also copy, and report one volume. There only a history record is settled by
+    // the size alone, because a delivery can be the same release downloaded again to replace a damaged
+    // file.
+    private async Task<string?> PlacedAsync(
+        ImportCandidate candidate, string path, int? repointedTo, CancellationToken ct)
     {
         IReadOnlyList<string> held =
             repointedTo is { } item && TreePathGuard.IsInsideATree(path, library.LibraryRoots)
                 ? await library.HeldFilePathsOfAsync(item, ct).ConfigureAwait(false)
                 : [];
-        if (held.Count > 0
-            && filesystem.Links.Identify(path) is { } arrival
-            && held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name)))
-                is { } sameFile)
+        if (held.Count > 0 && filesystem.Links.Identify(path) is { } arrival)
         {
-            return sameFile;
+            if (held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name)))
+                is { } sameFile)
+            {
+                return sameFile;
+            }
+
+            if (SizeAt(path) is { } size
+                && held.FirstOrDefault(name => SizeAt(name) == size
+                    && (candidate.RecordedSize is not null
+                        || (filesystem.Links.Identify(name) is { } there
+                            && there.Identity.Volume != arrival.Identity.Volume))) is { } movedFile)
+            {
+                return movedFile;
+            }
         }
 
         return await ArrivalPlacementStep.PlaceAsync(
