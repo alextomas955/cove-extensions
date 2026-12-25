@@ -177,9 +177,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     address: string,
     onAnswer: (result: ConnectionTestView) => void,
   ) => {
-    // The address is captured here rather than when the answer lands, so the result names the one
-    // that was in the field when the test ran. An edit that retires this running test retires its
-    // answer too.
+    // An edit that retires this running test retires its answer too.
     const running: TransientTest = { phase: "running", address };
     const show = (next: TransientTest) => {
       setTest((held) => (held === running ? next : held));
@@ -192,11 +190,11 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
       { body },
       {
         onSuccess: (result) => {
-          show({ phase: "answered", address, result });
+          show({ phase: "answered", result });
           onAnswer(result);
         },
         onError: () => {
-          show({ phase: "failed", address });
+          show({ phase: "failed" });
         },
       },
     );

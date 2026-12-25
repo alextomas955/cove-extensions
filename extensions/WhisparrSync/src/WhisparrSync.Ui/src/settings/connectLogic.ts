@@ -60,15 +60,12 @@ export function isAddressEdit(previous: string, next: string): boolean {
   return normaliseAddress(previous) !== normaliseAddress(next);
 }
 
-/**
- * A test result, and the address it describes. The address is carried rather than read from the
- * field, so an edit made while the request was in flight does not relabel the answer.
- */
+/** The last connection test. An edit of the address or the key retires it, in flight or answered. */
 export type TransientTest =
   | { readonly phase: "none" }
   | { readonly phase: "running"; readonly address: string }
-  | { readonly phase: "answered"; readonly address: string; readonly result: ConnectionTestView }
-  | { readonly phase: "failed"; readonly address: string };
+  | { readonly phase: "answered"; readonly result: ConnectionTestView }
+  | { readonly phase: "failed" };
 
 /** No test has been run, or the last one no longer describes the field. */
 export const NO_TRANSIENT_TEST: TransientTest = { phase: "none" };

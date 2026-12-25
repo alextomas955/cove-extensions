@@ -107,8 +107,13 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
   const counting = answered < registered;
 
   const figures: Figure[] = [
+    // Where the row states a reason, a card of unknown status is one the reason is about, and it
+    // draws no mark.
     ...PILL_ORDER.filter(
-      (state) => tally.states[state] > 0 && (kind === "video" || state !== "excluded"),
+      (state) =>
+        tally.states[state] > 0 &&
+        (kind === "video" || state !== "excluded") &&
+        (state !== "statusUnknown" || refusalSentence === null),
     ).map((state) => ({
       key: state,
       description: STATE_VOCABULARY[state],

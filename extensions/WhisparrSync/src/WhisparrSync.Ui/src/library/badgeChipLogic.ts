@@ -23,7 +23,7 @@ export function badgeChipFor(input: {
   if (input.running) return "working";
 
   // An unknown reading is a state here too, so the card the row counts as Unknown carries the mark.
-  // A refused page draws no figures, and its reason is stated once on the row instead.
+  // A page that could not be read whole has its reason stated once on the row instead.
   if (input.state === "statusUnknown") return input.pageRefused ? null : "state";
 
   if (input.state !== null) return "state";
