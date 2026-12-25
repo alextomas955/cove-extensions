@@ -122,6 +122,24 @@ public sealed class NonGrabbingBodyTests
             path => Assert.Null(ComposedAdds.At(body, path)));
     }
 
+    // The instance replaces the row with the body and refuses one with no title.
+    [Fact]
+    public void TheBodyThatTakesOverAnExclusionNamesItsRowTheSceneAndAPersonsReason()
+    {
+        var body = ComposedBody.Of(WhisparrBodyProjector.PersonsSceneExclusion(
+            57, "9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", "Poolside Afternoon"));
+
+        Assert.Equal(
+            ["foreignId", "id", "movieTitle", "reason", "type"],
+            body.Select(member => member.Key).Order().ToList());
+        Assert.Equal(57, body["id"]!.GetValue<int>());
+        Assert.Equal(
+            "9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", body["foreignId"]!.GetValue<string>());
+        Assert.Equal("Poolside Afternoon", body["movieTitle"]!.GetValue<string>());
+        Assert.Equal("scene", body["type"]!.GetValue<string>());
+        Assert.Equal("manual", body["reason"]!.GetValue<string>());
+    }
+
     // The instance refuses a blank title, so a scene the library gives no title is still excluded.
     [Theory]
     [InlineData(null)]

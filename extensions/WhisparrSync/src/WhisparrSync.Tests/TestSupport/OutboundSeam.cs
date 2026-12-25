@@ -53,6 +53,7 @@ internal static class OutboundSeam
             [nameof(IWhisparrClient.FindSceneExclusionAsync)] = WhisparrVerbClass.Read,
             [nameof(IWhisparrClient.SetSceneMonitoredAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.AddSceneExclusionAsync)] = WhisparrVerbClass.Act,
+            [nameof(IWhisparrClient.TakeOverSceneExclusionAsync)] = WhisparrVerbClass.Act,
             [nameof(IWhisparrClient.RemoveSceneExclusionAsync)] = WhisparrVerbClass.Act,
             // Adds the entity with searching off. Its body is asserted in NonGrabbingBodyTests.
             [nameof(IWhisparrClient.TrackStudioCatalogueAsync)] = WhisparrVerbClass.Act,

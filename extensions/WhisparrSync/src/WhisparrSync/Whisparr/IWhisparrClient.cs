@@ -331,6 +331,17 @@ public interface IWhisparrClient
     Task<WhisparrResponse> AddSceneExclusionAsync(
         string foreignId, string? title, CancellationToken ct);
 
+    /// <summary>
+    /// Turns the exclusion <paramref name="exclusionId"/> names, which the instance made itself, into
+    /// one a person made.
+    /// </summary>
+    /// <remarks>
+    /// The instance takes no second exclusion for a scene, so the row it holds is updated. The scene
+    /// stays excluded throughout.
+    /// </remarks>
+    Task<WhisparrResponse> TakeOverSceneExclusionAsync(
+        int exclusionId, string foreignId, string? title, CancellationToken ct);
+
     /// <summary>Removes the exclusion <paramref name="exclusionId"/> names.</summary>
     /// <remarks>
     /// Addressed by the exclusion row's own identifier and not by the scene's foreign id, because

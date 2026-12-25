@@ -177,6 +177,8 @@ public sealed class SeamRouteAndCommandTests
             c => c.FindSceneExclusionAsync("scene-1", TestCt)),
         (nameof(IWhisparrClient.AddSceneExclusionAsync),
             c => c.AddSceneExclusionAsync("scene-1", "A scene", TestCt)),
+        (nameof(IWhisparrClient.TakeOverSceneExclusionAsync),
+            c => c.TakeOverSceneExclusionAsync(12, "scene-1", "A scene", TestCt)),
         (nameof(IWhisparrClient.RemoveSceneExclusionAsync),
             c => c.RemoveSceneExclusionAsync(12, TestCt)),
         (nameof(IWhisparrClient.ReadHeldEntitiesAsync),

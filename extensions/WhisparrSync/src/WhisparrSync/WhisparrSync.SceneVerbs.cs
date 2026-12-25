@@ -152,7 +152,8 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false));
     }
 
-    // A scene the list already names is in the state asked for, so nothing is sent.
+    // A scene a person already excluded is in the state asked for, so nothing is sent. The entry a date
+    // gate made does not keep the scene from being added, so it is turned into the person's own.
     // Governs what a later catalogue addition takes and retracts nothing already downloaded.
     internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         ExcludeSceneAsync(
@@ -194,7 +195,7 @@ public sealed partial class WhisparrSync
             return ActionRefused(refusal);
         }
 
-        if (ground.Held.ExclusionId is not null)
+        if (ground.Held is { ExclusionId: not null, ByDateGate: false })
         {
             return ActionRefused(SceneRefusalKind.SceneIsAlreadyExcluded);
         }
@@ -202,10 +203,11 @@ public sealed partial class WhisparrSync
         var title = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false);
 
         var excluded = await ContainedAsync(
-            () => ground.Resolved.Target.Instance.AddSceneExclusionAsync(
-                ground.Resolved.RemoteId,
-                title,
-                ct),
+            () => ground.Held.ExclusionId is { } exclusionId
+                ? ground.Resolved.Target.Instance.TakeOverSceneExclusionAsync(
+                    exclusionId, ground.Resolved.RemoteId, title, ct)
+                : ground.Resolved.Target.Instance.AddSceneExclusionAsync(
+                    ground.Resolved.RemoteId, title, ct),
             ground.Resolved.Target,
             log,
             ct).ConfigureAwait(false);

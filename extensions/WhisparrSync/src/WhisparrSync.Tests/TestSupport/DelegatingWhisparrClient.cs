@@ -107,6 +107,10 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
         string foreignId, string? title, CancellationToken ct)
         => inner.AddSceneExclusionAsync(foreignId, title, ct);
 
+    public virtual Task<WhisparrResponse> TakeOverSceneExclusionAsync(
+        int exclusionId, string foreignId, string? title, CancellationToken ct)
+        => inner.TakeOverSceneExclusionAsync(exclusionId, foreignId, title, ct);
+
     public virtual Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
         => inner.RemoveSceneExclusionAsync(exclusionId, ct);
 
