@@ -25,7 +25,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
+import { pollDelayMs, retryStatusRead, runHasStopped } from "../common/lib/runCompletion";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import {
@@ -169,7 +169,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const status = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
     enabled: jobId !== null,
-    retry: false,
+    retry: retryStatusRead,
     staleTime: Infinity,
     refetchInterval: (query) =>
       query.state.status === "error" ||
@@ -180,8 +180,8 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const run = entityRun(jobId, status);
 
   // The run changes what the entity's read and its Missing tab answer, and it ends long after the
-  // answer that started it.
-  const runEnded = run !== null && run.state !== "running";
+  // answer that started it. A follow that failed says nothing about the run, which can have ended.
+  const runEnded = status.isError || (run !== null && run.state !== "running");
   useEffect(() => {
     if (!runEnded) return;
     void queryClient.invalidateQueries({

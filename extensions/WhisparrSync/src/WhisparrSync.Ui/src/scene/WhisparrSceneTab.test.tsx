@@ -239,6 +239,21 @@ async function linkBeforeWhisparrImports(): Promise<number> {
   return runEndedAt;
 }
 
+test("the scene is read again when the run's end cannot be read", async () => {
+  onRoute("POST", "scene/1/link-file", () =>
+    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
+  );
+  onRoute("GET", "job-status/job-1", () => jsonResponse(null, 404));
+  await mount(view({ coveFileNotInWhisparr: true }));
+  onRoute("GET", "scene/1", view());
+
+  await userEvent.setup().click(control("Link my file"));
+
+  await waitFor(() => {
+    expect(screen.queryByText(FILE_WARNING)).toBeNull();
+  });
+});
+
 test("a file Whisparr lacks is warned of, linked, and read again until Whisparr records it", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
