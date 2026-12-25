@@ -280,9 +280,12 @@ public static class PathCandidateGuard
     // resolver, which anchors a path to the running process's drive and working directory.
     // A parent segment with nothing left to remove is dropped, so the result stays absolute and the
     // containment check that follows sees a path shorter than its root.
+    // Two leading slashes name a Windows network share. With one, Windows reads the server's name as
+    // a folder on the current drive.
     internal static string Canonicalize(string path)
     {
         var rooted = path.StartsWith('/');
+        var onAShare = path.StartsWith("//", StringComparison.Ordinal);
         var segments = new List<string>();
         foreach (var segment in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -305,7 +308,8 @@ public static class PathCandidateGuard
         }
 
         var joined = string.Join('/', segments);
-        return rooted ? "/" + joined : joined;
+        var absolute = rooted ? "/" + joined : joined;
+        return onAShare ? "/" + absolute : absolute;
     }
 
     private static List<string> Usable(IReadOnlyList<string> roots)
