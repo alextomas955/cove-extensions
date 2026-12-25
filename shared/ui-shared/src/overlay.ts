@@ -37,7 +37,9 @@ export interface OverlayKeysOptions {
   onClose: () => void;
   /**
    * "menu": ArrowUp/Down roving focus over `itemSelector`, capture-phase Escape that stops
-   * propagation, so no other handler on the page sees the key, and Tab closes the menu.
+   * propagation, so no other handler on the page sees the key, and Tab closes the menu. The rows are
+   * one Tab stop, and a control in the ref that is not a row, such as a link in a notice, is
+   * another. Tab moves between them first.
    * "dialog": Tab focus-trap over the focusable set, bubble-phase Escape marked with
    * `preventDefault`. The mark does not contain the key: it still reaches every other document and
    * window handler, and only one that reads `defaultPrevented` leaves it alone. Cove's bulk-edit
@@ -161,17 +163,36 @@ export function useOverlayKeys(
       }
     }
 
+    // Where Tab goes from the focused control while the overlay still has a stop on that side: a
+    // control outside the rows, or the rows, entered at the first one.
+    function nextTabStop(back: boolean): HTMLElement | undefined {
+      const rows = menuItems();
+      const active = document.activeElement as HTMLElement;
+      const row = rows.includes(active) ? active : rows.at(0);
+      const stops = Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+        (el) => el === row || !rows.includes(el),
+      );
+      const at = stops.indexOf(active);
+      return at < 0 ? undefined : stops[at + (back ? -1 : 1)];
+    }
+
     // Tab leaves a menu, as in the WAI-ARIA menu button pattern. The browser moves the focus after
     // this listener's microtasks have run, so where the close hands focus back to the opener the
     // Tab lands on the control after the opener rather than past the end of the page.
-    function leaveMenuOnTab() {
+    function leaveMenuOnTab(e: KeyboardEvent) {
       if (optsRef.current.enabled === false) return;
+      const next = nextTabStop(e.shiftKey);
+      if (next !== undefined) {
+        e.preventDefault();
+        next.focus();
+        return;
+      }
       optsRef.current.onClose();
     }
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") closeOnEscape(e);
-      else if (nav === "menu" && e.key === "Tab") leaveMenuOnTab();
+      else if (nav === "menu" && e.key === "Tab") leaveMenuOnTab(e);
       else if (nav === "menu") moveMenuFocus(e);
       else if (e.key === "Tab") trapTab(e);
     }
