@@ -36,7 +36,7 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
 
     public bool IdentityIsAmbiguous { get; set; }
 
-    public IReadOnlyList<string> LibraryRoots => roots;
+    public IReadOnlyList<string> ReadLibraryRoots() => roots;
 
     public IReadOnlyList<string> ReadConfiguredMetadataEndpoints() => ConfiguredEndpoints;
 

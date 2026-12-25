@@ -102,7 +102,7 @@ public sealed class EnrichmentNotCommittedException(Exception inner)
 public interface ICoveLibraryPort
 {
     /// <summary>The host's configured library paths, blank entries dropped.</summary>
-    IReadOnlyList<string> LibraryRoots { get; }
+    IReadOnlyList<string> ReadLibraryRoots();
 
     /// <summary>The endpoints of the metadata sources the host is configured with.</summary>
     /// <remarks>

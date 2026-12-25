@@ -124,7 +124,7 @@ internal sealed class FolderAddressPort(
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
         // carrying segments an instance root already holds, and the rebuilt candidate then names a
         // path neither system has.
-        if (PathCandidateGuard.MostSpecificRoot(folder, library.LibraryRoots) is not { } coveRoot)
+        if (PathCandidateGuard.MostSpecificRoot(folder, library.ReadLibraryRoots()) is not { } coveRoot)
         {
             return new AddressedFolder(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);

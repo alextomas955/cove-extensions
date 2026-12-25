@@ -84,7 +84,7 @@ internal sealed class ImportCore(
         // The root is cleared rather than left alone. It named a path this product could read and
         // account for, which is the same evidence a working root gives on any other delivery.
         if (HandedOverLinkGuard.NamesALinkComposedHere(
-                path, library.LibraryRoots, filesystem.Links.Identify))
+                path, library.ReadLibraryRoots(), filesystem.Links.Identify))
         {
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeldUnderTheReadersOwnName;
@@ -208,7 +208,7 @@ internal sealed class ImportCore(
         ImportCandidate candidate, string path, int? repointedTo, CancellationToken ct)
     {
         IReadOnlyList<HeldName> held =
-            repointedTo is { } item && TreePathGuard.IsInsideATree(path, library.LibraryRoots)
+            repointedTo is { } item && TreePathGuard.IsInsideATree(path, library.ReadLibraryRoots())
                 ? await library.HeldNamesOfAsync(item, ct).ConfigureAwait(false)
                 : [];
         if (held.Count > 0 && filesystem.Links.Identify(path) is { } arrival)
@@ -234,7 +234,7 @@ internal sealed class ImportCore(
     // Where the library keeps a new file, or null where it cannot be placed.
     private Task<string?> PlacedAsync(string path, string? beside, CancellationToken ct)
         => ArrivalPlacementStep.PlaceAsync(
-            path, library.LibraryRoots, _ => Task.FromResult(beside), filesystem.Links, ct);
+            path, library.ReadLibraryRoots(), _ => Task.FromResult(beside), filesystem.Links, ct);
 
     private async Task SettleAsync(
         PathCandidateReading reading,
@@ -281,12 +281,13 @@ internal sealed class ImportCore(
         DeliveredIdentity? identity,
         CancellationToken ct)
     {
+        var libraryRoots = library.ReadLibraryRoots();
         if (!followUp.Renamer.IsActive)
         {
             await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
         }
         else if (identity is { RemoteId: var remoteId }
-            && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, library.LibraryRoots)))
+            && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, libraryRoots)))
         {
             followUp.Renamer.NoteToLink(new DownloadToLink(
                 file.VideoId, remoteId, file.FileId, file.MayBeNew || file.DetailsSaved));
@@ -317,7 +318,8 @@ internal sealed class ImportCore(
     // root, and it is never the root a refusal is stored or logged under.
     private PathCandidateReading ReadingOf(string reportedPath, IReadOnlyList<string> declared)
     {
-        var reading = PathCandidateGuard.Read(reportedPath, declared, library.LibraryRoots);
+        var libraryRoots = library.ReadLibraryRoots();
+        var reading = PathCandidateGuard.Read(reportedPath, declared, libraryRoots);
         if (reading.Refusal is not PathCandidateRefusal.PathOutsideEveryReportedRoot
             || TreePathGuard.FolderHoldingTheTreeIn(reportedPath) is not { } holdingTheTree
             || !declared.Any(root => PathCandidateGuard.TailBelow(root, holdingTheTree) is not null))
@@ -325,7 +327,7 @@ internal sealed class ImportCore(
             return reading;
         }
 
-        var inTheTree = PathCandidateGuard.Read(reportedPath, [holdingTheTree], library.LibraryRoots);
+        var inTheTree = PathCandidateGuard.Read(reportedPath, [holdingTheTree], libraryRoots);
         return inTheTree with { ReportingRoots = [] };
     }
 

@@ -206,7 +206,7 @@ public sealed partial class WhisparrSync
 
         return EntityRootStep.ComposeAsync(
             runWide,
-            services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
+            services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
             (coveRoot, countCt) => countUnder(files, coveRoot, countCt),
             observe is null
                 ? agreedRoot
