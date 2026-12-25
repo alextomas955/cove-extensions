@@ -79,6 +79,8 @@ export function MissingListActions({
         ? MONITOR_ALL_HAS_NOTHING_TO_MARK
         : null;
   const monitorAllReason = setupReason ?? runReason ?? listReason;
+  // Dropped rather than hidden, so it does not come back by itself over the next list.
+  if (confirming !== null && monitorAllReason !== null) setConfirming(null);
 
   return (
     <div className="relative flex flex-wrap items-center gap-2 p-0.5 sm:min-h-9">
@@ -114,7 +116,7 @@ export function MissingListActions({
         </>
       )}
 
-      {confirming === null || catalogue === undefined || pageIsOutgoing ? null : (
+      {confirming === null || catalogue === undefined ? null : (
         <PortaledConfirm
           label={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
           message={

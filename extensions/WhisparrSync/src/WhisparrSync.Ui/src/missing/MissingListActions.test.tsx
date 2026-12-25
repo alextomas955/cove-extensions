@@ -244,7 +244,7 @@ test("a list still being read for a new search or filter holds both whole-catalo
 
 // Confirming sends the search and the filters in force now, so an earlier list's figure must not be
 // there to confirm.
-test("an open confirmation goes while a changed list is read, and returns with that list's figure", async () => {
+test("an open confirmation goes while a changed list is read, and stays away once that list is there", async () => {
   const user = userEvent.setup();
   const { rerender } = mountActions({ catalogueSize: 665 });
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
@@ -254,7 +254,22 @@ test("an open confirmation goes while a changed list is read, and returns with t
   expect(screen.queryByRole("dialog")).toBeNull();
 
   rerender(actions({ catalogueSize: 12 }));
-  expect(screen.getByRole("dialog").textContent).toContain("all 12 scenes in this list");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+// A Refresh can still be under way when the confirmation opens.
+test.each([
+  ["empty", { catalogueSize: 0 }],
+  ["not read", { catalogueSize: 0, view: { refusal: "providerUnreachable" as const } }],
+])("an open confirmation goes when the list turns out %s", async (_, over) => {
+  const user = userEvent.setup();
+  const { rerender } = mountActions({ catalogueSize: 665 });
+  await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
+  expect(screen.getByRole("dialog")).toBeDefined();
+
+  rerender(actions(over));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("Refresh waits while the list is being read, and says so", async () => {
