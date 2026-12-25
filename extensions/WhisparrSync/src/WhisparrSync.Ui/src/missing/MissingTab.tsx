@@ -7,7 +7,7 @@
  * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
  * and would leak onto every host page.
  */
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
@@ -86,6 +86,24 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
 };
+
+// Null until the read of the offer has answered, so the panel's rows are never a guess. A read that
+// did not arrive opens the panel on the reason instead of leaving the press with no result.
+function entryChoiceOf(
+  offer: EntryOfferState,
+  provider: string,
+  entityName: string,
+): MissingEntryChoice | null {
+  switch (offer.kind) {
+    case "unread":
+    case "reading":
+      return null;
+    case "read":
+      return missingEntryChoice(offer.offer, provider, entityName);
+    case "failed":
+      return OFFER_NOT_READ;
+  }
+}
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
@@ -281,15 +299,16 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       />
     );
 
-  // The panel opens once the offer has answered, so its rows are never a guess.
-  const entryPanel = choosingAt !== null && (
-    <EntryPanel
+  const entryChoice = entryChoiceOf(entryOffer, provider, entityName);
+  const entryPanel = choosingAt !== null && entryChoice !== null && (
+    <MissingEntryDialog
+      // The layouts draw this at different places among their children. The key keeps an open
+      // confirmation when a read changes the layout.
+      key="entryPanel"
       kind={kind}
       anchor={choosingAt}
       coveLinks={coveLinks}
-      offer={entryOffer}
-      provider={provider}
-      entityName={entityName}
+      choice={entryChoice}
       onChoose={(mode) => {
         setChoosingAt(null);
         if (mode !== null) trackEntity(mode);
@@ -479,35 +498,4 @@ function useRefreshFocus(showsList: boolean) {
       pressed.current = button.current;
     },
   };
-}
-
-/**
- * The ways to add the entity, once the read of them has answered. A read that did not arrive opens
- * the panel on the reason instead of leaving the press with no result.
- */
-function EntryPanel({
-  offer,
-  provider,
-  entityName,
-  ...panel
-}: Readonly<{
-  offer: EntryOfferState;
-  provider: string;
-  entityName: string;
-}> &
-  Omit<ComponentProps<typeof MissingEntryDialog>, "choice">) {
-  switch (offer.kind) {
-    case "unread":
-    case "reading":
-      return null;
-    case "read":
-      return (
-        <MissingEntryDialog
-          {...panel}
-          choice={missingEntryChoice(offer.offer, provider, entityName)}
-        />
-      );
-    case "failed":
-      return <MissingEntryDialog {...panel} choice={OFFER_NOT_READ} />;
-  }
 }
