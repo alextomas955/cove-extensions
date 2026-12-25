@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 using WhisparrSync.Import;
@@ -16,8 +17,9 @@ namespace WhisparrSync.Linking;
 /// </para>
 /// <para>
 /// Whether a name in an entity folder is one this extension composed is answerable from that name
-/// and the file at it alone. The spelling is the identity, and a file put there by anything else
-/// does not carry its own identity as its name. That is the question a removal turns on.
+/// and the file at it alone. The spelling ends in the file's number, and a file put there by
+/// anything else does not carry its own number as its name. That is the question a removal turns
+/// on.
 /// </para>
 /// <para>
 /// The extension of the library file is carried onto the link, because it is what makes the name a
@@ -42,6 +44,9 @@ public static class TreePathGuard
     private const int FolderNameCap = 64;
 
     private const int MarkerHexLength = 8;
+
+    private static readonly SearchValues<char> HexDigits =
+        SearchValues.Create("0123456789abcdefABCDEF");
 
     /// <summary>Where the tree sits under <paramref name="coveRoot"/>.</summary>
     /// <remarks>Null where the composition would leave the library root.</remarks>
@@ -106,6 +111,10 @@ public static class TreePathGuard
     /// <paramref name="identity"/> is the identity of the file the name actually holds, read at the
     /// name itself. A name whose spelling is any other file's identity, or no identity at all, is
     /// something else's and is never removed.
+    /// <para>
+    /// Only the file number is compared. Some filesystems report a new volume number after a
+    /// restart, so a link made before it spells a volume its file no longer reports.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="name"/> is blank.</exception>
     public static bool IsComposedName(string name, FileIdentity identity)
@@ -113,9 +122,13 @@ public static class TreePathGuard
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         var extension = Path.GetExtension(name);
+        var spelled = name[..^extension.Length];
+        var divider = spelled.IndexOf('-', StringComparison.Ordinal);
         return extension.Length > 1
+            && divider > 0
+            && spelled.AsSpan(0, divider).IndexOfAnyExcept(HexDigits) < 0
             && string.Equals(
-                name[..^extension.Length], Spelled(identity), StringComparison.OrdinalIgnoreCase);
+                spelled[(divider + 1)..], InHex(identity.Number), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Which of <paramref name="coveRoots"/> keeps the tree <paramref name="path"/> sits in.</summary>
@@ -170,9 +183,10 @@ public static class TreePathGuard
 
     // A file number means nothing without the volume it is on, so both halves are spelled.
     private static string Spelled(FileIdentity identity)
-        => identity.Volume.ToString("x", System.Globalization.CultureInfo.InvariantCulture)
-            + "-"
-            + identity.Number.ToString("x", System.Globalization.CultureInfo.InvariantCulture);
+        => InHex(identity.Volume) + "-" + InHex(identity.Number);
+
+    private static string InHex(ulong number)
+        => number.ToString("x", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string FolderNameFor(string remoteId)
     {

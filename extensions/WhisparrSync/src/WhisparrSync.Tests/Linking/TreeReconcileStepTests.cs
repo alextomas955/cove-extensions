@@ -63,6 +63,23 @@ public sealed class TreeReconcileStepTests
         Assert.Single(port.NamesIn(EntityFolder!));
     }
 
+    // Some filesystems report a new volume number after a restart. The name the pass composes is
+    // then a different one, for a file whose link is already in the folder.
+    [Fact]
+    public async Task AFileOnAVolumeThatChangedItsNumberKeepsItsOneLink()
+    {
+        var port = new RecordingTreeLinkPort();
+        var file = new PlacedFile(Folder + "/scene.mp4", new FileIdentity(114, 544903));
+        port.Place(file.Path, file.Identity, Changed);
+        port.PlaceLink(LinkPathOf(new FileIdentity(61, 544903), file.Path), file.Path);
+
+        var built = await BuildAsync(port, [file]);
+
+        Assert.Equal(1, built.AlreadyThere);
+        Assert.Equal(0, built.Linked);
+        Assert.Single(port.NamesIn(EntityFolder!));
+    }
+
     // A hard link cannot cross a filesystem, and the act a caller reaches for instead is a copy,
     // which is a second set of the reader's bytes.
     [Fact]
@@ -117,6 +134,20 @@ public sealed class TreeReconcileStepTests
         Assert.Equal(
             port.IgnoredTrees[0],
             port.Calls.First(call => call.Verb == "ignore").Path);
+    }
+
+    // Without the ignore file the host's scan reads every link as a second copy of its scene.
+    [Fact]
+    public async Task ATreeWhoseIgnoreFileCouldNotBeWrittenGetsNoLinks()
+    {
+        var port = new RecordingTreeLinkPort { RefusesIgnore = true };
+        var step = new TreeReconcileStep(port);
+        var files = Placed(port, count: 1);
+
+        await step.BuildAsync(CoveRoot, RemoteId, Streamed(files), TestCt);
+        await step.BuildAsync(CoveRoot, RemoteId, Streamed(files), TestCt);
+
+        Assert.DoesNotContain(port.Calls, call => call.Verb == "link");
     }
 
     [Fact]

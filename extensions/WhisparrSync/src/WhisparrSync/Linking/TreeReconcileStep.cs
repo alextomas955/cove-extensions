@@ -1,3 +1,4 @@
+using WhisparrSync.Import;
 
 namespace WhisparrSync.Linking;
 
@@ -28,7 +29,7 @@ internal sealed record TreeBuild(
 /// Gives one entity a folder of its own with a second name in it for each of its library files.
 /// </summary>
 /// <remarks>
-/// The pass reads one library file, acts on it and forgets it. It holds no folder listing, no set
+/// The pass reads one library file, acts on it and forgets it. It keeps no folder listing, no set
 /// of the entity's identities and no record of what it linked, because each of those is a
 /// collection the size of an entity, and an entity reaches the size of the library.
 /// <para>
@@ -37,6 +38,11 @@ internal sealed record TreeBuild(
 /// one identity read and one link attempt whatever else the folder holds. A file either side
 /// renamed keeps its identity, so its name is unchanged, the attempt answers that the name is
 /// already there, and no second name is made.
+/// </para>
+/// <para>
+/// A file that already has a second name is first looked for in the folder. Some filesystems report
+/// a new volume number after a restart, so the name composed now can differ from the one an earlier
+/// pass gave the same file.
 /// </para>
 /// <para>
 /// The attempt is what asks the question. A reading taken first and a link made after would answer
@@ -84,10 +90,12 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
         // Before anything is linked, and at the tree root rather than in the entity folder: the
         // file keeps the host's scan out of everything below it, and a link that landed first
         // could be discovered as a second copy of a file the library already holds.
-        if (_ignored.Add(treeRoot) && !links.WriteIgnore(treeRoot))
+        if (!_ignored.Contains(treeRoot) && !links.WriteIgnore(treeRoot))
         {
             return TreeBuild.Nothing;
         }
+
+        _ignored.Add(treeRoot);
 
         var folder = links.EnsureFolder(entityFolder);
         if (folder is FolderEnsured.NotThere)
@@ -114,7 +122,10 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
                     continue;
                 }
 
-                switch (links.Link(libraryFile, linkPath))
+                var outcome = file.Names > 1 && AlreadyLinked(entityFolder, linkPath, file.Identity)
+                    ? LinkOutcome.NameAlreadyThere
+                    : links.Link(libraryFile, linkPath);
+                switch (outcome)
                 {
                     case LinkOutcome.Linked:
                         linked++;
@@ -146,4 +157,12 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
             onAnotherDevice,
             refused);
     }
+
+    private bool AlreadyLinked(string entityFolder, string linkPath, FileIdentity identity)
+        => links.NamesIn(entityFolder).Any(name =>
+            TreePathGuard.IsComposedName(name, identity)
+            && string.Equals(
+                Path.GetExtension(name), Path.GetExtension(linkPath), StringComparison.OrdinalIgnoreCase)
+            && PathCandidateGuard.CandidateUnder(entityFolder, name) is { } path
+            && links.Identify(path)?.Identity == identity);
 }

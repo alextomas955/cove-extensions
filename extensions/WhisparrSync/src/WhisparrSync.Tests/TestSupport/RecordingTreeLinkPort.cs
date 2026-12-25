@@ -26,6 +26,9 @@ internal sealed class RecordingTreeLinkPort : ITreeLinkPort
 
     public List<string> IgnoredTrees { get; } = [];
 
+    /// <summary>Makes every ignore file answer that it could not be written.</summary>
+    public bool RefusesIgnore { get; init; }
+
     /// <summary>Puts a file at <paramref name="path"/> with an identity of its own.</summary>
     public void Place(string path, FileIdentity identity, DateTimeOffset changed)
         => _placed[TreePathSpelling.Spelled(path)] = new PlacedFile(identity, changed);
@@ -139,10 +142,14 @@ internal sealed class RecordingTreeLinkPort : ITreeLinkPort
     public bool WriteIgnore(string treeRoot)
     {
         Calls.Add(new TreeLinkCall("ignore", treeRoot));
+        if (RefusesIgnore)
+        {
+            return false;
+        }
+
         IgnoredTrees.Add(treeRoot);
         return true;
     }
-
 
     private static string? Below(string path, string prefix)
         => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
