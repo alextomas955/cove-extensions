@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Cove.Core.Auth;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
