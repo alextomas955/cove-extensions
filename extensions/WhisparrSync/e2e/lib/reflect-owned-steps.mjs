@@ -15,7 +15,7 @@ import {
   WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { confirmAction, monitoredMenu, visit } from "./steps.mjs";
-import { changeMediaManagement, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
+import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
 const NAMING_PATH = "/api/v5/config/naming";
@@ -44,32 +44,38 @@ export async function setHardLinks(instance, on) {
   }
 }
 
-/**
- * Sets whether the instance renames what it takes in, and answers what it then reports.
- *
- * The extension only ever reads this resource; a spec is what writes one. The whole resource is read
- * and written back with the renaming members changed, because these config routes REPLACE what they
- * are sent.
- */
-export async function renameOnImport(instance, on) {
-  const current = await instance.get(NAMING_PATH);
-  if (current.status !== 200) {
-    throw new Error(
-      `renameOnImport: GET ${NAMING_PATH} answered ${String(current.status)}, so the setting under test could not be arranged`,
-    );
-  }
-  const asked = Object.fromEntries(RENAMING_MEMBERS.map((member) => [member, on]));
-  await instance.put(NAMING_PATH, { ...current.json, ...asked });
+/** Every naming setting the instance holds, as it reports them. */
+export const namingSettings = (instance) =>
+  instanceRead(
+    instance,
+    NAMING_PATH,
+    "naming settings",
+    (json) => typeof json?.standardSceneFormat === "string",
+  );
 
-  const read = await instance.get(NAMING_PATH);
-  const reported = RENAMING_MEMBERS.map((member) => read.json?.[member]);
-  if (reported.some((value) => value !== on)) {
+/**
+ * Changes the named naming settings and answers with everything the instance then reports.
+ *
+ * The whole resource is read and written back, because these config routes REPLACE what they are
+ * sent.
+ */
+export async function changeNaming(instance, change) {
+  const wanted = { ...(await namingSettings(instance)), ...change };
+  const written = await instance.put(NAMING_PATH, wanted);
+
+  const reported = await namingSettings(instance);
+  const refused = Object.keys(change).filter((member) => reported[member] !== change[member]);
+  if (refused.length > 0) {
     throw new Error(
-      `renameOnImport: asked for ${JSON.stringify(asked)} and the instance reports ${JSON.stringify(reported)}, so the run below is not about what this spec set`,
+      `changeNaming: PUT ${NAMING_PATH} answered ${String(written.status)} and left ${refused.join(", ")} as it was: ${String(written.text).slice(0, 300)}`,
     );
   }
   return reported;
 }
+
+/** Sets whether the instance renames what it takes in. */
+export const renameOnImport = (instance, on) =>
+  changeNaming(instance, Object.fromEntries(RENAMING_MEMBERS.map((member) => [member, on])));
 
 /** Monitors the seeded studio from its own page, and waits for the instance's row to say so. */
 export async function monitorStudio(page, baseUrl, studio, studioMonitored) {

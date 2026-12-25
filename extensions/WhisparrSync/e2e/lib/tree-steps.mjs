@@ -123,6 +123,10 @@ export async function mediaUnder(container, root) {
     .filter((path) => path.length > 0);
 }
 
+/** Every media path under `root` that Cove's own scan can see: nothing in a hidden folder. */
+export const libraryMediaUnder = async (container, root) =>
+  (await mediaUnder(container, root)).filter((path) => !path.includes("/."));
+
 /**
  * The name the tree gives the library file under `root` whose path carries `marker`, which is the
  * name the instance's file row carries.

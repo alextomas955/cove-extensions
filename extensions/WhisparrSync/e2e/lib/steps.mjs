@@ -324,6 +324,18 @@ export async function followJob(api, jobId, label, { timeoutMs = JOB_BUDGET_MS }
   return value;
 }
 
+/** Starts Link my files on one studio and follows it to a completed state. */
+export async function linkMyFiles(api, studio, label) {
+  const started = await api.post(
+    extensionRoute(`entity/studio/${String(studio.id)}/reflect-owned`),
+  );
+  expect(
+    started.json?.refusal ?? "absent",
+    `${label} refused before it started: ${String(started.text).slice(0, 300)}`,
+  ).toBe("none");
+  return await followJob(api, started.json.jobId, label);
+}
+
 /** Starts the library run over the whole library and follows it to a completed state. */
 export async function runLibrary(api, label) {
   const started = await api.post(extensionRoute("sync/run"), { alsoMonitor: false });
