@@ -109,11 +109,17 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
     // When the library added a file, by its path. A file no case dates is an old one.
     public Dictionary<string, DateTimeOffset> AddedAt { get; } = [];
 
+    // The size the library recorded for a file, by its path.
+    public Dictionary<string, long> Sizes { get; } = [];
+
     public Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
         => Task.FromResult<IReadOnlyList<HeldName>>(
             [.. Held.Where(row => row.Value.VideoId == videoId)
                 .Select(row => new HeldName(
-                    row.Value.FileId, row.Key, AddedAt.GetValueOrDefault(row.Key)))
+                    row.Value.FileId,
+                    row.Key,
+                    AddedAt.GetValueOrDefault(row.Key),
+                    Sizes.GetValueOrDefault(row.Key)))
                 .OrderBy(name => name.Path, StringComparer.Ordinal)]);
 
     public HashSet<int> WithNoDetails { get; } = [];

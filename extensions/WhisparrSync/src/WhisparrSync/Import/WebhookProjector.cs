@@ -72,7 +72,10 @@ internal static class WebhookProjector
                 source,
                 path,
                 WhisparrPayloadReader.WholeNumber(file, "size"),
-                source is { } read ? RemoteId(body, read) : null));
+                source is { } read ? RemoteId(body, read) : null)
+            {
+                RecordedAt = WhisparrPayloadReader.Instant(file, "dateAdded"),
+            });
     }
 
     // The webhook's movie carries no foreign id. It names the scene under the member of the source

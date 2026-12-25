@@ -143,20 +143,60 @@ public sealed class ImportCoreArrivalTests
     //
     // Two mounts of one drive also copy, and report one volume. Cove's clock can be behind Whisparr's.
     [Theory]
-    [InlineData(57, 2)]
-    [InlineData(56, 2)]
-    [InlineData(57, -120)]
-    public async Task AHistoryRecordOfADownloadThatWasCopiedElsewhereSinceIsNotImportedAgain(
-        ulong volume, int secondsAfterTheRecord)
+    [InlineData(57, 2, ReportedSize)]
+    [InlineData(56, 2, ReportedSize)]
+    [InlineData(57, -120, ReportedSize)]
+    [InlineData(57, 2, null)]
+    public async Task ADownloadThatWasCopiedElsewhereSinceIsNotImportedAgainByEitherChannel(
+        ulong volume, int secondsAfterTheRecord, long? recordedSize)
     {
         var ingest = new Ingest();
         ingest.HoldsACopyAt(OnAnotherDrive, new FileIdentity(volume, 0x300), ReportedSize);
         ingest.Library.AddedAt[OnAnotherDrive] = Recorded.AddSeconds(secondsAfterTheRecord);
 
-        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync(recordedSize: ReportedSize));
+        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync(recordedSize: recordedSize));
 
         Assert.Empty(ingest.Library.Imported);
         Assert.DoesNotContain("link", ingest.Links.Calls.Select(call => call.Verb));
+    }
+
+    // Renamer deletes the old name before the library has the new path, so for a moment no file is
+    // where the library says.
+    [Fact]
+    public async Task ADownloadThatIsBeingMovedToAnotherDriveIsNotImportedAgain()
+    {
+        var ingest = new Ingest();
+        ingest.HoldsACopyAt(ReadersOwnName, TheCopyOnAnotherDrive, ReportedSize);
+        ingest.Library.AddedAt[ReadersOwnName] = Recorded;
+        ingest.Links.AnswerNothingFor(ReadersOwnName);
+        ingest.Paths.Present.Remove(ReadersOwnName);
+        ingest.Links.AnswerLink(OrdinaryPath, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync(recordedSize: ReportedSize));
+
+        Assert.Empty(ingest.Library.Imported);
+    }
+
+    // The history pass reads the record while the webhook's delivery of the same file is still
+    // running, and Renamer moves the file before that delivery ends.
+    [Fact]
+    public async Task ADownloadBothChannelsBringAtOnceIsImportedOnce()
+    {
+        var ingest = new Ingest();
+        ingest.Links.AnswerLink(PlacedInTheLibrary, LinkOutcome.Linked);
+        Task<ImportOutcome>? other = null;
+        ingest.Library.Enriching = () =>
+        {
+            ingest.Library.Enriching = null;
+            other = ingest.DeliverAsync(recordedSize: ReportedSize);
+            ingest.HoldsACopyAt(OnAnotherDrive, TheCopyOnAnotherDrive, ReportedSize);
+            ingest.Library.AddedAt[OnAnotherDrive] = Recorded;
+        };
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
+        Assert.Equal(ImportOutcome.AlreadyHeld, await other!);
+
+        Assert.Single(ingest.Library.Imported);
     }
 
     // The same release downloaded again has the size of the damaged file it replaces.
@@ -337,6 +377,7 @@ public sealed class ImportCoreArrivalTests
             Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
             Links.Place(path, identity, Changed);
             Paths.Present[path] = size;
+            Library.Sizes[path] = size;
             Holds(path);
         }
 
@@ -369,7 +410,7 @@ public sealed class ImportCoreArrivalTests
                         RemoteId)
                     {
                         RecordedSize = recordedSize,
-                        RecordedAt = recordedSize is null ? null : Recorded,
+                        RecordedAt = Recorded,
                     },
                     TestContext.Current.CancellationToken);
     }
