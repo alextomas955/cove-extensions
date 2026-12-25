@@ -113,7 +113,9 @@ see.
   the same file, so it follows the file wherever it goes on that drive.
 - **You move it to another drive.** A second name cannot cross a drive. The next run builds the
   second name on the new drive, moves Whisparr's entry to the folder there, and takes the name on
-  the old drive back, which frees the bytes it was still holding.
+  the old drive back, which frees the bytes it was still holding. A file that Whisparr downloaded
+  into `.wsync` also has the name Whisparr gave it there. No run removes that name, so the old drive
+  keeps the bytes until you delete the file in Whisparr.
 - **You delete it.** The next run takes the second name back, and the space comes back with it.
 - **You delete it and add another file for the same scene.** The next **Link my files** run gives
   Whisparr the new file.
