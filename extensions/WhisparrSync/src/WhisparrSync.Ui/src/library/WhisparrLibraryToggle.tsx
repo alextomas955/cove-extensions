@@ -1,10 +1,8 @@
 /**
  * The control in a list toolbar that shows or hides the Whisparr status on every card of the page.
  *
- * One component serves all three list-page registrations. Of the host's list context it reads only
- * the page's total and loading flag, which the host passes as top-level props. It is never disabled:
- * an unreachable instance changes what it says, not whether it works, and pressing it again
- * re-issues the batch.
+ * One component serves every list registration. It is never disabled: an unreachable instance changes
+ * what it says, not whether it works, and pressing it again re-issues the batch.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -15,7 +13,7 @@ import {
 } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import { cardStatusRefusal, registeredCardCount, subscribeCardStatus } from "./cardStatusStore";
-import { cardsHaveNoSlot, PAGE_REFUSAL_SENTENCES } from "./libraryTallyLogic";
+import { cardsHaveNoSlot, PAGE_REFUSAL_SENTENCES, type ListContext } from "./libraryTallyLogic";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
 
 // A badge registers in its own effect and the coalescer folds the registrations one tick later, so
@@ -35,10 +33,7 @@ export function useRegistrationsSettled(on: boolean): boolean {
   return settled;
 }
 
-export function WhisparrLibraryToggle({
-  totalCount,
-  isLoading,
-}: Readonly<{ totalCount: number; isLoading: boolean }>) {
+export function WhisparrLibraryToggle({ totalCount, isLoading, listKey }: Readonly<ListContext>) {
   const on = useLibraryStatusOn();
   const refusal = useSyncExternalStore(subscribeCardStatus, cardStatusRefusal);
   const registered = useSyncExternalStore(subscribeCardStatus, registeredCardCount);
@@ -59,7 +54,7 @@ export function WhisparrLibraryToggle({
   // reason follows it.
   let pageReason = PAGE_REFUSAL_SENTENCES[refusal];
   if (settled && registered === 0) {
-    pageReason = cardsHaveNoSlot({ registered, totalCount, isLoading })
+    pageReason = cardsHaveNoSlot({ registered, totalCount, isLoading, listKey })
       ? NO_PLACE_FOR_A_CARD_STATUS_HERE
       : null;
   }

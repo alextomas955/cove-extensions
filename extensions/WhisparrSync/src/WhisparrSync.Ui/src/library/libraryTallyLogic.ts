@@ -18,6 +18,18 @@ import {
 import type { LibraryCardReading, WhisparrEntityState } from "../wire";
 import type { LibraryPageRefusal } from "./cardStatusStore";
 
+/**
+ * What the library surfaces read of the list context the host spreads as top-level props. A list
+ * inside a detail page passes its key and no loading flag, because the host draws its toolbar only
+ * once the list has loaded. A list page passes the flag and no key.
+ */
+export interface ListContext {
+  readonly totalCount: number;
+  readonly isLoading?: boolean;
+  readonly listKey?: string;
+  readonly filter?: { readonly perPage?: number };
+}
+
 export interface LibraryTally {
   /** One entry per state, including the unknown one. */
   readonly states: Readonly<Record<WhisparrEntityState, number>>;
@@ -89,13 +101,17 @@ export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boole
 /**
  * Whether the host reports cards on the page while none of them mounted a badge, which is a display
  * mode with no card slot. A page with no cards, such as a filter that matched nothing, is not one.
+ *
+ * The items of a group can all be images or galleries, whose cards have no slot in any mode, so such
+ * a list is never one.
  */
-export function cardsHaveNoSlot(page: {
-  readonly registered: number;
-  readonly totalCount: number;
-  readonly isLoading: boolean;
-}): boolean {
-  return page.registered === 0 && !page.isLoading && page.totalCount > 0;
+export function cardsHaveNoSlot(page: ListContext & { readonly registered: number }): boolean {
+  return (
+    page.registered === 0 &&
+    page.isLoading !== true &&
+    page.totalCount > 0 &&
+    page.listKey !== "groupitems"
+  );
 }
 
 // Cove draws every card of a page up to this many, and above it only the cards near the reader.

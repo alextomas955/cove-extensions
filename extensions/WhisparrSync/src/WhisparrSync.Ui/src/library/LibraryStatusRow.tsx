@@ -38,6 +38,7 @@ import {
   drawsOnlyNearbyCards,
   PAGE_REFUSAL_READS_AGAIN,
   PAGE_REFUSAL_SENTENCES,
+  type ListContext,
 } from "./libraryTallyLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
@@ -97,17 +98,14 @@ function Strip({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
-type Props = Readonly<{
-  totalCount: number;
-  isLoading: boolean;
-  filter?: { readonly perPage?: number };
-}>;
+type Props = Readonly<ListContext>;
 
 function LibraryStatusRow({
   kind,
   totalCount,
   isLoading,
   filter,
+  listKey,
 }: Props & { kind: LibraryCardKind }) {
   const on = useLibraryStatusOn();
   const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
@@ -132,7 +130,7 @@ function LibraryStatusRow({
     return null;
   }
 
-  const noSlot = settled && cardsHaveNoSlot({ registered, totalCount, isLoading });
+  const noSlot = settled && cardsHaveNoSlot({ registered, totalCount, isLoading, listKey });
   const counting = answered < registered;
   const scope = drawsOnlyNearbyCards(filter?.perPage, totalCount) ? ON_SCREEN : ON_THIS_PAGE;
 
@@ -160,7 +158,7 @@ function LibraryStatusRow({
   if (registered === 0) {
     if (noSlot) {
       strip = <p className={SENTENCE_CLASS}>{NO_PLACE_FOR_A_CARD_STATUS_HERE}</p>;
-    } else if (isLoading || totalCount > 0) {
+    } else if (isLoading === true || (totalCount > 0 && !settled)) {
       strip = <Checking />;
     }
   } else if (refused) {
@@ -282,7 +280,8 @@ function LibraryStatusRow({
   return (
     <>
       {strip === null && notice === null ? null : (
-        <div className="mx-1 mt-1 space-y-1">
+        // The toolbar of a list page is inset from its container, and the one in a detail page is not.
+        <div className={`space-y-1 ${listKey === undefined ? "mx-1 mt-1" : ""}`}>
           {strip === null ? null : <Strip>{strip}</Strip>}
           {notice}
         </div>
