@@ -152,9 +152,10 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false));
     }
 
-    // A scene a person already excluded is in the state asked for, so nothing is sent. The entry a date
-    // gate made does not keep the scene from being added, so it is turned into the person's own.
-    // Governs what a later catalogue addition takes and retracts nothing already downloaded.
+    // Whisparr downloads a monitored scene even while it is on the exclusion list, so the scene is
+    // unmonitored as well. One a person already excluded and Whisparr does not monitor is in the state
+    // asked for, so nothing is sent. The entry a date gate made does not keep the scene from being
+    // added, so it is turned into the person's own. Retracts nothing already downloaded.
     internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         ExcludeSceneAsync(
             int coveId,
@@ -175,13 +176,16 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await ExcludeSceneResolvedAsync(
-                coveId, known: null, whisparr, sceneCards, ct)
+                coveId, known: null, selection: null, whisparr, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
+    // With selection supplied, what the instance holds is not read again, so a selection costs one
+    // read of it rather than one per scene.
     private static async Task<SceneActionResult> ExcludeSceneResolvedAsync(
         int coveId,
         MonitoringTarget? known,
+        IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
         WhisparrAccess whisparr,
         ILibraryCardIdentityPort sceneCards,
         CancellationToken ct)
@@ -195,7 +199,28 @@ public sealed partial class WhisparrSync
             return ActionRefused(refusal);
         }
 
-        if (ground.Held is { ExclusionId: not null, ByDateGate: false })
+        var target = ground.Resolved.Target;
+        var remoteId = ground.Resolved.RemoteId;
+        if ((selection ?? await ReadHeldScenesAsync([remoteId], target, log, ct).ConfigureAwait(false))
+            is not { } held)
+        {
+            return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
+        }
+
+        var excludedByAPerson = ground.Held is { ExclusionId: not null, ByDateGate: false };
+
+        // Unmonitored first: a failure after it leaves a scene that downloads nothing by itself and
+        // still offers Exclude, where an excluded scene offers no way to unmonitor it.
+        if (held.TryGetValue(remoteId, out var card) && card.Monitored is not false)
+        {
+            var unmonitored = await SetHeldSceneMonitoredAsync(
+                card.InstanceId, monitored: false, target, log, ct).ConfigureAwait(false);
+            if (excludedByAPerson || unmonitored.Refusal is not SceneRefusalKind.None)
+            {
+                return unmonitored;
+            }
+        }
+        else if (excludedByAPerson)
         {
             return ActionRefused(SceneRefusalKind.SceneIsAlreadyExcluded);
         }
@@ -204,11 +229,9 @@ public sealed partial class WhisparrSync
 
         var excluded = await ContainedAsync(
             () => ground.Held.ExclusionId is { } exclusionId
-                ? ground.Resolved.Target.Instance.TakeOverSceneExclusionAsync(
-                    exclusionId, ground.Resolved.RemoteId, title, ct)
-                : ground.Resolved.Target.Instance.AddSceneExclusionAsync(
-                    ground.Resolved.RemoteId, title, ct),
-            ground.Resolved.Target,
+                ? target.Instance.TakeOverSceneExclusionAsync(exclusionId, remoteId, title, ct)
+                : target.Instance.AddSceneExclusionAsync(remoteId, title, ct),
+            target,
             log,
             ct).ConfigureAwait(false);
 

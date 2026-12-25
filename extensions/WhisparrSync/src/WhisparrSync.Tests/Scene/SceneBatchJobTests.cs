@@ -279,6 +279,35 @@ public sealed class SceneBatchJobTests
                 unit => unit.UnitId == excluded.ToString(CultureInfo.InvariantCulture)));
     }
 
+    [Fact]
+    public async Task ExcludingReadsWhatWhisparrMonitorsOnceForTheSelectionAndUnmonitorsThoseScenes()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(nameof(IWhisparrClient.AddSceneExclusionAsync), RecordingWhisparrClient.Json(201, "{}"));
+        var excluded = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        var notExcluded = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, HiddenSceneId);
+        host.Client.Excluded[SceneId] = 57;
+        host.Client.HeldSceneCards[SceneId] = new(Monitored: true, HasFile: false, InstanceId: 41);
+        host.Client.HeldSceneCards[HiddenSceneId] = new(Monitored: true, HasFile: false, InstanceId: 42);
+
+        await EnqueueAsync(host, "exclude", excluded, notExcluded);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            [
+                (nameof(IWhisparrClient.SetSceneMonitoredAsync), (int?)41),
+                (nameof(IWhisparrClient.SetSceneMonitoredAsync), 42),
+                (nameof(IWhisparrClient.AddSceneExclusionAsync), null),
+            ],
+            host.Client.Acting.Select(sent => (sent.Verb, sent.EntityId)));
+        Assert.Equal([SceneId, HiddenSceneId], Assert.Single(host.Client.SceneBatchReads));
+        Assert.Equal("2 scenes excluded.", progress.Summaries[^1]);
+    }
+
     // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene. Once
     // a person excludes it, the same run leaves it out.
     [Fact]

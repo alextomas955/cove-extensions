@@ -390,6 +390,9 @@ export const SCENE_CAN_DOWNLOAD = {
   },
 } as const;
 
+/** What else Exclude does on a scene Whisparr monitors, after {@link SCENE_CAN_DOWNLOAD}. */
+export const SCENE_EXCLUDE_UNMONITORS = "Exclude also unmonitors it.";
+
 // Whisparr's own queue words, in this product's sentence case.
 const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   queued: "Queued",

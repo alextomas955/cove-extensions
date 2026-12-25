@@ -105,7 +105,9 @@ public enum SceneRefusalKind
     /// </remarks>
     SceneIsNotExcluded,
 
-    /// <summary>The scene is already on the instance's exclusion list, so nothing was sent.</summary>
+    /// <summary>
+    /// The scene is already on the instance's exclusion list and not monitored, so nothing was sent.
+    /// </summary>
     /// <remarks>
     /// Answered for an exclude. Not a failure: the scene is already in the state the reader asked
     /// for. Held apart from <see cref="SceneIsExcluded"/>, which refuses a verb the exclusion stops.
@@ -129,7 +131,7 @@ public enum SceneBatchVerb
     /// <summary>Ask the instance to look for each scene it holds and monitors.</summary>
     Search,
 
-    /// <summary>Put each scene on the instance's own exclusion list.</summary>
+    /// <summary>Stop the instance wanting each scene, and put it on the instance's own exclusion list.</summary>
     Exclude,
 
     /// <summary>Take each scene off the instance's own exclusion list.</summary>

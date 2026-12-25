@@ -30,6 +30,7 @@ import {
   SCENE_ADD,
   SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
+  SCENE_EXCLUDE_UNMONITORS,
   SCENE_EXCLUDED,
   SCENE_FILE_NOTICE_MONITORED,
   SCENE_FILE_NOTICE_TITLE,
@@ -59,6 +60,8 @@ export interface SceneControls {
   /** What pressing them can download, or null. */
   readonly caption: string | null;
   readonly offersExclude: boolean;
+  /** What Exclude does here besides excluding the scene, or null. */
+  readonly excludeCaption: string | null;
 }
 
 export interface SceneStatusLine {
@@ -79,7 +82,13 @@ export const isHeld = (state: WhisparrEntityState): state is "monitored" | "unmo
 
 /** What the tab offers for a scene in the state its last read answered. */
 export function sceneControls(view: SceneDetailView): SceneControls {
-  const nothing = { explanation: null, controls: [], caption: null, offersExclude: false };
+  const nothing = {
+    explanation: null,
+    controls: [],
+    caption: null,
+    offersExclude: false,
+    excludeCaption: null,
+  };
   switch (view.state) {
     case "statusUnknown":
       return nothing;
@@ -87,15 +96,21 @@ export function sceneControls(view: SceneDetailView): SceneControls {
       return { ...nothing, explanation: SCENE_EXCLUDED, controls: [control("removeExclusion")] };
     case "notAdded":
       return {
+        ...nothing,
         explanation: SCENE_NOT_ADDED,
         controls: [control("add", "primary", SCENE_ADD)],
         caption: SCENE_ADD_DOWNLOADS_NOTHING,
         offersExclude: true,
       };
     case "monitored":
-      // Not Exclude: Whisparr's exclusion list stops an add and nothing else, so a scene that is
-      // both monitored and excluded still downloads.
-      return { ...nothing, ...heldControls(view, "monitored", control("unmonitor")) };
+      // Whisparr's exclusion list stops an add and nothing else, so a scene that is both monitored
+      // and excluded still downloads. Exclude unmonitors the scene for that reason.
+      return {
+        ...nothing,
+        ...heldControls(view, "monitored", control("unmonitor")),
+        offersExclude: true,
+        excludeCaption: SCENE_EXCLUDE_UNMONITORS,
+      };
     case "unmonitored":
       // While Whisparr lacks the file Cove has, Link my file takes the fill: monitoring the scene
       // then would download a file the reader already has.
@@ -214,6 +229,8 @@ function verbRefusal(kind: SceneRefusalKind | null, source: MetadataSource | nul
 }
 
 export interface SceneActionOutcome {
+  /** The last verb, or null where none was pressed. */
+  readonly verb: SceneVerb | null;
   /** The last verb produced no answer at all. */
   readonly failed: boolean;
   readonly refusal: SceneRefusalKind | null;
@@ -226,7 +243,12 @@ export interface SceneActionOutcome {
 export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
   // A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined.
   if (action.failed) return { sentence: ACTION_DID_NOT_REACH_WHISPARR, failed: true };
-  const refused = verbRefusal(action.refusal, action.source);
+  // Exclude can unmonitor the scene and then fail to exclude it, so its refusal is stated in the
+  // sentences that do not say that nothing was changed.
+  const refused =
+    action.verb === "exclude" && action.refusal !== null
+      ? sceneReadRefusal(action.refusal, action.source)
+      : verbRefusal(action.refusal, action.source);
   if (refused !== null) return { sentence: refused, failed: true };
   return action.searchIsWithWhisparr
     ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false }

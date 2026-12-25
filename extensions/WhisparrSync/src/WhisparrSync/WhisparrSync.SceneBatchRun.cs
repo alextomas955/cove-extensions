@@ -38,6 +38,9 @@ public sealed partial class WhisparrSync
         // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
         SceneExclusionReading? exclusions = null;
 
+        // Read on the first scene an exclude reaches, and kept for the rest.
+        IReadOnlyDictionary<string, WhisparrHeldCard>? held = null;
+
         var run = await SceneBatchJob.RunAsync(
                 coveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
             .ConfigureAwait(false);
@@ -81,6 +84,17 @@ public sealed partial class WhisparrSync
                     .ConfigureAwait(false);
             }
 
+            if (verb is SceneBatchVerb.Exclude)
+            {
+                held ??= await ReadSelectionHeldAsync(
+                    coveIds, resolved, sceneCards, whisparr.Log, sceneCt)
+                    .ConfigureAwait(false);
+                if (held is null)
+                {
+                    return SceneRefusalKind.DidNotReachWhisparr;
+                }
+            }
+
             // The same verbs the single-scene routes reach, so a selection cannot behave
             // differently from a click. A refusal is answered per scene and the run carries on.
             var acted = verb switch
@@ -108,7 +122,7 @@ public sealed partial class WhisparrSync
                     coveId, resolved, exclusions, monitoredOnly: true, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Exclude => await ExcludeSceneResolvedAsync(
-                    coveId, resolved, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, held, whisparr, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.RemoveExclusion => await RemoveSceneExclusionResolvedAsync(
                     coveId, resolved, whisparr, sceneCards, sceneCt)

@@ -234,6 +234,7 @@ function ReadScene({
     acting || !scene.verbIsLatest
       ? null
       : actionLine({
+          verb: scene.actionVerb,
           failed: scene.actionFailed,
           refusal: scene.actionRefusal,
           source: view.source,
@@ -248,9 +249,18 @@ function ReadScene({
         run: scene.linkRun,
       });
 
-  // Not drawn for controls that cannot be pressed, nor over the line that says a press worked.
-  const caption =
-    setupReason === null && (verbLine === null || verbLine.failed) ? offered.caption : null;
+  // Not drawn for controls that cannot be pressed. What a search can download is not drawn over the
+  // line that says a search started.
+  const captions =
+    setupReason === null
+      ? [
+          verbLine === null || verbLine.failed ? offered.caption : null,
+          offered.excludeCaption,
+        ].filter((sentence) => sentence !== null)
+      : [];
+  // Where Exclude does more than its name says, it is drawn only with the caption that says so.
+  const showsExclude =
+    canChange && offered.offersExclude && (setupReason === null || offered.excludeCaption === null);
 
   return (
     <>
@@ -300,7 +310,9 @@ function ReadScene({
               />
             ))}
           </div>
-          {caption === null ? null : <p className="text-xs text-secondary">{caption}</p>}
+          {captions.length === 0 ? null : (
+            <p className="text-xs text-secondary">{captions.join(" ")}</p>
+          )}
         </div>
       ) : null}
       {canChange ? null : (
@@ -327,7 +339,7 @@ function ReadScene({
       <SceneFooter
         whisparrUrl={view.whisparrUrl ?? null}
         exclude={
-          canChange && offered.offersExclude ? (
+          showsExclude ? (
             <DisabledControl
               name={VERB_LABEL.exclude}
               onClick={() => {

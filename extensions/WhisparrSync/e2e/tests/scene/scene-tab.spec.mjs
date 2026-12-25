@@ -26,6 +26,7 @@ const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 const SEARCH = "Search";
 const EXCLUDE = "Exclude";
+const EXCLUDE_CAPTION = /Exclude also unmonitors it\.$/;
 const REMOVE_EXCLUSION = "Remove exclusion";
 const INSTANCE_REFUSED =
   "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
@@ -257,24 +258,26 @@ test.describe("scene tab", () => {
       ).not.toEqual([]);
     });
 
-    await test.step("unmonitor, which is what offers Exclude", async () => {
-      await expect(sceneControl(page, UNMONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
-      await expect(
-        sceneControl(page, EXCLUDE),
-        "the tab offers Exclude on a scene Whisparr monitors",
-      ).toHaveCount(0);
-
+    await test.step("unmonitor", async () => {
       await sceneControl(page, UNMONITOR).click();
-      await expect(sceneControl(page, EXCLUDE)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
       await expectState(page, instance, remoteId, UNMONITORED);
     });
 
-    await test.step("exclude, then remove the exclusion", async () => {
+    await test.step("exclude a monitored scene, then remove the exclusion", async () => {
+      await sceneControl(page, MONITOR).click();
+      await expect(sceneControl(page, UNMONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(page.getByText(EXCLUDE_CAPTION)).toBeVisible();
+
       await sceneControl(page, EXCLUDE).click();
       await expect(sceneControl(page, REMOVE_EXCLUSION)).toBeVisible({
         timeout: REGION_BUDGET_MS,
       });
       await expectState(page, instance, remoteId, EXCLUDED);
+      expect(
+        (await sceneResource(instance, remoteId)).monitored,
+        "the instance still monitors the excluded scene",
+      ).toBe(false);
 
       await sceneControl(page, REMOVE_EXCLUSION).click();
       await expect(sceneControl(page, EXCLUDE)).toBeVisible({ timeout: REGION_BUDGET_MS });

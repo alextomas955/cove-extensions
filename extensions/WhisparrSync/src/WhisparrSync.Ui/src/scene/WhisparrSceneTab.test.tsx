@@ -544,7 +544,11 @@ test("a verb holds every control until it is answered, then the scene is read ba
 });
 
 test.each([
-  ["a refusal", () => jsonResponse(answer({ refusal: "instanceRefused" })), copy.INSTANCE_REFUSED],
+  [
+    "a refusal",
+    () => jsonResponse(answer({ refusal: "instanceRefused" })),
+    copy.WHISPARR_REFUSED_THE_READ,
+  ],
   [
     "no answer at all",
     () => Promise.reject(new Error("nothing answered")),
@@ -694,7 +698,10 @@ test("a setup still being checked holds the controls and is not drawn as a probl
 
   expect(notices()).toEqual([]);
   expect(screen.getByText("Checking the Whisparr Sync setup")).toBeTruthy();
-  for (const button of screen.getAllByRole("button")) {
+  expect(screen.queryByText(/Exclude also unmonitors it/)).toBeNull();
+  const buttons = screen.getAllByRole("button");
+  expect(buttons.map((button) => button.textContent)).toEqual(["Unmonitor", "Search"]);
+  for (const button of buttons) {
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }
 });
@@ -829,6 +836,34 @@ test("focus moves to the scene's new state when the pressed button goes away", a
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.monitor })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Unmonitored" }));
+});
+
+test("Exclude on a monitored scene says that it unmonitors it, and moves focus to the new state", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/exclude", () => jsonResponse(answer()));
+  await mount(view({ coveFileNotInWhisparr: true }));
+  expect(
+    screen.getByText("Search can download this scene again. Exclude also unmonitors it."),
+  ).toBeTruthy();
+
+  onRoute("GET", "scene/1", view({ state: "excluded" }));
+  await user.click(control("Exclude"));
+
+  expect(await screen.findByRole("button", { name: "Remove exclusion" })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Excluded" }));
+});
+
+test("the line that says a search started takes the place of the download caption, not of the one on Exclude", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/search", () => jsonResponse(answer({ searchIsWithWhisparr: true })));
+  await mount(view());
+
+  onRoute("GET", "scene/1", view({ download: { stage: "downloading", percent: 45 } }));
+  await user.click(control("Search"));
+
+  expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
+  expect(await screen.findByRole("progressbar")).toBeTruthy();
+  expect(screen.getByText("Exclude also unmonitors it.")).toBeTruthy();
 });
 
 test("focus is left alone when the reader moved away before the button went", async () => {

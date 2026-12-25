@@ -199,20 +199,23 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene);
         }
 
-        if (ground.Row.InstanceId is not { } sceneId)
+        return await SetHeldSceneMonitoredAsync(
+            ground.Row.InstanceId, monitored, ground.Resolved.Target, log, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<SceneActionResult> SetHeldSceneMonitoredAsync(
+        int? instanceId, bool monitored, MonitoringTarget target, ILogger log, CancellationToken ct)
+    {
+        if (instanceId is not { } sceneId)
         {
             return ActionRefused(SceneRefusalKind.InstanceRefused);
         }
 
-        var target = ground.Resolved.Target;
-        var flipped = await ContainedAsync(
-            () => ground.Resolved.Target.Instance.SetSceneMonitoredAsync(
-                sceneId, monitored, ct),
+        return Classified(await ContainedAsync(
+            () => target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct),
             target,
             log,
-            ct).ConfigureAwait(false);
-
-        return Classified(flipped);
+            ct).ConfigureAwait(false));
     }
 
     // The order the whole surface shares: the instance, then the identity, then the instance's
@@ -332,5 +335,36 @@ public sealed partial class WhisparrSync
             SceneExclusionReading.DidNotComplete,
             log,
             ct).ConfigureAwait(false);
+    }
+
+    // Null where the instance gave no whole answer. An identifier with no key is a scene it does not
+    // hold.
+    private static Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadHeldScenesAsync(
+        IReadOnlyList<string> remoteIds, MonitoringTarget target, ILogger log, CancellationToken ct)
+        => ContainedAsync<IReadOnlyDictionary<string, WhisparrHeldCard>?>(
+            async () => await target.Instance.ReadHeldSceneCardsAsync(remoteIds, ct)
+                .ConfigureAwait(false),
+            target,
+            null,
+            log,
+            ct);
+
+    private static async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadSelectionHeldAsync(
+        IReadOnlyList<int> coveIds,
+        MonitoringTarget target,
+        ILibraryCardIdentityPort sceneCards,
+        ILogger log,
+        CancellationToken ct)
+    {
+        if (target.Source is not { } source)
+        {
+            return null;
+        }
+
+        var identities = await sceneCards.ResolveAsync(coveIds, source, ct).ConfigureAwait(false);
+
+        return await ReadHeldScenesAsync(
+            [.. identities.Select(identity => identity.RemoteId).Distinct()], target, log, ct)
+            .ConfigureAwait(false);
     }
 }

@@ -33,6 +33,8 @@ export interface SceneDetail {
   readonly readRefused: boolean;
   /** Null before any read has answered. */
   readonly view: SceneDetailView | null;
+  /** The last verb pressed for this scene, or null. */
+  readonly actionVerb: SceneVerb | null;
   /** A verb is in flight, so no control on the tab is pressable. */
   readonly acting: boolean;
   /**
@@ -172,6 +174,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
+    actionVerb: own ? (mutation.variables?.verb ?? null) : null,
     acting: own && mutation.isPending,
     // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
     // again.

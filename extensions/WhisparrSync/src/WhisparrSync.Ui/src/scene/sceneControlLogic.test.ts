@@ -52,8 +52,7 @@ describe("what each state offers", () => {
   it.each<[WhisparrEntityState, string[], boolean]>([
     ["notAdded", ["add primary"], true],
     ["unmonitored", ["monitor primary", "search ghost"], true],
-    // Whisparr can still download a scene that is both monitored and excluded.
-    ["monitored", ["unmonitor ghost", "search ghost"], false],
+    ["monitored", ["unmonitor ghost", "search ghost"], true],
     ["excluded", ["removeExclusion ghost"], false],
     ["statusUnknown", [], false],
   ])("a %s scene offers %j, and Exclude: %s", (state, controls, offersExclude) => {
@@ -165,7 +164,14 @@ describe("the notice on a download", () => {
 });
 
 function pressed(over: Partial<SceneActionOutcome> = {}): SceneActionOutcome {
-  return { failed: false, refusal: null, source: null, searchIsWithWhisparr: false, ...over };
+  return {
+    verb: null,
+    failed: false,
+    refusal: null,
+    source: null,
+    searchIsWithWhisparr: false,
+    ...over,
+  };
 }
 
 describe("the line after a press", () => {
@@ -210,6 +216,17 @@ describe("the line after a press", () => {
     expect(actionLine(pressed({ refusal }))).toEqual(
       sentence === null ? null : { sentence, failed: true },
     );
+  });
+
+  // Exclude can unmonitor the scene and then fail to exclude it.
+  it.each<[SceneRefusalKind, string]>([
+    [
+      "instanceRefused",
+      "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+    ],
+    ["didNotReachWhisparr", "Cove could not reach Whisparr. Check that Whisparr is running."],
+  ])("does not say that nothing was changed for a %s Exclude", (refusal, sentence) => {
+    expect(actionLine(pressed({ verb: "exclude", refusal }))).toEqual({ sentence, failed: true });
   });
 });
 

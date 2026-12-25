@@ -63,16 +63,21 @@ To link new files without doing this for each scene, turn on
 
 The tab shows only the buttons that apply to the scene's state. None asks for confirmation.
 
-| State                            | Button               | What it does                                                              |
-| -------------------------------- | -------------------- | ------------------------------------------------------------------------- |
-| **Not added**                    | **Add to Whisparr**  | Adds the scene, unmonitored. Downloads nothing.                           |
-| **Unmonitored**                  | **Monitor**          | Tells Whisparr to want the scene.                                         |
-| **Monitored**                    | **Unmonitor**        | Tells Whisparr to stop wanting the scene. Files you already have stay.    |
-| **Unmonitored** or **Monitored** | **Search**           | Asks Whisparr to look for the scene now and download what it finds.       |
-| **Not added** or **Unmonitored** | **Exclude**          | Puts the scene on Whisparr's exclusion list, so Whisparr does not add it. |
-| **Excluded**                     | **Remove exclusion** | Takes the scene off that list.                                            |
+| State                                           | Button               | What it does                                                                                  |
+| ----------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
+| **Not added**                                   | **Add to Whisparr**  | Adds the scene, unmonitored. Downloads nothing.                                               |
+| **Unmonitored**                                 | **Monitor**          | Tells Whisparr to want the scene.                                                             |
+| **Monitored**                                   | **Unmonitor**        | Tells Whisparr to stop wanting the scene. Files you already have stay.                        |
+| **Unmonitored** or **Monitored**                | **Search**           | Asks Whisparr to look for the scene now and download what it finds.                           |
+| **Not added**, **Unmonitored** or **Monitored** | **Exclude**          | Puts the scene on Whisparr's exclusion list, so Whisparr does not add it. Also unmonitors it. |
+| **Excluded**                                    | **Remove exclusion** | Takes the scene off that list. Does not monitor it again.                                     |
 
-**Exclude** is at the bottom right of the tab.
+**Exclude** is at the bottom right of the tab. Whisparr can still download an excluded scene that is
+monitored, so **Exclude** also unmonitors the scene. If Whisparr unmonitors the scene but does not
+exclude it, the tab says why and shows **Unmonitored**. Select **Exclude** again.
+
+An excluded scene shows only **Remove exclusion**. Select it before you add, monitor or search for the
+scene.
 
 ### What Monitor and Search can download
 
@@ -87,20 +92,11 @@ the file it has, even on a monitored scene. You change this in the profile, in W
 After **Search**, the tab says _Whisparr is searching for this scene._ This does not mean that
 Whisparr found anything. When it does, the tab shows the download the next time you open it.
 
-### Why Exclude appears only after Unmonitor
-
-Whisparr's exclusion list stops Whisparr from adding a scene. It does not stop the download of a scene
-Whisparr already monitors. So a monitored scene has no **Exclude** button: select **Unmonitor** first,
-then **Exclude**.
-
-An excluded scene shows only **Remove exclusion**. Select it before you add, monitor or search for the
-scene.
-
 ## When the tab shows a box or no buttons
 
 An amber box names a problem and how to fix it, for example **Cove could not reach Whisparr**. Some
 have a **Try again** button. While a [setup check](./settings#setup-check) fails, the buttons are
-shown but unavailable.
+shown but unavailable, and a monitored scene does not show **Exclude**.
 
 [The scene tab shows a message](./troubleshooting#the-scene-tab-shows-a-message) lists the messages
 and what to do.
@@ -125,8 +121,8 @@ the only row that can download, then the two rows that change what Whisparr acce
 | 2. **Monitor**          | Tells Whisparr to want every selected scene. Only scenes that are in Whisparr are monitored.           |
 | 3. **Unmonitor**        | Tells Whisparr to stop wanting them. Nothing already downloaded is removed.                            |
 | 4. **Search**           | Asks Whisparr to look for every selected scene it is monitoring.                                       |
-| 5. **Exclude**          | Puts every selected scene on Whisparr's exclusion list.                                                |
-| 6. **Remove exclusion** | Takes every selected scene back off Whisparr's exclusion list.                                         |
+| 5. **Exclude**          | Puts every selected scene on Whisparr's exclusion list, and unmonitors it.                             |
+| 6. **Remove exclusion** | Takes every selected scene back off Whisparr's exclusion list. Does not monitor it again.              |
 
 **Row 4 starts a search, and Monitor lets Whisparr download a scene when your indexers offer it.**
 Press Escape or Tab, or select outside the panel, to close it without sending anything.
@@ -134,7 +130,7 @@ Press Escape or Tab, or select outside the panel, to close it without sending an
 **Monitor**, **Search** and **Exclude** ask you to confirm first. The confirmation names how many
 scenes you selected and says what the row does. Select **Cancel** and nothing is sent.
 
-**Remove exclusion** runs without a confirmation, because it undoes **Exclude**.
+**Remove exclusion** runs without a confirmation.
 
 ### What the selection run reports
 
@@ -146,7 +142,8 @@ scenes you selected, such as **[Whisparr Sync] Search, 3 scenes**.
 When the job ends, the entry's line counts the selection with the row's own verb, such as _10 scenes
 added, 2 already in Whisparr, 1 skipped, 1 failed._ A zero after the first figure is left out. For
 Add, "already" is a scene Whisparr already has. For Exclude, it is a scene already on its exclusion
-list, and nothing is sent for it. For Remove exclusion, it is a scene not on that list.
+list and not monitored, and nothing is sent for it. An excluded scene that Whisparr still monitors is
+unmonitored and counts as _excluded_. For Remove exclusion, it is a scene not on that list.
 
 A scene Whisparr excluded itself because of its release date counts as _excluded_ when you select
 **Exclude**. From then on it is your exclusion, so **Add my scenes** and **Sync library to Whisparr**

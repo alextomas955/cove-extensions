@@ -482,7 +482,9 @@ as well as the three items.
 
 A scene tab states five of these under its buttons: the quality profile, root folder and folder
 reasons after **Add to Whisparr**, and _Whisparr refused the change_ and _Cove could not finish the
-change_ after any button.
+change_ after any button. After **Exclude**, a refusal reads _Whisparr refused the request_, and no
+answer from Whisparr reads _Cove could not reach Whisparr_, because the scene can be unmonitored
+already.
 
 | What you see                                                                                                                           | What it means                                                                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -534,8 +536,8 @@ These messages have no box:
 
 - **No Search.** The scene is in Whisparr's download queue and the download has not failed, or the
   scene is not in Whisparr yet, or it is excluded.
-- **No Exclude.** The scene is monitored. Select **Unmonitor** first. See
-  [Why Exclude appears only after Unmonitor](./scenes#why-exclude-appears-only-after-unmonitor).
+- **No Exclude.** The scene is excluded already, or it is monitored and the
+  [setup check](./settings#setup-check) has not passed.
 
 ### Whisparr does not replace a file with a better one
 
