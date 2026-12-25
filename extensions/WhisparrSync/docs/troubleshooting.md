@@ -477,9 +477,10 @@ three items.
 
 A scene tab states five of these under its buttons: the quality profile, root folder and folder
 reasons after **Add to Whisparr**, and _Whisparr refused the change_ and _Cove could not finish the
-change_ after any button. There, the last two also say _Nothing was changed._ After **Exclude** they
-do not, because the scene can be unmonitored already: a refusal reads _Whisparr refused the request_,
-and no answer from Whisparr reads _Cove could not reach Whisparr_.
+change_ after any button. There, a refused change also says _Nothing was changed._ After **Exclude**
+it does not, because the scene can be unmonitored already, and it reads _Whisparr refused the
+request_. When Whisparr gives no answer, a scene tab says _Cove could not finish the change_.
+Whisparr can still have made the change, and the tab shows the state it read after it.
 
 | What you see                                                                                                             | What it means                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

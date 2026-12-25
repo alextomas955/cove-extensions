@@ -299,13 +299,13 @@ test("a press that works takes away the failure of the press before it", async (
   await mount(view({ state: "unmonitored", coveFileNotInWhisparr: true }));
 
   await user.click(control("Link my file"));
-  expect(await screen.findByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeTruthy();
+  expect(await screen.findByText(copy.CHANGE_DID_NOT_FINISH)).toBeTruthy();
 
   onRoute("GET", "scene/1", view({ coveFileNotInWhisparr: true }));
   await user.click(control(copy.VERB_LABEL.monitor));
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.unmonitor })).toBeTruthy();
-  expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
+  expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
 });
 
 test("the scene is read again when the run's end cannot be read", async () => {
@@ -799,7 +799,7 @@ test("a press refused for the setup reads it again and states the failed check, 
 
   await screen.findByRole("region");
   expect(notices()).toEqual([SETUP_NOT_FINISHED]);
-  expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
+  expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
   for (const button of screen.getAllByRole<HTMLButtonElement>("button")) {
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }
@@ -833,7 +833,7 @@ test("a press refused for want of a permission names it, not a retry", async () 
   await user.click(control(copy.VERB_LABEL.exclude));
 
   expect(await screen.findByText(NEEDS_CONFIGURE)).toBeTruthy();
-  expect(screen.queryByText(copy.ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
+  expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 

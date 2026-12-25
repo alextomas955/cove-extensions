@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { SceneDetailView, SceneRefusalKind, WhisparrEntityState } from "../wire";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
-  ACTION_DID_NOT_REACH_WHISPARR,
   callerMayNotReach,
   COULD_NOT_REACH_WHISPARR,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -179,10 +178,10 @@ describe("the line after a press", () => {
     expect(actionLine(pressed())).toBeNull();
   });
 
-  it("reports a verb that never arrived ahead of anything it might have answered", () => {
+  it("reports a verb with no answer ahead of anything it might have answered", () => {
     expect(
       actionLine(pressed({ failed: true, refusal: "instanceRefused", searchIsWithWhisparr: true })),
-    ).toEqual({ sentence: ACTION_DID_NOT_REACH_WHISPARR, failed: true });
+    ).toEqual({ sentence: "Cove could not finish the change. Try again.", failed: true });
   });
 
   it("confirms a search, and not as a failure", () => {
@@ -201,7 +200,7 @@ describe("the line after a press", () => {
       "noIdentityInThisNamespace",
       'This video has no ID from the metadata source Whisparr uses. Add it under "Remote IDs" on the video\'s Edit tab.',
     ],
-    ["didNotReachWhisparr", ACTION_DID_NOT_REACH_WHISPARR],
+    ["didNotReachWhisparr", "Cove could not finish the change. Try again."],
     ["instanceRefused", INSTANCE_REFUSED],
     ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
@@ -219,19 +218,9 @@ describe("the line after a press", () => {
   });
 
   // Exclude can unmonitor the scene and then fail to exclude it.
-  it.each<[SceneRefusalKind, string]>([
-    [
-      "instanceRefused",
-      "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
-    ],
-    ["didNotReachWhisparr", "Cove could not reach Whisparr. Check that Whisparr is running."],
-  ])("does not say that nothing was changed for a %s Exclude", (refusal, sentence) => {
-    expect(actionLine(pressed({ verb: "exclude", refusal }))).toEqual({ sentence, failed: true });
-  });
-
-  it("does not say that nothing was changed for an Exclude with no answer", () => {
-    expect(actionLine(pressed({ verb: "exclude", failed: true }))).toEqual({
-      sentence: "Cove could not finish the change. Try again.",
+  it("does not say that nothing was changed for a refused Exclude", () => {
+    expect(actionLine(pressed({ verb: "exclude", refusal: "instanceRefused" }))).toEqual({
+      sentence: "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
       failed: true,
     });
   });
@@ -268,7 +257,12 @@ it("fills at most one control in any state", () => {
 describe("the line after Link my file", () => {
   it.each<[string, Partial<FileLinkOutcome>, string | null, boolean]>([
     ["no press", {}, null, false],
-    ["a press that never arrived", { failed: true }, ACTION_DID_NOT_REACH_WHISPARR, true],
+    [
+      "a press with no answer",
+      { failed: true },
+      "Cove could not finish the change. Try again.",
+      true,
+    ],
     ["a refused press", { refusal: "noInstanceConnected" }, NO_INSTANCE_CONNECTED, true],
     // The notice over the control says it.
     ["a run still going", { run: { state: "running" } }, null, false],

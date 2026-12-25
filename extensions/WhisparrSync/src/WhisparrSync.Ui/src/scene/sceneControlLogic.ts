@@ -12,7 +12,6 @@ import type {
   WhisparrEntityState,
 } from "../wire";
 import {
-  ACTION_DID_NOT_REACH_WHISPARR,
   callerMayNotReach,
   callerMayNotRead,
   CHANGE_DID_NOT_FINISH,
@@ -182,15 +181,15 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
 };
 
 // Total by type. Null is a refusal naming a state: every verb is followed by a read, which puts
-// that state on the tab. A read that never arrived cannot state a status and a verb that never
-// arrived changed nothing, so the two tables differ.
+// that state on the tab. Whisparr can carry out a verb whose answer never arrived, so that sentence
+// does not say that nothing was changed.
 const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   callerMayNotReachThisScene: callerMayNotReach("scene"),
   noIdentityInThisNamespace: null,
   severalIdentitiesInThisNamespace: null,
-  didNotReachWhisparr: ACTION_DID_NOT_REACH_WHISPARR,
+  didNotReachWhisparr: CHANGE_DID_NOT_FINISH,
   instanceRefused: INSTANCE_REFUSED,
   instanceOffersNoQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   instanceOffersNoRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
@@ -242,19 +241,13 @@ export interface SceneActionOutcome {
 
 /** What the last press did, or null where the tab already shows it. */
 export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
-  // Exclude can unmonitor the scene and then fail to exclude it, so its failure and its refusal are
-  // stated in the sentences that do not say that nothing was changed.
-  const excluding = action.verb === "exclude";
   // A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined.
-  if (action.failed) {
-    return {
-      sentence: excluding ? CHANGE_DID_NOT_FINISH : ACTION_DID_NOT_REACH_WHISPARR,
-      failed: true,
-    };
-  }
+  if (action.failed) return { sentence: CHANGE_DID_NOT_FINISH, failed: true };
+  // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
+  // say that nothing was changed.
   const refused =
-    excluding && action.refusal !== null
-      ? sceneReadRefusal(action.refusal, action.source)
+    action.verb === "exclude" && action.refusal === "instanceRefused"
+      ? WHISPARR_REFUSED_THE_READ
       : verbRefusal(action.refusal, action.source);
   if (refused !== null) return { sentence: refused, failed: true };
   return action.searchIsWithWhisparr
@@ -292,7 +285,7 @@ export interface FileLinkOutcome {
 
 /** What the last Link my file press produced. Its result stays once the notice is gone. */
 export function fileLinkLine(link: FileLinkOutcome): SceneStatusLine | null {
-  if (link.failed) return { sentence: ACTION_DID_NOT_REACH_WHISPARR, failed: true };
+  if (link.failed) return { sentence: CHANGE_DID_NOT_FINISH, failed: true };
   const refused = verbRefusal(link.refusal, link.source);
   if (refused !== null) return { sentence: refused, failed: true };
   if (link.run?.state === "completed") {
