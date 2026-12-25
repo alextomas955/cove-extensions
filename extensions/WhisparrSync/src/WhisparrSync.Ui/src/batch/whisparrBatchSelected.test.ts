@@ -173,13 +173,13 @@ function videos(count: number): number[] {
 }
 
 test("a selection larger than one search may hold keeps Search in its place, unavailable with its limit", async () => {
-  const { running } = await open("video", videos(121));
+  const { running } = await open("video", videos(101));
 
   const search = screen.getByRole("menuitem", {
-    name: "Search. Select 120 or fewer scenes to search.",
+    name: "Search. Select 100 or fewer scenes to search.",
   });
   expect(search.getAttribute("aria-disabled")).toBe("true");
-  expect(search.textContent).toBe("SearchSelect 120 or fewer scenes to search.");
+  expect(search.textContent).toBe("SearchSelect 100 or fewer scenes to search.");
   expect(
     screen
       .getAllByRole("menuitem")
@@ -194,7 +194,7 @@ test("a selection larger than one search may hold keeps Search in its place, una
 });
 
 test("a selection of as many scenes as one search may hold offers the search", async () => {
-  const { running } = await open("video", videos(120));
+  const { running } = await open("video", videos(100));
 
   expect(screen.getByRole("menuitem", { name: SEARCH }).getAttribute("aria-disabled")).toBeNull();
   await userEvent.keyboard("{Escape}");
