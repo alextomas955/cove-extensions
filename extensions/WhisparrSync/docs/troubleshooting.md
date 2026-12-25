@@ -45,8 +45,9 @@ words:
   try again._ Select **Refresh**.
 - A scene's **Whisparr** tab: _Cove could not reach Whisparr. Check that Whisparr is running._
   Select **Try again** to read the scene and the setup again.
-- The **Whisparr Sync** widget on Cove's dashboard: the **Queue** row reads **Could not read**. Cove
-  asks again by itself for some minutes.
+- The **Whisparr Sync** widget on Cove's dashboard: _Cove could not reach Whisparr._ Select **Try
+  again**. Cove also asks again by itself for some minutes. When only the queue did not answer,
+  **Queue** reads **Could not read**.
 - The **Messages from Whisparr** section of the settings tab: _Cove could not read the messages
   from Whisparr._ Select **Try again** beside it.
 

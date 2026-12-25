@@ -136,28 +136,38 @@ to turn it back on.
 
 ## Whisparr on your dashboard
 
-The **Whisparr Sync** widget puts three facts on Cove's home dashboard. To add it:
+The **Whisparr Sync** widget shows Whisparr's queue and the last import on Cove's home dashboard. To
+add it:
 
 1. On Cove's home page, select **Customize**.
 2. Select **Add Widget**.
 3. Select **Whisparr Sync**.
 4. Select **Done**.
 
-The widget shows three rows:
+The widget shows two values:
 
-| Row             | What it shows                                                                                                                                                                                                                            |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Setup**       | **Ready**, or **Not finished** with the check to fix first, such as _The Import webhook check failed._ While Renamer is on, **Ready** also says that Cove turned Whisparr's file renaming off, until you select **Dismiss** on this tab. |
-| **Queue**       | How many items are in Whisparr's download queue, such as **3 items**, or **Empty**. It counts every item, as Whisparr's queue badge does by default.                                                                                     |
-| **Last import** | When the last import reached Cove through the import webhook, or **None yet**.                                                                                                                                                           |
+| Value           | What it shows                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Queue**       | How many items are in Whisparr's download queue, such as **3 items**, or **Empty**. It counts every item, as Whisparr's queue badge does by default. |
+| **Last import** | When the last import reached Cove through the import webhook, or **None yet**.                                                                       |
 
-**Open settings** opens this tab, where each problem is stated and fixed. The widget offers it only
-to an account that Cove shows this tab to. See
-[Who can open and change these settings](#who-can-open-and-change-these-settings). While setup is
-not finished, the widget shows only the **Setup** row. When Cove cannot read the queue, the row says
-**Could not read**, and Cove reads the queue again. It never shows an unread queue as an empty
-queue. The widget changes nothing in Whisparr. A person who cannot
-view videos in Cove is not offered it.
+While Renamer is on, a line under the values says that Cove turned Whisparr's file renaming off,
+until you select **Dismiss** on this tab.
+
+A notice takes the place of the values while Whisparr Sync cannot work:
+
+| The widget says                     | What to do                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Whisparr is not connected           | Select **Open settings** and connect Whisparr.                                                                           |
+| Whisparr Sync setup is not finished | The notice names the check to fix first, such as _The Import webhook check failed._ Select **Open settings** and fix it. |
+| Cove could not reach Whisparr       | Check that Whisparr is running, then select **Try again**. Cove also asks again by itself for some minutes.              |
+
+A value reads **Could not read** when Cove could not read it. The widget shows **Setup** only when
+Cove could not read the setup. It never shows an unread queue as an empty queue.
+
+**Open settings** opens this tab. The widget offers it only to an account that Cove shows this tab
+to. See [Who can open and change these settings](#who-can-open-and-change-these-settings). The widget
+changes nothing in Whisparr. A person who cannot view videos in Cove is not offered it.
 
 ## Files that did not reach your library
 

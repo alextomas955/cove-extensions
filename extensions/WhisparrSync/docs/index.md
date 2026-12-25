@@ -93,8 +93,8 @@ It also adds a button to the videos, studios and performers list toolbars:
 
 It also offers a widget for Cove's home dashboard:
 
-- **See at a glance** whether Whisparr Sync is set up, how many items are in Whisparr's queue, and
-  when the last import arrived. See [Whisparr on your dashboard](./whisparr-sync/settings#whisparr-on-your-dashboard).
+- **See at a glance** how many items are in Whisparr's queue, when the last import arrived, and
+  whether the setup is finished. See [Whisparr on your dashboard](./whisparr-sync/settings#whisparr-on-your-dashboard).
 
 Read [Monitor a studio or a performer](./whisparr-sync/monitoring) before the first time you use it: the
 wider scope makes Whisparr add and want the back catalog, and narrowing the scope again does not

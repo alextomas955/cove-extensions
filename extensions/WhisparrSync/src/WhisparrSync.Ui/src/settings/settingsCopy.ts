@@ -993,7 +993,7 @@ export const SETTING_FIX: Record<
 /** The dashboard widget's heading, and the name it is offered under. */
 export const WIDGET_TITLE = "Whisparr Sync";
 
-/** The widget's row labels. */
+/** The widget's value labels. The setup has one only where Cove could not read it. */
 export const WIDGET_SETUP = "Setup";
 
 /** @see WIDGET_SETUP */
@@ -1002,22 +1002,22 @@ export const WIDGET_QUEUE = "Queue";
 /** @see WIDGET_SETUP */
 export const WIDGET_LAST_IMPORT = "Last import";
 
-/** A row's value before its read answers. */
+/** A value before its read answers. */
 export const WIDGET_VALUE_PENDING = "…";
 
-/** The setup row's value once no check fails. */
-export const WIDGET_SETUP_READY = "Ready";
-
-/** Under the setup row until the notice on the settings page is dismissed. */
+/** Under the values until the notice on the settings page is dismissed. */
 export const WIDGET_RENAMING_TURNED_OFF =
   "Cove turned off Whisparr's file renaming because Renamer is on.";
 
-/** The setup row's value while a check fails. */
-export const WIDGET_SETUP_NOT_FINISHED = "Not finished";
+/** Heads the widget's notice before Whisparr was ever connected. */
+export const WIDGET_NOT_CONNECTED = "Whisparr is not connected";
+
+/** Heads the widget's notice while a setup check fails. */
+export const WIDGET_SETUP_NOT_FINISHED = "Whisparr Sync setup is not finished";
 
 /**
- * The line under a setup row that is not finished. The widget's own button opens the settings
- * page, so the line names no path.
+ * The line under that heading. The notice's own button opens the settings page, so the line names
+ * no path.
  *
  * @param kind the check that failed, or undefined when the failed check is unnamed
  */
@@ -1028,7 +1028,7 @@ export function widgetCheckFailed(kind: SetupCheckKind | undefined): string {
 }
 
 /**
- * The queue row's value, in Whisparr's own count of its queue.
+ * The queue's value, in Whisparr's own count of its queue.
  *
  * @param count the number Whisparr's own queue badge shows by default
  */
@@ -1038,10 +1038,10 @@ export function widgetQueueValue(count: number): string {
   return `${groupThousands(count)} items`;
 }
 
-/** The queue row's value when Whisparr's queue did not answer. */
-export const WIDGET_QUEUE_NOT_READ = "Could not read";
+/** A value Cove could not read. */
+export const WIDGET_NOT_READ = "Could not read";
 
-/** The last import row's value before any import reached Cove. */
+/** The last import's value before any import reached Cove. */
 export const WIDGET_NO_IMPORT = "None yet";
 
 /** Opens this extension's settings page, where each problem is stated and fixed. */

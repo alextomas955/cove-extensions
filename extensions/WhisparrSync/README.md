@@ -35,8 +35,8 @@ link to that item's own page in Whisparr's web interface, opened in a new tab.
 The settings tab also lists the newest files Whisparr imported that Cove did not take in, under the
 reason. Most files have a **Try again** button that runs the import for that file again.
 
-A Whisparr Sync widget for Cove's home dashboard states whether the setup is complete, how many items
-are in Whisparr's download queue, and when the last import arrived. It changes nothing.
+A Whisparr Sync widget for Cove's home dashboard states how many items are in Whisparr's download
+queue and when the last import arrived, or that the setup is not finished. It changes nothing.
 
 Cove shows the settings tab only to an account that may change application settings. Every control
 that changes Whisparr needs permission to configure extensions. Outside the settings tab, an account
