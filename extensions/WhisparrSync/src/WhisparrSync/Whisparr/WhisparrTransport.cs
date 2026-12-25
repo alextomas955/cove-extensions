@@ -57,13 +57,14 @@ internal sealed class WhisparrTransport(
             && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
     }
 
-    // The settings every request through this transport is made under. The timeout set here bounds
-    // a whole attempt: the framework's own ends at the headers once the body is asked for
-    // separately, so the send reads this value and bounds both phases.
+    // The settings every request through this transport is made under. The timeout set here is the
+    // longest any attempt may take, because no request can outlast the client's own. A streamed read
+    // is given all of it: the instance builds a large entity's whole answer before it sends the
+    // first header. Every other send bounds itself with the shorter RequestTimeout.
     internal static void Configure(HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(client);
-        client.Timeout = RequestTimeout;
+        client.Timeout = LibraryReadTimeout;
     }
 
     // One registration of the generated Whisparr client. That client fixes its address and key at
@@ -90,11 +91,8 @@ internal sealed class WhisparrTransport(
     // Certificate validation stays at its default, so a self-signed Whisparr reports as unreachable
     // rather than every instance's identity becoming unverifiable.
     internal static HttpMessageHandler CreateHandler()
-        => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = true,
-            MaxAutomaticRedirections = MaxRedirects,
-        };
+        => new SameInstanceRedirectHandler(
+            MaxRedirects, new SocketsHttpHandler { AllowAutoRedirect = false });
 
     // Without a trailing separator the instance reads the spelling as a partial name and answers
     // the names its parent holds that start with it. The separator already in the spelling is the
@@ -214,10 +212,10 @@ internal sealed class WhisparrTransport(
 
         // The whole attempt is bounded here, headers and body alike: the client's own timeout stops
         // at the headers once the body is asked for separately, so a body phase left to it runs
-        // until the instance gives up. The number is read off the client, so one setting bounds one
-        // attempt.
+        // until the instance gives up. A client given a shorter timeout than one request's is
+        // bounded by its own.
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(http.Timeout);
+        attempt.CancelAfter(http.Timeout < RequestTimeout ? http.Timeout : RequestTimeout);
 
         try
         {

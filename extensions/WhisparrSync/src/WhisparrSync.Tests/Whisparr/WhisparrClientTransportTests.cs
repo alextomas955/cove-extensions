@@ -65,16 +65,83 @@ public sealed class WhisparrClientTransportTests
             ConnectionFailureKind.NotConfigured,
             (await NewTester().TestAsync("http://127.0.0.1:6969", "   ", TestContext.Current.CancellationToken)).Kind);
 
-    // The send bounds itself with the value the client carries. Without this case the constant
-    // could stop reaching the client and the bound would become the framework default in silence.
+    // Whisparr sends the first header of a large studio's works only once it has built them all, and
+    // no read can outlast the client's own timeout.
     [Fact]
-    public void TheShippedTimeoutIsTheNumberAnAttemptIsBoundedBy()
+    public void TheShippedClientWaitsAsLongAsAReadOfALargeStudioMayTake()
     {
         using var configured = new HttpClient();
 
         WhisparrTransport.Configure(configured);
 
-        Assert.Equal(WhisparrTransport.RequestTimeout, configured.Timeout);
+        Assert.Equal(WhisparrTransport.LibraryReadTimeout, configured.Timeout);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.MovedPermanently)]
+    [InlineData(HttpStatusCode.TemporaryRedirect)]
+    public async Task TheKeyIsNotSentToAnotherHostAnAnswerNames(HttpStatusCode status)
+    {
+        var instance = new RedirectingHandler(status, "http://elsewhere:6969/api/v5/history");
+
+        var answered = await RedirectedThrough(instance)
+            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
+
+        Assert.All(instance.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, answered.Outcome());
+    }
+
+    // Followed, a 301 turns the POST into a GET, and the list the GET answers with is a success. Over
+    // a real socket and the shipped handler, because the framework's own redirect is what does that.
+    [Fact]
+    public async Task AWriteAnsweredWithAMoveIsRefusedRatherThanReportedAsDone()
+    {
+        var (port, served) = Serving(
+            "HTTP/1.1 301 Moved Permanently\r\nLocation: /whisparr/api/v5/notification\r\n"
+                + "Content-Length: 0\r\nConnection: close\r\n\r\n",
+            _ => Task.CompletedTask,
+            connections: 1);
+        using var http = NewHttpClient();
+
+        var answered = await TestWhisparrClient
+            .Over(http, baseAddress: new Uri($"http://127.0.0.1:{port}"), apiKey: SomeKey)
+            .CreateNotificationAsync(new JsonObject(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(301, answered.StatusCode);
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, answered.Outcome());
+        await served;
+    }
+
+    // Whisparr answers an address without its URL base this way.
+    [Fact]
+    public async Task AWriteSentToTheUrlBaseOfTheSameInstanceKeepsItsMethodAndBody()
+    {
+        var instance = new RedirectingHandler(
+            HttpStatusCode.TemporaryRedirect, "/whisparr/api/v5/notification");
+
+        var answered = await RedirectedThrough(instance)
+            .CreateNotificationAsync(
+                new JsonObject { ["name"] = "Cove" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(MonitorRefusalKind.None, answered.Outcome());
+        Assert.Equal(
+            (HttpMethod.Post, "/whisparr/api/v5/notification", "{\"name\":\"Cove\"}"),
+            (instance.Requests[^1].Method,
+                instance.Requests[^1].Address.AbsolutePath,
+                instance.Requests[^1].Body));
+    }
+
+    [Fact]
+    public async Task AReadSentToTheEncryptedAddressOfTheSameHostIsFollowed()
+    {
+        var instance = new RedirectingHandler(
+            HttpStatusCode.MovedPermanently, "https://whisparr/api/v5/history");
+
+        var answered = await RedirectedThrough(instance)
+            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
+
+        Assert.Equal(MonitorRefusalKind.None, answered.Outcome());
+        Assert.Equal("https", instance.Requests[^1].Address.Scheme);
     }
 
     // The empty body is asserted because the value the bound was passed reading is the value that
@@ -284,6 +351,10 @@ public sealed class WhisparrClientTransportTests
         Assert.Empty(handler.Requests);
     }
 
+    private static IWhisparrClient RedirectedThrough(RedirectingHandler instance)
+        => TestWhisparrClient.Over(
+            new SameInstanceRedirectHandler(WhisparrTransport.MaxRedirects, instance), apiKey: SomeKey);
+
     // Any read member reaches the same send, and this one is what the other transport cases drive.
     private static Task<WhisparrResponse> ReadThroughAsync(HttpMessageHandler handler)
         => TestWhisparrClient.Over(handler, apiKey: SomeKey)
@@ -369,6 +440,31 @@ public sealed class WhisparrClientTransportTests
             }
         });
         return (port, served);
+    }
+
+    // Answers its first request with one redirect and every later one with an empty list.
+    private sealed class RedirectingHandler(HttpStatusCode status, string location) : HttpMessageHandler
+    {
+        public List<(HttpMethod Method, Uri Address, string? Body)> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add((
+                request.Method,
+                request.RequestUri!,
+                request.Content is { } content
+                    ? await content.ReadAsStringAsync(cancellationToken)
+                    : null));
+            if (Requests.Count > 1)
+            {
+                return Answer(200, "application/json", "[]");
+            }
+
+            var redirect = Answer((int)status, "text/html", string.Empty);
+            redirect.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+            return redirect;
+        }
     }
 
     // Sits below the client and above the socket, which is the layer the composed URI, the headers

@@ -23,6 +23,9 @@ fail. Each one sends you somewhere different.
 The address is the one Cove reaches Whisparr on, which is not always the one your browser uses. If
 Cove runs in a container, that is usually the container name and port rather than `localhost`.
 
+If the address sends Cove on to another server or port, Cove does not follow it, because the API key
+would go there too. Enter the address Whisparr itself answers on.
+
 ### Whisparr v2 or v3 is refused
 
 Whisparr Sync works with Whisparr v5 only. The test and the **Whisparr connection** check refuse any
