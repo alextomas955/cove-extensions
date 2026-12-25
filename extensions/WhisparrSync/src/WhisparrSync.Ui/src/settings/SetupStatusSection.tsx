@@ -82,6 +82,7 @@ import {
   isDrawnAsFailed,
   sentenceFor,
   setupSteps,
+  webAddressRefusal,
   whisparrBase,
   type SetupSteps,
   type StepState,
@@ -507,12 +508,14 @@ function Step({
 function ConnectForm({ test, save, signInNote, onConnect, ...fields }: Readonly<ConnectFormProps>) {
   const resultId = useId();
   const connecting = test.phase === "running" || save.status === "saving";
-  const reason = testUnavailability({
-    running: connecting,
-    address: fields.draft.address,
-    apiKey: fields.draft.apiKey,
-    testsStored: false,
-  });
+  // Connect also saves the web address.
+  const reason =
+    testUnavailability({
+      running: connecting,
+      address: fields.draft.address,
+      apiKey: fields.draft.apiKey,
+      testsStored: false,
+    }) ?? webAddressRefusal(fields.draft.webAddress);
 
   return (
     <>

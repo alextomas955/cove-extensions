@@ -5,7 +5,7 @@ import {
   isBareName,
   sentenceFor,
   setupSteps,
-  webAddressIsUnusable,
+  webAddressRefusal,
   whisparrBase,
 } from "./setupStatusLogic";
 
@@ -159,9 +159,9 @@ test.each([
 });
 
 test.each([
-  { webAddress: "", unusable: false },
-  { webAddress: "whisparr.lan:6969", unusable: true },
-  { webAddress: "http://whisparr.lan", unusable: false },
-])("the web address '$webAddress' is unusable: $unusable", ({ webAddress, unusable }) => {
-  expect(webAddressIsUnusable(webAddress)).toBe(unusable);
+  { webAddress: "", refused: false },
+  { webAddress: "whisparr.lan:6969", refused: true },
+  { webAddress: "http://whisparr.lan", refused: false },
+])("the web address '$webAddress' is refused: $refused", ({ webAddress, refused }) => {
+  expect(webAddressRefusal(webAddress) !== null).toBe(refused);
 });

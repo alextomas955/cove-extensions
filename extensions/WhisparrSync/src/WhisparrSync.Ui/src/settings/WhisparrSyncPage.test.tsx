@@ -175,6 +175,20 @@ test("a changed address with the key field blank cannot be saved, and the bar sa
   );
 });
 
+const NEEDS_A_FULL_WEB_ADDRESS = "Enter the full Whisparr web address, with http:// or https://.";
+
+test("a web address a browser cannot open cannot be saved, and the bar says why once the form is closed", async () => {
+  const user = await openPage();
+
+  await user.type(screen.getByLabelText("Whisparr web address"), "not an address");
+  await user.click(screen.getByRole("button", { name: "Close Whisparr" }));
+
+  expect(screen.getByText(NEEDS_A_FULL_WEB_ADDRESS)).toBeDefined();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" }).disabled).toBe(
+    true,
+  );
+});
+
 test("Change opens the connection form at its first field, and Close keeps the stored address on the row", async () => {
   const user = await openPage();
   expect(document.activeElement).toBe(screen.getByLabelText("Whisparr address"));
@@ -476,6 +490,9 @@ test("a first run states beside Connect why it cannot be pressed yet", async () 
 
   await user.type(screen.getByLabelText("API key"), "the-key");
   expect(document.querySelector('[aria-hidden="true"] > span')).toBeNull();
+
+  await user.type(screen.getByLabelText("Whisparr web address"), "whisparr.lan");
+  expect(reasonBeside(NEEDS_A_FULL_WEB_ADDRESS)).not.toBeNull();
 });
 
 test("a Test answer in the connection step is not stated a second time by the step", async () => {

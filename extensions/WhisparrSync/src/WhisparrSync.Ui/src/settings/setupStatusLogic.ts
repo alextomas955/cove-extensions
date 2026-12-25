@@ -7,10 +7,12 @@
 import type { SetupCheckItem } from "../wire";
 import {
   connectionFailure,
+  fullAddressNeeded,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
 } from "../common/ui/copy";
+import { CONNECT_WEB_ADDRESS } from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 
@@ -133,7 +135,12 @@ export function isBareName(address: string): boolean {
   return /^[^.[]+$/.test(host) && host.toLowerCase() !== "localhost";
 }
 
-/** Whether a typed web address is one a browser cannot open: not blank, and with no http scheme. */
-export function webAddressIsUnusable(webAddress: string): boolean {
-  return webAddress.trim() !== "" && !/^https?:\/\//i.test(webAddress.trim());
+/**
+ * What a typed web address needs before a browser can open it, or null where it is blank or has an
+ * http scheme.
+ */
+export function webAddressRefusal(webAddress: string): string | null {
+  return webAddress.trim() === "" || /^https?:\/\//i.test(webAddress.trim())
+    ? null
+    : fullAddressNeeded(CONNECT_WEB_ADDRESS);
 }
