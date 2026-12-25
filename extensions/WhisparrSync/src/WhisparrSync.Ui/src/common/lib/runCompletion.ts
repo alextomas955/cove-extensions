@@ -31,21 +31,22 @@ export function pollDelayMs(asked: number): number {
   return Math.min(500 * 2 ** Math.max(asked - 1, 0), 4000);
 }
 
-// A run of a thousand entities is one outbound request per entity, so the polls give up well after
-// the longest run a route accepts and leave what is on screen as the reader last saw it.
-const POLLS_BEFORE_GIVING_UP = 600;
+// One failed poll says nothing about the run, which goes on without this browser. This many in a row
+// say Cove no longer answers for it.
+const FAILED_POLLS_BEFORE_GIVING_UP = 5;
 
 /**
- * Settles once the run has stopped, or once the polls give up.
+ * Settles once the run has stopped, or once several polls in a row have failed.
  *
  * A run that failed or was cancelled settles too, because it may have acted on part of the
- * selection before it stopped. A poll that failed settles for the same reason: the run itself is
- * reported in the host's own job drawer, so a failed poll says nothing a reader needs.
+ * selection before it stopped. There is no limit on how long a run may take: one that still reads as
+ * running is still changing what is on screen.
  *
  * @param jobId the run to wait for.
  */
 export async function whenRunEnds(jobId: string): Promise<void> {
-  for (let asked = 1; asked <= POLLS_BEFORE_GIVING_UP; asked++) {
+  let failedInARow = 0;
+  for (let asked = 1; failedInARow < FAILED_POLLS_BEFORE_GIVING_UP; asked++) {
     await new Promise((settle) => setTimeout(settle, pollDelayMs(asked)));
 
     try {
@@ -53,11 +54,10 @@ export async function whenRunEnds(jobId: string): Promise<void> {
         path: { jobId },
         throwOnError: true,
       });
-      if (!runHasStopped(status.status)) continue;
+      if (runHasStopped(status.status)) return;
+      failedInARow = 0;
     } catch {
-      return;
+      failedInARow++;
     }
-
-    return;
   }
 }
