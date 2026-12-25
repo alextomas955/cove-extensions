@@ -176,7 +176,10 @@ internal sealed class SceneTreeLinking(
             return false;
         }
 
-        if (recorded && linked.ContainsKey(heldFile!) && !files.ContainsKey(heldFile!))
+        // The scene names one file, so the files of a scene with several are read to count them.
+        var heldLinkIsLeftOut = recorded && linked.ContainsKey(heldFile!) && !files.ContainsKey(heldFile!);
+        var alreadyThere = 1;
+        if (heldLinkIsLeftOut || (recorded && files.Count > 1))
         {
             var answer = await aim.ReadRecordedFiles(entityId, ct).ConfigureAwait(false);
             if (NamesRecorded(answer) is not { } onRecord)
@@ -185,12 +188,14 @@ internal sealed class SceneTreeLinking(
                 return WhisparrResponse.NotAnswered(answer);
             }
 
-            recorded = files.Keys.Any(onRecord.Contains);
+            var onRecordHere = files.Keys.Count(onRecord.Contains);
+            recorded = !heldLinkIsLeftOut || onRecordHere > 0;
+            alreadyThere = Math.Max(1, onRecordHere);
         }
 
         if (recorded)
         {
-            tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
+            tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = alreadyThere });
             return false;
         }
 

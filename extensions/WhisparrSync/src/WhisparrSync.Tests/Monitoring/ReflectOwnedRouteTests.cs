@@ -247,6 +247,43 @@ public sealed class ReflectOwnedRouteTests
         Assert.Single(AttachedRows(host));
     }
 
+    [Fact]
+    public async Task EveryFileTheInstanceRecordsForOneSceneIsCounted()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await SeedSceneAsync(host, studioId, Scene);
+        await SeedSceneAsync(host, studioId, Scene);
+        await RunAsync(host, "studio", studioId);
+        var links = host.TreeLinks.NamesIn(FolderOf(Scene)).ToArray();
+        Assert.Equal(2, links.Length);
+        AnsweringWithTheFile(host, links[0]);
+        AnsweringWithTheRecords(host, links);
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Equal("2 files linked, 2 imported by Whisparr.", line);
+        Assert.Equal(2, AttachedRows(host).Count);
+    }
+
+    // Whisparr records its own download under the name it gave it, which is no link's name.
+    [Fact]
+    public async Task ASceneWithADownloadOnRecordKeepsItWhenItHasSeveralLinks()
+    {
+        await using var host = await HeldHost();
+        var (studioId, file) = await SeedStudioSceneAsync(host, Scene);
+        await SeedSceneAsync(host, studioId, Scene);
+        const string Downloaded = "Studio - Title WEBDL-1080p.mp4";
+        Assert.Equal(
+            LinkOutcome.Linked, host.TreeLinks.Link(file, FolderOf(Scene) + "/" + Downloaded));
+        AnsweringWithTheFile(host, Downloaded);
+        AnsweringWithTheRecords(host, Downloaded);
+
+        await RunAsync(host, "studio", studioId);
+
+        Assert.Empty(AttachedRows(host));
+    }
+
     // The link to the deleted file is still in the folder, so Whisparr still records it, and the
     // scene's row still names it once the new file is imported beside it.
     [Fact]
