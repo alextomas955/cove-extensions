@@ -11,9 +11,10 @@ namespace WhisparrSync.Whisparr;
 /// Every identity read and every provider catalogue follows this answer: a scene's foreign id is the
 /// identifier that one source issued, and an identifier from the other source matches nothing.
 /// <para>
-/// An answer the instance states as locked is held for the address and never asked again, because
-/// the instance refuses to change a locked source. An unlocked answer is used for the request that
-/// read it and asked again on the next one.
+/// An answer the instance states as locked is held for the address, because the instance refuses to
+/// change a locked source. It is asked again only after <see cref="Forget"/>, which covers another
+/// instance taking over the address. An unlocked answer is used for the request that read it and
+/// asked again on the next one.
 /// </para>
 /// </remarks>
 internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
@@ -26,6 +27,13 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     // The address whose last read got no answer, so an instance that stays down is logged at warning
     // once and at debug on every read after. Cleared by any answer.
     private string? _unanswered;
+
+    /// <summary>Drops the held answer for <paramref name="binding"/>, so the next read asks.</summary>
+    public void Forget(WhisparrBinding binding)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        _locked.TryRemove(binding.Instance, out _);
+    }
 
     /// <summary>The source the instance at <paramref name="binding"/> reads, and whether it answered.</summary>
     /// <remarks>

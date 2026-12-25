@@ -100,7 +100,28 @@ public sealed class SettingsEndpointTests : IDisposable
         var view = await SaveAsync(options, Saving(StoredAddress, KeyWriteSignal.Clear, null));
 
         Assert.False(view.Connection.KeyIsSet);
-        Assert.Null(_tables.StoredConnection());
+        Assert.Equal(StoredAddress, view.Connection.Address);
+        Assert.Equal(new WhisparrStoredConnection(StoredAddress, ""), _tables.StoredConnection());
+    }
+
+    // The log tells the person to save the settings again, so that save has to be written whether or
+    // not it changes a default.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASaveReplacesStoredSettingsThatCannotBeRead(bool linkAfterScan)
+    {
+        var store = new FakeStore();
+        await store.SetAsync(OptionsStore.Key, """{"backstopIntervalSeconds":"every so often"}""", TestCt);
+        var options = new OptionsStore(store, NullLogger.Instance);
+
+        var view = await SaveAsync(
+            options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: linkAfterScan));
+
+        Assert.Equal(linkAfterScan, view.LinkAfterScan);
+        var load = await options.LoadReportedAsync(TestCt);
+        Assert.True(load.Bound);
+        Assert.Equal(linkAfterScan, load.Options.LinkAfterScan is not null);
     }
 
     [Fact]

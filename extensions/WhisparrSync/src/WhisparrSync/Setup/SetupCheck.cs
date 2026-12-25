@@ -68,6 +68,8 @@ internal sealed class SetupCheck(
         var connected = resolution.Binding!;
         var instance = whisparr.Instances(connected);
 
+        // A reinstalled Whisparr answers at the same address and may read the other source.
+        whisparr.Sources.Forget(connected);
         var source = (await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
             .ConfigureAwait(false)).Source;
         items.Add(Item(

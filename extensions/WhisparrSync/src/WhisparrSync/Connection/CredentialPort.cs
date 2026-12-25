@@ -93,10 +93,12 @@ internal sealed class CredentialPort(DbContext db)
 
     /// <summary>Applies <paramref name="write"/> and <paramref name="address"/> as one commit.</summary>
     /// <remarks>
-    /// The address is written whatever the write does to the key, including
-    /// <see cref="CredentialWriteKind.Keep"/>: a save that moves the instance and leaves the key
-    /// alone would otherwise leave this row naming the instance before it, which is the pair an
-    /// outbound request is built from.
+    /// The address is written whatever the write does to the key: the two are one outbound value, and
+    /// a row left naming the instance before this save is the pair a request would be built from.
+    /// <para>
+    /// A row outlives its key. An address with no key builds no request, and it is what the settings
+    /// page reads back.
+    /// </para>
     /// </remarks>
     public async Task ApplyAsync(
         CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
@@ -108,45 +110,24 @@ internal sealed class CredentialPort(DbContext db)
             .FirstOrDefaultAsync(credential => credential.Name == Key, ct)
             .ConfigureAwait(false);
 
-        switch (write.Kind)
+        if (stored is null)
         {
-            case CredentialWriteKind.Keep:
-                // The key is left alone and the address still written: the two travel together, and
-                // a row naming the instance before this save is the pair a request would be built from.
-                if (stored is not null)
-                {
-                    stored.Address = address;
-                    stored.UpdatedAtUtcTicks = nowUtc.UtcTicks;
-                }
+            if (write.Kind != CredentialWriteKind.Replace && string.IsNullOrWhiteSpace(address))
+            {
+                return;
+            }
 
-                break;
-
-            case CredentialWriteKind.Clear:
-                if (stored is not null)
-                {
-                    rows.Remove(stored);
-                }
-
-                break;
-
-            case CredentialWriteKind.Replace when stored is null:
-                rows.Add(new WhisparrCredentialEntity
-                {
-                    Name = Key,
-                    ApiKey = write.ApiKey!,
-                    Address = address,
-                    UpdatedAtUtcTicks = nowUtc.UtcTicks,
-                });
-                break;
-
-            default:
-                stored!.ApiKey = write.ApiKey!;
-
-                // Written with the key, never separately: the two are one outbound value.
-                stored.Address = address;
-                stored.UpdatedAtUtcTicks = nowUtc.UtcTicks;
-                break;
+            stored = new WhisparrCredentialEntity { Name = Key, ApiKey = "" };
+            rows.Add(stored);
         }
+
+        if (write.Kind != CredentialWriteKind.Keep)
+        {
+            stored.ApiKey = write.ApiKey ?? "";
+        }
+
+        stored.Address = address;
+        stored.UpdatedAtUtcTicks = nowUtc.UtcTicks;
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
     }

@@ -65,12 +65,18 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDispos
     /// The write is not undone when the fold declines to save. The two stores commit separately,
     /// which is what holding them under one gate narrows rather than removes.
     /// </para>
+    /// <para>
+    /// <paramref name="replaceUnreadable"/> saves over a blob the model could not bind, for the one
+    /// caller that carries a person's own save. That save is the only way out of such a blob, so it
+    /// is written even when it equals the defaults the fold ran on.
+    /// </para>
     /// </remarks>
     public async Task<WhisparrSyncOptions> MutateAfterAsync(
         OptionsStore options,
         Func<WhisparrSyncOptions, CancellationToken, Task>? write,
         Func<WhisparrSyncOptions, WhisparrSyncOptions> fold,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool replaceUnreadable = false)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(fold);
@@ -91,7 +97,8 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDispos
 
             // Compared as the blob they persist as, so every member that reaches the store takes
             // part and one that does not cannot make a write vanish.
-            if (string.Equals(
+            var replacing = !load.Bound && replaceUnreadable;
+            if (!replacing && string.Equals(
                     WhisparrSyncOptions.Persisted(next),
                     WhisparrSyncOptions.Persisted(stored),
                     StringComparison.Ordinal))
@@ -99,7 +106,7 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDispos
                 return stored;
             }
 
-            if (!load.Bound)
+            if (!load.Bound && !replacing)
             {
                 // Checked after the equal-value short circuit, so a fold that would have written
                 // nothing anyway is not reported as a refusal.

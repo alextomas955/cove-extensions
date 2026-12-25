@@ -89,17 +89,29 @@ public sealed class CredentialStorageTests
         Assert.Equal(1, await database.CountRowsAsync());
     }
 
-    // A clear and a blank save are separate instructions. Only the clear destroys a stored key.
+    // A clear and a blank save are separate instructions. Only the clear destroys a stored key, and
+    // it leaves the address.
     [Fact]
-    public async Task AnExplicitClearRemovesTheRow()
+    public async Task AnExplicitClearRemovesTheKeyAndKeepsTheAddress()
     {
         using var database = new CredentialDatabase();
-        await database.ApplyAsync(CredentialWrite.Replace("doomed-key"), FirstWriteAt);
+        await database.ApplyAsync(CredentialWrite.Replace("doomed-key"), FirstWriteAt, "http://a:6969");
 
-        await database.ApplyAsync(CredentialWrite.Clear, SecondWriteAt);
+        await database.ApplyAsync(CredentialWrite.Clear, SecondWriteAt, "http://a:6969");
 
-        Assert.Null(await database.ReadAsync());
-        Assert.Equal(0, await database.CountRowsAsync());
+        Assert.Equal(
+            new WhisparrStoredConnection("http://a:6969", ""), await database.ReadConnectionAsync());
+    }
+
+    [Fact]
+    public async Task AnAddressSavedBeforeAnyKeyIsKept()
+    {
+        using var database = new CredentialDatabase();
+
+        await database.ApplyAsync(CredentialWrite.Keep, FirstWriteAt, "http://a:6969");
+
+        Assert.Equal(
+            new WhisparrStoredConnection("http://a:6969", ""), await database.ReadConnectionAsync());
     }
 
     [Fact]
