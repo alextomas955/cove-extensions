@@ -36,7 +36,8 @@ remove them. The row says so under its name, and the confirmation says it again.
 **Monitor all scenes monitors the back catalog.** When Whisparr next reads the studio it adds
 older scenes it has not excluded, and with its **Monitor New Items** setting on it monitors each
 one. On a studio Whisparr already has scenes for, Cove also monitors every one of them you do not
-own, after linking the files you do own. A monitored scene downloads when your indexers offer it,
+own, after linking the files you do own. The **Link my files** job does both. If it stops early,
+select **Monitor all scenes** again. A monitored scene downloads when your indexers offer it,
 which spends indexer traffic and disk. Older scenes rarely appear in your indexers' RSS feeds, so
 select [Search all monitored](#search-all-monitored) to get them now. Selecting **Monitor new
 releases** later does not undo it: a scene that is already wanted stays wanted. The confirmation
@@ -62,7 +63,9 @@ Whisparr does not have yet. See [Browse what you do not own](./missing).
 
 A performer has no scope. Monitoring a performer covers every scene Whisparr has for it, the same
 as **Monitor all scenes** for a studio, so it asks you to confirm. It starts no search, and turns
-off **Search on Add** for the performer in Whisparr.
+off **Search on Add** for the performer in Whisparr. If the **Link my files** job it starts stops
+early, use [Monitor all listed](./missing#mark-the-whole-list-at-once) on the **Missing** tab to
+monitor the remaining scenes.
 
 ## Turn monitoring off
 
@@ -84,7 +87,8 @@ tab and select **Unmonitor all listed**. See
 ## Change the scope of a studio
 
 The two scope rows stay in the menu once monitoring is on. Selecting one there changes the scope
-and leaves the monitor flag alone. Both rows ask you to confirm first. Once Whisparr accepts the
+and leaves the monitor flag alone. **Monitor all scenes** also monitors the scenes Whisparr already
+has that you do not own, as it does when you turn monitoring on. Both rows ask you to confirm first. Once Whisparr accepts the
 change, the menu says, for example, _Monitored: new releases._ The marked row is the scope the
 studio is set to, read from Whisparr each time the page is opened. While the studio is not
 monitored, no row is marked.
@@ -188,7 +192,7 @@ It hands over only the scenes Whisparr already has, and never adds one, so the s
 stays in force. While Whisparr is still reading the entity's catalog, the run waits for that read
 to finish first.
 
-**It runs by itself when you turn monitoring on.** Select the row to run it again at any time. Whisparr is asked to import the files one scene at a time. A file Whisparr already has is not imported again.
+**It runs by itself when you turn monitoring on, and when you change a studio to Monitor all scenes.** Select the row to run it again at any time. Whisparr is asked to import the files one scene at a time. A file Whisparr already has is not imported again.
 The job carries the entity's name, such as **[Whisparr Sync] Link my files, Vixen**.
 
 ### Search all monitored
@@ -241,11 +245,12 @@ time.
 
 What you choose runs as one background job, named in **Settings → Operations → Jobs** for the row and the count,
 such as **[Whisparr Sync] Unmonitor, 12 studios**. Its result line counts the entities, such as
-_2 performers unmonitored, 1 failed._ It ends with Cove's count of results:
+_2 performers unmonitored, 1 failed._ Cove checks the setup again when the job starts. If a check
+fails, nothing is changed and the result says which one. The job ends with Cove's count of results:
 
 - **Succeeded:** Whisparr, read again after the change, says it monitors the entity, and for a
   studio, at the scope you chose.
-- **Failed:** Whisparr refused, its answer was too large to read, or it accepted the change and
+- **Failed:** Whisparr refused or did not answer, its answer was too large to read, or it accepted the change and
   does not report it. An accepted request that left the entity unmonitored, or a studio at another
   scope, counts as failed.
 - **Skipped:** passed over for a stated reason, such as no instance connected, no usable link,

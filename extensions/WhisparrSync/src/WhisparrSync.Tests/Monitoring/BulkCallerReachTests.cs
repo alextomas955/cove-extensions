@@ -30,7 +30,7 @@ public sealed class BulkCallerReachTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", reachable, hidden);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
@@ -75,7 +75,7 @@ public sealed class BulkCallerReachTests
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
 
         Assert.Equal(
@@ -92,7 +92,7 @@ public sealed class BulkCallerReachTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Authz.Asked);

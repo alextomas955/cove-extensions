@@ -383,6 +383,114 @@ public sealed class MissingMonitorAllTests
             StringComparison.Ordinal);
     }
 
+    // A run that marks the listed scenes can stop part way, and a studio may have been monitored for
+    // its new releases only. Either way the studio is already monitored when the reader asks for all
+    // scenes, and the page and the selection bar ask through different routes.
+    [Theory]
+    [InlineData(false, MonitorHost.AddedStudioAtAllScenes)]
+    [InlineData(false, MonitorHost.AddedStudio)]
+    [InlineData(true, MonitorHost.AddedStudioAtAllScenes)]
+    [InlineData(true, MonitorHost.AddedStudio)]
+    public async Task AskingForAllScenesOfAMonitoredStudioFlipsEveryRowItAlreadyLists(
+        bool fromASelection, string held)
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, held),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        if (fromASelection)
+        {
+            await host.PostBulkAsync(
+                $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{studioId}}]}""");
+        }
+        else
+        {
+            Assert.True((await host.ChangeScopeAsync("studio", studioId, "allScenes")).Monitored);
+        }
+
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(Catalogue, FlipsIn(host).Count);
+        Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
+    }
+
+    [Fact]
+    public async Task SettingAMonitoredStudioToNewReleasesStartsNoRun()
+    {
+        await using var host = await HostOverAsync(PagedCatalogue());
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var view = await host.ChangeScopeAsync("studio", studioId, "futureScenes");
+
+        Assert.Equal(MonitorScope.FutureScenes, view.Scope);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    // The setup check only warns about a metadata server Cove does not have, so the reader can still
+    // monitor. A scene the library holds stays as it is, as it does with the server there.
+    [Fact]
+    public async Task WithNoMetadataServerInCoveTheListedScenesOfAMonitoredStudioAreStillFlipped()
+    {
+        await using var host = await MonitorHost.CreateAsync(catalogue: PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client
+            .AnsweringThatScenesAreHeldElsewhere()
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        await host.SeedStudioSceneAsync(
+            studioId, MonitorHost.StoredEndpoint, CatalogueSceneIds().First());
+
+        await host.ChangeScopeAsync("studio", studioId, "allScenes");
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(
+            Enumerable.Range(901, Catalogue - 1), FlipsIn(host).Select(call => call.EntityId!.Value).Order());
+    }
+
+    // The run can wait behind a long job, so the setup the route checked may have changed by the
+    // time it starts.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await HostOverAsync(PagedCatalogue());
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        await MonitorAllAsync(host, "studio", studioId);
+        host.Client.Verbs.Clear();
+        host.Setup = MonitorHost.NotReady;
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Empty(host.Client.Verbs);
+        Assert.Equal(
+            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
+                + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+            Assert.Single(progress.Summaries));
+    }
+
     [Fact]
     public async Task TheRunRegistersOnlyTheScenesTheCatalogueNamesNoRowFor()
     {

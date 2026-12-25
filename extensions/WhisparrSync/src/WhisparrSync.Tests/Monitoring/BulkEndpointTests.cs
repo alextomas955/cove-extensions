@@ -223,7 +223,7 @@ public sealed class BulkEndpointTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio, studio);
-        host.Setup = MonitorHost.NotReady;
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal([Unit(studio)], progress.Units.Select(unit => unit.UnitId));

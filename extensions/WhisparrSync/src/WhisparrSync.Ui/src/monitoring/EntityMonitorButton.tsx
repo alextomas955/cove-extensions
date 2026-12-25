@@ -315,7 +315,8 @@ function EntityMonitorControl({
               monitoring.readAgain();
               return;
             }
-            if (item.item === "scope" && item.selected) return;
+            // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
+            if (item.item === "scope" && item.selected && item.scope !== "allScenes") return;
             const route = routeFor(item, monitored);
             const message = monitorConfirmation(item, 1, kind);
             // The menu closes first: it draws above the dialog's backdrop. A confirmed action then

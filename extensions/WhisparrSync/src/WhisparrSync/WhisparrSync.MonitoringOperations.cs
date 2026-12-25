@@ -61,9 +61,11 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // ListedScenesUnmarked is true where an entity the instance already held was turned to the whole
-    // back catalogue. The instance applies the entity's flag only to scenes it adds from then on, so
-    // the scenes it already lists stay unmonitored until each is marked.
+    // ListedScenesUnmarked is true where the whole back catalogue was asked for of an entity the
+    // instance already held. The instance applies the entity's flag only to scenes it adds from then
+    // on, so the scenes it already lists stay unmonitored until each is marked. An entity already
+    // monitored at that scope answers true as well: the run that marks its scenes may have stopped
+    // early, and asking again is how a person repeats it.
     private sealed record MonitorResolution(EntityMonitoringView View, bool ListedScenesUnmarked)
     {
         public static implicit operator MonitorResolution(EntityMonitoringView view) => new(view, false);
@@ -94,7 +96,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (read is null)
         {
-            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
+            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         var answer = MonitoringProjector.Classify(read);
@@ -114,7 +116,7 @@ public sealed partial class WhisparrSync
         if (defaults?.Defaults is not { } composeWith)
         {
             return EntityMonitoringView.Refused(
-                kind, defaults?.Refusal ?? MonitorRefusalKind.InstanceRefused);
+                kind, defaults?.Refusal ?? MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         var added = await ContainedAsync(
@@ -122,7 +124,7 @@ public sealed partial class WhisparrSync
 
         if (added is null)
         {
-            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
+            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         var refused = added.Outcome();
@@ -163,11 +165,12 @@ public sealed partial class WhisparrSync
 
     // The evidence a write took effect is a later read, not the write's own status: the instance
     // answers an add it did not understand with a created status and an echo whose monitored field
-    // is dropped. A read that cannot be classified is a refusal too, since what the instance holds
-    // is then unknown.
+    // is dropped. A read that failed or cannot be classified is a refusal too, since what the
+    // instance holds is then unknown.
     // The refusal answered is InstanceDidNotReportTheChange rather than the one a read's own
     // classification names, because a write was already accepted here and the other kinds say
     // nothing happened. A studio read back at another scope than the one asked is that refusal too.
+    // An answer past the read bound keeps its own kind, which claims nothing about the change.
     private static async Task<EntityMonitoringView> ReadBackMonitoredAsync(
         WhisparrEntityKind kind,
         MonitorScope scope,
@@ -181,7 +184,8 @@ public sealed partial class WhisparrSync
 
         if (read is null)
         {
-            return EntityMonitoringView.Refused(kind, MonitorRefusalKind.InstanceRefused);
+            return EntityMonitoringView.Refused(
+                kind, MonitorRefusalKind.InstanceDidNotReportTheChange);
         }
 
         var answer = MonitoringProjector.Classify(read);
@@ -193,7 +197,7 @@ public sealed partial class WhisparrSync
             return EntityMonitoringView.State(kind, present: true, monitored: true, inForce);
         }
 
-        var refusal = answer.Refusal is MonitorRefusalKind.None
+        var refusal = answer.Refusal is MonitorRefusalKind.None or MonitorRefusalKind.InstanceRefused
             ? MonitorRefusalKind.InstanceDidNotReportTheChange
             : answer.Refusal;
 
@@ -235,7 +239,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (read is null)
         {
-            return new HeldEntityReading(null, MonitorRefusalKind.InstanceRefused);
+            return new HeldEntityReading(null, MonitorRefusalKind.DidNotReachWhisparr);
         }
 
         var answer = MonitoringProjector.Classify(read);
@@ -298,11 +302,13 @@ public sealed partial class WhisparrSync
         if (wasMonitored && (atScope || acting.Held.SetScope is null))
         {
             // Nothing is sent, so the read in hand is the state.
-            return EntityMonitoringView.State(
-                kind,
-                present: true,
-                monitored: true,
-                MonitoringProjector.ScopeIn(kind, monitored: true, body));
+            return new MonitorResolution(
+                EntityMonitoringView.State(
+                    kind,
+                    present: true,
+                    monitored: true,
+                    MonitoringProjector.ScopeIn(kind, monitored: true, body)),
+                CoversTheBackCatalogue(kind, scope));
         }
 
         var sent = await ContainedAsync(
@@ -316,7 +322,7 @@ public sealed partial class WhisparrSync
                 log,
                 ct)
             .ConfigureAwait(false);
-        var refused = sent?.Outcome() ?? MonitorRefusalKind.InstanceRefused;
+        var refused = sent?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
         if (refused is not MonitorRefusalKind.None)
         {
             return EntityMonitoringView.Refused(kind, refused);
@@ -326,16 +332,19 @@ public sealed partial class WhisparrSync
         var view = await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
             .ConfigureAwait(false);
 
-        if (wasMonitored || view.Refusal is not MonitorRefusalKind.None)
+        if (view.Refusal is not MonitorRefusalKind.None)
         {
             return view;
         }
 
-        // Its answer is not read: the monitor is what was asked, and the instance's daily refresh
-        // reads the catalogue anyway.
-        await ContainedAsync(
-            () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
-            .ConfigureAwait(false);
+        if (!wasMonitored)
+        {
+            // Its answer is not read: the monitor is what was asked, and the instance's daily
+            // refresh reads the catalogue anyway.
+            await ContainedAsync(
+                () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
+                .ConfigureAwait(false);
+        }
 
         return new MonitorResolution(view, CoversTheBackCatalogue(kind, scope));
     }

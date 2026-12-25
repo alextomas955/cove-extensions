@@ -29,6 +29,12 @@ public sealed partial class WhisparrSync
         Uri PageAddress)
     {
         internal UnansweredRequests Unanswered { get; } = new();
+
+        // Why a verb refuses where Source is null.
+        internal MonitorRefusalKind SourceRefusal
+            => SourceAnswered
+                ? MonitorRefusalKind.InstanceRefused
+                : MonitorRefusalKind.DidNotReachWhisparr;
     }
 
     // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any
@@ -37,7 +43,7 @@ public sealed partial class WhisparrSync
         => kind is WhisparrEntityKind.Studio or WhisparrEntityKind.Performer;
 
     // The identity a verb names the entity by, in the target's source. A target whose source was not
-    // read answers that the instance could not be asked, which every verb already reports.
+    // read answers why, which every verb already reports.
     private static async Task<Monitoring.IdentityResolution> IdentityOfAsync(
         IEntityIdentityPort identities,
         WhisparrEntityKind kind,
@@ -46,7 +52,7 @@ public sealed partial class WhisparrSync
         CancellationToken ct)
         => target.Source is { } source
             ? await identities.ResolveAsync(kind, coveId, source, ct).ConfigureAwait(false)
-            : new Monitoring.IdentityResolution(null, MonitorRefusalKind.InstanceRefused);
+            : new Monitoring.IdentityResolution(null, target.SourceRefusal);
 
     // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
     // the run's own cancellation, because what a run established about a root holds whether or not
