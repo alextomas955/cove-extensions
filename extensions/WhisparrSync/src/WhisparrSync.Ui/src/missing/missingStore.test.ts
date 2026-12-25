@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
+import type { MissingPageView } from "../wire";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
@@ -162,6 +163,23 @@ describe("what the selection's own verb leaves behind", () => {
 
     store.beginCardAction(STUDIO, scene, "monitor");
     expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
+  });
+
+  it("stops saying Whisparr is searching once the card has a download", () => {
+    const store = createMissingStore();
+    store.mounted(STUDIO);
+    const page: MissingPageView = answerFor(1);
+    store.landed(STUDIO, page, 0);
+    const [card] = page.cards;
+    store.beginCardAction(STUDIO, card.providerSceneId, "search");
+    store.cardActionSettled(STUDIO, card.providerSceneId, { refusal: "none", state: "monitored" });
+
+    store.landed(STUDIO, page, 1);
+    expect(store.getSnapshot().cardActions[card.providerSceneId].searchSent).toBe(true);
+
+    const download = { stage: "importBlocked" as const, percent: null };
+    store.landed(STUDIO, { ...page, cards: [{ ...card, download }] }, 2);
+    expect(store.getSnapshot().cardActions[card.providerSceneId].searchSent).toBe(false);
   });
 
   it("confirms no search for a Monitor that took", () => {
