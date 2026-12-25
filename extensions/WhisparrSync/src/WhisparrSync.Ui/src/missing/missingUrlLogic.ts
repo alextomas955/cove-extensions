@@ -129,7 +129,7 @@ function decoded(raw: string): string | null {
 export function encodeFilters(filters: Readonly<Record<string, string>>): string {
   return Object.entries(filters)
     .filter(([key, value]) => key !== "" && value !== "")
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => (left < right ? -1 : 1))
     .map(([key, value]) => `${encodeURIComponent(key)}:${encodeURIComponent(value)}`)
     .join(",");
 }
