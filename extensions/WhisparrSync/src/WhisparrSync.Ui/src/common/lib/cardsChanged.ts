@@ -29,14 +29,9 @@ export function onCardsChanged(listener: Listener): () => void {
   };
 }
 
-/**
- * States that what the instance holds for these cards is no longer what was last read.
- *
- * Iterated over a copy: a listener is free to unsubscribe while it is being notified, and removing
- * from the set being walked skips the listener after it.
- */
+/** States that what the instance holds for these cards is no longer what was last read. */
 export function announceCardsChanged(kind: LibraryCardKind, coveIds: readonly number[]): void {
-  for (const listener of [...listeners]) listener(kind, coveIds);
+  for (const listener of listeners) listener(kind, coveIds);
 }
 
 /** Subscribes to what a run is working through, and returns the unsubscribe. */
@@ -53,7 +48,7 @@ function announceCardsRunning(
   coveIds: readonly number[],
   running: boolean,
 ): void {
-  for (const listener of [...runningListeners]) listener(kind, coveIds, running);
+  for (const listener of runningListeners) listener(kind, coveIds, running);
 }
 
 /**
