@@ -223,6 +223,25 @@ public sealed class BackstopPassTests
                 .NewestPaths.Select(entry => entry.Path));
     }
 
+    // Whisparr answers its newest history first, so the older page is read after the file was refused.
+    [Fact]
+    public async Task AFileThatDidNotArriveStaysListedPastAnOlderPageWhoseFilesDid()
+    {
+        using var pass = new Pass(mark: Noon.AddMinutes(-BackstopPass.PageSize));
+        pass.Answering(
+            PageOfDistinctPaths(BackstopPass.PageSize),
+            PageOf([Record(Noon.AddMinutes(-BackstopPass.PageSize), PathOf(BackstopPass.PageSize))]));
+        pass.Paths.Absent.Add("/data/scene0.mp4");
+
+        await pass.RunAsync();
+
+        Assert.Equal(BackstopPass.PageSize, pass.Library.Imported.Count);
+        Assert.Equal(
+            [PathOf(0)],
+            Assert.Single((await pass.StoredAsync()).InstanceSettings.ImportRefusals)
+                .NewestPaths.Select(entry => entry.Path));
+    }
+
     // An answer nobody got says nothing about the files, so moving the mark would skip them for good.
     [Fact]
     public async Task APassThatCannotReadTheRootFoldersKeepsTheMarkAndTheNextTakesTheFilesIn()

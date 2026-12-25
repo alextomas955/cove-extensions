@@ -19,4 +19,8 @@ internal sealed record ImportCandidate(
 {
     // The backstop reads the record at its mark on every pass.
     public bool ReadByAnEarlierPass { get; init; }
+
+    // The backstop reads newer history first, so a refusal can be listed for a file newer than this
+    // one. This file's success then says nothing about that one.
+    public bool FollowsANewerRefusal { get; init; }
 }

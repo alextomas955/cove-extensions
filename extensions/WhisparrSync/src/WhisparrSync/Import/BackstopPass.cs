@@ -169,6 +169,7 @@ internal sealed class BackstopPass(
     {
         var instance = whisparr.Instances(binding);
         var contained = 0;
+        var refused = false;
         var page = 1;
         DateTimeOffset? newest = null;
         DateTimeOffset? previousPageOldest = null;
@@ -195,9 +196,11 @@ internal sealed class BackstopPass(
                 return Ended(BackstopPassOutcome.RefusedPageOrder);
             }
 
-            var ingested = await IngestPageAsync(source, records, instants, mark, reading, ct)
+            var ingested = await IngestPageAsync(
+                    source, records, instants, mark, reading, refused, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
+            refused |= ingested.Refused;
             await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
             if (ingested.Stopped is { } stopped)
             {
@@ -259,25 +262,30 @@ internal sealed class BackstopPass(
         }
     }
 
-    // Answers how many of the page's records the ingest could not take, and what stopped the walk on
-    // it, if anything did. A record this product handles and could not read a path from is logged as
-    // a refusal, as the webhook logs the same shape, and is not counted: it never reached the ingest.
+    // Answers how many of the page's records the ingest could not take, whether it refused a file,
+    // and what stopped the walk on it, if anything did. A record this product handles and could not
+    // read a path from is logged as a refusal, as the webhook logs the same shape, and is not
+    // counted: it never reached the ingest.
     //
     // A record held for a metadata server, or met while the instance's root folders could not be
     // read, ends the page and the walk with it: the rest would meet the same answer, and moving the
     // mark past them would skip them for good.
     //
     // Oldest first, the order the webhook delivers in. A success clears the refusals listed for its
-    // root, so an older one taken later would clear a newer file that is still missing.
-    private async Task<(int Contained, BackstopPassOutcome? Stopped)> IngestPageAsync(
+    // root, so an older one taken later would clear a newer file that is still missing. The pages
+    // themselves come newest first, so after a page that refused a file a success clears only its
+    // own path.
+    private async Task<(int Contained, bool Refused, BackstopPassOutcome? Stopped)> IngestPageAsync(
         MetadataSource source,
         JsonArray records,
         IReadOnlyList<DateTimeOffset> instants,
         DateTimeOffset? mark,
         WatermarkReading reading,
+        bool newerPageRefused,
         CancellationToken ct)
     {
         var contained = 0;
+        var refused = false;
         for (var index = reading.Skip + reading.Take - 1; index >= reading.Skip; index--)
         {
             var read = HistoryProjector.Read(source, records[index] as JsonObject);
@@ -291,22 +299,34 @@ internal sealed class BackstopPass(
             else if (read is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate })
             {
                 var outcome = await IngestRecordAsync(
-                        candidate with { ReadByAnEarlierPass = instants[index] == mark }, ct)
+                        candidate with
+                        {
+                            ReadByAnEarlierPass = instants[index] == mark,
+                            FollowsANewerRefusal = newerPageRefused,
+                        },
+                        ct)
                     .ConfigureAwait(false);
                 switch (outcome)
                 {
                     case ImportOutcome.HeldForMetadataServer:
-                        return (contained, BackstopPassOutcome.HeldForMetadataServer);
+                        return (contained, refused, BackstopPassOutcome.HeldForMetadataServer);
                     case ImportOutcome.RefusedReportedRootsUnread:
-                        return (contained, BackstopPassOutcome.RefusedUnreachable);
+                        return (contained, refused, BackstopPassOutcome.RefusedUnreachable);
                     case null:
                         contained++;
+                        break;
+                    case ImportOutcome.Imported
+                        or ImportOutcome.AlreadyHeld
+                        or ImportOutcome.AlreadyHeldUnderTheReadersOwnName:
+                        break;
+                    default:
+                        refused = true;
                         break;
                 }
             }
         }
 
-        return (contained, null);
+        return (contained, refused, null);
     }
 
     // Guarded per record: one record the ingest cannot take must not stop the mark being written. A
