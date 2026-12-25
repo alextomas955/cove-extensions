@@ -61,6 +61,12 @@ public enum MissingTrackOutcome
     /// Nothing was sent, or nothing whole arrived, so the add is not known to have taken.
     /// </summary>
     NotStarted,
+
+    /// <summary>
+    /// The instance accepted the change, and the read after it did not show it, so what the instance
+    /// now holds is unknown.
+    /// </summary>
+    NotConfirmed,
 }
 
 /// <summary>What the add answered.</summary>

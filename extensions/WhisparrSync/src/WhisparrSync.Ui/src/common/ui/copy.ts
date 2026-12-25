@@ -543,6 +543,10 @@ export const WHISPARR_HOLDS_NO_ADD_DEFAULTS =
 export const ADD_TO_WHISPARR_DID_NOT_TAKE =
   "Whisparr did not add {entity}. Nothing was changed. Try again.";
 
+/** Whisparr took the change, and the read after it did not show the entity as monitored. */
+export const ADD_TO_WHISPARR_NOT_CONFIRMED =
+  "Whisparr accepted the change, but Cove could not confirm it. Reload the page.";
+
 /** A title search over the whole catalogue that matched nothing. Renders with a way to clear it. */
 export const NO_TITLES_MATCH = "No titles match that search.";
 

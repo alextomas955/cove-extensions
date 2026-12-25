@@ -156,6 +156,11 @@ public sealed partial class WhisparrSync
 
         if (monitoring.Refusal is not MonitorRefusalKind.None)
         {
+            if (monitoring.Refusal is MonitorRefusalKind.InstanceDidNotReportTheChange)
+            {
+                cache.Forget();
+            }
+
             return new MissingTrackResult(OutcomeOf(monitoring.Refusal));
         }
 
@@ -197,8 +202,8 @@ public sealed partial class WhisparrSync
                 or MonitorRefusalKind.DidNotReachWhisparr
                 or MonitorRefusalKind.AnswerTooLargeToRead
                 or MonitorRefusalKind.InstanceHoldsNoSuchEntity
-                or MonitorRefusalKind.InstanceDidNotReportTheChange
                 => MissingTrackOutcome.NotStarted,
+            MonitorRefusalKind.InstanceDidNotReportTheChange => MissingTrackOutcome.NotConfirmed,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal has no outcome written down for it."),
         };

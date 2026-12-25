@@ -767,6 +767,26 @@ test("a refused add names the page's source, and opening the panel again clears 
   expect(screen.queryByText(refusal)).toBeNull();
 });
 
+test("an add Whisparr took and Cove could not confirm says so and reads the tab again", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly", "monitorAllScenes"] });
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "notConfirmed" });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  const reads = callsTo("GET", MISSING).length;
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(
+    await screen.findByText(
+      "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
+    ),
+  ).toBeDefined();
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING).length).toBeGreaterThan(reads);
+  });
+});
+
 test("while the add options are read, Add to Whisparr… cannot be pressed again and says why", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
