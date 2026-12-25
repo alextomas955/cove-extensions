@@ -4,22 +4,11 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { extensionRoute, SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { followJob } from "../../lib/steps.mjs";
+import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { linkMyFiles } from "../../lib/steps.mjs";
 import { seedCoveVideo, whisparrEntity } from "../../lib/whisparr-sync-fixtures.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-async function linkMyFiles(api, studio, label) {
-  const started = await api.post(
-    extensionRoute(`entity/studio/${String(studio.id)}/reflect-owned`),
-  );
-  expect(
-    started.json?.refusal ?? "absent",
-    `${label} refused before it started: ${String(started.text).slice(0, 300)}`,
-  ).toBe("none");
-  return await followJob(api, started.json.jobId, label);
-}
 
 async function choosePerformers(api, choice) {
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, performersInWhisparr: choice });

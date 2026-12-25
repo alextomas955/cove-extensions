@@ -4,6 +4,7 @@
 // This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
 // caller's own module URL.
 import { isolatedHarnessFixture, test as baseTest } from "@cove-extensions/e2e";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
 
 import {
@@ -118,6 +119,8 @@ function created(response, what) {
   return response.json;
 }
 
+const COMMAND_ROUTE = "/api/v5/command";
+
 // A pattern rather than the command names, so a spec asserting on it names no verb that downloads.
 const SEARCH_COMMAND = /search/i;
 
@@ -143,7 +146,7 @@ export async function instanceRead(api, route, expected, holds) {
  * roster is never expected to be empty, because the instance runs scheduled tasks of its own.
  */
 export async function whisparrActivity(api) {
-  const commands = await instanceRead(api, "/api/v5/command", "roster", Array.isArray);
+  const commands = await instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray);
   const queue = await instanceRead(api, "/api/v5/queue", "queue", (json) =>
     Number.isInteger(json?.totalRecords),
   );
@@ -151,6 +154,25 @@ export async function whisparrActivity(api) {
     commandNames: commands.map((command) => command.name),
     queueTotal: queue.totalRecords,
   };
+}
+
+/** The ids of the commands of one name the instance has been sent. */
+export const commandsNamed = async (api, name) =>
+  (await instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray))
+    .filter((command) => command.name === name)
+    .map((command) => command.id);
+
+/**
+ * Makes the instance read one entry's folder again. Its refresh would ask the metadata service first,
+ * which knows no invented scene.
+ */
+export async function rescan(api, entryId) {
+  const sent = await api.post(COMMAND_ROUTE, { name: "RescanMovie", movieId: entryId });
+  await pollUntil(
+    async () => (await api.get(`${COMMAND_ROUTE}/${String(sent.json?.id)}`)).json?.status,
+    (status) => status === "completed",
+    { timeoutMs: 60_000, label: "Whisparr's rescan to complete" },
+  );
 }
 
 /**

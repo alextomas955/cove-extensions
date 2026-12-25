@@ -7,11 +7,15 @@ import { seedVideo } from "@cove-extensions/e2e/seed-media";
 import { startWhisparr, WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
 import {
+  EXTENSION_ID as RENAMER_ID,
+  RENAMER_EXTENSION,
+} from "../../../Renamer/e2e/lib/renamer-fixtures.mjs";
+import {
   configureMetadataServers,
   startProviderStub,
   STASHDB_STUB_SERVER,
 } from "./provider-stub.mjs";
-import { renameOnImport, setHardLinks } from "./reflect-owned-steps.mjs";
+import { changeNaming, setHardLinks } from "./reflect-owned-steps.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   SETUP_CHECK_ROUTE,
@@ -174,7 +178,7 @@ export async function setUpForSync(api, isolatedCove) {
   }
 }
 
-export const test = base.extend({
+const connectedTest = base.extend({
   // Seeds one scene the instance holds and a file for it in the library.
   ownedMedia: [false, { option: true }],
 
@@ -187,6 +191,14 @@ export const test = base.extend({
   // Off, the fixture seeds no sample file, registers no webhook and takes no setup reading. A spec
   // that arranges the library or the roots itself calls setUpForSync once it has.
   setupReady: [true, { option: true }],
+
+  // "enabled" or "disabled" installs the Renamer beside Whisparr Sync, in that state from before the
+  // connection.
+  renamer: [null, { option: true }],
+
+  // The members of Whisparr's naming settings a spec sets before the connection. Renaming is off
+  // unless they turn it on.
+  whisparrNaming: [{}, { option: true }],
 
   isolatedCove: isolatedCoveFixture(),
 
@@ -212,7 +224,7 @@ export const test = base.extend({
    * check passes before the test body runs.
    */
   connected: async (
-    { isolatedCove, api, ownedMedia, instanceMount, stashdbStub, setupReady },
+    { isolatedCove, api, ownedMedia, instanceMount, stashdbStub, setupReady, whisparrNaming },
     use,
   ) => {
     const cleanup = cleanupStack();
@@ -260,17 +272,23 @@ export const test = base.extend({
       }
       await sharedBetweenBothProducts(isolatedCove.container, isolatedCove.sharedPath);
 
-      await connectWhisparr(api, whisparr);
-
-      // Pinned rather than left to the image's defaults, because the setup check reads both.
-      await renameOnImport(instance, false);
+      // Pinned rather than left to the image's defaults, because the setup check reads both. Set
+      // before the connection, which can act on what it reads there.
+      const namingAtConnect = await changeNaming(instance, {
+        renameMovies: false,
+        renameScenes: false,
+        ...whisparrNaming,
+      });
       await setHardLinks(instance, true);
+
+      await connectWhisparr(api, whisparr);
 
       if (setupReady) await setUpForSync(api, isolatedCove);
 
       await use({
         api,
         instance,
+        namingAtConnect,
         owned,
         remoteId,
         run,
@@ -283,6 +301,33 @@ export const test = base.extend({
     } finally {
       await cleanup.unwind();
     }
+  },
+});
+
+/** Turns the installed Renamer on or off, as its switch on the extensions page does. */
+export async function switchRenamer(api, state) {
+  const route = `/api/extensions/${RENAMER_ID}/${state === "enabled" ? "enable" : "disable"}`;
+  const switched = await api.post(route);
+  if (switched.status !== 200) {
+    throw new Error(
+      `switchRenamer: POST ${route} answered ${String(switched.status)}: ${String(switched.text).slice(0, 300)}`,
+    );
+  }
+}
+
+// A second extend, because a fixture can wrap the one it replaces only from a later one. The page and
+// the API client read their address off this one, and an install restarts Cove, which can move it.
+export const test = connectedTest.extend({
+  isolatedCove: async ({ isolatedCove, renamer }, use) => {
+    if (renamer !== null) {
+      await isolatedCove.installExtension(RENAMER_EXTENSION);
+      const api = createApiClient(
+        () => isolatedCove.baseUrl,
+        () => isolatedCove.token,
+      );
+      await switchRenamer(api, renamer);
+    }
+    await use(isolatedCove);
   },
 });
 

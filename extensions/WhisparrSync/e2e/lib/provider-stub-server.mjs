@@ -5,6 +5,14 @@ import { readFileSync } from "node:fs";
 const PAGE = JSON.parse(readFileSync("/stub/page.json", "utf8")).response.queryScenes;
 const PORT = Number(process.argv[2]);
 
+// A spec that asserts a title gives its scene an id naming one. Every other id the page lacks is
+// answered without details.
+function titledScene(id) {
+  const title = /^cove-e2e-titled-(.+)$/.exec(id)?.[1];
+  if (title === undefined) return undefined;
+  return { id, title: title.replaceAll("-", " "), performers: [], tags: [], images: [] };
+}
+
 function answer({ query, variables }) {
   if (query.includes("MissingCount")) {
     return { queryScenes: { count: PAGE.count } };
@@ -12,7 +20,7 @@ function answer({ query, variables }) {
   // Cove's own query, which its Tagger sends for the scene a reader chose. Cove requires the lists
   // the captured page was not asked for.
   if (query.includes("FindVideoByID")) {
-    const scene = PAGE.scenes.find((held) => held.id === variables.id);
+    const scene = PAGE.scenes.find((held) => held.id === variables.id) ?? titledScene(variables.id);
     return { findVideo: { urls: [], fingerprints: [], ...scene } };
   }
   // What the real service returns for a name it does not hold.
