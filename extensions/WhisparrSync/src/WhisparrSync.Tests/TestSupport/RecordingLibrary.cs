@@ -106,11 +106,14 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         return Task.FromResult(Held.GetValueOrDefault(path));
     }
 
-    public Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<string>>(
+    // When the library added a file, by its path. A file no case dates is an old one.
+    public Dictionary<string, DateTimeOffset> AddedAt { get; } = [];
+
+    public Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<HeldName>>(
             [.. Held.Where(row => row.Value.VideoId == videoId)
-                .Select(row => row.Key)
-                .Order(StringComparer.Ordinal)]);
+                .Select(row => new HeldName(row.Key, AddedAt.GetValueOrDefault(row.Key)))
+                .OrderBy(name => name.Path, StringComparer.Ordinal)]);
 
     public HashSet<int> WithNoDetails { get; } = [];
 

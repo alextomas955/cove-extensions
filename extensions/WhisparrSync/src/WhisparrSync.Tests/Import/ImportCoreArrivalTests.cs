@@ -46,6 +46,7 @@ public sealed class ImportCoreArrivalTests
     private static readonly FileIdentity TheCopyOnAnotherDrive = new(57, 0x100);
     private static readonly FileIdentity TheHandedOverFile = new(0x38, 0x200000007e4eb);
     private static readonly DateTimeOffset Changed = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Recorded = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public async Task AnArrivalIsRegisteredWhereItWasPlacedAndNotWhereTheInstancePutIt()
@@ -139,16 +140,40 @@ public sealed class ImportCoreArrivalTests
 
     // A move to another drive copies the file, so the arrival left in the tree is no longer the
     // library's file by identity. The name it was first placed under is free again.
-    [Fact]
-    public async Task ADownloadMovedToAnotherDriveIsNotImportedAgain()
+    //
+    // Two mounts of one drive also copy, and report one volume. Cove's clock can be behind Whisparr's.
+    [Theory]
+    [InlineData(57, 2)]
+    [InlineData(56, 2)]
+    [InlineData(57, -120)]
+    public async Task AHistoryRecordOfADownloadThatWasCopiedElsewhereSinceIsNotImportedAgain(
+        ulong volume, int secondsAfterTheRecord)
     {
         var ingest = new Ingest();
-        ingest.HoldsACopyAt(OnAnotherDrive, TheCopyOnAnotherDrive, ReportedSize);
+        ingest.HoldsACopyAt(OnAnotherDrive, new FileIdentity(volume, 0x300), ReportedSize);
+        ingest.Library.AddedAt[OnAnotherDrive] = Recorded.AddSeconds(secondsAfterTheRecord);
 
-        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync());
+        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync(recordedSize: ReportedSize));
 
         Assert.Empty(ingest.Library.Imported);
         Assert.DoesNotContain("link", ingest.Links.Calls.Select(call => call.Verb));
+    }
+
+    // The same release downloaded again has the size of the damaged file it replaces.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(ReportedSize)]
+    public async Task ADownloadAsLargeAsAnOlderFileOfTheSceneIsImportedByBothChannels(long? recordedSize)
+    {
+        var ingest = new Ingest();
+        ingest.HoldsACopyAt(OnAnotherDrive, TheCopyOnAnotherDrive, ReportedSize);
+        ingest.Library.AddedAt[OnAnotherDrive] = Recorded.AddDays(-1);
+        ingest.Links.AnswerLink(CoveRoot + "/archive/Scene.2026.mp4", LinkOutcome.OnAnotherDevice);
+        ingest.Links.AnswerLink(PlacedInTheLibrary, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(recordedSize: recordedSize));
+
+        Assert.Equal((PlacedInTheLibrary, (int?)1), Assert.Single(ingest.Library.Imported));
     }
 
     [Fact]
@@ -162,21 +187,6 @@ public sealed class ImportCoreArrivalTests
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync());
 
         Assert.Equal((PlacedInTheLibrary, (int?)1), Assert.Single(ingest.Library.Imported));
-    }
-
-    // Two mounts of one drive report one volume, and a move between them copies too. History repeats
-    // an import, where a delivery can be a release downloaded again.
-    [Theory]
-    [InlineData(null, ImportOutcome.Imported)]
-    [InlineData(ReportedSize, ImportOutcome.AlreadyHeld)]
-    public async Task ACopyOnTheSameVolumeSettlesAHistoryRecordAndNotADelivery(
-        long? recordedSize, ImportOutcome expected)
-    {
-        var ingest = new Ingest();
-        ingest.HoldsACopyAt(PlacedInTheLibrary, TheEarlierDownload, ReportedSize);
-        ingest.Links.AnswerLink(PlacedBesideTheEarlierFile, LinkOutcome.Linked);
-
-        Assert.Equal(expected, await ingest.DeliverAsync(recordedSize: recordedSize));
     }
 
     // The file was renamed after Whisparr reported it. The control is a scene holding only a file of
@@ -359,6 +369,7 @@ public sealed class ImportCoreArrivalTests
                         RemoteId)
                     {
                         RecordedSize = recordedSize,
+                        RecordedAt = recordedSize is null ? null : Recorded,
                     },
                     TestContext.Current.CancellationToken);
     }

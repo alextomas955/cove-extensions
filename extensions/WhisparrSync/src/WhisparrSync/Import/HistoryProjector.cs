@@ -114,6 +114,7 @@ internal static class HistoryProjector
                 WhisparrPayloadReader.RemoteId(record["movie"] as JsonObject, "foreignId"))
             {
                 RecordedSize = WhisparrPayloadReader.WholeNumber(data, "size"),
+                RecordedAt = InstantOf(record),
             });
     }
 

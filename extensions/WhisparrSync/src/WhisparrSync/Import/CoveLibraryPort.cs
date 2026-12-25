@@ -216,14 +216,18 @@ internal sealed class CoveLibraryPort(
             || file.Path.ToUpper() == EF.Parameter(path).ToUpper();
     }
 
-    public async Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct)
-        => await db.Set<VideoFile>()
-            .AsNoTracking()
-            .Where(file => file.VideoId == videoId)
-            .OrderBy(file => file.Path)
-            .Select(file => file.Path)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+    // Cove stamps the instant in UTC, and a provider can read it back with no kind.
+    public async Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
+        => [.. (await db.Set<VideoFile>()
+                .AsNoTracking()
+                .Where(file => file.VideoId == videoId)
+                .OrderBy(file => file.Path)
+                .Select(file => new { file.Path, file.CreatedAt })
+                .ToListAsync(ct)
+                .ConfigureAwait(false))
+            .Select(file => new HeldName(
+                file.Path,
+                new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
 
     public async Task<IdentityResolution> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)

@@ -27,4 +27,7 @@ internal sealed record ImportCandidate(
     // The size a history record gives. Apart from ReportedSize because it never decides which file a
     // path names: the file at the path can have been replaced since the record was written.
     public long? RecordedSize { get; init; }
+
+    // When the instance imported the file, by its own clock. Only a history record says it.
+    public DateTimeOffset? RecordedAt { get; init; }
 }

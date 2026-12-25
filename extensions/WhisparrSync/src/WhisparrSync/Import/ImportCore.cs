@@ -141,10 +141,10 @@ internal sealed class ImportCore(
             return null;
         }
 
-        var held = await library.HeldFilePathsOfAsync(video, ct).ConfigureAwait(false);
-        return held.FirstOrDefault(name => SizeAt(name) == size) is { } sameFile
+        var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
+        return held.FirstOrDefault(name => SizeAt(name.Path) == size) is { } sameFile
             ? await AlreadyHeldAsync(
-                    candidate with { FollowsANewerRefusal = true }, reading, sameFile, identity, video, ct)
+                    candidate with { FollowsANewerRefusal = true }, reading, sameFile.Path, identity, video, ct)
                 .ConfigureAwait(false)
             : null;
     }
@@ -152,44 +152,51 @@ internal sealed class ImportCore(
     // Null where there is no file to size.
     private long? SizeAt(string path) => filesystem.Paths.Probe(path).Size;
 
+    // How far the instance's clock and Cove's can be apart. A replacement for a damaged file arrives
+    // later than this after it.
+    private static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(5);
+
     // Where the library keeps this file, or null where it cannot be placed. The file of an earlier
     // delivery can have been renamed or moved since, so the arrival is compared with the files the
     // item holds before it is given a name. A new name for a file the item already holds would be
     // registered as a second one.
     //
     // A move to another drive copies the file, so its identity changes and its size does not. Two
-    // mounts of one drive also copy, and report one volume. There only a history record is settled by
-    // the size alone, because a delivery can be the same release downloaded again to replace a damaged
-    // file.
+    // mounts of one drive also copy, and report one volume. The size alone does not settle it: the same
+    // release can be downloaded again to replace a damaged file. A file made from this arrival was added
+    // to the library after the instance recorded the import, and the damaged one before it. The modified
+    // time cannot tell them apart, because Renamer's copy to another drive gets a new one.
+    //
+    // Only a history record is read more than once, and only it carries that instant. A delivery is sent
+    // once, when the file arrives.
     private async Task<string?> PlacedAsync(
         ImportCandidate candidate, string path, int? repointedTo, CancellationToken ct)
     {
-        IReadOnlyList<string> held =
+        IReadOnlyList<HeldName> held =
             repointedTo is { } item && TreePathGuard.IsInsideATree(path, library.LibraryRoots)
-                ? await library.HeldFilePathsOfAsync(item, ct).ConfigureAwait(false)
+                ? await library.HeldNamesOfAsync(item, ct).ConfigureAwait(false)
                 : [];
         if (held.Count > 0 && filesystem.Links.Identify(path) is { } arrival)
         {
-            if (held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name)))
+            if (held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name.Path)))
                 is { } sameFile)
             {
-                return sameFile;
+                return sameFile.Path;
             }
 
-            if (SizeAt(path) is { } size
-                && held.FirstOrDefault(name => SizeAt(name) == size
-                    && (candidate.RecordedSize is not null
-                        || (filesystem.Links.Identify(name) is { } there
-                            && there.Identity.Volume != arrival.Identity.Volume))) is { } movedFile)
+            if (candidate.RecordedAt is { } recordedAt
+                && SizeAt(path) is { } size
+                && held.FirstOrDefault(name => name.AddedAtUtc >= recordedAt - ClockDifference
+                    && SizeAt(name.Path) == size) is { } movedFile)
             {
-                return movedFile;
+                return movedFile.Path;
             }
         }
 
         return await ArrivalPlacementStep.PlaceAsync(
             path,
             library.LibraryRoots,
-            _ => Task.FromResult(held.Count > 0 ? held[0] : null),
+            _ => Task.FromResult(held.Count > 0 ? held[0].Path : null),
             filesystem.Links,
             ct).ConfigureAwait(false);
     }
