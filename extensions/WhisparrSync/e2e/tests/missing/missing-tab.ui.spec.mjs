@@ -195,6 +195,31 @@ test("every page size the menu offers, and 100 typed under Custom, shows that ma
   await expectPageOf(LARGEST_PAGE);
 });
 
+// Cove pins the selection bar under its own bar on a wide window, and at the bottom of a narrow one.
+for (const [width, height] of [
+  [1280, 720],
+  [390, 844],
+]) {
+  test(`a refused selection button is answered in view after a scroll, ${String(width)} wide`, async ({
+    page,
+    baseUrl,
+    api,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openTheTab(page, baseUrl, api, { pageSize: 40 });
+    await page.route("**/missing/bulk-monitor", (route) =>
+      route.fulfill({ json: { jobId: null, refusal: "providerUnreachable" } }),
+    );
+
+    await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();
+    await page.getByRole("button", { name: "Monitor", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
+
+    await expect(page.getByText(/Select Refresh to try again\.$/)).toBeInViewport({ ratio: 1 });
+    await expect(missingCards(page).first()).not.toBeInViewport();
+  });
+}
+
 // The filter is one of Cove's own, read from the address. Cove shows every video for an address it
 // cannot read. The second matched video stores another spelling of the source's address.
 test("the videos that cannot be matched open on the studio's Videos tab, without the matched ones", async ({
