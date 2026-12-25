@@ -37,7 +37,8 @@ remove them. The row says so under its name, and the confirmation says it again.
 older scenes it has not excluded, and with its **Monitor New Items** setting on it monitors each
 one. On a studio Whisparr already has scenes for, Cove also monitors every one of them you do not
 own, after linking the files you do own. The **Link my files** job does both. If it stops early,
-select **Monitor all scenes** again. A monitored scene downloads when your indexers offer it,
+select **Monitor all scenes** again. For a selection, do the same when the result says _Some scene
+lists could not be read._ A monitored scene downloads when your indexers offer it,
 which spends indexer traffic and disk. Older scenes rarely appear in your indexers' RSS feeds, so
 select [Search all monitored](#search-all-monitored) to get them now. Selecting **Monitor new
 releases** later does not undo it: a scene that is already wanted stays wanted. The confirmation
