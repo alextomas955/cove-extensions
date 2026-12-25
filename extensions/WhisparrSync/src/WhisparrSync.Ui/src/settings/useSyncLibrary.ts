@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
+import { pollDelayMs, retryStatusRead, runHasStopped } from "../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 
 import {
@@ -97,7 +97,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     },
     enabled: countJob !== null,
     // A job the server can no longer find is a count that did not finish, at once.
-    retry: false,
+    retry: retryStatusRead,
     // A stopped job's status does not change, and a job read again after the server let it go
     // would report a count that had finished as one that failed.
     staleTime: Infinity,
@@ -157,8 +157,8 @@ export function useSyncLibrary(): UseSyncLibrary {
 
   // The run goes on after the enqueue answers. Without this poll the counts beside it, and the
   // control's own state, stay at what they were before the run for as long as the page is open, so
-  // a reader is left unable to tell a long run from one that never started. A failed read ends the
-  // wait as well, because the host's own job drawer reports the run.
+  // a reader is left unable to tell a long run from one that never started. A status that cannot be
+  // read any more ends the wait as well, because the host's own job drawer reports the run.
   const syncJobQuery = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: syncJob ?? "" } }),
     queryFn: async ({ signal }) => {
@@ -176,7 +176,7 @@ export function useSyncLibrary(): UseSyncLibrary {
       }
     },
     enabled: syncJob !== null,
-    retry: false,
+    retry: retryStatusRead,
     staleTime: Infinity,
     refetchInterval: (query) =>
       query.state.status === "error" ||

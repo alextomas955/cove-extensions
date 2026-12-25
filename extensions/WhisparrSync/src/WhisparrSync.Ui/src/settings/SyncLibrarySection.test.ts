@@ -793,6 +793,29 @@ describe("the run the section enqueues", () => {
       expect(callsTo("GET", PREVIEW)).toHaveLength(3);
     });
   });
+
+  test("a run is followed to its result through a status read that got no answer", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+
+    onRoute("POST", RUN, { jobId: "run-6", refusal: "none" } satisfies SyncEnqueued);
+    onRoute("GET", "job-status/run-6", () =>
+      callsTo("GET", "job-status/run-6").length === 1
+        ? Promise.reject(new Error("the connection dropped"))
+        : jsonResponse({
+            id: "run-6",
+            status: "completed",
+            summary: "12 scenes added, 3 already in Whisparr.",
+            entitiesRefused: 0,
+            entitiesPassedOver: 3,
+          }),
+    );
+    await confirmSync(user);
+    await advance(10_000);
+
+    expect(await screen.findByText("12 scenes added, 3 already in Whisparr.")).toBeDefined();
+  });
 });
 
 // Cove's job record carries only counts, so the card names no place the reason for a failed scene

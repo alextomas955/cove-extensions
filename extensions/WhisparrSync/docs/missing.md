@@ -221,8 +221,9 @@ rather than reporting a failure. The card reads **Not added**, and the scene lea
 again.
 
 **Monitor** and **Search** send nothing for a scene you excluded in Whisparr. The card says _This
-scene is excluded in Whisparr. Remove its exclusion there first._ An excluded scene is on this tab
-only when you excluded it after the tab read the list.
+scene is excluded in Whisparr. Remove its exclusion there first._ An excluded scene can be
+on this tab when you excluded it after the tab read the list, or when the tab says Cove could not
+read Whisparr's exclusion list.
 
 Both buttons need permission to configure extensions. Without it, every button on the tab is
 unavailable and the tab says _Your Cove account cannot change Whisparr. It needs permission to

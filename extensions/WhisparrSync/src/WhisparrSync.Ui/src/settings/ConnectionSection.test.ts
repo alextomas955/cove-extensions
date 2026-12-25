@@ -114,7 +114,6 @@ test("a connected test names the version Whisparr reported, and nothing else", (
     section({
       test: {
         phase: "answered",
-        address: "http://whisparr:6969",
         result: {
           kind: "connected",
           version: "5.0.0.1450",
@@ -153,7 +152,6 @@ test.each([
       section({
         test: {
           phase: "answered",
-          address: "http://whisparr:6969",
           result: {
             kind,
             version: null,
@@ -181,7 +179,6 @@ test("after a refused key the key field says where the key is, and draws no stor
     section({
       test: {
         phase: "answered",
-        address: "http://whisparr:6969",
         result: {
           kind: "keyRejected",
           version: null,

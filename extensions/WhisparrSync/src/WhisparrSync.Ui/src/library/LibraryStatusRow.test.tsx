@@ -276,6 +276,16 @@ test("a page read only in part states why beside its figures, and blames no ID f
   expect(screen.queryByRole("note")).toBeNull();
 });
 
+test("a page Whisparr stopped answering part way through counts no card as Unknown", async () => {
+  showBadges();
+
+  await pageOf([{ state: "monitored" }, { state: "statusUnknown" }], "instanceUnreachable");
+
+  expect(rowText()).toContain(`1${STATE_MONITORED}`);
+  expect(rowText()).toContain("Cove could not reach Whisparr.");
+  expect(rowText()).not.toContain("Unknown");
+});
+
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a page whose status read was refused for want of the Videos view permission says so and offers nothing to press", async () => {
   showBadges();
