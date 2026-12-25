@@ -74,7 +74,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function reading(...items: SetupCheckItem[]): SetupCheckView {
-  return { ready: false, checkedAtUtc: "2026-12-01T09:00:00Z", items };
+  return { ...SETUP_READY, ready: false, items };
 }
 
 function check(
@@ -137,7 +137,7 @@ test("a setting left to change is listed in the current third step, after two do
       "FailedRoot folder/mnt/other" +
       'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
       "FailedFile renaming" +
-      'Turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab).' +
+      'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab).' +
       "WarningMonitor New Items" +
       'Turn on "Monitor New Items" in Whisparr\'s Settings → General (opens in a new tab) so that Whisparr downloads new scenes.' +
       "Check again",
@@ -232,8 +232,7 @@ test.each([
 
 test("a ready setup shows no steps and lists each warning with what to change", async () => {
   onRoute("GET", "setup", {
-    ready: true,
-    checkedAtUtc: "2026-12-01T09:00:00Z",
+    ...SETUP_READY,
     items: [
       check("connection", "passed"),
       check("metadataServer", "warning", "noMetadataServer"),

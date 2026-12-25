@@ -79,7 +79,7 @@ public sealed class SetupCheckTests : IDisposable
 
     private readonly CapturingLogger<SetupCheckTests> _log = new();
 
-    private RenamerPresence _renamer = RenamerHost.Presence();
+    private RenamerPresence _renamer = RenamerHost.WithoutRenamer().Presence;
 
     public SetupCheckTests() => _coveRoot = _library;
 
@@ -458,6 +458,40 @@ public sealed class SetupCheckTests : IDisposable
         Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync());
         // Counted, not merely present: a second line for one swallowed failure is the defect.
         Assert.Single(_log.Entries);
+    }
+
+    // The person turned one of the two on again, so only the other is still one Cove turned off. With
+    // Renamer gone, an acknowledged change is theirs to decide about again.
+    [Theory]
+    [InlineData(RenamerState.Active, true, true)]
+    [InlineData(RenamerState.Disabled, false, false)]
+    [InlineData(RenamerState.Unresolvable, null, false)]
+    public async Task TheReadingStatesWhatCoveTurnedOffAndWhetherItIsStillToBeShown(
+        RenamerState state, bool? active, bool acknowledged)
+    {
+        _renamer = await RenamerHost.PresenceAsync(state);
+        await _options.SaveAsync(
+            new WhisparrSyncOptions
+            {
+                Connection = new WhisparrSyncConnection
+                {
+                    RenamingTurnedOff = new RenamingTurnedOff
+                    {
+                        Movies = true,
+                        Scenes = true,
+                        Acknowledged = true,
+                    },
+                },
+            },
+            TestCt);
+        _instance.Answering(
+            nameof(IWhisparrClient.ReadNamingSettingsAsync),
+            RecordingWhisparrClient.Json(200, """{"renameMovies":true,"renameScenes":false}"""));
+
+        var reading = await RunAsync();
+
+        Assert.Equal(
+            new WhisparrRenamingView(active, false, true, acknowledged), reading.View.Renaming);
     }
 
     private async Task<RegistrationStatus?> RecordedCallbackAsync()

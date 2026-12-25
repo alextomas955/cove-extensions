@@ -349,6 +349,21 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] listing the performers of imported scenes in Whisparr failed; the imports are not affected")]
     internal static partial void ScenePerformersFaulted(ILogger logger, Exception failure);
 
+    [LoggerMessage(
+        EventId = 2157, Level = LogLevel.Information,
+        Message = "[WhisparrSync] turned file renaming off in Whisparr at {Host}, because the Renamer extension is on")]
+    internal static partial void RenamingTurnedOff(ILogger logger, string host);
+
+    [LoggerMessage(
+        EventId = 2158, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the file renaming settings of Whisparr at {Host} were not changed ({Reason})")]
+    internal static partial void RenamingNotChanged(ILogger logger, string host, string reason);
+
+    [LoggerMessage(
+        EventId = 2159, Level = LogLevel.Error,
+        Message = "[WhisparrSync] looking at Whisparr's file renaming settings failed; the next catch-up pass tries again")]
+    internal static partial void RenamingFaulted(ILogger logger, Exception failure);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.

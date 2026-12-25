@@ -817,5 +817,6 @@ public sealed class MonitorPathTests
         => new(
             false,
             DateTimeOffset.UnixEpoch,
-            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)]);
+            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)],
+            MonitorHost.NoRenaming);
 }

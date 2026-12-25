@@ -44,6 +44,7 @@ internal static class BindingServices
         // The bundles the route lambdas name. Registered so the minimal-API binder reads each as a
         // service rather than as a body.
         services.AddSingleton<WhisparrAccess>(_ => null!);
+        services.AddSingleton<WhisparrRenaming>(_ => null!);
         services.AddSingleton<BackgroundWork>(_ => null!);
         services.AddSingleton<MissingEntryAccess>(_ => null!);
         services.AddSingleton<OptionsWriting>(_ => null!);

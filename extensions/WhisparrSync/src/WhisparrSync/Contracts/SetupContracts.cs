@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
+using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Contracts;
 
@@ -159,4 +161,61 @@ public sealed record SetupCheckItem(
 public sealed record SetupCheckView(
     bool Ready,
     DateTimeOffset CheckedAtUtc,
-    IReadOnlyList<SetupCheckItem> Items);
+    IReadOnlyList<SetupCheckItem> Items,
+    WhisparrRenamingView Renaming);
+
+/// <summary>What Cove did about Whisparr's own file naming, and whether the person has seen it.</summary>
+/// <remarks>
+/// <c>RenamerActive</c> is null where Cove could not say. While it is true, the two settings named
+/// here were turned off for Renamer. Once it is not, the person may turn them back on or leave them
+/// off, and a change they acknowledged earlier reads as not acknowledged so that it is offered.
+/// </remarks>
+public sealed record WhisparrRenamingView(
+    bool? RenamerActive,
+    bool RenameMoviesTurnedOff,
+    bool RenameScenesTurnedOff,
+    bool Acknowledged)
+{
+    // A setting the naming body states as on is left out, so a record the person has made moot is
+    // not offered before the next write clears it.
+    internal static WhisparrRenamingView From(
+        bool? renamerActive, RenamingTurnedOff? recorded, string? naming)
+    {
+        var standing = RenamingFlags.In(naming) is { } now ? recorded?.StillOff(now) : recorded;
+        return new WhisparrRenamingView(
+            renamerActive,
+            standing is { Movies: true },
+            standing is { Scenes: true },
+            standing is { Acknowledged: true } && renamerActive is true);
+    }
+}
+
+/// <summary>What the person decided about the rename settings Cove turned off.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum RenamingAction
+{
+    /// <summary>The person has seen it. With Renamer not active, the settings stay off for good.</summary>
+    Acknowledge,
+
+    /// <summary>Turn on again exactly the settings Cove turned off.</summary>
+    TurnBackOn,
+}
+
+/// <summary>What came of a <see cref="RenamingAction"/>.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum RenamingActionOutcome
+{
+    Done,
+
+    /// <summary>Renamer is active, so nothing was turned back on.</summary>
+    RenamerActive,
+
+    /// <summary>Whisparr is not connected, did not answer, or did not take the change.</summary>
+    NotChanged,
+}
+
+public sealed record RenamingActionRequest(RenamingAction Action);
+
+/// <summary>The outcome, and what Cove records about Whisparr's naming after it.</summary>
+public sealed record RenamingActionResult(
+    RenamingActionOutcome Outcome, WhisparrRenamingView Renaming);

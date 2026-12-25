@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
@@ -404,6 +405,93 @@ public sealed class BackgroundLifecycleTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
     }
 
+    // Cove reports no change to its extensions, so the worker compares each wake with the one before.
+    // The read of the interval opens a wake, so the next wake's read says the one before is over.
+    [Fact]
+    public async Task ARenamerTurnedOnBetweenPassesIsActedOnAtTheNextWakeAndNotAtTheWakesAfter()
+    {
+        var clock = new ManualTimeProvider(Start);
+        var pass = new PassInstance(clock, blocking: false);
+        var store = WatchedSeeded(WhisparrSyncOptions.DefaultBackstopIntervalSeconds);
+        var extensions = RenamerHost.WithoutRenamer();
+        var naming = new NamingInstance(scenes: true);
+        await using var services = WorkerServices(
+            clock,
+            pass,
+            store,
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
+            new RecordingLibrary(reached: true, ["/data"]),
+            extensions,
+            naming);
+        using var stop = new CancellationTokenSource();
+
+        var worker = WhisparrSyncFixture.Create().RunAsync(services, stop.Token);
+        await clock.TimerCreatedAsync();
+        clock.Advance(WorkerPeriod);
+        await pass.ReturnedAsync(1);
+        Assert.Empty(naming.Handler.Requests);
+
+        extensions.Install();
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(2);
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(3);
+        Assert.Equal(new RenamingFlags(false, false), naming.Flags);
+        var asked = naming.Handler.Requests.Count;
+
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(4);
+        Assert.Equal(asked, naming.Handler.Requests.Count);
+
+        // Off and on again is a Renamer that came on.
+        await extensions.DisableAsync();
+        naming.Person(movies: true, scenes: false);
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(5);
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(6);
+        Assert.True(naming.Flags.Movies);
+        await extensions.EnableAsync();
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(7);
+        clock.Advance(WorkerPeriod);
+        await store.ReadAsync(8);
+        Assert.False(naming.Flags.Movies);
+
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
+    }
+
+    [Fact]
+    public async Task EachPassTurnsOffRenamingThatWasTurnedOnAgainBesideRenamer()
+    {
+        var clock = new ManualTimeProvider(Start);
+        var pass = new PassInstance(clock, blocking: false);
+        var naming = new NamingInstance(scenes: true);
+        await using var services = WorkerServices(
+            clock,
+            pass,
+            WatchedSeeded(EveryWake),
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
+            new RecordingLibrary(reached: true, ["/data"]),
+            RenamerHost.WithRenamer(),
+            naming);
+        using var stop = new CancellationTokenSource();
+
+        var worker = WhisparrSyncFixture.Create().RunAsync(services, stop.Token);
+        await clock.TimerCreatedAsync();
+        for (var wake = 1; wake <= 2; wake++)
+        {
+            naming.Person(movies: true, scenes: true);
+            clock.Advance(WorkerPeriod);
+            await pass.ReturnedAsync(wake);
+            Assert.Equal(new RenamingFlags(false, false), naming.Flags);
+        }
+
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
+    }
+
     // A scan started after shutdown has begun reaches a host that is stopping. The files are on
     // disk and Cove's own library scan finds them, so dropping is recoverable where starting is not.
     [Fact]
@@ -439,6 +527,7 @@ public sealed class BackgroundLifecycleTests
             .AddSingleton(TimeProvider.System)
             .AddSingleton(ImportCores.FollowingUp(
                 new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance)))
+            .AddSingleton(RenamerHost.WithoutRenamer().Presence)
             .BuildServiceProvider();
 
     private static ServiceProvider WorkerServices(
@@ -457,7 +546,9 @@ public sealed class BackgroundLifecycleTests
         PassInstance pass,
         IExtensionStore store,
         FollowUpScanCoalescer followUp,
-        ICoveLibraryPort? library)
+        ICoveLibraryPort? library,
+        RenamerHost? extensions = null,
+        NamingInstance? naming = null)
     {
         var options = new OptionsStore(store, NullLogger.Instance);
         var services = new ServiceCollection()
@@ -466,7 +557,18 @@ public sealed class BackgroundLifecycleTests
             .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddScoped(_ => options)
             .AddScoped(resolved => NewPass(
-                pass, clock, followUp, resolved.GetRequiredService<OptionsWriteGate>()));
+                pass, clock, followUp, resolved.GetRequiredService<OptionsWriteGate>()))
+            .AddSingleton((extensions ?? RenamerHost.WithoutRenamer()).Presence)
+            .AddScoped(resolved => new WhisparrRenaming(
+                new WhisparrAccess(
+                    new OptionsStore(new FakeStore(), NullLogger.Instance),
+                    ExtensionTables.HoldingTheTestInstance(),
+                    (naming ?? new NamingInstance()).Source,
+                    new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
+                    SetupHolds.HoldingNothing(),
+                    NullLogger.Instance),
+                resolved.GetRequiredService<RenamerPresence>(),
+                resolved.GetRequiredService<OptionsWriteGate>()));
 
         if (library is not null)
         {

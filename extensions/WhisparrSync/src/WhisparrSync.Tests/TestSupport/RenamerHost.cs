@@ -14,44 +14,51 @@ public enum RenamerState
 }
 
 /// <summary>Cove's own extension manager, holding Renamer in the state a case asks for.</summary>
-internal static class RenamerHost
+internal sealed class RenamerHost
 {
-    // A Cove without Renamer.
-    public static RenamerPresence Presence() => Over(Manager());
+    private readonly ExtensionManager _manager = new(new ExtensionContext
+    {
+        Configuration = new ConfigurationBuilder().Build(),
+        DataDirectory = Path.GetTempPath(),
+        CoveVersion = "0.0.0",
+    });
+
+    public RenamerPresence Presence
+        => new(new ServiceCollection().AddSingleton(_manager).BuildServiceProvider());
+
+    public static RenamerHost WithoutRenamer() => new();
+
+    public static RenamerHost WithRenamer()
+    {
+        var host = new RenamerHost();
+        host.Install();
+        return host;
+    }
 
     public static async Task<RenamerPresence> PresenceAsync(RenamerState state)
     {
-        if (state is RenamerState.Unresolvable)
+        switch (state)
         {
-            return new RenamerPresence(new ServiceCollection().BuildServiceProvider());
-        }
+            case RenamerState.Unresolvable:
+                return new RenamerPresence(new ServiceCollection().BuildServiceProvider());
+            case RenamerState.Absent:
+                return WithoutRenamer().Presence;
+            default:
+                var host = WithRenamer();
+                if (state is RenamerState.Disabled)
+                {
+                    await host.DisableAsync();
+                }
 
-        var manager = Manager();
-        if (state is not RenamerState.Absent)
-        {
-            manager.Register(new NamedExtension());
+                return host.Presence;
         }
-
-        if (state is RenamerState.Disabled)
-        {
-            await manager.DisableExtensionAsync(RenamerPresence.RenamerId);
-        }
-
-        return Over(manager);
     }
 
-    public static RenamerPresence Over(ExtensionManager manager)
-        => new(new ServiceCollection().AddSingleton(manager).BuildServiceProvider());
+    public void Install() => _manager.Register(new NamedExtension());
 
-    public static ExtensionManager Manager()
-        => new(new ExtensionContext
-        {
-            Configuration = new ConfigurationBuilder().Build(),
-            DataDirectory = Path.GetTempPath(),
-            CoveVersion = "0.0.0",
-        });
+    public Task DisableAsync() => _manager.DisableExtensionAsync(RenamerPresence.RenamerId);
 
-    public static void Install(ExtensionManager manager) => manager.Register(new NamedExtension());
+    public Task EnableAsync() => _manager.EnableExtensionAsync(RenamerPresence.RenamerId);
 
     private sealed class NamedExtension : IExtension
     {

@@ -61,7 +61,7 @@ internal sealed class SetupCheck(
         if (connection is not null)
         {
             items.AddRange(AfterTheConnection.Select(NotRun));
-            return Reading(resolution.Address, items);
+            return await ReadingAsync(items, null).ConfigureAwait(false);
         }
 
         var connected = resolution.Binding!;
@@ -120,7 +120,20 @@ internal sealed class SetupCheck(
                     () => instance.ReadHostSettingsAsync(ct), connected, ct)
                 .ConfigureAwait(false))));
 
-        return Reading(resolution.Address, items);
+        return await ReadingAsync(items, naming).ConfigureAwait(false);
+
+        async Task<SetupReading> ReadingAsync(IReadOnlyList<SetupCheckItem> read, string? naming)
+        {
+            var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
+            return new SetupReading(
+                resolution.Address?.ToString(),
+                new SetupCheckView(
+                    read.All(item => item.State is SetupCheckState.Passed or SetupCheckState.Warning),
+                    clock.GetUtcNow(),
+                    read,
+                    WhisparrRenamingView.From(
+                        renamerActive, stored.Connection?.RenamingTurnedOff, naming)));
+        }
     }
 
     /// <summary>Why the instance's Monitor New Items setting warns, or null where it is on.</summary>
@@ -281,14 +294,6 @@ internal sealed class SetupCheck(
             return null;
         }
     }
-
-    private SetupReading Reading(Uri? address, IReadOnlyList<SetupCheckItem> items)
-        => new(
-            address?.ToString(),
-            new SetupCheckView(
-                items.All(item => item.State is SetupCheckState.Passed or SetupCheckState.Warning),
-                clock.GetUtcNow(),
-                items));
 
     internal static SetupCheckItem Item(SetupCheckKind kind, SetupFailureReason? reason)
         => new(

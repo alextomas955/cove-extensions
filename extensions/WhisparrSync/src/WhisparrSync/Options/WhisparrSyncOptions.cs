@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Options;
 
@@ -95,6 +96,9 @@ public sealed record WhisparrSyncConnection
     /// </remarks>
     public RegistrationStatus CallbackRegistration { get; init; } = RegistrationStatus.NotCheckedYet;
 
+    /// <summary>Which of this instance's rename settings were turned off for Renamer, or null.</summary>
+    public RenamingTurnedOff? RenamingTurnedOff { get; init; }
+
     /// <summary>Where the most recent inbound callback from this instance carried its secret.</summary>
     /// <remarks>Null until one arrives. Whisparr's check of the address counts as one.</remarks>
     public CallbackSecretPosition? LastCallbackSecretPosition { get; init; }
@@ -157,6 +161,28 @@ public sealed record WhisparrSyncInstanceSettings
     {
         get => _importRefusals;
         init => _importRefusals = value ?? [];
+    }
+}
+
+/// <summary>The rename settings of one instance that were on until Cove turned them off.</summary>
+/// <remarks>Never both false: a record naming neither setting is stored as none.</remarks>
+public sealed record RenamingTurnedOff
+{
+    public bool Movies { get; init; }
+
+    public bool Scenes { get; init; }
+
+    /// <summary>Whether the person has been told, while Renamer was active.</summary>
+    public bool Acknowledged { get; init; }
+
+    internal RenamingFlags Flags => new(Movies, Scenes);
+
+    // A setting the instance has on was turned on again by the person, so it is no longer one Cove
+    // turned off.
+    internal RenamingTurnedOff? StillOff(RenamingFlags now)
+    {
+        var left = this with { Movies = Movies && !now.Movies, Scenes = Scenes && !now.Scenes };
+        return left.Flags.Any ? left : null;
     }
 }
 
