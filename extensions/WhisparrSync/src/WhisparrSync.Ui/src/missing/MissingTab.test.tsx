@@ -42,6 +42,7 @@ const ListPage: typeof Host.ListPage = ({
   onSelectNone,
   selectAllLabel,
   selectionActions,
+  selectionMetadata,
   renderOperations,
 }) => {
   const { page = 1, perPage = 1 } = filter;
@@ -101,8 +102,9 @@ const ListPage: typeof Host.ListPage = ({
         ))}
       {renderOperations?.()}
       {selectedIds.size === 0 ? null : (
-        <div>
+        <div role="group" aria-label="Selection actions">
           <span>{selectedIds.size} selected</span>
+          {selectionMetadata}
           <button type="button" onClick={onSelectAll}>
             {selectAllLabel}
           </button>
@@ -202,15 +204,6 @@ function tabOver(
 
 function listPage(): HTMLElement | null {
   return screen.queryByRole("region", { name: "Missing" });
-}
-
-// The tab keeps an empty live region for the refusal it may have to announce, so only
-// the regions carrying words are sentences the reader is being told.
-function sentences(): string[] {
-  return screen
-    .getAllByRole("status")
-    .map((one) => one.textContent)
-    .filter((one) => one !== "");
 }
 
 test("states both figures while Whisparr lists fewer than the source counts", async () => {
@@ -742,20 +735,28 @@ async function monitorTheSelection(user: ReturnType<typeof userEvent.setup>): Pr
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor" }));
 }
 
-test("a run that was not started says why and keeps the ticks", async () => {
+/** Cove's selection bar, which stays in view however far the list is scrolled. */
+function selectionBar(): HTMLElement {
+  return screen.getByRole("group", { name: "Selection actions" });
+}
+
+test("a run that was not started says why in the selection bar, and above the cards once nothing is ticked", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "providerUnreachable" });
 
   await monitorTheSelection(user);
 
-  expect(
-    await screen.findByText("Cove could not reach a source. Select Refresh to try again."),
-  ).toBeDefined();
-  expect(screen.getByText("1 selected")).toBeDefined();
+  const reason = "Cove could not reach a source. Select Refresh to try again.";
+  expect(await within(selectionBar()).findByText(reason)).toBeDefined();
+  expect(screen.getAllByText(reason)).toHaveLength(1);
+
+  await user.click(screen.getByRole("button", { name: "Deselect all" }));
+
+  expect(screen.getByText(reason)).toBeDefined();
 });
 
-test("a run that left scenes unchanged says how many once it has ended", async () => {
+test("a run that left scenes unchanged says how many in the selection bar, which it keeps open", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
@@ -774,9 +775,14 @@ test("a run that left scenes unchanged says how many once it has ended", async (
 
   await monitorTheSelection(user);
 
+  expect(await screen.findByText("2 of 3 scenes failed.")).toBeDefined();
+  // The list is read again after the run, and the bar outlasts that.
   await waitFor(() => {
-    expect(sentences()).toContain("2 of 3 scenes failed.");
+    expect(callsTo("GET", MISSING)).toHaveLength(2);
   });
+  await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
+  expect(within(selectionBar()).getByText("2 of 3 scenes failed.")).toBeDefined();
+  expect(screen.getAllByText("2 of 3 scenes failed.")).toHaveLength(1);
 });
 
 const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });

@@ -212,14 +212,18 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
 
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
-  // idea what the run was working through.
+  // idea what the run was working through. A run that left scenes unchanged keeps them, because the
+  // selection bar says so.
   const runUnderWay = state.running !== null;
-  const runFinished = !runUnderWay && state.bulk.kind === "atRest";
+  const runTookAll = !runUnderWay && state.bulk.kind === "atRest" && state.runRefusals === null;
   useEffect(() => {
-    if (runFinished) selectNone();
-  }, [runFinished, selectNone]);
+    if (runTookAll) selectNone();
+  }, [runTookAll, selectNone]);
 
+  // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
+  // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
   const selectionLine = selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName);
+  const lineAboveCards = selectedIds.size === 0 ? selectionLine : null;
 
   const listActions = (
     <MissingListActions
@@ -367,6 +371,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             selectIds(loadedPageIds.filter((id) => !selectedIds.has(id)));
           }}
           onSelectNone={selectNone}
+          selectionMetadata={
+            <OutcomeLine kind="error" sentence={selectionLine} coveLinks={coveLinks} />
+          }
           selectionActions={
             <MissingSelectionActions
               selectedCount={selectedIds.size}
@@ -382,9 +389,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         >
           <OutcomeLine
             kind="error"
-            sentence={selectionLine}
+            sentence={lineAboveCards}
             coveLinks={coveLinks}
-            className={selectionLine === null ? undefined : "mb-2"}
+            className={lineAboveCards === null ? undefined : "mb-2"}
           />
           {listLine === null ? null : (
             <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">

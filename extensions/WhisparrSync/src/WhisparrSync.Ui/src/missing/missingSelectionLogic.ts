@@ -32,7 +32,7 @@ export function runRefusalsOf(status: BulkJobStatus): RunRefusals | null {
 }
 
 /**
- * The line under the selection bar: why the last press started nothing, or else what the last run
+ * The answer to the selection buttons: why the last press started nothing, or else what the last run
  * left unchanged.
  */
 export function selectionOutcomeLine(
