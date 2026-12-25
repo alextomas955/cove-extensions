@@ -3,10 +3,15 @@
  * there when the route refuses to start the run.
  */
 import { createElement, useEffect, useState } from "react";
-import { presentOverlay, type StatusKind } from "@cove-extensions/ui-shared";
+import { presentOverlay } from "@cove-extensions/ui-shared";
 
-import { isSetupRefusal, readSetupReadiness } from "../lib/useSetupReadiness";
+import {
+  isSetupRefusal,
+  readSetupReadiness,
+  type SelectionReadiness,
+} from "../lib/useSetupReadiness";
 import { ProblemError } from "../lib/wireErrors";
+import type { LibraryCardKind } from "../../wire";
 import {
   batchSearchIsOverTheBoundSentence,
   BULK_CLOSE,
@@ -15,8 +20,10 @@ import {
   selectionPanelName,
   SETUP_INCOMPLETE_REFUSED,
   SETUP_IS_BEING_CHECKED,
+  tooManySelected,
 } from "./copy";
-import { ChoiceOverlay, type ChoiceRow } from "./ChoiceOverlay";
+import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
+import { noticeTextOf, type NoticeText } from "./Notice";
 import { PortaledConfirm } from "./PortaledConfirm";
 
 // Cove's list page wraps its selection bar in this class. The handler is called with no event, so
@@ -32,25 +39,18 @@ function pressedSelectionButton(): DOMRect | undefined {
   return active.getBoundingClientRect();
 }
 
-/**
- * Offers `rows` over a selection of `count`, or states `reason` with nothing to choose when there
- * are none.
- *
- * @param kind the tone `reason` is stated in
- * @returns the chosen row, or null when the reader leaves without choosing
- */
-export function chooseForSelection<TRow extends ChoiceRow>(
-  rows: readonly TRow[],
+/** States `text` over a selection of `count`, with nothing to choose. Settles once the panel closes. */
+export async function stateOverSelection(
   count: number,
-  reason: string | null,
-  kind: StatusKind = "warning",
-): Promise<TRow | null> {
+  tone: "problem" | "info",
+  text: NoticeText,
+): Promise<void> {
   const anchor = pressedSelectionButton();
-  return presentOverlay<TRow>((finish) =>
-    createElement(ChoiceOverlay<TRow>, {
+  await presentOverlay<ChoiceRow>((finish) =>
+    createElement(ChoiceOverlay, {
       name: selectionPanelName(count),
-      rows,
-      notice: reason === null ? null : { kind, sentence: reason },
+      rows: [],
+      notice: { kind: "box", tone, text },
       closeLabel: BULK_CLOSE,
       onChoose: finish,
       anchor,
@@ -58,42 +58,65 @@ export function chooseForSelection<TRow extends ChoiceRow>(
   );
 }
 
+/** What a selection's panel offers. */
+interface SelectionOffer<TRow extends ChoiceRow> {
+  /**
+   * The rows over the selection.
+   *
+   * @param maxSearched how many scenes one search may hold, or null until the setup has answered
+   */
+  readonly rows: (maxSearched: number | null) => readonly TRow[];
+  readonly count: number;
+  readonly kind: LibraryCardKind;
+}
+
+function problem(text: NoticeText): ChoiceNotice {
+  return { kind: "box", tone: "problem", text };
+}
+
+function offered<TRow extends ChoiceRow>(
+  { rows, count, kind }: SelectionOffer<TRow>,
+  setup: SelectionReadiness | null,
+): { rows: readonly TRow[]; notice: ChoiceNotice | null } {
+  if (setup === null) {
+    return {
+      rows: rows(null).map((row) => ({ ...row, reason: SETUP_IS_BEING_CHECKED })),
+      notice: { kind: "line", mark: "busy", sentence: SETUP_IS_BEING_CHECKED },
+    };
+  }
+  if (setup.reason !== null) return { rows: [], notice: problem(noticeTextOf(setup.reason)) };
+  if (setup.limits !== null && count > setup.limits.maxSelected) {
+    return { rows: [], notice: problem(tooManySelected(kind, setup.limits.maxSelected)) };
+  }
+  return { rows: rows(setup.limits?.maxSearched ?? null), notice: null };
+}
+
 // The panel opens at once and states that the setup is being read. It stays mounted when the
 // answer arrives, so a refusal lands in the live region the reader already has.
 function ChoiceOnceSetUp<TRow extends ChoiceRow>({
-  rows,
-  count,
+  offer,
   anchor,
   onChoose,
 }: Readonly<{
-  rows: readonly TRow[];
-  count: number;
+  offer: SelectionOffer<TRow>;
   anchor: DOMRect | undefined;
   onChoose: (row: TRow | null) => void;
 }>) {
-  // Undefined until the setup has answered.
-  const [setupReason, setSetupReason] = useState<string | null | undefined>(undefined);
+  const [setup, setSetup] = useState<SelectionReadiness | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    void readSetupReadiness().then((reason) => {
-      if (mounted) setSetupReason(reason);
+    void readSetupReadiness().then((answer) => {
+      if (mounted) setSetup(answer);
     });
     return () => {
       mounted = false;
     };
   }, []);
 
-  const reading = setupReason === undefined;
-  let notice = null;
-  if (reading) notice = { kind: "muted" as const, sentence: SETUP_IS_BEING_CHECKED };
-  else if (setupReason !== null) notice = { kind: "warning" as const, sentence: setupReason };
-
   return createElement(ChoiceOverlay<TRow>, {
-    name: selectionPanelName(count),
-    rows: setupReason === null ? rows : [],
-    notice,
-    busy: reading,
+    name: selectionPanelName(offer.count),
+    ...offered(offer, setup),
     closeLabel: BULK_CLOSE,
     onChoose,
     anchor,
@@ -101,38 +124,37 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
 }
 
 /**
- * Offers `rows` over a selection of `count` once every setup check passes. While one fails, states
- * why with nothing to choose.
+ * Offers the rows over a selection, which can be pressed once every setup check passes. Where one
+ * fails, or the selection is larger than any row may act on, states why with nothing to choose.
  *
  * @returns the chosen row, or null when the reader leaves without choosing
  */
 export function chooseOnceSetUp<TRow extends ChoiceRow>(
-  rows: readonly TRow[],
-  count: number,
+  offer: SelectionOffer<TRow>,
 ): Promise<TRow | null> {
   const anchor = pressedSelectionButton();
   return presentOverlay<TRow>((finish) =>
-    createElement(ChoiceOnceSetUp<TRow>, { rows, count, anchor, onChoose: finish }),
+    createElement(ChoiceOnceSetUp<TRow>, { offer, anchor, onChoose: finish }),
   );
 }
 
 /**
- * Asks the reader to confirm the row they chose, stating `message`. A second overlay after the
+ * Asks the reader to confirm the row they chose. A second overlay after the
  * chooser has resolved, rather than a dialog inside it: a selection-bar handler owns no React tree.
  *
- * @param destructive true where the action starts downloads or cannot be undone from Cove
  * @returns true when the reader confirms
  */
-export async function confirmChoice(
-  label: string,
-  message: string,
-  destructive: boolean,
-): Promise<boolean> {
+export async function confirmChoice(question: {
+  /** The row's own label, on the confirm button. */
+  readonly label: string;
+  readonly title: string;
+  readonly message: string;
+  /** True where Cove cannot undo what the row does. */
+  readonly destructive: boolean;
+}): Promise<boolean> {
   const answer = await presentOverlay<true>((finish) =>
     createElement(PortaledConfirm, {
-      label,
-      message,
-      destructive,
+      ...question,
       onConfirm: () => {
         finish(true);
       },

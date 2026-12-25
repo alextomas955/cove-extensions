@@ -18,8 +18,8 @@ internal enum SceneBatchRunOutcome
 }
 
 // Counts only: a member listing the identifiers would grow with the selection.
-// Failed splits as the run's unit outcomes do. The host counts an already-state scene as skipped, so
-// its skipped figure is Skipped plus AlreadyInThatState.
+// Skipped and Failed split as the run's unit outcomes do. The host counts an already-state scene as
+// succeeded, so its succeeded figure is Applied plus AlreadyInThatState.
 internal sealed record SceneBatchRun(
     SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed);
 
@@ -191,12 +191,16 @@ public static class SceneBatchJob
                 nameof(refusal), refusal, "This refusal kind has no count written down for it."),
         };
 
-    // A refusal taken before contacting the instance is a skip. Only an answer from the instance, or
-    // a request that produced none, is a failure.
+    // A scene already in the asked-for state needed nothing, so it succeeded and is not passed over.
+    // Any other refusal taken before contacting the instance is a skip. Only an answer from the
+    // instance, or a request that produced none, is a failure.
     private static JobUnitOutcome UnitOutcomeFor(SceneRefusalKind refusal)
         => refusal switch
         {
-            SceneRefusalKind.None => JobUnitOutcome.Succeeded,
+            SceneRefusalKind.None
+                or SceneRefusalKind.WhisparrAlreadyHoldsThisScene
+                or SceneRefusalKind.SceneIsAlreadyExcluded
+                or SceneRefusalKind.SceneIsNotExcluded => JobUnitOutcome.Succeeded,
             SceneRefusalKind.DidNotReachWhisparr
                 or SceneRefusalKind.InstanceRefused => JobUnitOutcome.Failed,
             SceneRefusalKind.NoInstanceConnected
@@ -206,12 +210,9 @@ public static class SceneBatchJob
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
                 or SceneRefusalKind.InstanceOffersNoRootFolder
                 or SceneRefusalKind.NoAgreedRootForThisEntity
-                or SceneRefusalKind.WhisparrAlreadyHoldsThisScene
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
-                or SceneRefusalKind.SceneIsExcluded
-                or SceneRefusalKind.SceneIsAlreadyExcluded
-                or SceneRefusalKind.SceneIsNotExcluded => JobUnitOutcome.Skipped,
+                or SceneRefusalKind.SceneIsExcluded => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };

@@ -195,48 +195,10 @@ describe("the selection count reads at zero, one and many", () => {
   });
 });
 
-describe("the confirmation names what the choice covers and what it costs", () => {
-  it("states no count at one, what the choice costs, and that it cannot be taken back", () => {
-    const message = copy.allScenesConfirmation(1, "studio");
-
-    expect(message).not.toContain("This covers");
-    expect(message).toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-    expect(message).toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
-  });
-
-  // A performer has no narrower scope to go back to.
-  it("says nothing about narrowing the scope to a performer", () => {
-    const message = copy.allScenesConfirmation(1, "performer");
-
-    expect(message).toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-    expect(message).not.toContain(copy.ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
-  });
-
-  it("names the count at many", () => {
-    const message = copy.allScenesConfirmation(12, "studio");
-
-    expect(message).toContain("This covers 12 studios.");
-  });
-
-  it("names what the search covers and that it takes files in", () => {
-    expect(copy.searchAllMonitoredConfirmation(1, "studio")).not.toContain("This covers");
-
-    const message = copy.searchAllMonitoredConfirmation(40, "performer");
-
-    expect(message).toContain("This covers 40 performers.");
-    expect(message).toContain(
-      "Whisparr searches for every scene it monitors for these performers and downloads",
-    );
-
-    // The search writes no flag, so the scope's consequences must not appear.
-    expect(message).not.toContain(copy.ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-  });
-
-  it("states that the narrower scope adds the studios and excludes their older scenes", () => {
-    const message = copy.newReleasesConfirmation(3);
-
-    expect(message).toContain("This covers 3 studios.");
-    expect(message).toContain("Whisparr adds any of these studios it does not have. Cove links");
-    expect(message).toContain(copy.NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES);
+describe("a video selection's titles agree with its count", () => {
+  it("names one scene and many", () => {
+    expect(copy.sceneBatchTitle("exclude", 1)).toBe("Exclude 1 scene");
+    expect(copy.sceneBatchTitle("exclude", 1200)).toBe("Exclude 1,200 scenes");
+    expect(copy.sceneBatchTitle("removeExclusion", 2)).toBe("Remove exclusion of 2 scenes");
   });
 });

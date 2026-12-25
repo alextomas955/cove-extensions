@@ -53,17 +53,13 @@ function tooMany(code: string, max?: number): Promise<Response> {
 }
 
 const { sceneBatchSelected } = await import("./whisparrBatchSelected");
-const {
-  batchSearchIsOverTheBoundSentence,
-  BULK_CLOSE,
-  bulkSelectionIsOverTheBoundSentence,
-  RUN_WAS_NOT_STARTED,
-  SETUP_INCOMPLETE_REFUSED,
-} = await import("../common/ui/copy");
+const { BULK_CLOSE } = await import("../common/ui/copy");
 
 // The rows' names, copied from the copy table.
 const ADD = "Add";
 const SEARCH = "Search";
+
+const NOT_STARTED = ["Cove could not start the job", "Try again."];
 
 function labels(): string[] {
   return screen
@@ -71,9 +67,13 @@ function labels(): string[] {
     .map((item) => item.getAttribute("aria-label") ?? item.textContent);
 }
 
-// The panel the menu sits in, which also holds the sentence it states.
-function panelText(): string {
-  return screen.getByRole("menu").parentElement?.textContent ?? "";
+// The heading and the body of the box the panel states a problem or a result in.
+function box(): (string | null)[] {
+  const stated = within(screen.getByRole("status")).getByRole("region");
+  return [
+    within(stated).getByRole("heading").textContent,
+    within(stated).queryByRole("paragraph")?.textContent ?? null,
+  ];
 }
 
 async function press(label: string): Promise<void> {
@@ -104,14 +104,14 @@ async function open(
   return { running: started };
 }
 
-async function refusedWith(reply: () => Promise<Response>): Promise<string> {
+async function refusedWith(reply: () => Promise<Response>): Promise<(string | null)[]> {
   onRoute("POST", BATCH, reply);
 
   const { running } = await open("video", [1, 2]);
   await press(SEARCH);
   await answerDialog(SEARCH);
   await screen.findByRole("menuitem", { name: BULK_CLOSE });
-  const stated = panelText();
+  const stated = box();
   await press(BULK_CLOSE);
   await expect(running).resolves.toEqual({ cancelled: true });
 
@@ -163,7 +163,7 @@ test("offers the six rows in their fixed order and three groups, named with the 
   expect(
     within(menu)
       .getAllByRole("separator")
-      .map((separator) => separator.nextElementSibling?.textContent),
+      .map((separator) => separator.nextElementSibling?.getAttribute("aria-label")),
   ).toEqual(["Search", "Exclude"]);
   expect(screen.queryAllByRole("paragraph")).toHaveLength(0);
 
@@ -171,24 +171,65 @@ test("offers the six rows in their fixed order and three groups, named with the 
   await running;
 });
 
-test("Add and Monitor each say what they leave alone", async () => {
+test("every row says what it does before it is pressed", async () => {
   const { running } = await open("video", [1, 2]);
 
-  expect(
-    screen.getByRole("menuitem", {
-      name: "Add",
-      description: "Nothing is monitored or downloaded.",
-    }),
-  ).toBeDefined();
-  expect(
-    screen.getByRole("menuitem", {
-      name: "Monitor",
-      description: "Only scenes that are in Whisparr are monitored.",
-    }),
-  ).toBeDefined();
+  for (const [name, description] of [
+    ["Add", "Nothing is monitored or downloaded."],
+    ["Monitor", "Only scenes in Whisparr. They can download."],
+    ["Unmonitor", "Stops automatic downloads. Nothing is deleted."],
+    ["Search", "Only monitored scenes. Whisparr downloads what it finds."],
+    ["Exclude", "Whisparr stops monitoring them and does not add them again."],
+    ["Remove exclusion", "Whisparr can add them again."],
+  ]) {
+    expect(screen.getByRole("menuitem", { name, description })).toBeDefined();
+  }
 
   await userEvent.keyboard("{Escape}");
   await running;
+});
+
+function videos(count: number): number[] {
+  return Array.from({ length: count }, (_, index) => index + 1);
+}
+
+test("a selection larger than one search may hold keeps Search in its place, unavailable with its limit", async () => {
+  const { running } = await open("video", videos(101));
+
+  const search = screen.getByRole("menuitem", {
+    name: "Search. Select 100 or fewer scenes to search.",
+  });
+  expect(search.getAttribute("aria-disabled")).toBe("true");
+  expect(search.textContent).toBe("SearchSelect 100 or fewer scenes to search.");
+  expect(
+    screen
+      .getAllByRole("menuitem")
+      .filter((row) => row !== search)
+      .some((row) => row.getAttribute("aria-disabled") === "true"),
+  ).toBe(false);
+
+  await userEvent.click(search);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await expect(running).resolves.toEqual({ cancelled: true });
+});
+
+test("a selection of as many scenes as one search may hold offers the search", async () => {
+  const { running } = await open("video", videos(100));
+
+  expect(screen.getByRole("menuitem", { name: SEARCH }).getAttribute("aria-disabled")).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await running;
+});
+
+test("a selection larger than any row may act on states the limit and offers no row", async () => {
+  const { running } = await open("video", videos(1001));
+
+  expect(box()).toEqual(["Too many scenes selected", "Select 1,000 or fewer."]);
+  expect(labels()).toEqual([BULK_CLOSE]);
+  await press(BULK_CLOSE);
+  await expect(running).resolves.toEqual({ cancelled: true });
+  expect(batchPosts()).toEqual([]);
 });
 
 test("leaving without choosing answers cancelled and sends nothing", async () => {
@@ -225,51 +266,56 @@ test.each([
   {
     label: "Monitor",
     verb: "monitor",
+    title: "Monitor 2 scenes",
     states:
-      "This covers 2 scenes. Whisparr monitors each one it has and downloads it when your indexers offer it.",
+      "Whisparr can download these scenes when your indexers offer them. If it does not have your file, it downloads the scene again.",
   },
   {
     label: "Search",
     verb: "search",
+    title: "Search 2 scenes",
     states:
-      "This covers 2 scenes. Whisparr searches for each selected scene that it monitors and downloads what it finds. That uses indexer traffic and disk.",
+      "Whisparr searches for the scenes that it monitors and downloads what it finds. If it does not have your file, it downloads the scene again.",
   },
   {
     label: "Exclude",
     verb: "exclude",
+    title: "Exclude 2 scenes",
     states:
-      "This covers 2 scenes. Whisparr does not add an excluded scene again, even for a monitored studio or performer. To undo this, select the scenes and select Remove exclusion.",
+      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again.",
   },
-])("$label is confirmed with what it does before it posts", async ({ label, verb, states }) => {
-  const declined = await open("video", [7, 8]);
-  await press(label);
-  expect((await screen.findByRole("dialog")).textContent).toContain(states);
-  await answerDialog("Cancel");
+])(
+  "$label is confirmed with what it does before it posts",
+  async ({ label, verb, title, states }) => {
+    const declined = await open("video", [7, 8]);
+    await press(label);
+    expect((await screen.findByRole("dialog", { name: title })).textContent).toContain(states);
+    await answerDialog("Cancel");
 
-  await expect(declined.running).resolves.toEqual({ cancelled: true });
-  expect(batchPosts()).toEqual([]);
+    await expect(declined.running).resolves.toEqual({ cancelled: true });
+    expect(batchPosts()).toEqual([]);
 
-  const confirmed = await open("video", [7, 8]);
-  await press(label);
-  await answerDialog(label);
+    const confirmed = await open("video", [7, 8]);
+    await press(label);
+    await answerDialog(label);
 
-  await expect(confirmed.running).resolves.toEqual({});
-  expect(batchPosts().map((call) => call.body)).toEqual([
-    { entityType: "video", verb, coveIds: [7, 8] },
-  ]);
-});
+    await expect(confirmed.running).resolves.toEqual({});
+    expect(batchPosts().map((call) => call.body)).toEqual([
+      { entityType: "video", verb, coveIds: [7, 8] },
+    ]);
+  },
+);
 
 test("a refusal at the shipped bound states the sentence naming that bound", async () => {
   const stated = await refusedWith(() => tooMany("TOO_MANY_IDS", 1000));
 
-  expect(stated).toContain(bulkSelectionIsOverTheBoundSentence(1000));
+  expect(stated).toEqual(["Select 1000 or fewer at a time", "Nothing was changed."]);
 });
 
 test("a refusal at the search bound states the sentence naming its own lower limit", async () => {
   const stated = await refusedWith(() => tooMany("TOO_MANY_SEARCH_IDS", 100));
 
-  expect(stated).toContain(batchSearchIsOverTheBoundSentence(100));
-  expect(stated).not.toContain(bulkSelectionIsOverTheBoundSentence(1000));
+  expect(stated).toEqual(["Select 100 or fewer scenes at a time", "Nothing was changed."]);
   // The chooser, the confirmation, and the chooser again to state the refusal.
   expect(opened).toBe(3);
 });
@@ -277,14 +323,13 @@ test("a refusal at the search bound states the sentence naming its own lower lim
 test("the sentence names the bound the route refused above, not one this bundle holds", async () => {
   const stated = await refusedWith(() => tooMany("TOO_MANY_IDS", 250));
 
-  expect(stated).toContain(bulkSelectionIsOverTheBoundSentence(250));
-  expect(stated).not.toContain(bulkSelectionIsOverTheBoundSentence(1000));
+  expect(stated).toEqual(["Select 250 or fewer at a time", "Nothing was changed."]);
 });
 
 test("a bound the refusal does not name states the plain refusal", async () => {
   const stated = await refusedWith(() => tooMany("TOO_MANY_IDS"));
 
-  expect(stated).toContain(RUN_WAS_NOT_STARTED);
+  expect(stated).toEqual(NOT_STARTED);
 });
 
 test("any other refusal states that the run was not started", async () => {
@@ -298,8 +343,7 @@ test("any other refusal states that the run was not started", async () => {
     ),
   );
 
-  expect(stated).toContain(RUN_WAS_NOT_STARTED);
-  expect(stated).not.toContain("System.InvalidOperationException");
+  expect(stated).toEqual(NOT_STARTED);
 });
 
 test("a refusal whose body is not JSON states that the run was not started", async () => {
@@ -312,19 +356,19 @@ test("a refusal whose body is not JSON states that the run was not started", asy
     ),
   );
 
-  expect(stated).toContain(RUN_WAS_NOT_STARTED);
+  expect(stated).toEqual(NOT_STARTED);
 });
 
 test("a refusal whose body names no code states that the run was not started", async () => {
   const stated = await refusedWith(() => jsonResponse({ message: "no code here" }, 400));
 
-  expect(stated).toContain(RUN_WAS_NOT_STARTED);
+  expect(stated).toEqual(NOT_STARTED);
 });
 
 test("a refusal whose code is not a string states that the run was not started", async () => {
   const stated = await refusedWith(() => jsonResponse({ code: 429 }, 400));
 
-  expect(stated).toContain(RUN_WAS_NOT_STARTED);
+  expect(stated).toEqual(NOT_STARTED);
 });
 
 test("a failed setup check is stated over the selection, offers no row and posts nothing", async () => {
@@ -334,12 +378,18 @@ test("a failed setup check is stated over the selection, offers no row and posts
 
   const { running } = await open("video", [1, 2]);
 
-  const sentence =
-    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
-  expect(panelText()).toContain(sentence);
+  expect(box()).toEqual([
+    "Whisparr Sync setup is not finished",
+    "The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+  ]);
   expect(labels()).toEqual([BULK_CLOSE]);
   // The row that takes focus carries the reason, so a screen reader hears why there is no choice.
-  expect(screen.getByRole("menuitem", { name: BULK_CLOSE, description: sentence })).toBeTruthy();
+  expect(
+    screen.getByRole("menuitem", {
+      name: BULK_CLOSE,
+      description: /^Whisparr Sync setup is not finished The Import webhook check failed\./,
+    }),
+  ).toBeTruthy();
   await press(BULK_CLOSE);
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(batchPosts()).toEqual([]);
@@ -362,8 +412,10 @@ test("a run the route refuses for an incomplete setup states this product's own 
     ),
   );
 
-  expect(stated).toContain(SETUP_INCOMPLETE_REFUSED);
-  expect(stated).not.toContain("The Import webhook check failed.");
+  expect(stated).toEqual([
+    "Nothing was changed",
+    "Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+  ]);
 });
 
 // The cards say which scene, so the line names none. Its own run id, so no run an earlier test
@@ -383,8 +435,8 @@ test("a run that left part of the selection unchanged states its summary over th
   await press(ADD);
   await expect(running).resolves.toEqual({});
 
-  const menu = await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
-  expect(menu.parentElement?.textContent).toContain("1 scene added, 1 failed.");
+  await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(box()).toEqual(["Add 2 scenes", "1 scene added, 1 failed."]);
   await press(BULK_CLOSE);
 });
 
@@ -405,13 +457,32 @@ test("a run the setup check stopped states its summary over the selection", asyn
   await press(ADD);
   await expect(running).resolves.toEqual({});
 
-  const menu = await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
-  expect(menu.parentElement?.textContent).toContain(summary);
+  await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(box()).toEqual(["Add 2 scenes", summary]);
   await press(BULK_CLOSE);
 });
 
-// The host counts a scene already in the asked-for state as skipped.
-test("a run whose unchanged scenes were all already in that state states nothing", async () => {
+test("a run that only skipped scenes states its summary over the selection", async () => {
+  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-skipped" }, 202));
+  onRoute("GET", "job-status/job-skipped", {
+    id: "job-skipped",
+    status: "completed",
+    summary: "1 scene unmonitored, 1 skipped.",
+    entitiesTotal: 2,
+    entitiesRefused: 0,
+    entitiesPassedOver: 1,
+  });
+
+  const { running } = await open("video", [7, 8]);
+  await press("Unmonitor");
+  await expect(running).resolves.toEqual({});
+
+  await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(box()).toEqual(["Unmonitor 2 scenes", "1 scene unmonitored, 1 skipped."]);
+  await press(BULK_CLOSE);
+});
+
+test("a run whose scenes were all already in the asked-for state states nothing", async () => {
   onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-already" }, 202));
   onRoute("GET", "job-status/job-already", {
     id: "job-already",
@@ -419,7 +490,7 @@ test("a run whose unchanged scenes were all already in that state states nothing
     summary: "0 scenes added, 2 already in Whisparr.",
     entitiesTotal: 2,
     entitiesRefused: 0,
-    entitiesPassedOver: 2,
+    entitiesPassedOver: 0,
   });
 
   const { running } = await open("video", [7, 8]);

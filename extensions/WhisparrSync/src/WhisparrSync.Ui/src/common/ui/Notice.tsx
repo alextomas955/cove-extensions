@@ -28,6 +28,7 @@ export function Notice({
   coveLinks,
   wide = false,
   heading: Heading = "h4",
+  onFollow,
   children,
 }: Readonly<{
   tone: "problem" | "info";
@@ -37,6 +38,8 @@ export function Notice({
   /** Drawn across a page of its own: the control stands beside the text where there is room. */
   wide?: boolean;
   heading?: "h2" | "h3" | "h4";
+  /** Called once a Cove place's page opens, for an overlay the host does not unmount with the page. */
+  onFollow?: () => void;
   children?: ReactNode;
 }>) {
   const titleId = useId();
@@ -62,7 +65,7 @@ export function Notice({
           </Heading>
           {text.body === null ? null : (
             <p className="text-sm text-secondary">
-              <PlaceSentence sentence={text.body} coveLinks={coveLinks} />
+              <PlaceSentence sentence={text.body} coveLinks={coveLinks} onFollow={onFollow} />
             </p>
           )}
         </div>

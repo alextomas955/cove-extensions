@@ -5254,7 +5254,9 @@
           "ready",
           "checkedAtUtc",
           "items",
-          "renaming"
+          "renaming",
+          "maxSelected",
+          "maxSearched"
         ],
         "type": "object",
         "properties": {
@@ -5273,6 +5275,14 @@
           },
           "renaming": {
             "$ref": "#/components/schemas/WhisparrRenamingView"
+          },
+          "maxSelected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxSearched": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

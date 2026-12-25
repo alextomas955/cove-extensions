@@ -11,24 +11,27 @@ import type {
   MonitorRefusalKind,
   MonitorScope,
   WhisparrEntityKind,
+  WhisparrEntityState,
 } from "../wire";
 import {
   ACTION_ADD_ALL_MISSING,
-  ACTION_DID_NOT_REACH_WHISPARR,
   ADD_MY_SCENES_DETAIL,
   ALL_SCENES_DETAIL,
   allScenesConfirmation,
   ACTION_REFLECT_OWNED,
   ACTION_SEARCH_ALL_MONITORED,
+  CHANGE_DID_NOT_FINISH,
+  CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  CHANGE_WAS_REFUSED,
   COULD_NOT_REACH_WHISPARR,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_DID_NOT_REPORT_THE_CHANGE,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  INSTANCE_REFUSED,
   LINK_MY_FILES_DETAIL,
   monitoredScopeResult,
+  monitorSelectionTitle,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   callerMayNotRead,
@@ -36,29 +39,33 @@ import {
   newReleasesConfirmation,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
-  notMonitoredReason,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SEARCH_ALL_MONITORED_DETAIL,
+  SEARCHING_FOR_MONITORED_SCENES,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
-  RUN_STARTED,
+  RUN_IS_RUNNING,
+  RUN_IS_WAITING,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   searchAllMonitoredConfirmation,
+  SETUP_IS_BEING_CHECKED,
   severalLinksFromTheInstanceSource,
   statusNotRead,
   STATUS_NEEDS_VIDEOS_VIEW,
-  TRY_AGAIN,
+  stoppedMonitoringResult,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
+  WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
+import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
 /** A scope a caller can actually choose. The wire type admits null, which is "take the default". */
 export type MonitorScopeChoice = NonNullable<MonitorScope>;
 
 /**
- * The items that appear only once the entity is monitored.
+ * The items that appear only once Whisparr has the entity.
  *
  * An action added here has to be classified in every table keyed by this type before the build
  * passes.
@@ -72,7 +79,7 @@ export type SecondaryAction = "addAllMissing" | "reflectOwned" | "searchAllMonit
  * an absent reason enables it. There is no second boolean, so a row that is dimmed with nothing to
  * hear cannot be expressed.
  */
-export interface MenuItemFace {
+interface MenuItemFace {
   readonly label: string;
   /** The one sentence saying why it cannot be pressed, or null when it can. */
   readonly reason: string | null;
@@ -92,89 +99,94 @@ export type MonitorMenuItem =
   | (MenuItemFace & {
       readonly item: "scope";
       readonly scope: MonitorScopeChoice;
-      readonly selected: boolean;
+      /** Null while the entity is not monitored, when the scopes are two ways to start. */
+      readonly selected: boolean | null;
     })
   | (MenuItemFace & { readonly item: "monitor" })
   | (MenuItemFace & { readonly item: "unmonitor" })
   | (MenuItemFace & { readonly item: "secondary"; readonly action: SecondaryAction });
 
+/** Why the menu offers less than it could, and how strongly it is said. */
+export interface MenuReason {
+  /** A problem to fix, a wait that ends by itself, or a permission the account does not have. */
+  readonly kind: "problem" | "busy" | "permission";
+  readonly sentence: string;
+}
+
 /** What the control offers for one entity. */
 export interface MonitorMenu {
-  /** The one sentence to state in the menu, or null when there is nothing to say. */
-  readonly reason: string | null;
+  /** The one reason to state in the menu, or null when there is nothing to say. */
+  readonly reason: MenuReason | null;
   readonly items: readonly MonitorMenuItem[];
-  /** The row that reads the entity again, or null where a new read would answer the same way. */
-  readonly readAgain: MenuItemFace | null;
+  /** Whether a new read of the entity can answer differently, so the menu offers one. */
+  readonly offersReadAgain: boolean;
 }
 
 /**
- * The menu while the entity's own read has failed: the failure stated, and only the row that reads
- * it again.
+ * The menu while the entity's own read has failed: the failure stated, and only the control that
+ * reads it again.
  *
- * @param reading whether that read is already on its way again
  * @param refused whether Cove refused the read for want of permission, which a new read would meet
- * again, so no row reads it again
+ * again, so nothing reads it again
  */
-export function readFailedMenu(
-  kind: SelectableKind,
-  reading: boolean,
-  refused: boolean,
-): MonitorMenu {
-  if (refused) return { reason: STATUS_NEEDS_VIDEOS_VIEW, items: [], readAgain: null };
+export function readFailedMenu(kind: SelectableKind, refused: boolean): MonitorMenu {
   return {
-    reason: statusNotRead(kind),
+    reason: refused
+      ? { kind: "permission", sentence: STATUS_NEEDS_VIDEOS_VIEW }
+      : { kind: "problem", sentence: statusNotRead(kind) },
     items: [],
-    readAgain: { label: TRY_AGAIN, reason: reading ? WAITING_FOR_WHISPARR : null, detail: null },
+    offersReadAgain: !refused,
   };
 }
 
-/** How one refusal kind reads, and whether it leaves anything to offer. */
-interface MonitorRefusal {
-  /** The specified sentence, or null where nothing was refused. */
-  readonly sentence: string | null;
-  /**
-   * Whether the entity cannot be monitored here at all, so the menu offers no row and states only
-   * the sentence. A refusal that was one attempt failing keeps the rows, because emptying the menu
-   * would take away the retry.
-   */
-  readonly leavesNothingToOffer: boolean;
+/**
+ * What Whisparr has for the entity, or null where nobody asked it.
+ *
+ * @param view the last answer, or null before any read has answered
+ * @param readFailed whether the read failed with no answer before it
+ */
+export function menuState(
+  view: EntityMonitoringView | null,
+  readFailed: boolean,
+): WhisparrEntityState | null {
+  if (view === null) return readFailed ? "statusUnknown" : null;
+  switch (view.refusal) {
+    case "none":
+      break;
+    case "notConfigured":
+    case "callerMayNotReachThisEntity":
+    case "noIdentityInThisNamespace":
+    case "severalIdentitiesInThisNamespace":
+      return null;
+    default:
+      return "statusUnknown";
+  }
+  if (view.monitored) return "monitored";
+  return view.present === true ? "unmonitored" : "notAdded";
 }
 
 /**
- * Every refusal kind the server can answer.
+ * What each refusal of an action reads as.
  *
  * Total by type, so a kind added to the wire enum fails this build. One sentence per kind and never
  * two combined: the server has already chosen which reason the reader gets.
  */
-const REFUSALS: Record<MonitorRefusalKind, MonitorRefusal> = {
-  none: { sentence: null, leavesNothingToOffer: false },
-  notConfigured: { sentence: NO_INSTANCE_CONNECTED, leavesNothingToOffer: true },
+const REFUSALS: Record<MonitorRefusalKind, string | null> = {
+  none: null,
+  notConfigured: NO_INSTANCE_CONNECTED,
   // These three are stated against the entity and the source its answer named, by
   // describeMonitorRefusal, so the table holds no sentence for them.
-  callerMayNotReachThisEntity: { sentence: null, leavesNothingToOffer: true },
-  noIdentityInThisNamespace: { sentence: null, leavesNothingToOffer: true },
-  severalIdentitiesInThisNamespace: { sentence: null, leavesNothingToOffer: true },
-  noQualityProfile: { sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE, leavesNothingToOffer: false },
-  noRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, leavesNothingToOffer: false },
-  noAgreedRootForThisEntity: {
-    sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-    leavesNothingToOffer: false,
-  },
-  // Whether the entity is monitored is unknown, so no row can be offered against it.
-  didNotReachWhisparr: { sentence: COULD_NOT_REACH_WHISPARR, leavesNothingToOffer: true },
-  instanceRefused: { sentence: INSTANCE_REFUSED, leavesNothingToOffer: false },
-  answerTooLargeToRead: {
-    sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
-    leavesNothingToOffer: false,
-  },
-  instanceHoldsNoSuchEntity: {
-    sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY,
-    leavesNothingToOffer: false,
-  },
-  instanceDidNotReportTheChange: {
-    sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
-    leavesNothingToOffer: false,
-  },
+  callerMayNotReachThisEntity: null,
+  noIdentityInThisNamespace: null,
+  severalIdentitiesInThisNamespace: null,
+  noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
+  noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
+  noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
+  instanceRefused: CHANGE_WAS_REFUSED,
+  answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  instanceHoldsNoSuchEntity: INSTANCE_HOLDS_NO_SUCH_ENTRY,
+  instanceDidNotReportTheChange: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
 };
 
 /**
@@ -244,8 +256,15 @@ export interface MonitorActionAnswer {
   readonly scope?: MonitorScope | null;
 }
 
-/** The background run the last action started: still going, completed, or stopped short. */
+/** An action the server answered, and the route it was sent to. */
+export interface AnsweredAction {
+  readonly verb: MonitorActionRoute;
+  readonly answer: MonitorActionAnswer;
+}
+
+/** The background run the last action started: queued, still going, completed, or stopped short. */
 export type EntityRun =
+  | { readonly state: "pending" }
   | { readonly state: "running" }
   | { readonly state: "completed"; readonly summary: string | null }
   | { readonly state: "stopped" };
@@ -262,8 +281,7 @@ const SCOPE_LABEL: Record<MonitorScopeChoice, string> = {
   allScenes: SCOPE_ALL_SCENES,
 };
 
-// The wider scope asks for confirmation instead.
-const SCOPE_DETAIL: Record<MonitorScopeChoice, string | null> = {
+const SCOPE_DETAIL: Record<MonitorScopeChoice, string> = {
   futureScenes: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   allScenes: ALL_SCENES_DETAIL,
 };
@@ -280,7 +298,7 @@ const SCOPE_ORDER: readonly MonitorScopeChoice[] = membersOf(SCOPE_LABEL);
 const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
 
 /**
- * How `kind` reads, and whether it leaves anything to offer.
+ * How a refusal reads, or null where nothing was refused.
  *
  * @param about the entity the refusal is about, and the source its answer named
  * @param after whether a read or an action was refused. Only an action can have changed nothing.
@@ -289,20 +307,16 @@ function describeMonitorRefusal(
   kind: MonitorRefusalKind,
   about: Pick<EntityMonitoringView, "kind" | "source">,
   after: "read" | "action",
-): MonitorRefusal {
+): string | null {
   switch (kind) {
     case "callerMayNotReachThisEntity":
-      return {
-        ...REFUSALS[kind],
-        sentence: after === "read" ? callerMayNotRead(about.kind) : callerMayNotReach(about.kind),
-      };
+      return after === "read" ? callerMayNotRead(about.kind) : callerMayNotReach(about.kind);
     case "noIdentityInThisNamespace":
-      return { ...REFUSALS[kind], sentence: noLinkFromTheInstanceSource(about.kind, about.source) };
+      return noLinkFromTheInstanceSource(about.kind, about.source);
     case "severalIdentitiesInThisNamespace":
-      return {
-        ...REFUSALS[kind],
-        sentence: severalLinksFromTheInstanceSource(about.kind, about.source),
-      };
+      return severalLinksFromTheInstanceSource(about.kind, about.source);
+    case "instanceRefused":
+      return after === "read" ? WHISPARR_REFUSED_THE_READ : REFUSALS[kind];
     default:
       return REFUSALS[kind];
   }
@@ -341,58 +355,79 @@ export function monitorConfirmation(
   return null;
 }
 
-/** The tone a notice is stated in. The same members as the shared status kinds. */
-type NoticeKind = "success" | "error" | "muted" | "warning";
+/** Whether `item` does something Cove cannot undo: it puts older scenes on the exclusion list. */
+export function cannotBeUndone(item: MenuRow): boolean {
+  return item.item === "scope" && item.scope === "futureScenes";
+}
 
-/** A sentence and the tone it is stated in. */
-export interface Notice {
-  readonly kind: NoticeKind;
+/** The last gesture's answer, and the mark it is stated with. */
+export interface Outcome {
+  readonly mark: LineMark;
   readonly sentence: string;
+}
+
+// A route that starts a run answers its job, whose own state is the result.
+function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind): string | null {
+  switch (verb) {
+    case "monitor":
+    case "scope": {
+      if (answer.monitored !== true) return null;
+      // A performer has no narrower scope, so its answer names none.
+      const scope = answer.scope ?? (kind === "performer" ? "allScenes" : null);
+      return scope === null ? null : monitoredScopeResult(scope);
+    }
+    case "unmonitor":
+      return answer.monitored === false ? stoppedMonitoringResult(kind) : null;
+    case "search-all-monitored":
+      return SEARCHING_FOR_MONITORED_SCENES;
+    default:
+      return null;
+  }
 }
 
 /**
  * What the last gesture leaves, or null where there is nothing to say.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
- * A direct change states the scope it left, and a run is reported once neither applies, a completed
- * one with its own result line.
+ * A direct change states what it left, and a run is reported once neither applies, a completed one
+ * with its own result line.
  *
- * @param monitoredScope the scope an action that started no run left the entity monitored at, or
- * null
+ * @param answered the action the server answered, or null where it answered none
  * @param about the entity the gesture was for, and the source its read named, which a refusal
  * about the entity's identity is stated against
  */
 export function controlNotice({
   failed,
-  refusal,
-  monitoredScope,
+  answered,
   run,
   about,
 }: {
   failed: boolean;
-  refusal: MonitorRefusalKind | null;
-  monitoredScope: MonitorScopeChoice | null;
+  answered: AnsweredAction | null;
   run: EntityRun | null;
   about: Pick<EntityMonitoringView, "kind" | "source">;
-}): Notice | null {
-  if (failed) return { kind: "error", sentence: ACTION_DID_NOT_REACH_WHISPARR };
-  if (refusal !== null && refusal !== "none") {
-    const sentence = describeMonitorRefusal(refusal, about, "action").sentence;
-    return sentence === null ? null : { kind: "error", sentence };
-  }
-  if (monitoredScope !== null) {
-    return { kind: "success", sentence: monitoredScopeResult(monitoredScope) };
-  }
+}): Outcome | null {
+  if (failed) return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
+  if (answered === null) return null;
+
+  const refused = describeMonitorRefusal(answered.answer.refusal, about, "action");
+  if (refused !== null) return { mark: "problem", sentence: refused };
+
+  const result = directResult(answered, about.kind);
+  if (result !== null) return { mark: "done", sentence: result };
 
   switch (run?.state) {
     case undefined:
       return null;
+    case "pending":
+      return { mark: "busy", sentence: RUN_IS_WAITING };
     case "running":
-      return { kind: "success", sentence: RUN_STARTED };
+      return { mark: "busy", sentence: RUN_IS_RUNNING };
+    // A completed job can still have refused folders or failed scenes, which only its line says.
     case "completed":
-      return { kind: "muted", sentence: run.summary ?? RUN_FINISHED };
+      return { mark: "info", sentence: run.summary ?? RUN_FINISHED };
     case "stopped":
-      return { kind: "warning", sentence: RUN_DID_NOT_FINISH };
+      return { mark: "problem", sentence: RUN_DID_NOT_FINISH };
   }
 }
 
@@ -404,59 +439,61 @@ export function controlNotice({
  * item so two cannot be in flight for one entity
  * @param setupReason why no action can be sent while a setup check fails, or null once all pass. It
  * outranks the in-flight reason, which clears on its own.
+ * @param canChange false for an account that cannot change Whisparr, which is offered no item
  */
 export function monitorMenu(
   view: EntityMonitoringView & { kind: SelectableKind },
   inFlight: boolean,
   setupReason: string | null,
+  canChange: boolean,
 ): MonitorMenu {
-  const refusal = describeMonitorRefusal(view.refusal, view, "read");
+  // The server's kind chooses the sentence. What Whisparr has for the entity is then unknown, so no
+  // item can be offered against it.
+  const refused = describeMonitorRefusal(view.refusal, view, "read");
+  if (refused !== null) {
+    return {
+      reason: {
+        kind: view.refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
+        sentence: refused,
+      },
+      items: [],
+      // Every other refusal answers the same way when asked again.
+      offersReadAgain: view.refusal === "didNotReachWhisparr" || view.refusal === "instanceRefused",
+    };
+  }
 
-  // One sentence, and the server's kind chooses it.
-  const reason = refusal.sentence;
-  if (refusal.leavesNothingToOffer) {
-    // Only an answer that did not arrive can change when asked again. Every other refusal here
-    // answers the same way.
-    const readAgain =
-      view.refusal === "didNotReachWhisparr"
-        ? { label: TRY_AGAIN, reason: inFlight ? WAITING_FOR_WHISPARR : null, detail: null }
-        : null;
-    return { reason, items: [], readAgain };
+  if (!canChange) {
+    return {
+      reason: { kind: "permission", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
+      items: [],
+      offersReadAgain: false,
+    };
   }
 
   const blocked = setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null);
   const face = (label: string, detail: string | null) => ({ label, reason: blocked, detail });
 
   // The same two rows mean two different things. On an unmonitored entity they are the monitor
-  // gesture, and no row is marked because nothing is monitored yet. On a monitored entity they
-  // report what Whisparr holds, so an answer that named no scope must leave every row unmarked.
+  // gesture. On a monitored entity they report what Whisparr holds, so an answer that named no
+  // scope must leave every row unmarked.
   const offersAScopePair = OFFERS_A_SCOPE_PAIR[view.kind];
   const scopes: MonitorMenuItem[] = offersAScopePair
     ? SCOPE_ORDER.map((scope) => ({
         ...face(SCOPE_LABEL[scope], SCOPE_DETAIL[scope]),
         item: "scope" as const,
         scope,
-        selected: view.monitored && scope === view.scope,
+        selected: view.monitored ? scope === view.scope : null,
       }))
     : [];
 
-  const monitorItem: MonitorMenuItem[] =
+  const monitor: MonitorMenuItem[] =
     scopes.length === 0 && !view.monitored
-      ? [
-          {
-            ...face(VERB_LABEL.monitor, null),
-            item: "monitor" as const,
-          },
-        ]
+      ? [{ ...face(VERB_LABEL.monitor, ALL_SCENES_DETAIL), item: "monitor" }]
       : [];
 
-  // Offered whatever the state, so the rows below it do not move under the pointer once the entity
-  // is monitored.
-  const unmonitor: MonitorMenuItem = {
-    ...face(VERB_LABEL.unmonitor, UNMONITOR_KEEPS_MONITORED_SCENES),
-    reason: blocked ?? (view.monitored ? null : notMonitoredReason(view.kind)),
-    item: "unmonitor",
-  };
+  const unmonitor: MonitorMenuItem[] = view.monitored
+    ? [{ ...face(VERB_LABEL.unmonitor, UNMONITOR_KEEPS_MONITORED_SCENES), item: "unmonitor" }]
+    : [];
 
   const secondary: MonitorMenuItem[] =
     view.present === true
@@ -467,7 +504,17 @@ export function monitorMenu(
         }))
       : [];
 
-  return { reason, items: [...scopes, ...monitorItem, unmonitor, ...secondary], readAgain: null };
+  return {
+    reason:
+      setupReason === null
+        ? null
+        : {
+            kind: setupReason === SETUP_IS_BEING_CHECKED ? "busy" : "problem",
+            sentence: setupReason,
+          },
+    items: [...scopes, ...monitor, ...unmonitor, ...secondary],
+    offersReadAgain: false,
+  };
 }
 
 /**
@@ -539,6 +586,22 @@ const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
   searchAllMonitored: "searchAllMonitored",
 };
 
+/** `row` and the selection it covers, heading its confirmation and its result. */
+export function selectionTitle(row: MenuRow, count: number, kind: SelectableKind): string {
+  switch (row.item) {
+    case "scope":
+      return monitorSelectionTitle(
+        row.scope === "futureScenes" ? "newReleases" : "allScenes",
+        count,
+        kind,
+      );
+    case "secondary":
+      return monitorSelectionTitle("searchAllMonitored", count, kind);
+    default:
+      return monitorSelectionTitle(row.item, count, kind);
+  }
+}
+
 /**
  * What the selection bar offers for a selection of `kind` once every setup check passes.
  *
@@ -562,7 +625,7 @@ export function bulkMonitorActions(kind: SelectableKind): readonly BulkMonitorAc
     ? SCOPE_ORDER.map((scope) =>
         action({ item: "scope", scope }, SCOPE_LABEL[scope], SCOPE_DETAIL[scope], "monitor", scope),
       )
-    : [action({ item: "monitor" }, VERB_LABEL.monitor, null, "monitor", null)];
+    : [action({ item: "monitor" }, VERB_LABEL.monitor, ALL_SCENES_DETAIL, "monitor", null)];
 
   const unmonitor = action(
     { item: "unmonitor" },

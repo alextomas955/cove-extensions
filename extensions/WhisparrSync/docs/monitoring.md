@@ -28,9 +28,10 @@ The two rows are Whisparr's own two scopes:
 | **Monitor new releases** | Future Scenes    | Monitors scenes released from the moment you select it. Excludes every older scene. |
 | **Monitor all scenes**   | All Scenes       | Monitors every scene Whisparr has that you do not own, and adds older scenes too.   |
 
-**Monitor new releases excludes the back catalog for good.** Whisparr adds every older scene to its
-exclusion list instead of adding the scene, and selecting **Monitor all scenes** later does not
-remove them. The row says so under its name, and the confirmation says it again. See
+**Monitor new releases excludes the back catalog for good.** Whisparr adds each older scene it does
+not have to its exclusion list, and selecting **Monitor all scenes** later does not remove it. An
+older scene that Whisparr already monitors can still download. The row says that older scenes go on
+the exclusion list, and the confirmation says the rest. See
 [Older scenes of a studio do not appear](./troubleshooting#older-scenes-of-a-studio-do-not-appear).
 
 **Monitor all scenes monitors the back catalog.** When Whisparr next reads the studio it adds
@@ -41,9 +42,9 @@ select **Monitor all scenes** again. For a selection, do the same when the resul
 lists could not be read._ A monitored scene downloads when your indexers offer it,
 which spends indexer traffic and disk. Older scenes rarely appear in your indexers' RSS feeds, so
 select [Search all monitored](#search-all-monitored) to get them now. Selecting **Monitor new
-releases** later does not undo it: a scene that is already wanted stays wanted. The confirmation
-states all of this, and for a selection how many entities the choice covers. Select **Cancel** and
-nothing changes.
+releases** later does not undo it: a scene that is already wanted stays wanted. The confirmation says
+that new and older scenes download when your indexers offer them, that excluded scenes stay excluded,
+and that **Monitor new releases** does not stop the older ones. Select **Cancel** and nothing changes.
 
 Neither scope starts a search. Whisparr acquires what it wants on its own schedule. If **Search on
 Add** is on for the studio in Whisparr, monitoring it from Cove turns that setting off.
@@ -78,8 +79,8 @@ adding and wanting new scenes. **It does not retract a scene that is already wan
 stays monitored, and Whisparr can still download it. The row says so under its name. Unmonitoring
 deletes nothing, in Cove or in Whisparr. A studio's date gate is left as it is.
 
-**Unmonitor** is always in the menu. While Whisparr does not monitor the entity it is unavailable,
-and its reason is, for example, _Whisparr does not monitor this studio._
+**Unmonitor** is in the menu only while Whisparr monitors the entity. It asks nothing. The menu stays
+open, says _Whisparr stopped monitoring this studio._ and shows the rows that start monitoring again.
 
 To stop acquisition of a back catalog you already marked wanted, open the entity's **Missing**
 tab and select **Unmonitor all listed**. See
@@ -89,10 +90,10 @@ tab and select **Unmonitor all listed**. See
 
 The two scope rows stay in the menu once monitoring is on. Selecting one there changes the scope
 and leaves the monitor flag alone. **Monitor all scenes** also monitors the scenes Whisparr already
-has that you do not own, as it does when you turn monitoring on. Both rows ask you to confirm first. Once Whisparr accepts the
-change, the menu says, for example, _Monitored: new releases._ The marked row is the scope the
-studio is set to, read from Whisparr each time the page is opened. While the studio is not
-monitored, no row is marked.
+has that you do not own, as it does when you turn monitoring on. Both rows ask you to confirm first.
+Once Whisparr accepts the change, a line under the button says, for example, _Monitored: new
+releases._ The marked row is the scope the studio is set to, read from Whisparr each time the page is
+opened. While the studio is not monitored, the rows carry no mark.
 
 ## Read the button
 
@@ -120,7 +121,8 @@ whether it monitors it:
 | **Whisparr: No usable ID**            | Cove has no ID Whisparr can find the entity by, so it was not asked. |
 | **Whisparr: Not connected**           | No Whisparr is connected.                                            |
 
-Hover over the button to read the same text. In the menu, the arrow keys move between rows,
+Hover over the button to read the same text. The menu's heading also shows the state, such as
+**Unmonitored**, when Whisparr was asked for it. In the menu, the arrow keys move between rows,
 including unavailable ones, so a screen reader reads each reason. Escape, Tab, or a selection outside
 the menu, closes it. When the message above the rows has a link, press Shift+Tab to reach it.
 
@@ -130,9 +132,9 @@ The button is named **Whisparr: Unknown** in three cases. Open the menu to read 
 - Whisparr answered, and the answer did not say whether it has the entity or monitors it.
 - Cove's own read failed, so it is not known whether Whisparr was asked.
 
-In the first and the last case, the menu offers only **Try again**. It reads the setup and the
-entity again. A read your Cove role is not allowed to make is the exception: see
-[Permissions](#permissions).
+In each case the panel holds a box with the problem, and no rows. When a new read can answer
+differently, the box offers **Try again**, which reads the setup and the entity again. A read your Cove
+role is not allowed to make has no box: see [Permissions](#permissions).
 
 When the button can do nothing, its menu opens with only the reason. With no Whisparr instance
 connected, that reason is _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr
@@ -141,8 +143,7 @@ Sync._ The path is a link to the settings tab when your Cove account can open Co
 A studio or performer added with **Add without monitoring** or **Add all scenes to Whisparr** on the
 Missing tab looks not monitored,
 because Whisparr monitors none of its scenes. Its name is **Whisparr: Unmonitored**. Its menu offers
-to monitor it, **Add my scenes**, **Link my files** and **Search all monitored**. **Unmonitor** is
-unavailable.
+to monitor it, **Add my scenes**, **Link my files** and **Search all monitored**.
 
 When a row is unavailable, it shows the reason. See
 [The Whisparr button or one of its items is unavailable](./troubleshooting#the-whisparr-button-or-one-of-its-items-is-unavailable).
@@ -150,10 +151,18 @@ When a row is unavailable, it shows the reason. See
 ## The three items that appear once Whisparr has the entity
 
 Once Whisparr has the entity, **Add my scenes**, **Link my files** and **Search all monitored**
-appear in the menu, whether or not Whisparr monitors the entity. Each row states what it does. Each
-runs in the background. While it runs, the menu says _The job started. Its progress is in Settings →
-Operations → Jobs._, and when it ends, the menu shows the result line. Its progress and result also
-appear in **Settings → Operations → Jobs**.
+appear in the menu, whether or not Whisparr monitors the entity. Each row states what it does.
+
+**Add my scenes** and **Link my files** each run as a background job, and the menu closes when you
+select one. A line under the button then says what happens:
+
+- _The job waits for other jobs. Its result will be in Settings → Operations → Jobs._ Cove runs other
+  jobs first.
+- _The job is running. Its result is in Settings → Operations → Jobs._
+- The job's own result, when it ends.
+
+Open the menu to read the same line there. The progress and the result also appear in **Settings →
+Operations → Jobs**.
 
 A request that is refused states its reason under the control. See
 [An action is refused with a sentence under the control](./troubleshooting#an-action-is-refused-with-a-sentence-under-the-control).
@@ -204,9 +213,11 @@ wants for this studio or performer, and to download what it finds. It acts only 
 is already monitoring, so the scope you chose decides how much it covers. On an entity added with
 **Add without monitoring**, it covers the scenes you monitored yourself. It changes no flag.
 
-From one entity's menu it asks you to confirm first, because it downloads. Cove learns only that
-Whisparr accepted the request. Which indexers Whisparr asks, what it accepts and how long it takes are Whisparr's own
-settings, and its own screens show the result.
+From one entity's menu it asks you to confirm first, because it downloads. That can include better
+files for scenes you have, when the quality profile allows upgrades. Cove learns only that Whisparr
+accepted the request, and says _Whisparr is searching for the monitored scenes._ Which indexers
+Whisparr asks, what it accepts and how long it takes are Whisparr's own settings, and its own screens
+show the result.
 
 ## Open the entity in Whisparr
 
@@ -222,20 +233,20 @@ address** from the [settings](./settings#connection).
 4. If a confirmation opens, read it, then confirm.
 
 The panel opens under the **Whisparr** button and is headed by the Whisparr mark. While Cove checks
-the setup, it says _Checking the Whisparr Sync setup_. Until every setup check passes, it
-shows only the reason and **Close**. Each row states what it does.
+the setup, it says _Checking the Whisparr Sync setup_ and the rows cannot be selected. If a setup
+check fails, it shows only the reason and **Close**. Each row states what it does.
 
 - A studio selection is offered **Monitor new releases**, **Monitor all scenes**, **Unmonitor** and
   **Search all monitored**.
 - A performer selection is offered **Monitor**, **Unmonitor** and **Search all monitored**.
 
-Every row except **Unmonitor** asks you to confirm. **Monitor new releases** asks too, because it
-adds any studio Whisparr does not have yet and excludes every older scene. **Search all
-monitored** is the only row that makes Whisparr download, and Cove sends it as one search command
-for the whole selection. One command still costs each entity's worth of indexer traffic, which is
-what the confirmation is for. An entity Whisparr does not have is dropped before the command is
-sent and reported as skipped, because one unknown entity would fail the search for all of them. If
-you select **Cancel**, or close the panel with Escape, nothing is sent.
+Every row except **Unmonitor** asks you to confirm. The heading names the row and the selection, such as
+**Monitor new releases of 12 studios**. **Monitor new releases** asks too, because it adds any studio
+Whisparr does not have yet and excludes older scenes. **Search all monitored** is the only row that
+makes Whisparr search, and Cove sends it as one search command for the whole selection. One command
+still costs each entity's worth of indexer traffic. An entity Whisparr does not have is dropped before
+the command is sent and reported as skipped, because one unknown entity would fail the search for all
+of them. If you select **Cancel**, or close the panel with Escape, nothing is sent.
 
 A scope row sets that scope on every studio in the selection, including studios Whisparr already
 monitors. **Unmonitor** leaves behind what it leaves behind for one entity.
@@ -248,7 +259,9 @@ time.
 What you choose runs as one background job, named in **Settings → Operations → Jobs** for the row and the count,
 such as **[Whisparr Sync] Unmonitor, 12 studios**. Its result line counts the entities, such as
 _2 performers unmonitored, 1 failed._ Cove checks the setup again when the job starts. If a check
-fails, nothing is changed and the result says which one. The job ends with Cove's count of results:
+fails, nothing is changed and the result says which one. When an entity failed or was skipped, the
+panel opens again with that line when the job ends, if you are still on the same page. The job ends
+with Cove's count of results:
 
 - **Succeeded:** Whisparr, read again after the change, says it monitors the entity, and for a
   studio, at the scope you chose.
@@ -267,7 +280,8 @@ waits while Whisparr is still reading its catalog, so a selection of studios or 
 Whisparr can keep the job running for hours. The job's counts do not say whether files were linked.
 See [A job result does not say whether files were linked](./troubleshooting#a-job-result-does-not-say-whether-files-were-linked).
 
-One gesture takes at most 1000 entities. Select more and Cove changes nothing. See
+One gesture takes at most 1000 entities. With more selected, the panel says _Too many studios
+selected. Select 1,000 or fewer._ and offers no row. See
 [A selection is refused](./troubleshooting#a-selection-is-refused).
 
 ## Permissions
@@ -278,8 +292,9 @@ One gesture takes at most 1000 entities. Select more and Cove changes nothing. S
   read Whisparr status. It needs the Videos view permission._ The menu offers no **Try again**,
   because reading again needs the same permission.
 - **Changing** it, from the button or from the selection bar, needs permission to configure
-  extensions. No default Viewer or Member role holds it. Without it, every row in the button's menu
-  is unavailable and the menu says _Your Cove account cannot change Whisparr. It needs permission to
-  configure extensions._ The selection bar offers no Whisparr button.
+  extensions. No default Viewer or Member role holds it. Without it, the button's menu has no rows
+  that change anything. It shows the state and a monitored studio's scope, and says _Your Cove account
+  cannot change Whisparr. It needs permission to configure extensions._ The selection bar offers no
+  Whisparr button.
 - **Search all monitored** needs that same permission. It is the one action here that spends your
   bandwidth and your disk, so it is not reachable by a reader who cannot configure the extension.

@@ -13,18 +13,20 @@ import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 import { reportWhenRunEnds } from "../common/lib/runReport";
 import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
 import {
-  BULK_ADD_DETAIL,
-  BULK_MONITOR_DETAIL,
+  SCENE_BATCH_DETAIL,
+  sceneBatchMonitorConfirmation,
+  sceneBatchTitle,
   sceneExcludeConfirmation,
-  sceneMonitorConfirmation,
   sceneSearchConfirmation,
+  searchLimitReason,
   VERB_LABEL,
 } from "../common/ui/copy";
+import { noticeTextOf } from "../common/ui/Notice";
 import {
-  chooseForSelection,
   chooseOnceSetUp,
   confirmChoice,
   selectionRefusalSentence,
+  stateOverSelection,
 } from "../common/ui/selectionChoice";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 
@@ -38,29 +40,34 @@ const VIDEOS_SELECTION_TYPE = "video";
 // after the verb it undoes.
 const ROWS = (
   [
-    { verb: "add", detail: BULK_ADD_DETAIL, startsGroup: false },
-    { verb: "monitor", detail: BULK_MONITOR_DETAIL, startsGroup: false },
-    { verb: "unmonitor", detail: null, startsGroup: false },
-    { verb: "search", detail: null, startsGroup: true },
-    { verb: "exclude", detail: null, startsGroup: true },
-    { verb: "removeExclusion", detail: null, startsGroup: false },
+    { verb: "add", startsGroup: false },
+    { verb: "monitor", startsGroup: false },
+    { verb: "unmonitor", startsGroup: false },
+    { verb: "search", startsGroup: true },
+    { verb: "exclude", startsGroup: true },
+    { verb: "removeExclusion", startsGroup: false },
   ] as const
 ).map((row) => ({
   ...row,
   key: row.verb,
+  detail: SCENE_BATCH_DETAIL[row.verb],
   label: VERB_LABEL[row.verb],
   icon: VERB_GLYPH[row.verb],
 }));
 
+// The search stays in its place over a selection larger than one search may hold, and says so.
+function rowsOver(count: number, maxSearched: number | null) {
+  if (maxSearched === null || count <= maxSearched) return ROWS;
+  const reason = searchLimitReason(maxSearched);
+  return ROWS.map((row) => (row.verb === "search" ? { ...row, detail: reason, reason } : row));
+}
+
 // Monitor and search download, and an exclusion changes what Whisparr accepts, so all three are
-// confirmed. Only the two that download paint the confirm button red. Unmonitor and removing an
-// exclusion are the undo, so they are not confirmed.
-const CONFIRMATION: Partial<
-  Record<SceneBatchVerb, { message: (count: number) => string; destructive: boolean }>
-> = {
-  monitor: { message: sceneMonitorConfirmation, destructive: true },
-  search: { message: sceneSearchConfirmation, destructive: true },
-  exclude: { message: sceneExcludeConfirmation, destructive: false },
+// confirmed. Unmonitor and removing an exclusion are the undo, so they are not confirmed.
+const CONFIRMATION: Partial<Record<SceneBatchVerb, (count: number) => string>> = {
+  monitor: sceneBatchMonitorConfirmation,
+  search: sceneSearchConfirmation,
+  exclude: sceneExcludeConfirmation,
 };
 
 export async function sceneBatchSelected(
@@ -71,20 +78,22 @@ export async function sceneBatchSelected(
     return { cancelled: true };
   }
 
-  const chosen = await chooseOnceSetUp(ROWS, payload.entityIds.length);
+  const count = payload.entityIds.length;
+  const chosen = await chooseOnceSetUp({
+    rows: (maxSearched) => rowsOver(count, maxSearched),
+    count,
+    kind: "video",
+  });
 
   if (chosen === null) {
     return { cancelled: true };
   }
 
-  const confirmation = CONFIRMATION[chosen.verb];
+  const title = sceneBatchTitle(chosen.verb, count);
+  const message = CONFIRMATION[chosen.verb]?.(count);
   if (
-    confirmation !== undefined &&
-    !(await confirmChoice(
-      chosen.label,
-      confirmation.message(payload.entityIds.length),
-      confirmation.destructive,
-    ))
+    message !== undefined &&
+    !(await confirmChoice({ label: chosen.label, title, message, destructive: false }))
   ) {
     return { cancelled: true };
   }
@@ -101,17 +110,12 @@ export async function sceneBatchSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay, where the choice was made.
-    await chooseForSelection(
-      [],
-      payload.entityIds.length,
-      selectionRefusalSentence(refusal),
-      "error",
-    );
+    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(refusal)));
     return { cancelled: true };
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds("video", payload.entityIds, jobId);
+  void reportWhenRunEnds(title, "video", payload.entityIds, jobId);
 
   return {};
 }

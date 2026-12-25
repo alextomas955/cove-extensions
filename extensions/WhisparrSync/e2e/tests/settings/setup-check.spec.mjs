@@ -85,13 +85,15 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
   // A disabled row's name carries the reason after its label.
   await expect(
-    menu.getByRole("menuitemradio", { name: new RegExp(`^${SCOPE_FUTURE_SCENES}`) }),
+    menu.getByRole("menuitem", { name: new RegExp(`^${SCOPE_FUTURE_SCENES}`) }),
   ).toBeDisabled();
   // The host clips its entity hero, where the control sits. The panel around the menu is what must
   // be on screen: on a short window it scrolls the rows inside it. A ratio of one misses on a
   // fractional pixel.
   await expect(menu.locator("xpath=..")).toBeInViewport({ ratio: 0.99 });
-  await expect(page.getByRole("status").filter({ hasText: blockSentence })).toBeInViewport({
+  // The box states the first sentence as its heading, apart from the rest.
+  const whatToDo = blockSentence.slice(blockSentence.indexOf(". ") + 2);
+  await expect(page.getByRole("status").filter({ hasText: whatToDo })).toBeInViewport({
     ratio: 0.99,
   });
 

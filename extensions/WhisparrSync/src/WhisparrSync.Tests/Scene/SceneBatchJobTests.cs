@@ -271,7 +271,7 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             new ReportedUnit(
                 excluded.ToString(CultureInfo.InvariantCulture),
-                JobUnitOutcome.Skipped,
+                JobUnitOutcome.Succeeded,
                 nameof(SceneRefusalKind.SceneIsAlreadyExcluded),
                 Disposed: true),
             Assert.Single(
@@ -371,7 +371,7 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             new ReportedUnit(
                 notExcluded.ToString(CultureInfo.InvariantCulture),
-                JobUnitOutcome.Skipped,
+                JobUnitOutcome.Succeeded,
                 nameof(SceneRefusalKind.SceneIsNotExcluded),
                 Disposed: true),
             Assert.Single(

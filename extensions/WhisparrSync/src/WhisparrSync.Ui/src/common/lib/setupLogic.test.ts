@@ -39,6 +39,13 @@ const CONNECTION = setupFailing({
   agreement: null,
 });
 
+const UNREACHABLE = setupFailing({
+  kind: "connection",
+  subject: null,
+  reason: "unreachable",
+  agreement: null,
+});
+
 describe("the reason a control that changes Whisparr states", () => {
   it("states none once every check passed", () => {
     expect(setupBlockReason({ view: SETUP_READY, failed: false, refused: false })).toBeNull();
@@ -50,6 +57,9 @@ describe("the reason a control that changes Whisparr states", () => {
     );
     expect(setupBlockReason({ view: CONNECTION, failed: false, refused: false })).toBe(
       CONNECTION_FAILED,
+    );
+    expect(setupBlockReason({ view: UNREACHABLE, failed: false, refused: false })).toBe(
+      "Cove could not reach Whisparr. Check that Whisparr is running.",
     );
     expect(setupBlockReason({ view: RENAMING_ONLY, failed: false, refused: false })).toBe(
       RENAMING_FAILED,

@@ -32,8 +32,9 @@ import {
 } from "../../lib/connected-fixture.mjs";
 
 // Typed by hand, because its wording is asserted.
-const NO_STASHDB_LINK_FOR_THIS_STUDIO =
-  'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
+const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
+const HOW_TO_LINK_THIS_STUDIO =
+  'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -97,8 +98,8 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await expect(refused).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
   await refused.click();
   await expect(
-    page.getByRole("status").filter({ hasText: NO_STASHDB_LINK_FOR_THIS_STUDIO }),
-  ).toBeVisible();
+    page.getByRole("region", { name: NO_STASHDB_LINK_FOR_THIS_STUDIO, exact: true }),
+  ).toContainText(HOW_TO_LINK_THIS_STUDIO);
 
   await expectControlLeftOfEdit(page, baseUrl, `/studio/${String(studio.id)}`);
 
@@ -116,7 +117,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   const before = await whisparrActivity(instance);
 
   await held.click();
-  await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await confirmAction(page, SCOPE_FUTURE_SCENES);
 
   await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(true);
@@ -137,8 +138,8 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await expect(monitoredMenu(page)).toBeHidden();
   await monitored.click();
 
-  // The menu stays open across an action it does not confirm. The instance refuses an identifier
-  // its metadata source does not know, so the one scene is offered and refused.
+  // The instance refuses an identifier its metadata source does not know, so the one scene is
+  // offered and refused.
   const enqueued = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith("/add-all-missing"),
   );
@@ -157,6 +158,9 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   expect(searching(after.commandNames)).toEqual([]);
   expect(after.queueTotal).toBe(before.queueTotal);
 
+  // The menu closes over an action that starts a job, whose result stands under the control.
+  await expect(monitoredMenu(page)).toBeHidden();
+  await monitored.click();
   await monitoredMenu(page)
     .getByRole("menuitem", { name: VERB_LABEL.unmonitor, exact: true })
     .click();

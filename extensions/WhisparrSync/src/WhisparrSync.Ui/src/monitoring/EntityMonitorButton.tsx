@@ -11,11 +11,22 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Spinner } from "@cove-extensions/ui-shared";
 
-import { useCanOpenSettings, useChangeReadiness } from "../common/lib/useSetupReadiness";
+import {
+  useCanChangeWhisparr,
+  useCanOpenSettings,
+  useSetupReadiness,
+} from "../common/lib/useSetupReadiness";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { ChoiceOverlay, type ChoiceRow, type RowIcon } from "../common/ui/ChoiceOverlay";
+import {
+  ChoiceOverlay,
+  type ChoiceNotice,
+  type ChoiceRow,
+  type RowIcon,
+} from "../common/ui/ChoiceOverlay";
 import {
   BULK_CLOSE,
+  MONITOR_SCOPE_FACT,
+  MONITOR_SCOPE_VALUE,
   nameWithReason,
   OPEN_IN_WHISPARR,
   WAITING_FOR_WHISPARR,
@@ -28,25 +39,28 @@ import {
   WHISPARR_STATUS_UNKNOWN,
   WHISPARR_UNREAD,
 } from "../common/ui/copy";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { MarkedLine } from "../common/ui/MarkedLine";
+import { noticeTextOf } from "../common/ui/Notice";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { useAnchoredTo } from "../common/ui/useAnchoredTo";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { EntityMonitoringView, MonitorEntityRequest } from "../wire";
 import {
+  cannotBeUndone,
   controlNotice,
+  menuState,
   monitorConfirmation,
   monitorMenu,
   monitorMenuItemKey,
   readFailedMenu,
   routeFor,
-  type MenuItemFace,
+  type MenuReason,
   type MonitorActionRoute,
   type MonitorMenu,
   type MonitorMenuItem,
   type MonitorMenuItemKey,
-  type Notice,
+  type Outcome,
   type SelectableKind,
 } from "./monitorMenuLogic";
 import { useMonitoring } from "./useMonitoring";
@@ -86,10 +100,14 @@ export const MONITOR_ITEM_ICON: Record<MonitorMenuItemKey, RowIcon> = {
   "secondary:searchAllMonitored": VERB_GLYPH.search,
 };
 
-/** One row of the menu: an item carried out against the entity, or reading the entity again. */
-type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem | "readAgain" };
+/** One row of the menu, which carries its item out against the entity. */
+type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
 
-function choiceOf(item: MonitorMenuItem): MenuChoice {
+function choiceOf(
+  item: MonitorMenuItem,
+  index: number,
+  items: readonly MonitorMenuItem[],
+): MenuChoice {
   const key = monitorMenuItemKey(item);
   return {
     key,
@@ -97,13 +115,16 @@ function choiceOf(item: MonitorMenuItem): MenuChoice {
     icon: MONITOR_ITEM_ICON[key],
     detail: item.detail,
     reason: item.reason,
-    checked: item.item === "scope" ? item.selected : undefined,
+    checked: item.item === "scope" ? (item.selected ?? undefined) : undefined,
+    startsGroup: item.item === "secondary" && items[index - 1]?.item !== "secondary",
     item,
   };
 }
 
-function readAgainChoice(face: MenuItemFace): MenuChoice {
-  return { key: "readAgain", ...face, icon: VERB_GLYPH.refresh, item: "readAgain" };
+function noticeOf({ kind, sentence }: MenuReason): ChoiceNotice {
+  return kind === "problem"
+    ? { kind: "box", tone: "problem", text: noticeTextOf(sentence) }
+    : { kind: "line", mark: kind === "busy" ? "busy" : null, sentence };
 }
 
 // An item expressing no scope sends none rather than a default.
@@ -147,7 +168,8 @@ function EntityMonitorControl({
   coveId,
 }: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
-  const setupReason = useChangeReadiness();
+  const setupReason = useSetupReadiness();
+  const canChange = useCanChangeWhisparr();
   const coveLinks = useCanOpenSettings();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
@@ -175,40 +197,42 @@ function EntityMonitorControl({
   // A failed read still opens, so the reason is stated on screen rather than only in a hover title
   // that a touch reader never sees.
   let menu: MonitorMenu | null = null;
-  if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setupReason);
-  else if (region.status === "failed")
-    menu = readFailedMenu(kind, monitoring.read.reading, monitoring.readRefused);
+  if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setupReason, canChange);
+  else if (region.status === "failed") menu = readFailedMenu(kind, monitoring.readRefused);
 
   // Only a first read still on its way leaves nothing to open.
   const waiting = menu === null;
 
-  // What the reader's own last gesture did.
-  const notice = controlNotice({
+  // What the reader's own last gesture did, or that Whisparr has not answered it yet.
+  let answer = controlNotice({
     failed: monitoring.actionFailed,
-    refusal: monitoring.actionRefusal,
-    monitoredScope: monitoring.monitoredScope,
+    answered: monitoring.answered,
     run: monitoring.run,
     about: { kind, source: view?.source ?? null },
   });
-  const outcome = notice === null || notice.sentence === dismissedSentence ? null : notice;
+  if (monitoring.actionNotAllowed && menu?.reason) {
+    const { kind: severity, sentence } = menu.reason;
+    answer = { mark: severity === "busy" ? "busy" : "problem", sentence };
+  }
+  const latest: Outcome | null = monitoring.acting
+    ? { mark: "busy", sentence: WAITING_FOR_WHISPARR }
+    : answer;
+  const outcome = latest === null || latest.sentence === dismissedSentence ? null : latest;
 
-  // One representation of "the menu is on screen", so the notice's two homes cannot both render.
+  // One representation of "the menu is on screen", so the outcome's two homes cannot both render.
   const openMenu = open ? menu : null;
-  const standaloneNotice = openMenu === null ? outcome : null;
-  const standaloneSentence = standaloneNotice?.sentence ?? null;
+  const standalone = openMenu === null ? outcome : null;
+  const standaloneSentence = standalone?.sentence ?? null;
   const placement = useAnchoredTo(triggerRef, noticeRef, standaloneSentence);
 
-  // Inside the panel, above the rows it reports on. The view's own refusal and the setup reason are
-  // stated here only, where the rows they concern are on screen, rather than beside the control on
-  // every entity page.
-  let menuNotice: Notice | null = outcome;
-  if (menuNotice === null && monitoring.acting) {
-    menuNotice = { kind: "muted", sentence: WAITING_FOR_WHISPARR };
-  }
-  const standingReason = openMenu?.reason ?? setupReason;
-  if (menuNotice === null && standingReason !== null) {
-    menuNotice = { kind: "warning", sentence: standingReason };
-  }
+  // Inside the panel, above the rows it is about. A problem that takes the rows away outranks the
+  // last gesture's answer, because its box holds the way out. The menu's own reason is stated here
+  // only, rather than beside the control on every entity page.
+  const reason = openMenu?.reason ?? null;
+  let menuNotice: ChoiceNotice | null = null;
+  if (reason !== null && (reason.kind !== "busy" || outcome === null))
+    menuNotice = noticeOf(reason);
+  else if (outcome !== null) menuNotice = { kind: "line", ...outcome };
 
   const act = (route: MonitorActionRoute, item: MonitorMenuItem) => {
     setDismissedSentence(null);
@@ -234,6 +258,9 @@ function EntityMonitorControl({
       document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [standaloneSentence]);
+
+  // The rows show a studio's scope, and an account that cannot change Whisparr is offered none.
+  const scopeOnly = !canChange && view?.monitored === true ? view.scope : null;
 
   const label = waiting ? nameWithReason(name, WAITING_FOR_WHISPARR) : name;
 
@@ -289,32 +316,32 @@ function EntityMonitorControl({
       {openMenu === null ? null : (
         <ChoiceOverlay<MenuChoice>
           name={name}
-          rows={[
-            ...openMenu.items.map(choiceOf),
-            ...(openMenu.readAgain === null ? [] : [readAgainChoice(openMenu.readAgain)]),
-          ]}
+          state={monitoring.readRefused ? null : menuState(view, region.status === "failed")}
+          rows={openMenu.items.map(choiceOf)}
           links={
             whisparrUrl === null
               ? []
               : [{ key: "whisparr", label: OPEN_IN_WHISPARR, href: whisparrUrl }]
           }
           notice={menuNotice}
+          tryAgain={
+            openMenu.offersReadAgain
+              ? {
+                  reason: monitoring.read.reading ? WAITING_FOR_WHISPARR : null,
+                  onPress: monitoring.readAgain,
+                }
+              : null
+          }
           coveLinks={coveLinks}
           closeLabel={BULK_CLOSE}
           anchor={triggerRef}
-          // The menu stays open while the action runs and every item disables until the state has
-          // been read back, so what the reader sees next is what the instance answered. A link
-          // answers null, which closes the menu.
+          // A link answers null, which closes the menu.
           onChoose={(choice) => {
             if (choice === null) {
               setOpen(false);
               return;
             }
             const { item } = choice;
-            if (item === "readAgain") {
-              monitoring.readAgain();
-              return;
-            }
             // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
             if (item.item === "scope" && item.selected && item.scope !== "allScenes") return;
             const route = routeFor(item, monitored);
@@ -326,17 +353,26 @@ function EntityMonitorControl({
               setConfirming({ item, route, message });
               return;
             }
+            // A job's result comes later, so it is stated under the control. Unmonitor leaves the
+            // menu open with the rows for its new state.
+            if (item.item === "secondary") setOpen(false);
             act(route, item);
           }}
-        />
+        >
+          {scopeOnly === null ? null : (
+            <dl className="flex items-center justify-between gap-3 text-sm">
+              <dt className="text-secondary">{MONITOR_SCOPE_FACT}</dt>
+              <dd className="text-foreground">{MONITOR_SCOPE_VALUE[scopeOnly]}</dd>
+            </dl>
+          )}
+        </ChoiceOverlay>
       )}
 
       {confirming === null ? null : (
         <PortaledConfirm
           label={confirming.item.label}
           message={confirming.message}
-          // Every confirmed row starts downloads or cannot be undone from Cove.
-          destructive
+          destructive={cannotBeUndone(confirming.item)}
           onConfirm={() => {
             act(confirming.route, confirming.item);
             setConfirming(null);
@@ -354,12 +390,13 @@ function EntityMonitorControl({
           does not escape the clipping hero. With the menu open the panel holds this instead. */}
       {createPortal(
         <div ref={noticeRef} style={placement.at} className="fixed z-50 w-72">
-          <OutcomeLine
-            kind={standaloneNotice?.kind ?? "muted"}
-            sentence={standaloneSentence}
-            coveLinks={coveLinks}
-            className={standaloneNotice === null ? undefined : NOTICE_SURFACE_CLASS}
-          />
+          <p
+            role="status"
+            aria-live="polite"
+            className={standalone === null ? undefined : NOTICE_SURFACE_CLASS}
+          >
+            {standalone === null ? null : <MarkedLine {...standalone} coveLinks={coveLinks} />}
+          </p>
         </div>,
         document.body,
       )}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import type { ComponentProps } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -22,12 +23,16 @@ function draw({
   notice = null,
   links,
   anchor,
+  state,
+  tryAgain,
   chosen = () => undefined,
 }: {
   rows?: readonly ChoiceRow[];
   notice?: ChoiceNotice | null;
   links?: readonly ChoiceLink[];
   anchor?: DOMRect;
+  state?: ComponentProps<typeof ChoiceOverlay>["state"];
+  tryAgain?: ComponentProps<typeof ChoiceOverlay>["tryAgain"];
   chosen?: (row: ChoiceRow | null) => void;
 }) {
   render(
@@ -36,6 +41,8 @@ function draw({
       rows={rows}
       links={links}
       notice={notice}
+      state={state}
+      tryAgain={tryAgain}
       closeLabel="Close"
       onChoose={chosen}
       anchor={anchor}
@@ -66,17 +73,58 @@ test("announces the name it is given and heads the panel with the product's name
   expect(panel.firstElementChild?.textContent).toBe("Whisparr");
 });
 
-test("states the notice with nothing to choose, and its way out reads Close", () => {
-  draw({ rows: [], notice: { kind: "error", sentence: "Nothing was changed." } });
+test("states what Whisparr has beside the heading", () => {
+  draw({ state: "unmonitored" });
+
+  expect(screen.getByRole("menu").parentElement?.firstElementChild?.textContent).toBe(
+    "WhisparrUnmonitored",
+  );
+});
+
+test("states a problem in a box with nothing to choose, and its way out reads Close", () => {
+  draw({
+    rows: [],
+    notice: {
+      kind: "box",
+      tone: "problem",
+      text: { title: "Too many studios selected", body: "Select 1,000 or fewer." },
+    },
+  });
 
   expect(items().map((item) => item.textContent)).toEqual(["Close"]);
-  expect(screen.getByRole("status").textContent).toBe("Nothing was changed.");
+  const box = within(screen.getByRole("status")).getByRole("region", {
+    name: "Too many studios selected",
+  });
+  expect(within(box).getByText("Select 1,000 or fewer.")).toBeTruthy();
+});
+
+// A menu with no item in it is not a menu, so the panel names itself instead.
+test("a problem that can be asked again holds the only control, which has focus", async () => {
+  const user = userEvent.setup();
+  const onPress = vi.fn();
+  draw({
+    rows: [],
+    notice: {
+      kind: "box",
+      tone: "problem",
+      text: { title: "Cove could not reach Whisparr", body: "Check that Whisparr is running." },
+    },
+    tryAgain: { reason: null, onPress },
+  });
+
+  expect(screen.queryByRole("menu")).toBeNull();
+  const panel = screen.getByRole("group", { name: "Whisparr, 2 selected" });
+  const again = within(panel).getByRole("button", { name: "Try again" });
+  expect(document.activeElement).toBe(again);
+
+  await user.keyboard("{Enter}");
+  expect(onPress).toHaveBeenCalledTimes(1);
 });
 
 // A `menu` role admits menu items, groups and separators only, and a screen reader may drop a
 // status paragraph inside one.
 test("states the notice in the panel, outside the menu role", () => {
-  draw({ notice: { kind: "warning", sentence: "Cove is waiting for Whisparr." } });
+  draw({ notice: { kind: "line", mark: "busy", sentence: "Cove is waiting for Whisparr." } });
 
   const status = screen.getByRole("status");
   const menu = screen.getByRole("menu");
@@ -204,7 +252,8 @@ test.each([
     draw({
       rows: [],
       notice: {
-        kind: "warning",
+        kind: "line",
+        mark: "problem",
         sentence: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
       },
       chosen: (row) => answers.push(row),

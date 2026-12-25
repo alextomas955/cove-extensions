@@ -14,12 +14,8 @@ import {
 } from "../common/lib/testSetup";
 import {
   ACTION_ADD_ALL_MISSING,
-  ACTION_DID_NOT_REACH_WHISPARR,
   ACTION_REFLECT_OWNED,
-  ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
-  ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-  INSTANCE_REFUSED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   TRY_AGAIN,
@@ -95,6 +91,9 @@ function control(): HTMLButtonElement {
 const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 
+const REFUSED = "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
+const NOT_FINISHED = "Cove could not finish the change. Try again.";
+
 // The mark or the spinner, and the tick when the entity is monitored.
 function glyphs(): number {
   return control().querySelectorAll("svg").length;
@@ -113,12 +112,24 @@ async function answered(): Promise<void> {
   });
 }
 
-// Every sentence a live region states. The regions stay mounted while they have nothing to say.
+// What each live region states. The regions stay mounted while they have nothing to say. A box reads
+// as its heading and its body, joined as the two sentences they are.
 function notices(): string[] {
   return screen
     .queryAllByRole("status")
-    .map((region) => region.textContent)
+    .map((region) => {
+      const box = within(region).queryByRole("region");
+      if (box === null) return region.textContent;
+      const heading = within(box).getByRole("heading").textContent;
+      const body = within(box).queryByRole("paragraph")?.textContent;
+      return body === undefined ? heading : `${heading}. ${body}`;
+    })
     .filter((text) => text !== "");
+}
+
+// The panel of a problem that can be asked again, which holds no menu.
+function askAgainPanel(): HTMLElement {
+  return screen.getByRole("group", { name: "Whisparr: Unknown" });
 }
 
 function noticeRegion(): HTMLElement {
@@ -241,20 +252,16 @@ test("a failed read names no state, draws the mark with no tick, and its press o
 
   await user.click(button);
 
-  expect(notices()).toEqual(["Cove could not read this studio from Whisparr."]);
-  expect(
-    within(screen.getByRole("menu"))
-      .getAllByRole("menuitem")
-      .map((row) => row.textContent),
-  ).toEqual([TRY_AGAIN]);
+  expect(notices()).toEqual(["Cove could not read this studio from Whisparr"]);
+  expect(within(askAgainPanel()).getAllByRole("button")).toHaveLength(1);
   expect(posted()).toEqual([]);
 
   answerSetupReadAgain();
   readAnswer = () => jsonResponse(view());
-  await user.click(screen.getByRole("menuitem", { name: TRY_AGAIN }));
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   expect(
-    await screen.findByRole("menuitemradio", {
+    await screen.findByRole("menuitem", {
       name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
     }),
   ).toBeTruthy();
@@ -406,7 +413,7 @@ test("choosing a scope posts it, with no identifier of any kind, and reads the s
   render(studio(42));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
   await confirm(SCOPE_FUTURE_SCENES, user);
 
   const [sent] = callsTo("POST", "entity/studio/42/monitor");
@@ -420,47 +427,43 @@ test("choosing a scope posts it, with no identifier of any kind, and reads the s
   });
 });
 
-// Whisparr excludes the older scenes rather than adding them, and widening the scope does not undo
-// the exclusions, so the row says so before it is pressed.
-test("the new-releases row says Whisparr excludes older scenes for good", async () => {
+test("the menu states what Whisparr has beside its heading", async () => {
   const user = userEvent.setup();
   render(studio(1));
   await openMenu(user);
 
-  expect(
-    screen.getByRole("menuitemradio", {
-      name: SCOPE_FUTURE_SCENES,
-      description:
-        "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
-    }),
-  ).toBeTruthy();
+  expect(screen.getByRole("menu").parentElement?.firstElementChild?.textContent).toBe(
+    "WhisparrUnmonitored",
+  );
 });
 
-// Unmonitoring changes no scene, so the row says what stays wanted before it is pressed.
-test("the unmonitor row says the scenes Whisparr already monitors stay monitored", async () => {
-  const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  render(studio(1));
-  await openMenu(user);
-
-  expect(
-    screen.getByRole("menuitem", {
-      name: UNMONITOR,
-      description: "Scenes already monitored stay monitored and can still download.",
-    }),
-  ).toBeTruthy();
-});
-
-test("while Whisparr has not answered a press, the menu says it is waiting", async () => {
+test("while Whisparr has not answered a press, a line under the closed menu says Cove is waiting", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = NEVER;
   render(studio(1));
-  await openMenu(user);
 
-  await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await pressReflectOwned(user);
 
+  expect(screen.queryByRole("menu")).toBeNull();
   expect(notices()).toEqual(["Cove is waiting for Whisparr."]);
+});
+
+test("Unmonitor keeps the menu open, with its result and the rows for the new state", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  render(studio(1));
+  await openMenu(user);
+  actionAnswer = () => jsonResponse(view());
+  readAnswer = () => jsonResponse(view());
+
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+
+  expect(await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: UNMONITOR })).toBeNull();
+  await waitFor(() => {
+    expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
+  });
 });
 
 test("pressing All Scenes again asks and sends it, so a job that stopped can be repeated", async () => {
@@ -496,6 +499,7 @@ test("an item already on its way is not pressable again", async () => {
   await openMenu(user);
 
   await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await user.click(control());
 
   const rows = [
     ...screen.getAllByRole("menuitemradio"),
@@ -539,7 +543,7 @@ test("add all missing is pressed at its own route", async () => {
   expect(posted()).toEqual(["entity/studio/1/add-all-missing"]);
 });
 
-test("a failed setup check disables every row and states the reason beneath them", async () => {
+test("a failed setup check disables every row and states the reason above them", async () => {
   const user = userEvent.setup();
   const failing = setupFailing({
     kind: "hardLinks",
@@ -613,31 +617,24 @@ test.each([
 const NEEDS_CONFIGURE =
   "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
 
-test("an account that cannot configure extensions finds every row unavailable, saying why", async () => {
-  const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  render(
-    withQueryClient(
-      <WhisparrStudioActions studio={{ id: 1 }} />,
-      createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false, canOpenSettings: false }),
-    ),
+function studioForReader(scope: "futureScenes" | "allScenes" | null) {
+  readAnswer = () => jsonResponse(view({ monitored: scope !== null, scope }));
+  return withQueryClient(
+    <WhisparrStudioActions studio={{ id: 1 }} />,
+    createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false, canOpenSettings: false }),
   );
+}
+
+test("an account that cannot configure extensions reads the scope and is offered no row", async () => {
+  const user = userEvent.setup();
+  render(studioForReader("futureScenes"));
   await openMenu(user);
 
-  const menu = within(screen.getByRole("menu"));
-  const rows = [
-    ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
-    ...menu.getAllByRole<HTMLButtonElement>("menuitem"),
-  ];
-  expect(rows.length).toBeGreaterThan(0);
-  for (const row of rows) {
-    expect(isUnavailable(row), row.textContent).toBe(true);
-    expect(row.getAttribute("title"), row.textContent).toContain(NEEDS_CONFIGURE);
-  }
+  expect(screen.getByRole("term").textContent).toBe("Scope");
+  expect(screen.getByRole("definition").textContent).toBe("New releases");
   expect(notices()).toEqual([NEEDS_CONFIGURE]);
-
-  await user.click(rows[0]);
-  expect(posted()).toEqual([]);
+  expect(screen.queryAllByRole("menuitemradio")).toEqual([]);
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Close"]);
 });
 
 test("a press Cove refuses for want of a permission names it and offers no Try again", async () => {
@@ -652,8 +649,9 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
   await waitFor(() => {
     expect(notices()).toEqual([NEEDS_CONFIGURE]);
   });
-  expect(screen.queryByText(ACTION_DID_NOT_REACH_WHISPARR)).toBeNull();
-  expect(screen.queryByRole("menuitem", { name: TRY_AGAIN })).toBeNull();
+  await user.click(control());
+  expect(notices()).toEqual([NEEDS_CONFIGURE]);
+  expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
 });
 
 async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Promise<void> {
@@ -670,31 +668,32 @@ test("an action the server answered and refused states the reason, until the nex
   await pressReflectOwned(user);
 
   await waitFor(() => {
-    expect(notices()).toEqual([INSTANCE_REFUSED]);
+    expect(notices()).toEqual([REFUSED]);
   });
   expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
 
   actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
-  await user.click(await screen.findByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
+  await pressReflectOwned(user);
 
   await waitFor(() => {
     expect(notices()).toEqual([]);
   });
 });
 
-test("a run the action started is stated as started while it goes on", async () => {
+test.each([
+  ["pending", "The job waits for other jobs. Its result will be in Settings → Operations → Jobs."],
+  ["running", "The job is running. Its result is in Settings → Operations → Jobs."],
+] as const)("a %s job the action started is stated while it goes on", async (state, sentence) => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "job-status/job-1", jobStatus(state));
   render(studio(1));
 
   await pressReflectOwned(user);
 
   await waitFor(() => {
-    expect(notices()).toEqual([
-      "The job started. Its progress is in Settings → Operations → Jobs.",
-    ]);
+    expect(notices()).toEqual([sentence]);
   });
 });
 
@@ -706,7 +705,7 @@ test("a scope change that started no run states the scope it left", async () => 
   render(studio(1));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
   await confirm(SCOPE_FUTURE_SCENES, user);
 
   await waitFor(() => {
@@ -764,12 +763,8 @@ test("a run that completed states its own result line and reads the entity again
 });
 
 test.each([
-  ["a failure", () => Promise.reject(new Error("nothing answered")), ACTION_DID_NOT_REACH_WHISPARR],
-  [
-    "a refused action",
-    () => jsonResponse({ jobId: null, refusal: "instanceRefused" }),
-    INSTANCE_REFUSED,
-  ],
+  ["a failure", () => Promise.reject(new Error("nothing answered")), NOT_FINISHED],
+  ["a refused action", () => jsonResponse({ jobId: null, refusal: "instanceRefused" }), REFUSED],
 ])("%s notice appears exactly once whichever way the menu is", async (_named, answer, sentence) => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
@@ -780,25 +775,24 @@ test.each([
   await waitFor(() => {
     expect(notices()).toEqual([sentence]);
   });
-  const notice = noticeRegion();
+
+  // The notice stands outside the subtree inside the host's clipping hero.
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(control().parentElement?.contains(noticeRegion())).toBe(false);
+
+  await user.click(control());
 
   // With the menu open the notice sits in the menu's own panel, above the rows and outside the
   // menu role, so a panel taller than the window does not scroll it out of sight.
+  expect(notices()).toEqual([sentence]);
+  const notice = noticeRegion();
   const menu = screen.getByRole("menu");
   expect(menu.contains(notice)).toBe(false);
   expect(notice.parentElement).toBe(menu.parentElement);
   expect(menu.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_PRECEDING).toBeGreaterThan(
     0,
   );
-  // The notice leaves the subtree inside the host's clipping hero.
-  expect(control().parentElement?.contains(notice)).toBe(false);
-
-  await user.click(control());
-
-  expect(screen.queryByRole("menu")).toBeNull();
-  expect(notices()).toEqual([sentence]);
   expect(document.body.textContent.split(sentence)).toHaveLength(2);
-  expect(control().parentElement?.contains(noticeRegion())).toBe(false);
 });
 
 test.each([
@@ -814,17 +808,15 @@ test.each([
   render(studio(1));
   await pressReflectOwned(user);
   await waitFor(() => {
-    expect(notices()).toEqual([INSTANCE_REFUSED]);
+    expect(notices()).toEqual([REFUSED]);
   });
-  await user.click(control());
-  expect(notices()).toEqual([INSTANCE_REFUSED]);
 
   await dismiss(user);
 
   expect(notices()).toEqual([]);
 });
 
-test("a job that stops after its started notice was dismissed still says so", async () => {
+test("a job that stops after its running notice was dismissed still says so", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
@@ -832,10 +824,9 @@ test("a job that stops after its started notice was dismissed still says so", as
   onRoute("GET", "job-status/job-1", () => jsonResponse(jobStatus(state)));
   render(studio(1));
   await pressReflectOwned(user);
-  await user.click(control());
   await waitFor(() => {
     expect(notices()).toEqual([
-      "The job started. Its progress is in Settings → Operations → Jobs.",
+      "The job is running. Its result is in Settings → Operations → Jobs.",
     ]);
   });
 
@@ -859,7 +850,7 @@ test("a press refused for no quality profile keeps its reason after the read bac
   render(studio(1));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
   await confirm(SCOPE_FUTURE_SCENES, user);
 
   // The read that follows answers no refusal, because the read route composes no add.
@@ -881,7 +872,7 @@ test("a refused add all missing states the reason, on an answer carrying no view
   await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
 
   await waitFor(() => {
-    expect(notices()).toEqual([INSTANCE_REFUSED]);
+    expect(notices()).toEqual([REFUSED]);
   });
   await answered();
 });
@@ -896,7 +887,7 @@ test("nothing pressed at all leaves no notice anywhere in the document", async (
 
 // The menu is available, so nothing is stated in the control's own name. Beneath the control the
 // sentence would stand on the page with no gesture behind it.
-test("a read answering that the instance declined states that in the menu only", async () => {
+test("a read answering that the instance declined states that in the panel only", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ refusal: "instanceRefused" }));
   render(studio(1));
@@ -906,8 +897,10 @@ test("a read answering that the instance declined states that in the menu only",
   expect(control().getAttribute("aria-label")).toBe("Whisparr: Unknown");
 
   await user.click(control());
-  expect(notices()).toEqual([INSTANCE_REFUSED]);
-  expect(noticeRegion().parentElement).toBe(screen.getByRole("menu").parentElement);
+  expect(notices()).toEqual([
+    "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+  ]);
+  expect(askAgainPanel().contains(noticeRegion())).toBe(true);
 });
 
 test("with nothing connected the control opens only the sentence that links to the settings tab", async () => {
@@ -988,18 +981,14 @@ test("a read that did not reach Whisparr states it and offers to read again", as
   await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
 
   expect(notices()).toEqual(["Cove could not reach Whisparr. Check that Whisparr is running."]);
-  expect(
-    within(screen.getByRole("menu"))
-      .getAllByRole("menuitem")
-      .map((row) => row.textContent),
-  ).toEqual([TRY_AGAIN]);
+  expect(within(askAgainPanel()).getAllByRole("button")).toHaveLength(1);
 
   answerSetupReadAgain();
   readAnswer = () => jsonResponse(view());
-  await user.click(screen.getByRole("menuitem", { name: TRY_AGAIN }));
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   expect(
-    await screen.findByRole("menuitemradio", {
+    await screen.findByRole("menuitem", {
       name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
     }),
   ).toBeTruthy();
@@ -1069,7 +1058,7 @@ test("a read that keeps not reaching Whisparr is asked a bounded number of times
 
 test("a setup reading whose connection check failed is read again until it passes", async () => {
   const newReleasesRow = () =>
-    screen.getByRole<HTMLButtonElement>("menuitemradio", {
+    screen.getByRole<HTMLButtonElement>("menuitem", {
       name: (name) => name.startsWith(SCOPE_FUTURE_SCENES),
     });
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -1226,8 +1215,11 @@ test("a performer's Monitor asks before it sends and says nothing about narrowin
   await user.click(screen.getByRole("menuitem", { name: MONITOR }));
 
   const dialog = screen.getByRole("dialog", { name: MONITOR });
-  expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-  expect(dialog.textContent).not.toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  expect(
+    within(dialog).getByText(
+      "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
+    ),
+  ).toBeTruthy();
   expect(posted()).toEqual([]);
 });
 
@@ -1236,13 +1228,15 @@ test("All Scenes asks before it sends over a closed menu, and a cancel sends not
   render(studio(42));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
 
   const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-  expect(dialog.textContent).not.toContain("This covers");
-  expect(dialog.textContent).toContain(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE);
+  expect(
+    within(dialog).getByText(
+      "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
+    ),
+  ).toBeTruthy();
   expect(posted()).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -1257,7 +1251,7 @@ test("standing by All Scenes posts the scope the row carries", async () => {
   render(studio(42));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_ALL_SCENES }));
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: SCOPE_ALL_SCENES }),
   );
@@ -1274,11 +1268,11 @@ test("standing by All Scenes posts the scope the row carries", async () => {
 test.each([
   [
     SCOPE_FUTURE_SCENES,
-    "Whisparr adds this studio if it does not have it. Cove links the files you own to it. Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
+    "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.",
   ],
   [
     "Search all monitored",
-    "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That uses indexer traffic and disk.",
+    "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That can include better files for scenes you have.",
   ],
 ])("%s asks before it sends, and a cancel sends nothing", async (label, message) => {
   const user = userEvent.setup();
@@ -1306,7 +1300,7 @@ test("an outcome is drawn beneath the control where it is now, not where it was 
   await openMenu(user);
   control().getBoundingClientRect = () => new DOMRect(400, 300, 40, 40);
 
-  await user.click(screen.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES }));
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
   await confirm(SCOPE_FUTURE_SCENES, user);
   await screen.findByText("Monitored: new releases.");
 

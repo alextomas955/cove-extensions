@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { ADD_TO_WHISPARR, BULK_CLOSE } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
+import { noticeTextOf } from "../common/ui/Notice";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
@@ -61,8 +62,8 @@ export function MissingEntryDialog({
       <PortaledConfirm
         label={confirming.row.label}
         message={confirming.message}
-        // No later choice takes back what a confirmed row does.
-        destructive
+        // Cove cannot take the older scenes off Whisparr's exclusion list.
+        destructive={confirming.row.mode === "monitorNewReleases"}
         onConfirm={() => {
           onChoose(confirming.row.mode);
         }}
@@ -77,7 +78,11 @@ export function MissingEntryDialog({
     <ChoiceOverlay<EntryChoiceRow>
       name={ADD_TO_WHISPARR}
       rows={rows}
-      notice={choice.reason === null ? null : { kind: "warning", sentence: choice.reason }}
+      notice={
+        choice.reason === null
+          ? null
+          : { kind: "box", tone: "problem", text: noticeTextOf(choice.reason) }
+      }
       closeLabel={BULK_CLOSE}
       anchor={anchor}
       coveLinks={coveLinks}

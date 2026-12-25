@@ -56,8 +56,8 @@ describe("the ways one entity can be added", () => {
   it("says what each row does, with the entity named", () => {
     expect(choiceOver(CONNECTED).rows.map((row) => row.detail)).toEqual([
       "Whisparr adds this studio and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded.",
-      "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
-      "Whisparr monitors the whole back catalogue and downloads each scene when your indexers offer it.",
+      "New scenes can download. Older scenes go on Whisparr's exclusion list.",
+      "New and older scenes can download.",
     ]);
   });
 

@@ -156,13 +156,17 @@ public sealed record SetupCheckItem(
 /// <remarks>
 /// <c>Ready</c> is true only where every item passed or warned. The items hold one line per root folder the
 /// instance declares and one per Cove library path, both created by hand, so the list does not grow
-/// with the library.
+/// with the library. <c>MaxSearched</c> is how many scenes one selection may search for, and
+/// <c>MaxSelected</c> how many entities any other action on a selection may name, so the selection
+/// panel can state the limit before a press.
 /// </remarks>
 public sealed record SetupCheckView(
     bool Ready,
     DateTimeOffset CheckedAtUtc,
     IReadOnlyList<SetupCheckItem> Items,
-    WhisparrRenamingView Renaming);
+    WhisparrRenamingView Renaming,
+    int MaxSelected,
+    int MaxSearched);
 
 /// <summary>What Cove did about Whisparr's own file naming, and whether the person has seen it.</summary>
 /// <remarks>

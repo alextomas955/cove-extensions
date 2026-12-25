@@ -136,7 +136,9 @@ internal sealed class SetupCheck(
                         renamerActive,
                         stored.Connection?.RenamingTurnedOff,
                         naming,
-                        RenameFoldersReason(mediaManagement) is SetupFailureReason.RenameFoldersOn)));
+                        RenameFoldersReason(mediaManagement) is SetupFailureReason.RenameFoldersOn),
+                    WhisparrSync.MaxEntityIdsPerRequest,
+                    WhisparrSync.MaxSceneSearchIdsPerRequest));
         }
     }
 

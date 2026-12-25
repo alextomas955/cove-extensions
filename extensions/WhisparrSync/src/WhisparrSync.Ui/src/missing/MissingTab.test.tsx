@@ -262,7 +262,7 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
     expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
   });
   expect(screen.getByRole("note").textContent).toBe(
-    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+    "Cove could not reach Whisparr. Check that Whisparr is running.",
   );
   const before = hostCalls.length;
 
@@ -941,7 +941,9 @@ test("a refused add names the page's source, and opening the panel again clears 
   onRoute("GET", "entity/studio/7/missing/entry", () => jsonResponse(null, 500));
   await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
 
-  expect(await screen.findByText("Cove could not read the add options. Try again.")).toBeDefined();
+  expect(
+    await screen.findByRole("region", { name: "Cove could not read the add options" }),
+  ).toBeDefined();
   expect(screen.queryByText(refusal)).toBeNull();
 });
 

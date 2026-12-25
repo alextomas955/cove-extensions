@@ -147,12 +147,25 @@ export function useSetupReadAgain(): SetupReadAgain {
   return { pending: again.isPending, readAgain };
 }
 
-/** The same reason for a selection handler, which owns no React tree to hold a query in. */
-export async function readSetupReadiness(): Promise<string | null> {
+/** The setup as a selection handler reads it: the same reason, and how much one press may cover. */
+export interface SelectionReadiness {
+  readonly reason: string | null;
+  /** Null where the setup could not be read, which the reason then states. */
+  readonly limits: Pick<SetupCheckView, "maxSelected" | "maxSearched"> | null;
+}
+
+/** Read once per press, because a selection handler owns no React tree to hold a query in. */
+export async function readSetupReadiness(): Promise<SelectionReadiness> {
   try {
     const { data } = await whisparrSyncGetSetupCheck({ throwOnError: true });
-    return setupBlockReason({ view: data, failed: false, refused: false });
+    return {
+      reason: setupBlockReason({ view: data, failed: false, refused: false }),
+      limits: data,
+    };
   } catch (error) {
-    return setupBlockReason({ view: null, failed: true, refused: isPermissionRefusal(error) });
+    return {
+      reason: setupBlockReason({ view: null, failed: true, refused: isPermissionRefusal(error) }),
+      limits: null,
+    };
   }
 }

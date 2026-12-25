@@ -7,11 +7,11 @@ public sealed partial class WhisparrSync
 {
     // Each id fans out into a per-entity request against a third party, so an uncapped array is an
     // unbounded fan-out.
-    private const int MaxEntityIdsPerRequest = 1000;
+    internal const int MaxEntityIdsPerRequest = 1000;
 
     // The search verb becomes one search per scene against every indexer the instance has, so it
     // takes a lower bound than the other verbs.
-    private const int MaxSceneSearchIdsPerRequest = 100;
+    internal const int MaxSceneSearchIdsPerRequest = 100;
 
     // The bound is applied before anything is encoded, so nothing is partially applied, and the
     // refusal carries the bound so the browser can name the limit. An empty selection is refused

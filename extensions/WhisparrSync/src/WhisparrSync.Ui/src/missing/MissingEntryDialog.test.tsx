@@ -37,10 +37,8 @@ test("offers one row per mode the instance named", () => {
     "Add without monitoringWhisparr adds this studio and its scenes, " +
       "and Cove links the files you already have. " +
       "Nothing is monitored or downloaded.",
-    "Monitor new releasesWhisparr adds every older scene to its exclusion list. " +
-      "Selecting Monitor all scenes later does not remove them.",
-    "Monitor all scenesWhisparr monitors the whole back catalogue and downloads each scene " +
-      "when your indexers offer it.",
+    "Monitor new releasesNew scenes can download. Older scenes go on Whisparr's exclusion list.",
+    "Monitor all scenesNew and older scenes can download.",
   ]);
 });
 
@@ -65,7 +63,7 @@ test("answers the new-releases row only once the confirmation is accepted", asyn
   expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
   const confirmation = screen.getByRole("dialog", { name: "Monitor new releases" });
   expect(confirmation.textContent).toContain(
-    "Whisparr adds every older scene to its exclusion list. Selecting Monitor all scenes later does not remove them.",
+    "Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them.",
   );
 
   await user.click(within(confirmation).getByRole("button", { name: "Monitor new releases" }));
@@ -90,13 +88,10 @@ test.each([
     expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
     const confirmation = screen.getByRole("dialog", { name: "Monitor all scenes" });
     expect(confirmation.textContent).toContain(
-      "Whisparr monitors every scene it has that you do not own, including older ones.",
-    );
-    expect(confirmation.textContent).toContain(
-      "To get older scenes now, select Search all monitored.",
+      "New and older scenes that you do not have download when your indexers offer them.",
     );
     expect(
-      confirmation.textContent.includes("Selecting Monitor new releases later does not undo this."),
+      confirmation.textContent.includes("Monitor new releases does not stop the older ones."),
     ).toBe(namesTheScope);
 
     await user.click(within(confirmation).getByRole("button", { name: "Monitor all scenes" }));

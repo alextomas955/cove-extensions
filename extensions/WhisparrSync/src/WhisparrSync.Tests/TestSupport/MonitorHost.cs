@@ -87,7 +87,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     public static WhisparrRenamingView NoRenaming { get; } = new(false, false, false, false, false);
 
     /// <summary>A setup reading with every check passed.</summary>
-    public static SetupCheckView Ready { get; } = new(true, DateTimeOffset.UnixEpoch, [], NoRenaming);
+    public static SetupCheckView Ready { get; } = new(true, DateTimeOffset.UnixEpoch, [], NoRenaming, 1000, 100);
 
     /// <summary>A setup reading whose hard-link check failed.</summary>
     // Two checks failed, so a refusal naming the first one is told apart from one naming any.
@@ -108,7 +108,9 @@ internal sealed class MonitorHost : IAsyncDisposable
                 SetupFailureReason.NotRegistered,
                 null),
         ],
-        NoRenaming);
+        NoRenaming,
+        1000,
+        100);
 
     /// <summary>A setup reading whose connection check could not reach the instance.</summary>
     public static SetupCheckView Unreachable { get; } = new(
@@ -122,7 +124,9 @@ internal sealed class MonitorHost : IAsyncDisposable
                 SetupFailureReason.Unreachable,
                 null),
         ],
-        NoRenaming);
+        NoRenaming,
+        1000,
+        100);
 
     // What every setup reading this host takes answers, so a route case asserts its own verbs rather
     // than the reads a real check would add. A case about the gate supplies a failing one, and a case

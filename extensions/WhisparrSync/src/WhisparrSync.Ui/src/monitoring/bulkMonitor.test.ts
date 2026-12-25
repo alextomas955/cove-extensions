@@ -27,15 +27,9 @@ function posts(): HostCall[] {
 const { monitorSelected } = await import("./bulkMonitor");
 const {
   ACTION_SEARCH_ALL_MONITORED,
-  ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE,
-  ALL_SCENES_ADDS_THE_BACK_CATALOGUE,
   BULK_CLOSE,
-  bulkSelectionIsOverTheBoundSentence,
-  RUN_WAS_NOT_STARTED,
   SCOPE_ALL_SCENES,
-  NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SCOPE_FUTURE_SCENES,
-  SETUP_COULD_NOT_BE_READ_ELSEWHERE,
   SETUP_IS_BEING_CHECKED,
 } = await import("../common/ui/copy");
 
@@ -50,6 +44,15 @@ function labels(): string[] {
 function panel(menu: HTMLElement = screen.getByRole("menu")): HTMLElement {
   if (menu.parentElement === null) throw new Error("the menu has no panel");
   return menu.parentElement;
+}
+
+// The heading and the body of the box the panel states a problem or a result in.
+function box(): (string | null)[] {
+  const stated = within(screen.getByRole("status")).getByRole("region");
+  return [
+    within(stated).getByRole("heading").textContent,
+    within(stated).queryByRole("paragraph")?.textContent ?? null,
+  ];
 }
 
 // Leaves the choice once its rows have arrived, which is after the setup read settles.
@@ -157,7 +160,7 @@ test("leaving without choosing returns the cancelled result and posts nothing", 
   expect(posts()).toEqual([]);
 });
 
-test("the panel opens at once and says the setup is being checked until it answers", async () => {
+test("the panel opens at once with rows that cannot be pressed until the setup check answers", async () => {
   onRoute(
     "GET",
     SETUP,
@@ -170,8 +173,11 @@ test("the panel opens at once and says the setup is being checked until it answe
   const { running } = await open("studios", [7]);
 
   expect(within(panel()).getByRole("status").textContent).toBe(SETUP_IS_BEING_CHECKED);
-  expect(labels()).toEqual([BULK_CLOSE]);
-  await choose(BULK_CLOSE);
+  const rows = screen.getAllByRole("menuitem");
+  expect(rows).toHaveLength(4);
+  for (const row of rows) expect(row.getAttribute("aria-disabled"), row.textContent).toBe("true");
+  await userEvent.click(rows[2]);
+  await userEvent.keyboard("{Escape}");
 
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(posts()).toEqual([]);
@@ -242,7 +248,8 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
 
   const { running } = await open("studios", [7]);
 
-  expect(await screen.findByText(SETUP_COULD_NOT_BE_READ_ELSEWHERE)).toBeTruthy();
+  await screen.findByRole("menuitem", { name: BULK_CLOSE });
+  expect(box()).toEqual(["Cove could not check the Whisparr Sync setup", "Reload the page."]);
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 
@@ -259,10 +266,10 @@ test("offers the search row last and neither of the other two secondary actions"
 
   await screen.findByRole("menuitem", { name: UNMONITOR });
   expect(labels()).toEqual([
-    `${SCOPE_FUTURE_SCENES}${NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES}`,
-    `${SCOPE_ALL_SCENES}Whisparr monitors the whole back catalogue and downloads each scene when your indexers offer it.`,
-    `${UNMONITOR}Scenes already monitored stay monitored and can still download.`,
-    `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches for every monitored scene and downloads what it finds.`,
+    `${SCOPE_FUTURE_SCENES}New scenes can download. Older scenes go on Whisparr's exclusion list.`,
+    `${SCOPE_ALL_SCENES}New and older scenes can download.`,
+    `${UNMONITOR}Scenes already monitored can still download.`,
+    `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches now and downloads what it finds.`,
   ]);
   await leave();
   await running;
@@ -276,7 +283,7 @@ test("states on each row what the single studio menu states", async () => {
   expect(
     await screen.findByRole("menuitem", {
       name: UNMONITOR,
-      description: "Scenes already monitored stay monitored and can still download.",
+      description: "Scenes already monitored can still download.",
     }),
   ).toBeTruthy();
   await leave();
@@ -311,7 +318,8 @@ test("a selection over the bound is refused in this product's own sentence and r
   await choose(SCOPE_FUTURE_SCENES);
   await answerDialog(SCOPE_FUTURE_SCENES);
 
-  expect(await screen.findByText(bulkSelectionIsOverTheBoundSentence(1000))).toBeTruthy();
+  await screen.findByRole("menuitem", { name: BULK_CLOSE });
+  expect(box()).toEqual(["Select 1000 or fewer at a time", "Nothing was changed."]);
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 
@@ -326,9 +334,9 @@ test("no part of the refusal body reaches the sentence the reader is shown", asy
   await choose(SCOPE_FUTURE_SCENES);
   await answerDialog(SCOPE_FUTURE_SCENES);
 
-  await screen.findByText(RUN_WAS_NOT_STARTED);
+  await screen.findByRole("menuitem", { name: BULK_CLOSE });
+  expect(box()).toEqual(["Cove could not start the job", "Try again."]);
   const shown = document.body.textContent;
-  expect(shown).toContain(RUN_WAS_NOT_STARTED);
   for (const word of ["InvalidOperationException", "Whisparr.Api.V3", "SOMETHING_ELSE", "500"]) {
     expect(shown, word).not.toContain(word);
   }
@@ -359,52 +367,56 @@ test("a selection the route accepts returns the success result and opens no furt
   expect(document.body.textContent).toBe("");
 });
 
-test("choosing Monitor new releases over studios posts nothing until the confirmation is answered", async () => {
+test.each([
+  ["studios", 1001, "Too many studios selected"],
+  ["performers", 1001, "Too many performers selected"],
+])("a selection of %s over the limit states it and offers no row", async (type, count, title) => {
   answerSetup(SETUP_READY);
 
-  const { running } = await open("studios", [7, 8]);
-  await choose(SCOPE_FUTURE_SCENES);
+  const { running } = await open(
+    type,
+    Array.from({ length: count }, (_, index) => index + 1),
+  );
 
-  const dialog = await screen.findByRole("dialog");
-  expect(dialog.textContent).toContain("This covers 2 studios.");
-  expect(dialog.textContent).toContain(NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES);
-  expect(posts()).toEqual([]);
-
-  await answerDialog(SCOPE_FUTURE_SCENES);
-  await running;
-  expect(posts().map((call) => call.body)).toEqual([
-    { entityType: "studios", verb: "monitor", scope: "futureScenes", entityIds: [7, 8] },
-  ]);
+  await screen.findByRole("menuitem", { name: BULK_CLOSE });
+  expect(box()).toEqual([title, "Select 1,000 or fewer."]);
+  expect(labels()).toEqual([BULK_CLOSE]);
+  await choose(BULK_CLOSE);
+  await expect(running).resolves.toEqual({ cancelled: true });
 });
 
-// Only a studio has a narrower scope to go back to, so only its confirmation names one.
 test.each([
   {
     entityType: "studios",
+    row: SCOPE_FUTURE_SCENES,
+    title: "Monitor new releases of 2 studios",
+    states:
+      "Whisparr adds the studios it does not have. New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.",
+  },
+  {
+    entityType: "studios",
     row: SCOPE_ALL_SCENES,
-    covers: "This covers 2 studios.",
-    namesTheScope: true,
+    title: "Monitor all scenes of 2 studios",
+    states:
+      "Whisparr adds the studios it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
   },
   {
     entityType: "performers",
     row: MONITOR,
-    covers: "This covers 2 performers.",
-    namesTheScope: false,
+    title: "Monitor 2 performers",
+    states:
+      "Whisparr adds the performers it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
   },
 ])(
   "choosing $row over $entityType posts nothing until the confirmation is answered",
-  async ({ entityType, row, covers, namesTheScope }) => {
+  async ({ entityType, row, title, states }) => {
     answerSetup(SETUP_READY);
 
     const { running } = await open(entityType, [7, 8]);
     await choose(row);
 
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain(ALL_SCENES_ADDS_THE_BACK_CATALOGUE);
-    expect(dialog.textContent).toContain(covers);
-    expect(dialog.textContent.includes(ALL_SCENES_IS_NOT_UNDONE_BY_A_LATER_SCOPE_CHANGE)).toBe(
-      namesTheScope,
-    );
+    const dialog = await screen.findByRole("dialog", { name: title });
+    expect(within(dialog).getByText(states)).toBeTruthy();
     expect(posts()).toEqual([]);
 
     await answerDialog(row);
@@ -430,10 +442,12 @@ test("choosing the search posts nothing until the confirmation is answered", asy
   const { running } = await open("studios", [7, 8]);
   await choose(ACTION_SEARCH_ALL_MONITORED);
 
-  expect((await screen.findByRole("dialog")).textContent).toContain(
-    "Whisparr searches for every scene it monitors for these studios and downloads",
+  const dialog = await screen.findByRole("dialog", {
+    name: "Search all monitored scenes of 2 studios",
+  });
+  expect(dialog.textContent).toContain(
+    "Whisparr searches for every scene it monitors for these studios and downloads what it finds. That can include better files for scenes you have.",
   );
-  expect(document.body.textContent).toContain("This covers 2 studios.");
   expect(posts()).toEqual([]);
 
   await answerDialog(ACTION_SEARCH_ALL_MONITORED);
@@ -467,19 +481,6 @@ test("heads the panel with the product's name and the count, and draws no paragr
   await running;
 });
 
-test("states a refusal over the selection it was refused for", async () => {
-  onRoute("GET", SETUP, () => Promise.reject(new Error("nothing answered")));
-
-  const { running } = await open("studios", [7, 8, 9]);
-
-  const menu = await screen.findByRole("menu", { name: "Whisparr, 3 selected" });
-  await waitFor(() => {
-    expect(panel(menu).textContent).toContain(SETUP_COULD_NOT_BE_READ_ELSEWHERE);
-  });
-  await choose(BULK_CLOSE);
-  await running;
-});
-
 test("a failed setup check is stated, and nothing is offered", async () => {
   answerSetup(
     setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
@@ -487,10 +488,11 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 
   const { running } = await open("performers", [7]);
 
-  const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
-  expect(link.parentElement?.textContent).toBe(
-    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-  );
+  await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
+  expect(box()).toEqual([
+    "Whisparr is not connected",
+    "Connect it in Settings → Extensions → Whisparr Sync.",
+  ]);
   expect(labels()).toEqual([BULK_CLOSE]);
   await choose(BULK_CLOSE);
 
@@ -553,12 +555,8 @@ test.each([
 
     await monitorTwoStudios();
 
-    const menu = await screen.findByRole(
-      "menu",
-      { name: "Whisparr, 2 selected" },
-      { timeout: 3000 },
-    );
-    expect(panel(menu).textContent).toContain(line);
+    await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+    expect(box()).toEqual(["Unmonitor 2 studios", line]);
     await choose(BULK_CLOSE);
   },
 );

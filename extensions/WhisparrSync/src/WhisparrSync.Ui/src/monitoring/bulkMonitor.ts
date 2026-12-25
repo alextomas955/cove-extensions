@@ -10,14 +10,21 @@ import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { reportWhenRunEnds } from "../common/lib/runReport";
 import { whisparrSyncBulkMonitor } from "../wire";
+import { noticeTextOf } from "../common/ui/Notice";
 import {
-  chooseForSelection,
   chooseOnceSetUp,
   confirmChoice,
   selectionRefusalSentence,
+  stateOverSelection,
 } from "../common/ui/selectionChoice";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorButton";
-import { bulkMonitorActions, monitorConfirmation, type SelectableKind } from "./monitorMenuLogic";
+import {
+  bulkMonitorActions,
+  cannotBeUndone,
+  monitorConfirmation,
+  selectionTitle,
+  type SelectableKind,
+} from "./monitorMenuLogic";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural. The read route takes the singular, so the two spellings meet here.
@@ -36,18 +43,24 @@ export async function monitorSelected(
   }
 
   // The setup is read rather than any entity in the selection.
-  const chosen = await chooseOnceSetUp(
-    bulkMonitorActions(kind).map((action) => ({ ...action, icon: MONITOR_ITEM_ICON[action.key] })),
-    payload.entityIds.length,
-  );
+  const count = payload.entityIds.length;
+  const rows = bulkMonitorActions(kind).map((action) => ({
+    ...action,
+    icon: MONITOR_ITEM_ICON[action.key],
+  }));
+  const chosen = await chooseOnceSetUp({ rows: () => rows, count, kind });
 
   if (chosen === null) {
     return { cancelled: true };
   }
 
-  // Every confirmed row starts downloads or cannot be undone from Cove.
-  const confirmation = monitorConfirmation(chosen.row, payload.entityIds.length, kind);
-  if (confirmation !== null && !(await confirmChoice(chosen.label, confirmation, true))) {
+  const { label, row } = chosen;
+  const title = selectionTitle(row, count, kind);
+  const message = monitorConfirmation(row, count, kind);
+  if (
+    message !== null &&
+    !(await confirmChoice({ label, title, message, destructive: cannotBeUndone(row) }))
+  ) {
     return { cancelled: true };
   }
 
@@ -68,17 +81,12 @@ export async function monitorSelected(
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay the offer path reaches when it has nothing to offer.
-    await chooseForSelection(
-      [],
-      payload.entityIds.length,
-      selectionRefusalSentence(refusal),
-      "error",
-    );
+    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(refusal)));
     return { cancelled: true };
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(kind, payload.entityIds, jobId);
+  void reportWhenRunEnds(title, kind, payload.entityIds, jobId);
 
   return {};
 }

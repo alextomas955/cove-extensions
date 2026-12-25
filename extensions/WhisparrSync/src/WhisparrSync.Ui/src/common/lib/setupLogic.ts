@@ -2,7 +2,7 @@
  * Why a control that changes Whisparr is unavailable, read off the setup checks. The server refuses
  * the same requests until every check passes, so a control that offered one would only be refused.
  */
-import type { SetupCheckKind, SetupCheckView } from "../../wire";
+import type { SetupCheckKind, SetupCheckView, SetupFailureReason } from "../../wire";
 import {
   SETUP_COULD_NOT_BE_READ,
   SETUP_COULD_NOT_BE_READ_ELSEWHERE,
@@ -35,7 +35,10 @@ export interface SetupRead {
  */
 export function setupBlockReason(
   read: SetupRead,
-  sentence: (kind: SetupCheckKind | undefined) => string = setupIncompleteReason,
+  sentence: (
+    kind: SetupCheckKind | undefined,
+    reason?: SetupFailureReason | null,
+  ) => string = setupIncompleteReason,
   unread: string = SETUP_COULD_NOT_BE_READ_ELSEWHERE,
 ): string | null {
   if (read.refused) return SETUP_NEEDS_VIDEOS_VIEW;
@@ -43,8 +46,11 @@ export function setupBlockReason(
   if (read.view === null) return SETUP_IS_BEING_CHECKED;
   if (read.view.ready) return null;
   const failed = read.view.items.filter((item) => item.state === "failed");
-  const step = STEP_ORDER.find((kind) => failed.some((item) => item.kind === kind));
-  return sentence(step ?? failed[0]?.kind);
+  const step =
+    STEP_ORDER.map((kind) => failed.find((item) => item.kind === kind)).find(
+      (item) => item !== undefined,
+    ) ?? failed.at(0);
+  return sentence(step?.kind, step?.reason);
 }
 
 const STEP_ORDER: readonly SetupCheckKind[] = ["connection", "callback"];

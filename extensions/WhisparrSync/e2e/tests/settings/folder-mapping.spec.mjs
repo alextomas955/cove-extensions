@@ -123,7 +123,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
         timeout: LINK_BUDGET_MS,
       })
       .toBe(true);
-    await expect(monitoredMenu(page), "the menu closed itself over the action").toBeVisible();
+    await expect(monitoredMenu(page), "the menu covers the control's own result").toBeHidden();
   });
 
   await test.step("blanking the field withdraws the stated path", async () => {

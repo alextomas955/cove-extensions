@@ -167,7 +167,8 @@ user that owns your library instead, which is normally the user Whisparr runs as
 
 A control that changes Whisparr reads _Whisparr Sync setup is not finished. The \<check\> check
 failed. Finish the setup in Settings → Extensions → Whisparr Sync._ While the connection check fails,
-it reads _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync._ instead. Fix that
+it reads _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync._ instead, or
+_Cove could not reach Whisparr. Check that Whisparr is running._ when Whisparr does not answer. Fix that
 check, as [A setup check fails](#a-setup-check-fails) describes.
 
 A job that you start, or that starts when you turn monitoring on, checks the setup again when it
@@ -456,36 +457,35 @@ Cove shows one reason, not several. Open the button's menu to read it.
 | Cove could not reach Whisparr. Check that Whisparr is running.                                                                   | See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr).                                                                                                                                              |
 | Cove could not read this studio from Whisparr.                                                                                   | Cove's own read failed, so it is not known whether Whisparr was asked. The button is named **Whisparr: Unknown** rather than unmonitored, because not knowing is a different fact from Whisparr monitoring nothing. Select **Try again**. |
 | Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                              | Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr status read needs, so reading again would be refused too. Ask an administrator to add it to your role.                                  |
-| Your Cove account cannot change Whisparr. It needs permission to configure extensions.                                           | On every row. See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr).                                                                                                          |
+| Your Cove account cannot change Whisparr. It needs permission to configure extensions.                                           | The menu has no rows that change anything. See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr).                                                                             |
 | Cove is waiting for Whisparr.                                                                                                    | A request is still on its way. Every row is unavailable until it settles.                                                                                                                                                                 |
-| Whisparr does not monitor this studio.                                                                                           | On **Unmonitor**, while Whisparr does not monitor the entity.                                                                                                                                                                             |
+| Whisparr refused the request. The reason is in Whisparr's System → Log Files.                                                    | Whisparr refused the read the page opens with. Select **Try again** after you fix the cause.                                                                                                                                              |
 
-The second to the seventh are read when the page opens. For the second to the fourth and the
-seventh, the menu opens with only the reason and no rows. For the fifth and the sixth, it offers only
-**Try again**, which reads the setup and the entity again.
+The first sentence of a problem is the heading of a box in the menu, and the rest is under it. Except
+for a failed setup check, the menu then has no rows. When a new read can answer differently, the box
+offers **Try again**, which reads the setup and the entity again.
 With Whisparr not connected, the menu says _Whisparr is not connected. Connect it in Settings →
 Extensions → Whisparr Sync._, with a link to the Whisparr Sync settings tab.
 
 ### An action is refused with a sentence under the control
 
 These reasons are one attempt not finishing, so the control stays available. Fix the cause and try
-again. Except where the table says otherwise, nothing was sent, nothing was changed and no
-background job started. The same sentences follow **Monitor**, **Unmonitor** and a change of scope,
-as well as the three items.
+again. The same sentences follow **Monitor**, **Unmonitor** and a change of scope, as well as the
+three items.
 
 A scene tab states five of these under its buttons: the quality profile, root folder and folder
 reasons after **Add to Whisparr**, and _Whisparr refused the change_ and _Cove could not finish the
-change_ after any button. After **Exclude**, a refusal reads _Whisparr refused the request_, and no
-answer from Whisparr reads _Cove could not reach Whisparr_, because the scene can be unmonitored
-already.
+change_ after any button. There, the last two also say _Nothing was changed._ After **Exclude** they
+do not, because the scene can be unmonitored already: a refusal reads _Whisparr refused the request_,
+and no answer from Whisparr reads _Cove could not reach Whisparr_.
 
 | What you see                                                                                                                           | What it means                                                                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.                                                            | On an action that adds. Cove reads the quality profile before the root folder, so an instance offering neither names the quality profile.                                                                                                                                                                                                                |
 | Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.                                                        | On an action that adds.                                                                                                                                                                                                                                                                                                                                  |
 | Cove could not reach Whisparr. Check that Whisparr is running.                                                                         | No answer came from Whisparr. When the change itself got no answer, Whisparr may still have made it. Reload the page once Whisparr is running to see its state.                                                                                                                                                                                          |
-| Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.                                      | Whisparr refused. When Whisparr answers the read the page opens with this way, the sentence appears in the menu when you open it.                                                                                                                                                                                                                        |
-| Cove could not finish the change. Nothing was changed. Try again.                                                                      | The request did not reach Whisparr, or failed inside Cove.                                                                                                                                                                                                                                                                                               |
+| Whisparr refused the change. The reason is in Whisparr's System → Log Files.                                                           | Whisparr refused.                                                                                                                                                                                                                                                                                                                                        |
+| Cove could not finish the change. Try again.                                                                                           | The request did not reach Whisparr, or failed inside Cove.                                                                                                                                                                                                                                                                                               |
 | Your Cove account does not have access to this studio. Nothing was changed.                                                            | Your Cove account has no access to this entity.                                                                                                                                                                                                                                                                                                          |
 | This is no longer in Whisparr. Reload the page.                                                                                        | On **Search all monitored** and **Add my scenes**. Whisparr no longer has the entity it had when the page opened.                                                                                                                                                                                                                                        |
 | Whisparr's answer is too large for Cove to read. Reload the page.                                                                      | On any read or action. This extension's own limit, not a fault in Whisparr. A later request may be answered with less.                                                                                                                                                                                                                                   |
@@ -678,6 +678,8 @@ catalog you marked wanted, open the entity's **Missing** tab and select **Unmoni
 ### A selection is refused
 
 One gesture takes at most 1000 studios, performers or scenes, and 100 scenes for the videos
-selection's **Search** row. Select more and Cove refuses the whole gesture, says _Select 1000
-or fewer at a time. Nothing was changed._ and changes nothing. Select fewer and repeat over the rest. A selection that lists every entity of a
+selection's **Search** row. With more than 1000 selected, the panel says _Too many studios selected.
+Select 1,000 or fewer._ and offers no row. With more than 100 videos selected, only **Search** is
+unavailable, and it says _Select 100 or fewer scenes to search._ Select fewer and repeat over the rest.
+A selection that lists every entity of a
 kind reaches the limit on a library of any size.

@@ -94,7 +94,7 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
 
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
-  await menu.getByRole("menuitemradio", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
+  await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await confirmAction(page, SCOPE_FUTURE_SCENES);
   await pollUntil(studioMonitored, (monitored) => monitored === true, {
     timeoutMs: GESTURE_BUDGET_MS,

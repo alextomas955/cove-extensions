@@ -108,29 +108,37 @@ download queue. None of them starts a search.
 
 ## Act on a selection of scenes
 
-Select scenes in Cove's videos list, then select **Whisparr** in the selection bar. Until every
-[setup check](./settings#setup-check) passes, the panel shows only the reason and **Close**.
+Select scenes in Cove's videos list, then select **Whisparr** in the selection bar.
 
-A small panel opens under the button, headed by the Whisparr mark and the word Whisparr. It offers
-six rows in three groups, in one fixed order that never changes: adding and monitoring first, then
-the only row that can download, then the two rows that change what Whisparr accepts in future.
+A small panel opens under the button, headed by the Whisparr mark and the word Whisparr. While Cove
+checks the setup, it says _Checking the Whisparr Sync setup_ and the rows cannot be selected. If a
+[setup check](./settings#setup-check) fails, it shows only the reason and **Close**.
 
-| Row                     | What it does                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1. **Add**              | Adds every selected scene Whisparr does not have yet, unmonitored. Nothing is monitored or downloaded. |
-| 2. **Monitor**          | Tells Whisparr to want every selected scene. Only scenes that are in Whisparr are monitored.           |
-| 3. **Unmonitor**        | Tells Whisparr to stop wanting them. Nothing already downloaded is removed.                            |
-| 4. **Search**           | Asks Whisparr to look for every selected scene it is monitoring.                                       |
-| 5. **Exclude**          | Puts every selected scene on Whisparr's exclusion list, and unmonitors it.                             |
-| 6. **Remove exclusion** | Takes every selected scene back off Whisparr's exclusion list. Does not monitor it again.              |
+The panel offers six rows in three groups, in one fixed order that never changes: adding and
+monitoring first, then the only row that starts a search, then the two rows that change what Whisparr
+accepts in future.
 
-**Row 4 starts a search, and Monitor lets Whisparr download a scene when your indexers offer it.**
+| Row                     | What it does                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 1. **Add**              | Adds every selected scene Whisparr does not have yet, unmonitored. Nothing is monitored or downloaded.             |
+| 2. **Monitor**          | Tells Whisparr to want every selected scene that is in Whisparr. They can download.                                |
+| 3. **Unmonitor**        | Tells Whisparr to stop wanting them. Automatic downloads stop. Nothing is deleted.                                 |
+| 4. **Search**           | Asks Whisparr to look for every selected scene it is monitoring, and to download what it finds.                    |
+| 5. **Exclude**          | Stops monitoring every selected scene and puts it on Whisparr's exclusion list, so Whisparr does not add it again. |
+| 6. **Remove exclusion** | Takes every selected scene back off Whisparr's exclusion list. Whisparr can add them again.                        |
+
+**Row 4 starts a search, and Monitor lets Whisparr download a scene when your indexers offer it.** If
+Whisparr does not have your file for a scene, either row can download that scene again. See
+[When Whisparr does not have your file](#when-whisparr-does-not-have-your-file).
+
 Press Escape or Tab, or select outside the panel, to close it without sending anything.
 
-**Monitor**, **Search** and **Exclude** ask you to confirm first. The confirmation names how many
-scenes you selected and says what the row does. Select **Cancel** and nothing is sent.
+**Monitor**, **Search** and **Exclude** ask you to confirm first. The heading names the row and how many
+scenes you selected, such as **Exclude 12 scenes**, and the text says what the row does. Select
+**Cancel** and nothing is sent.
 
-**Remove exclusion** runs without a confirmation.
+**Exclude** deletes no file. **Remove exclusion** runs without a confirmation, because it takes the
+scenes off the list again. It does not monitor them again.
 
 ### What the selection run reports
 
@@ -149,17 +157,18 @@ A scene Whisparr excluded itself because of its release date counts as _excluded
 **Exclude**. From then on it is your exclusion, so **Add my scenes** and **Sync library to Whisparr**
 leave it out.
 
-When any scene failed or was skipped, the Whisparr panel opens again with that line when the job
-ends, if you are still on the same page.
+When any scene failed or was skipped, the Whisparr panel opens again when the job ends, if you are still
+on the same page. It names the row and the selection, such as **Add 12 scenes**, and shows that line.
 
 The entry also counts every scene in the selection by outcome:
 
-- **Succeeded** is a scene the verb was applied to.
+- **Succeeded** is a scene the row was applied to, or one that was already in that state: already in
+  Whisparr for Add, already on the exclusion list for Exclude, or not on it for Remove exclusion.
 - **Failed** is a scene Whisparr refused, or one the request did not reach it for.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
-  account cannot see, no usable ID, Whisparr offering no quality profile or no root folder, a scene
-  it already has, a scene it does not have, a scene it is not monitoring, a scene on its exclusion
-  list (for Add, Monitor, Search and Exclude), or a scene not on that list (for Remove exclusion).
+  account cannot see, no usable ID, Whisparr offering no quality profile or no root folder, a scene it
+  does not have, a scene it is not monitoring, or a scene on its exclusion list (for Add, Monitor and
+  Search).
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 
@@ -178,9 +187,10 @@ One gesture is bounded, and which limit applies depends on the row.
 Search has the lower limit because its cost multiplies outside Cove: one request becomes one search
 per scene against every indexer Whisparr has.
 
-**A selection over a limit sends nothing at all.** Cove refuses the whole gesture, states the limit
-that applied in the same panel, and keeps your selection, so you can select fewer and repeat over
-the rest. No part of the selection is acted on.
+The panel states the limit before you select anything. With more than 100 scenes selected, **Search** is
+unavailable and says _Select 100 or fewer scenes to search._ The other rows still work. With more than
+1000 selected, the panel says _Too many scenes selected. Select 1,000 or fewer._ and offers no row. Cove
+keeps your selection, so you can select fewer and repeat over the rest.
 
 ## Permissions
 

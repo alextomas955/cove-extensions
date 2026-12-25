@@ -43,6 +43,8 @@ export const SETUP_READY: SetupCheckView = {
     renameFoldersTurnedOff: false,
     acknowledged: false,
   },
+  maxSelected: 1000,
+  maxSearched: 100,
 };
 
 /**

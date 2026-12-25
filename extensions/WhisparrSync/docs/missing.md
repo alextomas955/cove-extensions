@@ -45,8 +45,8 @@ outside the panel, to close it without sending anything.
 | Row                        | What Whisparr does with the entity                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Add without monitoring** | Adds the entity and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded. |
-| **Monitor new releases**   | Monitors it, and adds every older scene to its exclusion list.                                                 |
-| **Monitor all scenes**     | Monitors the whole back catalog and downloads each scene when your indexers offer it.                          |
+| **Monitor new releases**   | Monitors it. New scenes can download. Older scenes go on Whisparr's exclusion list.                            |
+| **Monitor all scenes**     | Monitors it. New and older scenes can download.                                                                |
 
 Every row also starts a [Link my files](./linking) job for the entity, so Whisparr shows the scenes
 you already have as on disk rather than missing. Every row registers the entity on the Whisparr root folder for the library path that holds most of
@@ -59,11 +59,11 @@ A row Whisparr cannot carry out for this entity is left out of the panel. A stud
 three. A performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers no
 new-releases scope for a performer.
 
-**Monitor all scenes asks you to confirm.** The confirmation says that Whisparr monitors every scene
-it has that you do not own, including older ones, and that each one downloads when your indexers
-offer it. To get older scenes now, it tells you to select **Search all monitored**. For a studio it
-also says that selecting **Monitor new releases** later does not undo it. Select **Cancel** and
-nothing is sent.
+**Monitor all scenes asks you to confirm.** The confirmation says that new and older scenes that you do
+not have download when your indexers offer them, and that scenes on Whisparr's exclusion list stay
+excluded. For a studio it also says that **Monitor new releases** does not stop the older ones. Select
+**Cancel** and nothing is sent. To get older scenes now, select **Search all monitored** in the
+[Whisparr button's menu](./monitoring#search-all-monitored) after the add.
 
 **Monitor new releases asks you to confirm too.** Whisparr adds every older scene to its exclusion
 list, and selecting **Monitor all scenes** later does not remove them.

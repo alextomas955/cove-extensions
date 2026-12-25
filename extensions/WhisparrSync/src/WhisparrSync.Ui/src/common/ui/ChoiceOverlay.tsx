@@ -11,20 +11,15 @@
  */
 import { Fragment, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, TriangleAlert, X } from "lucide-react";
-import {
-  HELPER_CLASS,
-  hueColor,
-  LABEL_CLASS,
-  Spinner,
-  StatusText,
-  useLightScheme,
-  useOverlayKeys,
-  type StatusKind,
-} from "@cove-extensions/ui-shared";
+import { ExternalLink, X } from "lucide-react";
+import { HELPER_CLASS, useOverlayKeys } from "@cove-extensions/ui-shared";
 
-import { nameWithReason } from "./copy";
-import { PlaceSentence } from "./PlaceSentence";
+import type { WhisparrEntityState } from "../../wire";
+import { nameWithReason, TRY_AGAIN } from "./copy";
+import { DisabledControl } from "./DisabledControl";
+import { MarkedLine, type LineMark } from "./MarkedLine";
+import { Notice, type NoticeText } from "./Notice";
+import { StateChip } from "./StateChip";
 import { PANEL_WIDTH, useAnchoredTo, type Anchor } from "./useAnchoredTo";
 import { WhisparrHeading } from "./WhisparrHeading";
 
@@ -51,14 +46,19 @@ export interface ChoiceLink {
   readonly href: string;
 }
 
-/** The sentence the panel states above its rows. */
-export interface ChoiceNotice {
-  readonly kind: StatusKind;
-  readonly sentence: string;
-}
+/** What the panel states above its rows: a problem or a result in a box, or one small line. */
+export type ChoiceNotice =
+  | { readonly kind: "box"; readonly tone: "problem" | "info"; readonly text: NoticeText }
+  | { readonly kind: "line"; readonly mark: LineMark | null; readonly sentence: string };
 
 const ROW_CLASS =
-  "flex w-full items-start gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-card focus-visible:bg-card-hover focus:outline-none";
+  "flex w-full items-start gap-2 px-3 text-left text-sm text-foreground transition-colors hover:bg-card focus-visible:bg-card-hover focus:outline-none";
+
+// A row of one line is as tall to press as a row with a detail is to read.
+const ONE_LINE_ROW_CLASS = `${ROW_CLASS} py-3`;
+const DETAILED_ROW_CLASS = `${ROW_CLASS} py-2`;
+
+const HEADING_CLASS = "text-xs font-medium uppercase tracking-wide text-secondary";
 
 const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0 text-secondary";
 
@@ -82,6 +82,7 @@ function Row<TRow extends ChoiceRow>({
   const reason = row.reason ?? null;
   const detail = row.detail ?? null;
   const named = reason === null ? undefined : nameWithReason(row.label, reason);
+  const rowClass = detail === null ? ONE_LINE_ROW_CLASS : DETAILED_ROW_CLASS;
 
   let radio: ReactNode = null;
   if (row.checked !== undefined) {
@@ -102,12 +103,13 @@ function Row<TRow extends ChoiceRow>({
       aria-disabled={reason === null ? undefined : "true"}
       // The detail sits inside the button, so the name is stated and does not take it in.
       aria-label={named ?? (detail === null ? undefined : row.label)}
-      aria-describedby={detail === null ? undefined : detailId}
+      // A detail that is the reason is already in the name.
+      aria-describedby={detail === null || detail === reason ? undefined : detailId}
       title={named}
       onClick={() => {
         if (reason === null) onChoose(row);
       }}
-      className={reason === null ? ROW_CLASS : `${ROW_CLASS} opacity-60`}
+      className={reason === null ? rowClass : `${rowClass} opacity-60`}
     >
       {radio}
       <row.icon className={GLYPH_CLASS} />
@@ -125,23 +127,29 @@ function Row<TRow extends ChoiceRow>({
 
 export function ChoiceOverlay<TRow extends ChoiceRow>({
   name,
+  state = null,
   rows,
   links = [],
   notice,
-  busy = false,
-  coveLinks,
+  tryAgain = null,
+  children,
+  coveLinks = true,
   closeLabel,
   onChoose,
   anchor,
 }: Readonly<{
   /** The name the menu announces. The panel's visible heading is the product's name. */
   name: string;
+  /** What Whisparr has for the entity, beside the heading, or null where no state is stated. */
+  state?: WhisparrEntityState | null;
   rows: readonly TRow[];
   links?: readonly ChoiceLink[];
   /** What the panel states above its rows, or null where there is nothing to say. */
   notice: ChoiceNotice | null;
-  /** A spinner beside the notice while the panel waits for an answer. */
-  busy?: boolean;
+  /** The control in the box that asks again, or null where a new answer would be the same. */
+  tryAgain?: { readonly reason: string | null; readonly onPress: () => void } | null;
+  /** Facts the panel states between its heading and its notice. */
+  children?: ReactNode;
   /** False for an account Cove shows no settings page to. */
   coveLinks?: boolean;
   /** The way out, drawn only on a panel with nothing to choose. */
@@ -157,7 +165,6 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
 }>) {
   const panel = useRef<HTMLDivElement>(null);
   const placement = useAnchoredTo(anchor, panel);
-  const light = useLightScheme();
 
   useOverlayKeys(panel, {
     onClose: () => {
@@ -168,18 +175,22 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
     restoreFocus: true,
   });
 
-  // Rows that arrive after the panel opened replace the row that held focus, which leaves focus on
-  // the page. The first row takes it, so the panel and its live region stay mounted.
-  const rowKeys = rows.map((row) => row.key).join("\n");
+  // What can be pressed changes while the panel is open, and the control that held focus can go with
+  // it, which leaves focus on the page. The first one takes it, so the panel and its live region stay
+  // mounted.
+  const pressable = [...rows.map((row) => row.key), tryAgain === null ? "" : TRY_AGAIN].join("\n");
   useLayoutEffect(() => {
     const root = panel.current;
     if (root === null || root.contains(document.activeElement)) return;
-    root.querySelector<HTMLElement>('[role^="menuitem"]:not([disabled])')?.focus();
-  }, [rowKeys]);
+    const first =
+      root.querySelector<HTMLElement>('[role^="menuitem"]') ?? root.querySelector("button");
+    first?.focus();
+  }, [pressable]);
 
   const noticeId = useId();
   const radioColumn = rows.some((row) => row.checked !== undefined);
-  const nothingToChoose = rows.length === 0 && links.length === 0;
+  const empty = rows.length === 0 && links.length === 0;
+  const offersOnlyTryAgain = empty && tryAgain !== null;
   const leave = () => {
     onChoose(null);
   };
@@ -192,24 +203,28 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
     <div
       role="status"
       aria-live="polite"
-      className={notice === null ? undefined : "mb-1 border-b border-border px-3 pb-2"}
+      id={noticeId}
+      className={notice === null ? undefined : "px-3 pb-2"}
     >
-      {notice === null ? null : (
-        <span className="flex items-start gap-2">
-          {busy ? <Spinner className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : null}
-          {!busy && notice.kind === "warning" ? (
-            <TriangleAlert
-              className="mt-0.5 h-3.5 w-3.5 shrink-0"
-              style={{ color: hueColor("amber", light) }}
-              aria-hidden="true"
+      {notice === null ? null : notice.kind === "line" ? (
+        <MarkedLine
+          mark={notice.mark}
+          sentence={notice.sentence}
+          coveLinks={coveLinks}
+          onFollow={leave}
+        />
+      ) : (
+        <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={leave}>
+          {tryAgain === null ? null : (
+            <DisabledControl
+              name={TRY_AGAIN}
+              reason={tryAgain.reason}
+              onClick={tryAgain.onPress}
+              variant="ghost"
+              fill
             />
-          ) : null}
-          <span id={noticeId}>
-            <StatusText kind={notice.kind}>
-              <PlaceSentence sentence={notice.sentence} onFollow={leave} coveLinks={coveLinks} />
-            </StatusText>
-          </span>
-        </span>
+          )}
+        </Notice>
       )}
     </div>
   );
@@ -217,6 +232,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   return createPortal(
     <div
       ref={panel}
+      role={offersOnlyTryAgain ? "group" : undefined}
+      aria-label={offersOnlyTryAgain ? name : undefined}
       style={{
         position: "fixed",
         ...placement.at,
@@ -227,50 +244,55 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
       }}
       className="flex flex-col rounded-lg border border-border bg-surface py-1 shadow-xl"
     >
-      <div className="px-3 py-2">
-        <WhisparrHeading className={LABEL_CLASS} />
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <WhisparrHeading className={HEADING_CLASS} />
+        {state === null ? null : <StateChip state={state} />}
       </div>
+
+      {children == null ? null : <div className="px-3 pb-2">{children}</div>}
 
       {status}
 
-      <div role="menu" aria-label={name} className="flex flex-col">
-        {rows.map((row, index) => (
-          <Fragment key={row.key}>
-            {row.startsGroup === true && index > 0 ? <Separator /> : null}
-            <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
-          </Fragment>
-        ))}
+      {offersOnlyTryAgain ? null : (
+        <div role="menu" aria-label={name} className="flex flex-col">
+          {rows.map((row, index) => (
+            <Fragment key={row.key}>
+              {row.startsGroup === true && index > 0 ? <Separator /> : null}
+              <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
+            </Fragment>
+          ))}
 
-        {links.length === 0 ? null : <Separator />}
-        {links.map((link) => (
-          <a
-            key={link.key}
-            role="menuitem"
-            href={link.href}
-            target="_blank"
-            rel="noreferrer"
-            onClick={leave}
-            className={ROW_CLASS}
-          >
-            {radioColumn ? <span className="h-3.5 w-3.5 shrink-0" /> : null}
-            <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
-            <span className="flex-1">{link.label}</span>
-          </a>
-        ))}
+          {links.length === 0 ? null : <Separator />}
+          {links.map((link) => (
+            <a
+              key={link.key}
+              role="menuitem"
+              href={link.href}
+              target="_blank"
+              rel="noreferrer"
+              onClick={leave}
+              className={ONE_LINE_ROW_CLASS}
+            >
+              {radioColumn ? <span className="h-3.5 w-3.5 shrink-0" /> : null}
+              <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
+              <span className="flex-1">{link.label}</span>
+            </a>
+          ))}
 
-        {nothingToChoose ? (
-          <button
-            type="button"
-            role="menuitem"
-            aria-describedby={notice === null ? undefined : noticeId}
-            onClick={leave}
-            className={ROW_CLASS}
-          >
-            <X className={GLYPH_CLASS} aria-hidden="true" />
-            <span className="flex-1">{closeLabel}</span>
-          </button>
-        ) : null}
-      </div>
+          {empty ? (
+            <button
+              type="button"
+              role="menuitem"
+              aria-describedby={notice === null ? undefined : noticeId}
+              onClick={leave}
+              className={ONE_LINE_ROW_CLASS}
+            >
+              <X className={GLYPH_CLASS} aria-hidden="true" />
+              <span className="flex-1">{closeLabel}</span>
+            </button>
+          ) : null}
+        </div>
+      )}
     </div>,
     document.body,
   );

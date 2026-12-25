@@ -7,14 +7,17 @@
  */
 import { whisparrSyncGetJobStatus, type BulkJobStatus, type LibraryCardKind } from "../../wire";
 import { RUN_DID_NOT_FINISH, RUN_FINISHED } from "../ui/copy";
-import { chooseForSelection } from "../ui/selectionChoice";
+import { stateOverSelection } from "../ui/selectionChoice";
 import { announceWhenRunEnds } from "./cardsChanged";
 
 /**
  * Repaints the selection's cards when the run ends, then states its result where an item failed or
- * the run stopped, and for a studio or performer run where an item was skipped.
+ * was skipped, or the run stopped.
+ *
+ * @param title the action and the selection it covered, which heads the result
  */
 export async function reportWhenRunEnds(
+  title: string,
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
@@ -30,33 +33,31 @@ export async function reportWhenRunEnds(
     return;
   }
 
-  const line = partialRunLine(kind, status);
-  if (line !== null && window.location.href === page) {
-    await chooseForSelection([], coveIds.length, line);
+  const result = partialRunResult(status);
+  if (result !== null && window.location.href === page) {
+    await stateOverSelection(coveIds.length, result.tone, { title, body: result.line });
   }
 }
 
 // The job's own summary where any item failed or was skipped, or the run stopped short. Null where
 // every item took the change, or where the run has not stopped.
 // A run the setup check stopped completes with no count at all, and its summary says why.
-// A video run counts a scene already in the asked-for state as skipped, and the count cannot tell
-// it from a scene Cove did not send. So a video run reports only a failure or a stop.
-function partialRunLine(kind: LibraryCardKind, status: BulkJobStatus): string | null {
+function partialRunResult(
+  status: BulkJobStatus,
+): { readonly tone: "problem" | "info"; readonly line: string } | null {
   switch (status.status) {
     case "pending":
     case "running":
       return null;
     case "completed": {
-      if ((status.entitiesTotal ?? 0) === 0) {
-        return status.summary ?? RUN_FINISHED;
+      const line = status.summary ?? RUN_FINISHED;
+      if ((status.entitiesTotal ?? 0) === 0 || (status.entitiesRefused ?? 0) > 0) {
+        return { tone: "problem", line };
       }
-      const passedOver = kind === "video" ? 0 : (status.entitiesPassedOver ?? 0);
-      return (status.entitiesRefused ?? 0) + passedOver === 0
-        ? null
-        : (status.summary ?? RUN_FINISHED);
+      return (status.entitiesPassedOver ?? 0) > 0 ? { tone: "info", line } : null;
     }
     case "failed":
     case "cancelled":
-      return status.summary ?? RUN_DID_NOT_FINISH;
+      return { tone: "problem", line: status.summary ?? RUN_DID_NOT_FINISH };
   }
 }

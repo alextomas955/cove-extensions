@@ -20,8 +20,6 @@ import {
   type BulkJobStatus,
   type EntityMonitoringView,
   type MonitorEntityRequest,
-  type MonitorRefusalKind,
-  type MonitorScope,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
@@ -35,6 +33,7 @@ import {
 } from "../common/lib/useSetupReadiness";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type {
+  AnsweredAction,
   EntityRun,
   MonitorActionAnswer,
   MonitorActionRoute,
@@ -57,18 +56,17 @@ export interface Monitoring {
    */
   readonly actionFailed: boolean;
   /**
-   * What the instance refused the last action for, or null.
-   *
-   * Held apart from the view's own refusal, and outranking it: the read route composes no add, so
-   * it can never answer the two add-defaults kinds, and the read that follows every action
-   * answers with no refusal.
+   * Cove refused the last action because the setup or the account's permissions changed since they
+   * were read. Both are read again, and the reason that brings is the action's answer.
    */
-  readonly actionRefusal: MonitorRefusalKind | null;
+  readonly actionNotAllowed: boolean;
   /**
-   * The scope the last action left the entity monitored at, where that action changed the entity
-   * directly rather than starting a run. Null otherwise.
+   * The last action the server answered, or null.
+   *
+   * Held apart from the view, whose read composes no add: a refusal for want of an add default is
+   * in this answer alone, and the read that follows every action answers with no refusal.
    */
-  readonly monitoredScope: MonitorScope | null;
+  readonly answered: AnsweredAction | null;
   /** The background run the last action started, or null where it started none. */
   readonly run: EntityRun | null;
   /**
@@ -105,10 +103,17 @@ function entityRun(
   status: UseQueryResult<BulkJobStatus, unknown>,
 ): EntityRun | null {
   if (jobId === null || status.isError) return null;
-  if (status.data === undefined || !runHasStopped(status.data.status)) return { state: "running" };
-  return status.data.status === "completed"
-    ? { state: "completed", summary: status.data.summary }
-    : { state: "stopped" };
+  switch (status.data?.status) {
+    case undefined:
+    case "running":
+      return { state: "running" };
+    case "pending":
+      return { state: "pending" };
+    case "completed":
+      return { state: "completed", summary: status.data.summary };
+    default:
+      return { state: "stopped" };
+  }
 }
 
 interface MonitorAction {
@@ -151,20 +156,9 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const own =
     mutation.variables?.entity.kind === kind && mutation.variables.entity.coveId === coveId;
 
-  // A refusal is read off the press rather than off the read that follows it, because that read
-  // composes no add.
-  const answer = own && mutation.isSuccess ? mutation.data : null;
-  const actionRefusal = answer !== null && answer.refusal !== "none" ? answer.refusal : null;
-  const jobId = answer?.jobId ?? null;
-  const verb = own ? mutation.variables?.verb : undefined;
-  const monitoredScope =
-    answer !== null &&
-    actionRefusal === null &&
-    jobId === null &&
-    (verb === "monitor" || verb === "scope") &&
-    answer.monitored === true
-      ? (answer.scope ?? null)
-      : null;
+  const answered =
+    own && mutation.isSuccess ? { verb: mutation.variables.verb, answer: mutation.data } : null;
+  const jobId = answered?.answer.jobId ?? null;
 
   const status = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
@@ -181,7 +175,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
 
   // The run changes what the entity's read and its Missing tab answer, and it ends long after the
   // answer that started it. A follow that failed says nothing about the run, which can have ended.
-  const runEnded = status.isError || (run !== null && run.state !== "running");
+  const runEnded = status.isError || run?.state === "completed" || run?.state === "stopped";
   useEffect(() => {
     if (!runEnded) return;
     void queryClient.invalidateQueries({
@@ -199,11 +193,9 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
-    // again.
     actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error),
-    actionRefusal,
-    monitoredScope,
+    actionNotAllowed: own && mutation.isError && isReadinessRefusal(mutation.error),
+    answered,
     run,
     act: (verb, body) => {
       mutation.mutate({ entity: { kind, coveId }, verb, body });
