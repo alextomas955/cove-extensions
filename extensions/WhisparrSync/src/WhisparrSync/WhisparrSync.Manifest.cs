@@ -33,6 +33,10 @@ public sealed partial class WhisparrSync
 
     private const int SceneTabOrder = 150;
 
+    private const string LibraryToggleComponentName = "WhisparrLibraryToggle";
+
+    private const string BulkActionLabel = "Whisparr";
+
     private const string BulkHandlerName = "whisparrMonitorSelected";
 
     // The spelling the host's selection bar passes. The bar normalizes only the two media plurals,
@@ -87,7 +91,7 @@ public sealed partial class WhisparrSync
                 componentName: "WhisparrSyncPage")
             .AddSlot("studio-detail-actions", componentName: "WhisparrStudioActions", order: 100)
 
-            .AddSlot("studios-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+            .AddSlot("studios-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
             .AddSlot("studio-card-footer", componentName: "WhisparrStudioCardBadge", order: 100)
             .AddSlot("studios-list-row", componentName: "WhisparrStudioLibraryRow", order: 100)
 
@@ -111,7 +115,7 @@ public sealed partial class WhisparrSync
             // action declares.
             .AddAction(
                 id: "whisparr-monitor-selected-studios",
-                label: "Whisparr",
+                label: BulkActionLabel,
                 actionType: "bulk",
                 entityTypes: [StudiosSelectionType],
                 icon: null,
@@ -127,14 +131,14 @@ public sealed partial class WhisparrSync
         // The scene tab carries no countEndpoint, because the video detail page fetches no count for a
         // contributed tab.
         manifest
-                .AddSlot("videos-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+                .AddSlot("videos-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
                 .AddSlot("video-card-content", componentName: "WhisparrVideoCardBadge", order: 100)
                 .AddSlot("videos-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
 
                 // The scene lists inside studio, performer, tag, gallery and group pages.
-                .AddSlot("videos-detail-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+                .AddSlot("videos-detail-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
                 .AddSlot("videos-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
-                .AddSlot("groupitems-detail-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+                .AddSlot("groupitems-detail-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
                 .AddSlot("groupitems-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
                 .AddSlot("performer-detail-actions", componentName: "WhisparrPerformerActions", order: 100)
                 .AddTab(
@@ -146,7 +150,7 @@ public sealed partial class WhisparrSync
                     countEndpoint: MissingCountEndpointFor("performer"),
                     icon: MissingTabIcon)
                 .AddSlot(
-                    "performers-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
+                    "performers-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
                 .AddSlot(
                     "performer-card-footer", componentName: "WhisparrPerformerCardBadge", order: 100)
                 .AddSlot(
@@ -160,7 +164,7 @@ public sealed partial class WhisparrSync
 
                 .AddAction(
                     id: "whisparr-monitor-selected-performers",
-                    label: "Whisparr",
+                    label: BulkActionLabel,
                     actionType: "bulk",
                     entityTypes: [PerformersSelectionType],
                     icon: null,
@@ -172,7 +176,7 @@ public sealed partial class WhisparrSync
 
                 .AddAction(
                     id: SceneBatchActionId,
-                    label: "Whisparr",
+                    label: BulkActionLabel,
                     actionType: "bulk",
                     entityTypes: [VideosSelectionType],
                     icon: null,
