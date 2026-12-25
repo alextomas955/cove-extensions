@@ -170,6 +170,10 @@ internal sealed class CoveLibraryPort(
 
     // The instance can spell a folder in another case than the library does. Where the platform's file
     // names ignore case, both spellings are one file. The host indexes the upper-cased path.
+    //
+    // The database's upper() can leave letters outside ASCII as they are, where .NET changes them. So
+    // the path is also folded by the database, which makes a stored path always match itself.
+    // EF.Parameter keeps EF from folding it in .NET.
     [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
         Justification = "Translated to the provider's upper(), never run by the CLR.")]
     [SuppressMessage("Globalization", "CA1311:Specify a culture",
@@ -184,7 +188,8 @@ internal sealed class CoveLibraryPort(
         }
 
         var folded = path.ToUpperInvariant();
-        return file => file.Path.ToUpper() == folded;
+        return file => file.Path.ToUpper() == folded
+            || file.Path.ToUpper() == EF.Parameter(path).ToUpper();
     }
 
     public async Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct)

@@ -40,6 +40,21 @@ public sealed class CoveLibraryPortTests
             await library.Port.HeldFileAtAsync("/data/studio/Scene.mp4", Ct));
     }
 
+    // The database folds only ASCII letters, where .NET folds the others too.
+    [Theory]
+    [InlineData("/data/Café/scene.mp4", true)]
+    [InlineData("/data/CAFÉ/scene.mp4", false)]
+    [InlineData("/DATA/Café/scene.mp4", false)]
+    public async Task AStoredPathWithALetterOutsideAsciiIsHeld(string stored, bool sameSpelling)
+    {
+        Assert.SkipUnless(sameSpelling || IgnoresCase, "needs a platform whose file names ignore case");
+        await using var library = await LibraryFixture.CreateAsync();
+        var videoId = await library.SeedVideoWithFileAsync(stored);
+
+        Assert.Equal(
+            new HeldFile(videoId), await library.Port.HeldFileAtAsync("/data/Café/scene.mp4", Ct));
+    }
+
     // The host attaches the upgrade under the folder row it already has, whose spelling can differ
     // from the instance's. Detached too, the upgrade would leave the scene with nothing to play.
     [Fact]
