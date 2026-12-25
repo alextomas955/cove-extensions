@@ -33,8 +33,8 @@ internal sealed record SyncRegistration(
         => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
 }
 
-// Counts only, so nothing here grows with the library. Refused is the instance declining to flag a
-// row it holds.
+// Counts only, so nothing here grows with the library. Refused is a scene left unflagged: the
+// instance declined, or a person excluded the scene.
 internal readonly record struct SceneMonitorTally(int Monitored, int Refused)
 {
     internal static SceneMonitorTally Nothing => default;
@@ -334,7 +334,7 @@ internal static class SyncLibraryPlanner
     }
 
     // The noun is left implicit, every other figure already being in scenes. The could-not figure
-    // is every scene the instance declined to flag, a reader being told how many are unwatched.
+    // is every scene that was not flagged, a reader being told how many are unwatched.
     private static string Monitoring(SyncLibraryRun run, bool monitoring)
     {
         if (!monitoring)
