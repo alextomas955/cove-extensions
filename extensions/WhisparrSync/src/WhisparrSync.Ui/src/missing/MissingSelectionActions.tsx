@@ -105,7 +105,7 @@ export function MissingSelectionActions({
         <PortaledConfirm
           label={VERB_LABEL[confirming]}
           message={CONFIRMATION[confirming](selectedCount)}
-          destructive
+          destructive={false}
           onConfirm={() => {
             setConfirming(null);
             send(confirming);

@@ -125,8 +125,7 @@ export function MissingListActions({
               ? monitorMessage(catalogue, provider)
               : unmonitorAllConfirmation(catalogue.catalogueSize)
           }
-          // Monitoring downloads each scene when an indexer offers it. Unmonitoring deletes nothing.
-          destructive={confirming === "monitor"}
+          destructive={false}
           onConfirm={() => {
             if (confirming === "monitor") onMonitorAll();
             else onUnmonitorAll();
