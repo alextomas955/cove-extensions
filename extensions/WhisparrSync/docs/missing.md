@@ -191,7 +191,9 @@ open a link without an account there, you land on that site's sign-in page inste
 
 A card for a scene that has no cover in Whisparr takes one from the metadata source. This works
 where Whisparr uses ThePornDB. Where it uses StashDB, the card keeps the placeholder tile. A scene
-that has no picture in Whisparr or in the metadata source keeps the placeholder too.
+that has no picture in Whisparr or in the metadata source keeps the placeholder too. Cove takes at
+most 40 covers from the metadata source for one page. On a page with more such scenes, the rest keep
+the placeholder.
 
 ## What each card's buttons do
 

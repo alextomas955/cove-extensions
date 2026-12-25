@@ -533,6 +533,30 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(5, catalogue.CoverReads.Count);
     }
 
+    // The source holds every caller to a number of requests a minute, so a large page takes the
+    // covers of its first scenes and leaves the rest without one.
+    [Fact]
+    public async Task ALargePageReadsTheCoversOfItsFirstFortyBareCardsAndNoMore()
+    {
+        var catalogue = new CoverReadingCatalogue()
+        {
+            Cover = id => $"https://a.source.invalid/{id}.jpg",
+        };
+        var instance = InstanceListing(
+            [Scene("covered", cover: "https://an.instance.invalid/a.jpg"), .. ScenesNamed([.. Many(90)])]);
+
+        var view = await PlannerOver(catalogue)
+            .PlanAsync(Request(perPage: 91), Context(instance), NullLogger.Instance, TestCt);
+
+        Assert.Equal(91, view.Cards.Count);
+        Assert.Equal(40, catalogue.CoverReads.Count);
+        Assert.Equal(
+            [.. view.Cards.Where(card => card.ProviderSceneId != "covered").Take(40)
+                .Select(card => card.ProviderSceneId)],
+            catalogue.CoverReads);
+        Assert.Equal(50, view.Cards.Count(card => card.CoverUrl is null));
+    }
+
     // The identifiers travel as a query parameter list, so a catalogue-sized one is a query whose
     // length grows with the library.
     [Fact]

@@ -40,6 +40,10 @@ internal sealed class MissingPagePlanner(
     IOwnedScenePort owned,
     InstanceCatalogueCache cache)
 {
+    // The source holds every caller to a number of requests a minute and each cover is one request,
+    // so a page past this many bare cards leaves the rest of them without a cover.
+    private const int MaxCoverReads = 40;
+
     // One query's worth of identifiers. The whole catalogue is asked about, so it travels in
     // batches rather than as one parameter list whose length is the entity's catalogue.
     private const int OwnedQueryBatch = 500;
@@ -140,10 +144,8 @@ internal sealed class MissingPagePlanner(
                 videos.Count, videos.Total, EndpointMatchGuard.RegistrableDomain(identityEndpoint));
     }
 
-    // A card the instance named no cover for takes the source's own picture. The reads are issued
-    // for the composed page alone, so a page costs at most one read per card whatever the size of
-    // the catalogue behind it, and the shared pacer still holds the minute's total. A source
-    // holding no cover role leaves the list as composed.
+    // A card the instance named no cover for takes the source's own picture. The shared pacer holds
+    // the minute's total. A source holding no cover role leaves the list as composed.
     private static async Task FillCoversAsync(
         List<MissingCard> cards, IProviderCatalogue catalogue, CancellationToken ct)
     {
@@ -154,6 +156,7 @@ internal sealed class MissingPagePlanner(
 
         var bare = Enumerable.Range(0, cards.Count)
             .Where(at => cards[at].CoverUrl is null)
+            .Take(MaxCoverReads)
             .ToArray();
         if (bare.Length == 0)
         {
