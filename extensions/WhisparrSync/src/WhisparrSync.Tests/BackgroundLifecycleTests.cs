@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -494,6 +495,38 @@ public sealed class BackgroundLifecycleTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
     }
 
+    [Fact]
+    public async Task DownloadsLeftToLinkAreStartedOnAWake()
+    {
+        var clock = new ManualTimeProvider(Start);
+        var store = WatchedSeeded(EveryThirdWake);
+        var started = new List<IReadOnlyList<DownloadToLink>>();
+        var renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add);
+        var extension = WhisparrSyncFixture.Create();
+        await using var services = WorkerServices(
+            clock,
+            new PassInstance(clock, blocking: false),
+            store,
+            new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance),
+            new RecordingLibrary(reached: true, ["/data"]),
+            renamer: renamer);
+        using var stop = new CancellationTokenSource();
+
+        var worker = extension.RunAsync(services, stop.Token);
+        await clock.TimerCreatedAsync();
+
+        renamer.NoteToLink(new DownloadToLink(1, "a scene", 1000));
+        clock.Advance(WorkerPeriod);
+
+        // Read after the step that starts the job, on the same wake.
+        await store.ReadAsync(1);
+
+        Assert.Single(started);
+
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
+    }
+
     // A scan started after shutdown has begun reaches a host that is stopping. The files are on
     // disk and Cove's own library scan finds them, so dropping is recoverable where starting is not.
     [Fact]
@@ -551,12 +584,13 @@ public sealed class BackgroundLifecycleTests
         FollowUpScanCoalescer followUp,
         ICoveLibraryPort? library,
         RenamerHost? extensions = null,
-        NamingInstance? naming = null)
+        NamingInstance? naming = null,
+        RenamerFollowUp? renamer = null)
     {
         var options = new OptionsStore(store, NullLogger.Instance);
         var services = new ServiceCollection()
             .AddSingleton(clock)
-            .AddSingleton(ImportCores.FollowingUp(followUp))
+            .AddSingleton(ImportCores.FollowingUp(followUp, renamer))
             .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
             .AddScoped(_ => options)
             .AddScoped(resolved => NewPass(

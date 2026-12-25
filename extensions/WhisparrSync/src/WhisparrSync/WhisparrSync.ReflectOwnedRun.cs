@@ -69,12 +69,12 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // One scene through the same hand-over an entity's run gives each of its scenes, so the scene
-    // gets the same folder, the same names and the same entry.
-    private async Task RunSceneLinkAsync(
-        int coveId,
-        string remoteId,
+    // Each scene through the same hand-over an entity's run gives its own, so the scene gets the same
+    // folder, the same names and the same entry.
+    private async Task RunSceneLinksAsync(
+        IReadOnlyList<(int CoveId, string RemoteId)> scenes,
         IServiceScopeFactory scopes,
+        Action<int> handedOver,
         CoreJobProgress progress,
         CancellationToken ct)
     {
@@ -85,13 +85,19 @@ public sealed partial class WhisparrSync
             return;
         }
 
-        var run = await ReflectOwnedJob.RunSceneAsync(coveId, remoteId, scopes, LinkAimAt(checkedAddress), ct)
+        var run = await ReflectOwnedJob.RunScenesAsync(
+                scenes, scopes, LinkAimAt(checkedAddress), handedOver, ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
         progress.SetSummary(ReflectOwnedJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
+
+        if (run.Outcome == ReflectOwnedRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
     }
 
     private async Task RunAddedFilesLinkAsync(

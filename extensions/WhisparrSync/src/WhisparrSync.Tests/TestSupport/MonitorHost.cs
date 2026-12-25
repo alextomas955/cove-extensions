@@ -172,6 +172,10 @@ internal sealed class MonitorHost : IAsyncDisposable
 
     public RecordingJobService Jobs { get; } = new();
 
+    // What this host's runs note a file for, so a case can flush it into a library of its own.
+    public FollowUpScanCoalescer FollowUpScan { get; } = new(
+        TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance);
+
     // Held per host, as the shipped registration holds one per process, so a locked answer read by
     // one request is the one every later request in the case reads.
     public MetadataSourcePort Sources { get; } = new(NullLogger<MetadataSourcePort>.Instance);
@@ -292,6 +296,7 @@ internal sealed class MonitorHost : IAsyncDisposable
         }
 
         builder.Services.AddSingleton<IJobService>(host.Jobs);
+        builder.Services.AddSingleton(ImportCores.FollowingUp(host.FollowUpScan));
         host.Identities = new EntityIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.Identities);
         builder.Services.AddSingleton(new LibraryStatusPort(host.Identities, NullLogger<LibraryStatusPort>.Instance));
