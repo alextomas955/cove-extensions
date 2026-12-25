@@ -433,11 +433,11 @@ describe("what the control says about a run the last action started", () => {
       },
     ],
     [
-      { state: "completed", summary: "3 files linked, 1 failed." } as const,
+      { state: "completed", summary: "3 files linked, 1 failed.", refusedAPart: true } as const,
       { mark: "info", sentence: "3 files linked, 1 failed." },
     ],
     [
-      { state: "completed", summary: null } as const,
+      { state: "completed", summary: null, refusedAPart: false } as const,
       {
         mark: "info",
         sentence: "The job finished. The result is in Settings → Operations → Jobs.",

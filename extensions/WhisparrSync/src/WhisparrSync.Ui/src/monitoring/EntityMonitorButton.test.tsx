@@ -713,6 +713,52 @@ test("a scope change that started no run states the scope it left", async () => 
   });
 });
 
+// The change and the job it starts have one line between them: the change until the job fails.
+test.each([
+  [
+    "stopped",
+    jobStatus("failed"),
+    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+  ],
+  [
+    "left files unlinked",
+    { ...jobStatus("completed", "No files were linked."), entitiesRefused: 1 },
+    "No files were linked.",
+  ],
+])("a job started by Monitor that %s says so", async (_named, status, sentence) => {
+  const user = userEvent.setup();
+  actionAnswer = () =>
+    jsonResponse({ ...view({ monitored: true, scope: "allScenes" }), jobId: "job-1" });
+  onRoute("GET", "job-status/job-1", status);
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
+  await confirm(SCOPE_ALL_SCENES, user);
+
+  await waitFor(() => {
+    expect(notices()).toEqual([sentence]);
+  });
+});
+
+test("a job started by Monitor that succeeds leaves the line about the change", async () => {
+  const user = userEvent.setup();
+  actionAnswer = () =>
+    jsonResponse({ ...view({ monitored: true, scope: "allScenes" }), jobId: "job-1" });
+  onRoute("GET", "job-status/job-1", jobStatus("completed", "2 files linked."));
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
+  await confirm(SCOPE_ALL_SCENES, user);
+
+  // The read after the answer, and the one after the job ended.
+  await waitFor(() => {
+    expect(reads()).toBe(3);
+  });
+  expect(notices()).toEqual(["Monitored: all scenes."]);
+});
+
 test("a run is followed to its end through a status read that got no answer", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));

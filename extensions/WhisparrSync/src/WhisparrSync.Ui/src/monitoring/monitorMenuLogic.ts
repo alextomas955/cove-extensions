@@ -248,7 +248,7 @@ export type MonitorActionRoute =
 
 /**
  * What the control reads off any of those routes' answers. A route that starts a background run
- * names it, and a route that carries the action out before answering names none.
+ * names it.
  */
 export interface MonitorActionAnswer {
   readonly refusal: MonitorRefusalKind;
@@ -268,7 +268,12 @@ export interface AnsweredAction {
 export type EntityRun =
   | { readonly state: "pending" }
   | { readonly state: "running" }
-  | { readonly state: "completed"; readonly summary: string | null }
+  | {
+      readonly state: "completed";
+      readonly summary: string | null;
+      /** A part of the job was refused, which its summary names. */
+      readonly refusedAPart: boolean;
+    }
   | { readonly state: "stopped" };
 
 /** Which route each secondary action is served at. Total by type. */
@@ -368,7 +373,7 @@ export interface Outcome {
   readonly sentence: string;
 }
 
-// A route that starts a run answers its job, whose own state is the result.
+// A route that only starts a run answers its job, whose own state is the result.
 function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind): string | null {
   switch (verb) {
     case "monitor":
@@ -391,8 +396,8 @@ function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind
  * What the last gesture leaves, or null where there is nothing to say.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
- * A direct change states what it left, and a run is reported once neither applies, a completed one
- * with its own result line.
+ * A direct change states what it left, unless the run it started failed. Any other run is reported
+ * from its start, a completed one with its own result line.
  *
  * @param answered the action the server answered, or null where it answered none
  * @param about the entity the gesture was for, and the source its read named, which a refusal
@@ -422,7 +427,12 @@ export function controlNotice({
   }
 
   const result = directResult(answered, about.kind);
-  if (result !== null) return { mark: "done", sentence: result };
+  if (result !== null) {
+    if (run?.state === "completed" && run.refusedAPart) {
+      return { mark: "problem", sentence: run.summary ?? RUN_FINISHED };
+    }
+    if (run?.state !== "stopped") return { mark: "done", sentence: result };
+  }
 
   switch (run?.state) {
     case undefined:

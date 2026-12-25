@@ -91,9 +91,46 @@ public sealed class ReflectOwnedRouteTests
 
         Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
         Assert.Equal(
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
+            "No files were linked. Whisparr Sync setup is not finished. The Import webhook "
             + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARunThatCouldNotMonitorTheOlderScenesReportsAFailure(bool listUnread)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        if (listUnread)
+        {
+            host.Client.CataloguesTooLarge.Add(MonitorHost.StudioRemoteIdValue);
+        }
+        else
+        {
+            host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [
+                new WhisparrCatalogueScene(
+                    Scene, Scene, null, null, null, null, [], [], Monitored: false, HasFile: false, 900),
+            ];
+        }
+
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(400, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var view = await host.ChangeScopeAsync("studio", studioId, "allScenes");
+        Assert.NotNull(host.Jobs.GetJob(view.JobId!));
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     // The route aims this extension's stored credential at a third party, so a caller who cannot
@@ -118,8 +155,10 @@ public sealed class ReflectOwnedRouteTests
         await SeedSceneAsync(host, studioId, Scene);
         await host.ShareTheLibraryMountAsync();
 
-        Assert.Equal(MonitorRefusalKind.None, (await host.MonitorAsync(studioId)).Refusal);
+        var view = await host.MonitorAsync(studioId);
 
+        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
+        Assert.NotNull(host.Jobs.GetJob(view.JobId!));
         var enqueued = Assert.Single(host.Jobs.Enqueued);
         Assert.StartsWith("ext:" + host.ExtensionId + ":", enqueued.Type, StringComparison.Ordinal);
         Assert.EndsWith(ReflectOwnedJob.JobId, enqueued.Type, StringComparison.Ordinal);
@@ -419,7 +458,7 @@ public sealed class ReflectOwnedRouteTests
 
     // An entry left where it was would have its files copied rather than linked.
     [Fact]
-    public async Task AnEntryTheInstanceWouldNotMoveHasNothingAttachedAndIsCountedAsRefused()
+    public async Task AnEntryTheInstanceWouldNotMoveHasNothingAttachedAndTheRunReportsAFailure()
     {
         await using var host = await HeldHost();
         host.Client.Answering(
@@ -427,10 +466,15 @@ public sealed class ReflectOwnedRouteTests
         var studioId = await host.SeedIdentifiedStudioAsync();
         await SeedSceneAsync(host, studioId, Scene);
 
-        var line = await RunAsync(host, "studio", studioId);
+        await host.ShareTheLibraryMountAsync();
+        await host.ReflectOwnedViewAsync("studio", studioId);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.", line);
+            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.",
+            progress.Summaries[^1]);
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Empty(AttachedRows(host));
     }
 

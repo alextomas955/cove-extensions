@@ -3853,6 +3853,12 @@
               "null",
               "boolean"
             ]
+          },
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

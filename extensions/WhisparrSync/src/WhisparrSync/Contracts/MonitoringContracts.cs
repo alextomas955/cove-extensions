@@ -298,6 +298,10 @@ public enum MonitorRefusalKind
 /// of the entity's scenes is added. True with <c>Monitored</c> false is an entity added for its
 /// catalogue alone. Only the read carries it, and it is null on every other answer.
 /// </para>
+/// <para>
+/// <c>JobId</c> names the background run a monitor or a wider scope started, which links the
+/// entity's files and monitors the scenes the instance already lists. It is null where none started.
+/// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
     WhisparrEntityKind Kind,
@@ -307,7 +311,8 @@ public sealed record EntityMonitoringView(
     MonitorScope? Scope,
     MetadataSource? Source,
     string? WhisparrUrl = null,
-    bool? ReadsCatalogue = null)
+    bool? ReadsCatalogue = null,
+    string? JobId = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)

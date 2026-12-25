@@ -41,7 +41,8 @@ public enum BulkJobState
 /// <c>Progress</c> is a fraction, 0 to 1, as the host reports it. The four entity counts are
 /// applied, refused by the instance, and passed over for a reason of this product's own, against the
 /// total the run has to get through. A selection of studios or performers adds one refused count
-/// where every entity took the change and a step after it, such as linking their files, did not.
+/// where every entity took the change and a step after it, such as linking their files, did not. The
+/// run that links one studio's or performer's files reports that count alone.
 /// </para>
 /// </remarks>
 public sealed record BulkJobStatus(

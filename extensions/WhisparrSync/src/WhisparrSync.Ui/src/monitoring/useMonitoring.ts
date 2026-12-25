@@ -110,7 +110,11 @@ function entityRun(
     case "pending":
       return { state: "pending" };
     case "completed":
-      return { state: "completed", summary: status.data.summary };
+      return {
+        state: "completed",
+        summary: status.data.summary,
+        refusedAPart: (status.data.entitiesRefused ?? 0) > 0,
+      };
     default:
       return { state: "stopped" };
   }

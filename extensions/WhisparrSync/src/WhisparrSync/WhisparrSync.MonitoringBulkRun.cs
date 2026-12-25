@@ -50,7 +50,7 @@ public sealed partial class WhisparrSync
         // and the reader still sees what it managed to do.
         var summary = acting.Linking.SetupRefusal is { } refused
             ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb)
-                + " No files were linked. " + refused
+                + " " + NoFilesLinkedSentence + " " + refused
             : MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.Linking.Summary);
         if (acting.Linking.Marking is { } marked)
         {
@@ -61,13 +61,10 @@ public sealed partial class WhisparrSync
             }
         }
 
-        // Every entity's own unit closed with its monitoring, so the counts are the one place the run
-        // status can say that a later step left something undone. Before the summary, because the
-        // host clears a summary when a unit starts.
+        // Every entity's own unit closed with its monitoring, so a later step needs its own.
         if (acting.Linking.LeftWorkUndone)
         {
-            using var unit = progress.StartUnit("linking");
-            unit.Complete(Cove.Core.Interfaces.JobUnitOutcome.Failed);
+            ReportUnfinishedLinking(progress);
         }
 
         progress.SetSummary(summary);

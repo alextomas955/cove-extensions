@@ -167,8 +167,11 @@ public sealed partial class WhisparrSync
         // thousand entities must not become a thousand background runs.
         if (monitoring is { Refusal: MonitorRefusalKind.None, Monitored: true })
         {
-            await EnqueueReflectOwnedAsync(work, entityKind, coveId, listedScenesUnmarked, ct)
-                .ConfigureAwait(false);
+            monitoring = monitoring with
+            {
+                JobId = await EnqueueReflectOwnedAsync(
+                    work, entityKind, coveId, listedScenesUnmarked, ct).ConfigureAwait(false),
+            };
         }
 
         return TypedResults.Ok(monitoring);
@@ -375,8 +378,11 @@ public sealed partial class WhisparrSync
                 Refusal: MonitorRefusalKind.None, Monitored: true, Scope: MonitorScope.AllScenes,
             })
         {
-            await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: true, ct)
-                .ConfigureAwait(false);
+            view = view with
+            {
+                JobId = await EnqueueReflectOwnedAsync(
+                    work, entityKind, coveId, markListed: true, ct).ConfigureAwait(false),
+            };
         }
 
         return TypedResults.Ok(view);

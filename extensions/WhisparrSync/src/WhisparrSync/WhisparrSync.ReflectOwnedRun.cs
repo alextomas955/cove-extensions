@@ -11,6 +11,8 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
+    private const string NoFilesLinkedSentence = "No files were linked.";
+
     // How often the instance's command list is read again while it reads an entity's catalogue.
     private static readonly TimeSpan CatalogueReadPoll = TimeSpan.FromSeconds(5);
 
@@ -27,7 +29,9 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+            // A monitor can have started the run, so the line speaks of the files alone.
+            ReportUnfinishedLinking(progress);
+            progress.SetSummary(NoFilesLinkedSentence + " " + refused);
             return;
         }
 
@@ -48,6 +52,7 @@ public sealed partial class WhisparrSync
         // and the reader still sees what it managed to link.
         var summary = ReflectOwnedJob.SummaryOf(run);
         var stoppedAnswering = run.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
+        var leftWorkUndone = run.LeftFilesUnlinked;
         if (markListed && !ct.IsCancellationRequested && !stoppedAnswering)
         {
             var marked = await MarkListedScenesAsync(
@@ -58,6 +63,13 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false);
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
             stoppedAnswering |= marked.Outcome == MissingBulkRunOutcome.StoppedAnswering;
+            leftWorkUndone |= marked is { Outcome: MissingBulkRunOutcome.ScenesNotRead }
+                or { Refused: > 0 };
+        }
+
+        if (leftWorkUndone)
+        {
+            ReportUnfinishedLinking(progress);
         }
 
         progress.SetSummary(summary);
@@ -67,6 +79,14 @@ public sealed partial class WhisparrSync
         {
             throw new WhisparrStoppedAnsweringException();
         }
+    }
+
+    // The counts are the one place the run status can say that a completed run left something undone.
+    // Called before the summary, because the host clears a summary when a unit starts.
+    private static void ReportUnfinishedLinking(CoreJobProgress progress)
+    {
+        using var unit = progress.StartUnit("linking");
+        unit.Complete(Cove.Core.Interfaces.JobUnitOutcome.Failed);
     }
 
     // Each scene through the same hand-over an entity's run gives its own, so the scene gets the same
