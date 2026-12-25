@@ -960,6 +960,14 @@ public static class ReflectOwnedJob
 
     // Stands for a run that reached no scene for any reason. A reason a reader can act on rides on
     // the record rather than on this instance.
+    // The counts are the one place the run status can say that a completed run left something undone.
+    // Called before the summary, because the host clears a summary when a unit starts.
+    internal static void ReportUnfinished(IJobProgress progress)
+    {
+        using var unit = progress.StartUnit("linking");
+        unit.Complete(JobUnitOutcome.Failed);
+    }
+
     internal static ReflectOwnedRun Untaken { get; } =
         new(ReflectOwnedRunOutcome.Completed, 0, 0);
 

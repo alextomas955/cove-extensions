@@ -250,6 +250,10 @@ public static class MonitoringBulkJob
                 : string.Empty);
     }
 
+    internal static bool EveryEntityFailed(MonitorBulkRun run)
+        => run.Outcome == MonitorBulkOutcomeKind.Completed
+            && run.Outcomes.All(outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Failed);
+
     // Every member is named, so a refusal kind added without an arm throws rather than arriving
     // under whichever outcome a fallthrough chose.
     // A refusal taken before contacting the instance is a skip; only an answer from the instance is

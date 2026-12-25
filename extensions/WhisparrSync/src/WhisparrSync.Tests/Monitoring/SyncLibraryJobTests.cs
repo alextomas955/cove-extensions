@@ -71,7 +71,7 @@ public sealed class SyncLibraryJobTests
         Assert.Equal(4, run.Registered);
         Assert.Equal([4], progress.DeclaredUnitCounts);
         Assert.Equal(4, offered.Count);
-        Assert.Equal(4, progress.Units.Count);
+        Assert.Equal(4, progress.Units.Count(unit => unit.UnitId != "linking"));
     }
 
     // The projection fills both the summary and the sub-task from the host's job, and the host

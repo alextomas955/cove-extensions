@@ -367,6 +367,45 @@ public sealed class SyncLibraryRouteTests
             call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
+    [Fact]
+    public async Task ARunThatLeftAFileUnlinkedReportsAFailureBesideTheAddedScene()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(400, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome!.Value));
+    }
+
+    [Fact]
+    public async Task ARunWhoseEverySceneWasRefusedIsRecordedAsFailedAndRecordsNoSync()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(400, "[]"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal("0 scenes added, 1 failed.", failure.Message);
+        Assert.StartsWith(failure.Message, progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);
+    }
+
     // The second run finds the folder the first one made, so it reports none as created.
     [Fact]
     public async Task ARunOverScenesAnEarlierRunPlacedCountsNoFolderAsCreated()

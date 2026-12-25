@@ -95,7 +95,13 @@ internal sealed record AddAllMissingRun(
     int AlreadyHeld,
     int Refused,
     int Excluded = 0,
-    int Unanswered = 0);
+    int Unanswered = 0)
+{
+    internal int Failed => Refused + Unanswered;
+
+    internal bool EverySceneFailed
+        => Outcome is AddAllMissingRunOutcome.Completed && Registered + AlreadyHeld + Excluded == 0;
+}
 
 // Offers one entity's scenes, one bounded request each. Each identifier is offered, counted and
 // dropped, so nothing grows with the entity. Whether a scene is already held is the instance's own

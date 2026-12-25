@@ -268,6 +268,23 @@ public sealed class SceneBatchJobTests
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
     }
 
+    [Fact]
+    public async Task ASelectionWhoseEverySceneWasRefusedIsRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(400, "{}"));
+        var coveId = await SeedSceneAsync(host, """[{"id":812,"monitored":false}]""");
+
+        await EnqueueAsync(host, "monitor", coveId);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal("0 scenes monitored, 1 failed.", failure.Message);
+        Assert.Equal(failure.Message, ReportedIn(progress));
+    }
+
     // A scene the list already names is already in the state asked for, so no second exclusion is
     // sent for it and it is counted apart from an applied one.
     [Fact]

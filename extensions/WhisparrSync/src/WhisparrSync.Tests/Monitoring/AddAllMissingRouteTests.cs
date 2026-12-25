@@ -302,11 +302,58 @@ public sealed class AddAllMissingRouteTests
 
         await host.AddAllMissingViewAsync("studio", studioId);
         var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
             "0 scenes added, 1 with no answer from Whisparr. ",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARunWhoseEverySceneWasRefusedIsRecordedAsFailed()
+    {
+        await using var host = await HoldingHost();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(400, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        var progress = new RecordingJobProgress();
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.StartsWith("0 scenes added, 2 failed. ", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
+    }
+
+    // The scenes were added and their files were not linked, which a completed status alone hides.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteAtTheLinkStepReportsAFailure()
+    {
+        await using var host = await HoldingHost();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.StartsWith(
+            "1 scene added. No files were linked. ",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }

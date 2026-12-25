@@ -155,7 +155,11 @@ public sealed class MonitorPathTests
         var enqueued = await host.PostBulkAsync(
             $$"""{"entityType":"studios","verb":"monitor","entityIds":[{{studioId}}]}""");
         enqueued.EnsureSuccessStatusCode();
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        // The repeated answer does not read back as a monitored studio, so the one studio fails and the
+        // job with it.
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(new RecordingJobProgress()));
 
         var add = Assert.Single(handler.Requests, request => request.Path == "/api/v5/studio");
         var body = Assert.IsType<JsonObject>(JsonNode.Parse(add.Body));

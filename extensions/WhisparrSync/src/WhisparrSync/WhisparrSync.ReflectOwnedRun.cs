@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
         if (refused is not null)
         {
             // A monitor can have started the run, so the line names only what the run left undone.
-            ReportUnfinishedLinking(progress);
+            ReflectOwnedJob.ReportUnfinished(progress);
             progress.SetSummary(NothingLinkedSentence(markListed) + " " + refused);
             return;
         }
@@ -69,7 +69,7 @@ public sealed partial class WhisparrSync
 
         if (leftWorkUndone)
         {
-            ReportUnfinishedLinking(progress);
+            ReflectOwnedJob.ReportUnfinished(progress);
         }
 
         progress.SetSummary(summary);
@@ -86,17 +86,22 @@ public sealed partial class WhisparrSync
             ? "No files were linked and the older scenes were not monitored."
             : "No files were linked.";
 
-    // The counts are the one place the run status can say that a completed run left something undone.
-    // Called before the summary, because the host clears a summary when a unit starts.
-    private static void ReportUnfinishedLinking(CoreJobProgress progress)
+    // One scene a reader asked to link. A setup check that failed is this run's whole result, so it
+    // fails with that reason rather than ending as a link that worked.
+    private async Task RunSceneLinkAsync(
+        SceneToLink scene, IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
     {
-        using var unit = progress.StartUnit("linking");
-        unit.Complete(Cove.Core.Interfaces.JobUnitOutcome.Failed);
+        if (await RunSceneLinksAsync([scene], scopes, (_, _) => { }, progress, ct).ConfigureAwait(false)
+            is { } notReady)
+        {
+            throw new InvalidOperationException(notReady);
+        }
     }
 
     // Each scene through the same hand-over an entity's run gives its own, so the scene gets the same
-    // folder, the same names and the same entry. False where a setup check failed and nothing was sent.
-    private async Task<bool> RunSceneLinksAsync(
+    // folder, the same names and the same entry. Answers why where a setup check failed and nothing was
+    // sent, and null otherwise.
+    private async Task<string?> RunSceneLinksAsync(
         IReadOnlyList<SceneToLink> scenes,
         IServiceScopeFactory scopes,
         Action<SceneToLink, bool> answered,
@@ -106,8 +111,10 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
-            return false;
+            var notReady = SetupGate.NothingChangedSentence + " " + refused;
+            ReflectOwnedJob.ReportUnfinished(progress);
+            progress.SetSummary(notReady);
+            return notReady;
         }
 
         var run = await ReflectOwnedJob.RunScenesAsync(
@@ -115,6 +122,11 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
+
+        if (run.LeftFilesUnlinked)
+        {
+            ReflectOwnedJob.ReportUnfinished(progress);
+        }
 
         progress.SetSummary(ReflectOwnedJob.SummaryOf(run));
         ct.ThrowIfCancellationRequested();
@@ -124,7 +136,7 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
 
-        return true;
+        return null;
     }
 
     private async Task RunAddedFilesLinkAsync(
@@ -136,6 +148,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
+            ReflectOwnedJob.ReportUnfinished(progress);
             progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }
@@ -159,6 +172,11 @@ public sealed partial class WhisparrSync
         }
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
+
+        if (run.LeftFilesUnlinked || left is ReflectOwnedJob.AddedFilesUnreadSentence)
+        {
+            ReflectOwnedJob.ReportUnfinished(progress);
+        }
 
         var summary = ReflectOwnedJob.SummaryOf(run);
         progress.SetSummary(left is null ? summary : summary + " " + left);

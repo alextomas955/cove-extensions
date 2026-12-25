@@ -76,7 +76,11 @@ internal sealed record SyncLibraryRun(
     int Offered,
     int Moved,
     int Excluded = 0,
-    int Unanswered = 0);
+    int Unanswered = 0)
+{
+    internal bool EverySceneFailed
+        => Outcome is SyncLibraryRunOutcome.Completed && Refused + Unanswered == Offered;
+}
 
 // What a run walks and what it does with each identifier.
 //

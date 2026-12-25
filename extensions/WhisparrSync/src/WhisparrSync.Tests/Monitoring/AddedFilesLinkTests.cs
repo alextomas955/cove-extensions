@@ -156,6 +156,32 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((Mark, 0, 1), await StoredPositionAsync(host));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARunThatLeftAFileUnlinkedReportsAFailure(bool setupIsIncomplete)
+    {
+        await using var host = await LinkingHost();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadFileAsync));
+        var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            scene, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+        await host.ShareTheLibraryMountAsync();
+        await ScanAsync(host);
+        if (setupIsIncomplete)
+        {
+            host.Setup = MonitorHost.NotReady;
+        }
+
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Single(progress.Summaries);
+    }
+
     // Whisparr goes away part way through a scene. The mark must stay, because no later scan reports
     // that file as new again.
     [Theory]

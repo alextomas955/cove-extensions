@@ -15,7 +15,8 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
-    // cancelled while the reader is still told what it managed to do.
+    // cancelled while the reader is still told what it managed to do. A run whose every scene failed
+    // throws for the same reason, behind the cancellation so a stop stays a stop.
     //
     // The run can start long after the request the setup gate let through, so setup is read again.
     private async Task RunSceneBatchAsync(
@@ -46,12 +47,18 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         // Set after the last unit, so the host shows this line rather than its own unit tally.
-        progress.SetSummary(SceneBatchJob.SummaryOf(run, verb));
+        var summary = SceneBatchJob.SummaryOf(run, verb);
+        progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
         if (run.Outcome == SceneBatchRunOutcome.StoppedAnswering)
         {
             throw new WhisparrStoppedAnsweringException();
+        }
+
+        if (run.EverySceneFailed)
+        {
+            throw new InvalidOperationException(summary);
         }
 
         Task<IReadOnlyList<int>> ReachAsync(

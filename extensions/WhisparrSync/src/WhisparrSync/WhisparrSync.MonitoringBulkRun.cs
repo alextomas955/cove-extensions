@@ -47,7 +47,8 @@ public sealed partial class WhisparrSync
         }
 
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
-        // and the reader still sees what it managed to do.
+        // and the reader still sees what it managed to do. A run whose every entity failed throws for
+        // the same reason, behind the cancellation so a stop stays a stop.
         var summary = acting.Linking.SetupRefusal is { } refused
             ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb)
                 + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
@@ -66,7 +67,7 @@ public sealed partial class WhisparrSync
         // Every entity's own unit closed with its monitoring, so a later step needs its own.
         if (acting.Linking.LeftWorkUndone)
         {
-            ReportUnfinishedLinking(progress);
+            ReflectOwnedJob.ReportUnfinished(progress);
         }
 
         progress.SetSummary(summary);
@@ -75,6 +76,11 @@ public sealed partial class WhisparrSync
         if (run.Outcome == MonitorBulkOutcomeKind.StoppedAnswering || acting.Linking.StoppedAnswering)
         {
             throw new WhisparrStoppedAnsweringException();
+        }
+
+        if (MonitoringBulkJob.EveryEntityFailed(run))
+        {
+            throw new InvalidOperationException(summary);
         }
     }
 

@@ -110,6 +110,12 @@ public static class SyncLibraryJob
                     is not (SyncLibraryRunOutcome.Cancelled or SyncLibraryRunOutcome.StoppedAnswering),
                 ct)));
 
+            if (registered.Outcome is not SyncLibraryRunOutcome.NothingToRegister
+                && aimed.Tally.Total.LeftFilesUnlinked)
+            {
+                ReflectOwnedJob.ReportUnfinished(progress);
+            }
+
             progress.SetSummary(string.Join(
                 ' ',
                 SyncLibraryPlanner.SummaryOf(registered, aimed.Monitor is not null),

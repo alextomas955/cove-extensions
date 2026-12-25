@@ -21,7 +21,11 @@ internal enum SceneBatchRunOutcome
 // Skipped and Failed split as the run's unit outcomes do. The host counts an already-state scene as
 // succeeded, so its succeeded figure is Applied plus AlreadyInThatState.
 internal sealed record SceneBatchRun(
-    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed);
+    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed)
+{
+    internal bool EverySceneFailed
+        => Outcome is SceneBatchRunOutcome.Completed && Applied + AlreadyInThatState + Skipped == 0;
+}
 
 /// <summary>The scene batch job's id and the scene loop one selection's run goes through.</summary>
 public static class SceneBatchJob

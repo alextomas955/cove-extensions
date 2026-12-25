@@ -45,6 +45,11 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
 
+        if (run.EverySceneFailed)
+        {
+            throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
+        }
+
         if (target.Resolved is { Binding: var aimedAt })
         {
             await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)

@@ -171,7 +171,7 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, false, 31, FolderOn(DriveA));
         await SeedSceneOnAsync(host, DriveB);
 
-        await host.RunLibrarySyncAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
 
         Assert.Single(Moves(host));
         Assert.DoesNotContain(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
@@ -200,8 +200,9 @@ public sealed class RegistrationFollowsItsFilesTests
             recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
         await SeedSceneOnAsync(host, DriveB);
 
-        var ending = await host.RunLibrarySyncAsync();
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
 
+        var ending = failure.Message;
         Assert.Contains("1 failed", ending, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "moved to the root holding their files", ending, StringComparison.Ordinal);
