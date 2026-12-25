@@ -388,7 +388,7 @@ public sealed class SyncLibraryRouteTests
     }
 
     [Fact]
-    public async Task ARunWhoseEverySceneWasRefusedIsRecordedAsFailedAndRecordsNoSync()
+    public async Task ARunWhoseEverySceneWasRefusedFailsRecordsNoSyncAndTakesTheCountsAgain()
     {
         await using var host = await HoldingHost();
         host.Client.Answering(
@@ -403,7 +403,9 @@ public sealed class SyncLibraryRouteTests
 
         Assert.Equal("0 scenes added, 1 failed.", failure.Message);
         Assert.StartsWith(failure.Message, progress.Summaries[^1], StringComparison.Ordinal);
-        Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);
+        var read = await ReadPreviewAsync(host);
+        Assert.Null(read.LastSyncedAt);
+        Assert.Equal(1, read.View?.NotYetThere);
     }
 
     // The second run finds the folder the first one made, so it reports none as created.

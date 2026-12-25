@@ -44,16 +44,20 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
 
+        if (target.Resolved is { Binding: var aimedAt })
+        {
+            if (!run.EverySceneFailed)
+            {
+                await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
+                    .ConfigureAwait(false);
+            }
+
+            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
+        }
+
         if (run.EverySceneFailed)
         {
             throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
-        }
-
-        if (target.Resolved is { Binding: var aimedAt })
-        {
-            await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
-                .ConfigureAwait(false);
-            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
         }
 
         // Scenes only: the instance creates a scene's studio and performers itself, so there is no
@@ -145,10 +149,9 @@ public sealed partial class WhisparrSync
             ct).ConfigureAwait(false);
     }
 
-    // The run has changed what the instance holds, so the counts it forgot when it was enqueued are
-    // taken again here, for a reader who comes back after it ended. A count that fails leaves the
-    // run's own result standing, because the sync itself finished, and is held as a failure for the
-    // page to state.
+    // The counts were forgotten when the run was enqueued, so they are taken again here, for a reader
+    // who comes back after it ended. A count that fails leaves the
+    // run's own result standing, and is held as a failure for the page to state.
     private async Task CountAfterRunAsync(
         IServiceScopeFactory scopes, string instance, CancellationToken ct)
     {
