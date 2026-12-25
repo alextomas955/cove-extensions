@@ -247,6 +247,26 @@ public sealed class SceneBatchJobTests
             progress.Units);
     }
 
+    [Theory]
+    [InlineData("monitor", """[{"id":812,"monitored":true}]""", "0 scenes monitored, 1 already monitored.")]
+    [InlineData("unmonitor", """[{"id":812,"monitored":false}]""", "0 scenes unmonitored, 1 already unmonitored.")]
+    public async Task ASceneAlreadyInTheStateAskedForIsSentNothingAndCountedApart(
+        string verb, string row, string summary)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var coveId = await SeedSceneAsync(host, row);
+
+        await EnqueueAsync(host, verb, coveId);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(host.Client.Acting);
+        Assert.Equal(summary, progress.Summaries[^1]);
+        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+    }
+
     // A scene the list already names is already in the state asked for, so no second exclusion is
     // sent for it and it is counted apart from an applied one.
     [Fact]

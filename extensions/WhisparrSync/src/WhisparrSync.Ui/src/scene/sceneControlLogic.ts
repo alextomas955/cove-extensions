@@ -179,6 +179,7 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   sceneIsExcluded: null,
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
+  sceneIsAlreadyInThatState: null,
 };
 
 // Total by type. Null is a refusal naming a state: every verb is followed by a read, which puts
@@ -201,6 +202,7 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   sceneIsExcluded: null,
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
+  sceneIsAlreadyInThatState: null,
 };
 
 // A missing or conflicting link is stated against the source the instance reads, which only the

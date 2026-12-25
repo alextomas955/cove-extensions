@@ -5115,7 +5115,8 @@
           "whisparrIsNotMonitoringThisScene",
           "sceneIsExcluded",
           "sceneIsNotExcluded",
-          "sceneIsAlreadyExcluded"
+          "sceneIsAlreadyExcluded",
+          "sceneIsAlreadyInThatState"
         ]
       },
       "SettingChangeOutcome": {

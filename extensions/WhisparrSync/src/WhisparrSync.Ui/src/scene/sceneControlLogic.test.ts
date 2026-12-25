@@ -219,6 +219,7 @@ describe("the line after a press", () => {
     ["sceneIsExcluded", null],
     ["sceneIsNotExcluded", null],
     ["sceneIsAlreadyExcluded", null],
+    ["sceneIsAlreadyInThatState", null],
   ])("states a %s refusal as %j", (refusal, sentence) => {
     expect(actionLine(pressed({ refusal }))).toEqual(
       sentence === null ? null : { sentence, failed: true },

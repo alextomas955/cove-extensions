@@ -202,6 +202,11 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene);
         }
 
+        if (ground.Row.State == (monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored))
+        {
+            return ActionRefused(SceneRefusalKind.SceneIsAlreadyInThatState);
+        }
+
         return await SetHeldSceneMonitoredAsync(
             ground.Row.InstanceId, monitored, ground.Resolved.Target, log, ct).ConfigureAwait(false);
     }

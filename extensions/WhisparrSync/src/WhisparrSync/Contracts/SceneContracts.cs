@@ -113,6 +113,15 @@ public enum SceneRefusalKind
     /// for. Held apart from <see cref="SceneIsExcluded"/>, which refuses a verb the exclusion stops.
     /// </remarks>
     SceneIsAlreadyExcluded,
+
+    /// <summary>
+    /// The instance already monitors the scene, or already does not, so nothing was sent.
+    /// </summary>
+    /// <remarks>
+    /// Answered for a monitor and an unmonitor. Not a failure: the scene is already in the state the
+    /// reader asked for.
+    /// </remarks>
+    SceneIsAlreadyInThatState,
 }
 
 /// <summary>What one selection of scenes is asked to do.</summary>

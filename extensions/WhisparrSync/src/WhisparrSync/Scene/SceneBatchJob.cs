@@ -164,17 +164,19 @@ public static class SceneBatchJob
 
     // Every member is named, so a refusal kind added without an arm throws rather than arriving
     // under whichever count a fallthrough chose.
-    // Three outcomes are neither applied nor refused: an add the instance already holds, an exclude
-    // the list already names, and a remove exclusion the list does not name. Every other refusal
-    // splits as UnitOutcomeFor does: one taken before contacting the instance is skipped, and an
-    // answer from the instance or a request that produced none is failed.
+    // Four outcomes are neither applied nor refused: an add the instance already holds, a monitor or
+    // an unmonitor of a scene already in that state, an exclude the list already names, and a remove
+    // exclusion the list does not name. Every other refusal splits as UnitOutcomeFor does: one taken
+    // before contacting the instance is skipped, and an answer from the instance or a request that
+    // produced none is failed.
     private static SceneBatchTally TallyFor(SceneRefusalKind refusal)
         => refusal switch
         {
             SceneRefusalKind.None => SceneBatchTally.Applied,
             SceneRefusalKind.WhisparrAlreadyHoldsThisScene
                 or SceneRefusalKind.SceneIsAlreadyExcluded
-                or SceneRefusalKind.SceneIsNotExcluded => SceneBatchTally.AlreadyInThatState,
+                or SceneRefusalKind.SceneIsNotExcluded
+                or SceneRefusalKind.SceneIsAlreadyInThatState => SceneBatchTally.AlreadyInThatState,
             SceneRefusalKind.DidNotReachWhisparr
                 or SceneRefusalKind.InstanceRefused => SceneBatchTally.Failed,
             SceneRefusalKind.NoInstanceConnected
@@ -200,7 +202,8 @@ public static class SceneBatchJob
             SceneRefusalKind.None
                 or SceneRefusalKind.WhisparrAlreadyHoldsThisScene
                 or SceneRefusalKind.SceneIsAlreadyExcluded
-                or SceneRefusalKind.SceneIsNotExcluded => JobUnitOutcome.Succeeded,
+                or SceneRefusalKind.SceneIsNotExcluded
+                or SceneRefusalKind.SceneIsAlreadyInThatState => JobUnitOutcome.Succeeded,
             SceneRefusalKind.DidNotReachWhisparr
                 or SceneRefusalKind.InstanceRefused => JobUnitOutcome.Failed,
             SceneRefusalKind.NoInstanceConnected
