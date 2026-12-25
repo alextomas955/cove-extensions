@@ -137,7 +137,7 @@ test("a setting left to change is listed in the current third step, after two do
       "FailedRoot folder/mnt/other" +
       'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
       "FailedFile renaming" +
-      'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab).' +
+      'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab). It moves linked files out of the folders Cove made for them.' +
       "WarningMonitor New Items" +
       'Turn on "Monitor New Items" in Whisparr\'s Settings → General (opens in a new tab) so that Whisparr downloads new scenes.' +
       "Check again",
