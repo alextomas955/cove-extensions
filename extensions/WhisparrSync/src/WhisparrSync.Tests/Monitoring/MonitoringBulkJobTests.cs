@@ -165,6 +165,7 @@ public sealed class MonitoringBulkJobTests
             run,
             WhisparrEntityKind.Studio,
             MonitorBulkVerb.Monitor,
+            alreadyInThatState: 0,
             ReflectOwnedJob.Untaken with { FilesAttached = 9 });
 
         Assert.Contains("9 imported by Whisparr", summary, StringComparison.Ordinal);
@@ -184,7 +185,8 @@ public sealed class MonitoringBulkJobTests
 
         Assert.Equal(
             "1 performer unmonitored, 1 skipped, 1 failed.",
-            MonitoringBulkJob.SummaryOf(run, WhisparrEntityKind.Performer, MonitorBulkVerb.Unmonitor));
+            MonitoringBulkJob.SummaryOf(
+                run, WhisparrEntityKind.Performer, MonitorBulkVerb.Unmonitor, alreadyInThatState: 0));
     }
 
     private static Task<MonitorBulkRun> RunAsync(

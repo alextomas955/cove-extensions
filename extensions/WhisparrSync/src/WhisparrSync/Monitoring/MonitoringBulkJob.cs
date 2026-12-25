@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -189,11 +188,12 @@ public static class MonitoringBulkJob
     // The linking work is reported apart from the monitor outcomes, because a monitor that took
     // while linking was passed over is not a refused monitor. Linking runs after every monitor, so
     // a stop while linking is stated on the linking line rather than on the monitor counts.
-    // A zero skipped or failed figure is left out, so the line leads with what was done.
+    // An entity already in the state asked for is not one the run changed, so it is counted apart.
     internal static string SummaryOf(
         MonitorBulkRun run,
         WhisparrEntityKind kind,
         MonitorBulkVerb verb,
+        int alreadyInThatState,
         ReflectOwnedRun? linking = null)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -203,14 +203,14 @@ public static class MonitoringBulkJob
             return "Nothing was selected.";
         }
 
-        var succeeded = run.Outcomes.Count(
-            outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Succeeded);
+        var changed = run.Outcomes.Count(
+            outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Succeeded) - alreadyInThatState;
         var skipped = run.Outcomes.Count(
             outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Skipped);
         var failed = run.Outcomes.Count(
             outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Failed);
 
-        var noun = (kind, succeeded == 1) switch
+        var noun = (kind, changed == 1) switch
         {
             (WhisparrEntityKind.Studio, true) => "studio",
             (WhisparrEntityKind.Studio, false) => "studios",
@@ -226,16 +226,11 @@ public static class MonitoringBulkJob
                 nameof(verb), verb, "This verb has no past tense written down for it."),
         };
 
-        var counts = string.Create(CultureInfo.InvariantCulture, $"{succeeded} {noun} {done}");
-        if (skipped > 0)
-        {
-            counts += string.Create(CultureInfo.InvariantCulture, $", {skipped} skipped");
-        }
-
-        if (failed > 0)
-        {
-            counts += string.Create(CultureInfo.InvariantCulture, $", {failed} failed");
-        }
+        var counts = SummaryCounts.Figures(
+            (changed, $"{noun} {done}"),
+            (alreadyInThatState, "already " + done),
+            (skipped, "skipped"),
+            (failed, "failed"));
 
         var ending = run.Outcome switch
         {

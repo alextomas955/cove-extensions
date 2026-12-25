@@ -62,10 +62,10 @@ public sealed class BulkReflectOwnedTests
     public async Task WithSetupIncompleteAtTheLinkStepAnAllScenesBatchSaysTheOlderScenesWereNotMonitored()
     {
         await using var host = await LinkingHost();
+        var seeded = await SeedAsync(host, 1);
         host.Client.Answering(
             nameof(IWhisparrClient.ReadStudioAsync),
             RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes));
-        var seeded = await SeedAsync(host, 1);
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(
@@ -74,7 +74,7 @@ public sealed class BulkReflectOwnedTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
-            "1 studio monitored. No files were linked and the older scenes were not monitored. "
+            "0 studios monitored, 1 already monitored. No files were linked and the older scenes were not monitored. "
                 + "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup "
                 + "in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
@@ -140,6 +140,9 @@ public sealed class BulkReflectOwnedTests
         await using var host = await LinkingHost();
         host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
         var seeded = await SeedAsync(host, 2);
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
@@ -213,7 +216,8 @@ public sealed class BulkReflectOwnedTests
         return host;
     }
 
-    // Each studio with one identified scene of its own, in a folder of its own.
+    // Each studio with one identified scene of its own, in a folder of its own. Whisparr holds none
+    // of them until it is asked to monitor it.
     private static async Task<(int[] Ids, string[] Scenes)> SeedAsync(MonitorHost host, int count)
     {
         var ids = new List<int>(count);
@@ -232,6 +236,13 @@ public sealed class BulkReflectOwnedTests
             scenes.Add(scene);
         }
 
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            [.. ids.SelectMany(_ => new[]
+            {
+                RecordingWhisparrClient.Json(404, ""),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio),
+            })]);
         await host.ShareTheLibraryMountAsync();
         return ([.. ids], [.. scenes]);
     }

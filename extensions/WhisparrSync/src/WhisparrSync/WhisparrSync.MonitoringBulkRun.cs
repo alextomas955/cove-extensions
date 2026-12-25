@@ -49,9 +49,10 @@ public sealed partial class WhisparrSync
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
         // and the reader still sees what it managed to do.
         var summary = acting.Linking.SetupRefusal is { } refused
-            ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb)
+            ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.AlreadyInThatState)
                 + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
-            : MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.Linking.Summary);
+            : MonitoringBulkJob.SummaryOf(
+                run, batch.Kind, batch.Verb, acting.AlreadyInThatState, acting.Linking.Summary);
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
@@ -88,6 +89,9 @@ public sealed partial class WhisparrSync
         internal BatchTarget Target { get; } = new(checkedAddress);
 
         internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
+
+        // Entities that needed no change, which their units report as succeeded.
+        internal int AlreadyInThatState { get; private set; }
 
         // The search command on the instance takes an id array, so the whole selection is one call.
         // Every other verb is one call per entity.
@@ -158,8 +162,20 @@ public sealed partial class WhisparrSync
 
             resolved.Unanswered.ThrowIfStopped();
 
-            var (view, listedScenesUnmarked) = await ActOnResolvedAsync(services, coveId, resolved, entityCt)
-                .ConfigureAwait(false);
+            var (view, listedScenesUnmarked, alreadyInThatState) =
+                await ActOnResolvedAsync(services, coveId, resolved, entityCt).ConfigureAwait(false);
+
+            // The single-entity route answers this as the entity's state. In a selection it is an
+            // entity the run could not act on.
+            if (view is { Refusal: MonitorRefusalKind.None, Present: false })
+            {
+                return MonitorRefusalKind.InstanceHoldsNoSuchEntity;
+            }
+
+            if (alreadyInThatState)
+            {
+                AlreadyInThatState++;
+            }
 
             if (batch.Verb == MonitorBulkVerb.Monitor
                 && view is { Refusal: MonitorRefusalKind.None, Monitored: true })
