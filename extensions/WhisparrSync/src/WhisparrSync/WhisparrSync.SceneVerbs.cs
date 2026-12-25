@@ -362,6 +362,8 @@ public sealed partial class WhisparrSync
         {
             SceneSearchOutcome.Confirmed
                 => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true),
+            SceneSearchOutcome.Unconfirmed
+                => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false),
             SceneSearchOutcome.NoEntry
                 => ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene),
             SceneSearchOutcome.DidNotReach => ActionRefused(SceneRefusalKind.DidNotReachWhisparr),

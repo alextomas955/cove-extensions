@@ -192,6 +192,13 @@ describe("the line after a press", () => {
     });
   });
 
+  it("does not say that nothing was changed for a search that Cove could not confirm", () => {
+    expect(actionLine(pressed({ verb: "search", refusal: "none" }))).toEqual({
+      sentence: "Whisparr accepted the search, but Cove could not confirm it.",
+      failed: true,
+    });
+  });
+
   // The read that follows every verb puts the state the nulls name on the tab.
   it.each<[SceneRefusalKind, string | null]>([
     ["none", null],

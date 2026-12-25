@@ -112,6 +112,9 @@ public sealed partial class WhisparrSync
     private enum SceneSearchOutcome
     {
         Confirmed,
+
+        // The instance took the command, and the read of it did not name it back.
+        Unconfirmed,
         DidNotReach,
         Declined,
         NoEntry,
@@ -162,7 +165,7 @@ public sealed partial class WhisparrSync
 
         return CommandProjector.Confirmed(readBack, commandId)
             ? SceneSearchOutcome.Confirmed
-            : SceneSearchOutcome.Declined;
+            : SceneSearchOutcome.Unconfirmed;
     }
 
     // The read decides whether the verb is sent at all: a scene the instance holds no entry for

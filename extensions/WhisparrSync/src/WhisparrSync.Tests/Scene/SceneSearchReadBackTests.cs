@@ -62,7 +62,7 @@ public sealed class SceneSearchReadBackTests
     // The instance answers a whole command resource under a success, so a status assertion cannot
     // tell this case from the confirmed one.
     [Fact]
-    public async Task AReadBackNamingAnotherCommandIsRefusedRatherThanConfirmed()
+    public async Task AReadBackNamingAnotherCommandIsNeitherConfirmedNorARefusal()
     {
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
@@ -76,8 +76,7 @@ public sealed class SceneSearchReadBackTests
 
         var result = await host.SceneActionAsync(coveId, Search);
 
-        Assert.Equal(SceneRefusalKind.InstanceRefused, result.Refusal);
-        Assert.False(result.SearchIsWithWhisparr);
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
     }
 
     [Fact]
@@ -206,7 +205,6 @@ public sealed class SceneSearchReadBackTests
         var onTheSceneTab = await host.SceneActionAsync(coveId, Search);
         var onTheMissingTab = await MissingSearchAsync(host, studioId);
 
-        Assert.Equal(SceneRefusalKind.InstanceRefused, onTheSceneTab.Refusal);
         Assert.False(onTheSceneTab.SearchIsWithWhisparr);
         Assert.Equal(MissingSceneActionRefusal.InstanceRefused, onTheMissingTab.Refusal);
     }

@@ -38,6 +38,7 @@ import {
   SCENE_LINK_RUNNING,
   SCENE_NOT_ADDED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
+  SCENE_SEARCH_NOT_CONFIRMED,
   severalLinksFromTheInstanceSource,
   VERB_LABEL,
   WHISPARR_REFUSED_THE_READ,
@@ -266,8 +267,11 @@ export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
       ? WHISPARR_REFUSED_THE_READ
       : verbRefusal(action.refusal, action.source);
   if (refused !== null) return { sentence: refused, failed: true };
-  return action.searchIsWithWhisparr
-    ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false }
+  if (action.searchIsWithWhisparr) {
+    return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false };
+  }
+  return action.verb === "search" && action.refusal === "none"
+    ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, failed: true }
     : null;
 }
 

@@ -154,8 +154,9 @@ public sealed record SceneBatchRequest(
 /// sees is read off the instance rather than painted from what the browser asked for.
 /// <para>
 /// <c>SearchIsWithWhisparr</c> means the instance holds the search command, read back off it by the
-/// command's own id. It says nothing about a download: no answer here reports a file, a release or
-/// a queue.
+/// command's own id. False beside no refusal, a search is one the instance accepted and that read
+/// did not confirm. It says nothing about a download: no answer here reports a file, a release or a
+/// queue.
 /// </para>
 /// </remarks>
 public sealed record SceneActionResult(
