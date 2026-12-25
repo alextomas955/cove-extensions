@@ -89,6 +89,27 @@ public sealed class TreeLinkPortTests : IDisposable
         Assert.False(File.Exists(link));
     }
 
+    // Cove scans a symbolic link as a file, so one reaches the link as a library path.
+    [Fact]
+    public void ALinkToASymbolicLinkIsASecondNameForTheFileItPointsAt()
+    {
+        var file = Place("scene.mp4");
+        var symbolic = At("symbolic.mp4");
+        try
+        {
+            File.CreateSymbolicLink(symbolic, file);
+        }
+        catch (IOException)
+        {
+            Assert.Skip("the platform does not let this account make a symbolic link");
+        }
+
+        Assert.Equal(LinkOutcome.Linked, _port.Link(symbolic, At("link.mp4")));
+
+        Assert.Equal(2, _port.Identify(file)?.Names);
+        Assert.Null(new FileInfo(At("link.mp4")).LinkTarget);
+    }
+
     // Linux only: /dev/shm is a filesystem of its own there, and no other platform gives a test a
     // second device without setting one up.
     [Fact]

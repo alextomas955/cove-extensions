@@ -36,6 +36,11 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
     private const int ChangedSecondsOffset = 88;
     private const int ChangedNanosecondsOffset = 96;
 
+    // struct stat as macOS lays it out. The volume there is four bytes and the name count two.
+    private const int MacNameCountOffset = 6;
+    private const int MacChangedSecondsOffset = 48;
+    private const int MacChangedNanosecondsOffset = 56;
+
     public ProbedLink? Identify(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -57,9 +62,16 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
 
         try
         {
+            // Neither platform's call follows a symbolic link, so one given here would get a second
+            // name for the symbolic link instead of the file.
+            var file = new FileInfo(existingPath) is { LinkTarget: not null } symbolic
+                && symbolic.ResolveLinkTarget(returnFinalTarget: true) is { } target
+                    ? target.FullName
+                    : existingPath;
+
             return OperatingSystem.IsWindows()
-                ? LinkOnWindows(existingPath, newPath)
-                : LinkOnUnix(existingPath, newPath);
+                ? LinkOnWindows(file, newPath)
+                : LinkOnUnix(file, newPath);
         }
         catch (Exception ex) when (Unreadable(ex))
         {
@@ -214,21 +226,32 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
             return null;
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            return new ProbedLink(
+                new FileIdentity(
+                    BitConverter.ToUInt32(buffer, VolumeOffset),
+                    BitConverter.ToUInt64(buffer, NumberOffset)),
+                BitConverter.ToUInt16(buffer, MacNameCountOffset),
+                ChangedAt(buffer, MacChangedSecondsOffset, MacChangedNanosecondsOffset));
+        }
+
         var names = RuntimeInformation.ProcessArchitecture is Architecture.X64 or Architecture.X86
             ? BitConverter.ToUInt64(buffer, NameCountOffset)
             : BitConverter.ToUInt32(buffer, NarrowNameCountOffset);
-
-        var changed = DateTimeOffset
-            .FromUnixTimeSeconds(BitConverter.ToInt64(buffer, ChangedSecondsOffset))
-            .AddTicks(BitConverter.ToInt64(buffer, ChangedNanosecondsOffset) / 100);
 
         return new ProbedLink(
             new FileIdentity(
                 BitConverter.ToUInt64(buffer, VolumeOffset),
                 BitConverter.ToUInt64(buffer, NumberOffset)),
             (int)names,
-            changed);
+            ChangedAt(buffer, ChangedSecondsOffset, ChangedNanosecondsOffset));
     }
+
+    private static DateTimeOffset ChangedAt(byte[] buffer, int secondsOffset, int nanosecondsOffset)
+        => DateTimeOffset
+            .FromUnixTimeSeconds(BitConverter.ToInt64(buffer, secondsOffset))
+            .AddTicks(BitConverter.ToInt64(buffer, nanosecondsOffset) / 100);
 
     private static LinkOutcome LinkOnUnix(string existingPath, string newPath)
     {

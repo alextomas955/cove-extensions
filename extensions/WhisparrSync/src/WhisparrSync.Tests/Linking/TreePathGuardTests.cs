@@ -85,6 +85,12 @@ public sealed class TreePathGuardTests
     public void ANameSpellingTheIdentityOfTheFileAtItIsOneThisExtensionComposed()
         => Assert.True(TreePathGuard.IsComposedName("72-85087.mp4", Scene));
 
+    // A filesystem that reports a new volume number after a restart leaves every earlier link
+    // spelling the old one. Such a link is still removed once it is the file's only name.
+    [Fact]
+    public void ANameSpellingAnEarlierVolumeNumberIsStillOneThisExtensionComposed()
+        => Assert.True(TreePathGuard.IsComposedName("3d-85087.mp4", Scene));
+
     // The spelling cannot be forged, because it is checked against the identity of the file the
     // name actually holds. This is what decides whether a name may be removed.
     [Theory]
