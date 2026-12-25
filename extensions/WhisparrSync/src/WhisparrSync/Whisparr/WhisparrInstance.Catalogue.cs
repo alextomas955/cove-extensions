@@ -80,7 +80,13 @@ internal sealed partial class WhisparrInstance
             try
             {
                 return await transport
-                    .StreamAsync(binding.BaseAddress, binding.ApiKey, path, ReadWorksAsync, ct)
+                    .StreamAsync(
+                        binding.BaseAddress,
+                        binding.ApiKey,
+                        path,
+                        WhisparrTransport.LibraryReadTimeout,
+                        ReadWorksAsync,
+                        ct)
                     .ConfigureAwait(false);
             }
             catch (Exception failure) when (failure is HttpRequestException or IOException)
@@ -90,7 +96,13 @@ internal sealed partial class WhisparrInstance
         }
 
         return await transport
-            .StreamAsync(binding.BaseAddress, binding.ApiKey, path, ReadWorksAsync, ct)
+            .StreamAsync(
+                binding.BaseAddress,
+                binding.ApiKey,
+                path,
+                WhisparrTransport.LibraryReadTimeout,
+                ReadWorksAsync,
+                ct)
             .ConfigureAwait(false);
     }
 

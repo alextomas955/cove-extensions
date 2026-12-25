@@ -36,6 +36,7 @@ internal sealed partial class WhisparrInstance
                     binding.BaseAddress,
                     binding.ApiKey,
                     CommandPath,
+                    WhisparrTransport.RequestTimeout,
                     (response, token) => NamesAPendingReadAsync(
                         response, row => Pending(row, command, kind, entityId), token),
                     ct)
