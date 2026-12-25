@@ -82,6 +82,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     public Dictionary<string, IReadOnlyList<WhisparrCatalogueScene>> EntityCatalogues { get; }
         = new(StringComparer.OrdinalIgnoreCase);
 
+    // The entities whose list is past the size Cove reads at once.
+    public HashSet<string> CataloguesTooLarge { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     // The entities and scenes this instance holds, keyed as the answering row would spell them. An
     // identifier absent from these is one the batch answers no row for.
     public Dictionary<string, WhisparrHeldCard> HeldEntityCards { get; }
@@ -565,6 +568,12 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         Verbs.Add(nameof(ReadEntityCatalogueAsync));
         ThrowIfUnreachable(nameof(ReadEntityCatalogueAsync));
         OnEntityCatalogueRead?.Invoke();
+
+        if (CataloguesTooLarge.Contains(foreignId))
+        {
+            return Task.FromResult(
+                WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.TooLargeToRead));
+        }
 
         return Task.FromResult(
             EntityCatalogues.TryGetValue(foreignId, out var scenes)

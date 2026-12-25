@@ -55,6 +55,10 @@ public sealed partial class WhisparrSync
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
+            if (acting.Linking.ListsNotRead && marked.Outcome != MissingBulkRunOutcome.ScenesNotRead)
+            {
+                summary += " Some scene lists could not be read.";
+            }
         }
 
         progress.SetSummary(summary);
@@ -223,6 +227,9 @@ public sealed partial class WhisparrSync
         // Null where no entity needed its listed scenes marked.
         internal MissingBulkRun? Marking { get; private set; }
 
+        // Held apart because Marking sums the runs, and a run that read no list adds nothing to it.
+        internal bool ListsNotRead { get; private set; }
+
         internal void Monitored(int coveId, bool listedScenesUnmarked)
         {
             _monitored.Add(coveId);
@@ -305,6 +312,7 @@ public sealed partial class WhisparrSync
                         scopes,
                         ct)
                     .ConfigureAwait(false);
+                ListsNotRead |= run.Outcome == MissingBulkRunOutcome.ScenesNotRead;
                 var outcome = run.Outcome
                     is MissingBulkRunOutcome.Cancelled or MissingBulkRunOutcome.StoppedAnswering
                     ? run.Outcome

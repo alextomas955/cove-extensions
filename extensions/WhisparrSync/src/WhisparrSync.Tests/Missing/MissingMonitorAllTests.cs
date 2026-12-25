@@ -424,6 +424,40 @@ public sealed class MissingMonitorAllTests
         Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
     }
 
+    // The studio whose list was not read still needs Monitor all scenes again, in whichever order the
+    // selection holds the two.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASelectionSaysThatOneStudiosScenesCouldNotBeRead(bool unreadFirst)
+    {
+        const string unreadStudio = "b1c2d3e4-f5a6-4708-9192-a3b4c5d6e7f8";
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.CataloguesTooLarge.Add(unreadStudio);
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var read = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        var unread = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, unreadStudio);
+        int[] selected = unreadFirst ? [unread, read] : [read, unread];
+
+        await host.PostBulkAsync(
+            $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{string.Join(',', selected)}}]}""");
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.EndsWith(
+            $" {Catalogue} scenes monitored. Some scene lists could not be read.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SettingAMonitoredStudioToNewReleasesStartsNoRun()
     {
