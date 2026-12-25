@@ -27,6 +27,38 @@ public sealed class CoveLibraryPortTests
         Assert.Null(await library.Port.HeldFileAtAsync("/data/unknown.mp4", Ct));
     }
 
+    // Windows and macOS name one file by either spelling and Linux names two, so the platform the case
+    // runs on decides which answer is right.
+    [Fact]
+    public async Task APathInAnotherCaseIsTheSameFileOnlyWhereThePlatformIgnoresCase()
+    {
+        await using var library = await LibraryFixture.CreateAsync();
+        var videoId = await library.SeedVideoWithFileAsync("/data/Studio/scene.mp4");
+
+        Assert.Equal(
+            IgnoresCase ? new HeldFile(videoId) : null,
+            await library.Port.HeldFileAtAsync("/data/studio/Scene.mp4", Ct));
+    }
+
+    // The host attaches the upgrade under the folder row it already has, whose spelling can differ
+    // from the instance's. Detached too, the upgrade would leave the scene with nothing to play.
+    [Fact]
+    public async Task AnUpgradeStoredInAnotherCaseIsKeptWhereThePlatformIgnoresCase()
+    {
+        Assert.SkipUnless(IgnoresCase, "needs a platform whose file names ignore case");
+        await using var library = await LibraryFixture.CreateAsync();
+        var videoId = await library.SeedVideoWithFileAsync("/data/Studio/first.mp4");
+        await library.AttachFileAsync(videoId, "/data/Studio/second.mp4");
+
+        Assert.Equal(
+            1, await library.Port.DetachSupersededFilesAsync(videoId, "/data/studio/second.mp4", Ct));
+
+        Assert.Equal("/data/Studio/second.mp4", await library.PrimaryFilePathOfAsync(videoId));
+        Assert.Equal(
+            [("/data/Studio/first.mp4", null), ("/data/Studio/second.mp4", (int?)videoId)],
+            await library.FilesAsync());
+    }
+
     // The detached state is produced by the product's own write rather than seeded, so what is read
     // back is the state a user reaches under the Replace behaviour. Answering null would send the
     // redelivery to the host's import with no item to attach it to, the one input that import
@@ -352,6 +384,37 @@ public sealed class CoveLibraryPortTests
 
         Assert.NotNull(raised.InnerException);
     }
+
+    // A backstop pass takes every record over one context, so what a failed scene leaves behind meets
+    // the save of the next one.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneWhoseDetailsCouldNotBeSavedDoesNotFailTheNextOne(bool mergeRaises)
+    {
+        await using var library = await LibraryFixture.CreateAsync(
+            configuredEndpoints: [ConfiguredEndpoint],
+            metadata: new MergingMetadataServer(video =>
+            {
+                video.StudioId = NoSuchStudio;
+                if (mergeRaises)
+                {
+                    throw new HttpRequestException();
+                }
+            }));
+        var failing = await library.SeedVideoWithFileAsync("/data/first.mp4");
+        var next = await library.SeedVideoWithFileAsync("/data/second.mp4");
+        await Assert.ThrowsAnyAsync<Exception>(
+            () => library.Port.EnrichAsync(failing, ConfiguredEndpoint, RemoteId, Ct));
+
+        Assert.True(await library.Port.StampIdentityAsync(next, ConfiguredEndpoint, RemoteId, Ct));
+
+        Assert.Equal(next, Assert.Single(await library.IdentityRowsAsync()).VideoId);
+    }
+
+    private const int NoSuchStudio = 99999;
+
+    private static bool IgnoresCase => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
