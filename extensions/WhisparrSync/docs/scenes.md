@@ -223,6 +223,10 @@ added, 2 already in Whisparr, 1 skipped, 1 failed._ A zero after the first figur
 Add, "already" is a scene Whisparr already has. For Exclude, it is a scene already on its exclusion
 list, and nothing is sent for it. For Remove exclusion, it is a scene not on that list.
 
+A scene Whisparr excluded itself because of its release date counts as _excluded_ when you select
+**Exclude**. From then on it is your exclusion, so **Add my scenes** and **Sync library to Whisparr**
+leave it out.
+
 When any scene failed or was skipped, the Whisparr panel opens again with that line when the job
 ends, if you are still on the same page.
 

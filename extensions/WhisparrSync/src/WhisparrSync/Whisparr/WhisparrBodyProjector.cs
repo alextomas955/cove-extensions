@@ -384,6 +384,17 @@ internal static class WhisparrBodyProjector
             type: ImportExclusionType.Scene);
     }
 
+    // The instance replaces the whole row with what is sent, so every member is stated.
+    internal static ImportListExclusionResource PersonsSceneExclusion(
+        int exclusionId, string foreignId, string? title)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
+        var body = SceneExclusion(foreignId, title);
+        body.Id = exclusionId;
+        body.Reason = ImportExclusionReason.Manual;
+        return body;
+    }
+
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);

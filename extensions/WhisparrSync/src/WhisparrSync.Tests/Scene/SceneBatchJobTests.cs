@@ -279,6 +279,44 @@ public sealed class SceneBatchJobTests
                 unit => unit.UnitId == excluded.ToString(CultureInfo.InvariantCulture)));
     }
 
+    // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene. Once
+    // a person excludes it, the same run leaves it out.
+    [Fact]
+    public async Task ExcludingASceneWhisparrExcludedForItsDateKeepsItOutOfAddMyScenes()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio))
+            .Answering(
+                nameof(IWhisparrClient.TakeOverSceneExclusionAsync), RecordingWhisparrClient.Json(202, "{}"))
+            .Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, "{}"));
+        host.Client.Excluded[SceneId] = 57;
+        host.Client.DateGated.Add(SceneId);
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        var coveId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SceneId);
+
+        await EnqueueAsync(host, "exclude", coveId);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        var sent = Assert.Single(host.Client.Acting);
+        Assert.Equal(nameof(IWhisparrClient.TakeOverSceneExclusionAsync), sent.Verb);
+        Assert.Equal((57, SceneId), (sent.EntityId, sent.ForeignId));
+        Assert.Equal("1 scene excluded.", progress.Summaries[^1]);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        var adding = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(adding, TestCt);
+
+        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
+        Assert.StartsWith(
+            "0 scenes added, 1 excluded in Whisparr. ", adding.Summaries[^1], StringComparison.Ordinal);
+    }
+
     // The removing route names the exclusion row's own identifier, not the scene's. A scene the list
     // does not name is already in the state asked for, so it is counted apart from a refusal.
     [Fact]

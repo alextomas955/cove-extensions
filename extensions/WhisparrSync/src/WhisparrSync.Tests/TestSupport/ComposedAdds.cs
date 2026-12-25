@@ -117,6 +117,7 @@ internal static class ComposedAdds
         ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: true)),
         ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored: false)),
         ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(SceneForeignId, "A scene")),
+        ComposedBody.Of(WhisparrBodyProjector.PersonsSceneExclusion(12, SceneForeignId, "A scene")),
         ComposedBody.Of(WhisparrBodyProjector.MonitorStudioAt(4, MonitorScope.FutureScenes, Now)),
         ComposedBody.Of(WhisparrBodyProjector.WithScope(4, MonitorScope.AllScenes, Now)),
         ComposedBody.Of(WhisparrBodyProjector.TrackHeldStudio(4)),

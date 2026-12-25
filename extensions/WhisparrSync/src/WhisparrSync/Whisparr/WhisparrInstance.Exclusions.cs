@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
@@ -24,6 +25,14 @@ internal sealed partial class WhisparrInstance
         => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IImportListExclusionApi>().PostExclusionsAsync(
                 WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct));
+
+    public Task<WhisparrResponse> TakeOverSceneExclusionAsync(
+        int exclusionId, string foreignId, string? title, CancellationToken ct)
+        => GeneratedSendAsync(
+            api => api.Api<WhisparrApi.IImportListExclusionApi>().PutExclusionsByIdAsync(
+                exclusionId.ToString(CultureInfo.InvariantCulture),
+                WhisparrBodyProjector.PersonsSceneExclusion(exclusionId, Named(foreignId), title),
+                ct));
 
     public Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
     {

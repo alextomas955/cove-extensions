@@ -352,6 +352,19 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         => RecordActing(
             Call(nameof(AddSceneExclusionAsync)) with { ForeignId = foreignId, Title = title });
 
+    // The row then names a person's reason, as every later lookup answers.
+    public Task<WhisparrResponse> TakeOverSceneExclusionAsync(
+        int exclusionId, string foreignId, string? title, CancellationToken ct)
+    {
+        DateGated.Remove(foreignId);
+        return RecordActing(Call(nameof(TakeOverSceneExclusionAsync)) with
+        {
+            EntityId = exclusionId,
+            ForeignId = foreignId,
+            Title = title,
+        });
+    }
+
     public Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
         => RecordActing(Call(nameof(RemoveSceneExclusionAsync)) with { EntityId = exclusionId });
 
