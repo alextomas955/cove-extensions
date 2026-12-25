@@ -388,6 +388,23 @@ Whisparr opens each linked file to read its quality. If **Analyze video files** 
 download them again. Turn the setting on before you link files. To correct a file that is already
 linked, change its quality on the scene's page in Whisparr.
 
+### Whisparr cannot import an upgrade of a linked file
+
+Whisparr's queue says _Access to the path … is denied_ and names a folder in `.wsync`. Cove and
+Whisparr run as different users, and Whisparr's user cannot write in that folder.
+
+Cove gives each new folder in `.wsync` the same permissions as the library path. Give both users a
+group that can write in the library path, and set the folders so that new ones keep that group. On
+Linux:
+
+```bash
+chgrp -R media /path/to/library
+chmod -R g+rwX /path/to/library
+find /path/to/library -type d -exec chmod g+s {} +
+```
+
+Replace `media` with your group. Whisparr imports the download the next time it checks its queue.
+
 ### Whisparr shows a scene as missing that Cove has
 
 A file you add to Cove is not linked until a run reaches it. Until then, Whisparr shows that scene as

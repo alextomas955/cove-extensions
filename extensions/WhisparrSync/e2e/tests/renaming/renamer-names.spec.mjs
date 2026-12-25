@@ -169,10 +169,6 @@ test("an upgrade of a linked scene that the Renamer moves to another drive is ad
       identity: { endpoint: STASHDB_ENDPOINT, remoteId },
     });
     await linkMyFiles(api, studio, "the linking run");
-    // Whisparr takes its own name for the earlier file away, in a folder Cove made. The two run as
-    // different users here.
-    await sharedBetweenBothProducts(cove, COVE_SHARED);
-
     // After the linking run, or the Renamer has moved the file where Whisparr cannot follow.
     await renameAutomatically(api, OTHER_DRIVE);
     await armBackstop(api, await storedOptions(api));

@@ -137,6 +137,7 @@ public interface ITreeLinkPort
     /// <remarks>
     /// A folder already there is not an error. It answers <see cref="FolderEnsured.AlreadyThere"/>,
     /// so a run counts only the folders it made.
+    /// A folder it makes gets the permissions of the folder above it.
     /// </remarks>
     FolderEnsured EnsureFolder(string path);
 
