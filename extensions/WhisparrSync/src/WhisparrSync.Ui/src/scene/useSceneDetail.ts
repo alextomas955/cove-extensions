@@ -96,37 +96,45 @@ function linkRunOf(
   }
 }
 
-/** The caller mounts under a key with the scene, so an outcome here is always this scene's. */
+interface SceneAction {
+  readonly coveId: number;
+  readonly verb: SceneVerb;
+}
+
 export function useSceneDetail(coveId: number): SceneDetail {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
-    mutationFn: async (verb: SceneVerb) =>
-      (await SCENE_VERBS[verb]({ path: { coveId }, throwOnError: true })).data,
+    mutationFn: async ({ coveId: id, verb }: SceneAction) =>
+      (await SCENE_VERBS[verb]({ path: { coveId: id }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
     // After a failure too: Exclude can unmonitor the scene and then get no answer.
-    onSettled: () => {
+    onSettled: (_answer, _error, { coveId: id }) => {
       // Not awaited: the controls are released when the verb is answered, not when the read lands.
       void queryClient.invalidateQueries({
-        queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
+        queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId: id } }),
       });
       // The card badge on the list this page was reached from is cached for the browser's
       // lifetime, so without this it draws the state from before the verb once the reader
       // navigates back.
-      announceCardsChanged("video", [coveId]);
+      announceCardsChanged("video", [id]);
     },
     onError: rereadSetup,
   });
 
   const link = useMutation({
-    mutationFn: async () =>
-      (await whisparrSyncLinkSceneFile({ path: { coveId }, throwOnError: true })).data,
+    mutationFn: async (id: number) =>
+      (await whisparrSyncLinkSceneFile({ path: { coveId: id }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
     onError: rereadSetup,
   });
 
-  const jobId = link.data?.jobId ?? null;
+  // The host keeps this tab across a navigation between two video pages, so a verb started on the
+  // first can settle after the second has mounted. Its outcome is not this video's.
+  const own = mutation.variables?.coveId === coveId ? mutation : null;
+  const ownLink = link.variables === coveId ? link : null;
+  const jobId = ownLink?.data?.jobId ?? null;
 
   const status = useQuery(followRunOptions(jobId));
   const linkRun = linkRunOf(jobId, status);
@@ -166,27 +174,27 @@ export function useSceneDetail(coveId: number): SceneDetail {
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    actionVerb: mutation.variables ?? null,
-    acting: mutation.isPending,
+    actionVerb: own?.variables?.verb ?? null,
+    acting: own?.isPending === true,
     // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
     // again.
-    actionFailed: mutation.isError && !isReadinessRefusal(mutation.error),
-    actionRefusal: mutation.data?.refusal ?? null,
-    searchIsWithWhisparr: mutation.data?.searchIsWithWhisparr ?? false,
-    verbIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
+    actionFailed: own?.isError === true && !isReadinessRefusal(own.error),
+    actionRefusal: own?.data?.refusal ?? null,
+    searchIsWithWhisparr: own?.data?.searchIsWithWhisparr === true,
+    verbIsLatest: own !== null && own.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {
-      mutation.mutate(verb);
+      mutation.mutate({ coveId, verb });
     },
     retry: () => {
       setupAgain.readAgain(() => void query.refetch());
     },
-    linking: link.isPending,
-    linkFailed: link.isError && !isReadinessRefusal(link.error),
-    linkRefusal: link.data?.refusal ?? null,
+    linking: ownLink?.isPending === true,
+    linkFailed: ownLink?.isError === true && !isReadinessRefusal(ownLink.error),
+    linkRefusal: ownLink?.data?.refusal ?? null,
     linkRun,
     linkFile: () => {
       mutation.reset();
-      link.mutate();
+      link.mutate(coveId);
     },
   };
 }
