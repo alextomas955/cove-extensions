@@ -15,7 +15,12 @@ public sealed partial class WhisparrSync
                 () => target.Instance.AttachOwnedFilesAsync(files, attachCt),
                 target,
                 _log,
-                attachCt));
+                attachCt),
+            (entityId, readCt) => ContainedAsync(
+                () => target.Instance.ReadRecordedFilesAsync(entityId, readCt),
+                target,
+                _log,
+                readCt));
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AddressingThrough(
         MonitoringTarget target, FolderAddressPort addressing)

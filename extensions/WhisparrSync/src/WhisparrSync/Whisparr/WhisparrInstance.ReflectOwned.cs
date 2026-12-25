@@ -22,6 +22,11 @@ internal sealed partial class WhisparrInstance
                 WhisparrBodyProjector.ReadOwnedFile(file), ct),
             WhisparrTransport.LibraryReadTimeout);
 
+    public Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
+        => GeneratedReadAsync(
+            api => api.Api<WhisparrApi.IMovieFileApi>().GetMoviefileAsync(
+                movieId: new List<int> { entityId }, cancellationToken: ct));
+
     public Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct)
         => GeneratedCommandAsync(WhisparrBodyProjector.AttachFiles(files), ct);
 

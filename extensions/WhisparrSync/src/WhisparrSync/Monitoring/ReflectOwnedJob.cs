@@ -19,7 +19,8 @@ namespace WhisparrSync.Monitoring;
 // Resolved when the run starts, not when it was enqueued.
 internal sealed record ReflectOwnedAiming(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
-    Func<JsonArray, CancellationToken, Task<WhisparrResponse?>> Attach);
+    Func<JsonArray, CancellationToken, Task<WhisparrResponse?>> Attach,
+    Func<int, CancellationToken, Task<WhisparrResponse?>> ReadRecordedFiles);
 
 // One entity's run, aimed once per run or once per selection. Source is the metadata source the
 // instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its

@@ -169,7 +169,8 @@ public sealed class SyncLibraryJobTests
                     Monitor: null,
                     Link: new ReflectOwnedAiming(
                         (folder, _) => Task.FromResult(new AddressedFolder(folder, null, folder, [])),
-                        (_, _) => throw new InvalidOperationException("Nothing attaches here.")),
+                        (_, _) => throw new InvalidOperationException("Nothing attaches here."),
+                        (_, _) => throw new InvalidOperationException("Nothing is recorded here.")),
                     RootOrder: [],
                     OutOfReach: [],
                     Tree: new TreeAiming(
