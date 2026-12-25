@@ -16,8 +16,8 @@ const MISSING_URL_KEYS = {
 
 const DEFAULT_PER_PAGE = 40;
 
-// The most scenes the server puts on one page. It refuses a larger page.
-const MAX_PER_PAGE = 100;
+/** The most scenes the server puts on one page. It refuses a larger page. */
+export const MAX_PER_PAGE = 100;
 
 /** What a shared link to this tab carries. */
 export interface MissingView {
@@ -46,8 +46,9 @@ export function readMissingView(search: string): MissingView {
   return {
     q: params.get(MISSING_URL_KEYS.q) ?? DEFAULT_MISSING_VIEW.q,
     page: readWhole(params.get(MISSING_URL_KEYS.page), DEFAULT_MISSING_VIEW.page),
-    perPage: boundedPerPage(
+    perPage: Math.min(
       readWhole(params.get(MISSING_URL_KEYS.perPage), DEFAULT_MISSING_VIEW.perPage),
+      MAX_PER_PAGE,
     ),
     sort: emptyToNull(params.get(MISSING_URL_KEYS.sort)),
     filters: readFilters(params.get(MISSING_URL_KEYS.filters)),
@@ -62,8 +63,11 @@ export function writeMissingView(search: string, view: MissingView): string {
   const params = new URLSearchParams(search);
   set(params, MISSING_URL_KEYS.q, view.q === "" ? null : view.q);
   set(params, MISSING_URL_KEYS.page, view.page <= 1 ? null : String(view.page));
-  const perPage = boundedPerPage(view.perPage);
-  set(params, MISSING_URL_KEYS.perPage, perPage === DEFAULT_PER_PAGE ? null : String(perPage));
+  set(
+    params,
+    MISSING_URL_KEYS.perPage,
+    view.perPage === DEFAULT_PER_PAGE ? null : String(view.perPage),
+  );
   set(params, MISSING_URL_KEYS.sort, view.sort);
   set(params, MISSING_URL_KEYS.filters, encodeFilters(view.filters));
   return params.toString();
@@ -75,11 +79,6 @@ function set(params: URLSearchParams, key: string, value: string | null): void {
     return;
   }
   params.set(key, value);
-}
-
-// Cove's page size list goes past what the server puts on one page.
-function boundedPerPage(perPage: number): number {
-  return Math.min(perPage, MAX_PER_PAGE);
 }
 
 // A value that is not a whole number above zero reads as the default. A shared link is edited by

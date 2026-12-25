@@ -1,7 +1,4 @@
-/**
- * Refresh and the two whole-list controls, at the end of the page number line. Cove's list toolbar
- * has no place for a control of an extension's own.
- */
+/** Refresh and the two whole-list controls, which Cove's list page draws in its toolbar. */
 import { useState } from "react";
 
 import {

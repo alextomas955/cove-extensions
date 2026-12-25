@@ -653,8 +653,11 @@ export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | 
   return `${lacks} ${noUsableIdHelp(kind, source)}`;
 }
 
-/** The accessible name of the catalogue tab's toolbar. */
-export const MISSING_TOOLBAR = "Missing scenes";
+/** The name Cove's list page heads the catalogue tab's toolbar with. */
+export const MISSING_TITLE = "Missing";
+
+/** What stands in the empty search box. The search reads titles alone. */
+export const MISSING_SEARCH = "Search titles…";
 
 /** The name of the card control that ticks one scene, with the scene's title. */
 export function selectSceneName(title: string): string {
@@ -671,12 +674,6 @@ export const MISSING_CLEAR_FILTERS = "Clear filters";
 
 /** The control it offers beside that one, which drops the title search alone. */
 export const MISSING_CLEAR_SEARCH = "Clear search";
-
-/** The accessible name of the page control under the grid. */
-export const MISSING_PAGES = "Missing pages";
-
-/** The accessible name of the page control above it. */
-export const MISSING_PAGES_ABOVE = "Missing pages above the list";
 
 /** The two orderings the toolbar offers. Its own button sets the direction. */
 export const SORT_BY_RELEASE_DATE = "Release date";

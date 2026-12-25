@@ -1,6 +1,6 @@
 /**
- * The card grid. The first read draws a spinner and every later one
- * keeps the previous page on screen, so the grid never blanks between pages.
+ * The card grid, or the reason that stands in its place. Every read after the first keeps the
+ * previous page on screen, so the grid never blanks between pages.
  *
  * A reason the grid states is rendered once rather than on every card, so `RefusalNotice` takes a
  * count of the controls it covers instead of being mounted per card.
@@ -12,12 +12,10 @@ import {
   MISSING_CLEAR_SEARCH,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
-import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView } from "../wire";
 import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
@@ -59,8 +57,6 @@ interface MissingGridSurroundings {
 }
 
 interface MissingGridCards {
-  /** The narrowest a card is drawn, as a CSS length. */
-  readonly minWidth: string;
   readonly selected: ReadonlySet<string>;
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
   readonly selecting: boolean;
@@ -87,14 +83,12 @@ const PANEL_CLASS =
   "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-4 py-12 text-center text-muted";
 
 export function MissingGrid({
-  read,
   view,
   kind,
   gap,
   surroundings,
   cards: wiring,
 }: Readonly<{
-  read: AsyncRead;
   view: MissingPageView | null;
   /** The reason the grid states, or null where the cards themselves are the answer. */
   kind: MissingGridStateKind | null;
@@ -119,50 +113,33 @@ export function MissingGrid({
       />
     );
 
-  const canAnswer = state?.noAnswerIsPossible !== true;
-  const replacesTheGrid = state?.replacesTheGrid === true;
-  // The region carries the reason in its own empty, failed or outage slot where it has one. The
-  // rest are stated above it, as is every reason whose region is omitted.
-  const statedAboveTheRegion =
-    stated !== null && (!canAnswer || (!replacesTheGrid && kind !== "readIsStale"));
+  if (state?.replacesTheGrid === true) return stated;
 
   return (
     <>
-      {statedAboveTheRegion ? <div className="mb-3">{stated}</div> : null}
-      <AsyncRegion
-        available={canAnswer}
-        state={deriveAsyncRegionState(
-          // A page that answered with no card counts as empty, not as content, so the reason is
-          // stated instead of an empty grid.
-          { ...read, hasContent: read.hasContent && cards.length > 0 },
-        )}
-        outageNotice={kind === "readIsStale" ? <div className="mb-3">{stated}</div> : null}
-        content={
-          <EntityCardGrid minCardWidth={wiring.minWidth} gapClassName="gap-4">
-            {cards.map((card) => (
-              <MissingCard
-                key={card.providerSceneId}
-                card={card}
-                provider={surroundings.provider}
-                selected={wiring.selected.has(card.providerSceneId)}
-                selecting={wiring.selecting}
-                onToggleSelect={(options) => {
-                  wiring.onToggleSelect(card.providerSceneId, options);
-                }}
-                action={wiring.actions[card.providerSceneId]}
-                inARun={runCovers(wiring.running, card.providerSceneId, wiring.narrowing)}
-                onMonitor={wiring.onMonitor}
-                onUnmonitor={wiring.onUnmonitor}
-                onSearch={wiring.onSearch}
-                setupReason={wiring.setupReason}
-                coveLinks={surroundings.coveLinks}
-              />
-            ))}
-          </EntityCardGrid>
-        }
-        empty={stated}
-        failed={stated}
-      />
+      {stated === null ? null : <div className="mb-3">{stated}</div>}
+      {/* The narrowest a card is drawn is the card size of Cove's list page around it. */}
+      <EntityCardGrid gapClassName="gap-4">
+        {cards.map((card) => (
+          <MissingCard
+            key={card.providerSceneId}
+            card={card}
+            provider={surroundings.provider}
+            selected={wiring.selected.has(card.providerSceneId)}
+            selecting={wiring.selecting}
+            onToggleSelect={(options) => {
+              wiring.onToggleSelect(card.providerSceneId, options);
+            }}
+            action={wiring.actions[card.providerSceneId]}
+            inARun={runCovers(wiring.running, card.providerSceneId, wiring.narrowing)}
+            onMonitor={wiring.onMonitor}
+            onUnmonitor={wiring.onUnmonitor}
+            onSearch={wiring.onSearch}
+            setupReason={wiring.setupReason}
+            coveLinks={surroundings.coveLinks}
+          />
+        ))}
+      </EntityCardGrid>
     </>
   );
 }
