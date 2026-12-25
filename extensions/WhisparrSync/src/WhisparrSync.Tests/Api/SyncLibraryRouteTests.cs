@@ -430,7 +430,7 @@ public sealed class SyncLibraryRouteTests
     // The setup is read again when the run starts, minutes after the route answered. With the
     // hard-link setting turned off in between, every attached file would be copied in full.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
     {
         await using var host = await LinkingHost();
         var studioId = await host.SeedStudioAsync(null, null);
@@ -441,13 +441,15 @@ public sealed class SyncLibraryRouteTests
 
         await RunAsync(host);
         host.Setup = MonitorHost.NotReady;
-        await host.RunEnqueuedBatchAsync(progress);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
                 + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     // The page reads the summary of a failed run.

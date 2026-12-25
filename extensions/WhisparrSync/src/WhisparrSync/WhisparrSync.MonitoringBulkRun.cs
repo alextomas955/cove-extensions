@@ -26,8 +26,7 @@ public sealed partial class WhisparrSync
         var (setupRefusal, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (setupRefusal is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + setupRefusal);
-            return;
+            throw NothingDone(SetupGate.NothingChangedSentence + " " + setupRefusal, progress);
         }
 
         var acting = new BulkVerbs(this, batch, caller, checkedAddress, progress);

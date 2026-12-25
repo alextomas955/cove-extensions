@@ -380,7 +380,7 @@ public sealed class AddAllMissingRouteTests
 
     // The job can wait behind others for a long time after the route checked the setup.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
     {
         await using var host = await HoldingHost();
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -390,13 +390,15 @@ public sealed class AddAllMissingRouteTests
         await host.AddAllMissingViewAsync("studio", studioId);
         host.Client.Verbs.Clear();
         host.Setup = MonitorHost.NotReady;
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Empty(host.Client.Verbs);
         Assert.StartsWith(
             "Nothing was changed. Whisparr Sync setup is not finished.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     private static async Task<MonitorHost> HoldingHost()

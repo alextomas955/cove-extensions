@@ -86,7 +86,7 @@ public sealed class BulkReflectOwnedTests
     [InlineData("monitor")]
     [InlineData("unmonitor")]
     [InlineData("searchAllMonitored")]
-    public async Task ABatchWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy(string verb)
+    public async Task ABatchWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy(string verb)
     {
         await using var host = await LinkingHost();
         var seeded = await SeedAsync(host, 2);
@@ -94,13 +94,15 @@ public sealed class BulkReflectOwnedTests
 
         await host.PostBulkAsync(Studios, verb, seeded.Ids);
         host.Setup = MonitorHost.NotReady;
-        await host.RunEnqueuedBatchAsync(progress);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
                 + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     [Fact]

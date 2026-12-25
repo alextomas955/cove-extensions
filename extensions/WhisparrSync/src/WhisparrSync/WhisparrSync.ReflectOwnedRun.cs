@@ -28,9 +28,7 @@ public sealed partial class WhisparrSync
         if (refused is not null)
         {
             // A monitor can have started the run, so the line names only what the run left undone.
-            ReflectOwnedJob.ReportUnfinished(progress);
-            progress.SetSummary(NothingLinkedSentence(markListed) + " " + refused);
-            return;
+            throw NothingDone(NothingLinkedSentence(markListed) + " " + refused, progress);
         }
 
         var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(checkedAddress), progress, ct)

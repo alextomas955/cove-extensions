@@ -459,7 +459,7 @@ public sealed class MissingBulkRouteTests
     [Theory]
     [InlineData("monitor")]
     [InlineData("search")]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy(string verb)
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy(string verb)
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
@@ -473,13 +473,15 @@ public sealed class MissingBulkRouteTests
                 JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
         host.Client.Verbs.Clear();
         host.Setup = MonitorHost.NotReady;
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
                 + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     // A save between the run's checks and its first request would send the selection to an instance

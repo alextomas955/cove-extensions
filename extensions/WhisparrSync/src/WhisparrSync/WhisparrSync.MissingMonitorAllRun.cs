@@ -26,8 +26,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
-            return;
+            throw NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
         var run = await MarkListedScenesAsync(batch, checkedAddress, scopes, progress, ct).ConfigureAwait(false);

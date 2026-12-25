@@ -26,8 +26,7 @@ public sealed partial class WhisparrSync
         var (notReady, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (notReady is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + notReady);
-            return;
+            throw NothingDone(SetupGate.NothingChangedSentence + " " + notReady, progress);
         }
 
         var added = await AddAllMissingJob.RunAsync(kind, coveId, scopes, AddAimAsync, ct)
@@ -103,13 +102,15 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // The pages read the summary of a failed run and the host shows the failure, so both carry the
-    // reason.
     private static InvalidOperationException NothingAdded(
         MonitorRefusalKind refusal, CoreJobProgress progress)
+        => NothingDone("Nothing was added. " + RunRefusal.SentenceFor(refusal), progress);
+
+    // How a run that did nothing ends. The pages read the summary of a failed run and the host shows
+    // the failure, so both carry the reason.
+    private static InvalidOperationException NothingDone(string reason, CoreJobProgress progress)
     {
-        var summary = "Nothing was added. " + RunRefusal.SentenceFor(refusal);
-        progress.SetSummary(summary);
-        return new InvalidOperationException(summary);
+        progress.SetSummary(reason);
+        return new InvalidOperationException(reason);
     }
 }
