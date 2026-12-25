@@ -442,6 +442,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         return Task.FromResult(Json(200, rows.ToJsonString()));
     }
 
+    public Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
+        => RecordActing(Call(nameof(ReadRecordedFilesAsync)) with { EntityId = entityId });
+
     public Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct)
         => RecordActing(Call(nameof(AttachOwnedFilesAsync)) with { Body = files });
 

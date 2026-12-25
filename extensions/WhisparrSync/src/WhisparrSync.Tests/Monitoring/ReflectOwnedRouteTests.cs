@@ -247,7 +247,8 @@ public sealed class ReflectOwnedRouteTests
         Assert.Single(AttachedRows(host));
     }
 
-    // The link to the deleted file is still in the folder, and Whisparr still records it.
+    // The link to the deleted file is still in the folder, so Whisparr still records it, and the
+    // scene's row still names it once the new file is imported beside it.
     [Fact]
     public async Task AFileTheReaderReplacedIsHandedOverOnceInPlaceOfTheDeletedOne()
     {
@@ -258,6 +259,7 @@ public sealed class ReflectOwnedRouteTests
         await RunAsync(host, "studio", studioId);
         var deletedLink = Assert.Single(host.TreeLinks.NamesIn(FolderOf(Scene)));
         AnsweringWithTheFile(host, deletedLink);
+        AnsweringWithTheRecords(host, deletedLink);
         host.TreeLinks.Forget(deleted);
         await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen");
 
@@ -267,10 +269,30 @@ public sealed class ReflectOwnedRouteTests
         string[] handedOver = [FolderOf(Scene) + "/" + deletedLink, FolderOf(Scene) + "/" + newLink];
         Assert.Equal(handedOver, AttachedRows(host).Select(row => row["path"]!.GetValue<string>()));
 
-        AnsweringWithTheFile(host, newLink);
+        AnsweringWithTheRecords(host, deletedLink, newLink);
         await RunAsync(host, "studio", studioId);
 
         Assert.Equal(2, AttachedRows(host).Count);
+    }
+
+    [Fact]
+    public async Task AReplacedFileIsNotHandedOverWhileTheRecordedFilesCannotBeRead()
+    {
+        await using var host = await HeldHost();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
+        var deleted = await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen");
+        await RunAsync(host, "studio", studioId);
+        AnsweringWithTheFile(host, Assert.Single(host.TreeLinks.NamesIn(FolderOf(Scene))));
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadRecordedFilesAsync), RecordingWhisparrClient.Json(500, "{}"));
+        host.TreeLinks.Forget(deleted);
+        await host.SeedSceneFileAsync(videoId, CoveRoot + "/vixen");
+
+        var line = await RunAsync(host, "studio", studioId);
+
+        Assert.Contains(ReflectOwnedJob.FilesNotReadSentence, line, StringComparison.Ordinal);
+        Assert.Single(AttachedRows(host));
     }
 
     // A file Whisparr downloaded keeps Whisparr's name beside the link Cove made to it.
@@ -597,6 +619,14 @@ public sealed class ReflectOwnedRouteTests
             RecordingWhisparrClient.Json(
                 200,
                 $$$"""[{"id":31,"monitored":true,"path":"{{{FolderOf(Scene)}}}","hasFile":true,"movieFile":{"relativePath":"{{{name}}}"}}]"""));
+
+    private static void AnsweringWithTheRecords(MonitorHost host, params string[] names)
+        => host.Client.Answering(
+            nameof(IWhisparrClient.ReadRecordedFilesAsync),
+            RecordingWhisparrClient.Json(
+                200,
+                new JsonArray([.. names.Select(name => new JsonObject { ["relativePath"] = name })])
+                    .ToJsonString()));
 
     private static string FolderOf(string remoteId)
         => TreePathGuard.EntityFolderIn(TreePathGuard.TreeRootUnder(CoveRoot)!, remoteId)!;

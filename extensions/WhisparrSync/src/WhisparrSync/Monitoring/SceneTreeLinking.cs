@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -137,6 +138,10 @@ internal sealed class SceneTreeLinking(
     // out, held or not. Where none has, the count settles nothing: some network shares report one
     // name for every file.
     //
+    // The instance goes on naming a replaced file as heldFile after it imports the new one, because
+    // the old link is still on disk. So a held link that is left out settles nothing either, and
+    // every file the instance records is read.
+    //
     // Answers whether the instance gave no answer for one of the files or for an import.
     internal async Task<bool> AttachInTreeAsync(
         AddressedTree addressed, int entityId, string? heldFile, CancellationToken ct)
@@ -163,7 +168,19 @@ internal sealed class SceneTreeLinking(
         }
 
         var files = inLibrary.Count > 0 ? inLibrary : linked;
-        if (recorded && (files.ContainsKey(heldFile!) || !linked.ContainsKey(heldFile!)))
+        if (recorded && linked.ContainsKey(heldFile!) && !files.ContainsKey(heldFile!))
+        {
+            var answer = await aim.ReadRecordedFiles(entityId, ct).ConfigureAwait(false);
+            if (NamesRecorded(answer) is not { } names)
+            {
+                tally.Add(ReflectOwnedJob.Untaken with { FilesNotRead = 1 });
+                return WhisparrResponse.NotAnswered(answer);
+            }
+
+            recorded = files.Keys.Any(names.Contains);
+        }
+
+        if (recorded)
         {
             tally.Add(ReflectOwnedJob.Untaken with { FilesAttached = 1 });
             return false;
@@ -174,6 +191,16 @@ internal sealed class SceneTreeLinking(
         tally.Add(run);
         return unread;
     }
+
+    // Null where the answer is not a list of files.
+    private static HashSet<string>? NamesRecorded(WhisparrResponse? answer)
+        => answer?.Outcome() is MonitorRefusalKind.None
+            && WhisparrPayloadReader.ArrayIn(answer.Body) is { } rows
+                ? rows.OfType<JsonObject>()
+                    .Select(row => WhisparrPayloadReader.Text(row, "relativePath"))
+                    .OfType<string>()
+                    .ToHashSet(StringComparer.Ordinal)
+                : null;
 
     // The files of one folder the instance can open, each already paired with the entry it belongs
     // to. What decides which entry a file reaches is settled by the caller: the instance reads a

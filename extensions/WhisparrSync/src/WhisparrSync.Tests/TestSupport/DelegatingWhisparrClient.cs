@@ -78,6 +78,9 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> ReadFileAsync(OwnedFilePlacement file, CancellationToken ct)
         => inner.ReadFileAsync(file, ct);
 
+    public virtual Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
+        => inner.ReadRecordedFilesAsync(entityId, ct);
+
     public virtual Task<WhisparrResponse> ReadHardlinkSettingAsync(CancellationToken ct)
         => inner.ReadHardlinkSettingAsync(ct);
 

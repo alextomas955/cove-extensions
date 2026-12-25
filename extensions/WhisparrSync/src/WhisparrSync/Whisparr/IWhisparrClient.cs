@@ -250,6 +250,13 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> ReadFileAsync(OwnedFilePlacement file, CancellationToken ct);
 
+    /// <summary>Every file the instance records under its scene <paramref name="entityId"/>.</summary>
+    /// <remarks>
+    /// The scene's own row names one file. An instance that imported a second file beside one still
+    /// on disk records both, and the scene's row goes on naming the first.
+    /// </remarks>
+    Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct);
+
     /// <summary>Reads whether the instance links a file into place rather than copying it.</summary>
     /// <remarks>
     /// Attaching an owned file transfers no file data while this setting is on. With it off every
