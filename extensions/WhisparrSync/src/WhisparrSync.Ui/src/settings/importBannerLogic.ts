@@ -2,6 +2,7 @@ import type { ImportBannerRootLine, ImportBannerView, ImportRefusalCause } from 
 import {
   IMPORT_CAUSE_AMBIGUOUS,
   IMPORT_CAUSE_AMBIGUOUS_IDENTITY,
+  IMPORT_CAUSE_HELD_BY_ANOTHER_VIDEO,
   IMPORT_CAUSE_HELD_WITHOUT_SCENE,
   IMPORT_CAUSE_IMPORT_UNAVAILABLE,
   IMPORT_CAUSE_NO_LIBRARY_FOLDERS,
@@ -35,6 +36,7 @@ export const CAUSE_SENTENCES: Record<ImportRefusalCause, string> = {
   importUnavailable: IMPORT_CAUSE_IMPORT_UNAVAILABLE,
   ambiguousIdentity: IMPORT_CAUSE_AMBIGUOUS_IDENTITY,
   heldWithoutScene: IMPORT_CAUSE_HELD_WITHOUT_SCENE,
+  heldByAnotherVideo: IMPORT_CAUSE_HELD_BY_ANOTHER_VIDEO,
 };
 
 /** The lines to render: named roots sorted by root, then the line with no reported root. */

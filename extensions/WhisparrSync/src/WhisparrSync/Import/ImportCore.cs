@@ -28,14 +28,17 @@ internal sealed class ImportCore(
             return ImportOutcome.HeldForMetadataServer;
         }
 
-        var reading = ReadingOf(
-            candidate.ReportedPath,
-            await reportedRoots.ReadAsync(ct).ConfigureAwait(false) ?? []);
+        var declared = await reportedRoots.ReadAsync(ct).ConfigureAwait(false);
+        var reading = ReadingOf(candidate.ReportedPath, declared ?? []);
 
         if (reading.Refusal is { } refusal)
         {
-            return await RefusedAsync(candidate, reading, OutcomeOf(refusal), RecordedCauseOf(refusal), ct)
-                .ConfigureAwait(false);
+            return await RefusedAsync(
+                candidate,
+                reading,
+                declared is null ? ImportOutcome.RefusedReportedRootsUnread : OutcomeOf(refusal),
+                RecordedCauseOf(refusal),
+                ct).ConfigureAwait(false);
         }
 
         var resolution = PathCandidateGuard.Resolve(
@@ -90,15 +93,7 @@ internal sealed class ImportCore(
         // Before the already-held reading, because that reading asks about the path the library
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
         // also keeps the dedupe that makes the two ingest channels register one file once.
-        var placement = await ArrivalPlacementStep.PlaceAsync(
-            path,
-            library.LibraryRoots,
-            token => repointedTo is { } item
-                ? library.HeldFilePathOfAsync(item, token)
-                : Task.FromResult<string?>(null),
-            filesystem.Links,
-            ct).ConfigureAwait(false);
-        if (placement is not { } libraryPath)
+        if (await PlacedAsync(path, repointedTo, ct).ConfigureAwait(false) is not { } libraryPath)
         {
             return await RefusedAsync(
                 candidate,
@@ -137,8 +132,34 @@ internal sealed class ImportCore(
         return ImportOutcome.Imported;
     }
 
-    // A scene imported while this is so would be stamped and never enriched, because enrichment is
-    // gated on the stamp. A delivery naming no source carries no identifier to stamp.
+    // Where the library keeps this file, or null where it cannot be placed. The file of an earlier
+    // delivery can have been renamed or moved since, so the arrival is compared with the files the
+    // item holds before it is given a name. A new name for a file the item already holds would be
+    // registered as a second one.
+    private async Task<string?> PlacedAsync(string path, int? repointedTo, CancellationToken ct)
+    {
+        IReadOnlyList<string> held =
+            repointedTo is { } item && TreePathGuard.IsInsideATree(path, library.LibraryRoots)
+                ? await library.HeldFilePathsOfAsync(item, ct).ConfigureAwait(false)
+                : [];
+        if (held.Count > 0
+            && filesystem.Links.Identify(path) is { } arrival
+            && held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name)))
+                is { } sameFile)
+        {
+            return sameFile;
+        }
+
+        return await ArrivalPlacementStep.PlaceAsync(
+            path,
+            library.LibraryRoots,
+            _ => Task.FromResult(held.Count > 0 ? held[0] : null),
+            filesystem.Links,
+            ct).ConfigureAwait(false);
+    }
+
+    // A scene imported while this is so would get no details, and only the next delivery of its file
+    // could add them. A delivery naming no source carries no identifier to stamp.
     private async Task<bool> HasNoMetadataServerAsync(MetadataSource? source, CancellationToken ct)
         => source is { } named
             && providers.Resolve(
@@ -200,17 +221,16 @@ internal sealed class ImportCore(
             await library.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
     }
 
-    // Enrichment happens at most once per scene, gated on the item carrying no row for the source
-    // before this delivery. The host's merge with no import configuration overwrites its scalar
-    // fields, and no configuration at that call would make a second application safe.
-    // There is no backfill: a scene stamped while no source was configured stays bare, and a
-    // redelivery over it enriches nothing. The ingest holds a delivery whose source has no server
-    // for that reason.
+    // The host's merge with no import configuration overwrites its scalar fields, and no
+    // configuration at that call would make it safe over a reader's own values. So it runs where the
+    // item carried no row for the source before this delivery, and again only where the item has no
+    // details at all, which is what a source that did not answer leaves.
     private async Task StampAndEnrichAsync(
         DeliveredIdentity identity, int videoId, CancellationToken ct)
     {
         if (!await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-                .ConfigureAwait(false))
+                .ConfigureAwait(false)
+            && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
         {
             return;
         }
@@ -220,9 +240,10 @@ internal sealed class ImportCore(
             await library.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                 .ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Above the broad catch, so a shutdown classifies as cancelled rather than as a failure.
+            // Conditioned on the token: a source that does not answer in time raises the same type.
             throw;
         }
         catch (EnrichmentNotCommittedException failure)
@@ -290,6 +311,19 @@ internal sealed class ImportCore(
 
         if (row.VideoId is { } held)
         {
+            // Stamped as well, this item would be the second to carry the identifier, and every later
+            // delivery of the scene would be refused as ambiguous.
+            if (repointedTo is { } named && named != held)
+            {
+                return await RefusedAsync(
+                        candidate,
+                        reading,
+                        ImportOutcome.RefusedHeldByAnotherVideo,
+                        ImportRefusalCause.HeldByAnotherVideo,
+                        ct)
+                    .ConfigureAwait(false);
+            }
+
             // The identity is still written where the item carries none: the channel that arrives
             // first may be the one that reads no identifier.
             if (identity is { } carried)
@@ -299,8 +333,13 @@ internal sealed class ImportCore(
 
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted
-            // after the host committed and before it could be noted.
-            followUp.Scan.NoteImported(path, library);
+            // after the host committed and before it could be noted. An earlier pass that read the
+            // same record has covered it.
+            if (!candidate.ReadByAnEarlierPass)
+            {
+                followUp.Scan.NoteImported(path, library);
+            }
+
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeld;
         }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -68,6 +69,25 @@ public sealed class UpgradePathTests
         Assert.Empty(ingest.Library.Detached);
     }
 
+    // A Cove scan can take the upgrade in as a video of its own before the delivery arrives. Two
+    // videos carrying the identifier would have every later delivery of the scene refused.
+    [Fact]
+    public async Task AnUpgradeAScanGaveItsOwnVideoIsListedAndLeavesTheIdentifierOnOneVideo()
+    {
+        var ingest = new Ingest();
+        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
+        ingest.Library.Held["/data/upgrade.mp4"] = new HeldFile(9);
+
+        Assert.Equal(ImportOutcome.RefusedHeldByAnotherVideo, await ingest.DeliverAsync("upgrade.mp4"));
+
+        Assert.Empty(ingest.Library.Stamped);
+        Assert.Empty(ingest.Library.Imported);
+        Assert.Equal(
+            ImportRefusalCause.HeldByAnotherVideo,
+            Assert.Single(Assert.Single(
+                (await ingest.StoredAsync()).InstanceSettings.ImportRefusals).NewestPaths).Cause);
+    }
+
     [Fact]
     public async Task UnderTheDefaultBehaviourTheSupersededRowIsLeftAttached()
     {
@@ -115,6 +135,9 @@ public sealed class UpgradePathTests
         public Task StoreAsync(UpgradeBehavior behaviour)
             => new OptionsStore(Store, NullLogger.Instance).SaveAsync(
                 new WhisparrSyncOptions { UpgradeBehavior = behaviour }, Ct);
+
+        public Task<WhisparrSyncOptions> StoredAsync()
+            => new OptionsStore(Store, NullLogger.Instance).LoadAsync(Ct);
 
         public Task<ImportOutcome> DeliverAsync(string basename)
         {

@@ -165,6 +165,7 @@ public sealed class ImportRefusalProjectorTests
     [InlineData(ImportRefusalCause.ImportUnavailable, "")]
     [InlineData(ImportRefusalCause.AmbiguousIdentity, "")]
     [InlineData(ImportRefusalCause.HeldWithoutScene, "")]
+    [InlineData(ImportRefusalCause.HeldByAnotherVideo, "")]
     public void ARefusalIsCountedUnderItsRootOnlyWhenTheRootIsAtFault(
         ImportRefusalCause cause, string line)
     {

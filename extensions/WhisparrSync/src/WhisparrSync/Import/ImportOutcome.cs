@@ -44,8 +44,14 @@ public enum ImportOutcome
     /// <summary>The delivery named an event this product acts on and no path it could read.</summary>
     RefusedUnreadablePayload,
 
-    /// <summary>The reporting instance could not be asked which roots it declares.</summary>
+    /// <summary>The reporting instance declares no root folder.</summary>
     RefusedNoReportedRoots,
+
+    /// <summary>The reporting instance could not be asked which roots it declares.</summary>
+    /// <remarks>
+    /// Says nothing about the file, so the backstop keeps its place and reads the record again.
+    /// </remarks>
+    RefusedReportedRootsUnread,
 
     /// <summary>The reported path lies under none of the roots the reporting instance declares.</summary>
     RefusedPathOutsideEveryReportedRoot,
@@ -76,6 +82,12 @@ public enum ImportOutcome
     /// no identifier to say which item should claim it.
     /// </summary>
     RefusedDetachedFileWithoutIdentity,
+
+    /// <summary>
+    /// The library holds the file on one item, and another item carries the identifier the delivery
+    /// named.
+    /// </summary>
+    RefusedHeldByAnotherVideo,
 
     /// <summary>The host was asked to take a verified file and would not.</summary>
     RefusedHostRefusedFile,

@@ -32,6 +32,8 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
 
     public Exception? EnrichmentFailure { get; set; }
 
+    public Action? Enriching { get; set; }
+
     public bool IdentityIsAmbiguous { get; set; }
 
     public IReadOnlyList<string> LibraryRoots => roots;
@@ -84,12 +86,16 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         return Task.FromResult(Held.GetValueOrDefault(path));
     }
 
-    public Task<string?> HeldFilePathOfAsync(int videoId, CancellationToken ct)
-        => Task.FromResult(
-            Held.Where(row => row.Value.VideoId == videoId)
+    public Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<string>>(
+            [.. Held.Where(row => row.Value.VideoId == videoId)
                 .Select(row => row.Key)
-                .Order(StringComparer.Ordinal)
-                .FirstOrDefault());
+                .Order(StringComparer.Ordinal)]);
+
+    public HashSet<int> WithNoDetails { get; } = [];
+
+    public Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct)
+        => Task.FromResult(WithNoDetails.Contains(videoId));
 
     public Task<IdentityResolution> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)
@@ -130,6 +136,7 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
     public Task<bool> EnrichAsync(int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
         Enriched.Add((videoId, endpoint, remoteId));
+        Enriching?.Invoke();
         return EnrichmentFailure is { } failure ? Task.FromException<bool>(failure) : Task.FromResult(true);
     }
 
