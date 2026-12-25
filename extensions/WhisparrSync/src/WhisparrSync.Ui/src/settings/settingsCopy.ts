@@ -637,6 +637,10 @@ export function unsavedFieldsSentence(names: readonly string[]): string {
   } not saved yet.`;
 }
 
+/** Why a changed address cannot be saved while the key field is blank. */
+export const SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS =
+  "Enter the API key for the new Whisparr address, then save.";
+
 /** What the bar says once a save has landed. */
 export const SETTINGS_SAVED = "Settings saved.";
 

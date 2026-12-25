@@ -45,7 +45,10 @@ public sealed record WhisparrSyncSettingsView(
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum KeyWriteSignal
 {
-    /// <summary>Leave the stored key as it is. The value an absent signal takes.</summary>
+    /// <summary>
+    /// Leave the stored key as it is, or remove it where the save changes the address. The value an
+    /// absent signal takes.
+    /// </summary>
     Keep,
 
     /// <summary>Store the submitted key. A submitted blank still keeps the stored key.</summary>

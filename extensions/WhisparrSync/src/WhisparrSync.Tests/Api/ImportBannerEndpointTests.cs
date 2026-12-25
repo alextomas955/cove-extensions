@@ -270,23 +270,72 @@ public sealed class ImportBannerEndpointTests
             InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 2, 1), RootWith("", 1, 1)] },
         });
         var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        var shown = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+            Configure(), options, TestCt));
         var writes = store.SetCallCount;
 
         var refused = await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), options, gate, TestCt);
+            shown, FakePrincipalAccessor.WithPermissions(Permissions.VideosRead), options, gate, TestCt);
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Equal(writes, store.SetCallCount);
 
         var answered = ValueOf<ImportBannerView>(
             await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
-                Configure(), options, gate, TestCt));
+                shown, Configure(), options, gate, TestCt));
 
         Assert.Equal(
             "{\"roots\":[],\"recordsContained\":0,\"lastContainedAtUtc\":null}", Serialize(answered));
         var stored = await options.LoadAsync(TestCt);
         Assert.Empty(stored.InstanceSettings.ImportRefusals);
         Assert.Equal(new ImportHealthAggregate(), stored.ImportHealth);
+    }
+
+    // The page can stay open for hours before the press.
+    [Fact]
+    public async Task TheDismissKeepsWhatWasRecordedAfterThePageReadTheBanner()
+    {
+        var (_, options) = await StoredAsync(new WhisparrSyncOptions
+        {
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 3, LastContainedAtUtc = Contained },
+            InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 5, 3)] },
+        });
+        var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        var shown = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
+            Configure(), options, TestCt));
+
+        var later = Contained.AddHours(1);
+        await gate.MutateAsync(
+            options,
+            stored => stored with
+            {
+                ImportHealth = new ImportHealthAggregate { RecordsContained = 4, LastContainedAtUtc = later },
+                InstanceSettings = stored.InstanceSettings with
+                {
+                    ImportRefusals = ImportRefusalProjector.Refuse(
+                        ImportRefusalProjector.Refuse(
+                            stored.InstanceSettings.ImportRefusals,
+                            "/whisparr-media",
+                            "/whisparr-media/later.mp4",
+                            ImportRefusalCause.Unreadable),
+                        "/elsewhere",
+                        "/elsewhere/a.mp4",
+                        ImportRefusalCause.Unreadable),
+                },
+            },
+            TestCt);
+
+        var left = ValueOf<ImportBannerView>(
+            await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
+                shown, Configure(), options, gate, TestCt));
+
+        Assert.Equal(["/whisparr-media", "/elsewhere"], left.Roots.Select(line => line.Root));
+        Assert.All(left.Roots, line => Assert.Equal(1, line.CountSinceLastSuccess));
+        Assert.Equal(
+            ["/whisparr-media/later.mp4", "/elsewhere/a.mp4"],
+            left.Roots.Select(line => Assert.Single(line.NewestPaths).Path));
+        Assert.Equal(1, left.RecordsContained);
+        Assert.Equal(later, left.LastContainedAtUtc);
     }
 
     private static readonly DateTimeOffset Contained = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);

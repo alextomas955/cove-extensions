@@ -84,14 +84,26 @@ public static class SettingsProjector
     /// An omitted connection and an omitted signal both keep the stored key. A replacement is handed
     /// to <see cref="CredentialWrite.FromSubmitted"/>, so the rule that a submitted blank keeps the
     /// stored key stays in one place.
+    /// <para>
+    /// A key is kept for the address it was entered for only. Kept beside another address, it would be
+    /// sent there by the next request, and a caller who cannot read the key could name that address.
+    /// </para>
     /// </remarks>
-    public static CredentialWrite CredentialWriteFor(WhisparrSyncConnectionSaveRequest? save)
-        => save?.KeyWrite switch
+    public static CredentialWrite CredentialWriteFor(
+        WhisparrSyncConnectionSaveRequest? save, string? storedAddress)
+    {
+        var write = save?.KeyWrite switch
         {
             KeyWriteSignal.Replace => CredentialWrite.FromSubmitted(save.ApiKey),
             KeyWriteSignal.Clear => CredentialWrite.Clear,
             _ => CredentialWrite.Keep,
         };
+
+        return write == CredentialWrite.Keep
+            && !ConnectionTester.IsSameAddress(storedAddress, AddressFor(save, storedAddress))
+                ? CredentialWrite.Clear
+                : write;
+    }
 
     // A row exists once either column is held, so a key with no address still reports a key.
     private static WhisparrSyncConnectionSettingsView ViewOf(

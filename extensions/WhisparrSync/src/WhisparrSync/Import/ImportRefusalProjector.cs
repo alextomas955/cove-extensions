@@ -117,6 +117,40 @@ public static class ImportRefusalProjector
         return [.. OffOtherLines(current, key, taken).Where(entry => entry.Root != key)];
     }
 
+    /// <summary><paramref name="current"/> without the refusals <paramref name="shown"/> lists.</summary>
+    /// <remarks>
+    /// A listed path goes only where its cause is still the one shown. A line keeps the refusals
+    /// counted since it was shown, and goes when none are left.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Either argument is null.</exception>
+    public static List<ImportRootRefusals> Dismiss(
+        IReadOnlyList<ImportRootRefusals> current, IReadOnlyList<ImportBannerRootLine> shown)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(shown);
+
+        List<ImportRootRefusals> kept = [];
+        foreach (var entry in current)
+        {
+            if (shown.FirstOrDefault(line => line.Root == entry.Root) is not { } line)
+            {
+                kept.Add(entry);
+                continue;
+            }
+
+            List<ImportRefusalEntry> remaining = [.. entry.NewestPaths.Where(listed => !line.NewestPaths.Any(
+                path => path.Path == listed.Path && path.Cause == listed.Cause))];
+            var count = Math.Max(
+                entry.CountSinceLastSuccess - line.CountSinceLastSuccess, remaining.Count);
+            if (count > 0)
+            {
+                kept.Add(entry with { CountSinceLastSuccess = count, NewestPaths = remaining });
+            }
+        }
+
+        return kept;
+    }
+
     // current with path off every line but key's. A line whose listed paths are all gone keeps the
     // count of its older, unlisted refusals. Their causes were not kept, so only a success from its
     // root or a dismiss clears them.
