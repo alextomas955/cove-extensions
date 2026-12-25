@@ -80,16 +80,18 @@ public sealed class ReflectOwnedNeverTransfersTests
     }
 
     // A file sent with a quality nobody stated would be recorded at that quality. Counting it as
-    // refused would claim the instance declined something it was never sent.
+    // refused would claim the instance declined something it was never sent, so the run gives the
+    // reason and no count.
     [Fact]
-    public async Task AFileTheInstanceReadNoQualityForIsNotSentAndNotCountedEitherWay()
+    public async Task AFileTheInstanceReadNoQualityForIsNotSentAndTheRunSaysWhy()
     {
         var (driven, progress) = await RunOverAsync(Unreadable);
         await using var host = driven;
 
         Assert.Empty(Commands(host));
         Assert.Equal(
-            "1 folder created, 2 files linked, 0 imported by Whisparr.",
+            "1 folder created, 2 files linked, 0 imported by Whisparr. Some files were not imported: "
+                + "Whisparr gave no quality for them.",
             progress.Summaries[^1]);
     }
 

@@ -26,6 +26,12 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
     /// <summary>Called with each name as it is made, for a case whose subject is the order.</summary>
     internal Action<string>? Watching { get; set; }
 
+    /// <summary>Makes every link a refusal, as a filesystem without hard links does.</summary>
+    internal bool RefusesLinks { get; set; }
+
+    /// <summary>Makes every library path one nothing can be written in.</summary>
+    internal bool RefusesWrites { get; set; }
+
     /// <summary>Takes the library's own name for <paramref name="path"/> away.</summary>
     /// <remarks>
     /// What a reader deleting a file leaves behind: a link in the tree is then the only name the
@@ -64,6 +70,11 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
             return LinkOutcome.OnAnotherDevice;
         }
 
+        if (RefusesLinks)
+        {
+            return LinkOutcome.Refused;
+        }
+
         _links[name] = source;
         Watching?.Invoke(name);
         return LinkOutcome.Linked;
@@ -96,6 +107,11 @@ internal sealed class InMemoryTreeLinks : ITreeLinkPort
 
     public bool WriteIgnore(string treeRoot)
     {
+        if (RefusesWrites)
+        {
+            return false;
+        }
+
         _ignoreFiles[TreePathSpelling.Spelled(treeRoot)] = "*";
         return true;
     }

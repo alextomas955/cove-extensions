@@ -148,6 +148,29 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((Mark, 0, 1), await StoredPositionAsync(host));
     }
 
+    // Whisparr goes away part way through a scene. The mark must stay, because no later scan reports
+    // that file as new again.
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadInstanceFolderAsync))]
+    [InlineData(nameof(IWhisparrClient.ReadFileAsync))]
+    [InlineData(nameof(IWhisparrClient.AttachOwnedFilesAsync))]
+    public async Task AFileWhisparrGaveNoAnswerAboutIsLinkedByTheNextRun(string unanswered)
+    {
+        await using var host = await LinkingHost();
+        host.Client.Unreachable.Add(unanswered);
+        var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            scene, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+
+        Assert.EndsWith(
+            " Whisparr's answer about some scenes could not be read, so the job stopped. The job "
+                + "after the next scan tries their files again.",
+            await RunAsync(host));
+        Assert.Equal((Mark, 0, 1), await StoredPositionAsync(host));
+    }
+
     [Fact]
     public async Task TheRunAfterTheThirdScanToFailAtOneFileStepsPastItAndLinksTheFilesAfterIt()
     {

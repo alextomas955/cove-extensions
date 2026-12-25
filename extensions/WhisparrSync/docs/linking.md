@@ -156,10 +156,10 @@ file** links one scene. Its progress is in **Settings → Operations → Jobs**.
 - One job takes at most 1,000 new files, and at most 1,000 scenes you identified later. If more are
   left, the job says _Cove added more files than one job takes. The job after each later scan takes
   the next ones._
-- If Whisparr's answer about a scene cannot be read, the job stops and says _Whisparr's answer
-  about some scenes could not be read, so the job stopped. The job after the next scan tries their
-  files again._ If the jobs after three Cove scans stop at the same scene, the third one skips that
-  scene and goes on with the files after it. A job that starts because you identified a scene does
+- If Whisparr's answer about a scene or its files cannot be read, the job stops and says
+  _Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next
+  scan tries their files again._ If the jobs after three Cove scans stop at the same scene, the third
+  one skips that scene and goes on with the files after it. A job that starts because you identified a scene does
   not count toward the three. Cove's log then names the skipped scene. Select **Link my file** on its
   **Whisparr** tab to link it later.
 - While a [setup check](./settings#setup-check) fails, the job sends nothing to Whisparr. It

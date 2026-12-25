@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 
 namespace WhisparrSync;
@@ -12,14 +11,11 @@ public sealed partial class WhisparrSync
     private ReflectOwnedAiming AimedAt(MonitoringTarget target, IServiceProvider services)
         => new(
             AddressingThrough(target, services.GetRequiredService<FolderAddressPort>()),
-            async (files, attachCt) => (await ContainedAsync(
-                    () => target.Instance.AttachOwnedFilesAsync(
-                        files, attachCt),
-                    target,
-                    _log,
-                    attachCt).ConfigureAwait(false))
-                is { } attached
-                && attached.Outcome() == MonitorRefusalKind.None);
+            (files, attachCt) => ContainedAsync(
+                () => target.Instance.AttachOwnedFilesAsync(files, attachCt),
+                target,
+                _log,
+                attachCt));
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AddressingThrough(
         MonitoringTarget target, FolderAddressPort addressing)

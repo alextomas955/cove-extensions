@@ -19,7 +19,7 @@ namespace WhisparrSync.Monitoring;
 // Resolved when the run starts, not when it was enqueued.
 internal sealed record ReflectOwnedAiming(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
-    Func<JsonArray, CancellationToken, Task<bool>> Attach);
+    Func<JsonArray, CancellationToken, Task<WhisparrResponse?>> Attach);
 
 // One entity's run, aimed once per run or once per selection. Source is the metadata source the
 // instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
@@ -91,6 +91,11 @@ public static class ReflectOwnedJob
     internal const string NamesNotComposedHereSentence =
         "Some files in the folders Whisparr was given were not put there by Cove, so they were "
         + "left alone.";
+
+    // Names no file: the line is durable and must not grow with the library. It covers a file
+    // Whisparr read no quality for and a file it gave no answer about.
+    internal const string FilesNotReadSentence =
+        "Some files were not imported: Whisparr gave no quality for them.";
 
     // Names no file and no drive: the line is durable. It says nothing was copied because a copy is
     // the act a reader would otherwise take for granted, and a copy is a second set of their bytes.
@@ -604,8 +609,9 @@ public static class ReflectOwnedJob
     internal const int AddedFilePagesPerRun = 10;
 
     // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
-    // Unread is a hand-over that stopped because Whisparr's answer about the entry, or about the
-    // move, could not be read, which a later try may get past. A refusal Whisparr stated is not.
+    // Unread is a hand-over in which Whisparr's answer about the entry, the folder, the move, a file
+    // or the import could not be read, which a later try may get past. A refusal Whisparr stated is
+    // not.
     private static async Task<(ReflectOwnedRun Run, bool Unread)> HandOverAsync(
         EntityLinkAiming aimed,
         SceneTreeLinking scenes,
@@ -629,6 +635,13 @@ public static class ReflectOwnedJob
         var placed = await scenes.PlaceAsync(folder, remoteId, ct).ConfigureAwait(false);
         if (placed.Addressed is not { } addressed)
         {
+            return (Untaken, placed.Unread);
+        }
+
+        // Whisparr deletes its record of a file when the folder it is told to use holds none, so an
+        // entry is not moved to a folder with no link in it.
+        if (!addressed.HoldsALink)
+        {
             return (Untaken, false);
         }
 
@@ -637,14 +650,16 @@ public static class ReflectOwnedJob
         {
             return (
                 Untaken with { FoldersRefused = 1 },
-                relocated is { Act: RelocationAct.Declined, Answer: null or { StatusCode: >= 500 } });
+                relocated.Act is RelocationAct.Declined
+                    && WhisparrResponse.NotAnswered(relocated.Answer));
         }
 
         // Read before the move, so it names a file in this folder only where nothing moved.
         var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;
-        await scenes.AttachInTreeAsync(addressed, entityId, heldFile, ct).ConfigureAwait(false);
+        var unread = await scenes.AttachInTreeAsync(addressed, entityId, heldFile, ct)
+            .ConfigureAwait(false);
 
-        return (Untaken, false);
+        return (Untaken, unread);
     }
 
     // Counts, never a list of folders: the line must not grow with the entity, and it would put
@@ -742,6 +757,7 @@ public static class ReflectOwnedJob
         reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
         reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
         reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
+        reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);
         reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
         reasons = Carrying(
             reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);
