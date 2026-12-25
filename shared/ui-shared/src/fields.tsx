@@ -31,7 +31,7 @@ export const INPUT_CLASS =
 const CUSTOM_SENTINEL = "__custom__";
 
 /** A field label, a read-only fact label or a menu header. Spacing is the caller's. */
-export const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
+const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
 
 /** A helper or cause line under a control. Spacing is the caller's. */
 export const HELPER_CLASS = "text-xs text-secondary";
