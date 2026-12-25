@@ -9,6 +9,21 @@ library holds.
 
 To set it up, follow the [Quick start](./whisparr-sync/quick-start).
 
+![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with a Monitor and a Search button.](./img/missing-scenes.jpg)
+
+Your own files stay where they are. When you link them, Cove gives each one a second name that
+Whisparr uses, and that takes no extra disk space:
+
+```text
+Before                              After
+/data/                              /data/
+└── Northwind Films/                ├── Northwind Films/
+    └── Harbour Lights.mp4          │   └── Harbour Lights.mp4
+                                    └── .wsync/
+                                        └── <scene ID>/
+                                            └── 38-200000007e4de.mp4
+```
+
 ## What you can do today
 
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
