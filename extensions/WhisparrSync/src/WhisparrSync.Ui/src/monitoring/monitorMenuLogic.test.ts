@@ -462,13 +462,27 @@ describe("what the control says about a change that started no run", () => {
     ["studio", "scope", { monitored: true, scope: "allScenes" }, "Monitored: all scenes."],
     // A performer has no narrower scope, so its answer names none.
     ["performer", "monitor", { monitored: true, scope: null }, "Monitored: all scenes."],
-    ["studio", "unmonitor", { monitored: false }, "Whisparr stopped monitoring this studio."],
+    [
+      "studio",
+      "unmonitor",
+      { present: true, monitored: false },
+      "Whisparr stopped monitoring this studio.",
+    ],
     ["performer", "search-all-monitored", {}, "Whisparr is searching for the monitored scenes."],
   ] as const)("states what a %s's %s left", (kind, verb, answer, sentence) => {
     expect(noticeAfter(verb, { refusal: "none", ...answer }, { kind })).toEqual({
       mark: "done",
       sentence,
     });
+  });
+});
+
+it("does not say that Whisparr stopped monitoring an item it no longer has", () => {
+  const answer = { refusal: "none", present: false, monitored: false } as const;
+
+  expect(noticeAfter("unmonitor", answer)).toEqual({
+    mark: "info",
+    sentence: "This is no longer in Whisparr. Reload the page.",
   });
 });
 

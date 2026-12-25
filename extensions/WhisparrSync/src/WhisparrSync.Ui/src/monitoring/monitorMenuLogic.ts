@@ -253,7 +253,8 @@ export type MonitorActionRoute =
 export interface MonitorActionAnswer {
   readonly refusal: MonitorRefusalKind;
   readonly jobId?: string | null;
-  /** Answered by the routes that change the entity directly, which answer its view. */
+  /** These three are answered by the routes that change the entity directly, with its view. */
+  readonly present?: boolean | null;
   readonly monitored?: boolean;
   readonly scope?: MonitorScope | null;
 }
@@ -452,6 +453,11 @@ export function controlNotice({
   // that follows makes the same row the one that starts monitoring.
   if (answered.verb === "scope" && answered.answer.monitored === false) {
     return { mark: "problem", sentence: scopeNeedsMonitoring(about.kind) };
+  }
+
+  // Whisparr changed nothing, because the entity was removed there after the page was read.
+  if (answered.verb === "unmonitor" && answered.answer.present === false) {
+    return { mark: "info", sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY };
   }
 
   const result = directResult(answered, about.kind);
