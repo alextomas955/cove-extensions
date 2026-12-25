@@ -22,9 +22,7 @@ public sealed class ManifestSurfaceTests
         "performers-list-row",
     ];
 
-    // The whole tuple, so a count route or a glyph added to the registration is reported here. The
-    // video detail page keeps only a contributed tab's key, label and manual contexts, so either
-    // would be fetched and drawn by nothing.
+    // The whole tuple, so a count route or a glyph added to the registration is reported here.
     private static readonly string[] Tabs =
     [
         "performer|whisparr-missing|Missing|WhisparrMissingTab|150|"
