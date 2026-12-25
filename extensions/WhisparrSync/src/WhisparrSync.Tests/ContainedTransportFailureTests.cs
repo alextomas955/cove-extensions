@@ -40,20 +40,25 @@ public sealed class ContainedTransportFailureTests
     [Fact]
     public async Task AnAcceptedMonitorWhoseReadBackStopsPartWaySaysTheChangeWasNotReported()
     {
-        var added = false;
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: Composed((sent, path) =>
-            {
-                added |= sent == HttpMethod.Post && path.EndsWith("/studio", StringComparison.Ordinal);
-                return added && sent == HttpMethod.Get
-                    && path.Contains("/studio/", StringComparison.Ordinal);
-            }));
+        await using var host = await HostWhoseReadStopsPartWayOnceAStudioIsAddedAsync();
         var studio = await host.SeedStudioAsync(
             MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
 
         var view = await host.MonitorAsync(studio);
 
         Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
+    }
+
+    [Fact]
+    public async Task AnAcceptedAddFromTheMissingTabWhoseReadBackStopsPartWayIsNotConfirmed()
+    {
+        await using var host = await HostWhoseReadStopsPartWayOnceAStudioIsAddedAsync();
+        var studio = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+
+        var result = await TrackAsync(host, studio, MissingEntryMode.MonitorAllScenes);
+
+        Assert.Equal(MissingTrackOutcome.NotConfirmed, result.Outcome);
     }
 
     // A failure escaping the per-entity containment leaves the run before its closing count, losing
@@ -145,6 +150,18 @@ public sealed class ContainedTransportFailureTests
         Assert.Null(Assert.Single(host.Log.Entries).Error);
     }
 
+    private static Task<MonitorHost> HostWhoseReadStopsPartWayOnceAStudioIsAddedAsync()
+    {
+        var added = false;
+        return MonitorHost.CreateAsync(
+            bytes: Composed((sent, path) =>
+            {
+                added |= sent == HttpMethod.Post && path.EndsWith("/studio", StringComparison.Ordinal);
+                return added && sent == HttpMethod.Get
+                    && path.Contains("/studio/", StringComparison.Ordinal);
+            }));
+    }
+
     // The instance holds no studio yet, and the reads an add composes its defaults from are answered, so a case reaches the call it is about.
     private static BodyRecordingHandler Composed(Func<HttpMethod, string, bool> stopsPartWay)
         => BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
@@ -160,10 +177,13 @@ public sealed class ContainedTransportFailureTests
             },
             stopsPartWay);
 
-    private static async Task<MissingTrackResult> TrackAsync(MonitorHost host, int coveId)
+    private static async Task<MissingTrackResult> TrackAsync(
+        MonitorHost host, int coveId, MissingEntryMode mode = MissingEntryMode.TrackOnly)
     {
         var answered = await host.Http.PostAsync(
-            host.RouteFor("studio", coveId, "missing/track"), content: null, TestCt);
+            host.RouteFor("studio", coveId, "missing/track"),
+            JsonContent.Create(new MissingEntryRequest(mode)),
+            TestCt);
 
         answered.EnsureSuccessStatusCode();
         return (await answered.Content.ReadFromJsonAsync<MissingTrackResult>(TestCt))!;

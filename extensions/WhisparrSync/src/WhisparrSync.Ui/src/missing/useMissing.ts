@@ -405,8 +405,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     onSuccess: async (answered, { entity }) => {
       // The instance now holds the entity, so the page is read again rather than left on the reason
       // the add cleared, and so is the monitoring control in the action row: it was drawing the
-      // entity as one the instance has no entry for.
-      if (answered.outcome === "added") {
+      // entity as one the instance has no entry for. An add that was not confirmed may have taken.
+      if (answered.outcome === "added" || answered.outcome === "notConfirmed") {
         store.arrivalRestarted(entity);
         void invalidateEntity(entity);
         // Awaited, so the add stays in flight until the entity no longer reads as one to add.

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
+  ADD_TO_WHISPARR_NOT_CONFIRMED,
   catalogueCanStillGrow,
   catalogueStoppedShort,
   ENTRY_OFFER_NOT_READ,
@@ -64,6 +65,7 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
 };
 
 // The sentence above the cards of a list that is short for good or can still grow, or null where the
