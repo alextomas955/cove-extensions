@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { runCovers, runOver } from "./missingRunLogic";
+import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
@@ -203,8 +203,10 @@ describe("a completion while a second run is still going", () => {
 
     store.runEnded(STUDIO, "job-1", null);
 
-    expect(store.getSnapshot().running).not.toBeNull();
-    expect(runCovers(store.getSnapshot().running, "scene-for-job-2")).toBe(true);
+    expect(store.getSnapshot().running).toMatchObject({
+      jobId: "job-2",
+      providerSceneIds: ["scene-for-job-2"],
+    });
   });
 
   it("puts the selection back at rest when the run being held ends", () => {

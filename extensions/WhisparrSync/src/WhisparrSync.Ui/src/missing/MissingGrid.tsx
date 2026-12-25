@@ -22,7 +22,7 @@ import type { MissingPageView, WhisparrEntityKind } from "../wire";
 import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
 import type { CatalogueGap } from "./missingIngestLogic";
-import { runCovers, type MissingRun } from "./missingRunLogic";
+import { runCovers, type MissingRun, type RunNarrowing } from "./missingRunLogic";
 import type { CardActionState } from "./missingCardLogic";
 import {
   describeGridState,
@@ -68,6 +68,8 @@ interface MissingGridCards {
   readonly actions: Readonly<Record<string, CardActionState>>;
   /** The run this browser started and is still waiting on, or null where none is. */
   readonly running: MissingRun | null;
+  /** The search and the facets in force. */
+  readonly narrowing: RunNarrowing;
   readonly onMonitor: (providerSceneId: string) => void;
   readonly onUnmonitor: (providerSceneId: string) => void;
   readonly onSearch: (providerSceneId: string) => void;
@@ -151,7 +153,7 @@ export function MissingGrid({
                   wiring.onToggleSelect(card.providerSceneId, options);
                 }}
                 action={wiring.actions[card.providerSceneId]}
-                inARun={runCovers(wiring.running, card.providerSceneId)}
+                inARun={runCovers(wiring.running, card.providerSceneId, wiring.narrowing)}
                 onMonitor={wiring.onMonitor}
                 onUnmonitor={wiring.onUnmonitor}
                 onSearch={wiring.onSearch}

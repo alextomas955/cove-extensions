@@ -10,12 +10,17 @@
  * answered, so a run begins holding none.
  */
 
-/** The scenes one run covers, or every scene the narrowing in force covers. */
+import type { MissingView } from "./missingUrlLogic";
+
+/** The part of a view that decides which scenes are in the list. */
+export type RunNarrowing = Pick<MissingView, "q" | "filters">;
+
+/** The scenes one run covers, or every scene the narrowing it was started under covers. */
 export type MissingRun = {
   readonly jobId: string | null;
 } & (
   | { readonly kind: "scenes"; readonly providerSceneIds: readonly string[] }
-  | { readonly kind: "everything" }
+  | { readonly kind: "everything"; readonly narrowing: RunNarrowing }
 );
 
 /** The run covering exactly `providerSceneIds`. */
@@ -23,16 +28,29 @@ export function runOver(providerSceneIds: readonly string[]): MissingRun {
   return { kind: "scenes", providerSceneIds: [...providerSceneIds], jobId: null };
 }
 
-/** The run covering everything the narrowing in force reaches. */
-export const RUN_OVER_EVERYTHING: MissingRun = { kind: "everything", jobId: null };
+/** The run covering everything `narrowing` reaches. */
+export function runOverEverything(narrowing: RunNarrowing): MissingRun {
+  return { kind: "everything", narrowing, jobId: null };
+}
 
 /**
  * Whether `providerSceneId` is one the run is working through.
  *
- * A run over everything covers every card drawn, because the narrowing it was started under is the
- * one the page is drawn from.
+ * A run over everything names no scene. It is known to cover a card only while the list on screen is
+ * narrowed at least as far as the list the run was started over.
+ *
+ * @param shown the narrowing the card's page is drawn from
  */
-export function runCovers(run: MissingRun | null, providerSceneId: string): boolean {
+export function runCovers(
+  run: MissingRun | null,
+  providerSceneId: string,
+  shown: RunNarrowing,
+): boolean {
   if (run === null) return false;
-  return run.kind === "everything" || run.providerSceneIds.includes(providerSceneId);
+  if (run.kind === "scenes") return run.providerSceneIds.includes(providerSceneId);
+  const { q, filters } = run.narrowing;
+  return (
+    (q === "" || q === shown.q) &&
+    Object.entries(filters).every(([key, value]) => shown.filters[key] === value)
+  );
 }

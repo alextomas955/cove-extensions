@@ -95,6 +95,7 @@ export function MissingToolbar({
   onUnmonitorAll,
   kind,
   catalogue,
+  pageIsOutgoing,
   listIsIncomplete,
   provider,
   read,
@@ -113,6 +114,8 @@ export function MissingToolbar({
   kind: WhisparrEntityKind;
   /** The last page that answered, absent before one has. */
   catalogue?: MissingPageView;
+  /** The catalogue answered an earlier view, so its figures are not the current list's. */
+  pageIsOutgoing: boolean;
   /** The notice above the bar says the list is incomplete, so a range over it would mislead. */
   listIsIncomplete: boolean;
   /** The source the page was read from. */
@@ -168,10 +171,13 @@ export function MissingToolbar({
     (catalogue !== undefined &&
       catalogue.refusal !== "none" &&
       catalogue.refusal !== "whisparrExclusionsNotRead");
+  // A whole-list action covers the narrowing in the address, so the figure its confirmation states
+  // has to come from that narrowing. A search still settling is about to change the address.
+  const listIsChanging = catalogue === undefined || pageIsOutgoing || text !== view.q;
   const runReason = runUnderWay ? WAITING_FOR_WHISPARR : null;
   const listReason = listNotRead
     ? MONITOR_ALL_LIST_NOT_READ
-    : catalogue === undefined
+    : listIsChanging
       ? MISSING_LIST_IS_BEING_READ
       : catalogue.catalogueSize === 0
         ? MONITOR_ALL_HAS_NOTHING_TO_MARK
