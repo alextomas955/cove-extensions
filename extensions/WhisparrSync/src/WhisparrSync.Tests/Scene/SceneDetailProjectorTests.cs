@@ -52,6 +52,12 @@ public sealed class SceneDetailProjectorTests
                              {"quality":{"id":8,"name":"WEBRip-1080p"},"items":[],"allowed":true}]}]}]
         """;
 
+    private const string ProfileThatAllowsNoUpgrades =
+        """
+        [{"id":6,"name":"HD-1080p","cutoff":7,"upgradeAllowed":false,
+          "items":[{"quality":{"id":7,"name":"WEBDL-1080p"},"items":[],"allowed":true}]}]
+        """;
+
     private const string ProfileWhoseCutoffNamesNothing =
         """
         [{"id":6,"name":"HD-1080p","cutoff":99,"upgradeAllowed":true,
@@ -135,12 +141,13 @@ public sealed class SceneDetailProjectorTests
         Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
     }
 
-    // A cutoff is an id on the profile, and a group is one of the things that id can name. The
-    // scene's own quality comes off the file rather than off the profile, so it reads the same on
-    // every row.
+    // A cutoff is an id on the profile, and a group is one of the things that id can name. A profile
+    // that allows no upgrades still carries the id, and its cutoff is not named. The scene's own
+    // quality comes off the file rather than off the profile, so it reads the same on every row.
     [Theory]
     [InlineData(ProfileWithALeafCutoff, "WEBDL-1080p")]
     [InlineData(ProfileWithAGroupCutoff, "WEB 1080p")]
+    [InlineData(ProfileThatAllowsNoUpgrades, null)]
     [InlineData(ProfileWhoseCutoffNamesNothing, null)]
     public void TheProfileTheSceneNamesCarriesItsOwnNameAndTheQualityItsCutoffResolvesTo(
         string profile, string? cutoffName)

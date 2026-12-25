@@ -161,12 +161,11 @@ public sealed record SceneActionResult(
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>
-/// Every named value is nullable, and the surface states a null in that value's own place. The tab
-/// draws the same rows for every scene, so an absent value never reads as a failed read.
-/// <c>CutoffName</c> is the quality the profile stops taking better files at, and is null where the
-/// profile resolves its own cutoff to nothing. <c>ProfileReadDidNotComplete</c> says the profile
-/// read answered nothing while the scene read succeeded, so the two profile-derived values are
-/// absent for a reason that is not about the scene.
+/// Every named value is nullable, and the tab draws no row for a null.
+/// <c>CutoffName</c> is the quality the profile stops taking better files at. It is null where the
+/// profile does not allow upgrades, and where the profile resolves its own cutoff to nothing.
+/// <c>ProfileReadDidNotComplete</c> says the profile read answered nothing while the scene read
+/// succeeded, so the two profile-derived values are absent for a reason that is not about the scene.
 /// <para>
 /// <c>Source</c> is the metadata source the instance identifies scenes by. It is carried with a
 /// refusal about the scene's own links, so the sentence can name the source a link is missing from,
