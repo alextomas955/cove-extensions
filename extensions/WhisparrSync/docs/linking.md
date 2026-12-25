@@ -164,6 +164,10 @@ file** links one scene. Its progress is in **Settings → Operations → Jobs**.
   one skips that scene and goes on with the files after it. A job that starts because you identified a scene does
   not count toward the three. Cove's log then names the skipped scene. Select **Link my file** on its
   **Whisparr** tab to link it later.
+- If Whisparr does not answer about a whole Cove library path, for example because it is on a slow
+  drive, the third job skips every new file under that path and goes on with your other files. It
+  says _Nothing under \<folder\> was linked: …_ Select **Link my file** on each scene, or run
+  **Link my files** on its studio, to link the skipped files later.
 - While a [setup check](./settings#setup-check) fails, the job sends nothing to Whisparr. It
   tries the same files again after the next scan.
 

@@ -22,7 +22,11 @@ public sealed record AddressedFolder(
     string? InstancePath,
     FolderAgreementRefusal? Refusal,
     string CoveRoot,
-    IReadOnlyList<string> Tried);
+    IReadOnlyList<string> Tried)
+{
+    /// <inheritdoc cref="FolderAgreementReading.Unanswered"/>
+    public bool Unanswered { get; init; }
+}
 
 // One line per library root, named once however many folders sit under it.
 internal sealed record FolderAddressRefusal(
@@ -171,7 +175,10 @@ internal sealed class FolderAddressPort(
         }
 
         return new AddressedFolder(
-            reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried);
+            reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried)
+        {
+            Unanswered = reading.Unanswered,
+        };
     }
 
     /// <summary>
@@ -200,7 +207,10 @@ internal sealed class FolderAddressPort(
         var reading = cache.Held(target, coveRoot, stated)
             ?? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false);
 
-        return new AddressedFolder(reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried);
+        return new AddressedFolder(reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried)
+        {
+            Unanswered = reading.Unanswered,
+        };
     }
 
     private async Task<FolderAgreementReading> EstablishAsync(
@@ -246,28 +256,31 @@ internal sealed class FolderAddressPort(
         var probed = new List<ProbedCandidate>(candidates.Candidates.Count);
         foreach (var candidate in candidates.Candidates)
         {
-            var reading = await ProbeAsync(target, candidate, ct).ConfigureAwait(false);
-            if (reading is null)
+            var (found, unanswered) = await ProbeAsync(target, candidate, ct).ConfigureAwait(false);
+            if (found is null)
             {
                 return new FolderAgreementReading(
-                    null, FolderAgreementRefusal.ProbeCouldNotBeRead, candidates.Candidates);
+                    null, FolderAgreementRefusal.ProbeCouldNotBeRead, candidates.Candidates)
+                {
+                    Unanswered = unanswered,
+                };
             }
 
-            probed.Add(new ProbedCandidate(candidate, reading));
+            probed.Add(new ProbedCandidate(candidate, found));
         }
 
         return FolderAgreement.Resolve(sample.Path, coveRoot, probed, sample.Size);
     }
 
-    // Returns null where the instance could not be read. The instance answers an empty listing for
+    // Found is null where the instance could not be read. The instance answers an empty listing for
     // a path it cannot open rather than failing, which makes the question a definite yes or no.
-    private async Task<ProbedPath?> ProbeAsync(
+    private async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
         FolderAddressTarget target, string candidate, CancellationToken ct)
     {
         var separator = candidate.LastIndexOf('/');
         if (separator < 1)
         {
-            return null;
+            return (null, false);
         }
 
         WhisparrResponse answer;
@@ -281,10 +294,10 @@ internal sealed class FolderAddressPort(
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             WhisparrSyncLog.FolderProbeFailed(log, target.Binding.BaseAddress.Host);
-            return null;
+            return (null, true);
         }
 
-        return FileIn(answer.Body, candidate);
+        return (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
     }
 
     // Returns null where the body is not a listing: an answer past the client's read bound, an

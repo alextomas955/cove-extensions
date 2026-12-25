@@ -269,9 +269,11 @@ public static class ReflectOwnedJob
     // linked and the next run starts after it. A file whose scene's answer could not be read stops
     // the run with the mark just before that file, so the next run tries it again. The run after the
     // third scan to stop at the same scene steps past it with one log line, so one scene Whisparr
-    // always fails on does not hold back every file after it. afterScan is false for a run that only
-    // a video's update started, and such a run adds nothing to that count: many of them can fail
-    // within one short outage. A save that turned the setting off while the run went is not undone:
+    // always fails on does not hold back every file after it. Where Whisparr gave no answer about the
+    // library path the file is in, the scans are counted for that path, and the run that steps past
+    // it does so for every file under it. afterScan is false for a run that only a video's update
+    // started, and such a run adds nothing to that count: many of them can fail within one short
+    // outage. A save that turned the setting off while the run went is not undone:
     // the mark only moves where one is stored. Left is the sentence that says why files after the
     // mark remain, null where none do.
     //
@@ -332,6 +334,7 @@ public static class ReflectOwnedJob
                 scenes,
                 tally,
                 [],
+                [],
                 afterScan);
 
             try
@@ -361,17 +364,19 @@ public static class ReflectOwnedJob
         });
     }
 
-    // What both passes of one run share. HandedOver is the videos either has handed over.
+    // What both passes of one run share. HandedOver is the videos either has handed over. SteppedPast
+    // is what the run no longer stops at, and holds at most what its pages can fail on.
     private sealed record AddedFilesLinking(
         ILibraryCardIdentityPort Cards,
         EntityLinkAiming Aimed,
         SceneTreeLinking Scenes,
         LinkTally Tally,
         HashSet<int> HandedOver,
+        HashSet<string> SteppedPast,
         bool AfterScan)
     {
-        public int FailedRunsAt(FailingScene failing, string? storedRemoteId, int storedRuns)
-            => (failing.RemoteId == storedRemoteId ? storedRuns : 0) + (AfterScan ? 1 : 0);
+        public int FailedRunsAt(FailingScene failing, string? storedUnread, int storedRuns)
+            => (failing.Unread == storedUnread ? storedRuns : 0) + (AfterScan ? 1 : 0);
     }
 
     private static async Task<string?> LinkAddedPagesAsync(
@@ -396,11 +401,11 @@ public static class ReflectOwnedJob
             {
                 var before = failing.Index == 0 ? after : MarkOf(added[failing.Index - 1]);
                 var failedRuns = linking.FailedRunsAt(failing, after.FailedRemoteId, after.FailedRuns);
-                if (!StepsPast(services, failing, failedRuns))
+                if (!StepsPast(services, linking, failing, failedRuns))
                 {
                     await AdvanceMarkAsync(
                             options,
-                            before with { FailedRuns = failedRuns, FailedRemoteId = failing.RemoteId },
+                            before with { FailedRuns = failedRuns, FailedRemoteId = failing.Unread },
                             ct)
                         .ConfigureAwait(false);
                     return AddedFilesUnreadSentence;
@@ -445,14 +450,14 @@ public static class ReflectOwnedJob
                 var before = failing.Index == 0 ? after : ReadThrough(after, rows[failing.Index - 1].RowId);
                 var failedRuns = linking.FailedRunsAt(
                     failing, after.IdentifiedFailedRemoteId, after.IdentifiedFailedRuns);
-                if (!StepsPast(services, failing, failedRuns))
+                if (!StepsPast(services, linking, failing, failedRuns))
                 {
                     await AdvanceIdentifiedAsync(
                             options,
                             before with
                             {
                                 IdentifiedFailedRuns = failedRuns,
-                                IdentifiedFailedRemoteId = failing.RemoteId,
+                                IdentifiedFailedRemoteId = failing.Unread,
                             },
                             ct)
                         .ConfigureAwait(false);
@@ -524,7 +529,8 @@ public static class ReflectOwnedJob
         => new() { AddedAtUtc = file.AddedAtUtc, FileId = file.FileId };
 
     // Logs the scene and answers true on the run that reaches the limit at it.
-    private static bool StepsPast(IServiceProvider services, FailingScene failing, int failedRuns)
+    private static bool StepsPast(
+        IServiceProvider services, AddedFilesLinking linking, FailingScene failing, int failedRuns)
     {
         if (failedRuns < FailedRunsBeforeSteppingPast)
         {
@@ -534,10 +540,12 @@ public static class ReflectOwnedJob
         WhisparrSyncLog.AddedFileSteppedPast(
             services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(ReflectOwnedJob)),
             failing.VideoId, failing.RemoteId, failedRuns);
+        linking.SteppedPast.Add(failing.Unread);
         return true;
     }
 
-    private readonly record struct FailingScene(int Index, int VideoId, string RemoteId);
+    // Unread is what the failed runs are counted for: the scene's identifier, or the library path.
+    private readonly record struct FailingScene(int Index, int VideoId, string RemoteId, string Unread);
 
     // The first entry of the page, in the page's order, whose scene's hand-over stopped on an answer
     // that could not be read. No entry after it is handed over. An entry is the video a file or an
@@ -547,7 +555,7 @@ public static class ReflectOwnedJob
         IReadOnlyList<int?> page,
         CancellationToken ct)
     {
-        var (cards, aimed, scenes, tally, handedOver, _) = linking;
+        var (cards, aimed, scenes, tally, handedOver, steppedPast, _) = linking;
         int[] videos = [.. page.OfType<int>().Distinct()];
         var identified = (await cards.ResolveAsync(videos, aimed.Source, ct).ConfigureAwait(false))
             .ToDictionary(scene => scene.CoveId, scene => scene.RemoteId);
@@ -569,9 +577,9 @@ public static class ReflectOwnedJob
             var (run, unread) = await HandOverAsync(aimed, scenes, folder, remoteId, ct)
                 .ConfigureAwait(false);
             tally.Add(run);
-            if (unread)
+            if (unread is { } failed && !steppedPast.Contains(failed))
             {
-                return new FailingScene(index, videoId, remoteId);
+                return new FailingScene(index, videoId, remoteId, failed);
             }
         }
 
@@ -609,10 +617,11 @@ public static class ReflectOwnedJob
     internal const int AddedFilePagesPerRun = 10;
 
     // What one scene's hand-over adds to the run beyond what the tree linking tallies itself.
-    // Unread is a hand-over in which Whisparr's answer about the entry, the folder, the move, a file
-    // or the import could not be read, which a later try may get past. A refusal Whisparr stated is
-    // not.
-    private static async Task<(ReflectOwnedRun Run, bool Unread)> HandOverAsync(
+    // Unread is set where Whisparr's answer about the entry, the folder, the move, a file or the
+    // import could not be read, which a later try may get past. A refusal Whisparr stated is not. It
+    // is the library path where the answer missing was about that path, which every scene in it
+    // shares, and the scene's identifier otherwise.
+    private static async Task<(ReflectOwnedRun Run, string? Unread)> HandOverAsync(
         EntityLinkAiming aimed,
         SceneTreeLinking scenes,
         string folder,
@@ -622,27 +631,31 @@ public static class ReflectOwnedJob
         var held = await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false);
         if (held.State is MissingSceneState.NotAdded)
         {
-            return (Untaken with { ScenesWithoutAnEntry = 1 }, false);
+            return (Untaken with { ScenesWithoutAnEntry = 1 }, null);
         }
 
         if (held.InstanceId is not { } entityId)
         {
             return (
                 Untaken with { FoldersRefused = 1 },
-                held.State is MissingSceneState.StatusUnknown);
+                held.State is MissingSceneState.StatusUnknown ? remoteId : null);
         }
 
         var placed = await scenes.PlaceAsync(folder, remoteId, ct).ConfigureAwait(false);
         if (placed.Addressed is not { } addressed)
         {
-            return (Untaken, placed.Unread);
+            return (
+                Untaken,
+                placed.Unread
+                    ? PathCandidateGuard.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
+                    : null);
         }
 
         // Whisparr deletes its record of a file when the folder it is told to use holds none, so an
         // entry is not moved to a folder with no link in it.
         if (!addressed.HoldsALink)
         {
-            return (Untaken, false);
+            return (Untaken, null);
         }
 
         var relocated = await aimed.Relocate(held, placed.Placement, ct).ConfigureAwait(false);
@@ -651,7 +664,9 @@ public static class ReflectOwnedJob
             return (
                 Untaken with { FoldersRefused = 1 },
                 relocated.Act is RelocationAct.Declined
-                    && WhisparrResponse.NotAnswered(relocated.Answer));
+                    && WhisparrResponse.NotAnswered(relocated.Answer)
+                        ? remoteId
+                        : null);
         }
 
         // Read before the move, so it names a file in this folder only where nothing moved.
@@ -659,7 +674,7 @@ public static class ReflectOwnedJob
         var unread = await scenes.AttachInTreeAsync(addressed, entityId, heldFile, ct)
             .ConfigureAwait(false);
 
-        return (Untaken, unread);
+        return (Untaken, unread ? remoteId : null);
     }
 
     // Counts, never a list of folders: the line must not grow with the entity, and it would put
