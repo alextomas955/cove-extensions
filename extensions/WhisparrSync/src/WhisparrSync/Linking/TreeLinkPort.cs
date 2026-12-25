@@ -180,14 +180,12 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
             return;
         }
 
-        try
-        {
-            File.SetUnixFileMode(path, File.GetUnixFileMode(parent));
-        }
-        catch (Exception ex) when (Unreadable(ex))
-        {
-            // Some network mounts keep no permissions and refuse to set any. The folder is usable.
-        }
+        // Others can write in the parent, so the new folder can be swapped for a symbolic link before
+        // this line. File.SetUnixFileMode would change the folder that link points to.
+        //
+        // The answer is not read. Some network mounts keep no permissions and refuse to set any, and the
+        // folder is usable there.
+        _ = ChangeModeUnix(path, (uint)File.GetUnixFileMode(parent));
     }
 
     // A folder that cannot be read raises at the call that opens the walk, and one that goes away
@@ -334,6 +332,9 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
     [LibraryImport("libc", EntryPoint = "link", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf8)]
     private static partial int LinkAt(string existingPath, string newPath);
+
+    [LibraryImport("libc", EntryPoint = "lchmod", StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int ChangeModeUnix(string path, uint mode);
 
     [LibraryImport("libc", EntryPoint = "stat", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf8)]
