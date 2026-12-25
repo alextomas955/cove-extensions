@@ -164,6 +164,15 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   const criteria = useMemo(() => criteriaFor(facets ?? [], view.filters), [facets, view.filters]);
   const objectFilter = useMemo(() => objectFilterOf(view.filters), [view.filters]);
 
+  // A page turn, a sort and a page size keep the list, so the count of the page on screen still
+  // holds. Another search or filter is another list, and its count is not read yet.
+  const narrowing = JSON.stringify([view.q, view.filters]);
+  const [countedNarrowing, setCountedNarrowing] = useState(narrowing);
+  if (page !== null && !state.pageIsOutgoing && countedNarrowing !== narrowing) {
+    setCountedNarrowing(narrowing);
+  }
+  const countNotRead = state.pageIsOutgoing && countedNarrowing !== narrowing;
+
   const gap = page === null ? null : catalogueGap(page, state.entity, state.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
   const searchActive = view.q !== "";
@@ -335,6 +344,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           onFilterChange={onFilterChange}
           totalCount={page?.catalogueSize ?? 0}
           isLoading={page === null && listNotRead === null}
+          // The first hides the count. The second holds the page numbers, which are worked out from it.
+          summaryLoading={countNotRead}
+          totalCountPending={countNotRead}
           error={listNotRead === null ? null : new Error(listNotRead)}
           onRetry={refresh}
           sortOptions={SORT_OPTIONS}

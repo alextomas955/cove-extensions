@@ -21,13 +21,15 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 // Cove's list page as far as this tab depends on it: the count or what stands in for it, the search,
 // the sort, one Remove button per filter in force, the operations, the selection bar, the page
 // numbers, and nothing in place of the list while it loads and after it failed. A list that got
-// shorter is moved to its last page.
+// shorter is moved to its last page. No page is turned while the count is pending.
 const ListPage: typeof Host.ListPage = ({
   title,
   filter,
   onFilterChange,
   totalCount,
   isLoading = false,
+  summaryLoading = false,
+  totalCountPending = false,
   error,
   children,
   sortOptions = [],
@@ -46,13 +48,18 @@ const ListPage: typeof Host.ListPage = ({
   const lastPage = Math.max(1, Math.ceil(totalCount / perPage));
   const settled = !isLoading && error == null;
   useEffect(() => {
-    if (settled && page > lastPage) onFilterChange({ ...filter, page: lastPage });
+    if (settled && !totalCountPending && page > lastPage)
+      onFilterChange({ ...filter, page: lastPage });
   });
 
   return (
     <section aria-label={title}>
       <span>
-        {isLoading ? "Loading…" : settled ? `${String(totalCount)} in all` : "Unavailable"}
+        {isLoading || summaryLoading
+          ? "Loading…"
+          : settled
+            ? `${String(totalCount)} in all`
+            : "Unavailable"}
       </span>
       <input
         aria-label="Search list"
@@ -108,7 +115,16 @@ const ListPage: typeof Host.ListPage = ({
           {selectionActions}
         </div>
       )}
-      {settled && lastPage > 1 ? <button type="button">Next page</button> : null}
+      {settled && lastPage > 1 ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (!totalCountPending) onFilterChange({ ...filter, page: page + 1 });
+          }}
+        >
+          Next page
+        </button>
+      ) : null}
       {settled ? children : null}
     </section>
   );
@@ -533,6 +549,43 @@ test.each([
 
   expect(await screen.findByText("12 in all")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("while a search is read, its count is not stated and no page of it is asked for", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 412 }));
+  const answer = Promise.withResolvers<Response>();
+  onRoute("GET", MISSING, (call) =>
+    call.query.get("q") === "sea"
+      ? answer.promise
+      : jsonResponse(missingPage({ cards: [CARD], catalogueSize: 412 })),
+  );
+  expect(await screen.findByText("412 in all")).toBeDefined();
+
+  await user.type(screen.getByRole("textbox", { name: "Search list" }), "sea");
+  await user.tab();
+
+  expect(await screen.findByText("Loading…")).toBeDefined();
+  expect(screen.getByText(CARD.title)).toBeDefined();
+  await user.click(screen.getByRole("button", { name: "Next page" }));
+  expect(lastRead()).toBe("page=1&perPage=40&q=sea");
+
+  answer.resolve(await jsonResponse(missingPage({ cards: [CARD], catalogueSize: 3 })));
+  expect(await screen.findByText("3 in all")).toBeDefined();
+});
+
+test("while the next page is read, the count stays", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 412 }));
+  await screen.findByText("412 in all");
+  onRoute("GET", MISSING, () => new Promise<Response>(() => undefined));
+
+  await user.click(screen.getByRole("button", { name: "Next page" }));
+
+  await waitFor(() => {
+    expect(lastRead()).toBe("page=2&perPage=40");
+  });
+  expect(screen.getByText("412 in all")).toBeDefined();
 });
 
 test("a studio with no ID from the source has a Refresh, and no list to search or count", async () => {
