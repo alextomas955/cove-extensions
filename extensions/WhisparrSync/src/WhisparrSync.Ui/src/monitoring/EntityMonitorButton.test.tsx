@@ -714,6 +714,40 @@ test("a scope change that started no run states the scope it left", async () => 
   });
 });
 
+test("a run is followed to its end through a status read that got no answer", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", () =>
+    callsTo("GET", "job-status/job-1").length === 1
+      ? Promise.reject(new Error("the connection dropped"))
+      : jsonResponse(jobStatus("completed", "2 linked, 0 refused.")),
+  );
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
+  await waitFor(() => {
+    expect(reads()).toBe(3);
+  });
+});
+
+test("a run whose status cannot be read any more has the entity read again", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true }));
+  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", () => jsonResponse(null, 404));
+  render(studio(1));
+
+  await pressReflectOwned(user);
+
+  await waitFor(() => {
+    expect(reads()).toBe(3);
+  });
+  expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
+});
+
 test("a run that completed states its own result line and reads the entity again", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
@@ -1098,6 +1132,7 @@ test("a read back that fails keeps the state it had on screen", async () => {
   const user = userEvent.setup();
   readAnswer = () => jsonResponse(view({ monitored: true }));
   actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
   render(studio(1));
   await openMenu(user);
 

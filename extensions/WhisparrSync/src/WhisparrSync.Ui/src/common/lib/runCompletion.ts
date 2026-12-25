@@ -6,6 +6,8 @@
  * again once it has stopped, and reading it before then reports a state the next entity is about to
  * leave.
  */
+import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
+
 import { whisparrSyncGetJobStatus, type BulkJobState } from "../../wire";
 
 /** The states a run stops in. Total by type, so a state added to the wire enum fails this build. */
@@ -31,9 +33,17 @@ export function pollDelayMs(asked: number): number {
   return Math.min(500 * 2 ** Math.max(asked - 1, 0), 4000);
 }
 
-// One failed poll says nothing about the run, which goes on without this browser. This many in a row
-// say Cove no longer answers for it.
+// One failed status read says nothing about the run, which goes on without this browser. This many in
+// a row say Cove no longer answers for it.
 const FAILED_POLLS_BEFORE_GIVING_UP = 5;
+
+/**
+ * The `retry` of a query that follows a run. A status read that got no answer is sent again. An
+ * answer that refuses it, such as a job that is gone, ends the follow.
+ */
+export function retryStatusRead(failureCount: number, error: unknown): boolean {
+  return failureCount < FAILED_POLLS_BEFORE_GIVING_UP && !(error instanceof ApiError);
+}
 
 /**
  * Settles once the run has stopped, or once several polls in a row have failed.

@@ -17,7 +17,7 @@ import {
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
+import { pollDelayMs, retryStatusRead, runHasStopped } from "../common/lib/runCompletion";
 import {
   isReadinessRefusal,
   useRereadSetupOnRefusal,
@@ -118,7 +118,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const status = useQuery({
     ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
     enabled: jobId !== null,
-    retry: false,
+    retry: retryStatusRead,
     staleTime: Infinity,
     refetchInterval: (polled) =>
       polled.state.status === "error" ||
@@ -154,13 +154,15 @@ export function useSceneDetail(coveId: number): SceneDetail {
         : false,
   });
 
+  // A follow that failed says nothing about the run, which can have ended.
+  const followEnded = runEnded || status.isError;
   useEffect(() => {
-    if (!runEnded) return;
+    if (!followEnded) return;
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
     });
     announceCardsChanged("video", [coveId]);
-  }, [runEnded, queryClient, coveId]);
+  }, [followEnded, queryClient, coveId]);
 
   const setupAgain = useSetupReadAgain();
 
