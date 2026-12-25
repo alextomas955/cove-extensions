@@ -590,6 +590,37 @@ test("a studio with no ID from the source has a Refresh, and no list to search o
   expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
 });
 
+test.each([
+  [
+    "a studio that now has its ID",
+    missingPage({ refusal: "noProviderIdForEntity" }),
+    missingPage({ cards: [CARD], catalogueSize: 1 }),
+  ],
+  [
+    "a list that is now too large",
+    missingPage({ cards: [CARD], catalogueSize: 1 }),
+    missingPage({ refusal: "whisparrCatalogueTooLarge" }),
+  ],
+])("Refresh keeps the keyboard focus when its answer is %s", async (_, before, after) => {
+  const user = userEvent.setup();
+  tabOver(before);
+  answerSetupReadAgain(SETUP_READY);
+  const hadList = before.refusal === "none";
+  await waitFor(() => {
+    expect(screen.queryByText("Loading…")).toBeNull();
+  });
+  expect(listPage() !== null).toBe(hadList);
+  onRoute("GET", MISSING, after);
+
+  screen.getByRole("button", { name: "Refresh" }).focus();
+  await user.keyboard("{Enter}");
+
+  await waitFor(() => {
+    expect(listPage() !== null).toBe(!hadList);
+  });
+  expect(document.activeElement).toBe(await screen.findByRole("button", { name: "Refresh" }));
+});
+
 // Whisparr answers the same list again, so reading again cannot clear it.
 test("alerts that Whisparr lists more scenes than Cove can read, without asking for a retry", async () => {
   tabOver(missingPage({ refusal: "whisparrCatalogueTooLarge" }));

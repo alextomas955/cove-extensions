@@ -1,5 +1,5 @@
 /** Refresh and the two whole-list controls, which Cove's list page draws in its toolbar. */
-import { useState } from "react";
+import { useState, type Ref } from "react";
 
 import {
   ACTION_REFRESH,
@@ -29,6 +29,7 @@ const ACTION_CLASS =
   "relative min-h-[2.375rem] items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-secondary hover:bg-card hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60 sm:min-h-[1.875rem] sm:text-xs";
 
 export function MissingListActions({
+  refreshRef,
   onRefresh,
   onMonitorAll,
   onUnmonitorAll,
@@ -40,6 +41,7 @@ export function MissingListActions({
   setupReason,
   runUnderWay,
 }: Readonly<{
+  refreshRef?: Ref<HTMLButtonElement>;
   onRefresh: () => void;
   /** Marks everything the narrowing in the address covers, once the reader has confirmed. */
   onMonitorAll: () => void;
@@ -86,6 +88,7 @@ export function MissingListActions({
     <div className="relative flex flex-wrap items-center gap-2 p-0.5 sm:min-h-9">
       <span className={`${BOX_CLASS} hidden sm:block`} aria-hidden="true" />
       <ListAction
+        ref={refreshRef}
         name={ACTION_REFRESH}
         glyph={VERB_GLYPH.refresh}
         busy={read.reading}
@@ -140,12 +143,14 @@ export function MissingListActions({
 }
 
 function ListAction({
+  ref,
   name,
   glyph,
   busy = false,
   reason,
   onPress,
 }: Readonly<{
+  ref?: Ref<HTMLButtonElement>;
   name: string;
   glyph: RowIcon;
   busy?: boolean;
@@ -156,6 +161,7 @@ function ListAction({
     <div className="relative flex min-h-11 items-center sm:min-h-0">
       <span className={`${BOX_CLASS} sm:hidden`} aria-hidden="true" />
       <DisabledControl
+        ref={ref}
         name={name}
         glyph={glyph}
         variant="plain"

@@ -7,7 +7,7 @@
  * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
  * and would leak onto every host page.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
@@ -225,9 +225,24 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   const selectionLine = selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName);
   const lineAboveCards = selectedIds.size === 0 ? selectionLine : null;
 
+  // Refresh stands in Cove's list page where there is a list and on its own where there is none, so
+  // a read that changes which removes the pressed button and drops the focus it held.
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  const pressedRefresh = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (pressedRefresh.current?.isConnected === false && document.activeElement === document.body) {
+      refreshButton.current?.focus();
+    }
+    pressedRefresh.current = null;
+  }, [showsList]);
+
   const listActions = (
     <MissingListActions
-      onRefresh={refresh}
+      refreshRef={refreshButton}
+      onRefresh={() => {
+        pressedRefresh.current = refreshButton.current;
+        refresh();
+      }}
       onMonitorAll={() => {
         markAll("monitor");
       }}
