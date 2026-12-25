@@ -27,24 +27,22 @@ export function Notice({
   text,
   coveLinks,
   wide = false,
+  heading: Heading = "h4",
   children,
 }: Readonly<{
   tone: "problem" | "info";
   text: NoticeText;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
-  /**
-   * Drawn across a page of its own: the control stands beside the text where there is room, and
-   * the title is a heading of the page.
-   */
+  /** Drawn across a page of its own: the control stands beside the text where there is room. */
   wide?: boolean;
+  heading?: "h2" | "h3" | "h4";
   children?: ReactNode;
 }>) {
   const titleId = useId();
   const light = useLightScheme();
   const problem = tone === "problem";
   const Icon = problem ? TriangleAlert : Info;
-  const Title = wide ? "h2" : "h4";
 
   return (
     <section
@@ -59,9 +57,9 @@ export function Notice({
           aria-hidden="true"
         />
         <div className="min-w-0 space-y-1">
-          <Title id={titleId} className={NOTICE_TITLE_CLASS}>
+          <Heading id={titleId} className={NOTICE_TITLE_CLASS}>
             {text.title}
-          </Title>
+          </Heading>
           {text.body === null ? null : (
             <p className="text-sm text-secondary">
               <PlaceSentence sentence={text.body} coveLinks={coveLinks} />

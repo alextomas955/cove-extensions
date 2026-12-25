@@ -161,10 +161,10 @@ view videos in Cove is not offered it.
 
 ## Files that did not reach your library
 
-A block marked in red under the setup check lists the files Whisparr imported that Cove did not import,
-headed _Some files Whisparr imported are not in your Cove library_. It appears only when there is
-something to list. Each file states the reason. **Try again** runs the import for one file
-again. **Dismiss all** asks you to confirm, then clears the block.
+The card _Cove did not import these files from Whisparr_ appears under the setup check only when there
+is something to list. It lists the files under the reason Cove found, with the next step for each
+reason. **Try again** runs the import for one file again. **Dismiss all** asks you to confirm, then
+clears the card. No file is deleted.
 [Files that did not reach your library](./troubleshooting#files-that-did-not-reach-your-library)
 says what to do for each reason.
 
@@ -173,20 +173,21 @@ says what to do for each reason.
 Fix the reason first. Then select **Try again** beside the file. Cove runs its import for that one
 file again, with what Whisparr reported when the file arrived.
 
-- If Cove imports the file, only that file leaves the block, and the number beside its root folder
-  goes down by one. The other files of the root folder stay listed or counted.
+- If Cove imports the file, only that file leaves the card, and the page names the file and says that
+  it _is in your Cove library._
 - If Cove still cannot import the file, the file stays listed under the reason Cove found this
   time. Under the file, the page shows _Cove tried again and could not import this file._
   The sentence shows until you leave or reload the page, or select **Try again** on another file.
   The file stays listed after that.
-- If Cove has no metadata server yet, the file is on hold. Under the file, the page shows _Cove holds
-  this file until you add a metadata server in Settings → Data Sources & Data → Metadata Servers._
+- If Cove has no metadata server yet, the file is on hold. Under the file, the page shows _Cove needs a
+  metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers._
   Add the server, then select **Try again** on the file.
 - Cove uses the scene ID that Whisparr sent with the file. If you add an ID to the scene in
   Whisparr later, **Try again** does not see it.
 
-Some files have no **Try again**:
+Some files have no **Try again**. Under each, the page shows _Cove cannot try this file again._
 
+- A file of a scene Cove could not find, where Whisparr did not send an ID for the scene.
 - A file that was listed before you updated Whisparr Sync.
 - A file whose path is longer than 512 characters, or whose scene ID is longer than 128
   characters.

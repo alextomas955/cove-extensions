@@ -79,11 +79,7 @@ public sealed class AdvancedOptionDefaultsTests
             UpgradeBehavior = UpgradeBehavior.Replace,
             PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
             BackstopIntervalSeconds = 60,
-            ImportHealth = new ImportHealthAggregate
-            {
-                RecordsContained = 2,
-                LastContainedAtUtc = new DateTimeOffset(2026, 8, 30, 9, 0, 0, TimeSpan.Zero),
-            },
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 2 },
             InstanceSettings = new()
             {
                 ImportRefusals =

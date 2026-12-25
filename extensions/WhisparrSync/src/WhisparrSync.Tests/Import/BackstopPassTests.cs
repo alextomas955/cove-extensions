@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
@@ -212,7 +213,7 @@ public sealed class BackstopPassTests
     public async Task ALaterPassOverTheSameNewestRecordStartsNoSecondScan()
     {
         using var pass = new Pass(mark: Noon.AddMinutes(-5));
-        pass.Answering(Page([Noon]));
+        pass.Answering(PageOf([Record(Noon, id: NewestRecordId)]));
         await pass.RunAsync();
         pass.Library.Holds("/data/scene.mp4", 1);
 
@@ -220,6 +221,73 @@ public sealed class BackstopPassTests
 
         Assert.Equal(2, pass.Client.Histories.Count);
         Assert.Single(pass.Library.Scans);
+    }
+
+    [Fact]
+    public async Task ALaterPassOverTheSameNewestRecordDoesNotListItsFileAgainAfterADismiss()
+    {
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
+        pass.Answering(PageOf([Record(Noon, id: NewestRecordId)]));
+        pass.Paths.Absent.Add("/data/scene.mp4");
+        await pass.RunAsync();
+        Assert.Single((await pass.StoredAsync()).InstanceSettings.ImportRefusals);
+        await pass.DismissAsync();
+
+        await pass.RunAsync();
+
+        Assert.Empty((await pass.StoredAsync()).InstanceSettings.ImportRefusals);
+    }
+
+    [Fact]
+    public async Task ALaterPassOverAFileThatIsStillListedGivesItTheReasonFoundThen()
+    {
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
+        pass.Answering(PageOf([Record(Noon, id: NewestRecordId)]));
+        pass.Paths.Absent.Add("/data/scene.mp4");
+        await pass.RunAsync();
+        pass.Roots = InstanceRoots.Of("/whisparr-elsewhere");
+
+        await pass.RunAsync();
+
+        var line = Assert.Single((await pass.StoredAsync()).InstanceSettings.ImportRefusals);
+        Assert.Equal(1, line.CountSinceLastSuccess);
+        Assert.Equal(
+            ImportRefusalCause.OutsideWhisparrRootFolders, Assert.Single(line.NewestPaths).Cause);
+    }
+
+    // Whisparr dates its history to the second, so a file can arrive under the mark's own date after
+    // the pass that set the mark.
+    [Fact]
+    public async Task AFileRecordedInTheMarksOwnSecondAfterThePassIsListed()
+    {
+        var read = Record(Noon, PathOf(1), id: 1);
+        using var pass = new Pass(mark: Noon.AddMinutes(-5));
+        pass.Answering(PageOf([read]), PageOf([Record(Noon, PathOf(2), id: 2), read.DeepClone().AsObject()]));
+        pass.Paths.Absent.UnionWith([LibraryPathOf(1), LibraryPathOf(2)]);
+        await pass.RunAsync();
+        await pass.DismissAsync();
+
+        await pass.RunAsync();
+
+        Assert.Equal(
+            [PathOf(2)],
+            Assert.Single((await pass.StoredAsync()).InstanceSettings.ImportRefusals)
+                .NewestPaths.Select(entry => entry.Path));
+    }
+
+    // The first pass marks the newest record without importing it.
+    [Fact]
+    public async Task TheRecordAFirstPassMarkedIsListedWhenTheNextPassCannotImportIt()
+    {
+        using var pass = new Pass(mark: null);
+        pass.Answering(PageOf([Record(Noon, id: NewestRecordId)]));
+        pass.Paths.Absent.Add("/data/scene.mp4");
+        await pass.RunAsync();
+        Assert.Empty((await pass.StoredAsync()).InstanceSettings.ImportRefusals);
+
+        await pass.RunAsync();
+
+        Assert.Single((await pass.StoredAsync()).InstanceSettings.ImportRefusals);
     }
 
     // A success clears the refusals listed for its root. The record at the mark is the oldest of the
@@ -557,9 +625,9 @@ public sealed class BackstopPassTests
     }
 
     // The pages were read either way, which is what the mark records; leaving it behind would make
-    // the next pass re-read the records that already failed. The stored count and instant are
-    // asserted with it, because without them the aggregate reports a pass that reached the
-    // instance, cleared its failure streak and found nothing to take.
+    // the next pass re-read the records that already failed. The stored count is asserted with it,
+    // because without it the aggregate reports a pass that reached the instance and found nothing to
+    // take.
     [Fact]
     public async Task AWalkWhoseEveryRecordFailedStillAdvancesTheMark()
     {
@@ -574,12 +642,11 @@ public sealed class BackstopPassTests
         var stored = await pass.StoredAsync();
         Assert.Equal(Noon, stored.Connection?.BackstopWatermarkUtc);
         Assert.Equal(3, stored.ImportHealth.RecordsContained);
-        Assert.Equal(Pass.Now, stored.ImportHealth.LastContainedAtUtc);
         Assert.Empty(pass.Library.Scans);
     }
 
-    // Control for the case above. A fold writing the count and the instant whatever the walk contained
-    // satisfies that one, and every clean pass then reads as one that skipped records.
+    // Control for the case above. A fold writing the count whatever the walk contained satisfies that
+    // one, and every clean pass then reads as one that skipped records.
     [Fact]
     public async Task AWalkThatTookEveryRecordRecordsNoContainment()
     {
@@ -590,9 +657,7 @@ public sealed class BackstopPassTests
 
         Assert.Equal(3, pass.Library.Imported.Count);
         Assert.Equal(0, result.Contained);
-        var health = (await pass.StoredAsync()).ImportHealth;
-        Assert.Equal(0, health.RecordsContained);
-        Assert.Null(health.LastContainedAtUtc);
+        Assert.Equal(0, (await pass.StoredAsync()).ImportHealth.RecordsContained);
     }
 
     // Every counted record is one the mark has already moved past, so no later pass has anything to
@@ -612,24 +677,19 @@ public sealed class BackstopPassTests
         Assert.Equal(5, (await pass.StoredAsync()).ImportHealth.RecordsContained);
     }
 
-    // The total that instant belongs to does not clear, so clearing the instant alone would leave a
-    // count of records passed over with no when. A pass runs on a timer, so the next one would clear it
-    // almost at once.
     [Fact]
-    public async Task APassThatContainedNothingKeepsWhenTheLastContainmentHappened()
+    public async Task ARecordThatKeepsFailingAtTheMarkIsCountedOnce()
     {
         using var pass = new Pass(mark: Noon.AddMinutes(-5));
-        pass.Answering(PageOfDistinctPaths(3), Page([Noon.AddMinutes(2), Noon.AddMinutes(1)]));
-        pass.Paths.ThrowFor("/data/scene0.mp4", new InvalidOperationException());
+        pass.Answering(PageOf([Record(Noon, id: NewestRecordId)]));
+        pass.Paths.ThrowForEverything(new FileNotFoundException());
 
         var first = await pass.RunAsync();
         var second = await pass.RunAsync();
 
         Assert.Equal(1, first.Contained);
         Assert.Equal(0, second.Contained);
-        var health = (await pass.StoredAsync()).ImportHealth;
-        Assert.Equal(1, health.RecordsContained);
-        Assert.Equal(Pass.Now, health.LastContainedAtUtc);
+        Assert.Equal(1, (await pass.StoredAsync()).ImportHealth.RecordsContained);
     }
 
     // Logged as the webhook logs the same shape: a record this product handles and could not read
@@ -943,6 +1003,18 @@ public sealed class BackstopPassTests
 
         public Task<WhisparrSyncOptions> StoredAsync()
             => _options.LoadAsync(TestContext.Current.CancellationToken);
+
+        // What Dismiss all does to everything the banner lists.
+        public async Task DismissAsync()
+        {
+            var stored = await StoredAsync();
+            await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
+                ImportBannerView.From(stored.InstanceSettings.ImportRefusals, stored.ImportHealth),
+                FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
+                _options,
+                Gate,
+                TestContext.Current.CancellationToken);
+        }
 
         private ImportFollowUp FollowingUp()
             => ImportCores.FollowingUp(

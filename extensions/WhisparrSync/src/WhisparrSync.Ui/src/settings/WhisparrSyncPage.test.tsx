@@ -60,7 +60,6 @@ beforeEach(() => {
   onRoute("GET", "import/banner", {
     roots: [],
     recordsContained: 0,
-    lastContainedAtUtc: null,
   } satisfies ImportBannerView);
   onRoute("GET", "sync/preview", {
     view: null,
@@ -256,12 +255,12 @@ test("a first run draws the files that did not arrive below the setup card", asy
   onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 1)));
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", {
-    name: "Some files Whisparr imported are not in your Cove library",
+    name: "Cove did not import these files from Whisparr",
   });
 
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-  ).toEqual(["Set up Whisparr Sync", "Some files Whisparr imported are not in your Cove library"]);
+  ).toEqual(["Set up Whisparr Sync", "Cove did not import these files from Whisparr"]);
 });
 
 const SETTLED_FOLDER: FolderAgreementView = {

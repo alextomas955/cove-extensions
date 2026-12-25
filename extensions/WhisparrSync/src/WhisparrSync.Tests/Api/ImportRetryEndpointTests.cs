@@ -101,9 +101,24 @@ public sealed class ImportRetryEndpointTests
         var line = Assert.Single(answered.Banner.Roots);
         Assert.Equal(1, line.CountSinceLastSuccess);
         Assert.Equal(
-            new ImportBannerPathLine(ReportedPath, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true),
+            new ImportBannerPathLine(
+                ReportedPath, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true, HasSceneId: true),
             Assert.Single(line.NewestPaths));
         Assert.Empty(retry.Library.Imported);
+    }
+
+    // Try again reads the scene from the stored delivery alone, so the page has to know when that
+    // delivery names none.
+    [Fact]
+    public async Task AFileWhoseDeliveryNamedNoSceneIsListedWithNoSceneId()
+    {
+        var retry = new Retry();
+        await retry.DeliverAsync(remoteId: null);
+
+        var stored = await retry.StoredAsync();
+        var banner = ImportBannerView.From(stored.InstanceSettings.ImportRefusals, stored.ImportHealth);
+
+        Assert.False(Assert.Single(Assert.Single(banner.Roots).NewestPaths).HasSceneId);
     }
 
     [Fact]
@@ -141,7 +156,8 @@ public sealed class ImportRetryEndpointTests
         Assert.Equal(WhisparrRoot, line.Root);
         Assert.Equal(1, line.CountSinceLastSuccess);
         Assert.Equal(
-            new ImportBannerPathLine(ReportedPath, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true),
+            new ImportBannerPathLine(
+                ReportedPath, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true, HasSceneId: true),
             Assert.Single(line.NewestPaths));
     }
 
@@ -220,9 +236,9 @@ public sealed class ImportRetryEndpointTests
 
         public ProviderEndpointPort Providers { get; set; } = TestProviderCatalogues.EverySource();
 
-        public Task<ImportOutcome> DeliverAsync(string path = ReportedPath)
+        public Task<ImportOutcome> DeliverAsync(string path = ReportedPath, string? remoteId = RemoteId)
             => Core().IngestAsync(
-                new ImportCandidate(MetadataSource.StashDb, path, 10, RemoteId), TestCt);
+                new ImportCandidate(MetadataSource.StashDb, path, 10, remoteId), TestCt);
 
         public async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RunAsync(
             FakePrincipalAccessor caller, string root = WhisparrRoot)

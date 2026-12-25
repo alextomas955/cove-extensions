@@ -43,7 +43,8 @@ public static class ImportRefusalProjector
     /// </summary>
     /// <remarks>
     /// Answers with an aggregate equal to <paramref name="current"/> when the fold changes nothing,
-    /// which lets a caller skip a write on a delivery that added no information.
+    /// which lets a caller skip a write on a delivery that added no information. Where
+    /// <paramref name="onlyIfListed"/> is true, a path no line lists is neither listed nor counted.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="current"/> is null.</exception>
     public static List<ImportRootRefusals> Refuse(
@@ -51,7 +52,8 @@ public static class ImportRefusalProjector
         string? root,
         string? path,
         ImportRefusalCause cause,
-        ImportRefusalDelivery? delivery = null)
+        ImportRefusalDelivery? delivery = null,
+        bool onlyIfListed = false)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -60,6 +62,12 @@ public static class ImportRefusalProjector
         // Built before anything is compared, so both sides carry the entry's own length bound. A
         // path stored shortened would otherwise never match itself.
         var refusal = new ImportRefusalEntry { Path = path ?? "", Cause = cause, Delivery = delivery };
+        if (onlyIfListed
+            && !current.Any(entry => entry.NewestPaths.Any(listed => listed.Path == refusal.Path)))
+        {
+            return [.. current];
+        }
+
         var others = OffOtherLines(current, key, refusal.Path);
         var existing = others.FirstOrDefault(entry => entry.Root == key);
 

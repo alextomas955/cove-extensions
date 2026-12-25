@@ -126,7 +126,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               },
             }}
           />
-          <Banner now={now} settings={settings} />
+          <Banner settings={settings} />
         </>
       ) : (
         <Connected settings={settings} form={form} registration={registration} now={now} />
@@ -213,7 +213,7 @@ function Connected({
         }
       />
 
-      <Banner now={now} settings={settings} />
+      <Banner settings={settings} />
 
       {connecting ? null : (
         <SyncLibrarySection
@@ -292,13 +292,12 @@ function Connected({
   );
 }
 
-function Banner({ now, settings }: Readonly<{ now: number; settings: WhisparrSyncSettingsView }>) {
+function Banner({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) {
   const banner = useImportBanner();
   return (
     <ImportBanner
       read={banner.read}
       view={banner.view}
-      now={now}
       whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
       onReread={banner.reread}
       onDismiss={banner.dismiss}
@@ -308,6 +307,7 @@ function Banner({ now, settings }: Readonly<{ now: number; settings: WhisparrSyn
       retrying={banner.retrying}
       retryFailed={banner.retryFailed}
       notTakenAgain={banner.notTakenAgain}
+      takenIn={banner.takenIn}
     />
   );
 }

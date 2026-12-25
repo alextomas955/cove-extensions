@@ -18,7 +18,7 @@ import {
   whisparrCaller,
 } from "../../lib/steps.mjs";
 
-const BANNER_HEADING = "Some files Whisparr imported are not in your Cove library";
+const BANNER_HEADING = "Cove did not import these files from Whisparr";
 
 const BANNER_READ_BUDGET_MS = 90_000;
 
@@ -71,8 +71,8 @@ test("the banner names a file Cove could not take, and goes once that file is de
 
   await deliverFile(4096);
   await rootsAfterOpening(page, baseUrl);
-  await expect(banner).toContainText(WHISPARR_ROOT);
-  await expect(banner).toContainText(tail);
+  await expect(banner).toContainText("Not found in a library path");
+  await expect(banner).toContainText(`${WHISPARR_ROOT}/${tail}`);
 
   const covePath = await placeVideoUnregistered({
     container: isolatedCove.container,

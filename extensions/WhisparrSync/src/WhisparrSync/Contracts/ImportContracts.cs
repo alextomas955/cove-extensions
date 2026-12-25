@@ -92,9 +92,11 @@ public enum ImportRefusalCause
 /// <remarks>
 /// The cause is named per path rather than per root, so a misconfigured root and one unreadable
 /// file do not read identically. Whether the import can run again is false for a path recorded
-/// before its delivery was kept.
+/// before its delivery was kept. The scene ID is the one the kept delivery named, so it is false for
+/// such a path too.
 /// </remarks>
-public sealed record ImportBannerPathLine(string Path, ImportRefusalCause Cause, bool CanRetry);
+public sealed record ImportBannerPathLine(
+    string Path, ImportRefusalCause Cause, bool CanRetry, bool HasSceneId);
 
 /// <summary>Names one listed path to run the import for again.</summary>
 /// <remarks>
@@ -145,19 +147,17 @@ public sealed record ImportBannerRootLine(
 /// </summary>
 /// <remarks>
 /// A projection of the stored aggregates, never a live options type. Its size is the Whisparr root
-/// count times <see cref="ImportRootRefusals.NewestPathsKept"/> plus two scalars, which is a
+/// count times <see cref="ImportRootRefusals.NewestPathsKept"/> plus one scalar, which is a
 /// property of what is stored rather than of a truncation applied here. Roots come in the order
 /// they are stored.
 /// <para>
 /// The contained count is a running total over every pass: the mark moved past each of those
-/// records, so this channel never offers them again and only a dismiss clears the count. The
-/// instant is null when no pass ever contained one.
+/// records, so this channel never offers them again and only a dismiss clears the count.
 /// </para>
 /// </remarks>
 public sealed record ImportBannerView(
     IReadOnlyList<ImportBannerRootLine> Roots,
-    int RecordsContained,
-    DateTimeOffset? LastContainedAtUtc)
+    int RecordsContained)
 {
     /// <summary>What the stored refusals and import health read as.</summary>
     /// <exception cref="ArgumentNullException">
@@ -174,9 +174,12 @@ public sealed record ImportBannerView(
                 .. refusals.Select(entry => new ImportBannerRootLine(
                     entry.Root,
                     entry.CountSinceLastSuccess,
-                    [.. entry.NewestPaths.Select(path => new ImportBannerPathLine(path.Path, path.Cause, path.Delivery is not null))])),
+                    [.. entry.NewestPaths.Select(path => new ImportBannerPathLine(
+                        path.Path,
+                        path.Cause,
+                        CanRetry: path.Delivery is not null,
+                        HasSceneId: !string.IsNullOrWhiteSpace(path.Delivery?.RemoteId)))])),
             ],
-            health.RecordsContained,
-            health.LastContainedAtUtc);
+            health.RecordsContained);
     }
 }

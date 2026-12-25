@@ -1,5 +1,6 @@
 /** The settings page's specified sentences. */
 import type {
+  ImportRefusalCause,
   MetadataSource,
   PerformersInWhisparr,
   SetupCheckKind,
@@ -21,96 +22,116 @@ function listWithAnd(items: readonly string[]): string {
   return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-/** Heads the lines of files Whisparr imported that Cove did not import. */
-export const IMPORT_BLOCK_HEADING = "Some files Whisparr imported are not in your Cove library";
+/** Heads the card of files Whisparr imported that Cove did not import. */
+export const IMPORT_THESE_FILES = "Cove did not import these files from Whisparr";
 
-/** Clears every listed file and the passed-over count. Nothing is imported or tried again. */
+/** Heads the same card when it lists no file by name. */
+export const IMPORT_SOME_FILES = "Cove did not import some files from Whisparr";
+
+/** Under the heading while a listed file offers Try again. */
+export const IMPORT_FIX_THEN_TRY_AGAIN =
+  "Fix the reason, then select Try again. Nothing is downloaded.";
+
+/** Clears every listed file and the count of the files not listed. Nothing is imported. */
 export const IMPORT_DISMISS = "Dismiss all";
 
 /** What the confirmation in front of Dismiss all states. */
-export const IMPORT_DISMISS_CONFIRM = "Cove stops listing these files. Nothing is imported.";
+export const IMPORT_DISMISS_CONFIRM = "Cove stops listing these files. No file is deleted.";
 
-/** Runs the import again for one listed file. */
-export const IMPORT_TRY_AGAIN = "Try again";
+/** On the Try again that was pressed, until its answer arrives. */
+export const IMPORT_TRYING_AGAIN = "Trying again";
 
-/** The import ran again for this file and refused it again. The cause line above says why. */
+/** The import ran again for this file and refused it again. Its group's heading says why. */
 export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and could not import this file.";
 
 /** The import ran again and was held: Cove has no metadata server for Whisparr's source. */
 export const IMPORT_TRIED_AGAIN_HELD =
-  "Cove holds this file until you add a metadata server in Settings → Data Sources & Data → Metadata Servers.";
+  "Cove needs a metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers.";
 
-/** The read behind the block failed, so whether any import was refused is not known. */
-export const IMPORT_REPORT_UNREADABLE =
-  "Cove could not read what happened to the files Whisparr imported.";
+/** A press that got no answer from Cove. */
+export const IMPORT_NOT_FINISHED = "Cove could not finish this. Try again.";
 
-/** No Cove library path holds the reported file at all. */
-export const IMPORT_CAUSE_NOT_FOUND =
-  "No Cove library path holds this file. Add its folder in Settings → Library → Paths & Storage.";
+/** Under a listed file whose import cannot run again. */
+export const IMPORT_CANNOT_TRY_AGAIN = "Cove cannot try this file again.";
 
-/** The reported name is under more than one library path, so none was chosen. */
-export const IMPORT_CAUSE_AMBIGUOUS =
-  "This file is under more than one library path. Cove did not import it. Change the library paths in Settings → Library → Paths & Storage so that they do not overlap.";
+/** The read behind the card failed with no list to show in its place. */
+export const IMPORT_NOT_CHECKED = "Cove could not check for files it did not import";
 
-/** The file was found where it was reported and Cove's own import would not take it. */
-export const IMPORT_CAUSE_UNREADABLE =
-  "Cove could not import this file. The reason is in Settings → System Info → Logs.";
-
-/** A download that landed in the folders Cove keeps for Whisparr and could not be moved on. */
-export const IMPORT_CAUSE_NOT_PLACED =
-  "Cove could not move this file into your library. It is still where Whisparr put it.";
-
-/** The reported path is under none of the root folders Whisparr declares. */
-export const IMPORT_CAUSE_OUTSIDE_ROOT_FOLDERS =
-  "Whisparr imported this file outside its root folders. Add its folder as a root folder in Whisparr's Settings → Media Management.";
-
-/** Whisparr could not be asked for its root folders, or has none. */
-export const IMPORT_CAUSE_NO_ROOT_FOLDERS =
-  "Cove could not read any root folder from Whisparr when this file arrived.";
-
-/** Cove had no library path to look in. */
-export const IMPORT_CAUSE_NO_LIBRARY_FOLDERS = "Cove had no library path when this file arrived.";
-
-/** Cove's own import could not be reached. */
-export const IMPORT_CAUSE_IMPORT_UNAVAILABLE =
-  "Cove's import was not available when this file arrived.";
-
-/** Two or more Cove videos carry the identifier the delivery named. */
-export const IMPORT_CAUSE_AMBIGUOUS_IDENTITY =
-  "More than one Cove video has this scene's ID. Select those videos on the Videos page and select Merge.";
-
-/** Cove holds the file with no scene, and no Cove scene carries an identifier the delivery named. */
-export const IMPORT_CAUSE_HELD_WITHOUT_SCENE =
-  "Cove could not tell which scene this file belongs to. Cove did not import it.";
-
-/** Cove holds the file on one video, and another video carries the scene's ID. */
-export const IMPORT_CAUSE_HELD_BY_ANOTHER_VIDEO =
-  "Cove has this file on a different video from the one with this scene's ID. If they are the same scene, select both on the Videos page and select Merge.";
-
-/** Heads one Whisparr root folder's outstanding refusals. */
-export function importRefusalsUnderRootHeading(root: string): string {
-  return `Under ${root}`;
+/** Why Cove refused a file, as the card groups the files. */
+export interface ImportReason {
+  readonly heading: string;
+  /** What the person does about it, naming a place as `PlaceSentence` reads one. */
+  readonly nextStep: string;
 }
 
-/** Heads the refusals no Whisparr root folder is at fault for. */
-export const IMPORT_REFUSALS_WITH_NO_ROOT_HEADING = "Not under a Whisparr root folder";
-
-/** How many files a refusal group holds, drawn beside its heading. */
-export function importRefusalsCount(count: number): string {
-  return `${groupThousands(count)} ${count === 1 ? "file" : "files"}`;
-}
+const NO_SCENE_FOUND = "Cove could not tell which scene the file belongs to";
 
 /**
- * Files Whisparr reported that Cove's catch-up could not import, and has already moved past.
- *
- * @param when how long ago the last one was reported, as the page words an age
+ * In the order the card draws them. Total by type, so a cause added to the wire enum fails the build
+ * instead of listing its files nowhere.
  */
-export function importsPassedOverSentence(count: number, when: string | null): string {
-  const passedOver =
-    count === 1
-      ? "Cove did not import 1 earlier file from Whisparr. It is not shown here, and Cove does not try it again."
-      : `Cove did not import ${groupThousands(count)} earlier files from Whisparr. They are not shown here, and Cove does not try them again.`;
-  return when === null ? passedOver : `${passedOver} Last one: ${when}.`;
+export const IMPORT_REASONS: Record<ImportRefusalCause | "noSceneId", ImportReason> = {
+  notFoundUnderAnyRoot: {
+    heading: "Not found in a library path",
+    nextStep: "Add the folder as a library path in Settings → Library → Paths & Storage.",
+  },
+  ambiguousCandidates: {
+    heading: "Found in more than one library path",
+    nextStep: "Keep one copy, or remove the extra path in Settings → Library → Paths & Storage.",
+  },
+  unreadable: {
+    heading: "Cove's own import failed",
+    nextStep: "The reason is in Settings → System Info → Logs.",
+  },
+  notPlacedInLibrary: {
+    heading: "Cove could not put the file in your library",
+    nextStep:
+      "It is still where Whisparr put it. Copy it into a library path, then run a library scan.",
+  },
+  outsideWhisparrRootFolders: {
+    heading: "Outside Whisparr's root folders",
+    nextStep: "Add the folder as a root folder in Whisparr's Settings → Media Management.",
+  },
+  noWhisparrRootFolders: {
+    heading: "Whisparr gave Cove no root folder",
+    nextStep: "Check that there is one in Whisparr's Settings → Media Management.",
+  },
+  noLibraryFolders: {
+    heading: "Cove had no library path",
+    nextStep: "Add one in Settings → Library → Paths & Storage.",
+  },
+  importUnavailable: {
+    heading: "Cove's import was not available",
+    nextStep: "If Try again fails, run a library scan.",
+  },
+  ambiguousIdentity: {
+    heading: "More than one video has the scene's ID",
+    nextStep: "Select those videos on the Videos page, then select Merge.",
+  },
+  heldWithoutScene: {
+    heading: NO_SCENE_FOUND,
+    nextStep: `Add the scene's ID to the scene's video, under "Remote IDs" on its Edit tab.`,
+  },
+  // Try again reads the scene from what Whisparr sent, so an ID added to a video changes nothing.
+  noSceneId: {
+    heading: NO_SCENE_FOUND,
+    nextStep: "Whisparr did not send an ID for the scene.",
+  },
+  heldByAnotherVideo: {
+    heading: "Cove has the file on a different video",
+    nextStep:
+      "If both videos are the same scene, select them on the Videos page, then select Merge.",
+  },
+};
+
+/** @param path the file Try again brought into the library, as Whisparr spells it */
+export function importedFile(path: string): string {
+  return `${path.split(/[\\/]/).at(-1) ?? path} is in your Cove library.`;
+}
+
+/** @param besideAList whether the card also lists files by name */
+export function importFilesNotListed(besideAList: boolean): string {
+  return `${besideAList ? "More" : "These"} files are not listed here. A scan in Settings → Operations → Scan & Generate adds files that are in a library path and that Cove does not have yet.`;
 }
 
 /** The section holding every folder whose Whisparr path is not Cove's own to work out. */

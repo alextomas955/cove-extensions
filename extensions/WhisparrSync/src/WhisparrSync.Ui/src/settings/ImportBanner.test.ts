@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createElement } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,128 +8,37 @@ import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHos
 import { lineFor, viewOf } from "../common/lib/testImportBanner";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import { ACTION_DID_NOT_REACH_WHISPARR, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
-import type { ImportBannerView } from "../wire";
-import {
-  IMPORT_CAUSE_AMBIGUOUS,
-  IMPORT_CAUSE_NOT_FOUND,
-  IMPORT_CAUSE_UNREADABLE,
-  IMPORT_DISMISS,
-  IMPORT_DISMISS_CONFIRM,
-  IMPORT_REPORT_UNREADABLE,
-  IMPORT_TRIED_AGAIN_HELD,
-  IMPORT_TRIED_AGAIN_REFUSED,
-  IMPORT_TRY_AGAIN,
-  IMPORT_BLOCK_HEADING,
-  minutesAgo,
-} from "./settingsCopy";
-import { ImportBanner } from "./ImportBanner";
+import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../wire";
+import { ImportBanner, type ImportBannerProps } from "./ImportBanner";
 import { useImportBanner } from "./useImportBanner";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
-const STILL_READING: AsyncRead = { reading: true, failed: false, hasContent: false };
-
-const NOW_MS = Date.parse("2026-08-31T09:00:00Z");
-const WHISPARR_BASE = "http://whisparr:6969";
-
-function show(read: AsyncRead, view: ImportBannerView | null) {
-  const { container } = render(
-    createElement(ImportBanner, {
-      read,
-      view,
-      now: NOW_MS,
-      whisparrBase: WHISPARR_BASE,
-      onReread: () => undefined,
-      onDismiss: () => undefined,
-      dismissing: false,
-      dismissFailed: false,
-      onRetry: () => undefined,
-      retryFailed: null,
-      retrying: null,
-      notTakenAgain: null,
-    }),
-  );
-  return {
-    blocks: [
-      ...within(container).queryAllByRole("region", { name: IMPORT_BLOCK_HEADING }),
-      ...within(container).queryAllByRole("alert"),
-    ],
-    rootLines: within(container).queryAllByRole("list"),
-    text: container.textContent,
-  };
-}
-
+beforeEach(resetHost);
 afterEach(cleanup);
 
-test("an answer with no roots puts nothing on the screen", () => {
-  const view = show(ANSWERED, viewOf());
+const CARD = "Cove did not import these files from Whisparr";
+const NOT_CHECKED = "Cove could not check for files it did not import";
+const IMPORTED = "a.mp4 is in your Cove library.";
 
-  expect(view.blocks.length).toBe(0);
-  expect(view.text).toBe("");
-});
+const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
+const NOTHING: ImportBannerView = viewOf();
 
-test("a read that has not answered yet puts nothing on the screen", () => {
-  const view = show(STILL_READING, null);
+const refused = (
+  path: string,
+  cause: ImportRefusalCause,
+  more: Partial<ImportBannerPathLine> = {},
+): ImportBannerPathLine => ({ path, cause, canRetry: true, hasSceneId: true, ...more });
 
-  expect(view.blocks.length).toBe(0);
-  expect(view.text).toBe("");
-});
+const listing = (...newestPaths: ImportBannerPathLine[]): ImportBannerView =>
+  viewOf({ root: "/media", countSinceLastSuccess: newestPaths.length, newestPaths });
 
-test("a read that failed says so rather than reading as imports that all went through", () => {
-  const view = show({ reading: false, failed: true, hasContent: false }, null);
-
-  expect(view.blocks.length).toBe(1);
-  expect(view.text).toContain(IMPORT_REPORT_UNREADABLE);
-});
-
-test("two roots produce ONE block holding one line each", () => {
-  const view = show(
-    ANSWERED,
-    viewOf(lineFor("/whisparr-media", 4, 2), lineFor("/whisparr-elsewhere", 1, 1)),
-  );
-
-  expect(view.blocks.length).toBe(1);
-  expect(view.rootLines.length).toBe(2);
-  expect(view.text).toContain(IMPORT_BLOCK_HEADING);
-  expect(view.text).toContain("/whisparr-media");
-  expect(view.text).toContain("/whisparr-elsewhere");
-});
-
-test("each path names its own cause", () => {
-  const view = show(
-    ANSWERED,
-    viewOf({
-      root: "/whisparr-media",
-      countSinceLastSuccess: 3,
-      newestPaths: [
-        { path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: false },
-        { path: "/whisparr-media/b.mp4", cause: "ambiguousCandidates", canRetry: false },
-        { path: "/whisparr-media/c.mp4", cause: "unreadable", canRetry: false },
-      ],
-    }),
-  );
-
-  expect(view.text).toContain(IMPORT_CAUSE_NOT_FOUND);
-  expect(view.text).toContain(IMPORT_CAUSE_AMBIGUOUS);
-  expect(view.text).toContain(IMPORT_CAUSE_UNREADABLE);
-});
-
-test("only a file listed with its delivery offers Try again", () => {
-  render(
+function show(props: Partial<ImportBannerProps>) {
+  return render(
     createElement(ImportBanner, {
       read: ANSWERED,
-      view: viewOf({
-        root: "/whisparr-media",
-        countSinceLastSuccess: 2,
-        newestPaths: [
-          { path: "/whisparr-media/kept.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
-          { path: "/whisparr-media/older.mp4", cause: "notFoundUnderAnyRoot", canRetry: false },
-        ],
-      }),
-      now: NOW_MS,
-      whisparrBase: WHISPARR_BASE,
+      view: null,
+      whisparrBase: "http://whisparr:6969",
       onReread: () => undefined,
       onDismiss: () => undefined,
       dismissing: false,
@@ -138,257 +47,298 @@ test("only a file listed with its delivery offers Try again", () => {
       retryFailed: null,
       retrying: null,
       notTakenAgain: null,
+      takenIn: null,
+      ...props,
     }),
   );
-
-  const [kept, older] = screen
-    .getAllByRole("listitem")
-    .filter((item) => item.textContent.startsWith("/whisparr-media/"));
-  expect(
-    within(kept).getByRole("button", { name: tryAgainFor("/whisparr-media/kept.mp4") }),
-  ).toBeTruthy();
-  expect(within(older).queryByRole("button", { name: /^Try again/ })).toBeNull();
-});
-
-test("while one file runs again, no file offers Try again", () => {
-  render(
-    createElement(ImportBanner, {
-      read: ANSWERED,
-      view: viewOf({
-        root: "/whisparr-media",
-        countSinceLastSuccess: 2,
-        newestPaths: [
-          { path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
-          { path: "/whisparr-media/b.mp4", cause: "notFoundUnderAnyRoot", canRetry: true },
-        ],
-      }),
-      now: NOW_MS,
-      whisparrBase: WHISPARR_BASE,
-      onReread: () => undefined,
-      onDismiss: () => undefined,
-      dismissing: false,
-      dismissFailed: false,
-      onRetry: () => undefined,
-      retryFailed: null,
-      retrying: { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
-      notTakenAgain: null,
-    }),
-  );
-
-  const buttons = screen.getAllByRole("button", { name: /^Try again/ });
-  expect(buttons).toHaveLength(2);
-  for (const button of buttons) {
-    expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(button.getAttribute("aria-label")).toContain(WAITING_FOR_WHISPARR);
-  }
-});
-
-test("the count is the stored integer rather than the number of paths listed", () => {
-  const view = show(ANSWERED, viewOf(lineFor("/whisparr-media", 412, 3)));
-
-  expect(view.text).toContain("412");
-});
-
-test("a containment with no root refused at all still puts a block on the screen", () => {
-  const view = show(ANSWERED, {
-    roots: [],
-    recordsContained: 3,
-    lastContainedAtUtc: "2026-08-31T08:30:00Z",
-  });
-
-  expect(view.blocks.length).toBe(1);
-  expect(view.rootLines.length).toBe(0);
-  expect(view.text).toContain("3 earlier files");
-  expect(view.text).toContain(minutesAgo(30));
-  expect(view.text).toContain(IMPORT_BLOCK_HEADING);
-});
-
-test("a containment and a refused root share ONE block", () => {
-  const view = show(ANSWERED, {
-    roots: [lineFor("/whisparr-media", 4, 1)],
-    recordsContained: 2,
-    lastContainedAtUtc: null,
-  });
-
-  expect(view.blocks.length).toBe(1);
-  expect(view.rootLines.length).toBe(1);
-  expect(view.text).toContain(IMPORT_BLOCK_HEADING);
-  expect(view.text).toContain("2 earlier files");
-});
+}
 
 function ConnectedBanner() {
   const banner = useImportBanner();
   return createElement(ImportBanner, {
-    read: banner.read,
-    view: banner.view,
-    now: NOW_MS,
-    whisparrBase: WHISPARR_BASE,
+    ...banner,
+    whisparrBase: "http://whisparr:6969",
     onReread: banner.reread,
     onDismiss: banner.dismiss,
-    dismissing: banner.dismissing,
-    dismissFailed: banner.dismissFailed,
     onRetry: banner.retry,
-    retryFailed: banner.retryFailed,
-    retrying: banner.retrying,
-    notTakenAgain: banner.notTakenAgain,
   });
 }
 
-test("Dismiss all asks first, then clears what the server recorded and takes the block off the screen", async () => {
-  resetHost();
-  onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
-  onRoute("POST", "import/banner/dismiss", {
-    roots: [],
-    recordsContained: 0,
-    lastContainedAtUtc: null,
-  });
-  const user = userEvent.setup();
+function mount(view: ImportBannerView) {
+  onRoute("GET", "import/banner", view);
   render(withQueryClient(createElement(ConnectedBanner)));
+  return userEvent.setup();
+}
 
-  await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
-  const dialog = screen.getByRole("dialog", { name: IMPORT_DISMISS });
-  expect(dialog.textContent).toContain(IMPORT_DISMISS_CONFIRM);
-  expect(callsTo("POST", "import/banner/dismiss")).toHaveLength(0);
-  await user.click(within(dialog).getByRole("button", { name: IMPORT_DISMISS }));
-
-  await waitFor(() => {
-    expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
-  });
-  expect(callsTo("POST", "import/banner/dismiss").map((call) => call.body)).toEqual([
-    viewOf(lineFor("/whisparr-media", 2, 1)),
+// Each group as its heading, its next step and its files.
+function groups() {
+  const lists = screen.getAllByRole("list");
+  return screen.getAllByRole("heading", { level: 4 }).map((heading, at) => [
+    heading.textContent,
+    heading.nextElementSibling?.textContent,
+    ...within(lists[at])
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("p")?.textContent),
   ]);
+}
+
+test.each([
+  ["an answer that lists nothing", ANSWERED, NOTHING],
+  ["a read that has not answered", { reading: true, failed: false, hasContent: false }, null],
+])("%s draws nothing", (_, read, view) => {
+  expect(show({ read, view }).container.textContent).toBe("");
 });
 
-test("Cancel in front of Dismiss all clears nothing", async () => {
-  resetHost();
-  onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
+test.each([
+  ["the first read failed", { reading: false, failed: true, hasContent: false }, null],
+  ["a later read failed over an empty list", { ...ANSWERED, failed: true }, NOTHING],
+])("says that Cove could not check when %s", (_, read, view) => {
+  show({ read, view });
 
-  await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
-
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeTruthy();
-  expect(callsTo("POST", "import/banner/dismiss")).toHaveLength(0);
+  expect(screen.getByRole("region", { name: NOT_CHECKED })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: CARD })).toBeNull();
 });
 
-const tryAgainFor = (path: string) => `${IMPORT_TRY_AGAIN} ${path}`;
-
-// A sentence that names a place is split around its link, so it is matched on the whole line.
-const sentence = (text: string) => (_: string, element: Element | null) =>
-  element?.tagName === "SPAN" && element.textContent === text;
-
-const RETRYABLE: ImportBannerView = viewOf({
-  root: "/whisparr-media",
-  countSinceLastSuccess: 1,
-  newestPaths: [{ path: "/whisparr-media/a.mp4", cause: "notFoundUnderAnyRoot", canRetry: true }],
-});
-
-test("Try again names the file, and a file still refused says so on its line", async () => {
-  resetHost();
-  onRoute("GET", "import/banner", RETRYABLE);
-  onRoute("POST", "import/banner/retry", { outcome: "refused", banner: RETRYABLE });
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
-
-  await user.click(
-    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
-  );
-
-  expect(await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeTruthy();
-  expect(callsTo("POST", "import/banner/retry").map((call) => call.body)).toEqual([
-    { root: "/whisparr-media", path: "/whisparr-media/a.mp4" },
-  ]);
-});
-
-test("a file refused again for a cause on another line shows the note on its new line", async () => {
-  resetHost();
-  onRoute(
-    "GET",
-    "import/banner",
-    viewOf({
-      root: "",
-      countSinceLastSuccess: 1,
-      newestPaths: [
-        { path: "/whisparr-media/a.mp4", cause: "noWhisparrRootFolders", canRetry: true },
-      ],
-    }),
-  );
-  onRoute("POST", "import/banner/retry", { outcome: "refused", banner: RETRYABLE });
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
-
-  await user.click(
-    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
-  );
-
-  const line = (await screen.findByText(IMPORT_TRIED_AGAIN_REFUSED)).closest("li");
-  expect(line?.textContent).toContain(IMPORT_CAUSE_NOT_FOUND);
-});
-
-test("Try again that takes the file in takes its line off the screen", async () => {
-  resetHost();
-  onRoute("GET", "import/banner", RETRYABLE);
-  onRoute("POST", "import/banner/retry", {
-    outcome: "inLibrary",
-    banner: { roots: [], recordsContained: 0, lastContainedAtUtc: null },
-  });
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
-
-  await user.click(
-    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
-  );
-
-  await waitFor(() => {
-    expect(screen.queryByRole("region", { name: IMPORT_BLOCK_HEADING })).toBeNull();
-  });
-  expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
-});
-
-test("a file held for a metadata server says so on its line", async () => {
-  resetHost();
-  onRoute("GET", "import/banner", RETRYABLE);
-  onRoute("POST", "import/banner/retry", { outcome: "held", banner: RETRYABLE });
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
-
-  await user.click(
-    await screen.findByRole("button", { name: tryAgainFor("/whisparr-media/a.mp4") }),
-  );
-
-  expect(await screen.findByText(sentence(IMPORT_TRIED_AGAIN_HELD))).toBeTruthy();
-  expect(screen.queryByText(IMPORT_TRIED_AGAIN_REFUSED)).toBeNull();
-});
-
-test("a dismiss that does not reach Cove says so on the block, and the block stays", async () => {
-  resetHost();
-  onRoute("GET", "import/banner", viewOf(lineFor("/whisparr-media", 2, 1)));
-  onRoute("POST", "import/banner/dismiss", () => jsonResponse({}, 500));
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
-
-  await user.click(await screen.findByRole("button", { name: IMPORT_DISMISS }));
-  await user.click(
-    within(screen.getByRole("dialog", { name: IMPORT_DISMISS })).getByRole("button", {
-      name: IMPORT_DISMISS,
-    }),
-  );
-
-  const block = screen.getByRole("region", { name: IMPORT_BLOCK_HEADING });
-  expect(await within(block).findByText(ACTION_DID_NOT_REACH_WHISPARR)).toBeTruthy();
-});
-
-test("a block that could not be read offers Try again, which reads it again", async () => {
-  resetHost();
+test("Try again on a failed check reads the list again", async () => {
+  const user = mount(NOTHING);
   onRoute("GET", "import/banner", () => jsonResponse({}, 500));
-  const user = userEvent.setup();
-  render(withQueryClient(createElement(ConnectedBanner)));
 
-  await user.click(await screen.findByRole("button", { name: TRY_AGAIN }));
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
 
   await waitFor(() => {
     expect(callsTo("GET", "import/banner")).toHaveLength(2);
   });
+});
+
+test("a list that could not be read again stays, with a notice and its own Try again", async () => {
+  const onReread = vi.fn();
+  show({
+    read: { ...ANSWERED, failed: true },
+    view: listing(refused("/media/a.mp4", "unreadable")),
+    onReread,
+  });
+
+  const card = screen.getByRole("region", { name: CARD });
+  const notice = within(card).getByRole("region", { name: "Cove could not read this again" });
+  expect(notice.textContent).toContain("These are the last values it read.");
+  await userEvent.setup().click(within(notice).getByRole("button", { name: "Try again" }));
+
+  expect(onReread).toHaveBeenCalledOnce();
+  expect(within(card).getByText("/media/a.mp4")).toBeTruthy();
+});
+
+test("files of every root folder stand under the reason they share, with its next step", () => {
+  show({
+    view: viewOf(
+      {
+        root: "/media",
+        countSinceLastSuccess: 2,
+        newestPaths: [
+          refused("/media/b.mp4", "ambiguousCandidates"),
+          refused("/media/a.mp4", "notFoundUnderAnyRoot"),
+        ],
+      },
+      {
+        root: "/other",
+        countSinceLastSuccess: 1,
+        newestPaths: [refused("/other/c.mp4", "notFoundUnderAnyRoot")],
+      },
+    ),
+  });
+
+  expect(groups()).toEqual([
+    [
+      "Not found in a library path",
+      "Add the folder as a library path in Settings → Library → Paths & Storage.",
+      "/media/a.mp4",
+      "/other/c.mp4",
+    ],
+    [
+      "Found in more than one library path",
+      "Keep one copy, or remove the extra path in Settings → Library → Paths & Storage.",
+      "/media/b.mp4",
+    ],
+  ]);
+});
+
+test("a file with no known scene offers the Remote IDs step only where Whisparr sent an ID", () => {
+  show({
+    view: listing(
+      refused("/media/sent.mp4", "heldWithoutScene"),
+      refused("/media/not-sent.mp4", "heldWithoutScene", { hasSceneId: false }),
+    ),
+  });
+
+  expect(groups()).toEqual([
+    [
+      "Cove could not tell which scene the file belongs to",
+      `Add the scene's ID to the scene's video, under "Remote IDs" on its Edit tab.`,
+      "/media/sent.mp4",
+    ],
+    [
+      "Cove could not tell which scene the file belongs to",
+      "Whisparr did not send an ID for the scene.",
+      "/media/not-sent.mp4",
+    ],
+  ]);
+  expect(screen.getAllByRole("button", { name: /^Try again/ })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Try again /media/sent.mp4" })).toBeTruthy();
+});
+
+test.each([
+  [true, 1],
+  [false, 0],
+])("the card asks for Try again only while a listed file offers it: %s", (canRetry, times) => {
+  show({ view: listing(refused("/media/a.mp4", "unreadable", { canRetry })) });
+
+  expect(screen.queryAllByText(/^Fix the reason, then select Try again/)).toHaveLength(times);
+  expect(screen.queryAllByRole("button", { name: "Try again /media/a.mp4" })).toHaveLength(times);
+  expect(screen.queryAllByText("Cove cannot try this file again.")).toHaveLength(1 - times);
+});
+
+test.each([
+  ["a root folder with more refusals than files", viewOf(lineFor("/media", 3, 2)), CARD, "More"],
+  [
+    "a record the catch-up passed over",
+    { ...viewOf(lineFor("/media", 2, 2)), recordsContained: 1 },
+    CARD,
+    "More",
+  ],
+  [
+    "only files it does not list",
+    { ...NOTHING, recordsContained: 1 },
+    "Cove did not import some files from Whisparr",
+    "These",
+  ],
+])("%s adds the line about files that are not listed", (_, view, heading, first) => {
+  show({ view });
+
+  expect(screen.getByRole("region", { name: heading }).textContent).toContain(
+    `${first} files are not listed here. A scan in Settings → Operations → Scan & Generate adds files`,
+  );
+});
+
+test("a card that lists every file says nothing about others", () => {
+  show({ view: viewOf(lineFor("/media", 2, 2)) });
+
+  expect(screen.getByRole("region", { name: CARD }).textContent).not.toContain("not listed here");
+});
+
+test("while one file runs again its button says so, and no other file offers Try again", () => {
+  show({
+    view: listing(
+      refused("/media/a.mp4", "notFoundUnderAnyRoot"),
+      refused("/media/b.mp4", "notFoundUnderAnyRoot"),
+    ),
+    retrying: { root: "/media", path: "/media/a.mp4" },
+  });
+
+  const [pressed, other] = ["Trying again /media/a.mp4", "Try again /media/b.mp4"].map((name) =>
+    screen.getByRole("button", { name: `${name}. Cove is waiting for Whisparr.` }),
+  );
+  expect(pressed.textContent).toBe("Trying again");
+  expect(pressed.getAttribute("aria-disabled")).toBe("true");
+  expect(other.getAttribute("aria-disabled")).toBe("true");
+});
+
+test("Dismiss all asks first, then clears what the server recorded and takes the card off the screen", async () => {
+  const view = viewOf(lineFor("/media", 2, 1));
+  onRoute("POST", "import/banner/dismiss", NOTHING);
+  const user = mount(view);
+
+  await user.click(await screen.findByRole("button", { name: "Dismiss all" }));
+  const dialog = screen.getByRole("dialog", { name: "Dismiss all" });
+  expect(dialog.textContent).toContain("Cove stops listing these files. No file is deleted.");
+  expect(callsTo("POST", "import/banner/dismiss")).toHaveLength(0);
+  await user.click(within(dialog).getByRole("button", { name: "Dismiss all" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("region", { name: CARD })).toBeNull();
+  });
+  expect(callsTo("POST", "import/banner/dismiss").map((call) => call.body)).toEqual([view]);
+});
+
+test("Cancel in front of Dismiss all clears nothing", async () => {
+  const user = mount(viewOf(lineFor("/media", 2, 1)));
+
+  await user.click(await screen.findByRole("button", { name: "Dismiss all" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("region", { name: CARD })).toBeTruthy();
+  expect(callsTo("POST", "import/banner/dismiss")).toHaveLength(0);
+});
+
+test("a dismiss that got no answer says so on the card, until a file is tried again", async () => {
+  onRoute("POST", "import/banner/dismiss", () => jsonResponse({}, 500));
+  onRoute("POST", "import/banner/retry", {
+    outcome: "inLibrary",
+    banner: listing(refused("/media/b.mp4", "unreadable")),
+  });
+  const user = mount(
+    listing(refused("/media/a.mp4", "unreadable"), refused("/media/b.mp4", "unreadable")),
+  );
+
+  await user.click(await screen.findByRole("button", { name: "Dismiss all" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
+  const card = screen.getByRole("region", { name: CARD });
+  expect(await within(card).findByText("Cove could not finish this. Try again.")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Try again /media/a.mp4" }));
+
+  expect(await within(card).findByText(IMPORTED)).toBeTruthy();
+  expect(within(card).queryByText("Cove could not finish this. Try again.")).toBeNull();
+});
+
+const RETRYABLE = listing(refused("/media/a.mp4", "notFoundUnderAnyRoot"));
+
+test("a file refused again says so under the reason found this time", async () => {
+  onRoute("POST", "import/banner/retry", {
+    outcome: "refused",
+    banner: listing(refused("/media/a.mp4", "unreadable")),
+  });
+  const user = mount(RETRYABLE);
+
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+
+  const note = await screen.findByText("Cove tried again and could not import this file.");
+  expect(note.closest("li")?.textContent).toContain("/media/a.mp4");
+  expect(groups().map(([heading]) => heading)).toEqual(["Cove's own import failed"]);
+  expect(callsTo("POST", "import/banner/retry").map((call) => call.body)).toEqual([
+    { root: "/media", path: "/media/a.mp4" },
+  ]);
+});
+
+test("a file held for a metadata server says so under the file", async () => {
+  onRoute("POST", "import/banner/retry", { outcome: "held", banner: RETRYABLE });
+  const user = mount(RETRYABLE);
+
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+
+  await waitFor(() => {
+    expect(screen.getByRole("listitem").textContent).toContain(
+      "Cove needs a metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers.",
+    );
+  });
+});
+
+test("a Try again that got no answer says so under the file", async () => {
+  onRoute("POST", "import/banner/retry", () => jsonResponse({}, 500));
+  const user = mount(RETRYABLE);
+
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+
+  expect(
+    await within(screen.getByRole("listitem")).findByText("Cove could not finish this. Try again."),
+  ).toBeTruthy();
+});
+
+test("the last file taken in takes the card away and leaves one line", async () => {
+  onRoute("POST", "import/banner/retry", { outcome: "inLibrary", banner: NOTHING });
+  const user = mount(RETRYABLE);
+
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+
+  expect(await screen.findByText(IMPORTED)).toBeTruthy();
+  expect(screen.queryByRole("region")).toBeNull();
 });

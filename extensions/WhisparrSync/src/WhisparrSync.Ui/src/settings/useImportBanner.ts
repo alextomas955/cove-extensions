@@ -32,14 +32,23 @@ export interface ImportBannerRead {
   readonly retryFailed: string | null;
   /**
    * The file the last run did not take in, and whether it was held rather than refused, or null.
-   * A refused file may now be listed on another line.
+   * A refused file may now be listed under another reason.
    */
   readonly notTakenAgain: NotTakenAgain | null;
+  /** The file the last run took in, or null. */
+  readonly takenIn: string | null;
 }
 
 export interface NotTakenAgain {
   readonly path: string;
   readonly held: boolean;
+}
+
+function takenIn(
+  outcome: ImportRetryOutcome | undefined,
+  target: ImportRetryRequest | undefined,
+): string | null {
+  return target !== undefined && outcome === "inLibrary" ? target.path : null;
 }
 
 function notTakenAgain(
@@ -81,10 +90,14 @@ export function useImportBanner(): ImportBannerRead {
     dismissing: clearing.isPending,
     dismissFailed: clearing.isError,
     retry: (target) => {
-      if (!retrying.isPending) retrying.mutate({ body: target });
+      if (retrying.isPending) return;
+      // The card states the answer to the latest press.
+      if (clearing.isError) clearing.reset();
+      retrying.mutate({ body: target });
     },
     retrying: retrying.isPending ? retrying.variables.body : null,
     retryFailed: retrying.isError ? retrying.variables.body.path : null,
     notTakenAgain: notTakenAgain(retrying.data?.outcome, retrying.variables?.body),
+    takenIn: takenIn(retrying.data?.outcome, retrying.variables?.body),
   };
 }

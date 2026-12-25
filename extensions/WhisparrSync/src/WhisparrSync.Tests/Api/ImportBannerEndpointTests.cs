@@ -177,15 +177,11 @@ public sealed class ImportBannerEndpointTests
     // The stored total is larger than every refusal beside it, so a projection deriving the figure
     // from the rows it can see fails here.
     [Fact]
-    public async Task TheContainmentReachesTheSurfaceAsTheStoredScalars()
+    public async Task TheContainmentReachesTheSurfaceAsTheStoredTotal()
     {
         var (_, options) = await StoredAsync(new WhisparrSyncOptions
         {
-            ImportHealth = new ImportHealthAggregate
-            {
-                RecordsContained = 41,
-                LastContainedAtUtc = Contained,
-            },
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 41 },
             InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 2, 1)] },
         });
 
@@ -193,7 +189,6 @@ public sealed class ImportBannerEndpointTests
             Configure(), options, TestCt));
 
         Assert.Equal(41, view.RecordsContained);
-        Assert.Equal(Contained, view.LastContainedAtUtc);
     }
 
     // The two halves are stored by different writers, so a projection keyed on the refusals having
@@ -203,11 +198,7 @@ public sealed class ImportBannerEndpointTests
     {
         var (_, options) = await StoredAsync(new WhisparrSyncOptions
         {
-            ImportHealth = new ImportHealthAggregate
-            {
-                RecordsContained = 3,
-                LastContainedAtUtc = Contained,
-            },
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
         });
 
         var view = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
@@ -224,11 +215,7 @@ public sealed class ImportBannerEndpointTests
     {
         var (_, options) = await StoredAsync(new WhisparrSyncOptions
         {
-            ImportHealth = new ImportHealthAggregate
-            {
-                RecordsContained = 41,
-                LastContainedAtUtc = Contained,
-            },
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 41 },
             InstanceSettings = new()
             {
                 ImportRefusals =
@@ -256,8 +243,8 @@ public sealed class ImportBannerEndpointTests
         Assert.Equal(
             "{\"roots\":[{\"root\":\"/whisparr-media\",\"countSinceLastSuccess\":2,"
                 + "\"newestPaths\":[{\"path\":\"/whisparr-media/a.mp4\","
-                + "\"cause\":\"notFoundUnderAnyRoot\",\"canRetry\":false}]}],"
-                + "\"recordsContained\":41,\"lastContainedAtUtc\":\"2026-08-31T09:00:00+00:00\"}",
+                + "\"cause\":\"notFoundUnderAnyRoot\",\"canRetry\":false,\"hasSceneId\":false}]}],"
+                + "\"recordsContained\":41}",
             body);
     }
 
@@ -266,7 +253,7 @@ public sealed class ImportBannerEndpointTests
     {
         var (store, options) = await StoredAsync(new WhisparrSyncOptions
         {
-            ImportHealth = new ImportHealthAggregate { RecordsContained = 3, LastContainedAtUtc = Contained },
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
             InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 2, 1), RootWith("", 1, 1)] },
         });
         var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
@@ -284,8 +271,7 @@ public sealed class ImportBannerEndpointTests
             await global::WhisparrSync.WhisparrSync.DismissImportBannerAsync(
                 shown, Configure(), options, gate, TestCt));
 
-        Assert.Equal(
-            "{\"roots\":[],\"recordsContained\":0,\"lastContainedAtUtc\":null}", Serialize(answered));
+        Assert.Equal("{\"roots\":[],\"recordsContained\":0}", Serialize(answered));
         var stored = await options.LoadAsync(TestCt);
         Assert.Empty(stored.InstanceSettings.ImportRefusals);
         Assert.Equal(new ImportHealthAggregate(), stored.ImportHealth);
@@ -297,19 +283,18 @@ public sealed class ImportBannerEndpointTests
     {
         var (_, options) = await StoredAsync(new WhisparrSyncOptions
         {
-            ImportHealth = new ImportHealthAggregate { RecordsContained = 3, LastContainedAtUtc = Contained },
+            ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
             InstanceSettings = new() { ImportRefusals = [RootWith("/whisparr-media", 5, 3)] },
         });
         var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
         var shown = ValueOf<ImportBannerView>(await global::WhisparrSync.WhisparrSync.ReadImportBannerAsync(
             Configure(), options, TestCt));
 
-        var later = Contained.AddHours(1);
         await gate.MutateAsync(
             options,
             stored => stored with
             {
-                ImportHealth = new ImportHealthAggregate { RecordsContained = 4, LastContainedAtUtc = later },
+                ImportHealth = new ImportHealthAggregate { RecordsContained = 4 },
                 InstanceSettings = stored.InstanceSettings with
                 {
                     ImportRefusals = ImportRefusalProjector.Refuse(
@@ -335,10 +320,7 @@ public sealed class ImportBannerEndpointTests
             ["/whisparr-media/later.mp4", "/elsewhere/a.mp4"],
             left.Roots.Select(line => Assert.Single(line.NewestPaths).Path));
         Assert.Equal(1, left.RecordsContained);
-        Assert.Equal(later, left.LastContainedAtUtc);
     }
-
-    private static readonly DateTimeOffset Contained = new(2026, 8, 31, 9, 0, 0, TimeSpan.Zero);
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 

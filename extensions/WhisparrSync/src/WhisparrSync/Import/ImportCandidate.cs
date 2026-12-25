@@ -17,7 +17,8 @@ internal sealed record ImportCandidate(
     long? ReportedSize,
     string? RemoteId)
 {
-    // The backstop reads the record at its mark on every pass.
+    // The backstop reads the record at its mark on every pass. A refusal of it was listed the first
+    // time, so one that is no longer listed was dismissed or followed by newer ones.
     public bool ReadByAnEarlierPass { get; init; }
 
     // The backstop reads newer history first, and Try again runs a delivery from the past, so a

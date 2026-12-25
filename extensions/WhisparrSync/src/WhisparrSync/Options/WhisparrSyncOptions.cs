@@ -125,6 +125,13 @@ public sealed record WhisparrSyncConnection
     /// </remarks>
     public DateTimeOffset? BackstopWatermarkUtc { get; init; }
 
+    /// <summary>The highest history record id a backstop pass has handed to the import.</summary>
+    /// <remarks>
+    /// Null until a pass has taken a record. Whisparr dates its history to the second, so a record can
+    /// carry the mark's date and still be one no pass has read. Its id is then higher than this.
+    /// </remarks>
+    public long? BackstopNewestRecordId { get; init; }
+
     /// <summary>When a library run last finished against this instance, or null while none has.</summary>
     /// <remarks>A run that was cancelled or reached no instance does not move it.</remarks>
     public DateTimeOffset? LastLibrarySyncAtUtc { get; init; }
@@ -213,7 +220,7 @@ public sealed record MetadataProviderEndpoints
 /// <summary>What the backstop pass could not take, as state rather than as a journal.</summary>
 /// <remarks>
 /// A fixed member set: a thousand passes leave this the same size as one. The settings page's import
-/// banner reads both members.
+/// banner reads it.
 /// </remarks>
 public sealed record ImportHealthAggregate
 {
@@ -223,13 +230,6 @@ public sealed record ImportHealthAggregate
     /// never offers it again and no later success clears the total. Only the reader's dismiss does.
     /// </remarks>
     public int RecordsContained { get; init; }
-
-    /// <summary>When a pass last could not take a record, or null when none ever has.</summary>
-    /// <remarks>
-    /// Recorded because no success clears <see cref="RecordsContained"/>, so the total alone cannot
-    /// say whether the containment is still happening.
-    /// </remarks>
-    public DateTimeOffset? LastContainedAtUtc { get; init; }
 }
 
 /// <summary>One offending path and why it was not imported.</summary>

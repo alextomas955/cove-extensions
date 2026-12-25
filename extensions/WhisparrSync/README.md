@@ -32,8 +32,8 @@ of these.
 The scene tab, the Whisparr control's menu and each Missing card that Whisparr has an entry for
 link to that item's own page in Whisparr's web interface, opened in a new tab.
 
-The settings tab also lists the files Whisparr imported that Cove did not take in. Most files have a
-**Try again** button that runs the import for that file again.
+The settings tab also lists the newest files Whisparr imported that Cove did not take in, under the
+reason. Most files have a **Try again** button that runs the import for that file again.
 
 A Whisparr Sync widget for Cove's home dashboard states whether the setup is complete, how many items
 are in Whisparr's download queue, and when the last import arrived. It changes nothing.

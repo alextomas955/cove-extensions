@@ -528,11 +528,7 @@ public sealed class WhisparrSyncOptionsTests
         CallbackHost = "https://media.example.com/cove",
         UpgradeBehavior = UpgradeBehavior.Add,
         BackstopIntervalSeconds = 600,
-        ImportHealth = new ImportHealthAggregate
-        {
-            RecordsContained = 3,
-            LastContainedAtUtc = ReachableAt,
-        },
+        ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
         InstanceSettings = new()
         {
             ImportRefusals =

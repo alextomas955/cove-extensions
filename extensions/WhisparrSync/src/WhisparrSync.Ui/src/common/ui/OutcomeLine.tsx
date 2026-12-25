@@ -14,21 +14,25 @@ export function MarkedOutcomeLine({
   sentence,
   failed,
   coveLinks,
+  size = "sm",
 }: Readonly<{
   /** Null while there is nothing to say. The region stays mounted and empty. */
   sentence: string | null;
   failed: boolean;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
+  size?: "xs" | "sm";
 }>) {
   const light = useLightScheme();
   const Mark = failed ? TriangleAlert : Check;
   return (
     <p role="status" aria-live="polite">
       {sentence === null ? null : (
-        <span className="flex items-start gap-2 text-sm text-secondary">
+        <span
+          className={`flex items-start gap-2 text-secondary ${size === "xs" ? "text-xs" : "text-sm"}`}
+        >
           <Mark
-            className="mt-0.5 h-4 w-4 shrink-0"
+            className={`shrink-0 ${size === "xs" ? "mt-px h-3.5 w-3.5" : "mt-0.5 h-4 w-4"}`}
             style={{ color: hueColor(failed ? "amber" : "green", light) }}
             aria-hidden="true"
           />

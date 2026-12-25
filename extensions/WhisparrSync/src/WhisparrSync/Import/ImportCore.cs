@@ -583,7 +583,8 @@ internal sealed class ImportCore(
                     root,
                     candidate.ReportedPath,
                     cause,
-                    KeptDeliveryOf(candidate))),
+                    KeptDeliveryOf(candidate),
+                    onlyIfListed: candidate.ReadByAnEarlierPass)),
             ct).ConfigureAwait(false);
 
     // Null where the path or the identifier is past its stored bound: run again from a shortened

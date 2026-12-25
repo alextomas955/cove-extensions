@@ -223,7 +223,13 @@ function LibraryStatusRow({
   // every card read from it, so the setup is read again before the cards are.
   const notice =
     refusalSentence === null || plainReason !== null ? null : (
-      <Notice tone="problem" text={noticeTextOf(refusalSentence)} coveLinks={coveLinks} wide>
+      <Notice
+        tone="problem"
+        text={noticeTextOf(refusalSentence)}
+        coveLinks={coveLinks}
+        wide
+        heading="h2"
+      >
         {PAGE_REFUSAL_READS_AGAIN[refusal] ? (
           <DisabledControl
             name={TRY_AGAIN}

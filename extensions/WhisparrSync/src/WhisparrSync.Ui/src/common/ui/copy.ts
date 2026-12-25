@@ -209,6 +209,9 @@ export const WAITING_FOR_WHISPARR = "Cove is waiting for Whisparr.";
 /** Where the settings page sits in Cove's menus. A sentence outside that page draws it as a link. */
 export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
 
+/** Where Cove serves that page: `/settings/` plus the tab key the manifest declares. */
+export const SETTINGS_HREF = "/settings/whisparr-sync";
+
 /** Nothing is connected, said on a page that is not the settings page. */
 export const NO_INSTANCE_CONNECTED = `Whisparr is not connected. Connect it in ${SETTINGS_PATH}.`;
 

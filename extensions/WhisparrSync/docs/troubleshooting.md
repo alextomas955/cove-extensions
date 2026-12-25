@@ -263,8 +263,8 @@ your library. Check these in order:
 2. Whisparr has finished. A scene's **Whisparr** tab, or the line on a Missing tab card, reads
    **Waiting to import** or **Unable to import automatically** while Whisparr still has work to do.
    Whisparr's own queue says what.
-3. The settings tab shows no block headed _Some files Whisparr imported are not in your Cove
-   library_. If it does, see [Files that did not reach your library](#files-that-did-not-reach-your-library).
+3. The settings tab shows no card headed _Cove did not import these files from Whisparr_. If it
+   does, see [Files that did not reach your library](#files-that-did-not-reach-your-library).
 
 Cove also reads Whisparr's import history every 15 minutes and imports any file the webhook did
 not deliver. The first time Cove reads it, it notes where the history ends and imports nothing
@@ -272,48 +272,40 @@ older.
 
 ### Files that did not reach your library
 
-A block marked in red under the setup check lists the files Whisparr imported that Cove did not import,
-headed _Some files Whisparr imported are not in your Cove library_. It appears only when there is
-something to list.
+The card _Cove did not import these files from Whisparr_ appears on the settings tab, under the setup
+check, only when there is something to list. It groups the files by reason:
 
-The block has one group for each Whisparr root folder with a file that did not arrive, headed
-_Under \<root folder\>_ with the number of files beside it. The group headed _Not under a Whisparr
-root folder_ lists the files no root folder is at fault for. Each group shows the newest three
-files, and under each file the reason:
+| The page says                                       | What to do                                                                                                                                                                                                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Not found in a library path                         | Add the folder Whisparr imported into as a Cove library path, with the same folders below it as Whisparr's root folder.                                                                                                                            |
+| Found in more than one library path                 | Two of your library paths hold a file at this name. Remove the library path that sits inside another one, or the extra copy.                                                                                                                       |
+| Cove's own import failed                            | Cove's log names the reason. Open **Settings → System Info → Logs**.                                                                                                                                                                               |
+| Cove could not put the file in your library         | Copy the file into a library path, then run a library scan. See [A file Cove did not put there](#a-file-cove-did-not-put-there).                                                                                                                   |
+| Outside Whisparr's root folders                     | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.                                                                                                                             |
+| Whisparr gave Cove no root folder                   | Whisparr needs at least one root folder. Fix what the **Root folder** row of the setup check reports, then select **Check again**.                                                                                                                 |
+| Cove had no library path                            | Add a library path in Cove's settings.                                                                                                                                                                                                             |
+| Cove's import was not available                     | Select **Try again**. If that fails, run a library scan in Cove. The file is already in your library path.                                                                                                                                         |
+| More than one video has the scene's ID              | Select those videos on the Videos page, then select **Merge**.                                                                                                                                                                                     |
+| Cove could not tell which scene the file belongs to | Cove matches the file to a scene by its StashDB or ThePornDB ID. Add the scene's ID to the scene's video, under **Remote IDs** on its **Edit** tab. If the page says _Whisparr did not send an ID for the scene._, Cove cannot try the file again. |
+| Cove has the file on a different video              | If both videos are the same scene, merge them. If they are different scenes, correct the ID on the video that has the wrong one.                                                                                                                   |
 
-| The page says                                                                                                                                                        | What to do                                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No Cove library path holds this file. Add its folder in Settings → Library → Paths & Storage.                                                                        | Add the folder Whisparr imported into as a Cove library path, with the same folders below it as Whisparr's root folder.                                                                |
-| This file is under more than one library path. Cove did not import it. Change the library paths in Settings → Library → Paths & Storage so that they do not overlap. | Two of your library paths hold a file at this name. Remove the library path that sits inside another one, or the extra copy.                                                           |
-| Cove could not import this file. The reason is in Settings → System Info → Logs.                                                                                     | Cove's log names the reason.                                                                                                                                                           |
-| Cove could not move this file into your library. It is still where Whisparr put it.                                                                                  | See [A file Cove did not put there](#a-file-cove-did-not-put-there).                                                                                                                   |
-| Whisparr imported this file outside its root folders. Add its folder as a root folder in Whisparr's Settings → Media Management.                                     | In Whisparr, go to **Settings → Media Management**, select **Add Root Folder** and add the folder that holds the file.                                                                 |
-| Cove could not read any root folder from Whisparr when this file arrived.                                                                                            | Fix what the **Root folder** row of the setup check reports, then select **Check again**. Whisparr needs at least one root folder. Then run a library scan in Cove to import the file. |
-| Cove had no library path when this file arrived.                                                                                                                     | Add a library path in Cove's settings, then run a library scan in Cove to import the file.                                                                                             |
-| Cove's import was not available when this file arrived.                                                                                                              | The file is already in your library path. Run a library scan in Cove to import it.                                                                                                     |
-| More than one Cove video has this scene's ID. Select those videos on the Videos page and select Merge.                                                               | Merge the duplicate videos in Cove.                                                                                                                                                    |
-| Cove could not tell which scene this file belongs to. Cove did not import it.                                                                                        | Cove matches the file to a scene by its StashDB or ThePornDB ID. Check that the scene has an ID in Whisparr, and that a Cove video has the same ID.                                    |
-| Cove has this file on a different video from the one with this scene's ID. If they are the same scene, select both on the Videos page and select Merge.              | Merge the two videos in Cove. If they are different scenes, correct the ID on the video that has the wrong one.                                                                        |
+Then select **Try again** on each file. See [Try a file again](./settings#try-a-file-again).
 
-A file leaves the block by itself in two cases:
+A file leaves the card by itself in two cases:
 
 - Whisparr delivers the file again and Cove imports it.
-- Cove imports any later file from the same root folder. That clears the root folder's whole line.
+- Cove imports any later file from the same root folder. That clears every file listed for that root
+  folder. It does not clear a file that is listed for a setup reason or a scene ID reason.
 
-A file a library scan imports stays listed. So do the three reasons about setup - no root folder
-from Whisparr, no library path, and import not available - after you fix the setup, because the
-fix imports no file. Select **Try again** on each file, or import the files yourself and select
-**Dismiss all**. See [Try a file again](./settings#try-a-file-again).
+A file a library scan imports stays listed until you select **Try again** or **Dismiss all**.
 
-A group shows only its newest three files. When those leave the block, the group still counts the
-older files it no longer lists.
+The card lists at most three files for each root folder, and three more that no root folder is at
+fault for. When Cove did not import more than that, the card says _More files are not listed here._ A
+library scan adds the files that are in a library path and that Cove does not have yet.
 
-A separate line counts the files Cove's regular catch-up could not import and has moved past, such
-as _Cove did not import 2 earlier files from Whisparr. They are not shown here, and Cove does not
-try them again. Last one: 3 hours ago._ No later import clears that count.
-
-**Dismiss all** asks you to confirm, then clears every line and the count. It imports nothing and
-tries nothing again. Select it once you have fixed the cause, or have imported the files yourself.
+**Dismiss all** asks you to confirm, then clears the card. It deletes no file and tries nothing again.
+Cove lists a file again if a new import of it fails. Cove also reads Whisparr's import history every
+15 minutes. If you dismiss a file before that read, the file can be listed one more time.
 
 ### A file Cove did not put there
 

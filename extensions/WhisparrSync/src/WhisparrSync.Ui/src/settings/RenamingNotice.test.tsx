@@ -42,7 +42,6 @@ beforeEach(() => {
   onRoute("GET", "import/banner", {
     roots: [],
     recordsContained: 0,
-    lastContainedAtUtc: null,
   } satisfies ImportBannerView);
   onRoute("GET", "sync/preview", {
     view: null,

@@ -4085,7 +4085,8 @@
         "required": [
           "path",
           "cause",
-          "canRetry"
+          "canRetry",
+          "hasSceneId"
         ],
         "type": "object",
         "properties": {
@@ -4096,6 +4097,9 @@
             "$ref": "#/components/schemas/ImportRefusalCause"
           },
           "canRetry": {
+            "type": "boolean"
+          },
+          "hasSceneId": {
             "type": "boolean"
           }
         }
@@ -4126,8 +4130,7 @@
       "ImportBannerView": {
         "required": [
           "roots",
-          "recordsContained",
-          "lastContainedAtUtc"
+          "recordsContained"
         ],
         "type": "object",
         "properties": {
@@ -4140,13 +4143,6 @@
           "recordsContained": {
             "type": "integer",
             "format": "int32"
-          },
-          "lastContainedAtUtc": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
           }
         }
       },

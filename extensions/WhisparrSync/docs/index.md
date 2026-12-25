@@ -38,8 +38,8 @@ Installing this release adds a **Whisparr Sync** tab under Settings → Extensio
   the webhook URL and paste it into Whisparr yourself. The page says whether the
   webhook is registered, and whether anything has arrived through it.
 - **Import the files Whisparr downloads.** A delivery through that webhook is matched against your Cove
-  library paths and the file is brought into your library. The tab lists each file Cove did not
-  import, with the reason. Most have a **Try again** button.
+  library paths and the file is brought into your library. The tab lists the newest files Cove did
+  not import, under the reason and what to do about it. Most have a **Try again** button.
 - **Sync library to Whisparr.** A sync adds the scenes you already have to Whisparr and links
   your files to them. Cove can also link new files after each of its library scans. See
   [Link the files you already own](./whisparr-sync/linking).

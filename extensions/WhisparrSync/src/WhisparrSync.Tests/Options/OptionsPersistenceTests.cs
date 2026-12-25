@@ -123,6 +123,11 @@ public sealed class OptionsPersistenceTests
             return (current as int?) == 4242 ? 4343 : 4242;
         }
 
+        if (bare == typeof(long))
+        {
+            return 4242L;
+        }
+
         if (bare == typeof(bool))
         {
             return !(current as bool? ?? false);
@@ -191,7 +196,7 @@ public sealed class OptionsPersistenceTests
             $"{nameof(WhisparrSyncOptions.MetadataProviderEndpoints)}.{nameof(MetadataProviderEndpoints.StashDb)}",
             walked);
         Assert.Contains(
-            $"{nameof(WhisparrSyncOptions.ImportHealth)}.{nameof(ImportHealthAggregate.LastContainedAtUtc)}",
+            $"{nameof(WhisparrSyncOptions.ImportHealth)}.{nameof(ImportHealthAggregate.RecordsContained)}",
             walked);
     }
 }

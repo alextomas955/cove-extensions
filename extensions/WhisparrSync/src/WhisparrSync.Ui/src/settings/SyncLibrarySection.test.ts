@@ -159,7 +159,7 @@ async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
     unreached: [],
   } satisfies CallbackView);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "import/banner", { roots: [], recordsContained: 0, lastContainedAtUtc: null });
+  onRoute("GET", "import/banner", { roots: [], recordsContained: 0 });
   const client = createSetupQueryClient(setup);
   render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {

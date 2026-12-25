@@ -12,14 +12,14 @@ import type { MouseEvent, ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { navigateToUrl } from "@cove/runtime/components";
 
-import { OPENS_IN_A_NEW_TAB, SETTINGS_PATH } from "./copy";
+import { OPENS_IN_A_NEW_TAB, SETTINGS_HREF, SETTINGS_PATH } from "./copy";
 import { OFF_SCREEN } from "./offScreen";
 import { IN_TEXT_LINK_CLASS } from "./textRoles";
 
-// Cove serves an extension's settings tab at `/settings/` plus the tab key the manifest declares.
 const COVE_PLACES: readonly (readonly [string, string])[] = [
-  [SETTINGS_PATH, "/settings/whisparr-sync"],
+  [SETTINGS_PATH, SETTINGS_HREF],
   ["Settings → Operations → Jobs", "/settings/operations/jobs"],
+  ["Settings → Operations → Scan & Generate", "/settings/operations/scan-generate"],
   ["Settings → Data Sources & Data → Metadata Servers", "/settings/data-sources/metadata-servers"],
   ["Settings → Library → Paths & Storage", "/settings/library/paths-storage"],
   ["Settings → System Info → Logs", "/settings/system-info/logs"],
@@ -48,17 +48,20 @@ interface Place {
 export function InAppLink({
   href,
   onFollow,
+  className = IN_TEXT_LINK_CLASS,
   children,
 }: Readonly<{
   href: string;
   /** Called once the page changes, for an overlay the host does not unmount with the page. */
   onFollow?: () => void;
+  /** In place of the look of a link inside running text. */
+  className?: string;
   children: ReactNode;
 }>) {
   return (
     <a
       href={href}
-      className={IN_TEXT_LINK_CLASS}
+      className={className}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         // A modified press keeps the browser's own handling, such as opening a new tab.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {

@@ -1,60 +1,48 @@
 /**
- * One block for the files Whisparr reported and Cove could not take.
+ * The card for the files Whisparr imported and Cove did not, under the reason each was refused for.
  *
- * Nothing to report renders nothing. The root list and the passed-over line each appear on their
- * own.
+ * Nothing to report draws nothing, and a failed read always draws something: an absent card reads
+ * as an import that went through.
  */
 import { useState } from "react";
-import {
-  Button,
-  HELPER_CLASS,
-  HueText,
-  SectionCard,
-  StatusText,
-  SUBTITLE_CLASS,
-} from "@cove-extensions/ui-shared";
+import { TriangleAlert } from "lucide-react";
+import { Button, HELPER_CLASS, HueText, SectionCard } from "@cove-extensions/ui-shared";
 
 import type { ImportBannerView, ImportRetryRequest } from "../wire";
-import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { Notice, noticeTextOf } from "../common/ui/Notice";
+import { NOTICE_TITLE_CLASS } from "../common/ui/NoticeBox";
+import { MarkedOutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
-import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { StateGlyph } from "../common/ui/StateGlyph";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { READ_IS_STALE, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import {
-  ACTION_DID_NOT_REACH_WHISPARR,
-  READ_IS_STALE,
-  TRY_AGAIN,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
-import {
+  IMPORT_CANNOT_TRY_AGAIN,
   IMPORT_DISMISS,
   IMPORT_DISMISS_CONFIRM,
-  IMPORT_REPORT_UNREADABLE,
-  IMPORT_BLOCK_HEADING,
+  IMPORT_FIX_THEN_TRY_AGAIN,
+  IMPORT_NOT_CHECKED,
+  IMPORT_NOT_FINISHED,
+  IMPORT_SOME_FILES,
+  IMPORT_THESE_FILES,
   IMPORT_TRIED_AGAIN_HELD,
   IMPORT_TRIED_AGAIN_REFUSED,
-  IMPORT_TRY_AGAIN,
-  importRefusalsCount,
+  IMPORT_TRYING_AGAIN,
+  importedFile,
+  importFilesNotListed,
 } from "./settingsCopy";
-import {
-  bannerLines,
-  CAUSE_SENTENCES,
-  hasAnythingToSay,
-  headingFor,
-  passedOverLine,
-} from "./importBannerLogic";
+import { hasUnlistedFiles, importGroups, type ListedImportFile } from "./importBannerLogic";
 import type { NotTakenAgain } from "./useImportBanner";
+
+// Full width under the text on a narrow screen, and at the end of the row beside it on a wide one.
+const ROW_BUTTON_CLASS = "w-full shrink-0 justify-center sm:w-auto";
 
 export interface ImportBannerProps {
   read: AsyncRead;
   view: ImportBannerView | null;
-  /** The instant the recorded ages are measured against, in epoch milliseconds. */
-  now: number;
-  /** Where a browser opens Whisparr, so a Whisparr page a cause names is a link. */
+  /** Where a browser opens Whisparr, so a Whisparr page a next step names is a link. */
   whisparrBase: string;
   onReread: () => void;
   onDismiss: () => void;
@@ -68,12 +56,13 @@ export interface ImportBannerProps {
   retryFailed: string | null;
   /** The file the last run did not take in, or null. */
   notTakenAgain: NotTakenAgain | null;
+  /** The file the last run took in, or null. */
+  takenIn: string | null;
 }
 
 export function ImportBanner({
   read,
   view,
-  now,
   whisparrBase,
   onReread,
   onDismiss,
@@ -83,142 +72,166 @@ export function ImportBanner({
   retrying,
   retryFailed,
   notTakenAgain,
+  takenIn,
 }: Readonly<ImportBannerProps>) {
-  const lines = bannerLines(view);
-  const passedOver = passedOverLine(view, now);
   const [confirming, setConfirming] = useState(false);
+  const state = deriveAsyncRegionState(read);
+  const groups = importGroups(view);
+  const unlisted = hasUnlistedFiles(view);
+  const imported = takenIn === null ? null : importedFile(takenIn);
 
-  return (
-    <AsyncRegion
-      state={deriveAsyncRegionState(read)}
-      // A failed read must still draw something. Drawing nothing reads as an import that went
-      // through.
-      available={hasAnythingToSay(view) || read.failed}
-      reading={null}
-      empty={null}
-      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
-      failed={
-        <SectionCard>
-          <div className="flex flex-wrap items-center gap-3">
-            <p role="alert">
-              <StatusText kind="error" size="sm">
-                {IMPORT_REPORT_UNREADABLE}
-              </StatusText>
-            </p>
+  if (groups.length === 0 && !unlisted) {
+    return (
+      <>
+        {imported === null ? null : (
+          <MarkedOutcomeLine sentence={imported} failed={false} coveLinks size="xs" />
+        )}
+        {state.status === "failed" || state.outage ? (
+          <Notice
+            tone="problem"
+            text={{ title: IMPORT_NOT_CHECKED, body: null }}
+            coveLinks
+            heading="h3"
+          >
             <Button variant="ghost" onClick={onReread}>
               {TRY_AGAIN}
             </Button>
-          </div>
-        </SectionCard>
+          </Notice>
+        ) : null}
+      </>
+    );
+  }
+
+  const said = dismissFailed ? IMPORT_NOT_FINISHED : imported;
+  const retryable = groups.some((group) => group.files.some((file) => file.canRetry));
+
+  function outcomeOf(path: string): string | null {
+    if (retryFailed === path) return IMPORT_NOT_FINISHED;
+    if (notTakenAgain?.path !== path) return null;
+    return notTakenAgain.held ? IMPORT_TRIED_AGAIN_HELD : IMPORT_TRIED_AGAIN_REFUSED;
+  }
+
+  return (
+    <SectionCard
+      title={groups.length > 0 ? IMPORT_THESE_FILES : IMPORT_SOME_FILES}
+      description={retryable ? IMPORT_FIX_THEN_TRY_AGAIN : undefined}
+      badge={
+        <HueText hue="amber">
+          <TriangleAlert className="h-5 w-5" aria-hidden="true" />
+        </HueText>
       }
-      content={
-        <SectionCard
-          title={IMPORT_BLOCK_HEADING}
-          badge={
-            <HueText hue="red">
-              <StateGlyph iconKey="circleAlert" className="h-5 w-5" />
-            </HueText>
-          }
-          headerRight={
+    >
+      {/* One block, so the empty live region adds no gap of its own. */}
+      <div>
+        <div className={said === null ? undefined : "pb-4"}>
+          <MarkedOutcomeLine sentence={said} failed={dismissFailed} coveLinks size="xs" />
+        </div>
+        <div className="space-y-4">
+          {state.outage ? (
+            <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)} coveLinks>
+              <Button variant="ghost" onClick={onReread}>
+                {TRY_AGAIN}
+              </Button>
+            </Notice>
+          ) : null}
+          {groups.map((group) => (
+            <div key={group.key} className="space-y-3 border-t border-border pt-4">
+              <div className="space-y-1">
+                <h4 className={NOTICE_TITLE_CLASS}>{group.heading}</h4>
+                <p className="text-sm text-secondary">
+                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} />
+                </p>
+              </div>
+              <ul className="list-none space-y-3">
+                {group.files.map((file) => (
+                  <ImportFileRow
+                    key={file.path}
+                    file={file}
+                    // By path alone: a refusal can move the file to another reason.
+                    outcome={outcomeOf(file.path)}
+                    retrying={retrying}
+                    onRetry={onRetry}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-6">
+            {unlisted ? (
+              <p className="min-w-0 flex-1 text-sm text-secondary">
+                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} />
+              </p>
+            ) : null}
             <DisabledControl
               name={IMPORT_DISMISS}
               variant="ghost"
+              className={ROW_BUTTON_CLASS}
               reason={dismissing ? WAITING_FOR_WHISPARR : null}
               busy={dismissing}
               onClick={() => {
                 setConfirming(true);
               }}
             />
-          }
-        >
-          <OutcomeLine
-            kind="error"
-            sentence={dismissFailed ? ACTION_DID_NOT_REACH_WHISPARR : null}
-          />
-          {lines.map((line) => (
-            <div key={line.root}>
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <h4 className={SUBTITLE_CLASS}>{headingFor(line)}</h4>
-                <span className="text-xs text-muted">
-                  {importRefusalsCount(line.countSinceLastSuccess)}
-                </span>
-              </div>
-              <ul className="mt-3 list-none space-y-3">
-                {line.newestPaths.map((path) => (
-                  <li
-                    key={path.path}
-                    className="flex flex-wrap items-center gap-3 border-t border-border pt-3"
-                  >
-                    {/* Two blocks rather than one line: a path can contain spaces, so a space
-                          does not read as a boundary between it and the cause. */}
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words font-mono text-sm text-secondary">{path.path}</p>
-                      <p className={`mt-1 ${HELPER_CLASS}`}>
-                        <PlaceSentence
-                          sentence={CAUSE_SENTENCES[path.cause]}
-                          whisparrBase={whisparrBase}
-                        />
-                      </p>
-                      {/* By path alone: a refusal can move the file to another line. */}
-                      <RetryOutcome
-                        path={path.path}
-                        retryFailed={retryFailed}
-                        notTakenAgain={notTakenAgain}
-                      />
-                    </div>
-                    {path.canRetry ? (
-                      <DisabledControl
-                        name={IMPORT_TRY_AGAIN}
-                        nameSuffix={path.path}
-                        variant="ghost"
-                        reason={retrying === null ? null : WAITING_FOR_WHISPARR}
-                        busy={retrying?.path === path.path}
-                        onClick={() => {
-                          onRetry({ root: line.root, path: path.path });
-                        }}
-                      />
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          </div>
+        </div>
+      </div>
 
-          {passedOver === null ? null : <p className="text-sm text-secondary">{passedOver}</p>}
-
-          {confirming ? (
-            <PortaledConfirm
-              label={IMPORT_DISMISS}
-              message={IMPORT_DISMISS_CONFIRM}
-              // No control in Cove lists the dismissed files again.
-              destructive
-              onConfirm={() => {
-                setConfirming(false);
-                onDismiss();
-              }}
-              onCancel={() => {
-                setConfirming(false);
-              }}
-            />
-          ) : null}
-        </SectionCard>
-      }
-    />
+      {confirming ? (
+        <PortaledConfirm
+          label={IMPORT_DISMISS}
+          message={IMPORT_DISMISS_CONFIRM}
+          // No control in Cove lists the dismissed files again.
+          destructive
+          onConfirm={() => {
+            setConfirming(false);
+            onDismiss();
+          }}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+        />
+      ) : null}
+    </SectionCard>
   );
 }
 
-function RetryOutcome({
-  path,
-  retryFailed,
-  notTakenAgain,
-}: Readonly<{ path: string; retryFailed: string | null; notTakenAgain: NotTakenAgain | null }>) {
-  let kind: "error" | "warning" = "error";
-  let sentence: string | null = null;
-  if (retryFailed === path) {
-    sentence = ACTION_DID_NOT_REACH_WHISPARR;
-  } else if (notTakenAgain?.path === path) {
-    kind = notTakenAgain.held ? "warning" : "error";
-    sentence = notTakenAgain.held ? IMPORT_TRIED_AGAIN_HELD : IMPORT_TRIED_AGAIN_REFUSED;
-  }
-  return <OutcomeLine kind={kind} sentence={sentence} className="mt-1" />;
+function ImportFileRow({
+  file,
+  outcome,
+  retrying,
+  onRetry,
+}: Readonly<{
+  file: ListedImportFile;
+  outcome: string | null;
+  retrying: ImportRetryRequest | null;
+  onRetry: (target: ImportRetryRequest) => void;
+}>) {
+  const busy = retrying?.path === file.path;
+  return (
+    <li className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0">
+        <p className="break-words font-mono text-sm text-foreground">{file.path}</p>
+        {file.canRetry ? (
+          <div className={outcome === null ? undefined : "mt-1"}>
+            <MarkedOutcomeLine sentence={outcome} failed coveLinks size="xs" />
+          </div>
+        ) : (
+          <p className={`mt-1 ${HELPER_CLASS}`}>{IMPORT_CANNOT_TRY_AGAIN}</p>
+        )}
+      </div>
+      {file.canRetry ? (
+        <DisabledControl
+          name={busy ? IMPORT_TRYING_AGAIN : TRY_AGAIN}
+          nameSuffix={file.path}
+          variant="ghost"
+          className={ROW_BUTTON_CLASS}
+          reason={retrying === null ? null : WAITING_FOR_WHISPARR}
+          busy={busy}
+          onClick={() => {
+            onRetry({ root: file.root, path: file.path });
+          }}
+        />
+      ) : null}
+    </li>
+  );
 }
