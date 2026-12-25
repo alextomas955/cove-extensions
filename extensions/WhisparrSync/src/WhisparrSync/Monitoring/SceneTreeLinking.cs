@@ -142,42 +142,50 @@ internal sealed class SceneTreeLinking(
     // the old link is still on disk. So a held link that is left out settles nothing either, and
     // every file the instance records is read.
     //
+    // onlyFile is the one library file to hand over, null for every link. The other links are then left
+    // out, because each import replaces the file the instance records. Where it already records another
+    // file that is on disk here, nothing is sent and nothing is counted.
+    //
     // Answers whether the instance gave no answer for one of the files or for an import.
     internal async Task<bool> AttachInTreeAsync(
-        AddressedTree addressed, int entityId, string? heldFile, CancellationToken ct)
+        AddressedTree addressed,
+        int entityId,
+        string? heldFile,
+        string? onlyFile,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(addressed);
 
         var scene = new RegisteredScene(entityId, addressed.OnInstance);
         var linked = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
         var inLibrary = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-        var recorded = false;
-        foreach (var name in tree.Links.NamesIn(addressed.EntityFolder))
+        var names = tree.Links.NamesIn(addressed.EntityFolder).ToList();
+        var recorded = names.Contains(heldFile, StringComparer.Ordinal);
+        foreach (var (name, file) in ComposedLinks(addressed.EntityFolder, names, onlyFile))
         {
-            recorded |= string.Equals(name, heldFile, StringComparison.Ordinal);
-            if (PathCandidateGuard.CandidateUnder(addressed.EntityFolder, name) is { } path
-                && tree.Links.Identify(path) is { } file
-                && TreePathGuard.IsComposedName(name, file.Identity))
+            linked[name] = scene;
+            if (file.Names > 1)
             {
-                linked[name] = scene;
-                if (file.Names > 1)
-                {
-                    inLibrary[name] = scene;
-                }
+                inLibrary[name] = scene;
             }
         }
 
         var files = inLibrary.Count > 0 ? inLibrary : linked;
+        if (onlyFile is not null && recorded && !files.ContainsKey(heldFile!))
+        {
+            return false;
+        }
+
         if (recorded && linked.ContainsKey(heldFile!) && !files.ContainsKey(heldFile!))
         {
             var answer = await aim.ReadRecordedFiles(entityId, ct).ConfigureAwait(false);
-            if (NamesRecorded(answer) is not { } names)
+            if (NamesRecorded(answer) is not { } onRecord)
             {
                 tally.Add(ReflectOwnedJob.Untaken with { FilesNotRead = 1 });
                 return WhisparrResponse.NotAnswered(answer);
             }
 
-            recorded = files.Keys.Any(names.Contains);
+            recorded = files.Keys.Any(onRecord.Contains);
         }
 
         if (recorded)
@@ -190,6 +198,22 @@ internal sealed class SceneTreeLinking(
             .ConfigureAwait(false);
         tally.Add(run);
         return unread;
+    }
+
+    private IEnumerable<(string Name, ProbedLink File)> ComposedLinks(
+        string folder, IReadOnlyList<string> names, string? onlyFile)
+    {
+        var only = onlyFile is null ? null : tree.Links.Identify(onlyFile);
+        foreach (var name in names)
+        {
+            if (PathCandidateGuard.CandidateUnder(folder, name) is { } path
+                && tree.Links.Identify(path) is { } file
+                && TreePathGuard.IsComposedName(name, file.Identity)
+                && (onlyFile is null || file.Equals(only)))
+            {
+                yield return (name, file);
+            }
+        }
     }
 
     // Null where the answer is not a list of files.

@@ -32,7 +32,6 @@ public sealed class ImportCoreRenamerTests
     public async Task ADownloadOutsideTheTreeIsLeftToBeLinkedAndNotYetScanned()
     {
         var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
-        ingest.Links.AnswerNothingFor(LinkInTheTree);
 
         Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(InTheLibrary));
 
@@ -72,26 +71,24 @@ public sealed class ImportCoreRenamerTests
         Assert.Equal([PlacedFromTheTree], await ingest.ScannedAsync());
     }
 
-    // The backstop reads the delivery's own record later, and the record at its mark on every pass.
+    // The backstop reads the delivery's own record later, and the record at its mark on every pass. A
+    // link on disk does not say that Whisparr took it.
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task ARecordOfADownloadAlreadyLinkedOrAlreadyReadStartsNoSecondLink(
-        bool linked, bool readByAnEarlierPass)
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task ADownloadWithALinkOnDiskIsLinkedAgainUnlessAnEarlierPassReadItsRecord(
+        bool readByAnEarlierPass, int jobs)
     {
         var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
         ingest.Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
         ingest.Library.Holds(InTheLibrary, 1);
-        if (linked)
-        {
-            ingest.Links.PlaceLink(LinkInTheTree, InTheLibrary);
-        }
+        ingest.Links.PlaceLink(LinkInTheTree, InTheLibrary);
 
         Assert.Equal(
             ImportOutcome.AlreadyHeld,
             await ingest.DeliverAsync(InTheLibrary, readByAnEarlierPass));
 
-        Assert.Empty(ingest.StartedLinking());
+        Assert.Equal(jobs, ingest.StartedLinking().Count);
     }
 
     // Cove raises only a creation for a new video, and Renamer listens for updates. The scan is noted

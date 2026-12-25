@@ -42,6 +42,10 @@ internal sealed record EntityLinkAiming(
     internal UnansweredRequests Unanswered { get; init; } = new();
 }
 
+// One scene to hand over. With a file row named, that file alone is linked and imported, in the
+// library path it is in.
+internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId = null);
+
 /// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
 public static class ReflectOwnedJob
 {
@@ -213,15 +217,15 @@ public static class ReflectOwnedJob
         return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
     }
 
-    // Runs as System for the reason an entity's run does. A scene is placed by the folder its
-    // first file sits in, as an entity's run places it. No catalogue read is waited for: the
+    // Runs as System for the reason an entity's run does. A scene naming no file is placed by the
+    // folder its first file sits in, as an entity's run places it. No catalogue read is waited for: the
     // instance already holds the scene's entry or it does not, and the run says which.
-    // handedOver is told each scene Whisparr now records under a name in the tree.
+    // handedOver is told each scene whose files Whisparr took or already records in the tree.
     internal static Task<ReflectOwnedRun> RunScenesAsync(
-        IReadOnlyList<(int CoveId, string RemoteId)> linking,
+        IReadOnlyList<SceneToLink> linking,
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
-        Action<int> handedOver,
+        Action<SceneToLink> handedOver,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
@@ -243,19 +247,14 @@ public static class ReflectOwnedJob
 
             var cards = services.GetRequiredService<ILibraryCardIdentityPort>();
             var total = new LinkTally();
-            foreach (var (coveId, remoteId) in linking)
+            foreach (var scene in linking)
             {
                 var tally = new LinkTally();
                 try
                 {
                     aimed.Unanswered.ThrowIfStopped();
-                    if (await cards.FolderOfAsync(coveId, ct).ConfigureAwait(false) is { } folder)
-                    {
-                        var scenes = new SceneTreeLinking(
-                            aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
-                        tally.Add((await HandOverAsync(aimed, scenes, folder, remoteId, ct)
-                            .ConfigureAwait(false)).Run);
-                    }
+                    await LinkSceneAsync(aimed, instanceRoots, cards, scene, tally, ct)
+                        .ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -270,12 +269,59 @@ public static class ReflectOwnedJob
                 total.Add(tally.Total);
                 if (tally.Total is { FilesAttached: > 0, FilesRefused: 0 })
                 {
-                    handedOver(coveId);
+                    handedOver(scene);
                 }
             }
 
             return total.Total;
         });
+    }
+
+    private static async Task LinkSceneAsync(
+        EntityLinkAiming aimed,
+        IReadOnlyList<string> instanceRoots,
+        ILibraryCardIdentityPort cards,
+        SceneToLink scene,
+        LinkTally tally,
+        CancellationToken ct)
+    {
+        if (await PlaceOfAsync(cards, scene, ct).ConfigureAwait(false) is not { } place)
+        {
+            return;
+        }
+
+        var tree = place.OnlyFile is { } file
+            ? aimed.Tree with { FilesOfScene = (_, _, _) => OneFile(file) }
+            : aimed.Tree;
+        var scenes = new SceneTreeLinking(
+            aimed.Link, instanceRoots, acts: true, tree, tally, aimed.ReadFile);
+        tally.Add((await HandOverAsync(aimed, scenes, place.Folder, scene.RemoteId, ct, place.OnlyFile)
+            .ConfigureAwait(false)).Run);
+    }
+
+    // The folder that decides the library path, and the one file to link where the scene names it.
+    private readonly record struct ScenePlace(string Folder, string? OnlyFile);
+
+    // Null where the library no longer has the file, or has none of the scene's.
+    private static async Task<ScenePlace?> PlaceOfAsync(
+        ILibraryCardIdentityPort cards, SceneToLink scene, CancellationToken ct)
+    {
+        if (scene.FileId is { } fileId)
+        {
+            return await cards.PlaceOfFileAsync(scene.CoveId, fileId, ct).ConfigureAwait(false) is { } file
+                ? new ScenePlace(file.Folder, file.Path)
+                : null;
+        }
+
+        return await cards.FolderOfAsync(scene.CoveId, ct).ConfigureAwait(false) is { } folder
+            ? new ScenePlace(folder, null)
+            : null;
+    }
+
+    private static async IAsyncEnumerable<string> OneFile(string path)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+        yield return path;
     }
 
     // Runs as System for the reason an entity's run does. Each scene whose file Cove added after the
@@ -635,13 +681,14 @@ public static class ReflectOwnedJob
     // Unread is set where Whisparr's answer about the entry, the folder, the move, a file or the
     // import could not be read, which a later try may get past. A refusal Whisparr stated is not. It
     // is the library path where the answer missing was about that path, which every scene in it
-    // shares, and the scene's identifier otherwise.
+    // shares, and the scene's identifier otherwise. onlyFile is the one library file to import.
     private static async Task<(ReflectOwnedRun Run, string? Unread)> HandOverAsync(
         EntityLinkAiming aimed,
         SceneTreeLinking scenes,
         string folder,
         string remoteId,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? onlyFile = null)
     {
         var held = await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false);
         if (held.State is MissingSceneState.NotAdded)
@@ -686,7 +733,7 @@ public static class ReflectOwnedJob
 
         // Read before the move, so it names a file in this folder only where nothing moved.
         var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;
-        var unread = await scenes.AttachInTreeAsync(addressed, entityId, heldFile, ct)
+        var unread = await scenes.AttachInTreeAsync(addressed, entityId, heldFile, onlyFile, ct)
             .ConfigureAwait(false);
 
         return (Untaken, unread ? remoteId : null);

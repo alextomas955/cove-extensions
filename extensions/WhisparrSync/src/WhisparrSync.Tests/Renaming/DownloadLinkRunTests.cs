@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Linking;
 using WhisparrSync.Renaming;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -13,6 +13,9 @@ namespace WhisparrSync.Tests.Renaming;
 public sealed class DownloadLinkRunTests
 {
     private const string CoveRoot = "/config/library";
+
+    // On another volume, and read first of the two where a scene has a file under each.
+    private const string OlderRoot = "/archive/library";
 
     private static readonly string[] SceneIds =
         ["023bacff-8d1d-4f27-bac5-bdaf833f5616", "7c1b0f7e-1f0c-4c55-9a53-0a4f1f5f0a11"];
@@ -44,13 +47,7 @@ public sealed class DownloadLinkRunTests
 
         Assert.Empty(host.Client.UnexpectedCalls);
         Assert.Equal(2, host.TreeLinks.Links.Count);
-        Assert.Equal(
-            2,
-            host.Client.Acting
-                .Where(call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync))
-                .SelectMany(call => call.Body!.AsArray())
-                .OfType<JsonObject>()
-                .Count());
+        Assert.Equal(2, AttachedPaths(host).Count());
         Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
     }
 
@@ -61,13 +58,13 @@ public sealed class DownloadLinkRunTests
         await using var host = await DownloadedAsync(HoldingTheDownload);
         var downloads = await SeedDownloadsAsync(host);
         var bare = await host.SeedSceneWithNoDetailsAsync(MonitorHost.StoredEndpoint, BareSceneId);
-        await host.SeedSceneFileAsync(bare, CoveRoot + "/vixen");
+        var withoutDetails = await SeedDownloadAsync(host, bare, BareSceneId);
         await host.ShareTheLibraryMountAsync();
 
         Enqueue(host, [
             downloads[0],
             downloads[1] with { TellRenamer = false },
-            new DownloadToLink(bare, BareSceneId, 100 + bare, TellRenamer: true),
+            withoutDetails,
         ]);
         await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
 
@@ -91,6 +88,130 @@ public sealed class DownloadLinkRunTests
         Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
     }
 
+    // Whisparr records one file for a scene, the one it was given last. An older file of the scene given
+    // to it in place of the download leaves the download under the library's own name.
+    [Theory]
+    [InlineData(CoveRoot)]
+    [InlineData(OlderRoot)]
+    public async Task OnlyTheDownloadIsGivenToWhisparrWhereTheSceneAlsoHasAnOlderFile(string olderRoot)
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneIds[0]);
+        await host.SeedSceneFileAsync(coveId, olderRoot + "/older");
+        var path = await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        await host.ShareTheLibraryMountAsync();
+
+        Enqueue(host, [
+            new DownloadToLink(coveId, SceneIds[0], await host.FileIdAtAsync(path), TellRenamer: true)]);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Empty(host.Client.UnexpectedCalls);
+        var (link, file) = Assert.Single(host.TreeLinks.Links);
+        Assert.Equal(path, file);
+        Assert.StartsWith(TreeOf(SceneIds[0]), link, StringComparison.Ordinal);
+        Assert.Equal(link, Assert.Single(AttachedPaths(host)));
+        Assert.Equal([coveId], host.UpdatesPublished);
+    }
+
+    // An earlier run linked the older file too.
+    [Fact]
+    public async Task AnOlderFileLinkedBeforeIsNotGivenToWhisparrAgain()
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var (download, link) = await SeedLinkedAsync(host);
+        var older = await host.SeedSceneFileAsync(download.VideoId, CoveRoot + "/vixen");
+        LinkInTheTree(host, older);
+
+        Enqueue(host, [download]);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(2, host.TreeLinks.Links.Count);
+        Assert.Equal(link, Assert.Single(AttachedPaths(host)));
+    }
+
+    // The link is made before Whisparr is asked to use its folder, so it is on disk where Whisparr
+    // refused, and Whisparr still records the library's own name.
+    [Fact]
+    public async Task ALinkOnDiskThatWhisparrDidNotTakeDoesNotLetRenamerRenameTheFile()
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var (download, _) = await SeedLinkedAsync(host);
+        host.Client.Answering(
+            nameof(IWhisparrClient.MoveEntityFolderAsync), RecordingWhisparrClient.Json(400, "{}"));
+
+        Enqueue(host, [download]);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Empty(AttachedPaths(host));
+        Assert.Empty(host.UpdatesPublished);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RenamerIsToldWithNothingSentOnlyWhereWhisparrAlreadyRecordsTheDownloadsLink(
+        bool recordsTheDownload)
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var (download, link) = await SeedLinkedAsync(host);
+        var other = LinkInTheTree(
+            host, await host.SeedSceneFileAsync(download.VideoId, CoveRoot + "/vixen"));
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+            RecordingWhisparrClient.Json(200, HoldingInTheTree(recordsTheDownload ? link : other)));
+
+        Enqueue(host, [download]);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Empty(AttachedPaths(host));
+        Assert.Equal(recordsTheDownload ? [download.VideoId] : [], host.UpdatesPublished);
+    }
+
+    private static string TreeOf(string sceneId) => CoveRoot + "/.wsync/" + sceneId + "/";
+
+    private static string HoldingInTheTree(string link)
+    {
+        var name = link[(link.LastIndexOf('/') + 1)..];
+        return $$"""
+            [{"id":31,"monitored":true,"hasFile":true,"path":"{{TreeOf(SceneIds[0]).TrimEnd('/')}}",
+              "movieFile":{"id":9,"relativePath":"{{name}}","path":"{{link}}"} }]
+            """;
+    }
+
+    private static IEnumerable<string> AttachedPaths(MonitorHost host)
+        => host.Client.Acting
+            .Where(call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync))
+            .SelectMany(call => call.Body!.AsArray())
+            .Select(entry => entry!["path"]!.GetValue<string>());
+
+    private static async Task<(DownloadToLink Download, string Link)> SeedLinkedAsync(MonitorHost host)
+    {
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneIds[0]);
+        var path = await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        await host.ShareTheLibraryMountAsync();
+        return (
+            new DownloadToLink(coveId, SceneIds[0], await host.FileIdAtAsync(path), TellRenamer: true),
+            LinkInTheTree(host, path));
+    }
+
+    private static string LinkInTheTree(MonitorHost host, string path)
+    {
+        var link = TreePathGuard.LinkPathIn(
+            TreeOf(SceneIds[0]).TrimEnd('/'), host.TreeLinks.Identify(path)!.Identity, path)!;
+        Assert.Equal(LinkOutcome.Linked, host.TreeLinks.Link(path, link));
+        return link;
+    }
+
+    private static async Task<DownloadToLink> SeedDownloadAsync(
+        MonitorHost host, int coveId, string sceneId)
+    {
+        var path = await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        return new DownloadToLink(
+            coveId, sceneId, await host.FileIdAtAsync(path), TellRenamer: true);
+    }
+
     private static void Enqueue(MonitorHost host, IReadOnlyList<DownloadToLink> downloads)
         => host.Extension.EnqueueDownloadLink(
             host.Services.GetRequiredService<IServiceScopeFactory>(), downloads);
@@ -102,8 +223,7 @@ public sealed class DownloadLinkRunTests
         {
             var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
                 MonitorHost.StoredEndpoint, sceneId);
-            await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-            downloads.Add(new DownloadToLink(coveId, sceneId, 100 + coveId, TellRenamer: true));
+            downloads.Add(await SeedDownloadAsync(host, coveId, sceneId));
         }
 
         await host.ShareTheLibraryMountAsync();
@@ -132,7 +252,7 @@ public sealed class DownloadLinkRunTests
     private static async Task<MonitorHost> DownloadedAsync(string held)
     {
         var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
+            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }, new CovePath { Path = OlderRoot }] });
         host.Client
             .AnsweringThatScenesAreHeldElsewhere()
             .Answering(

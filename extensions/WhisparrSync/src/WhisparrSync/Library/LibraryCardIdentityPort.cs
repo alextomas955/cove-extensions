@@ -13,6 +13,9 @@ public readonly record struct LibraryCardIdentity(int CoveId, string RemoteId);
 /// <remarks>A null <c>VideoId</c> is a file that belongs to no video.</remarks>
 public readonly record struct AddedVideoFile(int FileId, int? VideoId, DateTimeOffset AddedAtUtc);
 
+/// <summary>Where one library file is: its folder and its full path.</summary>
+public readonly record struct LibraryFilePlace(string Folder, string Path);
+
 /// <summary>One of Cove's video identifier rows, and the video it names.</summary>
 public readonly record struct IdentifierRow(int RowId, int VideoId);
 
@@ -77,6 +80,12 @@ public interface ILibraryCardIdentityPort
     /// where the library holds no file for it.
     /// </summary>
     Task<string?> FolderOfAsync(int coveId, CancellationToken ct);
+
+    /// <summary>
+    /// Where the file at the row <paramref name="fileId"/> is now, or null where that row is gone or is
+    /// no longer a file of <paramref name="coveId"/>.
+    /// </summary>
+    Task<LibraryFilePlace?> PlaceOfFileAsync(int coveId, int fileId, CancellationToken ct);
 
     /// <summary>
     /// At most <paramref name="take"/> of the video files Cove added after <paramref name="after"/>,
@@ -176,6 +185,13 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
             .Where(file => file.VideoId == coveId)
             .OrderBy(file => file.Path)
             .Select(file => file.ParentFolder!.Path)
+            .FirstOrDefaultAsync(ct);
+
+    public Task<LibraryFilePlace?> PlaceOfFileAsync(int coveId, int fileId, CancellationToken ct)
+        => db.Set<VideoFile>()
+            .AsNoTracking()
+            .Where(file => file.Id == fileId && file.VideoId == coveId)
+            .Select(file => (LibraryFilePlace?)new LibraryFilePlace(file.ParentFolder!.Path, file.Path))
             .FirstOrDefaultAsync(ct);
 
     // Cove stamps the instant in UTC. A provider that reads it back with no kind gets it marked as

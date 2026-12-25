@@ -922,6 +922,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         return file.Path;
     }
 
+    public async Task<int> FileIdAtAsync(string path)
+        => (await _db.Set<VideoFile>().AsNoTracking().SingleAsync(file => file.Path == path, TestCt)).Id;
+
     private async Task<VideoFile> SceneFileAsync(int videoId, string folderPath)
     {
         var folder = await FolderAtAsync(folderPath);

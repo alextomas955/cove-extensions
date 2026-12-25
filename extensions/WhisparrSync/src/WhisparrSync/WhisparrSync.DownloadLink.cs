@@ -38,9 +38,10 @@ public sealed partial class WhisparrSync
         try
         {
             await RunSceneLinksAsync(
-                    [.. downloads.Select(download => (download.VideoId, download.RemoteId))],
+                    [.. downloads.Select(download => new SceneToLink(
+                        download.VideoId, download.RemoteId, download.FileId))],
                     scopes,
-                    coveId => linked.Add(coveId),
+                    scene => linked.Add(scene.FileId!.Value),
                     progress,
                     ct)
                 .ConfigureAwait(false);
@@ -54,7 +55,7 @@ public sealed partial class WhisparrSync
                 foreach (var download in downloads)
                 {
                     if (download.TellRenamer
-                        && linked.Contains(download.VideoId)
+                        && linked.Contains(download.FileId)
                         && !await library.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
                             .ConfigureAwait(false))
                     {

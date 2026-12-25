@@ -119,7 +119,7 @@ internal sealed class ImportCore(
             return declined;
         }
 
-        await SettleAsync(reading, libraryPath, imported, repointedTo, identity, ct).ConfigureAwait(false);
+        await SettleAsync(reading, imported, repointedTo, identity, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
@@ -203,7 +203,6 @@ internal sealed class ImportCore(
 
     private async Task SettleAsync(
         PathCandidateReading reading,
-        string libraryPath,
         LibraryImport imported,
         int? repointedTo,
         DeliveredIdentity? identity,
@@ -222,7 +221,6 @@ internal sealed class ImportCore(
         {
             await FollowUpAsync(
                     reading,
-                    libraryPath,
                     new TakenFile(holder, added, repointedTo is null, detailsSaved),
                     identity,
                     ct)
@@ -240,15 +238,13 @@ internal sealed class ImportCore(
     // Renamer is about to change.
     private async Task FollowUpAsync(
         PathCandidateReading reading,
-        string libraryPath,
         TakenFile file,
         DeliveredIdentity? identity,
         CancellationToken ct)
     {
         if (followUp.Renamer.IsActive
             && identity is { RemoteId: var remoteId }
-            && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, library.LibraryRoots))
-            && !IsLinked(libraryPath, remoteId))
+            && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, library.LibraryRoots)))
         {
             followUp.Renamer.NoteToLink(new DownloadToLink(
                 file.VideoId, remoteId, file.FileId, file.MayBeNew || file.DetailsSaved));
@@ -262,16 +258,6 @@ internal sealed class ImportCore(
 
         await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
     }
-
-    // Read from the link itself. The number of names a file has does not answer it, because a torrent
-    // client's copy can be a hard link too.
-    private bool IsLinked(string libraryPath, string remoteId)
-        => PathCandidateGuard.MostSpecificRoot(libraryPath, library.LibraryRoots) is { } root
-            && TreePathGuard.TreeRootUnder(root) is { } tree
-            && TreePathGuard.EntityFolderIn(tree, remoteId) is { } folder
-            && filesystem.Links.Identify(libraryPath) is { } file
-            && TreePathGuard.LinkPathIn(folder, file.Identity, libraryPath) is { } link
-            && filesystem.Links.Identify(link) is not null;
 
     // A scene imported while this is so would get no details, and only the next delivery of its file
     // could add them. A delivery naming no source carries no identifier to stamp.
@@ -459,7 +445,6 @@ internal sealed class ImportCore(
             {
                 await FollowUpAsync(
                         reading,
-                        path,
                         new TakenFile(held, row.FileId, MayBeNew: true, detailsSaved),
                         identity,
                         ct)
