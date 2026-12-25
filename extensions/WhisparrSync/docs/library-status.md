@@ -16,6 +16,10 @@ At the end of the toolbar above the list. It carries Whisparr's mark rather than
 is on hover: **Show Whisparr status**, and **Hide
 Whisparr status** once the badges are on.
 
+The scene lists inside studio, performer, tag, gallery and group pages also have the button, but only
+in a Cove version that has a place for it there. Without it, use the button on the Videos page. It
+turns the badges on for those lists too.
+
 **Your browser remembers the button.** The badges start off. Once you turn them on, they stay on
 across list pages and page loads in this browser until you turn them off. While they are on, the
 video cards on Cove's home page show them too. The home page has no button, so turn them off on a
