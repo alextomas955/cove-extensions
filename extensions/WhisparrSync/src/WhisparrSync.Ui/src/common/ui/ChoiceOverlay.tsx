@@ -157,7 +157,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** Called with the chosen row, or null when the reader leaves without choosing. */
   onChoose: (row: TRow | null) => void;
   /**
-   * The control that opened the panel. An element is also left out of the outside presses that
+   * The control that opened the panel. One given as a ref is also left out of the outside presses that
    * close the panel, so a press on it does not close and reopen it in one gesture. Omit to centre
    * the panel.
    */

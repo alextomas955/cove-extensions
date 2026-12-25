@@ -41,8 +41,8 @@ export function DisabledControl({
    * reason enables, so an unavailable control with no reason cannot be expressed.
    */
   reason: string | null;
-  /** Receives the control's own rectangle, for a panel anchored to it. */
-  onClick: (rect: DOMRect) => void;
+  /** Receives the control itself, for a panel anchored to it. */
+  onClick: (control: HTMLElement) => void;
   /** "plain" draws only `className`, for a control set in a bar that draws its own. */
   variant?: "primary" | "ghost" | "plain";
   /** Draw the control as a full-width bar. */
@@ -80,7 +80,7 @@ export function DisabledControl({
           .filter((part) => part != null)
           .join(" ")}
         onClick={(event) => {
-          if (!unavailable) onClick(event.currentTarget.getBoundingClientRect());
+          if (!unavailable) onClick(event.currentTarget);
         }}
       >
         {busy ? (

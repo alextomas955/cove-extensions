@@ -40,8 +40,8 @@ export function MissingEntryDialog({
 }: Readonly<{
   kind: WhisparrEntityKind;
   choice: MissingEntryChoice;
-  /** Where the add control that opened the panel is, so the panel opens beside it. */
-  anchor: DOMRect;
+  /** The add control that opened the panel, so the panel opens beside it. */
+  anchor: HTMLElement;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
   /** Called with the chosen mode, or with null when the reader leaves without choosing. */

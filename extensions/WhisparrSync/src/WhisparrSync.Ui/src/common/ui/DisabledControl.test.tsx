@@ -44,17 +44,15 @@ test("an unavailable control keeps focus and ignores the press", async () => {
   expect(onClick).not.toHaveBeenCalled();
 });
 
-test("an available control hands its own rectangle to the press", async () => {
+test("an available control hands itself to the press", async () => {
   const user = userEvent.setup();
   const onClick = vi.fn();
   render(<DisabledControl name={NAME} reason={null} onClick={onClick} />);
   const button = screen.getByRole("button");
-  const rect = new DOMRect(10, 20, 30, 40);
-  button.getBoundingClientRect = () => rect;
 
   await user.click(button);
 
-  expect(onClick.mock.calls).toEqual([[rect]]);
+  expect(onClick.mock.calls).toEqual([[button]]);
 });
 
 test("a name suffix is announced after the name and before the reason, and not drawn on screen", () => {

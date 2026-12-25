@@ -31,10 +31,10 @@ import {
 
 interface MissingGridAdd {
   /**
-   * Opens the panel of ways to add the entity beside the control at `anchor`, or null where no add
+   * Opens the panel of ways to add the entity beside the control `anchor`, or null where no add
    * is offered.
    */
-  readonly onAdd: ((anchor: DOMRect) => void) | null;
+  readonly onAdd: ((anchor: HTMLElement) => void) | null;
   readonly inFlight: boolean;
   /** The read of the ways to add the entity is in flight, so the panel has not opened yet. */
   readonly offerReading: boolean;

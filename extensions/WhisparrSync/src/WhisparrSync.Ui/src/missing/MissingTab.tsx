@@ -137,7 +137,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     track,
   } = useMissing(kind, coveId, view);
   // Where the add control that opened the panel sits, or null while the panel is closed.
-  const [choosingAt, setChoosingAt] = useState<DOMRect | null>(null);
+  const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
   const setupReason = useChangeReadiness();
   const canChange = useCanChangeWhisparr();
   const coveLinks = useCanOpenSettings();
