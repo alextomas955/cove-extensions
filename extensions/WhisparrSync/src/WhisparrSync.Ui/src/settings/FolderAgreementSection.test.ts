@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import { READ_IS_STALE } from "../common/ui/copy";
 import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
 import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
@@ -390,6 +391,22 @@ test("a stored path reads as a success, and Change then opens the field holding 
   await press(page.user, page.changeFor("/media"));
 
   expect(page.inputFor("/media")?.value).toBe("/data/media");
+});
+
+test("a saved path stays in its field when the folders could not be read again", async () => {
+  reads = [viewOf(settledLineFor("/media", "/data/media")), new Error("nothing answered")];
+  saves = { "/media": { outcome: "stored", refusal: null, tried: ["/new"] } };
+
+  const page = await mount();
+  await press(page.user, page.changeFor("/media"));
+  const input = page.inputFor("/media");
+  if (input === null) throw new Error("No path field found under /media");
+  await page.user.clear(input);
+  await typeInto(page, "/media", "/new");
+  await press(page.user, page.saveFor("/media"));
+
+  expect(await screen.findByText(READ_IS_STALE)).toBeDefined();
+  expect(page.inputFor("/media")?.value).toBe("/new");
 });
 
 test("a save that was refused leaves the typed path in the field to be corrected", async () => {

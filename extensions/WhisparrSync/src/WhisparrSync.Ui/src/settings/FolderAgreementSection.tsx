@@ -179,7 +179,9 @@ function OutstandingFolder({
           {STATE_LABELS[state]}
         </StatusPill>
         {mapping === null ? null : (
-          <span className={`min-w-0 break-all ${VALUE_MONO_CLASS}`}>{folderRowValue(mapping)}</span>
+          <span className={`min-w-0 break-words ${VALUE_MONO_CLASS}`}>
+            {folderRowValue(mapping)}
+          </span>
         )}
       </div>
 

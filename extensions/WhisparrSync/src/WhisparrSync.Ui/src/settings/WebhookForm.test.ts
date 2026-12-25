@@ -30,6 +30,7 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
       readFailed: false,
       address: null,
       editAddress: () => undefined,
+      discardAddress: () => undefined,
       url: REGISTERED.registeredAddress,
       editUrl: () => undefined,
       registering: false,

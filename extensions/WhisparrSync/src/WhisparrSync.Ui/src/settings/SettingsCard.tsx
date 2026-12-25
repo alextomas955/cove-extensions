@@ -13,7 +13,9 @@ import {
   PERFORMERS_IN_EVERY_SCENE,
   PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
   PERFORMERS_IN_SCENES_YOU_HAVE,
+  PERFORMERS_IN_SCENES_YOU_HAVE_CONSEQUENCE,
   PERFORMERS_LEFT_HIDDEN,
+  PERFORMERS_LEFT_HIDDEN_CONSEQUENCE,
   PERFORMERS_TITLE,
   SETTINGS_TITLE,
   SYNC_LINK_AFTER_SCAN,
@@ -50,13 +52,21 @@ const UPGRADE_CHOICES: readonly Choice<UpgradeBehavior>[] = [
 ];
 
 const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
-  { value: "inScenesYouOwn", label: PERFORMERS_IN_SCENES_YOU_HAVE },
+  {
+    value: "inScenesYouOwn",
+    label: PERFORMERS_IN_SCENES_YOU_HAVE,
+    consequence: PERFORMERS_IN_SCENES_YOU_HAVE_CONSEQUENCE,
+  },
   {
     value: "inEveryScene",
     label: PERFORMERS_IN_EVERY_SCENE,
     consequence: PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
   },
-  { value: "hiddenByWhisparr", label: PERFORMERS_LEFT_HIDDEN },
+  {
+    value: "hiddenByWhisparr",
+    label: PERFORMERS_LEFT_HIDDEN,
+    consequence: PERFORMERS_LEFT_HIDDEN_CONSEQUENCE,
+  },
 ];
 
 const ROW_CLASS = "border-t border-border pt-4";

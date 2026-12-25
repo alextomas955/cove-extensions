@@ -474,7 +474,6 @@ test.each([
     render(withQueryClient(<Status />));
 
     expect(await screen.findByRole("heading", { name: "Whisparr Sync has stopped" })).toBeTruthy();
-    expect(screen.getByRole("alert")).toBeDefined();
     expect(await steps()).toEqual([
       "1FailedConnect to Whisparr" + line + "Test connection",
       "2Let Whisparr tell Cove about downloads",

@@ -93,7 +93,7 @@ It is titled _Connected to Whisparr_ and the version, with **Check again** besid
 - **Next: add the scenes you have to Whisparr.** while no library sync has run. The link moves to
   the [Library sync](#library-sync) card.
 - Each check marked **Warning**. It names a setting you may want to change, and blocks nothing.
-- What Whisparr itself reports, such as **Whisparr reports 2 problems**. See
+- What Whisparr itself reports, such as **Whisparr reports 2 messages**. See
   [Messages from Whisparr](#messages-from-whisparr).
 - The checks that passed and when they ran, such as **8 checks passed 12 min ago**. Select the line
   to list them.
@@ -106,11 +106,12 @@ before it sends anything.
 
 Whisparr runs health checks of its own, and reports for example an indexer that keeps failing or a
 download client it cannot reach. The **Status** card counts these messages, such as **Whisparr
-reports 1 problem**. Select the line to read them. They are the same messages Whisparr shows under
+reports 1 message**. Select the line to read them. They are the same messages Whisparr shows under
 **System → Status**. **Whisparr's System → Status** under the list opens that page in a new tab.
 
-Setup does not need these messages, and they block no action. Fix them in Whisparr when you want it
-to find and download scenes.
+Setup does not need these messages, and they block no action. Fix one in Whisparr when it stops
+Whisparr from finding or downloading scenes. One that names **Cove Whisparr Sync** is about the
+import webhook. See [Whisparr cannot reach Cove](./troubleshooting#whisparr-cannot-reach-cove).
 
 - An error has a red stop mark, a warning an amber triangle, and a notice a grey mark.
 - A message that Whisparr links to a page carries a **Wiki** link that opens that page in a new tab.

@@ -64,13 +64,26 @@ test("the performer choices share one help text, and choosing one reports it", a
     screen.getByRole("radiogroup", {
       name: "Performers shown in Whisparr",
       description:
-        "Showing a performer downloads nothing. One that you hide in Whisparr stays hidden.",
+        "Showing a performer downloads nothing. If you hide one that Cove showed, it stays hidden.",
     }),
   ).toBeDefined();
-  const radio = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
-  expect(radio("Performers in scenes you have").checked).toBe(true);
-  expect(radio("Only performers you add yourself").checked).toBe(false);
+  const radio = (name: string, description: string) =>
+    screen.getByRole<HTMLInputElement>("radio", { name, description });
+  expect(
+    radio(
+      "Performers in scenes you have",
+      "Shown once Cove links the scene or Whisparr imports it.",
+    ).checked,
+  ).toBe(true);
+  expect(
+    radio("Only performers you add yourself", "Performers already shown stay shown.").checked,
+  ).toBe(false);
 
-  await userEvent.click(radio("Every performer in the scenes of linked studios and performers"));
+  await userEvent.click(
+    radio(
+      "Every performer in the scenes of linked studios and performers",
+      "Also in scenes you do not have.",
+    ),
+  );
   expect(chosen).toHaveBeenCalledExactlyOnceWith("inEveryScene");
 });

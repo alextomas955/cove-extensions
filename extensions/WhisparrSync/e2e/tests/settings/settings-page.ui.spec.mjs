@@ -53,7 +53,7 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
     }),
   );
 
-  const reports = page.getByRole("button", { name: "Whisparr reports 1 problem", exact: true });
+  const reports = page.getByRole("button", { name: "Whisparr reports 1 message", exact: true });
   await visit(page, baseUrl, SETTINGS_PAGE_PATH, reports, "the settings page");
   await reports.click();
 

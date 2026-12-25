@@ -3,9 +3,9 @@
  * the path typed under each, and the save that puts one to the instance.
  *
  * A save that settled a folder re-reads the list rather than changing it locally, because the
- * server decides which folders are listed. The path just saved stays typed until that read arrives,
- * so an open field does not go back to the path before it. The save answer stays, as the only
- * confirmation the store worked.
+ * server decides which folders are listed. The path just saved stays typed until that read answers,
+ * and past one that failed, so an open field does not go back to the path before it. The save
+ * answer stays, as the only confirmation the store worked.
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -59,12 +59,19 @@ export function useFolderAgreement(): UseFolderAgreement {
       if (saveSettled(answer)) {
         // Not returned, so the row's save ends before the re-read does.
         void queryClient
-          .invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() })
-          .then(() => {
-            setDrafts((held) =>
-              held[body.coveRoot] === body.instancePath ? without(held, body.coveRoot) : held,
-            );
-          });
+          .refetchQueries(
+            { queryKey: whisparrSyncGetFolderMappingsQueryKey() },
+            { throwOnError: true },
+          )
+          .then(
+            () => {
+              setDrafts((held) =>
+                held[body.coveRoot] === body.instancePath ? without(held, body.coveRoot) : held,
+              );
+            },
+            // The read's own failure is on the page.
+            () => undefined,
+          );
       }
     },
     onError: (_err, { body }) => {

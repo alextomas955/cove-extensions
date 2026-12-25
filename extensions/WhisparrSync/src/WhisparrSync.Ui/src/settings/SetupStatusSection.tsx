@@ -646,7 +646,7 @@ function Reason({
   if (sentence === null) return null;
   const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
   return failed ? (
-    <div role="alert" className="flex items-start gap-2">
+    <div className="flex items-start gap-2">
       <HueText hue="red">
         <StateGlyph iconKey="ban" className="mt-0.5 h-4 w-4 shrink-0" />
       </HueText>

@@ -75,45 +75,49 @@ export function WhisparrMessages({
   if (view.messages.length === 0) return null;
 
   return (
-    <Disclosure
-      summary={healthSummary(view.messages.length)}
-      icon={
-        <HueText hue="amber">
-          <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        </HueText>
-      }
-    >
-      <div className="space-y-3 text-sm">
-        {query.isError ? <RefusalNotice reason={READ_IS_STALE} /> : null}
-        <p className="text-secondary">{HEALTH_LEAD}</p>
-        <ul className="list-none space-y-2">
-          {view.messages.map((message) => (
-            <li key={message.message} className="flex items-start gap-2">
-              {LEVEL_GLYPH[message.level]}
-              <span className="min-w-0 break-words text-foreground">
-                {message.message}
-                {message.wikiUrl === null ? null : (
-                  <>
-                    {" "}
-                    <a
-                      href={message.wikiUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={wikiLinkName(message.message)}
-                      className={IN_TEXT_LINK_CLASS}
-                    >
-                      {HEALTH_WIKI}
-                    </a>
-                  </>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-secondary">
-          <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} />
-        </p>
-      </div>
-    </Disclosure>
+    <>
+      {query.isError ? <RefusalNotice reason={READ_IS_STALE} /> : null}
+      <Disclosure
+        summary={healthSummary(view.messages.length)}
+        icon={
+          view.messages.every(({ level }) => level === "notice") ? null : (
+            <HueText hue="amber">
+              <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </HueText>
+          )
+        }
+      >
+        <div className="space-y-3 text-sm">
+          <p className="text-secondary">{HEALTH_LEAD}</p>
+          <ul className="list-none space-y-2">
+            {view.messages.map((message) => (
+              <li key={message.message} className="flex items-start gap-2">
+                {LEVEL_GLYPH[message.level]}
+                <span className="min-w-0 break-words text-foreground">
+                  <span>{message.message}</span>
+                  {message.wikiUrl === null ? null : (
+                    <>
+                      {" "}
+                      <a
+                        href={message.wikiUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={wikiLinkName(message.message)}
+                        className={IN_TEXT_LINK_CLASS}
+                      >
+                        {HEALTH_WIKI}
+                      </a>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-secondary">
+            <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} />
+          </p>
+        </div>
+      </Disclosure>
+    </>
   );
 }

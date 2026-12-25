@@ -246,9 +246,7 @@ function Connected({
                   name={WEBHOOK_SECTION_TITLE}
                   value={coveAddress}
                   edited={registration.address !== null && registration.address !== coveAddress}
-                  onDiscard={() => {
-                    registration.editAddress(null);
-                  }}
+                  onDiscard={registration.discardAddress}
                 >
                   {webhookForm}
                 </ConnectionRow>

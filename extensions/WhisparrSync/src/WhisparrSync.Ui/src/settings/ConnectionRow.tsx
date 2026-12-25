@@ -17,19 +17,20 @@ export function ConnectionRow({
   value: string;
   /** The form holds an edit nothing else on the page names, so the row stays open over it. */
   edited?: boolean;
-  /** Drops that edit. */
   onDiscard?: () => void;
   /** What the last save under this row came to, which stays once the row closes. */
   outcome?: ReactNode;
-  /** The form. */
   children: ReactNode;
 }>) {
-  const [opened, setOpened] = useState(false);
+  // An edit found in the form opens the row until its button closes it, and takes no focus.
+  const [openedBy, setOpenedBy] = useState<"press" | "edit" | null>(null);
+  if (edited && openedBy === null) setOpenedBy("edit");
   const form = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (opened) form.current?.querySelector<HTMLInputElement>("input:enabled")?.focus();
-  }, [opened]);
-  const open = opened || edited;
+    if (openedBy === "press")
+      form.current?.querySelector<HTMLInputElement>("input:enabled")?.focus();
+  }, [openedBy]);
+  const open = openedBy !== null;
   let action = ROW_CHANGE;
   if (open) action = edited ? ROW_CANCEL : ROW_CLOSE;
 
@@ -38,7 +39,7 @@ export function ConnectionRow({
       <div className="grid grid-cols-1 items-center gap-x-6 gap-y-0.5 sm:grid-cols-3">
         <h4 className={`break-all ${SUBTITLE_CLASS}`}>{name}</h4>
         <div className="flex min-w-0 items-center justify-between gap-3 sm:col-span-2">
-          <p className="min-w-0 break-all font-mono text-sm text-secondary">{value}</p>
+          <p className="min-w-0 break-words font-mono text-sm text-secondary">{value}</p>
           <button
             type="button"
             aria-label={`${action} ${name}`}
@@ -46,7 +47,7 @@ export function ConnectionRow({
             className="shrink-0 py-1 text-sm text-accent hover:underline"
             onClick={() => {
               if (edited) onDiscard?.();
-              setOpened(!open);
+              setOpenedBy(open ? null : "press");
             }}
           >
             {action}

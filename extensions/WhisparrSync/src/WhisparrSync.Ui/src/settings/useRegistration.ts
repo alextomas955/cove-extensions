@@ -32,8 +32,9 @@ export interface UseRegistration {
   readonly readFailed: boolean;
   /** The address typed to try, or null until the field is edited. */
   readonly address: string | null;
-  /** Null puts back the address Cove holds. */
-  readonly editAddress: (next: string | null) => void;
+  readonly editAddress: (next: string) => void;
+  /** Puts back the address Cove holds, and drops the answer to the last registration. */
+  readonly discardAddress: () => void;
   /** The webhook URL to add by hand, as edited. It carries no secret. */
   readonly url: string;
   readonly editUrl: (next: string) => void;
@@ -112,6 +113,12 @@ export function useRegistration(): UseRegistration {
     readFailed: query.isError,
     address: typedAddress,
     editAddress: setTypedAddress,
+    discardAddress: () => {
+      setTypedAddress(null);
+      setAnswer(null);
+      // A reset while one runs would let a second one start beside it.
+      if (registering.isError) registering.reset();
+    },
     url,
     // An outcome reported against a URL that has since changed would describe another value.
     editUrl: (next) => {

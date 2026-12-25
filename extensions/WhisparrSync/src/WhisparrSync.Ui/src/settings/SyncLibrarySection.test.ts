@@ -716,6 +716,7 @@ describe("the run the section enqueues", () => {
     await waitFor(() => {
       expect(isRunning()).toBe(true);
     });
+    expect(document.activeElement).toBe(document.body);
 
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(4000);

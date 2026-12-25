@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { WhisparrHealthView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -36,7 +36,7 @@ test("the line counts what Whisparr reports, and opens to each message with its 
     ],
   });
 
-  const line = await screen.findByRole("button", { name: "Whisparr reports 2 problems" });
+  const line = await screen.findByRole("button", { name: "Whisparr reports 2 messages" });
   expect(screen.queryByRole("listitem")).toBeNull();
   await userEvent.click(line);
 
@@ -50,13 +50,35 @@ test("the line counts what Whisparr reports, and opens to each message with its 
   ).toBe("https://wiki.servarr.com/whisparr/system#indexers-are-unavailable-due-to-failures");
 });
 
-test("one message is one problem", async () => {
-  mount({
+test.each([
+  ["error", true],
+  ["warning", true],
+  ["notice", false],
+] as const)("one %s is one message, and its line has a warning mark: %s", async (level, marked) => {
+  mount({ outcome: "read", messages: [{ level, message: "No root folder.", wikiUrl: null }] });
+
+  const line = await screen.findByRole("button", { name: "Whisparr reports 1 message" });
+  expect(line.querySelector(".lucide-triangle-alert") !== null).toBe(marked);
+});
+
+test("a later read that failed is said beside the closed line", async () => {
+  const client = createTestQueryClient();
+  onRoute("GET", "whisparr-health", {
     outcome: "read",
     messages: [{ level: "error", message: "No root folder.", wikiUrl: null }],
-  });
+  } satisfies WhisparrHealthView);
+  render(withQueryClient(<WhisparrMessages whisparrBase="http://whisparr:6969" />, client));
+  await screen.findByRole("button", { name: "Whisparr reports 1 message" });
 
-  expect(await screen.findByRole("button", { name: "Whisparr reports 1 problem" })).toBeDefined();
+  onRoute("GET", "whisparr-health", () => jsonResponse({}, 500));
+  await act(() => client.refetchQueries());
+
+  expect(
+    await screen.findByText("Cove could not read this again. These are the last values it read."),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Whisparr reports 1 message", expanded: false }),
+  ).toBeDefined();
 });
 
 test.each([

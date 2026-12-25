@@ -431,10 +431,14 @@ export const PERFORMERS_TITLE = "Performers shown in Whisparr";
 
 /** Said once for the performer choices, because it is true of all of them. */
 export const PERFORMERS_HELPER =
-  "Showing a performer downloads nothing. One that you hide in Whisparr stays hidden.";
+  "Showing a performer downloads nothing. If you hide one that Cove showed, it stays hidden.";
 
 /** The default performer choice. */
 export const PERFORMERS_IN_SCENES_YOU_HAVE = "Performers in scenes you have";
+
+/** When Cove shows one, because saving the choice shows nobody by itself. */
+export const PERFORMERS_IN_SCENES_YOU_HAVE_CONSEQUENCE =
+  "Shown once Cove links the scene or Whisparr imports it.";
 
 /** The performer choice that covers the whole catalogue of each linked studio and performer. */
 export const PERFORMERS_IN_EVERY_SCENE =
@@ -445,6 +449,9 @@ export const PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE = "Also in scenes you do not 
 
 /** The performer choice that keeps Whisparr's own behaviour. */
 export const PERFORMERS_LEFT_HIDDEN = "Only performers you add yourself";
+
+/** No choice hides a performer that an earlier one showed. */
+export const PERFORMERS_LEFT_HIDDEN_CONSEQUENCE = "Performers already shown stay shown.";
 
 /**
  * The Whisparr API answered on a version this product does not manage, or another application
@@ -853,12 +860,14 @@ export function dateSentence(day: number, monthIndex: number, year: number): str
 
 /** The disclosure holding Whisparr's own health messages. */
 export function healthSummary(count: number): string {
-  return `Whisparr reports ${count === 1 ? "1 problem" : `${String(count)} problems`}`;
+  return `Whisparr reports ${count === 1 ? "1 message" : `${String(count)} messages`}`;
 }
 
-/** What the messages are, and where they are fixed. */
-export const HEALTH_LEAD =
-  "These are about Whisparr, not about Whisparr Sync. Fix them in Whisparr.";
+/**
+ * What the messages are. One can name Cove's own webhook and one can need no fix, so this names no
+ * place to fix them.
+ */
+export const HEALTH_LEAD = "Whisparr reports these about itself. Setup does not need them.";
 
 /** Where Whisparr lists the same messages. */
 export const HEALTH_STATUS_PAGE = "Open Whisparr's System → Status";

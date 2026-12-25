@@ -496,6 +496,11 @@ test("a Test answer in the connection step is not stated a second time by the st
     expect(screen.queryByRole("link", generalLink)).toBeNull();
   });
   expect(keyRefusals()).toHaveLength(1);
+
+  // A new key retires the answer. The step's reason comes back and must not interrupt the typing.
+  await user.type(screen.getByLabelText("API key"), "n");
+  expect(screen.getByRole("link", generalLink)).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("clearing the stored key returns to a first run that claims no connection", async () => {
@@ -758,6 +763,32 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
     screen.getByRole<HTMLInputElement>("textbox", { name: "Address Whisparr can reach Cove at" })
       .value,
   ).toBe("http://cove:5073");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a row that comes back holding an edit opens without taking the focus, and stays open when the edit is undone", async () => {
+  const user = await openPage();
+  await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
+  const name = "Address Whisparr can reach Cove at";
+  await user.type(screen.getByRole("textbox", { name }), "0");
+  onRoute(
+    "POST",
+    "setup/check",
+    setupFailing({ kind: "connection", subject: null, reason: "unreachable", agreement: null }),
+  );
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+  await screen.findByRole("heading", { name: "Whisparr Sync has stopped" });
+  onRoute("POST", "connection/test", CONNECTED);
+  await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+  const field = await screen.findByRole<HTMLInputElement>("textbox", { name });
+  expect(field.value).toBe("http://cove:50730");
+  expect(document.activeElement).not.toBe(field);
+
+  await user.type(field, "{Backspace}");
+
+  expect(document.activeElement).toBe(field);
+  expect(screen.getByRole("button", { name: "Close Import webhook" })).toBeDefined();
 });
 
 test("Whisparr's own messages open in the status card, with a link to its status page", async () => {
@@ -774,9 +805,9 @@ test("Whisparr's own messages open in the status card, with a link to its status
   const user = await openPage();
 
   const messages = within(screen.getByRole("region", { name: "Status" }));
-  await user.click(await messages.findByRole("button", { name: "Whisparr reports 1 problem" }));
+  await user.click(await messages.findByRole("button", { name: "Whisparr reports 1 message" }));
   expect(
-    messages.getByText("These are about Whisparr, not about Whisparr Sync. Fix them in Whisparr."),
+    messages.getByText("Whisparr reports these about itself. Setup does not need them."),
   ).toBeDefined();
   expect(messages.getByText("Unable to communicate with SABnzbd.")).toBeDefined();
   expect(messages.getByRole<HTMLAnchorElement>("link", { name: /Wiki/ }).href).toBe(

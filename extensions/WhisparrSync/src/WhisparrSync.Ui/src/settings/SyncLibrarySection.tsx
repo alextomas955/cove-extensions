@@ -110,7 +110,9 @@ export function SyncLibrarySection({
   // The line under the controls answers the last press, so a count after a run replaces the run's
   // result and a run replaces the count's.
   const [lastPress, setLastPress] = useState<"count" | "sync" | null>(null);
-  const running = useKeptFocus(syncRunning, syncRunning);
+  // A run found by a read replaced no button that was pressed here, so it takes no focus.
+  const pressed = syncRunning && lastPress === "sync";
+  const running = useKeptFocus(pressed, pressed);
 
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
   const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
