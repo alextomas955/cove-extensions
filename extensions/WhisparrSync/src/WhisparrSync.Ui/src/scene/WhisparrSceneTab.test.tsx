@@ -566,6 +566,33 @@ test.each([
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
+test.each([
+  ["Add to Whisparr", "add", "notAdded", "unmonitored"],
+  ["Monitor", "monitor", "unmonitored", "monitored"],
+  ["Unmonitor", "unmonitor", "monitored", "unmonitored"],
+  ["Exclude", "exclude", "unmonitored", "excluded"],
+  ["Remove exclusion", "remove-exclusion", "excluded", "notAdded"],
+] as const)(
+  "%s with no answer states no failure once the scene is in the state it asked for",
+  async (name, route, before, after) => {
+    const user = userEvent.setup();
+    onRoute("POST", `scene/1/${route}`, () =>
+      jsonResponse(answer({ refusal: "didNotReachWhisparr" })),
+    );
+    await mount(view({ state: before }));
+
+    await user.click(control(name));
+    expect(await screen.findByText(copy.CHANGE_DID_NOT_FINISH)).toBeTruthy();
+
+    onRoute("GET", "scene/1", view({ state: after }));
+    onRoute("POST", `scene/1/${route}`, () => Promise.reject(new Error("nothing answered")));
+    await user.click(control(name));
+
+    expect(await screen.findByText(STATE_VOCABULARY[after].label)).toBeTruthy();
+    expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
+  },
+);
+
 test("the scene is read again after an Exclude with no answer, which can have unmonitored it", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/exclude", () => Promise.reject(new Error("nothing answered")));

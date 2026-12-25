@@ -238,6 +238,7 @@ function ReadScene({
       ? null
       : actionLine({
           verb: scene.actionVerb,
+          state: view.state,
           failed: scene.actionFailed,
           refusal: scene.actionRefusal,
           source: view.source,

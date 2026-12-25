@@ -228,9 +228,21 @@ function verbRefusal(kind: SceneRefusalKind | null, source: MetadataSource | nul
   return kind === null ? null : namingTheSource(kind, source, SENTENCE_FOR_A_VERB_REFUSAL[kind]);
 }
 
+// The states that show a verb took effect. A search leaves the state as it was.
+const STATES_ASKED_FOR: Record<SceneVerb, readonly WhisparrEntityState[]> = {
+  add: ["unmonitored", "monitored"],
+  monitor: ["monitored"],
+  unmonitor: ["unmonitored"],
+  search: [],
+  exclude: ["excluded"],
+  removeExclusion: ["notAdded", "unmonitored", "monitored"],
+};
+
 export interface SceneActionOutcome {
   /** The last verb, or null where none was pressed. */
   readonly verb: SceneVerb | null;
+  /** The state the tab shows, which is read again after every verb. */
+  readonly state: WhisparrEntityState;
   /** The last verb produced no answer at all. */
   readonly failed: boolean;
   readonly refusal: SceneRefusalKind | null;
@@ -241,6 +253,10 @@ export interface SceneActionOutcome {
 
 /** What the last press did, or null where the tab already shows it. */
 export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
+  const unanswered = action.failed || action.refusal === "didNotReachWhisparr";
+  if (unanswered && action.verb !== null && STATES_ASKED_FOR[action.verb].includes(action.state)) {
+    return null;
+  }
   // A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined.
   if (action.failed) return { sentence: CHANGE_DID_NOT_FINISH, failed: true };
   // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not

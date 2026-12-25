@@ -165,6 +165,7 @@ describe("the notice on a download", () => {
 function pressed(over: Partial<SceneActionOutcome> = {}): SceneActionOutcome {
   return {
     verb: null,
+    state: "statusUnknown",
     failed: false,
     refusal: null,
     source: null,
