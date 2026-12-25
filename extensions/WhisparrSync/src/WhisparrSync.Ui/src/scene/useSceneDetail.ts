@@ -96,47 +96,37 @@ function linkRunOf(
   }
 }
 
-interface SceneAction {
-  readonly coveId: number;
-  readonly verb: SceneVerb;
-}
-
+/** The caller mounts under a key with the scene, so an outcome here is always this scene's. */
 export function useSceneDetail(coveId: number): SceneDetail {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
-    mutationFn: async ({ coveId: id, verb }: SceneAction) =>
-      (await SCENE_VERBS[verb]({ path: { coveId: id }, throwOnError: true })).data,
+    mutationFn: async (verb: SceneVerb) =>
+      (await SCENE_VERBS[verb]({ path: { coveId }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
     // After a failure too: Exclude can unmonitor the scene and then get no answer.
-    onSettled: (_answer, _error, { coveId: id }) => {
+    onSettled: () => {
       // Not awaited: the controls are released when the verb is answered, not when the read lands.
       void queryClient.invalidateQueries({
-        queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId: id } }),
+        queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
       });
       // The card badge on the list this page was reached from is cached for the browser's
       // lifetime, so without this it draws the state from before the verb once the reader
       // navigates back.
-      announceCardsChanged("video", [id]);
+      announceCardsChanged("video", [coveId]);
     },
     onError: rereadSetup,
   });
 
   const link = useMutation({
-    mutationFn: async (id: number) =>
-      (await whisparrSyncLinkSceneFile({ path: { coveId: id }, throwOnError: true })).data,
+    mutationFn: async () =>
+      (await whisparrSyncLinkSceneFile({ path: { coveId }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
     onError: rereadSetup,
   });
 
-  // The host keeps this tab across a navigation between two video pages, so a verb started on the
-  // first can settle after the second has mounted. Its outcome is not this video's.
-  const own = mutation.variables?.coveId === coveId;
-  const answer = own && mutation.isSuccess ? mutation.data : null;
-  const ownLink = link.variables === coveId;
-  const linked = ownLink && link.isSuccess ? link.data : null;
-  const jobId = linked?.jobId ?? null;
+  const jobId = link.data?.jobId ?? null;
 
   const status = useQuery(followRunOptions(jobId));
   const linkRun = linkRunOf(jobId, status);
@@ -176,27 +166,27 @@ export function useSceneDetail(coveId: number): SceneDetail {
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    actionVerb: own ? (mutation.variables?.verb ?? null) : null,
-    acting: own && mutation.isPending,
+    actionVerb: mutation.variables ?? null,
+    acting: mutation.isPending,
     // A setup or permission refusal is stated by the reading it brings in, not as a failure to try
     // again.
-    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error),
-    actionRefusal: answer === null ? null : answer.refusal,
-    searchIsWithWhisparr: answer?.searchIsWithWhisparr ?? false,
-    verbIsLatest: own && mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
+    actionFailed: mutation.isError && !isReadinessRefusal(mutation.error),
+    actionRefusal: mutation.data?.refusal ?? null,
+    searchIsWithWhisparr: mutation.data?.searchIsWithWhisparr ?? false,
+    verbIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {
-      mutation.mutate({ coveId, verb });
+      mutation.mutate(verb);
     },
     retry: () => {
       setupAgain.readAgain(() => void query.refetch());
     },
-    linking: ownLink && link.isPending,
-    linkFailed: ownLink && link.isError && !isReadinessRefusal(link.error),
-    linkRefusal: linked === null ? null : linked.refusal,
+    linking: link.isPending,
+    linkFailed: link.isError && !isReadinessRefusal(link.error),
+    linkRefusal: link.data?.refusal ?? null,
     linkRun,
     linkFile: () => {
       mutation.reset();
-      link.mutate(coveId);
+      link.mutate();
     },
   };
 }

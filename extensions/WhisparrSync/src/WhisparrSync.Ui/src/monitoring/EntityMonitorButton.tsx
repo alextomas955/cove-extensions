@@ -128,11 +128,11 @@ function noticeOf({ kind, sentence }: MenuReason): ChoiceNotice {
 }
 
 export function WhisparrStudioActions({ studio }: Readonly<{ studio: { id: number } }>) {
-  return <EntityMonitorControl kind="studio" coveId={studio.id} />;
+  return <EntityMonitorControl key={studio.id} kind="studio" coveId={studio.id} />;
 }
 
 export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { id: number } }>) {
-  return <EntityMonitorControl kind="performer" coveId={performer.id} />;
+  return <EntityMonitorControl key={performer.id} kind="performer" coveId={performer.id} />;
 }
 
 // A read that has not answered names no state, so the control claims neither. A read answering a

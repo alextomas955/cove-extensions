@@ -60,7 +60,13 @@ const QUIET_BUTTON_CLASS =
   "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
-  const scene = useSceneDetail(entityId);
+  // Cove keeps this tab across a navigation between two video pages. Without the key, the answer to
+  // a press on the first one would show on the second.
+  return <SceneTab key={entityId} coveId={entityId} />;
+}
+
+function SceneTab({ coveId }: Readonly<{ coveId: number }>) {
+  const scene = useSceneDetail(coveId);
   const coveLinks = useCanOpenSettings();
   const canChange = useCanChangeWhisparr();
   const heading = useRef<HTMLDivElement>(null);
