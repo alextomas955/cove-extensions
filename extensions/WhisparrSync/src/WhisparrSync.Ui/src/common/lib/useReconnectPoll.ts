@@ -25,7 +25,9 @@ function reconnectDelayMs(unreachedAnswers: number): number | false {
  * A `refetchInterval` for a query whose answer `unreached` reads as Whisparr not reached.
  *
  * The count is of answers, told apart by when each landed. TanStack Query calls the interval on
- * every render as well as after each answer, so a count of calls would climb with renders.
+ * every render as well as after each answer, so a count of calls would climb with renders. It also
+ * puts a failed query that holds no data back to pending while it asks again, which is not an answer
+ * and leaves the count as it was.
  */
 export function useReconnectPoll<TData>(
   unreached: (state: QueryState<TData, unknown>) => boolean,
@@ -33,6 +35,8 @@ export function useReconnectPoll<TData>(
   const streak = useRef({ answeredAt: -1, count: 0 });
 
   return ({ state }) => {
+    if (state.status === "pending" && state.errorUpdateCount > 0) return false;
+
     if (!unreached(state)) {
       streak.current = { answeredAt: -1, count: 0 };
       return false;
