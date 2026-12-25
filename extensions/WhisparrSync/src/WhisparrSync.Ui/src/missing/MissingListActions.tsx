@@ -117,7 +117,7 @@ export function MissingListActions({
         </>
       )}
 
-      {confirming === null || catalogue === undefined ? null : (
+      {confirming === null || catalogue === undefined || pageIsOutgoing ? null : (
         <PortaledConfirm
           label={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
           message={

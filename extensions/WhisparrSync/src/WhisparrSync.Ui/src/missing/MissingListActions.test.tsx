@@ -23,22 +23,28 @@ const NOT_YET_READ: AsyncRead = { reading: true, failed: false, hasContent: fals
 
 afterEach(cleanup);
 
-function mountActions(
-  over: {
-    kind?: "studio" | "performer" | "tag";
-    catalogueSize?: number;
-    view?: Partial<MissingPageView>;
-    runUnderWay?: boolean;
-    read?: AsyncRead;
-    noCatalogue?: boolean;
-    pageIsOutgoing?: boolean;
-    onRefresh?: () => void;
-  } = {},
+interface Over {
+  kind?: "studio" | "performer" | "tag";
+  catalogueSize?: number;
+  view?: Partial<MissingPageView>;
+  runUnderWay?: boolean;
+  read?: AsyncRead;
+  noCatalogue?: boolean;
+  pageIsOutgoing?: boolean;
+  onRefresh?: () => void;
+}
+
+function mountActions(...drawn: Parameters<typeof actions>) {
+  return render(actions(...drawn));
+}
+
+function actions(
+  over: Over = {},
   onMonitorAll: () => void = () => undefined,
   setupReason: string | null = null,
   onUnmonitorAll: () => void = () => undefined,
 ) {
-  return render(
+  return (
     <MissingListActions
       onRefresh={over.onRefresh ?? (() => undefined)}
       onMonitorAll={onMonitorAll}
@@ -58,7 +64,7 @@ function mountActions(
               ...over.view,
             }
       }
-    />,
+    />
   );
 }
 
@@ -234,6 +240,21 @@ test("a list still being read for a new search or filter holds both whole-catalo
     const held = screen.getByRole("button", { name: `${label}. ${MISSING_LIST_IS_BEING_READ}` });
     expect(held.getAttribute("aria-disabled"), label).toBe("true");
   }
+});
+
+// Confirming sends the search and the filters in force now, so an earlier list's figure must not be
+// there to confirm.
+test("an open confirmation goes while a changed list is read, and returns with that list's figure", async () => {
+  const user = userEvent.setup();
+  const { rerender } = mountActions({ catalogueSize: 665 });
+  await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
+  expect(screen.getByRole("dialog").textContent).toContain("all 665 scenes in this list");
+
+  rerender(actions({ catalogueSize: 665, pageIsOutgoing: true }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  rerender(actions({ catalogueSize: 12 }));
+  expect(screen.getByRole("dialog").textContent).toContain("all 12 scenes in this list");
 });
 
 test("Refresh waits while the list is being read, and says so", async () => {
