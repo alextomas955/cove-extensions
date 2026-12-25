@@ -25,6 +25,14 @@ internal sealed class RenamerHost
         CoveVersion = "0.0.0",
     });
 
+    /// <summary>The events Cove handed to Renamer.</summary>
+    public List<ExtensionEvent> Events { get; } = [];
+
+    /// <summary>What Renamer does with each event.</summary>
+    public Func<Task> Handling { get; set; } = () => Task.CompletedTask;
+
+    public ExtensionManager Manager => _manager;
+
     public RenamerPresence Presence
         => new(new ServiceCollection().AddSingleton(_manager).BuildServiceProvider());
 
@@ -59,14 +67,20 @@ internal sealed class RenamerHost
         }
     }
 
-    public void Install() => _manager.Register(new NamedExtension());
+    public void Install() => _manager.Register(new NamedExtension(this));
 
     public Task DisableAsync() => _manager.DisableExtensionAsync(RenamerPresence.RenamerId);
 
     public Task EnableAsync() => _manager.EnableExtensionAsync(RenamerPresence.RenamerId);
 
-    private sealed class NamedExtension : IExtension
+    private sealed class NamedExtension(RenamerHost host) : IEventExtension
     {
+        public Task OnEventAsync(ExtensionEvent evt, CancellationToken ct = default)
+        {
+            host.Events.Add(evt);
+            return host.Handling();
+        }
+
         public string Id => RenamerPresence.RenamerId;
 
         public string Name => "Renamer";

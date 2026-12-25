@@ -1,5 +1,4 @@
 using System.Globalization;
-using Cove.Core.Events;
 using Cove.Plugins;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +15,7 @@ public sealed class RenamerFollowUpTests
     public void ABurstStartsOneJobForEachFullBatchAndOneForTheRest()
     {
         var started = new List<IReadOnlyList<DownloadToLink>>();
-        var followUp = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => { });
+        var followUp = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, started.Add, _ => Task.CompletedTask);
 
         for (var video = 1; video <= RenamerFollowUp.BatchCeiling + 1; video++)
         {
@@ -30,14 +29,22 @@ public sealed class RenamerFollowUpTests
         Assert.Equal([RenamerFollowUp.BatchCeiling, 1], started.Select(batch => batch.Count));
     }
 
-    // Resolved from the container the extension composes, over Cove's own event bus.
+    // Resolved from the container the extension composes, over Cove's own extension manager. The event
+    // is the one Cove hands to every extension when a video is saved.
     [Fact]
-    public void AnUpdateIsRaisedAsCovesOwnEventForTheVideo()
+    public async Task AnUpdateReachesRenamerAsCovesOwnEventAndCompletesOnceRenamerIsDone()
     {
-        var bus = new EventBus();
-        var raised = new List<EntityEvent>();
-        using var subscribed = bus.Subscribe<EntityEvent>(raised.Add);
-        var services = new ServiceCollection().AddLogging().AddSingleton<IEventBus>(bus);
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var renamer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var renamed = false;
+        var cove = RenamerHost.WithRenamer();
+        cove.Handling = async () =>
+        {
+            asked.SetResult();
+            await renamer.Task;
+            renamed = true;
+        };
+        var services = new ServiceCollection().AddLogging().AddSingleton(cove.Manager);
         WhisparrSyncFixture.Create().ConfigureServices(
             services,
             new ExtensionContext
@@ -48,8 +55,13 @@ public sealed class RenamerFollowUpTests
             });
         using var provider = services.BuildServiceProvider();
 
-        provider.GetRequiredService<ImportFollowUp>().Renamer.PublishUpdated(7);
+        var raising = provider.GetRequiredService<ImportFollowUp>().Renamer.RaiseUpdatedAsync(7);
 
-        Assert.Equal(new EntityEvent(EventType.VideoUpdated, "Video", 7), Assert.Single(raised));
+        await asked.Task;
+        renamer.SetResult();
+        await raising;
+
+        Assert.True(renamed);
+        Assert.Equal(new ExtensionEvent("video.updated", "video", 7), Assert.Single(cove.Events));
     }
 }

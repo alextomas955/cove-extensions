@@ -91,10 +91,9 @@ public sealed class ImportCoreRenamerTests
         Assert.Equal(jobs, ingest.StartedLinking().Count);
     }
 
-    // Cove raises only a creation for a new video, and Renamer listens for updates. The scan is noted
-    // after the update, so it starts after the rename.
+    // Cove raises only a creation for a new video, and Renamer listens for updates.
     [Fact]
-    public async Task ANewVideoThatArrivedInTheTreeRaisesOneUpdateBeforeItsFileIsNotedForTheScan()
+    public async Task ANewVideoThatArrivedInTheTreeRaisesOneUpdateAndIsThenScanned()
     {
         var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
         ingest.Links.AnswerLink(PlacedFromTheTree, LinkOutcome.Linked);
@@ -102,13 +101,44 @@ public sealed class ImportCoreRenamerTests
         await ingest.DeliverAsync(InTheTree);
 
         Assert.Equal([1], ingest.UpdatesPublished);
-        Assert.False(ingest.ScanWasPendingAtAnUpdate);
+        Assert.Equal([PlacedFromTheTree], await ingest.ScannedAsync());
 
         ingest.Library.Holds(PlacedFromTheTree, 1);
         await ingest.DeliverAsync(InTheTree);
         await ingest.DeliverAsync(InTheTree, readByAnEarlierPass: true);
 
         Assert.Equal([1], ingest.UpdatesPublished);
+    }
+
+    // The scan reads the file's name when it starts. Whisparr waits for the answer to a delivery, and a
+    // rename can copy the file to another drive.
+    [Fact]
+    public async Task WhileRenamerIsAtWorkTheDeliveryIsAnsweredAndItsFileIsNotScanned()
+    {
+        var ingest = new Ingest(RenamerHost.WithRenamer().Presence)
+        {
+            Renaming = new TaskCompletionSource().Task,
+        };
+        ingest.Links.AnswerLink(PlacedFromTheTree, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(InTheTree));
+
+        Assert.Equal([1], ingest.UpdatesPublished);
+        Assert.Empty(await ingest.ScannedAsync());
+    }
+
+    // Cove raised the update for this file itself, and nothing says when Renamer is done with it.
+    [Fact]
+    public async Task WithRenamerActiveAFullBatchWaitsForTheQuietPeriod()
+    {
+        var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
+        ingest.Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
+        ingest.Links.AnswerLink(PlacedFromTheTree, LinkOutcome.Linked);
+        ingest.NoteForTheScan(FollowUpScanCoalescer.PendingCeiling - 1);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(InTheTree));
+
+        Assert.Empty(ingest.Library.Scans);
     }
 
     // Cove raised an update for it when the file was added.
@@ -145,29 +175,21 @@ public sealed class ImportCoreRenamerTests
         Assert.Equal([1], ingest.UpdatesPublished);
     }
 
-    private sealed class MovedClock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = Changed;
-
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
-
     private sealed class Ingest
     {
-        private readonly MovedClock _clock = new();
-        private readonly FollowUpScanCoalescer _scan;
+        private readonly FollowUpScanCoalescer _scan =
+            new(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance);
+
         private readonly PresentPaths _paths = new(Size);
         private readonly List<IReadOnlyList<DownloadToLink>> _started = [];
         private readonly RenamerFollowUp _renamer;
 
         public Ingest(RenamerPresence renamer)
         {
-            _scan = new FollowUpScanCoalescer(_clock, NullLogger<FollowUpScanCoalescer>.Instance);
             _renamer = new RenamerFollowUp(renamer, _started.Add, videoId =>
             {
                 UpdatesPublished.Add(videoId);
-                _clock.Now += FollowUpScanCoalescer.QuietPeriod;
-                ScanWasPendingAtAnUpdate |= _scan.ScanIsDue;
+                return Renaming;
             });
             Links.Place(InTheLibrary, TheDownload, Changed);
             Links.Place(InTheTree, TheDownload, Changed);
@@ -179,7 +201,15 @@ public sealed class ImportCoreRenamerTests
 
         public List<int> UpdatesPublished { get; } = [];
 
-        public bool ScanWasPendingAtAnUpdate { get; private set; }
+        public Task Renaming { get; init; } = Task.CompletedTask;
+
+        public void NoteForTheScan(int files)
+        {
+            for (var file = 1; file <= files; file++)
+            {
+                _scan.Note(-file);
+            }
+        }
 
         public Task<ImportOutcome> DeliverAsync(string reportedPath, bool readByAnEarlierPass = false)
             => ImportCores.Over(

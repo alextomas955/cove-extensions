@@ -196,7 +196,7 @@ public sealed class BackstopPassTests
     {
         using var pass = new Pass(mark: Noon.AddMinutes(-5))
         {
-            Renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, _ => { }),
+            Renamer = new RenamerFollowUp(RenamerHost.WithRenamer().Presence, _ => { }, _ => Task.CompletedTask),
         };
         pass.Answering(Page([]));
         await pass.FollowUp.NoteImportedAsync(

@@ -17,7 +17,7 @@ internal sealed record DownloadToLink(int VideoId, string RemoteId, int FileId, 
 internal sealed class RenamerFollowUp(
     RenamerPresence renamer,
     Action<IReadOnlyList<DownloadToLink>> startLinking,
-    Action<int> publishUpdated)
+    Func<int, Task> raiseUpdated)
 {
     // What one job links, and the most that waits for a wake.
     internal const int BatchCeiling = 100;
@@ -28,8 +28,9 @@ internal sealed class RenamerFollowUp(
     // An unread answer counts as absent, so nothing changes for a reader who may not have Renamer.
     public bool IsActive => renamer.IsActive() is true;
 
-    // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to.
-    public void PublishUpdated(int videoId) => publishUpdated(videoId);
+    // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to. Completes
+    // once that rename has.
+    public Task RaiseUpdatedAsync(int videoId) => raiseUpdated(videoId);
 
     public void NoteToLink(DownloadToLink download)
     {

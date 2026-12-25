@@ -27,7 +27,8 @@ public sealed partial class WhisparrSync
     // them raises its update.
     //
     // The files are noted for the scan however the linking ends, because a file that could not be
-    // linked still needs its previews.
+    // linked still needs its previews. They are noted once every rename has finished, because the scan
+    // reads their names when it starts.
     private async Task RunDownloadLinkAsync(
         IReadOnlyList<DownloadToLink> downloads,
         IServiceScopeFactory scopes,
@@ -54,16 +55,19 @@ public sealed partial class WhisparrSync
                 var library = services.GetRequiredService<ICoveLibraryPort>();
                 foreach (var download in downloads)
                 {
-                    if (download.TellRenamer
+                    if (!ct.IsCancellationRequested
+                        && download.TellRenamer
                         && linked.Contains(download.FileId)
                         && !await library.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
                             .ConfigureAwait(false))
                     {
-                        followUp.Renamer.PublishUpdated(download.VideoId);
+                        await followUp.Renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
                     }
+                }
 
-                    await followUp.Scan.NoteImportedAsync(download.FileId, library, CancellationToken.None)
-                        .ConfigureAwait(false);
+                foreach (var download in downloads)
+                {
+                    followUp.Scan.Note(download.FileId);
                 }
             }).ConfigureAwait(false);
         }

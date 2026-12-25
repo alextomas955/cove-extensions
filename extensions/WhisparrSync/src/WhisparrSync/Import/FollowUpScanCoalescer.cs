@@ -14,8 +14,9 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
 {
     public static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(5);
 
-    // A burst arriving faster than the quiet period restarts that period on every import, so
-    // without this ceiling the batch would grow with the burst and start nothing.
+    // The most files one scan covers. A burst arriving faster than the quiet period restarts that
+    // period on every import, so without this ceiling the batch would grow with the burst and start
+    // nothing.
     public const int PendingCeiling = 100;
 
     private readonly Lock _gate = new();
@@ -34,14 +35,22 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         }
     }
 
+    // Starts nothing, also at the ceiling. For a caller that knows of a rename that may be going on.
+    public void Note(int fileId)
+    {
+        lock (_gate)
+        {
+            NoteUnderTheLock(fileId);
+        }
+    }
+
     // Starts the batch here only at the ceiling. Every other batch is started by a flush.
     public async Task NoteImportedAsync(int fileId, ICoveLibraryPort library, CancellationToken ct)
     {
         int[] full;
         lock (_gate)
         {
-            _pending.Add(fileId);
-            _notedAt = clock.GetUtcNow();
+            NoteUnderTheLock(fileId);
             if (_pending.Count < PendingCeiling)
             {
                 return;
@@ -53,7 +62,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         await StartAsync(full, library, ct).ConfigureAwait(false);
     }
 
-    // Starts one scan over everything pending, whatever the quiet period says: a pass boundary is a
+    // Starts the scans over everything pending, whatever the quiet period says: a pass boundary is a
     // batch boundary.
     public Task FlushAsync(ICoveLibraryPort library, CancellationToken ct)
         => StartAsync(Take(), library, ct);
@@ -90,6 +99,12 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         }
     }
 
+    private void NoteUnderTheLock(int fileId)
+    {
+        _pending.Add(fileId);
+        _notedAt = clock.GetUtcNow();
+    }
+
     private int[] TakeUnderTheLock()
     {
         if (_pending.Count == 0)
@@ -106,14 +121,12 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
     {
         ArgumentNullException.ThrowIfNull(library);
 
-        if (batch.Length == 0)
+        foreach (var files in batch.Chunk(PendingCeiling))
         {
-            return;
-        }
-
-        if (!await library.StartFollowUpScanAsync(batch, ct).ConfigureAwait(false))
-        {
-            WhisparrSyncLog.FollowUpScanUnavailable(log, batch.Length);
+            if (!await library.StartFollowUpScanAsync(files, ct).ConfigureAwait(false))
+            {
+                WhisparrSyncLog.FollowUpScanUnavailable(log, files.Length);
+            }
         }
     }
 }

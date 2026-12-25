@@ -5,7 +5,21 @@ namespace WhisparrSync.Import;
 // What the ingest leaves to do once a file is in the library, away from the delivery, because
 // Whisparr waits for the answer to a delivery.
 internal sealed record ImportFollowUp(
-    FollowUpScanCoalescer Scan, ArrivedScenes Arrived, RenamerFollowUp Renamer);
+    FollowUpScanCoalescer Scan, ArrivedScenes Arrived, RenamerFollowUp Renamer)
+{
+    // The scan reads a file's name when it starts, so the file is noted for it once Renamer is done.
+    public async Task RenameThenScanAsync(int videoId, int fileId)
+    {
+        try
+        {
+            await Renamer.RaiseUpdatedAsync(videoId).ConfigureAwait(false);
+        }
+        finally
+        {
+            Scan.Note(fileId);
+        }
+    }
+}
 
 // The scenes whose file the library has just taken, until their performers are listed in Whisparr.
 // Held in memory only, and emptied after every page of a backstop walk, so it does not grow with the
