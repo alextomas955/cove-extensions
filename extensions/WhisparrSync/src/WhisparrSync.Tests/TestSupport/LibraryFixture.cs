@@ -64,23 +64,41 @@ internal sealed class LibraryFixture : IAsyncDisposable
     public async Task<int> SeedVideoWithFileAsync(
         string path, string? title = null, DateOnly? date = null)
     {
+        var videoId = await SeedVideoAsync(title, date);
+        await AttachFileAsync(videoId, path);
+        return videoId;
+    }
+
+    public async Task<int> SeedVideoAsync(string? title = null, DateOnly? date = null)
+    {
         var video = new Video { Title = title, Date = date };
         _db.Add(video);
         await _db.SaveChangesAsync(Ct);
-        await AttachFileAsync(video.Id, path);
         return video.Id;
     }
 
-    public async Task AttachFileAsync(int videoId, string path)
+    public async Task<int> AttachFileAsync(int videoId, string path)
     {
-        _db.Add(new VideoFile
+        var file = new VideoFile
         {
             Basename = path[(path.LastIndexOf('/') + 1)..],
             ParentFolder = await FolderAsync(path[..path.LastIndexOf('/')]),
             VideoId = videoId,
-        });
+        };
+        _db.Add(file);
+        await _db.SaveChangesAsync(Ct);
+        return file.Id;
+    }
+
+    // What Renamer's save does: the row keeps its key and the host recomputes its path.
+    public async Task RenameFileAsync(int fileId, string basename)
+    {
+        (await _db.Set<VideoFile>().FirstAsync(file => file.Id == fileId, Ct)).Basename = basename;
         await _db.SaveChangesAsync(Ct);
     }
+
+    public async Task<int> FileIdAtAsync(string path)
+        => (await _db.Set<VideoFile>().AsNoTracking().FirstAsync(file => file.Path == path, Ct)).Id;
 
     public async Task SeedIdentityAsync(int videoId, string endpoint, string remoteId)
     {

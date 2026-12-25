@@ -41,6 +41,15 @@ internal sealed class CoveLibraryPort(
             return new LibraryImport(LibraryImportOutcome.ServiceUnavailable, null);
         }
 
+        IReadOnlyList<int> heldBefore = videoId is null
+            ? []
+            : await db.Set<VideoFile>()
+                .AsNoTracking()
+                .Where(file => file.VideoId == videoId)
+                .Select(file => file.Id)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+
         // The host names an untitled item it is handed after the new file. The item is the one the
         // reader already has, so its title is read first and put back after the import.
         var earlierTitle = videoId is { } item
@@ -60,7 +69,7 @@ internal sealed class CoveLibraryPort(
                 await RestoreTitleAsync(imported, earlierTitle, ct).ConfigureAwait(false);
             }
 
-            return new LibraryImport(LibraryImportOutcome.Registered, imported);
+            return new LibraryImport(LibraryImportOutcome.Registered, imported) { HeldBefore = heldBefore };
         }
         // The two the host's own import raises: the file is gone by the time it looks, and the row
         // it resolved is claimed by no item. Narrow on purpose, so a broader failure is not hidden.
@@ -98,24 +107,23 @@ internal sealed class CoveLibraryPort(
         }
     }
 
-    public async Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct)
+    public async Task<int> DetachSupersededFilesAsync(
+        int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(keptPath);
+        ArgumentNullException.ThrowIfNull(superseded);
 
         // Tracked, because these rows are about to be written. The set is one item's files.
         var held = await db.Set<VideoFile>()
             .Where(file => file.VideoId == videoId)
             .ToListAsync(ct)
             .ConfigureAwait(false);
-        var kept = held.Find(
-            file => string.Equals(file.Path, keptPath, FilesystemPaths.PathComparison));
-        var superseded = held.Where(file => file != kept).ToList();
-        if (superseded.Count == 0)
+        var detached = held.Where(file => superseded.Contains(file.Id)).ToList();
+        if (detached.Count == 0 || held.Except(detached).MaxBy(file => file.Id) is not { } kept)
         {
             return 0;
         }
 
-        foreach (var file in superseded)
+        foreach (var file in detached)
         {
             file.VideoId = null;
         }
@@ -125,13 +133,13 @@ internal sealed class CoveLibraryPort(
         var video = await db.Set<Video>()
             .FirstOrDefaultAsync(item => item.Id == videoId, ct)
             .ConfigureAwait(false);
-        if (video is not null && superseded.Any(file => file.Id == video.PrimaryFileId))
+        if (video is not null && detached.Any(file => file.Id == video.PrimaryFileId))
         {
-            video.PrimaryFileId = kept?.Id;
+            video.PrimaryFileId = kept.Id;
         }
 
         await SaveAsync(ct).ConfigureAwait(false);
-        return superseded.Count;
+        return detached.Count;
     }
 
     public bool StartFollowUpScan(IReadOnlyList<string> paths)

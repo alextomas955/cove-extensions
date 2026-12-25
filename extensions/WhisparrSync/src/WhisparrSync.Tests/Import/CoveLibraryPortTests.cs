@@ -55,22 +55,24 @@ public sealed class CoveLibraryPortTests
             new HeldFile(videoId), await library.Port.HeldFileAtAsync("/data/Café/scene.mp4", Ct));
     }
 
-    // The host attaches the upgrade under the folder row it already has, whose spelling can differ
-    // from the instance's. Detached too, the upgrade would leave the scene with nothing to play.
+    // The host announces the import before it returns, so Renamer can have renamed the upgrade by the
+    // time the earlier file is detached. Detached too, the upgrade would leave the scene with nothing
+    // to play.
     [Fact]
-    public async Task AnUpgradeStoredInAnotherCaseIsKeptWhereThePlatformIgnoresCase()
+    public async Task AnUpgradeRenamedAsSoonAsItWasImportedIsTheFileTheSceneKeeps()
     {
-        Assert.SkipUnless(IgnoresCase, "needs a platform whose file names ignore case");
-        await using var library = await LibraryFixture.CreateAsync();
-        var videoId = await library.SeedVideoWithFileAsync("/data/Studio/first.mp4");
-        await library.AttachFileAsync(videoId, "/data/Studio/second.mp4");
+        var host = new TitleFillingScanService { RenamesTo = "A Title.mp4" };
+        await using var library = await LibraryFixture.CreateAsync(scan: host);
+        host.Library = library;
+        var videoId = await library.SeedVideoWithFileAsync("/data/first.mp4", title: "A Title");
 
+        var imported = await library.Port.ImportVideoAsync("/data/second.mp4", videoId, Ct);
         Assert.Equal(
-            1, await library.Port.DetachSupersededFilesAsync(videoId, "/data/studio/second.mp4", Ct));
+            1, await library.Port.DetachSupersededFilesAsync(videoId, imported.HeldBefore, Ct));
 
-        Assert.Equal("/data/Studio/second.mp4", await library.PrimaryFilePathOfAsync(videoId));
+        Assert.Equal("/data/A Title.mp4", await library.PrimaryFilePathOfAsync(videoId));
         Assert.Equal(
-            [("/data/Studio/first.mp4", null), ("/data/Studio/second.mp4", (int?)videoId)],
+            [("/data/A Title.mp4", (int?)videoId), ("/data/first.mp4", null)],
             await library.FilesAsync());
     }
 
@@ -87,7 +89,10 @@ public sealed class CoveLibraryPortTests
         await library.AttachFileAsync(videoId, "/data/second.mp4");
         Assert.Equal(2, await library.FileCountOfAsync(videoId));
 
-        Assert.Equal(1, await library.Port.DetachSupersededFilesAsync(videoId, "/data/second.mp4", Ct));
+        Assert.Equal(
+            1,
+            await library.Port.DetachSupersededFilesAsync(
+                videoId, [await library.FileIdAtAsync("/data/first.mp4")], Ct));
 
         Assert.Equal(1, await library.FileCountOfAsync(videoId));
         Assert.Equal(
@@ -111,18 +116,22 @@ public sealed class CoveLibraryPortTests
         await library.AttachFileAsync(videoId, "/data/second.mp4");
         Assert.Equal("/data/first.mp4", await library.PrimaryFilePathOfAsync(videoId));
 
-        await library.Port.DetachSupersededFilesAsync(videoId, "/data/second.mp4", Ct);
+        await library.Port.DetachSupersededFilesAsync(
+            videoId, [await library.FileIdAtAsync("/data/first.mp4")], Ct);
 
         Assert.Equal("/data/second.mp4", await library.PrimaryFilePathOfAsync(videoId));
     }
 
     [Fact]
-    public async Task ADetachOverAnItemHoldingOnlyTheKeptFileChangesNothing()
+    public async Task ADetachThatWouldLeaveTheItemWithNoFileChangesNothing()
     {
         await using var library = await LibraryFixture.CreateAsync();
         var videoId = await library.SeedVideoWithFileAsync("/data/new.mp4");
 
-        Assert.Equal(0, await library.Port.DetachSupersededFilesAsync(videoId, "/data/new.mp4", Ct));
+        Assert.Equal(
+            0,
+            await library.Port.DetachSupersededFilesAsync(
+                videoId, [await library.FileIdAtAsync("/data/new.mp4")], Ct));
 
         Assert.Equal([("/data/new.mp4", (int?)videoId)], await library.FilesAsync());
     }
@@ -135,8 +144,7 @@ public sealed class CoveLibraryPortTests
         await using var library = await LibraryFixture.CreateAsync();
         var videoId = await library.SeedVideoWithFileAsync("/data/second.mp4");
         await library.AttachFileAsync(videoId, "/data/first.mp4");
-        var holdingNothing = await library.SeedVideoWithFileAsync("/data/other.mp4");
-        Assert.Equal(1, await library.Port.DetachSupersededFilesAsync(holdingNothing, "/data/none.mp4", Ct));
+        var holdingNothing = await library.SeedVideoAsync();
 
         Assert.Equal(
             ["/data/first.mp4", "/data/second.mp4"], await library.Port.HeldFilePathsOfAsync(videoId, Ct));
@@ -475,12 +483,20 @@ public sealed class CoveLibraryPortTests
     {
         public LibraryFixture Library { get; set; } = null!;
 
+        // The name another extension gives the file before the import returns.
+        public string? RenamesTo { get; init; }
+
         public string StartScan(ScanOperationOptions? options = null) => throw new NotSupportedException();
 
         public async Task<int> ImportDownloadedVideoAsync(string path, int? videoId, CancellationToken ct = default)
         {
             var item = videoId ?? throw new NotSupportedException();
-            await Library.AttachFileAsync(item, path);
+            var file = await Library.AttachFileAsync(item, path);
+            if (RenamesTo is { } renamed)
+            {
+                await Library.RenameFileAsync(file, renamed);
+            }
+
             if (string.IsNullOrWhiteSpace(await Library.TitleOfAsync(item)))
             {
                 await Library.RetitleOutsideTheContextAsync(item, Path.GetFileNameWithoutExtension(path));

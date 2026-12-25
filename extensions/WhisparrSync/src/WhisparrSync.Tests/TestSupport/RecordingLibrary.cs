@@ -58,15 +58,19 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
         }
 
         return Task.FromResult(
-            new LibraryImport(LibraryImportOutcome.Registered, videoId ?? 1));
+            new LibraryImport(LibraryImportOutcome.Registered, videoId ?? 1) { HeldBefore = HeldBefore });
     }
 
-    public List<(int VideoId, string KeptPath)> Detached { get; } = [];
+    // The rows an import answers its item held before it.
+    public IReadOnlyList<int> HeldBefore { get; set; } = [];
 
-    public Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct)
+    public List<(int VideoId, IReadOnlyList<int> Files)> Detached { get; } = [];
+
+    public Task<int> DetachSupersededFilesAsync(
+        int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
-        Detached.Add((videoId, keptPath));
-        return Task.FromResult(1);
+        Detached.Add((videoId, superseded));
+        return Task.FromResult(superseded.Count);
     }
 
     public bool StartFollowUpScan(IReadOnlyList<string> paths)

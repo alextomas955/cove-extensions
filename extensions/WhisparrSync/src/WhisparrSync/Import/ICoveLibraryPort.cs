@@ -20,8 +20,18 @@ public enum LibraryImportOutcome
 }
 
 /// <summary>What one call to the host's own import produced.</summary>
-/// <remarks>The video key is null when the call registered nothing.</remarks>
-public sealed record LibraryImport(LibraryImportOutcome Outcome, int? VideoId);
+/// <remarks>
+/// The video key is null when the call registered nothing.
+/// <para>
+/// <c>HeldBefore</c> is the rows the item held before the call. The host announces the import before
+/// the call returns, so another extension can have renamed the new file already. A row's key does not
+/// change then, and its path does.
+/// </para>
+/// </remarks>
+public sealed record LibraryImport(LibraryImportOutcome Outcome, int? VideoId)
+{
+    public IReadOnlyList<int> HeldBefore { get; init; } = [];
+}
 
 /// <summary>A file row the library holds at one path.</summary>
 /// <remarks>
@@ -123,14 +133,15 @@ public interface ICoveLibraryPort
     Task<IReadOnlyList<string>> HeldFilePathsOfAsync(int videoId, CancellationToken ct);
 
     /// <summary>
-    /// Clears the video key on every file row of <paramref name="videoId"/> except the row at
-    /// <paramref name="keptPath"/>.
+    /// Clears the video key on the file rows of <paramref name="videoId"/> that
+    /// <paramref name="superseded"/> names.
     /// </summary>
     /// <remarks>
     /// The row's video key and nothing else. No file is moved, renamed or deleted in either
     /// system's storage, and this port declares no member that could.
     /// <para>
     /// The rows are one item's, so this is bounded by that item's file count, never by the library.
+    /// Where no other row would be left on the item, nothing is detached.
     /// </para>
     /// <para>
     /// The item's file count, duration, resolution and path figures are recomputed by the host's
@@ -138,7 +149,8 @@ public interface ICoveLibraryPort
     /// </para>
     /// </remarks>
     /// <returns>How many rows were detached.</returns>
-    Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct);
+    Task<int> DetachSupersededFilesAsync(
+        int videoId, IReadOnlyList<int> superseded, CancellationToken ct);
 
     /// <summary>Starts one host scan over <paramref name="paths"/> and returns without waiting.</summary>
     /// <remarks>
