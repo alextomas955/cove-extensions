@@ -208,8 +208,6 @@ test("states both figures while Whisparr lists fewer than the source counts", as
       providerCatalogueCount: 1205,
       cards: [CARD],
       catalogueSize: 12,
-      rangeFrom: 1,
-      rangeTo: 12,
     }),
   );
 
@@ -222,8 +220,6 @@ test("Refresh reads the instance's list again, and the first read takes the held
   const arriving = {
     cards: [CARD],
     catalogueSize: 12,
-    rangeFrom: 1,
-    rangeTo: 12,
     providerCatalogueCount: 1205,
   };
   tabOver(missingPage({ ...arriving, instanceCatalogueCount: 340 }));
@@ -300,8 +296,6 @@ const MISSING = "entity/studio/7/missing";
 const ARRIVING = {
   cards: [CARD],
   catalogueSize: 12,
-  rangeFrom: 1,
-  rangeTo: 12,
   providerCatalogueCount: 1205,
 };
 
@@ -391,8 +385,6 @@ test("an incomplete list keeps its cards and its toolbar under the notice", asyn
     missingPage({
       cards: [CARD],
       catalogueSize: 1,
-      rangeFrom: 1,
-      rangeTo: 1,
       instanceCatalogueCount: 2,
       providerCatalogueCount: null,
     }),
@@ -430,8 +422,6 @@ test("says which videos cannot be matched and links to them on the entity's Vide
     missingPage({
       cards: [CARD],
       catalogueSize: 1,
-      rangeFrom: 1,
-      rangeTo: 1,
       providerName: "StashDB",
       unmatchedVideos: { count: 40, total: 153, sourceDomain: "stashdb.org" },
     }),
@@ -454,8 +444,6 @@ test("says older scenes can be absent above the cards of a studio monitored for 
     missingPage({
       cards: [CARD],
       catalogueSize: 1,
-      rangeFrom: 1,
-      rangeTo: 1,
       instanceCatalogueCount: 3,
       providerCatalogueCount: 3806,
     }),
@@ -574,9 +562,6 @@ test("a refused read after a page landed takes away the pager and the gap line t
     missingPage({
       cards: [missingCard()],
       catalogueSize: 100,
-      lastPage: 3,
-      rangeFrom: 1,
-      rangeTo: 40,
       instanceCatalogueCount: 340,
       providerCatalogueCount: 1205,
     }),
@@ -612,8 +597,6 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
   const onePage = missingPage({
     cards: [CARD],
     catalogueSize: 1,
-    rangeFrom: 1,
-    rangeTo: 1,
   });
   tabOver(onePage);
   onRoute("GET", "entity/studio/7/missing", (call) =>
@@ -638,7 +621,7 @@ const NEIGHBOUR = missingCard({
 
 test("a press waits on its own card alone, and a refusal puts that card back as it was", async () => {
   const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2, rangeFrom: 1, rangeTo: 2 }));
+  tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
   const answer = Promise.withResolvers<Response>();
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, () => answer.promise);
 
@@ -673,7 +656,7 @@ async function monitorTheSelection(user: ReturnType<typeof userEvent.setup>): Pr
 
 test("a run that was not started says why and keeps the ticks", async () => {
   const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }));
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "providerUnreachable" });
 
   await monitorTheSelection(user);
@@ -686,7 +669,7 @@ test("a run that was not started says why and keeps the ticks", async () => {
 
 test("a run that left scenes unchanged says how many once it has ended", async () => {
   const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }));
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
   onRoute("GET", "job-status/job-1", {
     id: "job-1",
@@ -719,8 +702,6 @@ function tabFilteredTo2024(wholeList: () => Promise<Response>): void {
           missingPage({
             cards: [CARD],
             catalogueSize: 1,
-            rangeFrom: 1,
-            rangeTo: 1,
             facets: [YEAR],
           }),
         )
@@ -731,8 +712,6 @@ function tabFilteredTo2024(wholeList: () => Promise<Response>): void {
 const WHOLE_LIST = missingPage({
   cards: [CARD, OLDER],
   catalogueSize: 2,
-  rangeFrom: 1,
-  rangeTo: 2,
   facets: [YEAR],
 });
 
@@ -781,7 +760,7 @@ test("a run over a filtered list marks no card once the filter is cleared", asyn
   expect(screen.queryByText(copy.WORKING_IN_WHISPARR)).toBeNull();
 });
 
-const FIVE_PAGES = missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 200, lastPage: 5 });
+const FIVE_PAGES = missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 200 });
 
 function lastRead(): string {
   return callsTo("GET", MISSING).at(-1)?.query.toString() ?? "";
@@ -859,8 +838,6 @@ test("a page read without the exclusions shows its cards and warns they may incl
     missingPage({
       cards: [CARD],
       catalogueSize: 1,
-      rangeFrom: 1,
-      rangeTo: 1,
       refusal: "whisparrExclusionsNotRead",
     }),
   );
@@ -997,9 +974,7 @@ test("a search that matches nothing offers Clear search, which reads the list wi
   tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing");
   onRoute("GET", "entity/studio/7/missing", (call) =>
     jsonResponse(
-      call.query.has("q")
-        ? missingPage()
-        : missingPage({ cards: [CARD], catalogueSize: 1, rangeTo: 1 }),
+      call.query.has("q") ? missingPage() : missingPage({ cards: [CARD], catalogueSize: 1 }),
     ),
   );
 
@@ -1020,12 +995,10 @@ test("an address past the end of the list opens the last page", async () => {
   onRoute("GET", "entity/studio/7/missing", (call) =>
     jsonResponse(
       call.query.get("page") === "7"
-        ? missingPage({ catalogueSize: 6, lastPage: 1 })
+        ? missingPage({ catalogueSize: 6 })
         : missingPage({
             cards: [CARD],
             catalogueSize: 6,
-            lastPage: 1,
-            rangeTo: 1,
           }),
     ),
   );
@@ -1042,8 +1015,6 @@ test("states nothing where the source answered no figure", async () => {
       providerCatalogueCount: null,
       cards: [CARD],
       catalogueSize: 12,
-      rangeFrom: 1,
-      rangeTo: 12,
     }),
   );
 
@@ -1083,8 +1054,6 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
     missingPage({
       cards: [missingCard()],
       catalogueSize: 1,
-      rangeFrom: 1,
-      rangeTo: 1,
     }),
     "allScenes",
     "/studios/7",
@@ -1118,7 +1087,7 @@ test.each([
       agreement: "nothingResolved",
     });
     tabOver(
-      missingPage({ cards: [missingCard()], catalogueSize: 1, rangeFrom: 1, rangeTo: 1 }),
+      missingPage({ cards: [missingCard()], catalogueSize: 1 }),
       "allScenes",
       "/studios/7",
       failing,
@@ -1140,8 +1109,6 @@ test("an account that cannot configure extensions is told so once, and every car
     missingPage({
       cards: [missingCard()],
       catalogueSize: 1,
-      rangeFrom: 1,
-      rangeTo: 1,
     }),
     "allScenes",
     "/studios/7",

@@ -10,8 +10,6 @@ function pageOf(cards: MissingCard[], refusal: MissingRefusalKind): MissingPageV
   return missingPage({
     cards,
     catalogueSize: cards.length,
-    rangeFrom: cards.length === 0 ? 0 : 1,
-    rangeTo: cards.length,
     refusal,
   });
 }
@@ -72,7 +70,7 @@ describe("every situation the grid cannot show cards in says which one it is", (
 
   it("claims nothing for an empty page in a list that still holds scenes", () => {
     // A page past the end: every empty-list reason would contradict the size beside the grid.
-    const pastTheEnd = { ...pageOf([], "none"), catalogueSize: 665, lastPage: 17 };
+    const pastTheEnd = { ...pageOf([], "none"), catalogueSize: 665 };
 
     expect(deriveGridState(situation({ view: pastTheEnd }))).toBeNull();
   });

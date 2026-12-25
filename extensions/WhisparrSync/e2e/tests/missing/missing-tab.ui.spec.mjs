@@ -35,11 +35,6 @@ async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
       json: missingPage({
         cards: scenes.slice(from, from + SCENES_ON_A_PAGE),
         catalogueSize: scenes.length,
-        page: asked,
-        perPage: SCENES_ON_A_PAGE,
-        lastPage: 2,
-        rangeFrom: from + 1,
-        rangeTo: from + SCENES_ON_A_PAGE,
         facets: [
           { key: "performer", label: "Performer", values: [PERFORMER], reportedValueCount: 1 },
         ],

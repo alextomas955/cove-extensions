@@ -26,7 +26,6 @@ public sealed class MissingQueryBindingTests
     {
         var view = await PlanOverAsync(Listing("a", "b", "c"), page: 2, perPage: 2);
 
-        Assert.Equal(2, view.Page);
         Assert.Equal(["c"], view.Cards.Select(card => card.ProviderSceneId));
     }
 
@@ -37,7 +36,6 @@ public sealed class MissingQueryBindingTests
             Listing(("later", "2024-01-01"), ("earlier", "2020-01-01")),
             sort: InstanceCatalogueLogic.OldestFirst);
 
-        Assert.Equal(InstanceCatalogueLogic.OldestFirst, view.SortInForce);
         Assert.Equal(["earlier", "later"], view.Cards.Select(card => card.ProviderSceneId));
     }
 
@@ -78,16 +76,13 @@ public sealed class MissingQueryBindingTests
     }
 
     [Fact]
-    public async Task TheAnswerCarriesTheMenusTheScenesFillAndTheSortsOffered()
+    public async Task TheAnswerCarriesTheMenusTheScenesFill()
     {
         var view = await PlanOverAsync(WithPerformers());
 
         var menu = Assert.Single(view.Facets);
         Assert.Equal("performer", menu.Key);
         Assert.Equal("mia", Assert.Single(menu.Values).Value);
-        Assert.Equal(
-            [.. InstanceCatalogueLogic.Sorts.Select(sort => sort.Value)],
-            view.Sorts.Select(sort => sort.Value));
     }
 
     [Fact]
@@ -110,7 +105,7 @@ public sealed class MissingQueryBindingTests
             PlannerOver(identity: ResolvedStudio),
             TestCt);
 
-        Assert.Equal(120, Assert.IsType<Ok<MissingPageView>>(answered.Result).Value!.PerPage);
+        Assert.IsType<Ok<MissingPageView>>(answered.Result);
     }
 
     [Theory]

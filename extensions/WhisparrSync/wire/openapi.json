@@ -4554,20 +4554,12 @@
         "required": [
           "cards",
           "catalogueSize",
-          "sizeIsLowerBound",
           "instanceCatalogueCount",
           "providerCatalogueCount",
           "excludedCount",
           "unmatchedVideos",
-          "page",
-          "perPage",
-          "lastPage",
-          "rangeFrom",
-          "rangeTo",
           "refusal",
           "facets",
-          "sorts",
-          "sortInForce",
           "providerName"
         ],
         "type": "object",
@@ -4581,9 +4573,6 @@
           "catalogueSize": {
             "type": "integer",
             "format": "int32"
-          },
-          "sizeIsLowerBound": {
-            "type": "boolean"
           },
           "instanceCatalogueCount": {
             "type": "integer",
@@ -4610,26 +4599,6 @@
               }
             ]
           },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "perPage": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "lastPage": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "rangeFrom": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "rangeTo": {
-            "type": "integer",
-            "format": "int32"
-          },
           "refusal": {
             "$ref": "#/components/schemas/MissingRefusalKind"
           },
@@ -4638,18 +4607,6 @@
             "items": {
               "$ref": "#/components/schemas/MissingFacetMenu"
             }
-          },
-          "sorts": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MissingSortOption"
-            }
-          },
-          "sortInForce": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "providerName": {
             "type": [
@@ -4728,21 +4685,6 @@
           "unmonitored",
           "statusUnknown"
         ]
-      },
-      "MissingSortOption": {
-        "required": [
-          "value",
-          "label"
-        ],
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          }
-        }
       },
       "MissingTrackOutcome": {
         "enum": [

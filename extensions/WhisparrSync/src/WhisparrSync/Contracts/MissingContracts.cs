@@ -276,13 +276,6 @@ public sealed record MissingFacetMenu(
     IReadOnlyList<MissingFacetValue> Values,
     int ReportedValueCount);
 
-/// <summary>One ordering the Missing tab offers.</summary>
-/// <remarks>
-/// The orderings are a fixed list this extension applies to the instance's catalogue. The value
-/// names the ordering and its direction together.
-/// </remarks>
-public sealed record MissingSortOption(string Value, string Label);
-
 /// <summary>The entity's videos that carry no identifier from the source the instance uses.</summary>
 /// <remarks>
 /// No such video can be matched to a scene, so a scene the reader has can be listed as missing.
@@ -298,12 +291,7 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// <para>
 /// <c>CatalogueSize</c> is how many scenes this page was drawn from: the instance's catalogue less
 /// what the library holds and less what the reader excluded, narrowed by the search and the filters
-/// in force. It is the figure the count line renders, so it counts what a reader could page
-/// through. <c>SizeIsLowerBound</c> says the provider's figure is a floor rather than a count, so
-/// the count line renders a trailing plus; the badge carries the plain figure either way, the host
-/// taking a number. <c>LastPage</c> is held apart from <c>CatalogueSize</c> because a page count
-/// derived from the size would offer pages past a provider ceiling, and one provider clamps a page
-/// number past its own and re-serves the last page rather than answering an error.
+/// in force. It is what a reader can page through, so the pager works out its pages from it.
 /// </para>
 /// <para>
 /// <c>InstanceCatalogueCount</c> and <c>ProviderCatalogueCount</c> are the entity's whole
@@ -319,8 +307,6 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 /// video of the entity carries an identifier from the source, and where the page has no card.
 /// </para>
 /// <para>
-/// <c>SortInForce</c> is the ordering this page was read under, which is the provider's own where
-/// the caller named none, and is null only on a refused page.
 /// <c>ProviderName</c> is carried on the page rather than held by the surface, because which source
 /// answers is the connected instance's choice. It is null on a page refused before the instance said
 /// which source it reads.
@@ -329,20 +315,12 @@ public sealed record MissingUnmatchedVideos(int Count, int Total, string SourceD
 public sealed record MissingPageView(
     IReadOnlyList<MissingCard> Cards,
     int CatalogueSize,
-    bool SizeIsLowerBound,
     int InstanceCatalogueCount,
     int? ProviderCatalogueCount,
     int ExcludedCount,
     MissingUnmatchedVideos? UnmatchedVideos,
-    int Page,
-    int PerPage,
-    int LastPage,
-    int RangeFrom,
-    int RangeTo,
     MissingRefusalKind Refusal,
     IReadOnlyList<MissingFacetMenu> Facets,
-    IReadOnlyList<MissingSortOption> Sorts,
-    string? SortInForce,
     string? ProviderName);
 
 /// <summary>How many scenes of one entity are missing, as the tab badge reads it.</summary>

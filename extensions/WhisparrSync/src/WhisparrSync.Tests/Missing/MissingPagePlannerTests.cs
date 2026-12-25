@@ -59,8 +59,6 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(35, view.Cards.Count);
         Assert.Equal(35, view.CatalogueSize);
         Assert.Equal(35, count.Count);
-        Assert.Equal(1, view.RangeFrom);
-        Assert.Equal(35, view.RangeTo);
     }
 
     // The instance builds its catalogue over the minutes after an entity is added, so the two
@@ -300,8 +298,7 @@ public sealed class MissingPagePlannerTests
         Assert.Empty(held.Facets);
     }
 
-    // The narrowing applies before paging, so the range and the last page count only the scenes in
-    // the state picked.
+    // The narrowing applies before paging, so the size counts only the scenes in the state picked.
     [Fact]
     public async Task AStatusNarrowingKeepsOnlyScenesInThatStateAcrossTheWholeSet()
     {
@@ -331,7 +328,6 @@ public sealed class MissingPagePlannerTests
             TestCt);
 
         Assert.Equal(3, unmonitored.CatalogueSize);
-        Assert.Equal(2, unmonitored.LastPage);
         Assert.Equal(["b", "d"], unmonitored.Cards.Select(card => card.ProviderSceneId));
         Assert.Equal(["a", "c"], monitored.Cards.Select(card => card.ProviderSceneId));
     }
@@ -367,7 +363,6 @@ public sealed class MissingPagePlannerTests
             .PlanAsync(Request(), Context(instance), NullLogger.Instance, TestCt);
 
         Assert.Equal(["newer", "older", "undated"], view.Cards.Select(card => card.ProviderSceneId));
-        Assert.Equal(InstanceCatalogueLogic.NewestFirst, view.SortInForce);
     }
 
     [Theory]
@@ -389,7 +384,6 @@ public sealed class MissingPagePlannerTests
             TestCt);
 
         Assert.Equal([first, second], view.Cards.Select(card => card.ProviderSceneId));
-        Assert.Equal(ordering, view.SortInForce);
     }
 
     [Fact]
@@ -405,7 +399,6 @@ public sealed class MissingPagePlannerTests
         var past = await planner.PlanAsync(
             Request() with { Page = 9, PerPage = 2 }, Context(instance), NullLogger.Instance, TestCt);
 
-        Assert.Equal(3, first.LastPage);
         Assert.Equal(2, first.Cards.Count);
         Assert.Empty(
             first.Cards.Select(card => card.ProviderSceneId)
@@ -413,10 +406,10 @@ public sealed class MissingPagePlannerTests
         Assert.Empty(past.Cards);
     }
 
-    // The tab moves a reader on a page past the end to the last page, so the answer keeps the size
-    // and the last page and names no range it does not hold.
+    // The tab moves a reader on a page past the end to the last page, which it works out from the
+    // size.
     [Fact]
-    public async Task APagePastTheEndNamesNoRangeAndKeepsTheSize()
+    public async Task APagePastTheEndKeepsTheSize()
     {
         var instance = InstanceListing(ScenesNamed("a", "b", "c", "d", "e"));
 
@@ -425,24 +418,6 @@ public sealed class MissingPagePlannerTests
 
         Assert.Empty(past.Cards);
         Assert.Equal(5, past.CatalogueSize);
-        Assert.Equal(3, past.LastPage);
-        Assert.Equal(0, past.RangeFrom);
-        Assert.Equal(0, past.RangeTo);
-    }
-
-    [Fact]
-    public async Task ARefusedPageNamesNoOrdering()
-    {
-        var instance = InstanceListing(ScenesNamed("a"));
-
-        var view = await PlannerOver(identity: null).PlanAsync(
-            Request() with { Sort = InstanceCatalogueLogic.TitleAscending },
-            Context(instance),
-            NullLogger.Instance,
-            TestCt);
-
-        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, view.Refusal);
-        Assert.Null(view.SortInForce);
     }
 
     [Fact]

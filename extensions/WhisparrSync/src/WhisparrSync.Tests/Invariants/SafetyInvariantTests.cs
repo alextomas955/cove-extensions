@@ -375,7 +375,6 @@ public sealed class SafetyInvariantTests
         var view = await DeriveAsync(scenes, [.. scenes.Take(owned)], instance);
 
         Assert.Equal(expected, view.Cards.Count);
-        Assert.True(view.Cards.Count <= view.PerPage);
     }
 
     // The instance narrows that route by no parameter, so a read per card would transfer the whole

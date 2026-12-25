@@ -69,7 +69,7 @@ internal sealed class MissingPagePlanner(
                 Provider: { } provider,
             })
         {
-            return Refused(request, derived.Refusal, catalogue);
+            return Refused(derived.Refusal, catalogue);
         }
 
         var counted = await catalogue
@@ -115,9 +115,6 @@ internal sealed class MissingPagePlanner(
         return new MissingPageView(
             cards,
             page.CatalogueSize,
-            // The instance listed its whole catalogue for the entity, so the figure is a count and
-            // never a floor the source would not serve past.
-            false,
             derived.Listed,
             counted,
             derived.Excluded,
@@ -125,15 +122,8 @@ internal sealed class MissingPagePlanner(
                 ? null
                 : await UnmatchedVideosAsync(request, provider.IdentityEndpoint, ct)
                     .ConfigureAwait(false),
-            request.Page,
-            request.PerPage,
-            page.LastPage,
-            page.RangeFrom,
-            page.RangeTo,
             derived.Refusal,
             menus,
-            InstanceCatalogueLogic.Sorts,
-            request.Sort is { Length: > 0 } sort ? sort : InstanceCatalogueLogic.NewestFirst,
             catalogue.ProviderName);
     }
 
@@ -404,25 +394,15 @@ internal sealed class MissingPagePlanner(
             scene.Tags,
             scene.Monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored);
 
-    // The range is empty and no ordering is in force, because no provider was asked.
-    private static MissingPageView Refused(
-        MissingPageRequest request, MissingRefusalKind refusal, IProviderCatalogue catalogue)
+    private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(
             [],
             0,
-            SizeIsLowerBound: false,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
             ExcludedCount: 0,
             UnmatchedVideos: null,
-            request.Page,
-            request.PerPage,
-            LastPage: 1,
-            RangeFrom: 0,
-            RangeTo: 0,
             refusal,
             [],
-            [],
-            SortInForce: null,
             catalogue.ProviderName);
 }

@@ -71,7 +71,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (context is null)
         {
-            return TypedResults.Ok(RefusedPage(readPage, readPerPage, refusal, providerName: null));
+            return TypedResults.Ok(RefusedPage(refusal, providerName: null));
         }
 
         var request = new MissingPageRequest(
@@ -94,10 +94,7 @@ public sealed partial class WhisparrSync
             WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(
                 RefusedPage(
-                    readPage,
-                    readPerPage,
-                    MissingRefusalKind.ProviderUnreachable,
-                    planner.ProviderName(context.Source)));
+                    MissingRefusalKind.ProviderUnreachable, planner.ProviderName(context.Source)));
         }
     }
 
@@ -192,25 +189,16 @@ public sealed partial class WhisparrSync
             MissingRefusalKind.None);
     }
 
-    private static MissingPageView RefusedPage(
-        int page, int perPage, MissingRefusalKind refusal, string? providerName)
+    private static MissingPageView RefusedPage(MissingRefusalKind refusal, string? providerName)
         => new(
             Cards: [],
             CatalogueSize: 0,
-            SizeIsLowerBound: false,
             InstanceCatalogueCount: 0,
             ProviderCatalogueCount: null,
             ExcludedCount: 0,
             UnmatchedVideos: null,
-            page,
-            perPage,
-            LastPage: 1,
-            RangeFrom: 0,
-            RangeTo: 0,
             refusal,
             Facets: [],
-            Sorts: [],
-            SortInForce: null,
             providerName);
 
     // A page size above the bound is refused, not clamped. Clamping would answer a different page

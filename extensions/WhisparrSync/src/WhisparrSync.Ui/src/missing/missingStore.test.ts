@@ -9,10 +9,7 @@ const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
 
 // One card, named after its page so one landing can be told apart from another.
 const answerFor = (page: number) =>
-  ({
-    cards: [{ providerSceneId: `scene-on-page-${String(page)}` }],
-    page,
-  }) as never;
+  ({ cards: [{ providerSceneId: `scene-on-page-${String(page)}` }] }) as never;
 
 describe("createMissingStore", () => {
   it("resets what the presses claimed when a different entity mounts", () => {

@@ -85,7 +85,7 @@ public sealed class MissingMonitorAllTests
             var view = (await answered.Content.ReadFromJsonAsync<MissingPageView>(TestCt))!;
 
             drawn.AddRange(view.Cards.Select(card => card.ProviderSceneId));
-            if (page >= view.LastPage)
+            if (drawn.Count >= view.CatalogueSize)
             {
                 return drawn;
             }

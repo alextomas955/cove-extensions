@@ -20,17 +20,13 @@ const SECOND_SCENE = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 const MISSING = "entity/studio/42/missing";
 const STARTED = { jobId: "job-1", refusal: "none" };
 
-function pageAnswer(page: number, cards: string[] = []): MissingPageView {
-  return missingPage({
-    cards: cards.map((providerSceneId) => missingCard({ providerSceneId })),
-    page,
-    lastPage: 3,
-  });
+function pageAnswer(...cards: string[]): MissingPageView {
+  return missingPage({ cards: cards.map((providerSceneId) => missingCard({ providerSceneId })) });
 }
 
 beforeEach(() => {
   resetHost();
-  onRoute("GET", MISSING, pageAnswer(1));
+  onRoute("GET", MISSING, pageAnswer());
   onRoute("POST", `${MISSING}/bulk-monitor`, STARTED);
   onRoute("POST", `${MISSING}/monitor-all`, STARTED);
   onRoute("POST", `${MISSING}/unmonitor-all`, STARTED);
@@ -233,7 +229,7 @@ test("reads the list by itself once the studio was added in Whisparr", async () 
     expect(result.current.state.view?.refusal).toBe("entityNotInWhisparr");
   });
 
-  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  onRoute("GET", MISSING, pageAnswer(FIRST_SCENE));
   onRoute("GET", "entity/studio/42/monitoring", STUDIO_READING);
   await act(() =>
     client.refetchQueries({
@@ -266,7 +262,6 @@ test("once the count stops moving, a page turn reads the held list", async () =>
       catalogueSize: 1,
       instanceCatalogueCount: 1204,
       providerCatalogueCount: 1205,
-      lastPage: 3,
     }),
   );
   const hook = await mounted();
@@ -318,9 +313,9 @@ test("keeps the previous page on screen while the next one is read", async () =>
   onRoute("GET", MISSING, (call) =>
     call.query.get("page") === "2"
       ? new Promise<Response>((resolve) => {
-          releaseSecond = () => void jsonResponse(pageAnswer(2)).then(resolve);
+          releaseSecond = () => void jsonResponse(pageAnswer(SECOND_SCENE)).then(resolve);
         })
-      : jsonResponse(pageAnswer(1)),
+      : jsonResponse(pageAnswer(FIRST_SCENE)),
   );
   const hook = await mounted();
 
@@ -329,7 +324,7 @@ test("keeps the previous page on screen while the next one is read", async () =>
   await waitFor(() => {
     expect(callsTo("GET", MISSING).map((call) => call.query.get("page"))).toEqual(["1", "2"]);
   });
-  expect(hook.result.current.state.view?.page).toBe(1);
+  expect(hook.result.current.state.view?.cards[0].providerSceneId).toBe(FIRST_SCENE);
   expect(hook.result.current.state.read).toEqual({
     reading: true,
     failed: false,
@@ -340,7 +335,7 @@ test("keeps the previous page on screen while the next one is read", async () =>
     releaseSecond();
   });
   await waitFor(() => {
-    expect(hook.result.current.state.view?.page).toBe(2);
+    expect(hook.result.current.state.view?.cards[0].providerSceneId).toBe(SECOND_SCENE);
   });
 });
 
@@ -363,7 +358,7 @@ test("does not keep another entity's page on screen while this one is read", asy
 
 // The pill holds what the press answered until the read it set off lands, then follows that read.
 test("a card press that took reads the page again and gives way to it", async () => {
-  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  onRoute("GET", MISSING, pageAnswer(FIRST_SCENE));
   const { result } = await mounted();
 
   act(() => {
@@ -386,7 +381,7 @@ test("a card press that took reads the page again and gives way to it", async ()
 
 // The server has dropped its held copy, so the read shows the list as Whisparr now holds it.
 test("a search that found no entry reads the page again", async () => {
-  onRoute("GET", MISSING, pageAnswer(1, [FIRST_SCENE]));
+  onRoute("GET", MISSING, pageAnswer(FIRST_SCENE));
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
     state: "notAdded",
     refusal: "whisparrHasNoEntryForScene",
@@ -406,7 +401,7 @@ test("a Refresh whose fresh read fails asks Whisparr again on the retry", async 
   let reads = 0;
   onRoute("GET", MISSING, () => {
     reads += 1;
-    return reads === 2 ? jsonResponse(null, 503) : jsonResponse(pageAnswer(1));
+    return reads === 2 ? jsonResponse(null, 503) : jsonResponse(pageAnswer());
   });
   const hook = await mounted();
 

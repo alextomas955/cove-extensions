@@ -7,10 +7,7 @@ namespace WhisparrSync.Missing;
 /// <summary>One page of an entity's catalogue, as the instance's own scene list pages into.</summary>
 internal sealed record InstanceCataloguePage(
     IReadOnlyList<WhisparrCatalogueScene> Scenes,
-    int CatalogueSize,
-    int LastPage,
-    int RangeFrom,
-    int RangeTo);
+    int CatalogueSize);
 
 /// <summary>
 /// Turns the scenes the instance lists for one entity into the page a reader asked for.
@@ -39,15 +36,6 @@ internal static class InstanceCatalogueLogic
     internal const string MonitoredStatus = "monitored";
     internal const string UnmonitoredStatus = "unmonitored";
 
-    /// <summary>The orderings this source offers, which it applies itself.</summary>
-    internal static IReadOnlyList<MissingSortOption> Sorts { get; } =
-    [
-        new MissingSortOption(NewestFirst, "Newest first"),
-        new MissingSortOption(OldestFirst, "Oldest first"),
-        new MissingSortOption(TitleAscending, "Title A-Z"),
-        new MissingSortOption(TitleDescending, "Title Z-A"),
-    ];
-
     internal static List<WhisparrCatalogueScene> NarrowedInOrder(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
         string? sort,
@@ -75,7 +63,6 @@ internal static class InstanceCatalogueLogic
         // Counted from one, and a page past the end answers empty rather than the last page again:
         // a pager that re-serves a page silently repeats scenes a reader has already acted on.
         var bounded = Math.Max(1, perPage);
-        var lastPage = size == 0 ? 1 : (size + bounded - 1) / bounded;
         var at = Math.Max(1, page);
         var skipped = (at - 1) * bounded;
 
@@ -83,12 +70,7 @@ internal static class InstanceCatalogueLogic
             ? []
             : narrowed.Skip(skipped).Take(bounded).ToArray();
 
-        return new InstanceCataloguePage(
-            taken,
-            size,
-            lastPage,
-            taken.Length == 0 ? 0 : skipped + 1,
-            taken.Length == 0 ? 0 : skipped + taken.Length);
+        return new InstanceCataloguePage(taken, size);
     }
 
     /// <summary>
