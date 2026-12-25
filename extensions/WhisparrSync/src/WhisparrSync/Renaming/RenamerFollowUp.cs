@@ -3,8 +3,9 @@ using WhisparrSync.Setup;
 namespace WhisparrSync.Renaming;
 
 // One download in the library that Whisparr records under the library's own file name. The file is the
-// row the follow-up scan covers once the scene is linked.
-internal sealed record DownloadToLink(int VideoId, string RemoteId, int FileId);
+// row the follow-up scan covers once the scene is linked. TellRenamer is set where no update of the
+// video was raised that Renamer could act on.
+internal sealed record DownloadToLink(int VideoId, string RemoteId, int FileId, bool TellRenamer);
 
 // What an import leaves to do where Renamer is active. Renamer renames the library's own file. A
 // download outside the tree is recorded in Whisparr under that file's name, so a rename makes Whisparr
@@ -14,7 +15,9 @@ internal sealed record DownloadToLink(int VideoId, string RemoteId, int FileId);
 // Held in memory only. A download a restart loses keeps the library's name in Whisparr until its scene
 // is linked.
 internal sealed class RenamerFollowUp(
-    RenamerPresence renamer, Action<IReadOnlyList<DownloadToLink>> startLinking)
+    RenamerPresence renamer,
+    Action<IReadOnlyList<DownloadToLink>> startLinking,
+    Action<int> publishUpdated)
 {
     // What one job links, and the most that waits for a wake.
     internal const int BatchCeiling = 100;
@@ -24,6 +27,9 @@ internal sealed class RenamerFollowUp(
 
     // An unread answer counts as absent, so nothing changes for a reader who may not have Renamer.
     public bool IsActive => renamer.IsActive() is true;
+
+    // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to.
+    public void PublishUpdated(int videoId) => publishUpdated(videoId);
 
     public void NoteToLink(DownloadToLink download)
     {

@@ -207,22 +207,30 @@ internal sealed class ImportCore(
             await DetachSupersededAsync(upgraded, imported.HeldBefore, ct).ConfigureAwait(false);
         }
 
-        if (identity is { } named && imported.VideoId is { } item)
-        {
-            await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
-        }
+        var detailsSaved = identity is { } named
+            && imported.VideoId is { } item
+            && await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
 
         if (imported is { VideoId: { } holder, FileId: { } added })
         {
-            await FollowUpAsync(reading, libraryPath, new TakenFile(holder, added), identity, ct)
+            await FollowUpAsync(
+                    reading,
+                    libraryPath,
+                    new TakenFile(holder, added, repointedTo is null, detailsSaved),
+                    identity,
+                    ct)
                 .ConfigureAwait(false);
         }
     }
 
-    private sealed record TakenFile(int VideoId, int FileId);
+    // DetailsSaved is set by the one delivery that gave the video its details.
+    private sealed record TakenFile(int VideoId, int FileId, bool MayBeNew, bool DetailsSaved);
 
-    // Where the scene is to be linked first, the job that links it notes the file for the scan, so the
-    // scan does not cover a name Renamer is about to change.
+    // Renamer acts on an update, and Cove raises only a creation for a new video, before it has the
+    // details Renamer names it from. So the update is raised here, once: by the delivery that saved the
+    // details, or by the job that links the scene, where a rename would otherwise make Whisparr lose
+    // the file. Both note the file for the scan after the update, so the scan does not cover a name
+    // Renamer is about to change.
     private async Task FollowUpAsync(
         PathCandidateReading reading,
         string libraryPath,
@@ -235,8 +243,14 @@ internal sealed class ImportCore(
             && !reading.Candidates.Any(path => TreePathGuard.IsInsideATree(path, library.LibraryRoots))
             && !IsLinked(libraryPath, remoteId))
         {
-            followUp.Renamer.NoteToLink(new DownloadToLink(file.VideoId, remoteId, file.FileId));
+            followUp.Renamer.NoteToLink(new DownloadToLink(
+                file.VideoId, remoteId, file.FileId, file.MayBeNew || file.DetailsSaved));
             return;
+        }
+
+        if (followUp.Renamer.IsActive && file.DetailsSaved)
+        {
+            followUp.Renamer.PublishUpdated(file.VideoId);
         }
 
         await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
@@ -320,20 +334,24 @@ internal sealed class ImportCore(
     // configuration at that call would make it safe over a reader's own values. So it runs where the
     // item carried no row for the source before this delivery, and again only where the item has no
     // details at all, which is what a source that did not answer leaves.
-    private async Task StampAndEnrichAsync(
+    //
+    // Answers whether this call gave the item its details. A source whose record is empty leaves the
+    // item without any, and the merge runs again at every later delivery.
+    private async Task<bool> StampAndEnrichAsync(
         DeliveredIdentity identity, int videoId, CancellationToken ct)
     {
         if (!await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                 .ConfigureAwait(false)
             && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
         {
-            return;
+            return false;
         }
 
         try
         {
-            await library.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-                .ConfigureAwait(false);
+            return await library.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
+                    .ConfigureAwait(false)
+                && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -354,6 +372,8 @@ internal sealed class ImportCore(
             WhisparrSyncLog.EnrichmentContained(log, identity.Source, classified);
         }
 #pragma warning restore CA1031
+
+        return false;
     }
 
     private sealed record DeliveredIdentity(
@@ -421,18 +441,21 @@ internal sealed class ImportCore(
 
             // The identity is still written where the item carries none: the channel that arrives
             // first may be the one that reads no identifier.
-            if (identity is { } carried)
-            {
-                await StampAndEnrichAsync(carried, held, ct).ConfigureAwait(false);
-            }
+            var detailsSaved = identity is { } carried
+                && await StampAndEnrichAsync(carried, held, ct).ConfigureAwait(false);
 
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted
             // after the host committed and before it could be noted. An earlier pass that read the
-            // same record has covered it.
-            if (!candidate.ReadByAnEarlierPass)
+            // same record has covered it, except for what waited on the item's details.
+            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.Renamer.IsActive))
             {
-                await FollowUpAsync(reading, path, new TakenFile(held, row.FileId), identity, ct)
+                await FollowUpAsync(
+                        reading,
+                        path,
+                        new TakenFile(held, row.FileId, MayBeNew: true, detailsSaved),
+                        identity,
+                        ct)
                     .ConfigureAwait(false);
             }
 

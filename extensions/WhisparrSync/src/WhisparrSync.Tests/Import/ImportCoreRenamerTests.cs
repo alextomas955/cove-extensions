@@ -38,8 +38,9 @@ public sealed class ImportCoreRenamerTests
 
         var batch = Assert.Single(ingest.StartedLinking());
         var download = Assert.Single(batch);
-        Assert.Equal((1, RemoteId), (download.VideoId, download.RemoteId));
+        Assert.Equal((1, RemoteId, true), (download.VideoId, download.RemoteId, download.TellRenamer));
         Assert.Equal(InTheLibrary, ingest.Library.FilePaths[download.FileId]);
+        Assert.Empty(ingest.UpdatesPublished);
         Assert.Empty(await ingest.ScannedAsync());
     }
 
@@ -54,6 +55,7 @@ public sealed class ImportCoreRenamerTests
         await ingest.DeliverAsync(InTheLibrary);
 
         Assert.Empty(ingest.StartedLinking());
+        Assert.Empty(ingest.UpdatesPublished);
         Assert.Equal([InTheLibrary], await ingest.ScannedAsync());
     }
 
@@ -92,18 +94,84 @@ public sealed class ImportCoreRenamerTests
         Assert.Empty(ingest.StartedLinking());
     }
 
+    // Cove raises only a creation for a new video, and Renamer listens for updates. The scan is noted
+    // after the update, so it starts after the rename.
+    [Fact]
+    public async Task ANewVideoThatArrivedInTheTreeRaisesOneUpdateBeforeItsFileIsNotedForTheScan()
+    {
+        var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
+        ingest.Links.AnswerLink(PlacedFromTheTree, LinkOutcome.Linked);
+
+        await ingest.DeliverAsync(InTheTree);
+
+        Assert.Equal([1], ingest.UpdatesPublished);
+        Assert.False(ingest.ScanWasPendingAtAnUpdate);
+
+        ingest.Library.Holds(PlacedFromTheTree, 1);
+        await ingest.DeliverAsync(InTheTree);
+        await ingest.DeliverAsync(InTheTree, readByAnEarlierPass: true);
+
+        Assert.Equal([1], ingest.UpdatesPublished);
+    }
+
+    // Cove raised an update for it when the file was added.
+    [Fact]
+    public async Task ANewFileOfAVideoWithDetailsRaisesNoUpdate()
+    {
+        var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
+        ingest.Library.ExistingIdentities.Add((1, "https://stashdb.org/graphql", RemoteId));
+        ingest.Links.AnswerLink(PlacedFromTheTree, LinkOutcome.Linked);
+
+        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync(InTheTree));
+
+        Assert.Empty(ingest.UpdatesPublished);
+    }
+
+    // The backstop reads the record at its mark on every pass, and asks for the details each time while
+    // the video has none. Only the pass that saved them raises the update.
+    [Fact]
+    public async Task AVideoGivenItsDetailsByALaterPassRaisesItsUpdateThenAndOnlyOnce()
+    {
+        var ingest = new Ingest(RenamerHost.WithRenamer().Presence);
+        ingest.Links.AnswerLink(PlacedFromTheTree, LinkOutcome.Linked);
+        ingest.Library.WithNoDetails.Add(1);
+        await ingest.DeliverAsync(InTheTree);
+        ingest.Library.Holds(PlacedFromTheTree, 1);
+        await ingest.DeliverAsync(InTheTree, readByAnEarlierPass: true);
+
+        Assert.Empty(ingest.UpdatesPublished);
+
+        ingest.Library.Enriching = () => ingest.Library.WithNoDetails.Clear();
+        await ingest.DeliverAsync(InTheTree, readByAnEarlierPass: true);
+        await ingest.DeliverAsync(InTheTree, readByAnEarlierPass: true);
+
+        Assert.Equal([1], ingest.UpdatesPublished);
+    }
+
+    private sealed class MovedClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = Changed;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private sealed class Ingest
     {
-        private readonly FollowUpScanCoalescer _scan = new(
-            TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance);
-
+        private readonly MovedClock _clock = new();
+        private readonly FollowUpScanCoalescer _scan;
         private readonly PresentPaths _paths = new(Size);
         private readonly List<IReadOnlyList<DownloadToLink>> _started = [];
         private readonly RenamerFollowUp _renamer;
 
         public Ingest(RenamerPresence renamer)
         {
-            _renamer = new RenamerFollowUp(renamer, _started.Add);
+            _scan = new FollowUpScanCoalescer(_clock, NullLogger<FollowUpScanCoalescer>.Instance);
+            _renamer = new RenamerFollowUp(renamer, _started.Add, videoId =>
+            {
+                UpdatesPublished.Add(videoId);
+                _clock.Now += FollowUpScanCoalescer.QuietPeriod;
+                ScanWasPendingAtAnUpdate |= _scan.ScanIsDue;
+            });
             Links.Place(InTheLibrary, TheDownload, Changed);
             Links.Place(InTheTree, TheDownload, Changed);
         }
@@ -111,6 +179,10 @@ public sealed class ImportCoreRenamerTests
         public RecordingLibrary Library { get; } = new(reached: true, [Root]);
 
         public RecordingTreeLinkPort Links { get; } = new();
+
+        public List<int> UpdatesPublished { get; } = [];
+
+        public bool ScanWasPendingAtAnUpdate { get; private set; }
 
         public Task<ImportOutcome> DeliverAsync(string reportedPath, bool readByAnEarlierPass = false)
             => ImportCores.Over(

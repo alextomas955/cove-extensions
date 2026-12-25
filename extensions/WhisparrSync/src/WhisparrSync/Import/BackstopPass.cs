@@ -123,8 +123,13 @@ internal sealed class BackstopPass(
             WhisparrSyncLog.BackstopPassReadAgain(whisparr.Log, binding.BaseAddress.Host);
         }
 
-        // The pass boundary is a batch boundary: one scan covers whatever this walk imported.
-        await followUp.Scan.FlushAsync(library, ct).ConfigureAwait(false);
+        // The pass boundary is a batch boundary: one scan covers whatever this walk imported. With
+        // Renamer active the batch waits its quiet period instead, so the renames this walk caused run
+        // before the scan reads where the files are.
+        await (followUp.Renamer.IsActive
+                ? followUp.Scan.FlushIfQuietAsync(library, ct)
+                : followUp.Scan.FlushAsync(library, ct))
+            .ConfigureAwait(false);
         return walk;
     }
 
