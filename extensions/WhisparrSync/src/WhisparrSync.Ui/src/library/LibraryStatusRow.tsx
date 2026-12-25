@@ -13,8 +13,6 @@ import { useCanOpenSettings, useSetupReadAgain } from "../common/lib/useSetupRea
 import {
   CHECKING_WHISPARR,
   noUsableIdHelp,
-  ON_SCREEN,
-  ON_THIS_PAGE,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
@@ -29,30 +27,21 @@ import {
   type StateDescription,
 } from "../common/ui/stateVocabularyLogic";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
-import type { LibraryCardKind, WhisparrEntityState } from "../wire";
+import type { LibraryCardKind } from "../wire";
 import { DownloadedMark } from "./CardStatusBadge";
 import { registerStatusRow, rereadCardStatusPage } from "./cardStatusStore";
 import {
-  drawsOnlyNearbyCards,
-  noCardSlotSentence,
   PAGE_REFUSAL_READS_AGAIN,
   PAGE_REFUSAL_SENTENCES,
+  pageFigures,
+  rowStateFor,
   type ListContext,
+  type PageFigures,
+  type RowState,
 } from "./libraryTallyLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
 import { useRegistrationsSettled } from "./WhisparrLibraryToggle";
-
-// The states that partition the answered cards, so the reader can add them up against the page's
-// own total. `excluded` is drawn on scene rows only: the exclusion list is read for scenes alone,
-// so a figure on a studio or performer row would claim something the instance was never asked.
-const PILL_ORDER: readonly WhisparrEntityState[] = [
-  "monitored",
-  "unmonitored",
-  "notAdded",
-  "excluded",
-  "statusUnknown",
-];
 
 const SENTENCE_CLASS = "text-xs text-secondary";
 
@@ -118,10 +107,8 @@ function LibraryStatusRow({
   // stated while any card on screen has no answer.
   const established = tally.counted - tally.states.statusUnknown;
   const refusalSentence = on && established < answered ? PAGE_REFUSAL_SENTENCES[refusal] : null;
-  // With no card answered, the reason stands in place of the figures, because a row of zeroes would
-  // contradict it. A page where every card is Not linked was not refused, so it still draws its
-  // figures.
-  const refused = refusalSentence !== null && established === 0;
+  // A page where every card is Not linked was not refused, so it still draws its figures.
+  const refusedWhole = established === 0 ? refusalSentence : null;
   // Read only while the row states a refusal, so a page that refuses nothing asks nothing of its own.
   const coveLinks = useCanOpenSettings(refusalSentence !== null);
 
@@ -129,94 +116,14 @@ function LibraryStatusRow({
     return null;
   }
 
-  const noSlot = settled
-    ? noCardSlotSentence({ registered, totalCount, isLoading, listKey })
-    : null;
-  const counting = answered < registered;
-  const scope = drawsOnlyNearbyCards(filter?.perPage, totalCount) ? ON_SCREEN : ON_THIS_PAGE;
-
-  // Where the row states a reason, a card of unknown status is one the reason is about, and it
-  // draws no mark.
-  const states = PILL_ORDER.filter(
-    (state) =>
-      tally.states[state] > 0 &&
-      (kind === "video" || state !== "excluded") &&
-      (state !== "statusUnknown" || refusalSentence === null),
-  );
-  // The cards nothing was asked about. Without it the figures account for fewer cards than the page
-  // holds, and a reader cannot tell the difference from a read that went missing. Where the row
-  // states a reason, a card with no answer can be one whose read failed, so none is counted.
-  const notLinked = refusalSentence === null ? answered - tally.counted : 0;
-  // Beside the states, not among them: a monitored and an unmonitored card can each hold a file, so
-  // it partitions nothing. Scene cards only, because no studio or performer answer carries one, so a
-  // figure there would read as none held when nothing was ever asked.
-  const files = kind === "video" ? tally.inLibrary : 0;
+  const page = { totalCount, isLoading, filter, listKey, registered, answered, settled };
+  const state = rowStateFor(page, refusedWhole);
+  const figures = pageFigures({ kind, tally, page, statesAReason: refusalSentence !== null });
 
   // A missing permission is no fault to put right on this page, so it is stated as plain text.
   const plainReason = refusal === "statusNotPermitted" ? refusalSentence : null;
 
-  let strip: ReactNode = null;
-  if (registered === 0) {
-    if (noSlot !== null) {
-      strip = <p className={SENTENCE_CLASS}>{noSlot}</p>;
-    } else if (isLoading === true || (totalCount > 0 && !settled)) {
-      strip = <Checking />;
-    }
-  } else if (refused) {
-    strip = plainReason === null ? null : <p className={SENTENCE_CLASS}>{plainReason}</p>;
-  } else if (answered === 0) {
-    strip = <Checking />;
-  } else {
-    // A figure still climbing is held back from full strength, and settles into it once the read is
-    // done. It never carries the meaning by itself - the spinner and its sentence do that - so a
-    // reader who cannot see the difference loses nothing.
-    strip = (
-      <>
-        <span className={SENTENCE_CLASS}>{scope}</span>
-        <span
-          className={`flex flex-wrap items-center gap-2 transition-opacity ${counting ? "opacity-60" : ""}`}
-        >
-          {states.map((state) => (
-            <CountPill
-              key={state}
-              description={STATE_VOCABULARY[state]}
-              count={tally.states[state]}
-            />
-          ))}
-          {notLinked !== 0 && (
-            <button
-              type="button"
-              aria-expanded={helpOpen}
-              onClick={() => {
-                setHelpOpen(!helpOpen);
-              }}
-              className="inline-flex min-h-11 items-center rounded-full py-px sm:min-h-0"
-            >
-              <CountPill description={NOT_LINKED_MARKER} count={notLinked}>
-                {helpOpen ? (
-                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-              </CountPill>
-            </button>
-          )}
-          {files !== 0 && (
-            <span className="inline-flex border-l border-border pl-3">
-              <DownloadedMark count={files} />
-            </span>
-          )}
-        </span>
-        {/* A page is answered a batch at a time, so a subtotal is on screen well before the read
-            finishes and reads exactly like a finished one. */}
-        {counting && <Checking />}
-        {notLinked > 0 && helpOpen && (
-          <p className={`w-full ${SENTENCE_CLASS}`}>{noUsableIdHelp(kind, source)}</p>
-        )}
-        {plainReason !== null && <p className={`w-full ${SENTENCE_CLASS}`}>{plainReason}</p>}
-      </>
-    );
-  }
+  const drawsStrip = state.kind === "refused" ? plainReason !== null : state.kind !== "nothing";
 
   // The server holds a setup reading that found Whisparr unreachable for some seconds and answers
   // every card read from it, so the setup is read again before the cards are.
@@ -245,51 +152,148 @@ function LibraryStatusRow({
       </Notice>
     );
 
-  // The visible row changes on every batch. Only this copy is live, and it changes once the page
-  // has settled, so a screen reader hears the result rather than every subtotal.
-  let announced: ReactNode = null;
-  if (registered === 0) {
-    announced = noSlot;
-  } else if (refused) {
-    announced = refusalSentence;
-  } else if (answered > 0 && !counting) {
-    announced = (
-      <>
-        <p>{scope}</p>
-        <ul>
-          {states.map((state) => (
-            <li key={state}>
-              {tally.states[state]} {STATE_VOCABULARY[state].label}
-            </li>
-          ))}
-          {notLinked !== 0 && (
-            <li>
-              {notLinked} {NOT_LINKED_MARKER.label}
-            </li>
-          )}
-          {files !== 0 && (
-            <li>
-              {files} {FILE_MARKER.label}
-            </li>
-          )}
-        </ul>
-        {refusalSentence !== null && <p>{refusalSentence}</p>}
-      </>
-    );
-  }
-
   return (
     <>
-      {(strip !== null || notice !== null) && (
+      {(drawsStrip || notice !== null) && (
         // The toolbar of a list page is inset from its container, and the one in a detail page is not.
         <div className={`space-y-1 ${listKey === undefined ? "mx-1 mt-1" : ""}`}>
-          {strip !== null && <Strip>{strip}</Strip>}
+          {drawsStrip && (
+            <Strip>
+              <StripContent
+                state={state}
+                figures={figures}
+                notLinkedHelp={noUsableIdHelp(kind, source)}
+                helpOpen={helpOpen}
+                onToggleHelp={() => {
+                  setHelpOpen(!helpOpen);
+                }}
+                reason={plainReason}
+              />
+            </Strip>
+          )}
           {notice}
         </div>
       )}
+      {/* The visible row changes on every batch. Only this copy is live, and it changes once the page
+          has settled, so a screen reader hears the result rather than every subtotal. */}
       <div role="status" aria-live="polite" style={OFF_SCREEN}>
-        {announced}
+        <Announcement state={state} figures={figures} reason={refusalSentence} />
       </div>
+    </>
+  );
+}
+
+function StripContent({
+  state,
+  figures,
+  notLinkedHelp,
+  helpOpen,
+  onToggleHelp,
+  reason,
+}: Readonly<{
+  state: RowState;
+  figures: PageFigures;
+  notLinkedHelp: string;
+  helpOpen: boolean;
+  onToggleHelp: () => void;
+  /** Why some cards have no answer, where the strip states it, or null. */
+  reason: string | null;
+}>) {
+  switch (state.kind) {
+    case "nothing":
+      return null;
+    case "checking":
+      return <Checking />;
+    case "noCardSlot":
+    case "refused":
+      return <p className={SENTENCE_CLASS}>{state.sentence}</p>;
+    case "figures":
+      break;
+  }
+
+  const { states, notLinked, files, scope, counting } = figures;
+  // A figure still climbing is held back from full strength, and settles into it once the read is
+  // done. It never carries the meaning by itself - the spinner and its sentence do that - so a
+  // reader who cannot see the difference loses nothing.
+  return (
+    <>
+      <span className={SENTENCE_CLASS}>{scope}</span>
+      <span
+        className={`flex flex-wrap items-center gap-2 transition-opacity ${counting ? "opacity-60" : ""}`}
+      >
+        {states.map(({ state: drawn, count }) => (
+          <CountPill key={drawn} description={STATE_VOCABULARY[drawn]} count={count} />
+        ))}
+        {notLinked !== 0 && (
+          <button
+            type="button"
+            aria-expanded={helpOpen}
+            onClick={onToggleHelp}
+            className="inline-flex min-h-11 items-center rounded-full py-px sm:min-h-0"
+          >
+            <CountPill description={NOT_LINKED_MARKER} count={notLinked}>
+              {helpOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </CountPill>
+          </button>
+        )}
+        {files !== 0 && (
+          <span className="inline-flex border-l border-border pl-3">
+            <DownloadedMark count={files} />
+          </span>
+        )}
+      </span>
+      {/* A page is answered a batch at a time, so a subtotal is on screen well before the read
+          finishes and reads exactly like a finished one. */}
+      {counting && <Checking />}
+      {notLinked > 0 && helpOpen && <p className={`w-full ${SENTENCE_CLASS}`}>{notLinkedHelp}</p>}
+      {reason !== null && <p className={`w-full ${SENTENCE_CLASS}`}>{reason}</p>}
+    </>
+  );
+}
+
+function Announcement({
+  state,
+  figures,
+  reason,
+}: Readonly<{ state: RowState; figures: PageFigures; reason: string | null }>) {
+  switch (state.kind) {
+    case "nothing":
+    case "checking":
+      return null;
+    case "noCardSlot":
+    case "refused":
+      return state.sentence;
+    case "figures":
+      break;
+  }
+
+  const { states, notLinked, files, scope, counting } = figures;
+  if (counting) return null;
+  return (
+    <>
+      <p>{scope}</p>
+      <ul>
+        {states.map(({ state: counted, count }) => (
+          <li key={counted}>
+            {count} {STATE_VOCABULARY[counted].label}
+          </li>
+        ))}
+        {notLinked !== 0 && (
+          <li>
+            {notLinked} {NOT_LINKED_MARKER.label}
+          </li>
+        )}
+        {files !== 0 && (
+          <li>
+            {files} {FILE_MARKER.label}
+          </li>
+        )}
+      </ul>
+      {reason !== null && <p>{reason}</p>}
     </>
   );
 }
