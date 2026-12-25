@@ -178,7 +178,8 @@ public static class SceneBatchJob
                 or SceneRefusalKind.SceneIsNotExcluded
                 or SceneRefusalKind.SceneIsAlreadyInThatState => SceneBatchTally.AlreadyInThatState,
             SceneRefusalKind.DidNotReachWhisparr
-                or SceneRefusalKind.InstanceRefused => SceneBatchTally.Failed,
+                or SceneRefusalKind.InstanceRefused
+                or SceneRefusalKind.AnswerTooLargeToRead => SceneBatchTally.Failed,
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace
@@ -205,7 +206,8 @@ public static class SceneBatchJob
                 or SceneRefusalKind.SceneIsNotExcluded
                 or SceneRefusalKind.SceneIsAlreadyInThatState => JobUnitOutcome.Succeeded,
             SceneRefusalKind.DidNotReachWhisparr
-                or SceneRefusalKind.InstanceRefused => JobUnitOutcome.Failed,
+                or SceneRefusalKind.InstanceRefused
+                or SceneRefusalKind.AnswerTooLargeToRead => JobUnitOutcome.Failed,
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace

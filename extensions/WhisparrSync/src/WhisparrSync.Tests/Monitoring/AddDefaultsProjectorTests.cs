@@ -226,6 +226,25 @@ public sealed class AddDefaultsProjectorTests
         Assert.Empty(Acts(host));
     }
 
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync))]
+    [InlineData(nameof(IWhisparrClient.AddSceneAsync))]
+    public async Task ASceneAddWhoseAnswerIsPastTheReadBoundIsNotCalledARefusal(string oversized)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+                RecordingWhisparrClient.Json(200, "[]"))
+            .Answering(oversized, RecordingWhisparrClient.TooLargeToRead());
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneOnTheProvider);
+
+        var result = await host.SceneActionAsync(coveId, "add");
+
+        Assert.Equal(SceneRefusalKind.AnswerTooLargeToRead, result.Refusal);
+    }
+
     // Such an entity keeps its own profile and root because the defaults are never read, not
     // because they are composed and dropped. A read issued and discarded fails here.
     [Fact]

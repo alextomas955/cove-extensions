@@ -213,6 +213,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     public static WhisparrResponse Json(int status, string body)
         => new(status, JsonContentType, body);
 
+    public static WhisparrResponse TooLargeToRead()
+        => Json(200, string.Empty) with { Refusal = MonitorRefusalKind.AnswerTooLargeToRead };
+
     public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
         => Record(nameof(ReadNotificationSchemaAsync), null, null);
 

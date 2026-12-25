@@ -140,15 +140,16 @@ public sealed class SceneBatchJobTests
             SceneRefusalKind.WhisparrHasNoEntryForScene,
             SceneRefusalKind.InstanceRefused,
             SceneRefusalKind.DidNotReachWhisparr,
+            SceneRefusalKind.AnswerTooLargeToRead,
         ]);
 
         var run = await RunOverAsync(
-            [1, 2, 3, 4, 5], (_, _) => Task.FromResult(answers.Dequeue()), TestCt);
+            [1, 2, 3, 4, 5, 6], (_, _) => Task.FromResult(answers.Dequeue()), TestCt);
 
         Assert.Equal(1, run.Applied);
         Assert.Equal(1, run.AlreadyInThatState);
         Assert.Equal(1, run.Skipped);
-        Assert.Equal(2, run.Failed);
+        Assert.Equal(3, run.Failed);
     }
 
     [Theory]

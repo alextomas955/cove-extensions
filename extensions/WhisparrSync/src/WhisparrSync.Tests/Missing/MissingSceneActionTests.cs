@@ -461,6 +461,26 @@ public sealed class MissingSceneActionTests
     }
 
     [Theory]
+    [InlineData(nameof(IWhisparrClient.AddSceneAsync), false)]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), false)]
+    [InlineData(nameof(IWhisparrClient.SetSceneMonitoredAsync), true)]
+    public async Task AnAnswerPastTheReadBoundIsNotCalledARefusal(string oversized, bool held)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] = held
+            ? [RecordingWhisparrClient.CatalogueScene(SceneId, instanceSceneId: SceneOnTheInstance)]
+            : [];
+        host.Client.Answering(oversized, RecordingWhisparrClient.TooLargeToRead());
+
+        var result = await ReadResultAsync(
+            await host.PostRawAsync("studio", studioId, MonitorVerb(SceneId), "{}"));
+
+        Assert.Equal(MissingSceneActionRefusal.AnswerTooLargeToRead, result.Refusal);
+        Assert.Equal(MissingSceneState.StatusUnknown, result.State);
+    }
+
+    [Theory]
     [InlineData(
         nameof(IWhisparrClient.ReadQualityProfilesAsync), MissingSceneActionRefusal.InstanceOffersNoQualityProfile)]
     [InlineData(

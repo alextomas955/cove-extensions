@@ -195,6 +195,9 @@ public enum MissingSceneActionRefusal
     /// <summary>The instance answered, and would not do it.</summary>
     InstanceRefused,
 
+    /// <summary>The instance answered with more than one read of it holds.</summary>
+    AnswerTooLargeToRead,
+
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     InstanceOffersNoQualityProfile,
 

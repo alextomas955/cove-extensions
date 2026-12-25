@@ -21,32 +21,27 @@ public sealed partial class WhisparrSync
 
     private static SceneActionResult ActionRefused(SceneRefusalKind refusal) => new(refusal, false);
 
-    private static SceneActionResult Took() => new(SceneRefusalKind.None, false);
-
     // A null answer is a request that produced none. What the instance then holds is read by the
     // browser's own re-read rather than claimed here.
     private static SceneActionResult Classified(WhisparrResponse? answered)
-    {
-        if (answered is null)
-        {
-            return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
-        }
-
-        return answered.Outcome() is MonitorRefusalKind.None
-            ? Took()
-            : ActionRefused(SceneRefusalKind.InstanceRefused);
-    }
+        => new(
+            SceneRefusalFor(answered?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr),
+            SearchIsWithWhisparr: false);
 
     private static SceneRefusalKind SceneRefusalFor(MonitorRefusalKind refusal)
         => refusal switch
         {
+            MonitorRefusalKind.None => SceneRefusalKind.None,
             MonitorRefusalKind.NoQualityProfile
                 => SceneRefusalKind.InstanceOffersNoQualityProfile,
             MonitorRefusalKind.NoRootFolder => SceneRefusalKind.InstanceOffersNoRootFolder,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => SceneRefusalKind.NoAgreedRootForThisEntity,
             MonitorRefusalKind.DidNotReachWhisparr => SceneRefusalKind.DidNotReachWhisparr,
-            _ => SceneRefusalKind.InstanceRefused,
+            MonitorRefusalKind.InstanceRefused => SceneRefusalKind.InstanceRefused,
+            MonitorRefusalKind.AnswerTooLargeToRead => SceneRefusalKind.AnswerTooLargeToRead,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(refusal), refusal, "This refusal has no scene refusal written down for it."),
         };
 
     // The identity is resolved server-side off the library's own stored row, so no scene identifier
