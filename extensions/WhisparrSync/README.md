@@ -136,6 +136,5 @@ A release is cut by pushing a tag of the form `whisparr-sync/v<semver>` (e.g.
 process.
 
 Nothing is published yet, and `registry/com.alextomas955.whisparrsync.json` says so with an empty
-`versions` list. That list is also what a tag push checks first: the workflow's release-tag step reads
-`versions[0]` and fails when no row describes the version being released, before any build runs. So a
-release here begins with the registry row for that version, not with the tag.
+`versions` list. A release needs a row in that list for its version. A tag pushed without one fails
+before anything is built, so add the row first.
