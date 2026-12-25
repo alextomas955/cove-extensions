@@ -261,9 +261,6 @@ function ReadScene({
           offered.excludeCaption,
         ].filter((sentence) => sentence !== null)
       : [];
-  // Where Exclude does more than its name says, it is drawn only with the caption that says so.
-  const showsExclude =
-    canChange && offered.offersExclude && (setupReason === null || offered.excludeCaption === null);
 
   return (
     <>
@@ -342,7 +339,7 @@ function ReadScene({
       <SceneFooter
         whisparrUrl={view.whisparrUrl ?? null}
         exclude={
-          showsExclude ? (
+          canChange && offered.offersExclude ? (
             <DisabledControl
               name={VERB_LABEL.exclude}
               onClick={() => {

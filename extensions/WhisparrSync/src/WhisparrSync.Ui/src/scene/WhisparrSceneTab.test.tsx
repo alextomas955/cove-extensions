@@ -701,7 +701,7 @@ test("a setup still being checked holds the controls and is not drawn as a probl
   expect(screen.getByText("Checking the Whisparr Sync setup")).toBeTruthy();
   expect(screen.queryByText(/Exclude also unmonitors it/)).toBeNull();
   const buttons = screen.getAllByRole("button");
-  expect(buttons.map((button) => button.textContent)).toEqual(["Unmonitor", "Search"]);
+  expect(buttons.map((button) => button.textContent)).toEqual(["Unmonitor", "Search", "Exclude"]);
   for (const button of buttons) {
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }

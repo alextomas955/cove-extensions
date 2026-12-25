@@ -96,7 +96,7 @@ Whisparr found anything. When it does, the tab shows the download the next time 
 
 An amber box names a problem and how to fix it, for example **Cove could not reach Whisparr**. Some
 have a **Try again** button. While a [setup check](./settings#setup-check) fails, the buttons are
-shown but unavailable, and a monitored scene does not show **Exclude**.
+shown but unavailable.
 
 [The scene tab shows a message](./troubleshooting#the-scene-tab-shows-a-message) lists the messages
 and what to do.
