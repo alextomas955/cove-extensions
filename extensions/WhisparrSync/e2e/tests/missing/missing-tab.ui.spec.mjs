@@ -1,5 +1,5 @@
 // What the Missing tab takes from the Cove page around it: the address, the list shortcuts, the
-// range selection, the pager and the stylesheet that paints focus and links. Each page of scenes is
+// range selection, the page sizes, the pager and the stylesheet that paints focus and links. Each page of scenes is
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
@@ -11,17 +11,24 @@ import { expect, seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-
 const SEARCH = "sunrise";
 const SORT = "title";
 const PERFORMER = { value: "first", label: "A performer" };
-// The tab is opened at this page size, so two pages need only a few scenes.
+// The tab is opened at this page size unless a test says otherwise, so two pages need few scenes.
 const SCENES_ON_A_PAGE = 4;
+// The most scenes the server puts on a page.
+const LARGEST_PAGE = 100;
 
 /**
- * Answers the tab's own reads with two pages of scenes under a setup that passes.
+ * Answers the tab's own reads with `sceneCount` scenes, a page at a time, under a setup that passes.
  *
  * @returns {Promise<object>} the studio the tab is open on
  */
-async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
+async function openTheTab(
+  page,
+  baseUrl,
+  api,
+  { pageSize = SCENES_ON_A_PAGE, sceneCount = pageSize * 2, unmatchedVideos = null } = {},
+) {
   const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
-  const scenes = Array.from({ length: SCENES_ON_A_PAGE * 2 }, (_, index) =>
+  const scenes = Array.from({ length: sceneCount }, (_, index) =>
     missingCard({ title: `Scene ${String(index)}`, sceneUrl: "https://source.invalid/scene" }),
   );
 
@@ -29,11 +36,12 @@ async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
     route.fulfill({ json: { ready: true, checkedAtUtc: "2026-01-01T00:00:00Z", items: [] } }),
   );
   await page.route(/\/missing\?/, (route) => {
-    const asked = Number(new URL(route.request().url()).searchParams.get("page"));
-    const from = (asked - 1) * SCENES_ON_A_PAGE;
+    const asked = new URL(route.request().url()).searchParams;
+    const size = Number(asked.get("perPage"));
+    const from = (Number(asked.get("page")) - 1) * size;
     return route.fulfill({
       json: missingPage({
-        cards: scenes.slice(from, from + SCENES_ON_A_PAGE),
+        cards: scenes.slice(from, from + size),
         catalogueSize: scenes.length,
         facets: [
           { key: "performer", label: "Performer", values: [PERFORMER], reportedValueCount: 1 },
@@ -46,12 +54,12 @@ async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
   await visit(
     page,
     baseUrl,
-    `/studio/${String(studio.id)}?wsmPerPage=${String(SCENES_ON_A_PAGE)}`,
+    `/studio/${String(studio.id)}?wsmPerPage=${String(pageSize)}`,
     missingTab(page),
     "the studio detail page",
   );
   await missingTab(page).click();
-  await expect(missingCards(page)).toHaveCount(SCENES_ON_A_PAGE);
+  await expect(missingCards(page)).toHaveCount(pageSize);
   return studio;
 }
 
@@ -151,6 +159,40 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   await page.getByRole("button", { name: "Next page" }).first().click();
   await expect(cards.filter({ hasText: "Scene 4" })).toBeVisible();
   await expect(anySelected).toHaveCount(0);
+});
+
+test("every page size the menu offers, and 100 typed under Custom, shows that many scenes", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const asked = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/missing")) asked.push(Number(url.searchParams.get("perPage")));
+  });
+  // One of the sizes Cove always offers. Any other leaves the menu once a different one is chosen.
+  await openTheTab(page, baseUrl, api, { pageSize: 40, sceneCount: LARGEST_PAGE + 1 });
+  const sizes = page.getByTitle("Items per page", { exact: true });
+  const offered = (await sizes.getByRole("option").allTextContents()).map((label) => label.trim());
+  const numbers = offered.map(Number).filter((size) => !Number.isNaN(size));
+  expect(numbers.length, `the menu offers ${offered.join(", ")}`).toBeGreaterThan(1);
+
+  const expectPageOf = async (size) => {
+    await expect(missingCards(page)).toHaveCount(size);
+    await expect(sizes).toHaveValue(String(size));
+    expect(asked).toContain(size);
+  };
+
+  for (const size of numbers) {
+    await sizes.selectOption(String(size));
+    await expectPageOf(size);
+  }
+  await sizes.selectOption({ label: offered.find((label) => Number.isNaN(Number(label))) });
+  const custom = page.getByLabel("Custom items per page", { exact: true });
+  await custom.fill(String(LARGEST_PAGE));
+  await custom.press("Enter");
+  await expectPageOf(LARGEST_PAGE);
 });
 
 // The filter is one of Cove's own, read from the address. Cove shows every video for an address it
