@@ -52,16 +52,40 @@ test("nothing is announced until the run has stopped", async () => {
   vi.useRealTimers();
 });
 
-// The run is reported in the host's own job drawer, so a poll that failed says nothing a reader
-// needs; what is on screen is read again because the run may well have done its work.
-test("a poll that failed still announces", async () => {
+// The run goes on in Cove whatever a poll from this browser came to.
+test("a failed poll part way through a run does not end the wait for it", async () => {
+  vi.useFakeTimers();
+  onRoute("GET", "job-status/job-3", () => Promise.reject(new Error("the network dropped")));
+  const heard: string[] = [];
+  const stop = onCardsChanged((kind) => heard.push(kind));
+
+  const waiting = announceWhenRunEnds("studio", [1], "job-3");
+  await vi.advanceTimersByTimeAsync(600);
+  expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
+  onRoute("GET", "job-status/job-3", { status: "running" });
+  await vi.advanceTimersByTimeAsync(60 * 60_000);
+  expect(heard).toEqual([]);
+
+  onRoute("GET", "job-status/job-3", { status: "completed" });
+  await vi.advanceTimersByTimeAsync(4000);
+  await waiting;
+
+  expect(heard).toEqual(["studio"]);
+  stop();
+  vi.useRealTimers();
+});
+
+// The run is reported in the host's own job drawer, so a job Cove no longer answers for says
+// nothing a reader needs; what is on screen is read again because the run may well have done its
+// work.
+test("polls that keep failing still announce", async () => {
   vi.useFakeTimers();
   answeringJob("job-2", []);
   const heard: string[] = [];
   const stop = onCardsChanged((kind) => heard.push(kind));
 
   const waiting = announceWhenRunEnds("studio", [1], "job-2");
-  await vi.advanceTimersByTimeAsync(600);
+  await vi.advanceTimersByTimeAsync(12_000);
   await waiting;
 
   expect(heard).toEqual(["studio"]);
@@ -98,7 +122,7 @@ test("a run whose wait failed still clears what it said was under way", async ()
   const stop = onCardsRunning((_kind, _coveIds, running) => heard.push(running));
 
   const waiting = announceWhenRunEnds("video", [4], "job-5");
-  await vi.advanceTimersByTimeAsync(600);
+  await vi.advanceTimersByTimeAsync(12_000);
   await waiting;
 
   expect(heard).toEqual([true, false]);
