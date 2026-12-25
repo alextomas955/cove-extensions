@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
+using Cove.Core.Common;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -77,7 +80,22 @@ internal sealed class CoveLibraryPort(
             .ConfigureAwait(false);
         video.Title = title;
         db.Entry(video).Property(item => item.Title).IsModified = true;
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await SaveAsync(ct).ConfigureAwait(false);
+    }
+
+    // One backstop pass runs every record over this context. Rows a save refused would be sent again
+    // with each later save, so every later record would fail on them.
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<int> DetachSupersededFilesAsync(int videoId, string keptPath, CancellationToken ct)
@@ -85,10 +103,13 @@ internal sealed class CoveLibraryPort(
         ArgumentException.ThrowIfNullOrWhiteSpace(keptPath);
 
         // Tracked, because these rows are about to be written. The set is one item's files.
-        var superseded = await db.Set<VideoFile>()
-            .Where(file => file.VideoId == videoId && file.Path != keptPath)
+        var held = await db.Set<VideoFile>()
+            .Where(file => file.VideoId == videoId)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+        var kept = held.Find(
+            file => string.Equals(file.Path, keptPath, FilesystemPaths.PathComparison));
+        var superseded = held.Where(file => file != kept).ToList();
         if (superseded.Count == 0)
         {
             return 0;
@@ -106,14 +127,10 @@ internal sealed class CoveLibraryPort(
             .ConfigureAwait(false);
         if (video is not null && superseded.Any(file => file.Id == video.PrimaryFileId))
         {
-            video.PrimaryFileId = await db.Set<VideoFile>()
-                .Where(file => file.VideoId == videoId && file.Path == keptPath)
-                .Select(file => (int?)file.Id)
-                .FirstOrDefaultAsync(ct)
-                .ConfigureAwait(false);
+            video.PrimaryFileId = kept?.Id;
         }
 
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await SaveAsync(ct).ConfigureAwait(false);
         return superseded.Count;
     }
 
@@ -142,13 +159,32 @@ internal sealed class CoveLibraryPort(
         // is nullable, so a single projected key cannot say whether there was a row to project.
         var keys = await db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.Path == path)
+            .Where(IsAt(path))
             .Select(file => file.VideoId)
             .Take(1)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
         return keys.Count == 0 ? null : new HeldFile(keys[0]);
+    }
+
+    // The instance can spell a folder in another case than the library does. Where the platform's file
+    // names ignore case, both spellings are one file. The host indexes the upper-cased path.
+    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
+        Justification = "Translated to the provider's upper(), never run by the CLR.")]
+    [SuppressMessage("Globalization", "CA1311:Specify a culture",
+        Justification = "Translated to the provider's upper(), never run by the CLR.")]
+    [SuppressMessage("Performance", "CA1862:Use the 'StringComparison' method overloads",
+        Justification = "No provider translates the StringComparison overloads.")]
+    private static Expression<Func<VideoFile, bool>> IsAt(string path)
+    {
+        if (FilesystemPaths.PathComparison == StringComparison.Ordinal)
+        {
+            return file => file.Path == path;
+        }
+
+        var folded = path.ToUpperInvariant();
+        return file => file.Path.ToUpper() == folded;
     }
 
     public async Task<string?> HeldFilePathOfAsync(int videoId, CancellationToken ct)
@@ -219,7 +255,7 @@ internal sealed class CoveLibraryPort(
             Endpoint = endpoint,
             RemoteId = remoteId,
         });
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        await SaveAsync(ct).ConfigureAwait(false);
         return true;
     }
 
@@ -243,14 +279,23 @@ internal sealed class CoveLibraryPort(
             return false;
         }
 
-        if (!await metadata.MergeVideoAsync(video, endpoint, remoteId, null, ct).ConfigureAwait(false))
+        try
         {
-            return false;
+            if (!await metadata.MergeVideoAsync(video, endpoint, remoteId, null, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+        }
+        catch
+        {
+            // The merge can raise after it has applied part of the record.
+            db.ChangeTracker.Clear();
+            throw;
         }
 
         try
         {
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            await SaveAsync(ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
