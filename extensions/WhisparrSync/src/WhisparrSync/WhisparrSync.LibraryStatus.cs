@@ -14,6 +14,9 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
+    // One rendered page, the figure Cove's list pages default perPage to.
+    private const int MaxLibraryStatusIds = 40;
+
     private void MapLibraryStatusEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(LibraryStatusRoute,
@@ -51,10 +54,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        // Bounded to one rendered page, the same figure Cove's list pages default perPage to. A
-        // longer body is answered as far as the page reaches, and the response says it was trimmed.
-        var asked = request.CoveIds.Count > MissingPerPage
-            ? request.CoveIds.Take(MissingPerPage).ToArray()
+        // A longer body is answered as far as the bound reaches, and the response says it was
+        // trimmed.
+        var asked = request.CoveIds.Count > MaxLibraryStatusIds
+            ? request.CoveIds.Take(MaxLibraryStatusIds).ToArray()
             : request.CoveIds;
 
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)

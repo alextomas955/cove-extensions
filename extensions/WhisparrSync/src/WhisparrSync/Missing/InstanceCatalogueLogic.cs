@@ -25,6 +25,7 @@ internal static class InstanceCatalogueLogic
     internal const string NewestFirst = "release-desc";
     internal const string OldestFirst = "release-asc";
     internal const string TitleAscending = "title-asc";
+    internal const string TitleDescending = "title-desc";
 
     /// <summary>The facet key a performer narrowing travels under.</summary>
     internal const string PerformerFacet = "performer";
@@ -44,6 +45,7 @@ internal static class InstanceCatalogueLogic
         new MissingSortOption(NewestFirst, "Newest first"),
         new MissingSortOption(OldestFirst, "Oldest first"),
         new MissingSortOption(TitleAscending, "Title A-Z"),
+        new MissingSortOption(TitleDescending, "Title Z-A"),
     ];
 
     internal static List<WhisparrCatalogueScene> NarrowedInOrder(
@@ -129,7 +131,7 @@ internal static class InstanceCatalogueLogic
         {
             menus.Add(new MissingFacetMenu(
                 StatusFacet,
-                "Statuses",
+                "Status",
                 [
                     new MissingFacetValue(MonitoredStatus, "Monitored"),
                     new MissingFacetValue(UnmonitoredStatus, "Unmonitored"),
@@ -143,13 +145,13 @@ internal static class InstanceCatalogueLogic
                 .OrderBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
                 .Select(entry => new MissingFacetValue(entry.Key, entry.Value))
                 .ToArray();
-            menus.Add(new MissingFacetMenu(PerformerFacet, "Performers", values, values.Length));
+            menus.Add(new MissingFacetMenu(PerformerFacet, "Performer", values, values.Length));
         }
 
         if (tags.Count > 0)
         {
             var values = tags.Select(tag => new MissingFacetValue(tag, tag)).ToArray();
-            menus.Add(new MissingFacetMenu(TagFacet, "Tags", values, values.Length));
+            menus.Add(new MissingFacetMenu(TagFacet, "Tag", values, values.Length));
         }
 
         return menus;
@@ -222,6 +224,10 @@ internal static class InstanceCatalogueLogic
             TitleAscending =>
             [
                 .. scenes.OrderBy(scene => scene.Title, StringComparer.OrdinalIgnoreCase),
+            ],
+            TitleDescending =>
+            [
+                .. scenes.OrderByDescending(scene => scene.Title, StringComparer.OrdinalIgnoreCase),
             ],
             _ =>
             [

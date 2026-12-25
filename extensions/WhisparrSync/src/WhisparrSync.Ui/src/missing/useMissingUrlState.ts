@@ -27,7 +27,10 @@ function followAddress(listener: () => void): () => void {
 }
 
 /**
- * The view the address describes, and a way to change it.
+ * The view the address describes, and a way to change parts of it.
+ *
+ * A change is laid over the view the address holds at that moment. Cove's toolbar reports one filter
+ * change as two calls, and the second one must not put back what the first one changed.
  *
  * The address is rewritten by replacement rather than pushed, so the back button leaves the tab
  * rather than stepping through half-typed searches. The host router reads none of these keys, so
@@ -35,7 +38,7 @@ function followAddress(listener: () => void): () => void {
  *
  * @returns the current view and a writer that rewrites the address and the view together
  */
-export function useMissingUrlState(): [MissingView, (view: MissingView) => void] {
+export function useMissingUrlState(): [MissingView, (change: Partial<MissingView>) => void] {
   const [view, setView] = useState<MissingView>(() => readMissingView(window.location.search));
 
   useEffect(
@@ -46,8 +49,11 @@ export function useMissingUrlState(): [MissingView, (view: MissingView) => void]
     [],
   );
 
-  const write = useCallback((next: MissingView) => {
-    const search = writeMissingView(window.location.search, next);
+  const write = useCallback((change: Partial<MissingView>) => {
+    const search = writeMissingView(window.location.search, {
+      ...readMissingView(window.location.search),
+      ...change,
+    });
     const query = search === "" ? "" : `?${search}`;
     const address = `${window.location.pathname}${query}${window.location.hash}`;
     window.history.replaceState(window.history.state, "", address);

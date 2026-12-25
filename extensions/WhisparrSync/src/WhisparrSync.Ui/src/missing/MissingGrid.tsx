@@ -1,5 +1,5 @@
 /**
- * The card grid and the count line above it. The first read draws a spinner and every later one
+ * The card grid. The first read draws a spinner and every later one
  * keeps the previous page on screen, so the grid never blanks between pages.
  *
  * A reason the grid states is rendered once rather than on every card, so `RefusalNotice` takes a
@@ -18,7 +18,7 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MissingPageView, WhisparrEntityKind } from "../wire";
+import type { MissingPageView } from "../wire";
 import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
 import { MissingCard } from "./MissingCard";
 import type { CatalogueGap } from "./missingIngestLogic";
@@ -47,7 +47,6 @@ interface MissingGridAdd {
 }
 
 interface MissingGridSurroundings {
-  readonly entityKind: WhisparrEntityKind;
   readonly provider: string;
   readonly entityName: string;
   /** Null while no facet is picked. */
@@ -60,6 +59,8 @@ interface MissingGridSurroundings {
 }
 
 interface MissingGridCards {
+  /** The narrowest a card is drawn, as a CSS length. */
+  readonly minWidth: string;
   readonly selected: ReadonlySet<string>;
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
   readonly selecting: boolean;
@@ -76,9 +77,6 @@ interface MissingGridCards {
   /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
 }
-
-// The host grid defaults to a narrower card than its own video cards take.
-const CARD_MIN_WIDTH = "var(--card-min-width, 240px)";
 
 // Inline because the host's Tailwind JIT never scans this bundle. A centred sentence wider than
 // this is hard to follow across a line.
@@ -140,13 +138,12 @@ export function MissingGrid({
         )}
         outageNotice={kind === "readIsStale" ? <div className="mb-3">{stated}</div> : null}
         content={
-          <EntityCardGrid minCardWidth={CARD_MIN_WIDTH}>
+          <EntityCardGrid minCardWidth={wiring.minWidth} gapClassName="gap-4">
             {cards.map((card) => (
               <MissingCard
                 key={card.providerSceneId}
                 card={card}
                 provider={surroundings.provider}
-                onStudioPage={surroundings.entityKind === "studio"}
                 selected={wiring.selected.has(card.providerSceneId)}
                 selecting={wiring.selecting}
                 onToggleSelect={(options) => {

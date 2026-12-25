@@ -1,22 +1,19 @@
 // @vitest-environment jsdom
 // The bar's verbs are the same verbs the entity menu and the batch overlay offer, so they draw the
 // shared table's marks.
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { MissingSelectionBar } from "./MissingSelectionBar";
+import { MissingSelectionActions } from "./MissingSelectionActions";
 import type { SelectionOutcome } from "./missingSelectionLogic";
 
 afterEach(cleanup);
 
-vi.mock("@cove/runtime/components", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useKeySequence: () => undefined,
-}));
+type ActionsProps = Parameters<typeof MissingSelectionActions>[0];
 
 /** The `lucide-<name>` class the drawn svg carries. */
 function markIn(element: Element): string {
@@ -24,25 +21,18 @@ function markIn(element: Element): string {
   return classes.split(" ").find((one) => one.startsWith("lucide-")) ?? "no mark";
 }
 
-function barWithOneTicked(
-  setupReason: string | null = null,
-  onMonitor: () => void = () => undefined,
-  onSearch: () => void = () => undefined,
-  selected: ReadonlySet<string> = new Set(["s-1"]),
-) {
+function actionsOver({
+  setupReason = null,
+  onSend = () => undefined,
+  selectedCount = 1,
+}: Partial<Pick<ActionsProps, "setupReason" | "onSend" | "selectedCount">> = {}) {
   render(
-    <MissingSelectionBar
-      loadedPageIds={["s-1", "s-2", "s-3"]}
-      selected={selected}
+    <MissingSelectionActions
+      selectedCount={selectedCount}
       outcome={{ kind: "atRest" }}
-      line={null}
       runUnderWay={false}
-      onSelect={() => undefined}
-      onMonitorSelection={onMonitor}
-      onUnmonitorSelection={() => undefined}
-      onSearchSelection={onSearch}
+      onSend={onSend}
       setupReason={setupReason}
-      coveLinks
     />,
   );
 }
@@ -56,7 +46,7 @@ function tableMark(verb: "monitor" | "unmonitor"): string {
 }
 
 test("the bar draws the monitor verb's own mark", () => {
-  barWithOneTicked();
+  actionsOver();
 
   expect(markIn(screen.getByRole("button", { name: VERB_LABEL.monitor }))).toBe(
     tableMark("monitor"),
@@ -64,7 +54,7 @@ test("the bar draws the monitor verb's own mark", () => {
 });
 
 test("the bar draws the unmonitor verb's own mark", () => {
-  barWithOneTicked();
+  actionsOver();
 
   expect(markIn(screen.getByRole("button", { name: VERB_LABEL.unmonitor }))).toBe(
     tableMark("unmonitor"),
@@ -78,20 +68,14 @@ test("only the verb that was pressed spins while its run is under way", async ()
   function Harness() {
     const [outcome, setOutcome] = useState<SelectionOutcome>({ kind: "atRest" });
     return (
-      <MissingSelectionBar
-        loadedPageIds={["s-1"]}
-        selected={new Set(["s-1"])}
+      <MissingSelectionActions
+        selectedCount={1}
         outcome={outcome}
-        line={null}
         runUnderWay={false}
-        onSelect={() => undefined}
-        onMonitorSelection={() => {
+        onSend={() => {
           setOutcome({ kind: "inFlight" });
         }}
-        onUnmonitorSelection={() => undefined}
-        onSearchSelection={() => undefined}
         setupReason={null}
-        coveLinks
       />
     );
   }
@@ -126,12 +110,7 @@ test.each([
   async ({ verb, message }) => {
     const user = userEvent.setup();
     const sent: string[] = [];
-    barWithOneTicked(
-      null,
-      () => sent.push("monitor"),
-      () => sent.push("search"),
-      new Set(["s-1", "s-2", "s-3"]),
-    );
+    actionsOver({ onSend: (one) => sent.push(one), selectedCount: 3 });
 
     await user.click(screen.getByRole("button", { name: VERB_LABEL[verb] }));
 
@@ -148,13 +127,11 @@ test.each([
 test("cancelling the search confirmation sends nothing", async () => {
   const user = userEvent.setup();
   let searched = 0;
-  barWithOneTicked(
-    null,
-    () => undefined,
-    () => {
+  actionsOver({
+    onSend: () => {
       searched++;
     },
-  );
+  });
 
   await user.click(screen.getByRole("button", { name: VERB_LABEL.search }));
   await user.click(
@@ -172,8 +149,11 @@ test("every verb is unavailable while a setup check fails, and names that reason
   const reason =
     "Whisparr Sync setup is not finished. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
   let pressed = 0;
-  barWithOneTicked(reason, () => {
-    pressed++;
+  actionsOver({
+    setupReason: reason,
+    onSend: () => {
+      pressed++;
+    },
   });
 
   for (const verb of [VERB_LABEL.monitor, VERB_LABEL.unmonitor, VERB_LABEL.search]) {

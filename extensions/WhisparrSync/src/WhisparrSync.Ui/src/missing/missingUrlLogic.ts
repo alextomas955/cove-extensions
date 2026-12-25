@@ -9,9 +9,15 @@
 const MISSING_URL_KEYS = {
   q: "wsmQ",
   page: "wsmPage",
+  perPage: "wsmPerPage",
   sort: "wsmSort",
   filters: "wsmFilters",
 } as const;
+
+const DEFAULT_PER_PAGE = 40;
+
+// The most scenes the server puts on one page. It refuses a larger page.
+const MAX_PER_PAGE = 120;
 
 /** What a shared link to this tab carries. */
 export interface MissingView {
@@ -19,23 +25,30 @@ export interface MissingView {
   readonly q: string;
   /** Counted from one. */
   readonly page: number;
-  /**
-   * One opaque ordering value the provider issued, or null for the provider's own order. Never
-   * an ordering plus a direction: one provider carries the direction inside each value and the
-   * other carries it separately.
-   */
+  /** How many scenes one page holds, from one to the most the server puts on a page. */
+  readonly perPage: number;
+  /** The server's own name for one ordering, direction included, or null for its default. */
   readonly sort: string | null;
-  /** Keyed by the facet keys the provider issued. */
+  /** Keyed by the facet keys the server issued. */
   readonly filters: Readonly<Record<string, string>>;
 }
 
-const DEFAULT_MISSING_VIEW: MissingView = { q: "", page: 1, sort: null, filters: {} };
+const DEFAULT_MISSING_VIEW: MissingView = {
+  q: "",
+  page: 1,
+  perPage: DEFAULT_PER_PAGE,
+  sort: null,
+  filters: {},
+};
 
 export function readMissingView(search: string): MissingView {
   const params = new URLSearchParams(search);
   return {
     q: params.get(MISSING_URL_KEYS.q) ?? DEFAULT_MISSING_VIEW.q,
-    page: readPage(params.get(MISSING_URL_KEYS.page)),
+    page: readWhole(params.get(MISSING_URL_KEYS.page), DEFAULT_MISSING_VIEW.page),
+    perPage: boundedPerPage(
+      readWhole(params.get(MISSING_URL_KEYS.perPage), DEFAULT_MISSING_VIEW.perPage),
+    ),
     sort: emptyToNull(params.get(MISSING_URL_KEYS.sort)),
     filters: readFilters(params.get(MISSING_URL_KEYS.filters)),
   };
@@ -49,6 +62,8 @@ export function writeMissingView(search: string, view: MissingView): string {
   const params = new URLSearchParams(search);
   set(params, MISSING_URL_KEYS.q, view.q === "" ? null : view.q);
   set(params, MISSING_URL_KEYS.page, view.page <= 1 ? null : String(view.page));
+  const perPage = boundedPerPage(view.perPage);
+  set(params, MISSING_URL_KEYS.perPage, perPage === DEFAULT_PER_PAGE ? null : String(perPage));
   set(params, MISSING_URL_KEYS.sort, view.sort);
   set(params, MISSING_URL_KEYS.filters, encodeFilters(view.filters));
   return params.toString();
@@ -62,11 +77,16 @@ function set(params: URLSearchParams, key: string, value: string | null): void {
   params.set(key, value);
 }
 
-// A value that is not a whole number above zero reads as the first page. A shared link is edited
-// by hand, and a broken one should still show the catalogue.
-function readPage(raw: string | null): number {
+// Cove's page size list goes past what the server puts on one page.
+function boundedPerPage(perPage: number): number {
+  return Math.min(perPage, MAX_PER_PAGE);
+}
+
+// A value that is not a whole number above zero reads as the default. A shared link is edited by
+// hand, and a broken one should still show the catalogue.
+function readWhole(raw: string | null, fallback: number): number {
   const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_MISSING_VIEW.page;
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function emptyToNull(raw: string | null): string | null {

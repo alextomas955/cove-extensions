@@ -122,10 +122,10 @@ your library already has. A studio whose scenes you all own reads zero. There is
 tab says that the list is incomplete. Cove reads the number when the page loads. Reload the page to
 update it.
 
-The range beside the search box, such as `41-80 of 205`, is your position in that same set. It is
-hidden while the box at the top of the tab is there.
+The range at the left of the toolbar, such as `41-80 of 205`, is your position in the list below it.
+While the box at the top of the tab is there, the range counts only the scenes Whisparr has so far.
 
-A page holds at most forty scenes.
+A page holds 40 scenes until you choose another size in the toolbar. The largest page is 120 scenes.
 
 ## Videos with no ID from the source
 
@@ -140,11 +140,10 @@ videos, a line above the cards counts them, such as _40 of your 153 videos have 
 
 ## What each card says
 
-Each card carries the scene's cover, title, release date, performers and description. On a
-performer's page it also names the studio. A row the source gave no value for is left out rather
+Each card carries the scene's cover, title, release date, studio, performers and description. A row the source gave no value for is left out rather
 than drawn empty. A scene with no cover gets a placeholder tile carrying the title.
 
-One pill on each card says what Whisparr has for that scene:
+The pill at the bottom left of each card says what Whisparr has for that scene:
 
 | Pill        | What it means                                    |
 | ----------- | ------------------------------------------------ |
@@ -154,14 +153,14 @@ One pill on each card says what Whisparr has for that scene:
 Every scene on this tab is one Whisparr already has, since the list is Whisparr's own,
 so each card reads **Monitored** or **Unmonitored**. A scene removed from Whisparr while the tab is
 open reads **Not added** after a **Search**, until the tab reads the list again. See **Search**
-under [What each card's two buttons do](#what-each-cards-two-buttons-do).
+under [What each card's buttons do](#what-each-cards-buttons-do).
 
 A scene you excluded in Whisparr is not on the list at all, so there is no pill for it.
 
-A scene in Whisparr's download queue also states where it is, under the pill, in Whisparr's own
-words:
+For a scene in Whisparr's download queue, the pill says where the download is instead, in Whisparr's
+own words:
 
-| Line                           | What it means                                                              |
+| Pill                           | What it means                                                              |
 | ------------------------------ | -------------------------------------------------------------------------- |
 | Queued                         | The download client has the release and has not started it.                |
 | Downloading 45%                | The download client is fetching it. The number is how much has arrived.    |
@@ -175,17 +174,17 @@ words:
 | Import failed                  | The download finished and its import failed.                               |
 | Download warning               | The download client reported a problem. Whisparr's queue says what.        |
 
-The line is read with the page. Select **Refresh** to read it again. Cove asks Whisparr's queue
+This pill is read with the page. Select **Refresh** to read it again. Cove asks Whisparr's queue
 about the scenes on the page you are looking at and no others, in one request per page. When the
-queue does not answer, the cards show no line.
+queue does not answer, each card shows **Monitored** or **Unmonitored**.
 
 ## Open a scene at its source
 
 The cover and the title are links. Select either and the scene opens at the metadata source, in a
-new tab. The checkbox and the two buttons act on the card where they are.
+new tab. The checkbox and the buttons act on the card where they are.
 
-A card for a scene Whisparr has also carries a link icon beside the pill. Select it to open the
-scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
+A card for a scene Whisparr has also carries a link icon, the last one at the bottom right. Select it
+to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
 
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so if you
 open a link without an account there, you land on that site's sign-in page instead of the scene.
@@ -194,7 +193,9 @@ A card for a scene that has no cover in Whisparr takes one from the metadata sou
 where Whisparr uses ThePornDB. Where it uses StashDB, the card keeps the placeholder tile. A scene
 that has no picture in Whisparr or in the metadata source keeps the placeholder too.
 
-## What each card's two buttons do
+## What each card's buttons do
+
+The buttons are icons at the bottom right of the card. Hover over one to read its name.
 
 Every control on this tab that changes Whisparr is unavailable until every
 [setup check](./settings#setup-check) passes. It names the check that failed.
@@ -202,7 +203,7 @@ Every control on this tab that changes Whisparr is unavailable until every
 **Monitor** marks the scene wanted in Whisparr. It starts no search. Whisparr downloads the scene
 when your indexers offer it.
 
-On a card that reads **Monitored**, the same button reads **Unmonitor**. It stops Whisparr wanting
+On a card for a scene Whisparr monitors, the same button is **Unmonitor**. It stops Whisparr wanting
 that scene. It deletes nothing and leaves the scene in Whisparr.
 
 **Search** asks Whisparr to look for that one scene and to download what it finds. It acts on that
@@ -210,7 +211,7 @@ scene alone and on nothing else the entity monitors. **This button and the selec
 Search are the only actions on the tab that download.**
 
 A button whose request is still on its way shows a spinner and is unavailable. A request that failed
-puts the card back as it was and states the reason under the buttons.
+puts the card back as it was and states the reason at the bottom of the card.
 
 A search Whisparr took is confirmed beneath the buttons: _Whisparr is searching for this scene._ The
 line goes the next time you select a button on that card.
@@ -235,16 +236,16 @@ see.
 ## Act on several scenes at once
 
 Tick the checkbox on a card to start a selection. A bar appears under the toolbar with the number
-selected and three gestures:
+selected. These change the selection:
 
-| Gesture      | Keys  |
-| ------------ | ----- |
-| Select all   | `s a` |
-| Invert       | `s i` |
-| Deselect all | `s n` |
+| Result                               | Button           | Keys  |
+| ------------------------------------ | ---------------- | ----- |
+| Every scene on the page is ticked    | **Select shown** | `s a` |
+| Ticked and unticked scenes swap over |                  | `s i` |
+| No scene is ticked                   | **Deselect all** | `s n` |
 
-Those are Cove's own list gestures, so a key sequence you rebound elsewhere in Cove works here too.
-The keys work without selecting anything in the grid first.
+The keys are Cove's own list keys, so a key sequence you rebound elsewhere in Cove works here too.
+They work before you tick a card.
 
 The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked scene wanted and
 **Unmonitor** stops Whisparr wanting them, each in one background job. **Monitor** asks you to
@@ -269,7 +270,7 @@ that failed, the same place shows the job's result, or says how many failed, suc
 scenes failed._
 
 **A selection covers the page you are looking at and nothing more.** Changing page clears the ticks.
-There is no select-everything-that-matches gesture. Use **Monitor all listed** or **Unmonitor all
+Nothing selects every page at once. Use **Monitor all listed** or **Unmonitor all
 listed** below for the whole list.
 
 The scenes Cove already has are a separate list, and adding those to Whisparr lives on the
@@ -278,8 +279,8 @@ Whisparr button beside **Edit**. See
 
 ## Mark the whole list at once
 
-**Monitor all listed**, at the right of the toolbar, marks every scene the list currently shows as
-wanted. It starts no search. Whisparr downloads each scene when your indexers offer it.
+**Monitor all listed**, at the right end of the page number line, marks every scene the list
+currently shows as wanted. On a narrow screen it is below the page numbers. It starts no search. Whisparr downloads each scene when your indexers offer it.
 
 Select it and Cove asks you to confirm first. The confirmation names how many scenes the run covers,
 which is the number of scenes in the list. The scenes you already have and the ones you excluded in
@@ -303,7 +304,7 @@ keyboard focus to it, for the reason.
 
 Where the cards stay on screen under a reason, **Monitor all listed** stays available.
 
-The run works from the search and the facet values in force, not from the page you are on, so it
+The run works from the search and the filters in force, not from the page you are on, so it
 covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
 set on the server that it drew for you.
 
@@ -330,25 +331,27 @@ way, covers the same scenes, is unavailable at the same times, and reports the s
 
 ## Narrow the list
 
-One bar above the grid carries the range you are looking at and every control. The tab leaves the bar
-out while Whisparr does not have the entity, and while an incomplete list has no scene to show.
+The toolbar above the cards is the one Cove's own lists have. The tab leaves it out while Whisparr
+does not have the entity, and while an incomplete list has no scene to show.
 
-- **Search titles** narrows the whole catalog, not the page you are on. Typing settles before the
-  list is re-read.
-- The ordering control offers **Newest first**, **Oldest first** and **Title A-Z**. With none
-  picked, **Newest first** is in force and the control names it. A scene with no release date
-  sorts last under both date orderings.
-- A **Statuses** dropdown with **Monitored** and **Unmonitored**, which narrows the list to the
-  scenes Whisparr is monitoring or to the ones it is not.
-- One dropdown each for **Performers** and **Tags**, listing every performer and tag the missing
-  scenes carry. It reads what it covers while nothing is picked, such as **All tags**, and reads the
-  value once you pick one. Select the first entry again to clear it.
-- A value in force the list does not carry stays in the dropdown, so you can always clear it.
-- **Refresh** reads the page again. It also checks the setup and the Whisparr button again, so a
-  warning left from while Whisparr was down clears once Whisparr is back.
+- The search box narrows the whole list by title, not only the page you are on.
+- The sort list offers **Release date** and **Title**. The arrow beside it changes the direction. The
+  newest scene is first until you change it. A scene with no release date is last in both directions.
+- **Filters** opens Cove's filter dialog, with **Performer**, **Tag** and **Status**. Select one, pick
+  a value, then select **Apply**. Each takes one value. **Status** narrows the list to the scenes
+  Whisparr monitors or to the ones it does not.
+- Each filter in force is shown under the toolbar. Select its **X** to remove it, or **Clear all** to
+  remove all of them.
+- The page size list sets how many scenes one page holds. A choice above 120 gives 120.
+- The slider sets the card size. The Videos lists in Cove use the same size.
 
-Every one of these is part of the page address, so the link you copy shows the reader what you were
-looking at. Changing any of them takes you back to the first page.
+The search, the sort, the filters, the page and the page size are part of the page address, so the
+link you copy shows the reader what you were looking at. A change to any of them except the page takes
+you back to the first page.
+
+**Refresh**, at the right end of the page number line, reads the page again. It also checks the setup
+and the Whisparr button again, so a warning left from while Whisparr was down clears once Whisparr is
+back.
 
 A page past the end of the list opens the last page instead. This happens when the last page's only
 scene leaves the list, or a link names a page the list no longer has.

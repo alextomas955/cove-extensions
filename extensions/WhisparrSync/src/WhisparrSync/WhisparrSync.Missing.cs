@@ -219,6 +219,6 @@ public sealed partial class WhisparrSync
     {
         readPage = page ?? 1;
         readPerPage = perPage ?? MissingPerPage;
-        return readPage >= 1 && readPerPage >= 1 && readPerPage <= MissingPerPage;
+        return readPage >= 1 && readPerPage >= 1 && readPerPage <= MaxMissingPerPage;
     }
 }

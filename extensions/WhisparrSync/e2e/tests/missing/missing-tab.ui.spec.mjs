@@ -9,8 +9,9 @@ import { missingCard, missingCards, missingPage, missingTab, visit } from "../..
 import { expect, seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const SEARCH = "sunrise";
-const SORT = { value: "title", label: "Title" };
+const SORT = "title";
 const PERFORMER = { value: "first", label: "A performer" };
+// The tab is opened at this page size, so two pages need only a few scenes.
 const SCENES_ON_A_PAGE = 4;
 
 /**
@@ -42,7 +43,6 @@ async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
         facets: [
           { key: "performer", label: "Performer", values: [PERFORMER], reportedValueCount: 1 },
         ],
-        sorts: [{ value: "releaseDate", label: "Release date" }, SORT],
         unmatchedVideos,
       }),
     });
@@ -51,7 +51,7 @@ async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
   await visit(
     page,
     baseUrl,
-    `/studio/${String(studio.id)}`,
+    `/studio/${String(studio.id)}?wsmPerPage=${String(SCENES_ON_A_PAGE)}`,
     missingTab(page),
     "the studio detail page",
   );
@@ -60,14 +60,23 @@ async function openTheTab(page, baseUrl, api, { unmatchedVideos = null } = {}) {
   return studio;
 }
 
-const searchField = (page) => page.getByPlaceholder("Search titles");
-const sortControl = (page) => page.getByLabel("Sort", { exact: true });
-const performerControl = (page) => page.getByLabel("Performer", { exact: true });
+const searchField = (page) => page.getByLabel("Search list", { exact: true });
+const sortControl = (page) => page.getByLabel("Primary sort", { exact: true });
+const performerInForce = (page) =>
+  page.getByRole("button", { name: "Remove filter: Performer", exact: true });
+
+async function filterByPerformer(page) {
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Performer", exact: true }).click();
+  await dialog.getByRole("combobox").selectOption(PERFORMER.value);
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+}
 
 async function expectTheNarrowedView(page) {
   await expect(searchField(page)).toHaveValue(SEARCH);
-  await expect(sortControl(page)).toHaveValue(SORT.value);
-  await expect(performerControl(page)).toHaveValue(PERFORMER.value);
+  await expect(sortControl(page)).toHaveValue(SORT);
+  await expect(performerInForce(page)).toBeVisible();
 }
 
 test("the search, the ordering and the filter survive a reload and a change of tab", async ({
@@ -79,8 +88,8 @@ test("the search, the ordering and the filter survive a reload and a change of t
 
   await searchField(page).fill(SEARCH);
   await expect(page).toHaveURL((url) => url.searchParams.get("wsmQ") === SEARCH);
-  await sortControl(page).selectOption(SORT.value);
-  await performerControl(page).selectOption(PERFORMER.value);
+  await sortControl(page).selectOption(SORT);
+  await filterByPerformer(page);
   await expect(page).toHaveURL((url) => url.searchParams.has("wsmFilters"));
 
   await page.reload();
@@ -125,12 +134,7 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   const button = (name) => page.getByRole("button", { name, exact: true });
   const card = cards.first();
   const controls = [
-    searchField(page),
-    sortControl(page),
-    performerControl(page),
     button("Refresh"),
-    button("Select all"),
-    button("Invert"),
     button("Monitor"),
     card.getByRole("link").first(),
     card.getByRole("button", { name: "Deselect scene" }),

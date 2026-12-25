@@ -159,7 +159,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const [store] = useState<MissingStore>(() => createMissingStore());
   const presses = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  const { page, sort, q } = view;
+  const { page, perPage, sort, q } = view;
   const filters = encodeFilters(view.filters);
 
   // The same read the header's monitor control makes, so the two share one answer.
@@ -177,7 +177,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const rereading = useRef(false);
   const pageOptions = whisparrSyncGetMissingPageOptions({
     path: { kind, coveId },
-    query: { page, ...(sort === null ? {} : { sort }), ...narrowingOf(q, filters) },
+    query: { page, perPage, ...(sort === null ? {} : { sort }), ...narrowingOf(q, filters) },
   });
 
   const pageQuery = useQuery({

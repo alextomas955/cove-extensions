@@ -9,7 +9,7 @@ library holds.
 
 To set it up, follow the [Quick start](./whisparr-sync/quick-start).
 
-![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with a Monitor and a Search button.](./img/missing-scenes.jpg)
+![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor it and search for it.](./img/missing-scenes.jpg)
 
 Your own files stay where they are. When you link them, Cove gives each one a second name that
 Whisparr uses, and that takes no extra disk space:

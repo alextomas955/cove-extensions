@@ -12,8 +12,8 @@
  * and nothing is stored.
  */
 import type { ReactNode } from "react";
-import { Check, ExternalLink, Film, User } from "lucide-react";
-import { StatusText, type StatusKind } from "@cove-extensions/ui-shared";
+import { ArrowDown, Check, CircleAlert, ExternalLink, Film, User } from "lucide-react";
+import { StatusPill, type StatusPillVariant } from "@cove-extensions/ui-shared";
 
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -35,6 +35,7 @@ import {
 import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
+  SceneDownload,
   SceneDownloadStage,
 } from "../wire";
 import {
@@ -46,7 +47,7 @@ import {
   overflowChipCount,
   visiblePerformerChips,
   type CardActionState,
-  type CardRows,
+  type CardMetaRow,
 } from "./missingCardLogic";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
@@ -73,26 +74,24 @@ const CARD_META_CLASS = "mt-1 flex items-center gap-2 text-[11px] text-muted";
 
 const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
-// Added to the shared ghost button, to fit both verbs across a card. A host utility that
-// conflicts with one in the ghost class wins by its place in the host stylesheet, not by its place
-// here, so only the smaller text size, which the stylesheet orders later, is changed.
-const CARD_ACTION_SIZE = "shrink-0 text-xs";
+// The row Cove's own video card ends on, at the same height, so the cards of the two tabs line up.
+const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-border/50 px-2 py-1.5";
 
-const LINK_CLASS = `inline-flex rounded p-1 text-secondary hover:text-foreground ${FOCUS_RING}`;
+const FOOTER_CONTROL_CLASS = `h-6 w-7 items-center justify-center rounded text-secondary hover:text-accent aria-disabled:opacity-60 ${FOCUS_RING}`;
 
 // A stage that needs the reader to act stands out from one that is still moving along.
-const DOWNLOAD_KIND: Record<SceneDownloadStage, StatusKind> = {
-  queued: "muted",
-  downloading: "muted",
-  paused: "muted",
-  pending: "muted",
-  waitingToImport: "muted",
-  importing: "muted",
-  downloaded: "muted",
-  importBlocked: "warning",
-  warning: "warning",
-  downloadFailed: "error",
-  importFailed: "error",
+const DOWNLOAD_VARIANT: Record<SceneDownloadStage, StatusPillVariant> = {
+  queued: "accent",
+  downloading: "accent",
+  paused: "accent",
+  pending: "accent",
+  waitingToImport: "accent",
+  importing: "accent",
+  downloaded: "accent",
+  importBlocked: "amber",
+  warning: "amber",
+  downloadFailed: "red",
+  importFailed: "red",
 };
 
 // Inline because the host's Tailwind JIT never scans this bundle, so an arbitrary-value width
@@ -102,7 +101,6 @@ const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 export function MissingCard({
   card,
   provider,
-  onStudioPage,
   selected,
   selecting,
   onToggleSelect,
@@ -117,8 +115,6 @@ export function MissingCard({
   card: MissingCardView;
   /** The source the page was read from, which the cover and title lead out to. */
   provider: string;
-  /** The page is a studio's own, so the card leaves the studio's name out. */
-  onStudioPage: boolean;
   selected: boolean;
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
   selecting: boolean;
@@ -138,7 +134,7 @@ export function MissingCard({
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
 }>) {
-  const rows = deriveCardRows(card, onStudioPage);
+  const rows = deriveCardRows(card);
   const pillState = displayedState(card.state, action);
   const line = cardActionLine(action);
   const toggle = monitorToggleVerb(pillState, action);
@@ -166,85 +162,76 @@ export function MissingCard({
         />
       </div>
       <div className={CARD_BODY_CLASS}>
-        <h3 className={CARD_TITLE_CLASS} title={card.title}>
-          <AtTheSource
-            url={card.sceneUrl}
-            title={card.title}
-            provider={provider}
-            className={FOCUS_RING}
-          >
-            {card.title}
-          </AtTheSource>
-        </h3>
-        <CardBodyRows rows={rows} />
-        <div className="mt-auto flex flex-col gap-1.5 border-t border-border/50 pt-2">
-          <div className="flex items-center justify-between gap-2">
-            {working ? <WorkingChip /> : <StateChip state={pillState} />}
-            {card.whisparrUrl == null ? null : (
-              <a
-                href={card.whisparrUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={openInWhisparrName(card.title)}
-                title={openInWhisparrName(card.title)}
-                className={LINK_CLASS}
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
-          </div>
-          {card.download == null ? null : (
-            <p>
-              <StatusText kind={DOWNLOAD_KIND[card.download.stage]}>
-                {downloadLine(card.download)}
-              </StatusText>
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {toggle === "monitor" ? (
-              <CardAction
-                label={VERB_LABEL.monitor}
-                nameSuffix={sceneInWhisparrSuffix(card.title)}
-                glyph={VERB_GLYPH.monitor}
-                waiting={action.inFlight === "monitor"}
-                inARun={inARun}
-                setupReason={setupReason}
-                onPress={() => {
-                  onMonitor(card.providerSceneId);
-                }}
-              />
-            ) : (
-              <CardAction
-                label={VERB_LABEL.unmonitor}
-                nameSuffix={sceneInWhisparrSuffix(card.title)}
-                glyph={VERB_GLYPH.unmonitor}
-                waiting={action.inFlight === "unmonitor"}
-                inARun={inARun}
-                setupReason={setupReason}
-                onPress={() => {
-                  onUnmonitor(card.providerSceneId);
-                }}
-              />
-            )}
-            <CardAction
-              label={VERB_LABEL.search}
-              nameSuffix={searchSceneSuffix(card.title)}
-              glyph={VERB_GLYPH.search}
-              waiting={action.inFlight === "search"}
-              inARun={inARun}
-              setupReason={setupReason}
-              onPress={() => {
-                onSearch(card.providerSceneId);
-              }}
-            />
-          </div>
-          <OutcomeLine
-            kind={line?.kind ?? "muted"}
-            sentence={line?.sentence ?? null}
-            coveLinks={coveLinks}
-          />
+        <div>
+          <h3 className={CARD_TITLE_CLASS} title={card.title}>
+            <AtTheSource
+              url={card.sceneUrl}
+              title={card.title}
+              provider={provider}
+              className={FOCUS_RING}
+            >
+              {card.title}
+            </AtTheSource>
+          </h3>
+          {rows.meta === null ? null : <CardMeta meta={rows.meta} />}
         </div>
+        {rows.performers === null ? null : <PerformerChips performers={rows.performers} />}
+        {rows.description === null ? null : (
+          <p className="text-xs text-secondary line-clamp-2 leading-snug">{rows.description}</p>
+        )}
       </div>
+      <div className={CARD_FOOTER_CLASS}>
+        <div className="mr-auto flex min-w-0">
+          {working ? (
+            <WorkingChip />
+          ) : card.download == null ? (
+            <StateChip state={pillState} />
+          ) : (
+            <DownloadPill download={card.download} />
+          )}
+        </div>
+        <CardAction
+          label={VERB_LABEL[toggle]}
+          nameSuffix={sceneInWhisparrSuffix(card.title)}
+          glyph={VERB_GLYPH[toggle]}
+          waiting={action.inFlight === toggle}
+          inARun={inARun}
+          setupReason={setupReason}
+          onPress={() => {
+            if (toggle === "monitor") onMonitor(card.providerSceneId);
+            else onUnmonitor(card.providerSceneId);
+          }}
+        />
+        <CardAction
+          label={VERB_LABEL.search}
+          nameSuffix={searchSceneSuffix(card.title)}
+          glyph={VERB_GLYPH.search}
+          waiting={action.inFlight === "search"}
+          inARun={inARun}
+          setupReason={setupReason}
+          onPress={() => {
+            onSearch(card.providerSceneId);
+          }}
+        />
+        {card.whisparrUrl == null ? null : (
+          <a
+            href={card.whisparrUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={openInWhisparrName(card.title)}
+            title={openInWhisparrName(card.title)}
+            className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </a>
+        )}
+      </div>
+      <OutcomeLine
+        kind={line?.kind ?? "muted"}
+        sentence={line?.sentence ?? null}
+        coveLinks={coveLinks}
+        className={line === null ? undefined : "px-2.5 pb-2"}
+      />
     </article>
   );
 }
@@ -311,31 +298,32 @@ function CardAction({
       name={label}
       nameSuffix={nameSuffix}
       glyph={glyph}
-      variant="ghost"
+      glyphOnly
+      variant="plain"
       busy={waiting}
       reason={setupReason ?? (waiting || inARun ? WAITING_FOR_WHISPARR : null)}
-      className={CARD_ACTION_SIZE}
+      className={FOOTER_CONTROL_CLASS}
       onClick={onPress}
     />
   );
 }
 
-function CardBodyRows({ rows }: Readonly<{ rows: CardRows }>) {
+function CardMeta({ meta }: Readonly<{ meta: CardMetaRow }>) {
   return (
-    <>
-      {rows.meta === null ? null : (
-        <div className={CARD_META_CLASS}>
-          {rows.meta.releaseDate === null ? null : <span>{rows.meta.releaseDate}</span>}
-          {rows.meta.studioName === null ? null : (
-            <span className="truncate">{rows.meta.studioName}</span>
-          )}
-        </div>
-      )}
-      {rows.performers === null ? null : <PerformerChips performers={rows.performers} />}
-      {rows.description === null ? null : (
-        <p className="text-xs text-secondary line-clamp-2 leading-snug">{rows.description}</p>
-      )}
-    </>
+    <div className={CARD_META_CLASS}>
+      {meta.releaseDate === null ? null : <span>{meta.releaseDate}</span>}
+      {meta.studioName === null ? null : <span className="truncate">{meta.studioName}</span>}
+    </div>
+  );
+}
+
+function DownloadPill({ download }: Readonly<{ download: SceneDownload }>) {
+  const variant = DOWNLOAD_VARIANT[download.stage];
+  const Icon = variant === "accent" ? ArrowDown : CircleAlert;
+  return (
+    <StatusPill variant={variant} icon={<Icon className="h-3.5 w-3.5" aria-hidden="true" />}>
+      {downloadLine(download)}
+    </StatusPill>
   );
 }
 
@@ -361,7 +349,7 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
   const overflow = overflowChipCount(performers);
 
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1.5 overflow-hidden">
       {visiblePerformerChips(performers).map((performer) => (
         <span
           key={performer.providerPerformerId}
@@ -377,12 +365,12 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
               className="h-4 w-4 flex-shrink-0 rounded-full object-cover"
             />
           )}
-          <span className="truncate text-xs text-secondary" style={CHIP_NAME_WIDTH}>
+          <span className="truncate text-[10px] text-secondary" style={CHIP_NAME_WIDTH}>
             {performer.name}
           </span>
         </span>
       ))}
-      {overflow === 0 ? null : <span className="text-xs text-muted">+{overflow}</span>}
+      {overflow === 0 ? null : <span className="text-[10px] text-muted">+{overflow}</span>}
     </div>
   );
 }

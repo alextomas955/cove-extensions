@@ -23,12 +23,13 @@ export function DisabledControl({
   variant = "primary",
   fill = false,
   glyph: Glyph,
+  glyphOnly = false,
   busy = false,
   showReason = false,
   className,
   ref,
 }: Readonly<{
-  /** Announced first, and drawn on screen. */
+  /** Announced first, and drawn on screen unless only the glyph is. */
   name: string;
   /**
    * Announced after the name and not drawn, for a control repeated per row that has to say which
@@ -48,6 +49,8 @@ export function DisabledControl({
   fill?: boolean;
   /** Drawn before the name. */
   glyph?: (props: Readonly<{ className?: string }>) => ReactNode;
+  /** Draw the glyph alone. The control then states its whole name as its title. */
+  glyphOnly?: boolean;
   /** A spinner takes the glyph's place while the control's own request runs. */
   busy?: boolean;
   /**
@@ -63,6 +66,7 @@ export function DisabledControl({
   const named = nameSuffix === undefined ? name : `${name} ${nameSuffix}`;
   const label = unavailable ? nameWithReason(named, reason) : named;
   const box = fill ? "flex w-full justify-center" : "inline-flex";
+  const glyphClass = glyphOnly ? "h-4 w-4 shrink-0" : GLYPH_CLASS;
 
   return (
     <>
@@ -70,8 +74,8 @@ export function DisabledControl({
         ref={ref}
         type="button"
         aria-disabled={unavailable ? "true" : undefined}
-        aria-label={label === name ? undefined : label}
-        title={unavailable ? label : undefined}
+        aria-label={label === name && !glyphOnly ? undefined : label}
+        title={unavailable || glyphOnly ? label : undefined}
         className={[box, variant === "plain" ? null : BUTTON_CLASS[variant], className]
           .filter((part) => part != null)
           .join(" ")}
@@ -80,11 +84,11 @@ export function DisabledControl({
         }}
       >
         {busy ? (
-          <Spinner className={GLYPH_CLASS} />
+          <Spinner className={glyphClass} />
         ) : Glyph === undefined ? null : (
-          <Glyph className={GLYPH_CLASS} />
+          <Glyph className={glyphClass} />
         )}
-        {name}
+        {glyphOnly ? null : name}
       </button>
       {showReason && unavailable && !busy ? (
         <span aria-hidden="true">

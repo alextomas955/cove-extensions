@@ -6,6 +6,10 @@ public sealed partial class WhisparrSync
 {
     private const int MissingPerPage = 40;
 
+    // Every scene on a page can cost a queue row, a cover read at the source and, once selected, a
+    // request to the instance.
+    private const int MaxMissingPerPage = 120;
+
     private static string? Blank(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value;
 

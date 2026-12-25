@@ -47,7 +47,13 @@ function mount(coveId = 42, page = 1) {
   const client = createTestQueryClient();
   return renderHook(
     (props: { coveId: number; page: number }) =>
-      useMissing("studio", props.coveId, { q: "", page: props.page, sort: null, filters: {} }),
+      useMissing("studio", props.coveId, {
+        q: "",
+        page: props.page,
+        perPage: 40,
+        sort: null,
+        filters: {},
+      }),
     {
       initialProps: { coveId, page },
       wrapper: ({ children }) => withQueryClient(children, client),
@@ -219,7 +225,7 @@ test("reads the list by itself once the studio was added in Whisparr", async () 
   onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, present: false });
   const client = createTestQueryClient();
   const { result } = renderHook(
-    () => useMissing("studio", 42, { q: "", page: 1, sort: null, filters: {} }),
+    () => useMissing("studio", 42, { q: "", page: 1, perPage: 40, sort: null, filters: {} }),
     { wrapper: ({ children }) => withQueryClient(children, client) },
   );
   await waitFor(() => {
@@ -431,7 +437,7 @@ test("a page read Cove refuses for want of a permission is sent once", async () 
   const client = createTestQueryClient();
   client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } });
   const hook = renderHook(
-    () => useMissing("studio", 42, { q: "", page: 1, sort: null, filters: {} }),
+    () => useMissing("studio", 42, { q: "", page: 1, perPage: 40, sort: null, filters: {} }),
     { wrapper: ({ children }) => withQueryClient(children, client) },
   );
 

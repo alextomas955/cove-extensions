@@ -98,8 +98,23 @@ public sealed class MissingQueryBindingTests
         Assert.Empty(view.Facets);
     }
 
+    [Fact]
+    public async Task APageOfTheLargestSizeIsServed()
+    {
+        var answered = await WhisparrSync.ReadMissingPageAsync(
+            new EntityRoute("studio", 7),
+            new MissingNarrowing(1, 120, null, null, null, null, null),
+            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
+            WhisparrOver(new RecordingWhisparrClient().ReadingStashDb()),
+            new ProviderEndpointPort(null),
+            PlannerOver(identity: ResolvedStudio),
+            TestCt);
+
+        Assert.Equal(120, Assert.IsType<Ok<MissingPageView>>(answered.Result).Value!.PerPage);
+    }
+
     [Theory]
-    [InlineData(41)]
+    [InlineData(121)]
     [InlineData(1000)]
     public async Task APageSizeAboveTheBoundIsRefused(int perPage)
     {

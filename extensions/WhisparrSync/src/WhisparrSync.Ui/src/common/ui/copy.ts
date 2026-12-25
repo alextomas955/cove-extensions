@@ -634,8 +634,8 @@ export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | 
   return `${lacks} ${noUsableIdHelp(kind, source)}`;
 }
 
-/** The catalogue tab's own name, drawn at the left of its toolbar. */
-export const MISSING_TAB_HEADING = "Missing";
+/** The accessible name of the catalogue tab's toolbar. */
+export const MISSING_TOOLBAR = "Missing scenes";
 
 /** The name of the card control that ticks one scene, with the scene's title. */
 export function selectSceneName(title: string): string {
@@ -653,14 +653,17 @@ export const MISSING_CLEAR_FILTERS = "Clear filters";
 /** The control it offers beside that one, which drops the title search alone. */
 export const MISSING_CLEAR_SEARCH = "Clear search";
 
-/** The accessible name of the page control under the grid, which announces what it pages. */
-export const MISSING_PAGES = "Missing scenes pages";
+/** The accessible name of the page control under the grid. */
+export const MISSING_PAGES = "Missing pages";
 
-/** The placeholder in the toolbar's title search. */
-export const MISSING_SEARCH_PLACEHOLDER = "Search titles";
+/** The accessible name of the page control above it. */
+export const MISSING_PAGES_ABOVE = "Missing pages above the list";
 
-/** The ordering menu's own name. */
-export const MISSING_SORT_MENU = "Sort";
+/** The two orderings the toolbar offers. Its own button sets the direction. */
+export const SORT_BY_RELEASE_DATE = "Release date";
+
+/** @see SORT_BY_RELEASE_DATE */
+export const SORT_BY_TITLE = "Title";
 
 /** The control that marks everything the source lists for the entity. */
 export const MISSING_MONITOR_ALL = "Monitor all listed";
@@ -668,14 +671,8 @@ export const MISSING_MONITOR_ALL = "Monitor all listed";
 /** The control beside it that stops Whisparr wanting everything the list holds. */
 export const MISSING_UNMONITOR_ALL = "Unmonitor all listed";
 
-/** The selection bar's three gestures, worded as Cove's own list selection bar words them. */
-export const SELECT_ALL = "Select all";
-
-/** @see SELECT_ALL */
-export const DESELECT_ALL = "Deselect all";
-
-/** @see SELECT_ALL */
-export const INVERT_SELECTION = "Invert";
+/** The selection bar's control that selects every card on the page. */
+export const SELECT_SHOWN = "Select shown";
 
 /**
  * What the card's Monitor and Unmonitor controls announce after their label, so one card's control
@@ -687,7 +684,7 @@ export function sceneInWhisparrSuffix(title: string): string {
 
 /** What the card's Search control announces after its label, under the same rule. */
 export function searchSceneSuffix(title: string): string {
-  return `Whisparr for ${title}`;
+  return `for ${title}`;
 }
 
 /**
@@ -718,16 +715,6 @@ export function openInWhisparrName(title: string): string {
 /** A control's name while it is unavailable: the name first, then the reason. */
 export function nameWithReason(name: string, reason: string): string {
   return `${name}. ${reason}`;
-}
-
-/** What a facet control reads while nothing is picked in it. */
-export function facetCoversEverything(menuLabel: string): string {
-  return `All ${menuLabel.toLowerCase()}`;
-}
-
-/** The range a page covers, out of the whole catalogue. */
-export function countLine(from: number, to: number, total: number, atCeiling: boolean): string {
-  return `${groupThousands(from)}–${groupThousands(to)} of ${groupThousands(total)}${atCeiling ? "+" : ""}`;
 }
 
 /**

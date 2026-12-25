@@ -7,7 +7,7 @@
  * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
  * and would leak onto every host page.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
@@ -17,9 +17,12 @@ import {
   ENTRY_OFFER_NOT_READ,
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_PAGES,
+  MISSING_PAGES_ABOVE,
+  MISSING_TOOLBAR,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_PROVIDER_ID_FOR_ENTITY,
   ONLY_NEW_RELEASES_LISTED,
+  SELECT_SHOWN,
   showUnmatchedVideos,
   THE_METADATA_SOURCE,
   unmatchedVideosLine,
@@ -32,22 +35,41 @@ import { deriveGridState, fillNames } from "./missingStatesLogic";
 import { selectionOutcomeLine } from "./missingSelectionLogic";
 import type { MissingTrackOutcome, MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { readEntityKind } from "./entityKindLogic";
-import { DetailListPagination, useMultiSelect } from "@cove/runtime/components";
+import {
+  DetailListPagination,
+  DetailListToolbar,
+  getEntityCardMinWidthPx,
+  useEntityCardSize,
+  useKeySequence,
+  useMultiSelect,
+  type FindFilter,
+} from "@cove/runtime/components";
 import {
   useCanChangeWhisparr,
   useCanOpenSettings,
   useChangeReadiness,
 } from "../common/lib/useSetupReadiness";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { EMPTY_STATE_CLASS } from "../common/ui/textRoles";
 import { CatalogueNotice } from "./CatalogueNotice";
+import {
+  criteriaFor,
+  filtersOf,
+  findFilterOf,
+  objectFilterOf,
+  SORT_OPTIONS,
+  viewChangeOf,
+} from "./missingFindFilter";
 import { MissingGrid } from "./MissingGrid";
-import { clampToReachable, pagerTotalFor } from "./missingPageLogic";
-import { MissingSelectionBar } from "./MissingSelectionBar";
-import { MissingToolbar } from "./MissingToolbar";
+import { MissingListActions } from "./MissingListActions";
+import { MissingSelectionActions } from "./MissingSelectionActions";
 import { useMissing } from "./useMissing";
 import { useMissingUrlState } from "./useMissingUrlState";
+
+// Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
+const CARD_SIZE_ENTITY = "videos";
 
 // What the panel offers when the read of the offer did not arrive: nothing, and why. The read is
 // Cove's own route, so the sentence blames no other party.
@@ -109,7 +131,7 @@ export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>)
 }
 
 function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
-  const [view, setView] = useMissingUrlState();
+  const [view, changeView] = useMissingUrlState();
 
   const {
     state,
@@ -142,12 +164,39 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // page under it changes and a tick always means a scene on screen.
   const { selectedIds, toggle, selectIds, selectNone } = useMultiSelect(items);
 
-  const onSelect = useCallback(
-    (ids: readonly string[]) => {
-      selectIds([...ids]);
-    },
-    [selectIds],
+  useKeySequence(
+    useMemo(
+      () => [
+        {
+          id: "list.select.all",
+          keys: "s a",
+          surface: "list",
+          action: () => {
+            selectIds(loadedPageIds);
+          },
+        },
+        {
+          id: "list.select.invert",
+          keys: "s i",
+          surface: "list",
+          action: () => {
+            selectIds(loadedPageIds.filter((id) => !selectedIds.has(id)));
+          },
+        },
+        { id: "list.select.none", keys: "s n", surface: "list", action: selectNone },
+      ],
+      [loadedPageIds, selectedIds, selectIds, selectNone],
+    ),
   );
+
+  const [cardSize, setCardSize] = useEntityCardSize(CARD_SIZE_ENTITY);
+  const filter = findFilterOf(view);
+  const onFilterChange = (next: FindFilter) => {
+    changeView(viewChangeOf(next));
+  };
+  const facets = page?.facets;
+  const criteria = useMemo(() => criteriaFor(facets ?? [], view.filters), [facets, view.filters]);
+  const objectFilter = useMemo(() => objectFilterOf(view.filters), [view.filters]);
 
   const gap = page === null ? null : catalogueGap(page, state.entity, state.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
@@ -170,15 +219,6 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         ? ONLY_NEW_RELEASES_LISTED
         : shortListLine(gap);
 
-  // The last page's only scene left the list, or the address named a page the list no longer has.
-  const lastPageInstead =
-    page !== null && page.cards.length === 0 && page.catalogueSize > 0 && view.page > page.lastPage
-      ? page.lastPage
-      : null;
-  useEffect(() => {
-    if (lastPageInstead !== null) setView({ ...view, page: lastPageInstead });
-  }, [lastPageInstead, view, setView]);
-
   // With nothing connected, or a caller Cove refuses the list, there is no list to search, refresh,
   // mark or page through, so the grid's sentence stands alone. A refused read after a page landed
   // still holds that page, so the page itself is no guide.
@@ -186,6 +226,8 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // An entity Whisparr does not have, and one whose first scenes are still to be added, have nothing
   // to search or mark either. Each says so with the control that adds them.
   const noListYet = gridKind === "entityNotInWhisparr" || gridKind === "statedByTheNotice";
+
+  const showsControls = !gridStandsAlone && !noListYet;
 
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
@@ -196,8 +238,10 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     if (runFinished) selectNone();
   }, [runFinished, selectNone]);
 
+  const selectionLine = selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName);
+
   return (
-    <div className="mx-auto max-w-7xl px-4">
+    <div>
       {gap === null || !listIsIncomplete || gridStandsAlone ? null : (
         <CatalogueNotice
           gap={gap}
@@ -212,48 +256,81 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           }}
         />
       )}
-      {gridStandsAlone || noListYet ? null : (
+      {showsControls ? (
         <>
-          <MissingToolbar
-            view={view}
-            onView={setView}
-            onRefresh={refresh}
-            onMonitorAll={() => {
-              markAll("monitor");
-            }}
-            onUnmonitorAll={() => {
-              markAll("unmonitor");
-            }}
-            kind={kind}
-            catalogue={page ?? undefined}
-            pageIsOutgoing={state.pageIsOutgoing}
-            listIsIncomplete={listIsIncomplete}
-            provider={provider}
-            read={state.read}
-            setupReason={setupReason}
-            runUnderWay={runUnderWay}
-          />
-          <MissingSelectionBar
-            loadedPageIds={loadedPageIds}
-            selected={selectedIds}
-            outcome={state.bulk}
-            line={selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName)}
-            runUnderWay={runUnderWay}
-            onSelect={onSelect}
-            onUnmonitorSelection={() => {
-              pressSelection("unmonitor", [...selectedIds]);
-            }}
-            onMonitorSelection={() => {
-              pressSelection("monitor", [...selectedIds]);
-            }}
-            onSearchSelection={() => {
-              pressSelection("search", [...selectedIds]);
-            }}
-            setupReason={setupReason}
+          <div role="toolbar" aria-label={MISSING_TOOLBAR}>
+            <DetailListToolbar
+              filter={filter}
+              onFilterChange={onFilterChange}
+              totalCount={page?.catalogueSize ?? 0}
+              sortOptions={SORT_OPTIONS}
+              showSearch
+              cardSizeEntityType={CARD_SIZE_ENTITY}
+              zoomLevel={cardSize}
+              onZoomChange={setCardSize}
+              criteriaDefinitions={criteria}
+              objectFilter={objectFilter}
+              onObjectFilterChange={(next) => {
+                changeView({ filters: filtersOf(next), page: 1 });
+              }}
+              showPagingControls={false}
+              selectedCount={selectedIds.size}
+              selectAllLabel={SELECT_SHOWN}
+              onSelectAll={() => {
+                selectIds(loadedPageIds);
+              }}
+              onSelectNone={selectNone}
+              selectionActions={
+                <MissingSelectionActions
+                  selectedCount={selectedIds.size}
+                  outcome={state.bulk}
+                  runUnderWay={runUnderWay}
+                  onSend={(verb) => {
+                    pressSelection(verb, [...selectedIds]);
+                  }}
+                  setupReason={setupReason}
+                />
+              }
+            />
+          </div>
+          <OutcomeLine
+            kind="error"
+            sentence={selectionLine}
             coveLinks={coveLinks}
+            className={selectionLine === null ? undefined : "mb-2"}
           />
+          {/* The empty first cell keeps the page numbers centred on the page, not on the space the
+              controls leave. */}
+          <div className="mb-4 flex min-h-9 flex-wrap items-center justify-center gap-2 lg:flex-nowrap">
+            <div className="hidden lg:block lg:flex-1 lg:basis-0" aria-hidden="true" />
+            <DetailListPagination
+              filter={filter}
+              onFilterChange={onFilterChange}
+              totalCount={page?.catalogueSize ?? 0}
+              className="flex flex-wrap items-center justify-center gap-1"
+              ariaLabel={MISSING_PAGES_ABOVE}
+            />
+            <div className="flex w-full sm:justify-end lg:w-auto lg:flex-1 lg:basis-0">
+              <MissingListActions
+                onRefresh={refresh}
+                onMonitorAll={() => {
+                  markAll("monitor");
+                }}
+                onUnmonitorAll={() => {
+                  markAll("unmonitor");
+                }}
+                kind={kind}
+                catalogue={page ?? undefined}
+                pageIsOutgoing={state.pageIsOutgoing}
+                provider={provider}
+                read={state.read}
+                setupReason={setupReason}
+                runUnderWay={runUnderWay}
+              />
+            </div>
+          </div>
         </>
-      )}
+      ) : null}
       {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
       {setupReason === null || gridStandsAlone ? null : (
         <div className="mb-3">
@@ -280,7 +357,6 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           kind={gridKind}
           gap={gap}
           surroundings={{
-            entityKind: kind,
             provider,
             entityName,
             coveLinks,
@@ -299,16 +375,17 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             },
             onClearFilters: filtersActive
               ? () => {
-                  setView({ ...view, filters: {} });
+                  changeView({ filters: {} });
                 }
               : null,
             onClearSearch: searchActive
               ? () => {
-                  setView({ ...view, q: "" });
+                  changeView({ q: "" });
                 }
               : null,
           }}
           cards={{
+            minWidth: `${String(getEntityCardMinWidthPx(CARD_SIZE_ENTITY, cardSize))}px`,
             selected: selectedIds,
             selecting: selectedIds.size > 0,
             onToggleSelect: toggle,
@@ -348,18 +425,14 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           }}
         />
       )}
-      {page === null || gridStandsAlone || noListYet ? null : (
-        <div className="mt-4">
-          <DetailListPagination
-            filter={{ page: clampToReachable(page.page, page), perPage: page.perPage }}
-            onFilterChange={(filter) => {
-              setView({ ...view, page: clampToReachable(filter.page ?? 1, page) });
-            }}
-            totalCount={pagerTotalFor(page)}
-            ariaLabel={MISSING_PAGES}
-          />
-        </div>
-      )}
+      {showsControls ? (
+        <DetailListPagination
+          filter={filter}
+          onFilterChange={onFilterChange}
+          totalCount={page?.catalogueSize ?? 0}
+          ariaLabel={MISSING_PAGES}
+        />
+      ) : null}
     </div>
   );
 }

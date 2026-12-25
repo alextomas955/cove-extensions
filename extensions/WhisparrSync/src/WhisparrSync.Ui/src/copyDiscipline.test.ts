@@ -69,18 +69,6 @@ describe("no sentence names a generic failure or advises a different version", (
   });
 });
 
-describe("the count line says whether its total is a count or a floor", () => {
-  it("marks a total the provider will not serve past, and leaves a real one unmarked", () => {
-    expect(copy.countLine(1, 40, 10000, true).endsWith("+")).toBe(true);
-    expect(copy.countLine(1, 40, 272, false).endsWith("+")).toBe(false);
-  });
-
-  it("names the range and the total, grouped as every other count is", () => {
-    expect(copy.countLine(41, 80, 272, false)).toBe("41–80 of 272");
-    expect(copy.countLine(1001, 1040, 10000, true)).toBe("1,001–1,040 of 10,000+");
-  });
-});
-
 describe("a count reads the same wherever it is rendered", () => {
   // Hand-transcribed. An expectation computed from the module would always agree with it.
   it("groups every three digits and leaves shorter numbers alone", () => {
@@ -194,13 +182,6 @@ describe("a folder Whisparr could not be shown to hold names what was asked", ()
 
   it("counts the paths on the disclosure that holds them", () => {
     expect(settingsCopy.folderAgreementTriedSummary(3)).toContain("3");
-  });
-});
-
-describe("a facet with nothing picked names what its menu covers", () => {
-  it("reads as one phrase whatever case the source spelled the menu's name in", () => {
-    expect(copy.facetCoversEverything("Tags")).toBe("All tags");
-    expect(copy.facetCoversEverything("Performers")).toBe("All performers");
   });
 });
 

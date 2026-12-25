@@ -10,7 +10,7 @@
     "generate:host-types": "node ../../../../scripts/generate-host-types.mjs",
     "build": "vite build",
     "typecheck": "npm run generate:wire && npm run generate:host-types && tsc --noEmit",
-    "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"text-[11px]\" --allow \"sm:min-h-[30px]\" --allow \"max-w-[10rem]\" --allow \"tracking-[0.16em]\"",
+    "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"text-[11px]\" --allow \"text-[10px]\" --allow \"min-h-[2.375rem]\" --allow \"sm:min-h-[1.875rem]\" --allow \"tracking-[0.16em]\"",
     "test": "npm run generate:wire && vitest run",
     "test:coverage": "npm run generate:wire && vitest run --coverage",
     "format": "prettier --write .",

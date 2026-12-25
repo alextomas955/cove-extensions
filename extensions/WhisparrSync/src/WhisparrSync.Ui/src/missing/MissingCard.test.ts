@@ -62,7 +62,6 @@ function mountCard(
     createElement(MissingCard, {
       card: { ...SCENE, ...over },
       provider: "StashDB",
-      onStudioPage: true,
       selected: props.selected ?? false,
       selecting: false,
       onToggleSelect: () => undefined,
@@ -82,17 +81,31 @@ function named(container: HTMLElement, name: string): HTMLButtonElement | null {
   return within(container).queryByRole<HTMLButtonElement>("button", { name });
 }
 
-test("a scene in Whisparr's queue states its stage and progress on the card", () => {
-  const container = mountCard({ download: { stage: "downloading", percent: 45 } });
+test("a scene in Whisparr's queue states its stage and progress in place of its state", () => {
+  const container = mountCard({
+    state: "monitored",
+    download: { stage: "downloading", percent: 45 },
+  });
 
   expect(within(container).queryByText("Downloading 45%")).not.toBeNull();
+  expect(within(container).queryByText(STATE_MONITORED)).toBeNull();
 });
 
-test("each verb shows its word and names itself and the scene it acts on", () => {
-  const container = mountCard();
+test("each control is a glyph whose name and title say what it does to which scene", () => {
+  const container = mountCard({ whisparrUrl: "http://whisparr.invalid/movie/1" });
 
-  expect(named(container, `Monitor ${TITLE} in Whisparr`)?.textContent).toBe("Monitor");
-  expect(named(container, `Search Whisparr for ${TITLE}`)?.textContent).toBe("Search");
+  const footer = [
+    ...[`Monitor ${TITLE} in Whisparr`, `Search for ${TITLE}`].map((name) =>
+      within(container).getByRole("button", { name }),
+    ),
+    within(container).getByRole("link", { name: `Open ${TITLE} in Whisparr` }),
+  ];
+  expect(footer.map((control) => control.title)).toEqual([
+    `Monitor ${TITLE} in Whisparr`,
+    `Search for ${TITLE}`,
+    `Open ${TITLE} in Whisparr`,
+  ]);
+  expect(footer.map((control) => control.textContent)).toEqual(["", "", ""]);
 });
 
 test("a monitored scene offers Unmonitor in place of Monitor", async () => {
@@ -107,7 +120,6 @@ test("a monitored scene offers Unmonitor in place of Monitor", async () => {
   const unmonitor = within(container).getByRole("button", {
     name: `Unmonitor ${TITLE} in Whisparr`,
   });
-  expect(unmonitor.textContent).toBe("Unmonitor");
 
   await userEvent.click(unmonitor);
   expect(unmonitored).toEqual([SCENE_ID]);
@@ -142,7 +154,7 @@ test("pressing a verb names this card's scene to it, and leaves the other unpres
   expect(monitored).toEqual([SCENE_ID]);
   expect(searched).toEqual([]);
 
-  await user.click(within(container).getByRole("button", { name: `Search Whisparr for ${TITLE}` }));
+  await user.click(within(container).getByRole("button", { name: `Search for ${TITLE}` }));
   expect(searched).toEqual([SCENE_ID]);
   expect(monitored).toEqual([SCENE_ID]);
 });
@@ -170,7 +182,7 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
 test("both verbs wait while a run is still working through the scene", () => {
   const container = mountCard({}, { inARun: true });
 
-  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
+  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search for ${TITLE}`]) {
     const control = within(container).getByRole("button", {
       name: `${name}. Cove is waiting for Whisparr.`,
     });
@@ -191,7 +203,7 @@ test("both verbs are unavailable while a setup check fails, and say why", async 
     },
   );
 
-  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search Whisparr for ${TITLE}`]) {
+  for (const name of [`Monitor ${TITLE} in Whisparr`, `Search for ${TITLE}`]) {
     const control = within(container).getByRole("button", { name: `${name}. ${reason}` });
     expect(control.getAttribute("aria-disabled"), name).toBe("true");
     expect(control.title, name).toBe(`${name}. ${reason}`);
@@ -207,7 +219,7 @@ test("the other verb is unaffected while one is in the air", async () => {
     { action: { ...AT_REST, inFlight: "monitor" }, onSearch: (id) => searched.push(id) },
   );
 
-  const search = within(container).getByRole("button", { name: `Search Whisparr for ${TITLE}` });
+  const search = within(container).getByRole("button", { name: `Search for ${TITLE}` });
   expect(search.getAttribute("aria-disabled")).toBeNull();
 
   await userEvent.click(search);
@@ -367,9 +379,9 @@ test("Tab reaches the card's controls in reading order", async () => {
   expect(reached).toEqual([
     `Select ${TITLE}`,
     `Open ${TITLE} at StashDB`,
-    `Open ${TITLE} in Whisparr`,
     `Monitor ${TITLE} in Whisparr`,
-    `Search Whisparr for ${TITLE}`,
+    `Search for ${TITLE}`,
+    `Open ${TITLE} in Whisparr`,
   ]);
 });
 

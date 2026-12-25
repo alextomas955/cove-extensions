@@ -370,23 +370,26 @@ public sealed class MissingPagePlannerTests
         Assert.Equal(InstanceCatalogueLogic.NewestFirst, view.SortInForce);
     }
 
-    [Fact]
-    public async Task AnOrderingTheCallerNamedIsTheOneApplied()
+    [Theory]
+    [InlineData(InstanceCatalogueLogic.TitleAscending, "a-scene", "b-scene")]
+    [InlineData(InstanceCatalogueLogic.TitleDescending, "b-scene", "a-scene")]
+    public async Task AnOrderingTheCallerNamedIsTheOneApplied(
+        string ordering, string first, string second)
     {
         var instance = InstanceListing(
         [
-            Scene("b-scene", date: "2024-06-01"),
-            Scene("a-scene", date: "2021-01-01"),
+            Scene("b-scene", date: "2021-01-01"),
+            Scene("a-scene", date: "2024-06-01"),
         ]);
 
         var view = await PlannerOver().PlanAsync(
-            Request() with { Sort = InstanceCatalogueLogic.TitleAscending },
+            Request() with { Sort = ordering },
             Context(instance),
             NullLogger.Instance,
             TestCt);
 
-        Assert.Equal(["a-scene", "b-scene"], view.Cards.Select(card => card.ProviderSceneId));
-        Assert.Equal(InstanceCatalogueLogic.TitleAscending, view.SortInForce);
+        Assert.Equal([first, second], view.Cards.Select(card => card.ProviderSceneId));
+        Assert.Equal(ordering, view.SortInForce);
     }
 
     [Fact]

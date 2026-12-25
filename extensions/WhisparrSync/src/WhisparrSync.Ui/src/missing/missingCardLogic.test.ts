@@ -37,33 +37,26 @@ function scene(overrides: Partial<MissingCard> = {}): MissingCard {
 
 describe("a row the provider gave no value for is omitted", () => {
   it("omits the date and studio row when the scene names neither", () => {
-    expect(deriveCardRows(scene({ releaseDate: null, studioName: null }), false).meta).toBeNull();
+    expect(deriveCardRows(scene({ releaseDate: null, studioName: null })).meta).toBeNull();
   });
 
   it("keeps the row when only one half is known", () => {
-    expect(deriveCardRows(scene({ releaseDate: null }), false).meta).toEqual({
+    expect(deriveCardRows(scene({ releaseDate: null })).meta).toEqual({
       releaseDate: null,
       studioName: "A studio",
     });
   });
 
   it("omits the description row when the scene carries none", () => {
-    expect(deriveCardRows(scene({ description: null }), false).description).toBeNull();
+    expect(deriveCardRows(scene({ description: null })).description).toBeNull();
   });
 
   it("omits a description that is present and blank", () => {
-    expect(deriveCardRows(scene({ description: "   " }), false).description).toBeNull();
+    expect(deriveCardRows(scene({ description: "   " })).description).toBeNull();
   });
 
   it("omits the chips row when the scene names no performer", () => {
-    expect(deriveCardRows(scene({ performers: [] }), false).performers).toBeNull();
-  });
-
-  it("leaves the studio's name out on the studio's own page", () => {
-    expect(deriveCardRows(scene(), true).meta).toEqual({
-      releaseDate: "2026-01-02",
-      studioName: null,
-    });
+    expect(deriveCardRows(scene({ performers: [] })).performers).toBeNull();
   });
 });
 

@@ -31,7 +31,7 @@ export type WhisparrVerb =
   | "monitorBackCatalogue";
 
 // Hidden from assistive technology in the one place a verb becomes a glyph, because every surface
-// draws the verb's own name beside it.
+// states the verb's own name with it.
 function decorative(Icon: typeof Plus): RowIcon {
   return function VerbGlyph({ className }: Readonly<{ className?: string }>) {
     return <Icon className={className} aria-hidden="true" />;

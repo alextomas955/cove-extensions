@@ -71,6 +71,23 @@ test("a name suffix is announced after the name and before the reason, and not d
   expect(visibleText(button)).toBe(NAME);
 });
 
+test("a control drawn as its glyph alone states its whole name as its title", () => {
+  render(
+    <DisabledControl
+      name={NAME}
+      nameSuffix="a scene"
+      glyph={() => <svg />}
+      glyphOnly
+      reason={null}
+      onClick={() => undefined}
+    />,
+  );
+
+  const button = screen.getByRole("button", { name: `${NAME} a scene` });
+  expect(button.getAttribute("title")).toBe(`${NAME} a scene`);
+  expect(button.textContent).toBe("");
+});
+
 test("a shown reason is drawn beside the control and announced only through its name", () => {
   const { container } = render(
     <DisabledControl name={NAME} reason={REASON} showReason onClick={() => undefined} />,

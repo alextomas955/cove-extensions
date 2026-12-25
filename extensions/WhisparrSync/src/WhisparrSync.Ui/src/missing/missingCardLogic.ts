@@ -19,7 +19,7 @@ import type {
 /** Performers beyond this become a count. */
 const PERFORMER_CHIP_LIMIT = 4;
 
-interface CardMetaRow {
+export interface CardMetaRow {
   readonly releaseDate: string | null;
   readonly studioName: string | null;
 }
@@ -132,10 +132,9 @@ export function overflowChipCount(performers: readonly MissingPerformerChip[]): 
   return Math.max(0, performers.length - PERFORMER_CHIP_LIMIT);
 }
 
-/** @param onStudioPage the page is the studio's own, so its name would repeat on every card */
-export function deriveCardRows(card: MissingCard, onStudioPage: boolean): CardRows {
+export function deriveCardRows(card: MissingCard): CardRows {
   const releaseDate = present(card.releaseDate);
-  const studioName = onStudioPage ? null : present(card.studioName);
+  const studioName = present(card.studioName);
 
   return {
     meta: releaseDate === null && studioName === null ? null : { releaseDate, studioName },

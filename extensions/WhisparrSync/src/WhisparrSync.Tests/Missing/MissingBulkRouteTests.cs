@@ -127,7 +127,7 @@ public sealed class MissingBulkRouteTests
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedIdentifiedStudioAsync();
 
-        var page = Enumerable.Range(0, 40)
+        var page = Enumerable.Range(0, 120)
             .Select(index => $"023bacff-8d1d-4f27-bac5-bdaf833f{index:D5}")
             .ToArray();
 
@@ -176,7 +176,7 @@ public sealed class MissingBulkRouteTests
             Ticking(),
             Ticking(" "),
             Ticking(new string('a', 129)),
-            Ticking([.. Enumerable.Range(0, 41).Select(index => $"scene-{index}")]),
+            Ticking([.. Enumerable.Range(0, 121).Select(index => $"scene-{index}")]),
         ];
 
         foreach (var body in refused)

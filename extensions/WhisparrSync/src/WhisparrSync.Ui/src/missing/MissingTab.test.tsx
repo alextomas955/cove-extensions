@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -14,16 +14,120 @@ import {
   setupFailing,
 } from "../common/lib/testSetup";
 import type { AccessView, MissingPageView, MonitorScope, SetupCheckView } from "../wire";
+import type * as Host from "@cove/runtime/components";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+// What a key sequence the tab registers would run, by the id Cove registers its own gesture under.
+const shortcuts = new Map<string | undefined, () => void>();
+
+// Cove's toolbar as far as this tab depends on it: the count, the search, the sort, the page size,
+// one Remove button per filter in force, and the selection bar.
+const DetailListToolbar: typeof Host.DetailListToolbar = ({
+  filter,
+  onFilterChange,
+  totalCount,
+  sortOptions,
+  criteriaDefinitions = [],
+  objectFilter = {},
+  onObjectFilterChange,
+  selectedCount = 0,
+  onSelectAll,
+  selectAllLabel,
+  selectionActions,
+}) => (
+  <>
+    <span>{`${String(totalCount)} in all`}</span>
+    <input
+      aria-label="Search list"
+      defaultValue={filter.q}
+      onBlur={(event) => {
+        onFilterChange({ ...filter, q: event.target.value || undefined, page: 1 });
+      }}
+    />
+    <select
+      aria-label="Primary sort"
+      value={filter.sort}
+      onChange={(event) => {
+        onFilterChange({ ...filter, sort: event.target.value, page: 1 });
+      }}
+    >
+      {sortOptions.map(({ value, label }) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
+      ))}
+    </select>
+    <select
+      title="Items per page"
+      value={filter.perPage}
+      onChange={(event) => {
+        onFilterChange({ ...filter, perPage: Number(event.target.value), page: 1 });
+      }}
+    >
+      {[40, 120, 250].map((size) => (
+        <option key={size}>{size}</option>
+      ))}
+    </select>
+    {criteriaDefinitions
+      .filter(({ filterKey }) => filterKey in objectFilter)
+      .map(({ filterKey, label }) => (
+        <button
+          key={filterKey}
+          type="button"
+          aria-label={`Remove filter: ${label}`}
+          onClick={() => {
+            // Cove reports a filter change and then a move to the first page, as two calls.
+            onObjectFilterChange?.(
+              Object.fromEntries(Object.entries(objectFilter).filter(([key]) => key !== filterKey)),
+            );
+            onFilterChange({ ...filter, page: 1 });
+          }}
+        />
+      ))}
+    {selectedCount === 0 ? null : (
+      <div>
+        <span>{selectedCount} selected</span>
+        <button type="button" onClick={onSelectAll}>
+          {selectAllLabel}
+        </button>
+        {selectionActions}
+      </div>
+    )}
+  </>
+);
+
+// Cove's pager draws nothing for one page, and moves a list that got shorter to its last page.
+const DetailListPagination: typeof Host.DetailListPagination = ({
+  filter,
+  onFilterChange,
+  totalCount,
+  ariaLabel,
+}) => {
+  const { page = 1, perPage = 1 } = filter;
+  const lastPage = Math.max(1, Math.ceil(totalCount / perPage));
+  useEffect(() => {
+    if (totalCount > 0 && page > lastPage) onFilterChange({ ...filter, page: lastPage });
+  });
+  return lastPage === 1 ? null : <nav aria-label={ariaLabel} />;
+};
 
 vi.mock("@cove/runtime/components", async (importOriginal) => ({
   ConfirmDialog: (await importOriginal<typeof import("@cove/runtime/components")>()).ConfirmDialog,
   CoverImage: () => null,
   navigateToUrl: () => true,
   EntityCardGrid: ({ children }: { children: ReactNode }) => children,
-  DetailListPagination: ({ ariaLabel }: { ariaLabel: string }) => <nav aria-label={ariaLabel} />,
-  useKeySequence: () => undefined,
+  DetailListToolbar: (props: Parameters<typeof Host.DetailListToolbar>[0]) => (
+    <DetailListToolbar {...props} />
+  ),
+  DetailListPagination: (props: Host.DetailListPaginationProps) => (
+    <DetailListPagination {...props} />
+  ),
+  getEntityCardMinWidthPx: () => 275,
+  useEntityCardSize: () => [1, () => undefined],
+  useKeySequence: (bindings: { id?: string; action: () => void }[]) => {
+    for (const { id, action } of bindings) shortcuts.set(id, action);
+  },
   // A tick and a clear. Cove's own range selection is not modelled.
   useMultiSelect: () => {
     const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -32,7 +136,9 @@ vi.mock("@cove/runtime/components", async (importOriginal) => ({
       toggle: (id: string) => {
         setSelectedIds(new Set([...selectedIds, id]));
       },
-      selectIds: () => undefined,
+      selectIds: useCallback((ids: Iterable<string>) => {
+        setSelectedIds(new Set(ids));
+      }, []),
       selectNone: useCallback(() => {
         setSelectedIds(new Set());
       }, []),
@@ -86,7 +192,7 @@ function tabOver(
   );
 }
 
-// The selection bar keeps an empty live region for the refusal it may have to announce, so only
+// The tab keeps an empty live region for the refusal it may have to announce, so only
 // the regions carrying words are sentences the reader is being told.
 function sentences(): string[] {
   return screen
@@ -280,7 +386,7 @@ test("a request Whisparr did not take is stated in the notice, which still offer
   expect(screen.getByRole("button", { name: "Add all scenes to Whisparr" })).toBeDefined();
 });
 
-test("an incomplete list keeps its cards and its search, and states no range", async () => {
+test("an incomplete list keeps its cards and its toolbar under the notice", async () => {
   tabOver(
     missingPage({
       cards: [CARD],
@@ -300,8 +406,7 @@ test("an incomplete list keeps its cards and its search, and states no range", a
     ),
   ).toBeDefined();
   expect(screen.getByText(CARD.title)).toBeDefined();
-  expect(screen.getByRole("toolbar")).toBeDefined();
-  expect(screen.queryByText(copy.countLine(1, 1, 1, false))).toBeNull();
+  expect(screen.getByRole("toolbar", { name: "Missing scenes" })).toBeDefined();
 });
 
 test("an account that cannot change Whisparr is told the list is incomplete and offered no control", async () => {
@@ -644,7 +749,7 @@ test("Monitor all listed waits for the list a cleared filter asks for, then conf
   );
   await screen.findByText(CARD.title);
 
-  await user.selectOptions(screen.getByRole("combobox", { name: "Year" }), "");
+  await user.click(screen.getByRole("button", { name: "Remove filter: Year" }));
 
   const held = screen.getByRole("button", {
     name: `${copy.MISSING_MONITOR_ALL}. ${copy.MISSING_LIST_IS_BEING_READ}`,
@@ -670,10 +775,83 @@ test("a run over a filtered list marks no card once the filter is cleared", asyn
   );
   expect(await screen.findByText(copy.WORKING_IN_WHISPARR)).toBeDefined();
 
-  await user.selectOptions(screen.getByRole("combobox", { name: "Year" }), "");
+  await user.click(screen.getByRole("button", { name: "Remove filter: Year" }));
 
   expect(await screen.findByText(OLDER.title)).toBeDefined();
   expect(screen.queryByText(copy.WORKING_IN_WHISPARR)).toBeNull();
+});
+
+const FIVE_PAGES = missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 200, lastPage: 5 });
+
+function lastRead(): string {
+  return callsTo("GET", MISSING).at(-1)?.query.toString() ?? "";
+}
+
+test("the search, the sort and the page size read the first page of the list they ask for", async () => {
+  const user = userEvent.setup();
+  tabOver(FIVE_PAGES, "allScenes", "/studios/7?wsmPage=3");
+  await screen.findByText(CARD.title);
+  expect(lastRead()).toBe("page=3&perPage=40");
+
+  await user.selectOptions(screen.getByRole("combobox", { name: "Primary sort" }), "Title");
+  await waitFor(() => {
+    expect(lastRead()).toBe("page=1&perPage=40&sort=title-desc");
+  });
+
+  await user.type(screen.getByRole("textbox", { name: "Search list" }), "sea");
+  await user.tab();
+  await waitFor(() => {
+    expect(lastRead()).toBe("page=1&perPage=40&sort=title-desc&q=sea");
+  });
+});
+
+// The server refuses a larger page.
+test("a page size above 120 reads 120 scenes and shows 120", async () => {
+  const user = userEvent.setup();
+  tabOver(FIVE_PAGES);
+  await screen.findByText(CARD.title);
+  const size = screen.getByTitle<HTMLSelectElement>("Items per page");
+
+  await user.selectOptions(size, "250");
+
+  await waitFor(() => {
+    expect(lastRead()).toBe("page=1&perPage=120");
+  });
+  expect(size.value).toBe("120");
+});
+
+test("a list of more than one page is paged above and below the cards", async () => {
+  tabOver(FIVE_PAGES);
+  await screen.findByText(CARD.title);
+
+  expect(
+    screen.getAllByRole("navigation").map((pager) => pager.getAttribute("aria-label")),
+  ).toEqual(["Missing pages above the list", "Missing pages"]);
+});
+
+test("the selection keys and Select shown act on the cards on the page", async () => {
+  const user = userEvent.setup();
+  tabOver(FIVE_PAGES);
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  const press = (id: string) => {
+    act(() => shortcuts.get(id)?.());
+  };
+  const selected = () =>
+    screen.queryAllByRole("button", { name: /^Deselect / }).map((one) => one.ariaLabel);
+  const both = [`Deselect ${CARD.title}`, `Deselect ${NEIGHBOUR.title}`];
+
+  press("list.select.invert");
+  expect(selected()).toEqual([`Deselect ${NEIGHBOUR.title}`]);
+  press("list.select.none");
+  expect(selected()).toEqual([]);
+  press("list.select.all");
+  expect(selected()).toEqual(both);
+  press("list.select.invert");
+  expect(selected()).toEqual([]);
+
+  await user.click(screen.getByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(screen.getByRole("button", { name: "Select shown" }));
+  expect(selected()).toEqual(both);
 });
 
 test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
@@ -855,8 +1033,6 @@ test("an address past the end of the list opens the last page", async () => {
   expect(new URLSearchParams(window.location.search).get("wsmPage")).toBeNull();
 });
 
-// The range above the grid is the other sentence the tab states, and it renders either way, so a
-// tab that states it alone is one carrying no notice.
 test("states nothing where the source answered no figure", async () => {
   tabOver(
     missingPage({
@@ -869,8 +1045,8 @@ test("states nothing where the source answered no figure", async () => {
     }),
   );
 
-  await screen.findByText(copy.countLine(1, 12, 12, false));
-  expect(sentences()).toEqual([copy.countLine(1, 12, 12, false)]);
+  await screen.findByText(CARD.title);
+  expect(screen.queryAllByRole("status").filter((one) => one.textContent !== "")).toEqual([]);
 });
 
 test("with nothing connected the tab says so once, in place of the cards and the toolbar", async () => {

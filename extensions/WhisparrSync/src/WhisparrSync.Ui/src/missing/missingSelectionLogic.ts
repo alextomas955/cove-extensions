@@ -1,68 +1,7 @@
-/**
- * What the selection bar offers over a page of cards, and what it says when a run is refused
- * before it starts or leaves scenes unchanged.
- *
- * Every action answers a set drawn from the loaded page alone, so no gesture here reaches the
- * whole result set and no selection grows with the library.
- */
+/** What the tab says when a run is refused before it starts or leaves scenes unchanged. */
 import type { BulkJobStatus, MissingBulkEnqueued } from "../wire";
-import {
-  DESELECT_ALL,
-  INVERT_SELECTION,
-  RUN_WAS_NOT_STARTED,
-  SELECT_ALL,
-  selectionRunFailed,
-} from "../common/ui/copy";
+import { RUN_WAS_NOT_STARTED, selectionRunFailed } from "../common/ui/copy";
 import { describeGridState, fillNames } from "./missingStatesLogic";
-
-type SelectionActionKey = "selectAll" | "selectNone" | "invert";
-
-export interface SelectionAction {
-  readonly key: SelectionActionKey;
-  readonly label: string;
-  /**
-   * The binding id Cove's own list page registers this gesture under. The same id resolves
-   * through the active preset, so a gesture rebound elsewhere in Cove is rebound here too.
-   */
-  readonly shortcutId: string;
-  readonly keys: string;
-  /** Exactly what would be ticked afterwards, drawn from the loaded page alone. */
-  readonly resulting: readonly string[];
-}
-
-/**
- * The three gestures, each carrying the selection it would produce.
- *
- * @param loadedPageIds the scenes currently on screen, in the order they are drawn
- */
-export function selectionActionsFor(
-  loadedPageIds: readonly string[],
-  selected: ReadonlySet<string>,
-): readonly SelectionAction[] {
-  return [
-    {
-      key: "selectAll",
-      label: SELECT_ALL,
-      shortcutId: "list.select.all",
-      keys: "s a",
-      resulting: [...loadedPageIds],
-    },
-    {
-      key: "invert",
-      label: INVERT_SELECTION,
-      shortcutId: "list.select.invert",
-      keys: "s i",
-      resulting: loadedPageIds.filter((id) => !selected.has(id)),
-    },
-    {
-      key: "selectNone",
-      label: DESELECT_ALL,
-      shortcutId: "list.select.none",
-      keys: "s n",
-      resulting: [],
-    },
-  ];
-}
 
 /**
  * Carries an outcome and no scene identifiers, so nothing here grows with the page. A refusal's

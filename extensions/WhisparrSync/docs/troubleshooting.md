@@ -261,7 +261,7 @@ Whisparr calls Cove's import webhook when it finishes an import, and Cove import
 your library. Check these in order:
 
 1. The **Import webhook** check passes. If not, select **Connect Whisparr to Cove**.
-2. Whisparr has finished. A scene's **Whisparr** tab, or the line on a Missing tab card, reads
+2. Whisparr has finished. A scene's **Whisparr** tab, or the pill on a Missing tab card, reads
    **Waiting to import** or **Unable to import automatically** while Whisparr still has work to do.
    Whisparr's own queue says what.
 3. The settings tab shows no card headed _Cove did not import these files from Whisparr_. If it
@@ -588,9 +588,9 @@ below are as a studio page that uses StashDB shows them. The tab names the sourc
 
 | What you see                                                                                                                               | What to do                                                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cove could not read this list. Select Refresh to try again.                                                                                | Select **Refresh** in the toolbar.                                                                                                                         |
-| Cove could not reach StashDB. Select Refresh to try again.                                                                                 | Select **Refresh** in the toolbar.                                                                                                                         |
-| Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.                                                  | Select **Refresh** in the toolbar.                                                                                                                         |
+| Cove could not read this list. Select Refresh to try again.                                                                                | Select **Refresh** above the cards.                                                                                                                        |
+| Cove could not reach StashDB. Select Refresh to try again.                                                                                 | Select **Refresh** above the cards.                                                                                                                        |
+| Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.                                                  | Select **Refresh** above the cards.                                                                                                                        |
 | Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. Select Refresh to try again.                     | Select **Refresh**. The cards stay on screen.                                                                                                              |
 | Cove could not read this again. These are the last values it read. Select Refresh to try again.                                            | Select **Refresh**. The cards stay on screen.                                                                                                              |
 | Whisparr lists more scenes for this studio than Cove can read, so Cove cannot show which are missing.                                      | Cove reads at most 100,000 scenes or 128 MB for one studio or performer. **Refresh** gives the same result. Open the studio in Whisparr to see its scenes. |
@@ -620,10 +620,9 @@ below are as a studio page that uses StashDB shows them. The tab names the sourc
 
 ### A filter you expected is not there
 
-The tab leaves out a dropdown it has no values for. It does not show one greyed out. If no missing
-scene names a performer, there is no **Performers** dropdown. If no missing scene carries a tag,
-there is no **Tags** dropdown. If every missing scene is monitored, or none is, there is no
-**Statuses** dropdown.
+**Filters** on the Missing tab leaves out a filter it has no values for. If no missing scene names a
+performer, there is no **Performer** filter. If no missing scene carries a tag, there is no **Tag**
+filter. If every missing scene is monitored, or none is, there is no **Status** filter.
 
 ## Exclusions
 

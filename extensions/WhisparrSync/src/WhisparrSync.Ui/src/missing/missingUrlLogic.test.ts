@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { readMissingView, writeMissingView, type MissingView } from "./missingUrlLogic";
 
-const DEFAULT_VIEW: MissingView = { q: "", page: 1, sort: null, filters: {} };
+const DEFAULT_VIEW: MissingView = { q: "", page: 1, perPage: 40, sort: null, filters: {} };
+
+// Every field away from its default.
+const NARROWED_VIEW: MissingView = {
+  q: "beach",
+  page: 2,
+  perPage: 60,
+  sort: "a",
+  filters: { k: "v" },
+};
 
 // The keys the host deletes from the address on every tab change. Transcribed by hand from
 // `LIST_URL_MANAGED_KEYS` in the host's own list URL hook; a list read from the host at test time
@@ -23,10 +32,10 @@ const LIST_URL_MANAGED_KEYS = [
 
 describe("this tab's keys survive arriving on it", () => {
   it("writes keys that collide with none the host deletes on a tab change", () => {
-    const written = writeMissingView("", { q: "beach", page: 2, sort: "a", filters: { k: "v" } });
+    const written = writeMissingView("", NARROWED_VIEW);
     const keys = [...new URLSearchParams(written).keys()];
 
-    expect(keys).toEqual(["wsmQ", "wsmPage", "wsmSort", "wsmFilters"]);
+    expect(keys).toEqual(["wsmQ", "wsmPage", "wsmPerPage", "wsmSort", "wsmFilters"]);
     for (const key of keys) {
       expect(LIST_URL_MANAGED_KEYS, key).not.toContain(key);
     }
@@ -38,7 +47,8 @@ describe("a view survives the round trip", () => {
     const view: MissingView = {
       q: "beach",
       page: 7,
-      sort: "date_desc",
+      perPage: 60,
+      sort: "title-asc",
       filters: { performer: "abc-123", year: "2019" },
     };
 
@@ -46,12 +56,7 @@ describe("a view survives the round trip", () => {
   });
 
   it("carries a filter value holding the separators it encodes with", () => {
-    const view: MissingView = {
-      q: "",
-      page: 1,
-      sort: null,
-      filters: { "odd:key": "a,b:c" },
-    };
+    const view: MissingView = { ...DEFAULT_VIEW, filters: { "odd:key": "a,b:c" } };
 
     expect(readMissingView(writeMissingView("", view))).toEqual(view);
   });
@@ -68,7 +73,7 @@ describe("a field at its default is absent rather than blank", () => {
   });
 
   it("drops a key whose field returns to its default", () => {
-    const written = writeMissingView("", { q: "beach", page: 4, sort: "a", filters: { k: "v" } });
+    const written = writeMissingView("", NARROWED_VIEW);
 
     const cleared = writeMissingView(written, DEFAULT_VIEW);
 
@@ -89,10 +94,16 @@ describe("a key this tab does not own is left alone", () => {
 });
 
 describe("a hand-edited address shows the catalogue rather than an error", () => {
-  it("reads a page that is not a whole number above zero as the first page", () => {
+  it("reads a page and a page size that are not whole numbers above zero as their defaults", () => {
     for (const raw of ["0", "-3", "2.5", "banana", ""]) {
-      expect(readMissingView(`wsmPage=${raw}`).page).toBe(1);
+      expect(readMissingView(`wsmPage=${raw}&wsmPerPage=${raw}`)).toEqual(DEFAULT_VIEW);
     }
+  });
+
+  // Cove's page size list goes to 1000, and the server refuses a page above 120.
+  it("holds a page size to the most the server puts on a page, read or written", () => {
+    expect(readMissingView("wsmPerPage=1000").perPage).toBe(120);
+    expect(writeMissingView("", { ...DEFAULT_VIEW, perPage: 250 })).toBe("wsmPerPage=120");
   });
 
   it("leaves out a filter value cut short and keeps the rest", () => {
