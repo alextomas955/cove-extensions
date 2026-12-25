@@ -104,11 +104,14 @@ public sealed class UpgradePathTests
     {
         var ingest = new Ingest();
         ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
+        ingest.Library.HeldBefore = [31, 32];
         await ingest.StoreAsync(UpgradeBehavior.Replace);
 
         await ingest.DeliverAsync("upgrade.mp4");
 
-        Assert.Equal((7, "/data/upgrade.mp4"), Assert.Single(ingest.Library.Detached));
+        var detached = Assert.Single(ingest.Library.Detached);
+        Assert.Equal(7, detached.VideoId);
+        Assert.Equal([31, 32], detached.Files);
     }
 
     [Fact]

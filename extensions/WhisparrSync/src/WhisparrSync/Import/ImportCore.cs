@@ -120,7 +120,7 @@ internal sealed class ImportCore(
 
         if (repointedTo is { } upgraded)
         {
-            await DetachSupersededAsync(upgraded, libraryPath, ct).ConfigureAwait(false);
+            await DetachSupersededAsync(upgraded, imported.HeldBefore, ct).ConfigureAwait(false);
         }
 
         if (identity is { } named && imported.VideoId is { } item)
@@ -233,7 +233,8 @@ internal sealed class ImportCore(
 
     // Only the row's video key is cleared. The superseded file stays on disk: Whisparr removes only
     // its own name for it in the tree.
-    private async Task DetachSupersededAsync(int videoId, string keptPath, CancellationToken ct)
+    private async Task DetachSupersededAsync(
+        int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
         var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);
         if (stored.UpgradeBehavior != UpgradeBehavior.Replace)
@@ -241,7 +242,7 @@ internal sealed class ImportCore(
             return;
         }
 
-        await library.DetachSupersededFilesAsync(videoId, keptPath, ct).ConfigureAwait(false);
+        await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
     }
 
     // Null when the delivery carried no identifier. Such a delivery stamps and enriches nothing,
