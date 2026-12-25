@@ -415,9 +415,15 @@ applies when Whisparr imports the scene again after you deleted its file in Whis
 - **Keep only the new file**: the scene holds only the new file, and Cove plays it. Cove shows the
   old file on no scene.
 
-With either choice, the old file stays in your library folder. Whisparr deletes only its own name
-for the old file in the `.wsync` folder. Cove deletes no file. To get the space back, see
-[The old file stays after an upgrade](./troubleshooting#the-old-file-stays-after-an-upgrade).
+Whisparr deletes the file it replaces, and Cove deletes no file. What that does to your library
+depends on how Whisparr got the old file:
+
+- **Cove linked it**: Whisparr deletes only its own name for the file in the `.wsync` folder. The
+  old file stays in your library folder. To get the space back, see
+  [The old file stays after an upgrade](./troubleshooting#the-old-file-stays-after-an-upgrade).
+- **Whisparr downloaded it into your library folder, and Cove did not link it**: Whisparr
+  deletes the file itself, or moves it to its recycling bin if one is set. With both choices, the
+  scene then holds the new file and Cove plays it.
 
 Whisparr can give the new file the same name as the old file, for example when its file name
 format has no quality in it. Then Cove adds a code in brackets to the end of the new file's name,

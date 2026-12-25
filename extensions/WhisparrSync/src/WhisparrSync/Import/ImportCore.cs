@@ -1,3 +1,4 @@
+using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -111,6 +112,9 @@ internal sealed class ImportCore(
             return settled;
         }
 
+        // Before the import. The host announces it, and Renamer can then be moving the item's other
+        // files, which are at neither path for a moment.
+        var deleted = await DeletedBesideAsync(libraryPath, repointedTo, ct).ConfigureAwait(false);
         var imported = await library.ImportVideoAsync(libraryPath, repointedTo, ct)
             .ConfigureAwait(false);
         if (await HostRefusedAsync(candidate, reading, imported, ct).ConfigureAwait(false)
@@ -119,7 +123,7 @@ internal sealed class ImportCore(
             return declined;
         }
 
-        await SettleAsync(reading, imported, repointedTo, identity, ct).ConfigureAwait(false);
+        await SettleAsync(reading, imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.Imported;
     }
@@ -205,12 +209,13 @@ internal sealed class ImportCore(
         PathCandidateReading reading,
         LibraryImport imported,
         int? repointedTo,
+        IReadOnlyList<int> deleted,
         DeliveredIdentity? identity,
         CancellationToken ct)
     {
         if (repointedTo is { } upgraded)
         {
-            await DetachSupersededAsync(upgraded, imported.HeldBefore, ct).ConfigureAwait(false);
+            await DetachSupersededAsync(upgraded, imported.HeldBefore, deleted, ct).ConfigureAwait(false);
         }
 
         var detailsSaved = identity is { } named
@@ -293,18 +298,34 @@ internal sealed class ImportCore(
         return inTheTree with { ReportingRoots = [] };
     }
 
-    // Only the row's video key is cleared. The superseded file stays on disk: Whisparr removes only
-    // its own name for it in the tree.
+    // Whisparr deletes the file it replaces. That is only a name in the tree for a file Cove linked, and
+    // the library's own file where Whisparr downloaded into the library. Left on the item, the deleted
+    // file is still the one Cove plays.
+    //
+    // A drive that is not connected gives the same answer as a deleted file. The new file was read in
+    // its folder, so a file missing from that folder is gone.
+    private async Task<IReadOnlyList<int>> DeletedBesideAsync(
+        string arrived, int? repointedTo, CancellationToken ct)
+        => repointedTo is { } item
+            ? [.. (await library.HeldNamesOfAsync(item, ct).ConfigureAwait(false))
+                .Where(name => string.Equals(
+                        Path.GetDirectoryName(name.Path),
+                        Path.GetDirectoryName(arrived),
+                        FilesystemPaths.PathComparison)
+                    && !filesystem.Paths.Probe(name.Path).Exists)
+                .Select(name => name.FileId)]
+            : [];
+
+    // Only the row's video key is cleared, and no file is deleted here.
     private async Task DetachSupersededAsync(
-        int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
+        int videoId, IReadOnlyList<int> heldBefore, IReadOnlyList<int> deleted, CancellationToken ct)
     {
         var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);
-        if (stored.UpgradeBehavior != UpgradeBehavior.Replace)
+        var superseded = stored.UpgradeBehavior == UpgradeBehavior.Replace ? heldBefore : deleted;
+        if (superseded.Count > 0)
         {
-            return;
+            await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
         }
-
-        await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
     }
 
     // Null when the delivery carried no identifier. Such a delivery stamps and enriches nothing,

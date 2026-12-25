@@ -400,11 +400,11 @@ export const UPGRADE_KEEP_ONLY_THE_NEW_FILE = "Keep only the new file";
 
 /** What the default upgrade behavior does, in the terms the reader sees the result in. */
 export const UPGRADE_KEEPS_BOTH_FILES =
-  "The scene holds both files and plays the file it played before. The old file stays in your library folder.";
+  "The scene holds both files and plays the file it played before. If Whisparr deletes the old file, the scene plays the new one.";
 
 /** What the other upgrade behaviour does. */
 export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
-  "The scene holds and plays only the new file. The old file stays in your library folder.";
+  "The scene holds and plays only the new file. If Cove linked the old file, it stays in your library folder.";
 
 /** The label over the choice of which performers Cove lists in Whisparr. */
 export const PERFORMERS_TITLE = "Performers in Whisparr";

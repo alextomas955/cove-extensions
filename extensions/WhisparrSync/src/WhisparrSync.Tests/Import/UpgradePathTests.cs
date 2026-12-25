@@ -99,6 +99,25 @@ public sealed class UpgradePathTests
         Assert.Empty(ingest.Library.Detached);
     }
 
+    // An instance that wrote the earlier file into the library itself deletes that file on an upgrade.
+    // The file in the other folder has the same answer from the disk while its drive is not connected.
+    [Fact]
+    public async Task UnderTheDefaultBehaviourOnlyAFileGoneFromTheFolderOfTheUpgradeIsDetached()
+    {
+        var ingest = new Ingest();
+        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
+        ingest.Library.Holds("/data/scene/deleted.mp4", 7);
+        ingest.Library.Holds("/data/scene/kept.mp4", 7);
+        ingest.Library.Holds("/data/elsewhere/unreadable.mp4", 7);
+        ingest.Paths.Present["/data/scene/kept.mp4"] = ReportedSize;
+
+        await ingest.DeliverAsync("scene/upgrade.mp4");
+
+        var detached = Assert.Single(ingest.Library.Detached);
+        Assert.Equal(7, detached.VideoId);
+        Assert.Equal([ingest.Library.Held["/data/scene/deleted.mp4"].FileId], detached.Files);
+    }
+
     [Fact]
     public async Task UnderTheOtherBehaviourTheSupersededRowIsDetachedFromTheItem()
     {

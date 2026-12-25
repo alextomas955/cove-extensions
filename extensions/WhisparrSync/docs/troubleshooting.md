@@ -311,9 +311,10 @@ yourself, and Cove's next scan picks it up.
 
 ### The old file stays after an upgrade
 
-When Whisparr replaces a scene's file with a better one, it deletes only its own name for the old
-file in the `.wsync` folder. The old file stays in your library folder. Neither Whisparr nor Cove
-deletes it, and a Cove scan does not remove it from Cove. What to do depends on the choice under
+This happens to a file that Cove linked. When Whisparr replaces it with a better one, Whisparr
+deletes only its own name for the old file in the `.wsync` folder. The old file stays in your library
+folder. Neither Whisparr nor Cove deletes it, and a Cove scan does not remove it from Cove. What to
+do depends on the choice under
 [When Whisparr replaces a file](./settings#when-whisparr-replaces-a-file).
 
 If Whisparr gave the new file the same name as the old file, Cove added a code in brackets to the
