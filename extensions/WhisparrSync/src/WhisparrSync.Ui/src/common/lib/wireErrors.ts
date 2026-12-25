@@ -10,41 +10,31 @@
 import { ApiError, hostErrorInterceptor } from "@cove-extensions/ui-shared/extensionRequest";
 
 import { client } from "../../wire/client.gen";
-import type { ExtensionProblemDetails } from "../../wire";
 
-/**
- * A refusal whose problem body names a code, kept so a caller can branch on it.
- *
- * `code` is the stable token the route declares, and `max` the bound a cap refusal exceeded, which
- * is what lets a bulk action tell the user how many it can take.
- */
+/** A refusal whose problem body names a code, the stable token the route declares. */
 export class ProblemError extends ApiError {
   readonly code: string;
-  readonly max: number | null;
 
-  constructor(status: number, body: string, path: string, problem: ExtensionProblemDetails) {
+  constructor(status: number, body: string, path: string, code: string) {
     super(status, body, path);
-    this.code = problem.code;
-    this.max = problem.max ?? null;
+    this.code = code;
     this.name = "ProblemError";
   }
 }
 
 /**
- * The thrown body as a problem naming a code, or null. A refusal the Cove host wrote, or one a proxy
- * wrote, carries no code, and neither does a route that answers with no body.
+ * The code the thrown body names, or null. A refusal the Cove host wrote, or one a proxy wrote,
+ * carries no code, and neither does a route that answers with no body.
  */
-function problemIn(error: unknown): ExtensionProblemDetails | null {
+function codeIn(error: unknown): string | null {
   if (typeof error !== "object" || error === null || !("code" in error)) return null;
-  if (typeof error.code !== "string") return null;
-  const max = "max" in error && typeof error.max === "number" ? error.max : null;
-  return { code: error.code, max };
+  return typeof error.code === "string" ? error.code : null;
 }
 
 client.interceptors.error.use(
   hostErrorInterceptor((thrown, status, text, path) => {
-    const problem = problemIn(thrown);
-    return problem === null ? null : new ProblemError(status, text, path, problem);
+    const code = codeIn(thrown);
+    return code === null ? null : new ProblemError(status, text, path, code);
   }),
 );
 

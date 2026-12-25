@@ -10,12 +10,9 @@ import {
   readSetupReadiness,
   type SelectionReadiness,
 } from "../lib/useSetupReadiness";
-import { ProblemError } from "../lib/wireErrors";
 import type { LibraryCardKind } from "../../wire";
 import {
-  batchSearchIsOverTheBoundSentence,
   BULK_CLOSE,
-  bulkSelectionIsOverTheBoundSentence,
   RUN_WAS_NOT_STARTED,
   selectionPanelName,
   SETUP_INCOMPLETE_REFUSED,
@@ -171,21 +168,9 @@ export async function confirmChoice(question: {
  * The sentence stating why a selection route refused to start its run.
  *
  * Chosen on the code the answer names, never on its text: a refusal body can carry a full stack
- * trace. The bound is the one the route refused, so the sentence cannot name a limit the server
- * does not hold. A refusal naming no bound falls through: a number invented here would read as the
- * server's. A setup refusal names which check failed only in its text, so its sentence names none.
+ * trace. A setup refusal names which check failed only in its text, so its sentence names none. A
+ * selection over a limit is never sent, because the panel offers no row that would send it.
  */
 export function selectionRefusalSentence(refusal: unknown): string {
-  if (isSetupRefusal(refusal)) return SETUP_INCOMPLETE_REFUSED;
-  if (!(refusal instanceof ProblemError)) return RUN_WAS_NOT_STARTED;
-  if (refusal.max === null) return RUN_WAS_NOT_STARTED;
-
-  switch (refusal.code) {
-    case "TOO_MANY_IDS":
-      return bulkSelectionIsOverTheBoundSentence(refusal.max);
-    case "TOO_MANY_SEARCH_IDS":
-      return batchSearchIsOverTheBoundSentence(refusal.max);
-    default:
-      return RUN_WAS_NOT_STARTED;
-  }
+  return isSetupRefusal(refusal) ? SETUP_INCOMPLETE_REFUSED : RUN_WAS_NOT_STARTED;
 }

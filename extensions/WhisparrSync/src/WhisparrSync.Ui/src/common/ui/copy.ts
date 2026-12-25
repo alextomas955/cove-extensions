@@ -176,16 +176,7 @@ export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
 /** The monitor verb at the wider scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
-/**
- * Why a selection larger than the bound did nothing.
- *
- * @param bound the count the route refused above, read off its own refusal
- */
-export function bulkSelectionIsOverTheBoundSentence(bound: number): string {
-  return `Select ${String(bound)} or fewer at a time. Nothing was changed.`;
-}
-
-/** Any other refusal of the whole gesture. */
+/** A refusal of the whole gesture that is not for the setup. */
 export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Try again.";
 
 /** The overlay's way out when there is nothing to choose between. */
@@ -483,15 +474,6 @@ export const SCENE_LINKING = "Linking your file";
 
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
-
-/**
- * Why a selection larger than the search row's own bound did nothing.
- *
- * @param bound the count the route refused above, read off its own refusal
- */
-export function batchSearchIsOverTheBoundSentence(bound: number): string {
-  return `Select ${String(bound)} or fewer scenes at a time. Nothing was changed.`;
-}
 
 /** What a `{provider}` slot reads as before any page has answered. */
 export const THE_METADATA_SOURCE = "the metadata source";

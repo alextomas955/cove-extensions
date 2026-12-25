@@ -107,24 +107,6 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-// What the route answers a selection larger than its bound, body, media type and all.
-function overTheBound(): Promise<Response> {
-  const problem = {
-    type: "urn:cove:extension:error:TOO_MANY_IDS",
-    title: "Bad Request",
-    status: 400,
-    detail: "The request named more than 1000 entities.",
-    code: "TOO_MANY_IDS",
-    max: 1000,
-  };
-  return Promise.resolve(
-    new Response(JSON.stringify(problem), {
-      status: 400,
-      headers: { "Content-Type": "application/problem+json" },
-    }),
-  );
-}
-
 // A refusal body carrying the instance's own words, which must not reach the reader.
 function aRefusalCarryingTheInstancesWords(): Promise<Response> {
   return jsonResponse(
@@ -308,22 +290,6 @@ test("an empty selection opens nothing and posts nothing", async () => {
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(callsTo("GET", SETUP)).toEqual([]);
   expect(posts()).toEqual([]);
-});
-
-test("a selection over the bound is refused in this product's own sentence and resolves", async () => {
-  answerSetup(SETUP_READY);
-  onRoute("POST", BULK, overTheBound);
-
-  const { running } = await open("studios", [7, 8]);
-  await choose(SCOPE_FUTURE_SCENES);
-  await answerDialog(SCOPE_FUTURE_SCENES);
-
-  await screen.findByRole("menuitem", { name: BULK_CLOSE });
-  expect(box()).toEqual(["Select 1000 or fewer at a time", "Nothing was changed."]);
-  expect(labels()).toEqual([BULK_CLOSE]);
-  await choose(BULK_CLOSE);
-
-  await expect(running).resolves.toEqual({ cancelled: true });
 });
 
 test("no part of the refusal body reaches the sentence the reader is shown", async () => {

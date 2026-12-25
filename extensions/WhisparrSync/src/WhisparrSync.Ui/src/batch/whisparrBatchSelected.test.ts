@@ -31,27 +31,6 @@ function batchPosts(): HostCall[] {
   return callsTo("POST", BATCH);
 }
 
-// Sent in the media type the server writes a refusal in, which the client reads on a path of its own.
-function tooMany(code: string, max?: number): Promise<Response> {
-  const problem = {
-    type: `urn:cove:extension:error:${code}`,
-    title: "Bad Request",
-    status: 400,
-    detail:
-      max === undefined
-        ? "The request named too many videos."
-        : `The request named more than ${String(max)} videos.`,
-    code,
-    ...(max === undefined ? {} : { max }),
-  };
-  return Promise.resolve(
-    new Response(JSON.stringify(problem), {
-      status: 400,
-      headers: { "Content-Type": "application/problem+json" },
-    }),
-  );
-}
-
 const { sceneBatchSelected } = await import("./whisparrBatchSelected");
 const { BULK_CLOSE } = await import("../common/ui/copy");
 
@@ -305,32 +284,6 @@ test.each([
     ]);
   },
 );
-
-test("a refusal at the shipped bound states the sentence naming that bound", async () => {
-  const stated = await refusedWith(() => tooMany("TOO_MANY_IDS", 1000));
-
-  expect(stated).toEqual(["Select 1000 or fewer at a time", "Nothing was changed."]);
-});
-
-test("a refusal at the search bound states the sentence naming its own lower limit", async () => {
-  const stated = await refusedWith(() => tooMany("TOO_MANY_SEARCH_IDS", 120));
-
-  expect(stated).toEqual(["Select 120 or fewer scenes at a time", "Nothing was changed."]);
-  // The chooser, the confirmation, and the chooser again to state the refusal.
-  expect(opened).toBe(3);
-});
-
-test("the sentence names the bound the route refused above, not one this bundle holds", async () => {
-  const stated = await refusedWith(() => tooMany("TOO_MANY_IDS", 250));
-
-  expect(stated).toEqual(["Select 250 or fewer at a time", "Nothing was changed."]);
-});
-
-test("a bound the refusal does not name states the plain refusal", async () => {
-  const stated = await refusedWith(() => tooMany("TOO_MANY_IDS"));
-
-  expect(stated).toEqual(NOT_STARTED);
-});
 
 test("any other refusal states that the run was not started", async () => {
   const stated = await refusedWith(() =>
