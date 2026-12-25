@@ -82,10 +82,16 @@ public sealed class WhisparrRenamingTests : IDisposable
 
     // Whisparr may have taken the write, so the record stands. Without it the person would never be
     // told that Cove turned their setting off.
-    [Fact]
-    public async Task AWriteWhoseAnswerIsCutShortStaysRecorded()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AWriteWithNoAnswerFromWhisparrStaysRecorded(bool cutShort)
     {
-        var instance = new NamingInstance(scenes: true) { StopsAnsweringTheWrite = true };
+        var instance = new NamingInstance(scenes: true)
+        {
+            StopsAnsweringTheWrite = cutShort,
+            FailsAfterTheWrite = !cutShort,
+        };
 
         await Over(instance, RenamerHost.WithRenamer().Presence).SettleAsync(TestCt);
 
@@ -139,6 +145,9 @@ public sealed class WhisparrRenamingTests : IDisposable
         await renaming.SettleAsync(TestCt);
         Assert.True((await renaming.AcknowledgeAsync(TestCt)).Renaming.Acknowledged);
 
+        Assert.Equal(RenamingActionOutcome.RenamerActive, (await renaming.LeaveOffAsync(TestCt)).Outcome);
+        Assert.NotNull(await RecordedAsync());
+
         await renamer.DisableAsync();
         await renaming.SettleAsync(TestCt);
 
@@ -149,7 +158,7 @@ public sealed class WhisparrRenamingTests : IDisposable
                 renamer.Presence.IsActive(), await RecordedAsync(), instance.Naming.ToJsonString()));
 
         // Leaving it off is the person's answer, so it is not offered a second time.
-        var left = await renaming.AcknowledgeAsync(TestCt);
+        var left = await renaming.LeaveOffAsync(TestCt);
 
         Assert.Equal(
             new RenamingActionResult(
@@ -157,6 +166,24 @@ public sealed class WhisparrRenamingTests : IDisposable
             left);
         Assert.Null(await RecordedAsync());
         Assert.Single(instance.Writes);
+    }
+
+    // The page can still show Renamer as on when the person dismisses the notice.
+    [Fact]
+    public async Task DismissingTheNoticeAfterRenamerWentOffKeepsTheOffer()
+    {
+        var renamer = RenamerHost.WithRenamer();
+        var renaming = Over(new NamingInstance(scenes: true), renamer.Presence);
+        await renaming.SettleAsync(TestCt);
+        await renamer.DisableAsync();
+
+        var answered = await renaming.AcknowledgeAsync(TestCt);
+
+        Assert.Equal(
+            new RenamingActionResult(
+                RenamingActionOutcome.Done, new WhisparrRenamingView(false, false, true, false)),
+            answered);
+        Assert.True(await RecordedAsync() is { Scenes: true });
     }
 
     [Fact]
@@ -201,9 +228,12 @@ public sealed class WhisparrRenamingTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AWhisparrThatDoesNotTurnBackOnKeepsTheOffer(bool stopsReadingItsNaming)
+    [InlineData(NotTaken.RefusesTheWrite, RenamingActionOutcome.Refused, 2)]
+    [InlineData(NotTaken.HasNoReadableNaming, RenamingActionOutcome.Refused, 1)]
+    [InlineData(NotTaken.FailsWhileAnswering, RenamingActionOutcome.NotAnswered, 2)]
+    [InlineData(NotTaken.DropsTheConnection, RenamingActionOutcome.NotAnswered, 2)]
+    public async Task AWhisparrThatDoesNotSayItTurnedBackOnKeepsTheOffer(
+        NotTaken how, RenamingActionOutcome outcome, int writes)
     {
         var instance = new NamingInstance(scenes: true);
         var renamer = RenamerHost.WithRenamer();
@@ -212,22 +242,29 @@ public sealed class WhisparrRenamingTests : IDisposable
         await renamer.DisableAsync();
         _log.Entries.Clear();
 
-        if (stopsReadingItsNaming)
+        instance.RefusesTheWrite = how is NotTaken.RefusesTheWrite;
+        instance.FailsAfterTheWrite = how is NotTaken.FailsWhileAnswering;
+        instance.StopsAnsweringTheWrite = how is NotTaken.DropsTheConnection;
+        if (how is NotTaken.HasNoReadableNaming)
         {
             instance.Naming.Clear();
-        }
-        else
-        {
-            instance.RefusesTheWrite = true;
         }
 
         var answered = await renaming.TurnBackOnAsync(TestCt);
 
-        Assert.Equal(RenamingActionOutcome.NotChanged, answered.Outcome);
+        Assert.Equal(outcome, answered.Outcome);
         Assert.True(answered.Renaming.RenameScenesTurnedOff);
         Assert.Equal(new RenamingTurnedOff { Scenes = true }, await RecordedAsync());
         Assert.Equal(LogLevel.Warning, Assert.Single(_log.Entries).Level);
-        Assert.Equal(stopsReadingItsNaming ? 1 : 2, instance.Writes.Count);
+        Assert.Equal(writes, instance.Writes.Count);
+    }
+
+    public enum NotTaken
+    {
+        RefusesTheWrite,
+        HasNoReadableNaming,
+        FailsWhileAnswering,
+        DropsTheConnection,
     }
 
     // A held reading still warns about the settings the write just turned off.

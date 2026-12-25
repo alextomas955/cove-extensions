@@ -92,10 +92,12 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        return TypedResults.Ok(
-            request.Action is RenamingAction.TurnBackOn
-                ? await renaming.TurnBackOnAsync(ct).ConfigureAwait(false)
-                : await renaming.AcknowledgeAsync(ct).ConfigureAwait(false));
+        return TypedResults.Ok(await (request.Action switch
+        {
+            RenamingAction.TurnBackOn => renaming.TurnBackOnAsync(ct),
+            RenamingAction.LeaveOff => renaming.LeaveOffAsync(ct),
+            _ => renaming.AcknowledgeAsync(ct),
+        }).ConfigureAwait(false));
     }
 
     internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
