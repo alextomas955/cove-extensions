@@ -163,6 +163,20 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Equal([onTheNewDrive], host.TreeLinks.Links.Values);
     }
 
+    [Fact]
+    public async Task AsceneTheInstanceRefusedToMoveGetsNoFileFromTheNewFolder()
+    {
+        await using var host = await HostAsync(
+            recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
+        host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, false, 31, FolderOn(DriveA));
+        await SeedSceneOnAsync(host, DriveB);
+
+        await host.RunLibrarySyncAsync();
+
+        Assert.Single(Moves(host));
+        Assert.DoesNotContain(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
+    }
+
     // In the words the registration pass already uses, so one act reads one way.
     [Fact]
     public async Task TheRunSaysHowManyRegistrationsFollowedTheirFiles()
