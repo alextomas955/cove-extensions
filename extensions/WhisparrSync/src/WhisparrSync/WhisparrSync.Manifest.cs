@@ -107,12 +107,14 @@ public sealed partial class WhisparrSync
                 order: MissingTabOrder,
                 countEndpoint: MissingCountEndpointFor("studio"),
                 icon: MissingTabIcon)
+            // No bulk action names an icon: the host draws its own glyph on these buttons whatever an
+            // action declares.
             .AddAction(
                 id: "whisparr-monitor-selected-studios",
                 label: "Whisparr",
                 actionType: "bulk",
                 entityTypes: [StudiosSelectionType],
-                icon: "eye",
+                icon: null,
                 apiEndpoint: null,
                 handlerName: BulkHandlerName,
                 order: 100,
@@ -122,8 +124,8 @@ public sealed partial class WhisparrSync
                 suppressSuccessAlert: true)
             .WithJsBundle("index.mjs");
 
-        // The scene tab carries neither a countEndpoint nor an icon: the video detail page keeps
-        // only the key, the label and the manual contexts, so either would be drawn by nothing.
+        // The scene tab carries no countEndpoint, because the video detail page fetches no count for a
+        // contributed tab.
         manifest
                 .AddSlot("videos-list-toolbar-end", componentName: "WhisparrLibraryToggle", order: 100)
                 .AddSlot("video-card-content", componentName: "WhisparrVideoCardBadge", order: 100)
@@ -155,15 +157,13 @@ public sealed partial class WhisparrSync
                     label: "Whisparr",
                     actionType: "bulk",
                     entityTypes: [PerformersSelectionType],
-                    icon: "eye",
+                    icon: null,
                     apiEndpoint: null,
                     handlerName: BulkHandlerName,
                     order: 100,
                     requiredPermission: Permissions.ExtensionsConfigure,
                     suppressSuccessAlert: true)
 
-                // No icon: the host draws its own glyph on this button whatever an action declares,
-                // so a glyph named here would be a claim nothing renders.
                 .AddAction(
                     id: SceneBatchActionId,
                     label: "Whisparr",
