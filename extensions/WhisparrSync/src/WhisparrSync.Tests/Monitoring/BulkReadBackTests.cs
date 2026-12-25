@@ -68,7 +68,7 @@ public sealed class BulkReadBackTests
         host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units, unit => unit.UnitId != "linking").Outcome);
         Assert.StartsWith(
             "1 studio monitored.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
     }
@@ -135,7 +135,7 @@ public sealed class BulkReadBackTests
         host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units, unit => unit.UnitId != "linking").Outcome);
         var refresh = Assert.Single(
             host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
         Assert.Equal((WhisparrEntityKind.Studio, 1), (refresh.Kind, refresh.EntityId));
@@ -168,7 +168,7 @@ public sealed class BulkReadBackTests
         Assert.Equal((1, MonitorScope.AllScenes), (write.EntityId, write.Scope));
         Assert.DoesNotContain(nameof(IWhisparrClient.SetStudioMonitoredAsync), host.Client.Verbs);
         Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
-        Assert.Equal(outcome, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(outcome, Assert.Single(progress.Units, unit => unit.UnitId != "linking").Outcome);
     }
 
     // The whole ordered call log is asserted rather than a count of one verb, so a request added

@@ -259,15 +259,16 @@ time.
 What you choose runs as one background job, named in **Settings → Operations → Jobs** for the row and the count,
 such as **[Whisparr Sync] Unmonitor, 12 studios**. Its result line counts the entities, such as
 _2 performers unmonitored, 1 failed._ Cove checks the setup again when the job starts. If a check
-fails, nothing is changed and the result says which one. When an entity failed or was skipped, the
-panel opens again with that line when the job ends, if you are still on the same page. The job ends
-with Cove's count of results:
+fails, nothing is changed and the result says which one. When an entity failed or was skipped, or the
+job could not link your files or monitor the older scenes, the panel opens again with that line when
+the job ends, if you are still on the same page. The job ends with Cove's count of results:
 
 - **Succeeded:** Whisparr, read again after the change, says it monitors the entity, and for a
   studio, at the scope you chose.
 - **Failed:** Whisparr refused or did not answer, its answer was too large to read, or it accepted the change and
   does not report it. An accepted request that left the entity unmonitored, or a studio at another
-  scope, counts as failed.
+  scope, counts as failed. When the job could not link your files or monitor the older scenes, that
+  adds one failed result.
 - **Skipped:** passed over for a stated reason, such as no instance connected, no usable link,
   several conflicting links, no quality profile or root folder in Whisparr, or Whisparr no longer
   having the entity.
@@ -277,8 +278,8 @@ badges and count row are read again when it ends. With the badges off, nothing o
 
 Cove monitors every entity in the selection first, then links them one at a time. Linking an entity
 waits while Whisparr is still reading its catalog, so a selection of studios or performers new to
-Whisparr can keep the job running for hours. The job's counts do not say whether files were linked.
-See [A job result does not say whether files were linked](./troubleshooting#a-job-result-does-not-say-whether-files-were-linked).
+Whisparr can keep the job running for hours. The job's result line says what was linked, after the
+count of entities.
 
 One gesture takes at most 1000 entities. With more selected, the panel says _Too many studios
 selected. Select 1,000 or fewer._ and offers no row. See

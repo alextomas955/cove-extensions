@@ -86,6 +86,19 @@ internal sealed record ReflectOwnedRun(
     // none of them was handed over.
     int FilesNotRead = 0)
 {
+    // A file whose scene has no usable ID, or no entry in the instance, is not one of these: there
+    // was nothing to link it to.
+    internal bool LeftFilesUnlinked
+        => RootsCouldNotBeRead
+            || FoldersRefused > 0
+            || AddressRefusals is { Count: > 0 }
+            || RootsWithNoTree is { Count: > 0 }
+            || EntriesLeftUnderAnotherRoot > 0
+            || LinksOnAnotherDevice > 0
+            || LinksRefused > 0
+            || FilesRefused > 0
+            || FilesNotRead > 0;
+
     // Folds one folder's run into the total a library-wide walk carries. The counts add; the two
     // lists are unioned, because each names a library root and an operator creates those by hand,
     // so neither grows with the library. A folder that stopped makes the whole total stopped.

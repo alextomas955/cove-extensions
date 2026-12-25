@@ -24,13 +24,15 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             "3 studios monitored. 3 folders created, 3 files linked, 3 imported by Whisparr.",
             Assert.Single(progress.Summaries));
+        Assert.All(progress.Units, unit => Assert.Equal(JobUnitOutcome.Succeeded, unit.Outcome));
     }
 
     // The setup is read again when the link step starts, because monitoring the selection can take
     // long enough for a setting to change. A link step it stops is a step the caller did not ask
-    // for, so the monitor the caller did ask for still reports as applied.
+    // for, so the monitor the caller did ask for still reports as applied and the link step reports
+    // on its own.
     [Fact]
-    public async Task WithSetupIncompleteAtTheLinkStepNothingIsLinkedAndEveryUnitStillReportsItsMonitor()
+    public async Task WithSetupIncompleteAtTheLinkStepEveryEntityReportsItsMonitorAndTheLinkStepReportsAFailure()
     {
         await using var host = await LinkingHost();
         var seeded = await SeedAsync(host, 3);
@@ -44,7 +46,10 @@ public sealed class BulkReflectOwnedTests
         Assert.DoesNotContain(
             host.Client.Verbs, verb => verb == nameof(IWhisparrClient.AttachOwnedFilesAsync));
         Assert.Equal(
-            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
+            [
+                JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded,
+                JobUnitOutcome.Failed,
+            ],
             progress.Units.Select(unit => unit.Outcome));
         Assert.Equal(
             "3 studios monitored. No files were linked. Whisparr Sync setup is not "

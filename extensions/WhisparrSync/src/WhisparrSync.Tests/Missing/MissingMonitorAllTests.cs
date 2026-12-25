@@ -456,6 +456,9 @@ public sealed class MissingMonitorAllTests
             $" {Catalogue} scenes monitored. Some scene lists could not be read.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome));
     }
 
     [Fact]

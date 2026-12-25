@@ -61,6 +61,15 @@ public sealed partial class WhisparrSync
             }
         }
 
+        // Every entity's own unit closed with its monitoring, so the counts are the one place the run
+        // status can say that a later step left something undone. Before the summary, because the
+        // host clears a summary when a unit starts.
+        if (acting.Linking.LeftWorkUndone)
+        {
+            using var unit = progress.StartUnit("linking");
+            unit.Complete(Cove.Core.Interfaces.JobUnitOutcome.Failed);
+        }
+
         progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
@@ -219,6 +228,13 @@ public sealed partial class WhisparrSync
 
         // The sentence a linking step that found setup incomplete ends on, having linked nothing.
         internal string? SetupRefusal { get; private set; }
+
+        // The setup stopped the step, a file could not be linked, or a listed scene stayed unmarked.
+        internal bool LeftWorkUndone
+            => SetupRefusal is not null
+                || _tally.Total.LeftFilesUnlinked
+                || ListsNotRead
+                || Marking is { Refused: > 0 };
 
         internal bool StoppedAnswering
             => _tally.Total.Outcome == ReflectOwnedRunOutcome.StoppedAnswering

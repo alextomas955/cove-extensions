@@ -226,7 +226,7 @@ public sealed class BulkEndpointTests
         host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal([Unit(studio)], progress.Units.Select(unit => unit.UnitId));
+        Assert.Equal([Unit(studio), "linking"], progress.Units.Select(unit => unit.UnitId));
         Assert.Single(
             host.Client.Acting,
             call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));

@@ -96,7 +96,7 @@ public sealed class BulkCallerReachTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Empty(host.Authz.Asked);
-        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units, unit => unit.UnitId != "linking").Outcome);
     }
 
     // The search verb sends one command naming every resolved id, so a denied entity riding that

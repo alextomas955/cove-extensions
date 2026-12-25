@@ -180,8 +180,8 @@ check, for example: _Nothing was changed. Whisparr Sync setup is not finished. T
 failed. Finish the setup in Settings → Extensions → Whisparr Sync._
 
 A selection job checks again before it links files. It has already applied the monitoring by then,
-so it links nothing and keeps the monitoring it applied. Its result does not name the check. See
-[A job result does not say whether files were linked](#a-job-result-does-not-say-whether-files-were-linked).
+so it links nothing and keeps the monitoring it applied. Its result says _No files were linked_ and
+names the check. Fix that check, then select the same row again.
 
 If you save a different Whisparr address while an action is starting, the action stops instead of
 reaching a Whisparr that was not checked. A job then reads _The Whisparr address changed after its
@@ -434,14 +434,6 @@ The tab judges what you own by the identifier your Cove videos carry from the me
 Whisparr uses. A video with no such identifier, or with one from the other source only, reads as
 missing. A line above the cards counts these videos and links to them. Add their IDs as
 [Videos with no ID from the source](./missing#videos-with-no-id-from-the-source) describes.
-
-### A job result does not say whether files were linked
-
-Monitoring a selection also links the files you own for every entity in it. Cove computes the job's
-result line from the per-entity counts alone, so the line about the linking step never reaches it.
-An entity Whisparr now monitors counts as succeeded whether or not its files were linked. To see
-whether linking happens, run **Link my files** on one entity from its own menu, which shows the
-result line when the job ends.
 
 ## The Whisparr button and the scene tab
 
