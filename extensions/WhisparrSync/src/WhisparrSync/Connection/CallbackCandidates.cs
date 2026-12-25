@@ -53,7 +53,7 @@ internal static class CallbackCandidates
         ];
 
     // RFC 1918: 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16.
-    private static bool IsPrivateIPv4(IPAddress address)
+    internal static bool IsPrivateIPv4(IPAddress address)
     {
         if (address.AddressFamily != AddressFamily.InterNetwork)
         {

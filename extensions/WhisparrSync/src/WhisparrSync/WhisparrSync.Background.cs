@@ -2,6 +2,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
@@ -68,6 +69,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
             var lastPassStartedAt = DateTimeOffset.MinValue;
 
             var renamerWasActive = false;
+            var callbackIsReached = false;
 
             while (await period.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
@@ -125,6 +127,16 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 }
 
                 lastPassStartedAt = clock.GetUtcNow();
+                if (!callbackIsReached)
+                {
+                    callbackIsReached = await ContainedAsync(
+                        () => RunAsSystem.RunInSystemScopeAsync(
+                            scopes, scope => scope.GetRequiredService<CallbackRepair>().RunAsync(ct)),
+                        false,
+                        WhisparrSyncLog.CallbackRepairFaulted,
+                        ct).ConfigureAwait(false);
+                }
+
                 await ContainedAsync(
                     () => ReadSetupAgainAsync(services, scopes, followUp.Renamer, ct),
                     WhisparrSyncLog.FollowUpFaulted,

@@ -254,7 +254,6 @@ public sealed partial class WhisparrSync
         }
 
         var (options, secrets, lockdown, clock) = addressing;
-        var (gate, credentials, notifications, registrations, machineAddresses) = registering;
 
         ArgumentNullException.ThrowIfNull(request);
 
@@ -270,7 +269,7 @@ public sealed partial class WhisparrSync
         // handing an empty pair to the port, so an unconfigured connection reaches nothing that
         // could make a request.
         var resolution = await OutboundPair
-            .ResolveAsync(credentials, ct).ConfigureAwait(false);
+            .ResolveAsync(registering.Credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
             return TypedResults.Ok(
@@ -301,50 +300,13 @@ public sealed partial class WhisparrSync
         IReadOnlyList<string> candidates = edited.Length > 0
             ? [edited]
             : CallbackCandidates.For(
-                host, http.Request.Scheme, http.Connection.LocalPort, machineAddresses());
+                host, http.Request.Scheme, http.Connection.LocalPort, registering.MachineAddresses());
 
-        // Gated, because the port finds this product's notification and then creates or updates it:
-        // two registrations overlapping that pair both find none and both create one.
-        var outcome = await registrations.RunAsync(
-            token => notifications.RegisterAsync(
-                binding,
-                [.. candidates.Select(candidate => CallbackAddress.WithoutSecret(candidate, extensionId))],
-                secret,
-                token),
-            ct).ConfigureAwait(false);
-        // The outcome's tests are in the order the candidates were offered.
-        var reached = candidates.Zip(outcome.Tests)
-            .FirstOrDefault(pair => pair.Second.Reason is null).First;
+        var (outcome, reached, persisted) = await registering
+            .RegisterAsync(options, binding, candidates, extensionId, secret, ct).ConfigureAwait(false);
         IReadOnlyList<UnreachedAddress> unreached = reached is null
             ? [.. candidates.Zip(outcome.Tests, (candidate, test) => new UnreachedAddress(candidate, test.Reason!))]
             : [];
-
-        // Folded onto the connection the gate reloads, not onto the copy read before the call. The
-        // registration is an outbound round trip, the longest window another writer of this record
-        // has to commit in, and the secret-position write is one such writer on every delivery.
-        // A writer that moved the address in that window leaves the status unwritten: it describes
-        // an instance the row no longer names.
-        //
-        // The host Whisparr reached is stored only once Whisparr holds it, even when it equals the host
-        // this request arrived on, so a later request from a different host does not move the
-        // address. A refused one is not stored, so the page goes on naming the address Whisparr
-        // delivers to.
-        var keptHost = outcome.Refusal is null ? reached : null;
-        var persisted = await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            options,
-            credentials,
-            binding.BaseAddress.ToString(),
-            (fresh, stillThere) => fresh with
-            {
-                CallbackHost = keptHost ?? fresh.CallbackHost,
-                Connection = stillThere
-                    ? (fresh.Connection ?? new WhisparrSyncConnection())
-                        with
-                    { CallbackRegistration = outcome.Status }
-                    : fresh.Connection,
-            },
-            ct).ConfigureAwait(false);
 
         return TypedResults.Ok(
             ProjectCallback(
