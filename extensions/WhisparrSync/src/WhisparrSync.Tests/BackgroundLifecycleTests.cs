@@ -8,6 +8,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Renaming;
+using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
