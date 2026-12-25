@@ -125,13 +125,13 @@ function entityRun(
 }
 
 interface MonitorAction {
+  readonly entity: MonitoredEntity;
   readonly verb: MonitorActionRoute;
   readonly scope: MonitorScope | null;
   /** The state was there before the press, so seeing it after says nothing about the press. */
   readonly alreadyShown: boolean;
 }
 
-/** The caller mounts under a key with the entity, so an outcome here is always this entity's. */
 export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const reconnectPoll = useReconnectPoll<EntityMonitoringView>(
@@ -145,35 +145,40 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const rereadSetup = useRereadSetupOnRefusal();
 
   const mutation = useMutation({
-    mutationFn: async ({ verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
-      (await MONITOR_ACTIONS[verb]({ kind, coveId }, { scope })).data,
+    mutationFn: async ({ entity, verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
+      (await MONITOR_ACTIONS[verb](entity, { scope })).data,
     meta: OWN_FEEDBACK,
     // The Missing tab beside this control lists what the reader does not own, and a verb here
     // changes that list too. After a failure too: the change can reach Whisparr and its answer not
     // reach the browser.
-    onSettled: () => {
+    onSettled: (_answer, _error, { entity }) => {
       void queryClient.invalidateQueries({
-        queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
+        queryKey: whisparrSyncGetMonitoringQueryKey({ path: entity }),
       });
       void queryClient.invalidateQueries({
-        queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind, coveId } }),
+        queryKey: whisparrSyncGetMissingPageQueryKey({ path: entity }),
       });
     },
     onError: rereadSetup,
   });
 
-  const asked = mutation.variables;
+  // The host keeps this component across a navigation between two entity pages, so an action
+  // started on the first can settle after the second has mounted. Its outcome is not this entity's.
+  const pressed = mutation.variables?.entity;
+  const own = pressed?.kind === kind && pressed.coveId === coveId ? mutation : null;
+
+  const asked = own?.variables;
   // The state never shows whether the job that follows a change was started.
   const tookFullEffect =
     asked !== undefined &&
     !asked.alreadyShown &&
     !startsALinkingJob(asked.verb, asked.scope) &&
     showsStateAskedFor(query.data ?? null, asked.verb, asked.scope);
-  const lostAnswerSettled = tookFullEffect && mutation.data?.refusal === "didNotReachWhisparr";
+  const lostAnswerSettled = tookFullEffect && own?.data?.refusal === "didNotReachWhisparr";
 
   const answered =
-    mutation.isSuccess && !lostAnswerSettled
-      ? { verb: mutation.variables.verb, answer: mutation.data }
+    own?.isSuccess === true && !lostAnswerSettled
+      ? { verb: own.variables.verb, answer: own.data }
       : null;
   const jobId = answered?.answer.jobId ?? null;
 
@@ -199,13 +204,14 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    acting: mutation.isPending,
-    actionFailed: mutation.isError && !isReadinessRefusal(mutation.error) && !tookFullEffect,
-    actionNotAllowed: mutation.isError && isReadinessRefusal(mutation.error),
+    acting: own?.isPending === true,
+    actionFailed: own?.isError === true && !isReadinessRefusal(own.error) && !tookFullEffect,
+    actionNotAllowed: own?.isError === true && isReadinessRefusal(own.error),
     answered,
     run,
     act: (verb, scope) => {
       mutation.mutate({
+        entity: { kind, coveId },
         verb,
         scope,
         alreadyShown: showsStateAskedFor(query.data ?? null, verb, scope),

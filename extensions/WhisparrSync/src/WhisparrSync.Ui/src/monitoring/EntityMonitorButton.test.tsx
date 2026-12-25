@@ -38,7 +38,7 @@ type Answer = () => Promise<Response>;
 let readAnswer: Answer;
 let actionAnswer: Answer;
 
-const ENTITIES_MOUNTED = ["studio/1", "studio/42", "performer/7"];
+const ENTITIES_MOUNTED = ["studio/1", "studio/42", "performer/1", "performer/7", "performer/42"];
 const VERBS = [
   "monitor",
   "unmonitor",
@@ -1292,45 +1292,72 @@ test("a read back that fails keeps the state it had on screen", async () => {
   expect(glyphs()).toBe(2);
 });
 
+const PAGES = [
+  ["studio", (id: number) => <WhisparrStudioActions studio={{ id }} />],
+  ["performer", (id: number) => <WhisparrPerformerActions performer={{ id }} />],
+] as const;
+
 // The host keeps this component across a navigation between two entity pages, so an action started
 // on the first can settle after the second has mounted.
-test("an action settling for an entity no longer on screen changes nothing on the one that is", async () => {
-  const user = userEvent.setup();
-  let settle: () => void = () => undefined;
-  actionAnswer = () =>
-    new Promise((resolve) => {
-      settle = () => {
-        resolve(jsonResponse({ jobId: null, refusal: "instanceRefused" }));
-      };
+test.each(PAGES)(
+  "an action settling for a %s no longer on screen shows only when the reader comes back to it",
+  async (kind, page) => {
+    const user = userEvent.setup();
+    let settle: () => void = () => undefined;
+    actionAnswer = () =>
+      new Promise((resolve) => {
+        settle = () => {
+          resolve(jsonResponse({ jobId: null, refusal: "instanceRefused" }));
+        };
+      });
+    readAnswer = () => jsonResponse(view({ kind, monitored: true }));
+    const client = createSetupQueryClient();
+    const { rerender } = render(withQueryClient(page(1), client));
+
+    await pressReflectOwned(user);
+    rerender(withQueryClient(page(42), client));
+
+    // The second entity's own read, and its control pressable although the first one's action is out.
+    await waitFor(() => {
+      expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1);
     });
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  const client = createSetupQueryClient();
-  const { rerender } = render(
-    withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client),
-  );
+    await answered();
 
-  await pressReflectOwned(user);
-  rerender(withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />, client));
+    // The first entity's answer invalidates its own read, which is how its settling is observed.
+    settle();
+    await waitFor(() => {
+      expect(
+        client.getQueryState(whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId: 1 } }))
+          ?.isInvalidated,
+      ).toBe(true);
+    });
 
-  // The second entity's own read, and its control pressable although the first one's action is out.
-  await waitFor(() => {
-    expect(callsTo("GET", "entity/studio/42/monitoring")).toHaveLength(1);
-  });
-  await answered();
+    expect(notices()).toEqual([]);
+    expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1);
 
-  // The first entity's answer invalidates its own read, which is how its settling is observed.
-  settle();
-  await waitFor(() => {
-    expect(
-      client.getQueryState(
-        whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 1 } }),
-      )?.isInvalidated,
-    ).toBe(true);
-  });
+    rerender(withQueryClient(page(1), client));
+    expect(notices()).toEqual([REFUSED]);
+  },
+);
 
-  expect(notices()).toEqual([]);
-  expect(callsTo("GET", "entity/studio/42/monitoring")).toHaveLength(1);
-});
+test.each(PAGES)(
+  "a confirmation opened for one %s does not stay open over another",
+  async (kind, page) => {
+    const user = userEvent.setup();
+    readAnswer = () => jsonResponse(view({ kind }));
+    const client = createSetupQueryClient();
+    const { rerender } = render(withQueryClient(page(1), client));
+    await openMenu(user);
+    await user.click(
+      screen.getByRole("menuitem", { name: kind === "studio" ? SCOPE_ALL_SCENES : MONITOR }),
+    );
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    rerender(withQueryClient(page(42), client));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  },
+);
 
 // The Missing tab beside the control lists what the reader does not own, which every verb changes.
 test("an action that was carried out has the Missing tab of that entity alone read again", async () => {

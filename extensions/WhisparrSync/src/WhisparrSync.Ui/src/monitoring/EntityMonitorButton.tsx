@@ -190,11 +190,11 @@ function useDismissal(
 }
 
 export function WhisparrStudioActions({ studio }: Readonly<{ studio: { id: number } }>) {
-  return <EntityMonitorControl key={studio.id} kind="studio" coveId={studio.id} />;
+  return <EntityMonitorControl kind="studio" coveId={studio.id} />;
 }
 
 export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { id: number } }>) {
-  return <EntityMonitorControl key={performer.id} kind="performer" coveId={performer.id} />;
+  return <EntityMonitorControl kind="performer" coveId={performer.id} />;
 }
 
 // A read that has not answered names no state, so the control claims neither. A read answering a
@@ -288,11 +288,21 @@ function Trigger({
   );
 }
 
+// Cove keeps this across a navigation between two entity pages. A press on the first page is still
+// followed when the reader comes back to it. The key drops an open menu or confirmation, which would
+// otherwise send its press for the second.
 function EntityMonitorControl({
   kind,
   coveId,
 }: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
+  return <MonitorControl key={coveId} kind={kind} monitoring={monitoring} />;
+}
+
+function MonitorControl({
+  kind,
+  monitoring,
+}: Readonly<{ kind: SelectableKind; monitoring: Monitoring }>) {
   const setupReason = useSetupReadiness();
   const canChange = useCanChangeWhisparr();
   const coveLinks = useCanOpenSettings();
