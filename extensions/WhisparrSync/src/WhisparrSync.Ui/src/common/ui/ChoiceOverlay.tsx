@@ -51,6 +51,11 @@ export type ChoiceNotice =
   | { readonly kind: "box"; readonly tone: "problem" | "info"; readonly text: NoticeText }
   | { readonly kind: "line"; readonly mark: LineMark | null; readonly sentence: string };
 
+interface TryAgain {
+  readonly reason: string | null;
+  readonly onPress: () => void;
+}
+
 const ROW_CLASS =
   "flex w-full items-start gap-2 px-3 text-left text-sm text-foreground transition-colors hover:bg-card focus-visible:bg-card-hover focus:outline-none";
 
@@ -125,6 +130,42 @@ function Row<TRow extends ChoiceRow>({
   );
 }
 
+function PanelNotice({
+  notice,
+  tryAgain,
+  coveLinks,
+  onFollow,
+}: Readonly<{
+  notice: ChoiceNotice;
+  tryAgain: TryAgain | null;
+  coveLinks: boolean;
+  onFollow: () => void;
+}>) {
+  if (notice.kind === "line") {
+    return (
+      <MarkedLine
+        mark={notice.mark}
+        sentence={notice.sentence}
+        coveLinks={coveLinks}
+        onFollow={onFollow}
+      />
+    );
+  }
+  return (
+    <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={onFollow}>
+      {tryAgain !== null && (
+        <DisabledControl
+          name={TRY_AGAIN}
+          reason={tryAgain.reason}
+          onClick={tryAgain.onPress}
+          variant="ghost"
+          fill
+        />
+      )}
+    </Notice>
+  );
+}
+
 export function ChoiceOverlay<TRow extends ChoiceRow>({
   name,
   state = null,
@@ -147,7 +188,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** What the panel states above its rows, or null where there is nothing to say. */
   notice: ChoiceNotice | null;
   /** The control in the box that asks again, or null where a new answer would be the same. */
-  tryAgain?: { readonly reason: string | null; readonly onPress: () => void } | null;
+  tryAgain?: TryAgain | null;
   /** Facts the panel states between its heading and its notice. */
   children?: ReactNode;
   /** False for an account Cove shows no settings page to. */
@@ -207,25 +248,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
       id={noticeId}
       className={notice === null ? undefined : "px-3 pb-2"}
     >
-      {notice === null ? null : notice.kind === "line" ? (
-        <MarkedLine
-          mark={notice.mark}
-          sentence={notice.sentence}
-          coveLinks={coveLinks}
-          onFollow={leave}
-        />
-      ) : (
-        <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={leave}>
-          {tryAgain !== null && (
-            <DisabledControl
-              name={TRY_AGAIN}
-              reason={tryAgain.reason}
-              onClick={tryAgain.onPress}
-              variant="ghost"
-              fill
-            />
-          )}
-        </Notice>
+      {notice !== null && (
+        <PanelNotice notice={notice} tryAgain={tryAgain} coveLinks={coveLinks} onFollow={leave} />
       )}
     </div>
   );

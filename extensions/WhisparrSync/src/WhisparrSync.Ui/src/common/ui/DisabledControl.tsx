@@ -85,8 +85,8 @@ export function DisabledControl({
       >
         {busy ? (
           <Spinner className={glyphClass} />
-        ) : Glyph === undefined ? null : (
-          <Glyph className={glyphClass} />
+        ) : (
+          Glyph !== undefined && <Glyph className={glyphClass} />
         )}
         {glyphOnly ? null : name}
       </button>

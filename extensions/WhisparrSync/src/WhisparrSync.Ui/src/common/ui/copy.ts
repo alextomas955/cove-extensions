@@ -794,6 +794,13 @@ export const ADDING_SCENES_DOWNLOADS_NOTHING = "This does not monitor or downloa
 /** Heads the notice while Whisparr adds the entity's scenes. */
 export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
 
+function scenesAddedSoFar(listed: number, counted: number | null): string {
+  if (counted !== null) {
+    return `${groupThousands(listed)} of about ${groupThousands(counted)} scenes`;
+  }
+  return `${groupThousands(listed)} ${listed === 1 ? "scene" : "scenes"}`;
+}
+
 /**
  * How far the add has got.
  *
@@ -801,11 +808,7 @@ export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
  * @param counted how many the metadata source counts, or null where it gave no count
  */
 export function catalogueAddProgress(listed: number, counted: number | null): string {
-  const figures =
-    counted === null
-      ? `${groupThousands(listed)} ${listed === 1 ? "scene" : "scenes"}`
-      : `${groupThousands(listed)} of about ${groupThousands(counted)} scenes`;
-  return `Whisparr has ${figures} for {entity} so far. This can take several minutes. The list updates by itself.`;
+  return `Whisparr has ${scenesAddedSoFar(listed, counted)} for {entity} so far. This can take several minutes. The list updates by itself.`;
 }
 
 /** The videos of an entity that cannot be matched to a scene, for want of the source's ID. */

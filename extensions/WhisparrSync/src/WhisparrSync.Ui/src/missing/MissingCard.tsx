@@ -35,6 +35,7 @@ import {
 import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
+  MissingSceneState,
   SceneDownload,
   SceneDownloadStage,
 } from "../wire";
@@ -182,13 +183,7 @@ export function MissingCard({
       </div>
       <div className={CARD_FOOTER_CLASS}>
         <div className="mr-auto flex min-w-0">
-          {working ? (
-            <WorkingChip />
-          ) : card.download == null ? (
-            <StateChip state={pillState} />
-          ) : (
-            <DownloadPill download={card.download} />
-          )}
+          <CardPill working={working} state={pillState} download={card.download ?? null} />
         </div>
         <CardAction
           label={VERB_LABEL[toggle]}
@@ -315,6 +310,15 @@ function CardMeta({ meta }: Readonly<{ meta: CardMetaRow }>) {
       {meta.studioName === null ? null : <span className="truncate">{meta.studioName}</span>}
     </div>
   );
+}
+
+function CardPill({
+  working,
+  state,
+  download,
+}: Readonly<{ working: boolean; state: MissingSceneState; download: SceneDownload | null }>) {
+  if (working) return <WorkingChip />;
+  return download === null ? <StateChip state={state} /> : <DownloadPill download={download} />;
 }
 
 function DownloadPill({ download }: Readonly<{ download: SceneDownload }>) {
