@@ -175,7 +175,7 @@ export function SyncLibrarySection({
                 onCount();
               }}
             />
-            <p role="status">
+            <p role="status" aria-live="polite">
               {counting && (
                 <span className="flex items-center gap-2 text-secondary">
                   <Spinner className="h-4 w-4 shrink-0" />
@@ -199,7 +199,7 @@ export function SyncLibrarySection({
       )}
 
       <div>
-        <div ref={running} tabIndex={-1} role="status" className="outline-none">
+        <div ref={running} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
           {syncRunning && (
             <span className="flex items-center gap-2 text-sm text-secondary">
               <Spinner className="h-4 w-4 shrink-0" />
