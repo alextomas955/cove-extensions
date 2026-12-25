@@ -33,6 +33,9 @@ internal sealed class NamingInstance
     /// <summary>Takes a write and drops the connection inside the answer.</summary>
     public bool StopsAnsweringTheWrite { get; set; }
 
+    /// <summary>Takes a write, and a proxy in front of the instance answers 502 for it.</summary>
+    public bool FailsAfterTheWrite { get; set; }
+
     /// <summary>What happens elsewhere in Cove while the instance answers a request.</summary>
     public Action WhileAnswering { get; set; } = () => { };
 
@@ -66,7 +69,15 @@ internal sealed class NamingInstance
 
     private (HttpStatusCode Status, string Answer) Answer(HttpMethod method, string path)
     {
-        Assert.Equal("/api/v5/config/naming", path);
+        if (path != "/api/v5/config/naming")
+        {
+            // What else the setup check reads. Only the folder setting is held here.
+            Assert.Equal(HttpMethod.Get, method);
+            return path == "/api/v5/config/mediamanagement"
+                ? (HttpStatusCode.OK, """{"autoRenameFolders":false}""")
+                : (HttpStatusCode.NotFound, "");
+        }
+
         WhileAnswering();
         if (method == HttpMethod.Get)
         {
@@ -79,6 +90,8 @@ internal sealed class NamingInstance
         }
 
         Naming = Assert.IsType<JsonObject>(JsonNode.Parse(Handler.Requests[^1].Body));
-        return (HttpStatusCode.Accepted, Naming.ToJsonString());
+        return FailsAfterTheWrite
+            ? (HttpStatusCode.BadGateway, "")
+            : (HttpStatusCode.Accepted, Naming.ToJsonString());
     }
 }

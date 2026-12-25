@@ -194,8 +194,11 @@ public sealed record WhisparrRenamingView(
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum RenamingAction
 {
-    /// <summary>The person has seen it. With Renamer not active, the settings stay off for good.</summary>
+    /// <summary>The person has seen which settings Cove turned off. Changes nothing else.</summary>
     Acknowledge,
+
+    /// <summary>Leave the settings off for good, once Renamer is not active.</summary>
+    LeaveOff,
 
     /// <summary>Turn on again exactly the settings Cove turned off.</summary>
     TurnBackOn,
@@ -207,11 +210,16 @@ public enum RenamingActionOutcome
 {
     Done,
 
-    /// <summary>Renamer is active, so nothing was turned back on.</summary>
+    /// <summary>Renamer is active, so the settings stay off and Cove keeps its record of them.</summary>
     RenamerActive,
 
-    /// <summary>Whisparr is not connected, did not answer, or did not take the change.</summary>
-    NotChanged,
+    /// <summary>
+    /// Whisparr is not connected, or gave no answer that says whether it took the change.
+    /// </summary>
+    NotAnswered,
+
+    /// <summary>Whisparr answered and did not take the change.</summary>
+    Refused,
 }
 
 public sealed record RenamingActionRequest(RenamingAction Action);

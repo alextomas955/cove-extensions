@@ -4874,6 +4874,7 @@
       "RenamingAction": {
         "enum": [
           "acknowledge",
+          "leaveOff",
           "turnBackOn"
         ]
       },
@@ -4881,7 +4882,8 @@
         "enum": [
           "done",
           "renamerActive",
-          "notChanged"
+          "notAnswered",
+          "refused"
         ]
       },
       "RenamingActionRequest": {
