@@ -221,6 +221,11 @@ public enum MissingSceneActionRefusal
 
     /// <summary>The scene is on the instance's exclusion list, so nothing was sent.</summary>
     SceneIsExcluded,
+
+    /// <summary>
+    /// The instance took the search command, and the read of that command did not confirm it.
+    /// </summary>
+    SearchNotConfirmed,
 }
 
 /// <summary>One performer named on a catalogue scene.</summary>

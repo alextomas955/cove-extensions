@@ -168,7 +168,7 @@ public sealed class SceneSearchReadBackTests
     }
 
     [Fact]
-    public async Task TheMissingTabsSearchIsDidNotReachWhenTheReadBackNeverArrives()
+    public async Task TheMissingTabsSearchIsNotConfirmedWhenTheReadBackNeverArrives()
     {
         await using var host = await MonitorHost.CreateAsync();
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -180,7 +180,10 @@ public sealed class SceneSearchReadBackTests
 
         var result = await MissingSearchAsync(host, studioId);
 
-        Assert.Equal(MissingSceneActionRefusal.DidNotReachWhisparr, result.Refusal);
+        Assert.Equal(
+            new MissingSceneActionResult(
+                MissingSceneState.Monitored, MissingSceneActionRefusal.SearchNotConfirmed),
+            result);
     }
 
     // Asserted per route rather than once. The two answer in different vocabularies, and a
@@ -205,7 +208,7 @@ public sealed class SceneSearchReadBackTests
         var onTheMissingTab = await MissingSearchAsync(host, studioId);
 
         Assert.False(onTheSceneTab.SearchIsWithWhisparr);
-        Assert.Equal(MissingSceneActionRefusal.InstanceRefused, onTheMissingTab.Refusal);
+        Assert.Equal(MissingSceneActionRefusal.SearchNotConfirmed, onTheMissingTab.Refusal);
     }
 
     // A post and a read-back that both name the same command.

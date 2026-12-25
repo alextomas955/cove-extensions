@@ -122,14 +122,9 @@ public sealed partial class WhisparrSync
 
     // The row decides whether the command is sent at all: a scene the instance holds no entry for
     // has no instance-side identifier for the command to name. The scene tab and a catalogue card
-    // both search through here. unansweredReadBack is the outcome for a command the instance took
-    // and whose read got no answer: a catalogue card has no wording for such a search.
+    // both search through here, so the two cannot come to answer one row differently.
     private static async Task<SceneSearchOutcome> SearchRowAsync(
-        SceneOnInstance row,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct,
-        SceneSearchOutcome unansweredReadBack = SceneSearchOutcome.DidNotReach)
+        SceneOnInstance row, MonitoringTarget target, ILogger log, CancellationToken ct)
     {
         if (row.State == MissingSceneState.NotAdded)
         {
@@ -137,7 +132,8 @@ public sealed partial class WhisparrSync
         }
 
         return row.InstanceId is { } sceneId
-            ? await SearchScenesConfirmedAsync(target, [sceneId], log, ct, unansweredReadBack)
+            ? await SearchScenesConfirmedAsync(
+                    target, [sceneId], log, ct, unansweredReadBack: SceneSearchOutcome.Unconfirmed)
                 .ConfigureAwait(false)
             : SceneSearchOutcome.Declined;
     }

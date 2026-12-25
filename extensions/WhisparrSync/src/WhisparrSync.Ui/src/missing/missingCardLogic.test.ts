@@ -9,6 +9,7 @@ import {
   MISSING_SCENE_IS_EXCLUDED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   SCENE_SEARCH_IS_WITH_WHISPARR,
+  SCENE_SEARCH_NOT_CONFIRMED,
   SEARCH_WITH_NO_ENTRY,
 } from "../common/ui/copy";
 import type { MissingCard, MissingPerformerChip, MissingSceneActionRefusal } from "../wire";
@@ -92,6 +93,7 @@ describe("what is stated beneath the action row", () => {
     noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
+    searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
   };
 
   it("reads every outcome as the sentence copy declares for it", () => {

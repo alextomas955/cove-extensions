@@ -77,8 +77,8 @@ export interface MissingStore {
   arrivalRestarted: (entity: MissingEntity) => void;
   beginCardAction: (entity: MissingEntity, providerSceneId: string, verb: CardVerb) => void;
   /**
-   * The instance answered. A refusal puts the card back as it was before the press, except one
-   * that names the scene's state: a search that found no entry draws the scene as not added.
+   * The instance answered. A refusal puts the card back as it was before the press, except a search
+   * that found no entry, which draws the scene as not added.
    */
   cardActionSettled: (
     entity: MissingEntity,
@@ -170,7 +170,7 @@ export function createMissingStore(): MissingStore {
       settleCard(entity, providerSceneId, (current) => ({
         inFlight: null,
 
-        // Every other refusal answers no state of the scene.
+        // No other refusal changes the state the card draws.
         optimistic:
           answer.refusal === "none" || answer.refusal === "whisparrHasNoEntryForScene"
             ? answer.state

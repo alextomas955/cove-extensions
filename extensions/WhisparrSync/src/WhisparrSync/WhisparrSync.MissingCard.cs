@@ -333,6 +333,9 @@ public sealed partial class WhisparrSync
             {
                 SceneSearchOutcome.Confirmed
                     => new MissingSceneActionResult(scene.State, MissingSceneActionRefusal.None),
+                SceneSearchOutcome.Unconfirmed
+                    => new MissingSceneActionResult(
+                        scene.State, MissingSceneActionRefusal.SearchNotConfirmed),
                 SceneSearchOutcome.NoEntry
                     => new MissingSceneActionResult(
                         MissingSceneState.NotAdded,
