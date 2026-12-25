@@ -257,7 +257,7 @@ public sealed partial class WhisparrSync
     private async Task<SyncRegistration> AddOwnedSceneAsync(
         MonitoringTarget target, string foreignId, AddDefaults defaults, CancellationToken ct)
     {
-        var listed = await ReadExclusionBeforeAddAsync(target, foreignId, ct).ConfigureAwait(false);
+        var listed = await ReadExclusionBeforeActingAsync(target, foreignId, ct).ConfigureAwait(false);
         if (!listed.ReadCompleted)
         {
             return SyncRegistration.Offered(null);
@@ -278,9 +278,9 @@ public sealed partial class WhisparrSync
                 .ConfigureAwait(false));
     }
 
-    // An answer here does not end a row of unanswered requests: the add after it takes far longer,
-    // so an instance too busy to take an add can still answer this and the run would never stop.
-    private async Task<SceneExclusionLookup> ReadExclusionBeforeAddAsync(
+    // An answer here does not end a row of unanswered requests: the add or the write after it takes
+    // longer, so an instance too busy for that can still answer this and the run would never stop.
+    private async Task<SceneExclusionLookup> ReadExclusionBeforeActingAsync(
         MonitoringTarget target, string foreignId, CancellationToken ct)
     {
         try

@@ -328,12 +328,23 @@ public sealed partial class WhisparrSync
     // The flag is set by the instance's own numeric scene id, which this product does not hold:
     // taken off an accepted add's answer or the lookup's row, or off one read of a scene whose add
     // was refused as already held.
+    //
+    // Whisparr downloads a monitored scene even while it is on the exclusion list. A held scene is
+    // sent no add, so the list is read here for it. A scene that is monitored already gains nothing
+    // from the write, so it is not asked about.
     private async Task<WhisparrResponse?> MonitorOfferedSceneAsync(
         MonitoringTarget target,
         string identity,
         SyncRegistration offered,
         CancellationToken ct)
     {
+        if (offered.Held is { State: not MissingSceneState.Monitored }
+            && await ReadExclusionBeforeActingAsync(target, identity, ct).ConfigureAwait(false)
+                is { ReadCompleted: false } or { ExclusionId: not null, ByDateGate: false })
+        {
+            return null;
+        }
+
         var sceneId = offered.InstanceId;
 
         if (sceneId is null)

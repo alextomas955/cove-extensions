@@ -197,7 +197,9 @@ cleared when you save a different Whisparr address.
 A scene you excluded in Whisparr is left out of the sync and stays excluded. The result counts it,
 such as _120 scenes added, 2 excluded in Whisparr._ The count above does not know about exclusions
 and shows it under **Not yet in Whisparr**. A scene Whisparr excluded itself because of its release
-date is added.
+date is added, even if you excluded one of its performers or tags in Whisparr. When Whisparr already
+has a scene you excluded, **Also monitor your scenes in Whisparr** does not monitor it, and the
+result counts it as _not monitored_.
 
 A video is skipped when it has no ID in Cove from Whisparr's metadata source, StashDB or ThePornDB,
 because Cove tells Whisparr which scene a video is by that ID. When the count skips any video, the

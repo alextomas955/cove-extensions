@@ -214,6 +214,59 @@ public sealed class SyncLibraryRouteTests
             StringComparison.Ordinal);
     }
 
+    // Whisparr downloads a monitored scene even while it is on the exclusion list. A date gate's
+    // entry is no person's choice, and a list that was not read cannot say the scene is not excluded.
+    [Theory]
+    [InlineData(false, false, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.")]
+    [InlineData(true, false, "0 scenes added, 1 already in Whisparr, 1 monitored.")]
+    [InlineData(false, true, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.")]
+    public async Task AnExcludedSceneWhisparrAlreadyHasIsMonitoredOnlyWhereADateGateExcludedIt(
+        bool byDateGate, bool listDoesNotArrive, string result)
+    {
+        await using var host = await HoldingHost();
+        host.Client.HeldSceneCards[SecondScene] = new WhisparrHeldCard(false, false, HeldSceneId);
+        host.Client.Excluded[SecondScene] = 57;
+        host.Client.ExclusionLookupDoesNotArrive = listDoesNotArrive;
+        if (byDateGate)
+        {
+            host.Client.DateGated.Add(SecondScene);
+        }
+
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await RunAsync(host, alsoMonitor: true);
+        var progress = new RecordingJobProgress();
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            byDateGate, host.Client.Verbs.Contains(nameof(IWhisparrClient.SetSceneMonitoredAsync)));
+        Assert.StartsWith(result, progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
+    // A library sync offers every scene, so a read that cannot change the outcome is not sent.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task ASceneWhisparrAlreadyHasIsNotLookedUpInTheExclusionsWhereNothingWouldChange(
+        bool alreadyMonitored, bool alsoMonitor)
+    {
+        await using var host = await HoldingHost();
+        host.Client.HeldSceneCards[SecondScene] = new WhisparrHeldCard(
+            alreadyMonitored, false, HeldSceneId);
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await RunAsync(host, alsoMonitor);
+        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+
+        Assert.Empty(host.Client.ExclusionLookups);
+    }
+
     // The numeric id is not an identifier this product holds. It comes off the accepted add's
     // answer, or off one read of the scene where the add was refused as already held, so that scene
     // costs one extra request and a just-registered one costs none.
