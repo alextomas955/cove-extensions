@@ -32,7 +32,8 @@ export interface UseRegistration {
   readonly readFailed: boolean;
   /** The address typed to try, or null until the field is edited. */
   readonly address: string | null;
-  readonly editAddress: (next: string) => void;
+  /** Null puts back the address Cove holds. */
+  readonly editAddress: (next: string | null) => void;
   /** The webhook URL to add by hand, as edited. It carries no secret. */
   readonly url: string;
   readonly editUrl: (next: string) => void;

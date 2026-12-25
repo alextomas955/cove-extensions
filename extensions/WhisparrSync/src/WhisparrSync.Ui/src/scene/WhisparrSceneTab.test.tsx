@@ -578,7 +578,7 @@ test("an add the instance cannot place is stated on screen with the settings pat
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.closest("button")).toBeNull();
   expect(link.parentElement?.textContent).toBe(
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
   );
 });
 
@@ -600,7 +600,7 @@ test.each([
     await user.click(control(copy.SCENE_ADD));
 
     const sentence =
-      'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.';
+      'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.';
     expect(
       await screen.findByText(
         (_, element) =>

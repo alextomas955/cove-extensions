@@ -4,13 +4,13 @@
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
-  SETUP_READY,
   setupIncompleteReason,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   SETTING_FIX,
   SETUP_STEP_CHECKS,
+  STATUS_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute } from "../../lib/contract.mjs";
@@ -49,7 +49,7 @@ async function expectOnlyFailing(page, baseUrl, kind, { reason, why }) {
 async function fixIt(page, { button, done }) {
   await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.getByText(done, { exact: true })).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-  await expect(page.getByText(SETUP_READY, { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: STATUS_TITLE, exact: true })).toBeVisible();
 }
 
 test("automatic folder renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and the check's own button puts each right", async ({

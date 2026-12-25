@@ -8,15 +8,11 @@ import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
 import {
-  FOLDER_AGREEMENT_CANCEL,
-  FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_PATH_HELPER,
   FOLDER_AGREEMENT_SAVE,
-  FOLDER_AGREEMENT_SETTLED,
-  FOLDER_AGREEMENT_TITLE,
   FOLDER_AGREEMENT_UNREADABLE,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
@@ -25,12 +21,12 @@ import {
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-const { FolderAgreementSection } = await import("./FolderAgreementSection");
+const { FolderRows } = await import("./FolderAgreementSection");
 const { useFolderAgreement } = await import("./useFolderAgreement");
 
 function Section() {
   const folders = useFolderAgreement();
-  return createElement(FolderAgreementSection, { folders, lines: folders.view?.roots ?? [] });
+  return createElement(FolderRows, { folders, lines: folders.view?.roots ?? [] });
 }
 
 const MAPPINGS = "addressing/folder-mappings";
@@ -86,21 +82,16 @@ async function mount() {
     expect(client.isFetching(), "the first read never answered").toBe(0);
   });
 
-  const prompts = () => screen.queryAllByRole("listitem").filter((item) => item.dataset.root);
+  const prompts = () => [...container.querySelectorAll<HTMLElement>("[data-root]")];
   const promptFor = (root: string) => prompts().find((item) => item.dataset.root === root);
   const buttonsFor = (root: string) => {
     const row = promptFor(root);
     return row === undefined ? [] : within(row).queryAllByRole("button");
   };
-  // The options row the section is drawn as. Its name starts with its title.
-  const row = () =>
-    screen.getByRole("button", { name: (name) => name.startsWith(FOLDER_AGREEMENT_TITLE) });
   return {
     user,
     client,
     container,
-    row,
-    open: () => user.click(row()),
     prompts,
     promptFor,
     roots: () => prompts().map((item) => item.dataset.root),
@@ -111,18 +102,9 @@ async function mount() {
     // The last control on a row: the row's own save or withdrawal, never the disclosure that
     // opens the field above it.
     saveFor: (root: string) => buttonsFor(root).at(-1) ?? null,
-    changeFor: (root: string) => {
-      const row = promptFor(root);
-      return row === undefined
-        ? null
-        : within(row).queryByRole("button", { name: `${FOLDER_AGREEMENT_CHANGE} ${root}` });
-    },
-    cancelFor: (root: string) => {
-      const row = promptFor(root);
-      return row === undefined
-        ? null
-        : within(row).queryByRole("button", { name: `${FOLDER_AGREEMENT_CANCEL} ${root}` });
-    },
+    changeFor: (root: string) => screen.queryByRole("button", { name: `Change Folder ${root}` }),
+    closeFor: (root: string) => screen.queryByRole("button", { name: `Close Folder ${root}` }),
+    cancelFor: (root: string) => screen.queryByRole("button", { name: `Cancel Folder ${root}` }),
     buttonNamesFor: (root: string) =>
       buttonsFor(root).map((button) => button.getAttribute("aria-label") ?? button.textContent),
     text: () => container.textContent,
@@ -160,6 +142,10 @@ test("one unresolved folder shows one prompt, naming it, its state and the path 
   expect(page.text()).toContain("/media");
   expect(page.text()).toContain(FOLDER_AGREEMENT_NEEDS_A_PATH);
   expect(page.text()).toContain(FOLDER_NOTHING_RESOLVED);
+  await press(
+    page.user,
+    screen.getByRole("button", { name: "Paths Cove asked Whisparr about (1)" }),
+  );
   expect(page.text()).toContain("/media/scene/clip.mp4");
 
   // A mark beside the state's word, as every other status pill the product draws carries one.
@@ -179,41 +165,36 @@ test("two unresolved folders show two prompts, each with its own field", async (
   expect(page.inputFor("/archive")).not.toBeNull();
 });
 
-test.each([
-  { listed: "a settled folder", line: settledLineFor("/media", "/data/media"), opened: "false" },
-  { listed: "a folder that needs a path", line: lineFor("/media"), opened: "true" },
-])(
-  "the row counts the folders it lists, and opens by itself for $listed",
-  async ({ line, opened }) => {
-    reads = [viewOf(line, settledLineFor("/films", "/data/films"))];
-
-    const page = await mount();
-
-    expect(page.row().textContent).toBe(`${FOLDER_AGREEMENT_TITLE}2 folders.`);
-    expect(page.row().getAttribute("aria-expanded")).toBe(opened);
-  },
-);
-
-test("a folder whose stated path is working reads as settled, with its field behind the disclosure", async () => {
+test("a folder whose path works shows the path, and opens its field in place", async () => {
   reads = [viewOf(settledLineFor("/media", "/data/media"))];
 
   const page = await mount();
-  await page.open();
 
-  expect(page.prompts().length).toBe(1);
-  expect(page.text()).toContain(FOLDER_AGREEMENT_SETTLED);
-  expect(page.text()).toContain("/data/media");
+  expect(page.text()).toBe("Folder /media/data/media in WhisparrChange");
   expect(page.inputFor("/media")).toBeNull();
 
   await press(page.user, page.changeFor("/media"));
-
   expect(page.inputFor("/media")).not.toBeNull();
-  expect(page.saveFor("/media")?.textContent).toContain(FOLDER_AGREEMENT_SAVE);
+
+  await press(page.user, page.closeFor("/media"));
+  expect(page.inputFor("/media")).toBeNull();
+  expect(document.activeElement).toBe(page.changeFor("/media"));
+});
+
+test("a row that holds an unsaved path offers Cancel, which drops the path and closes it", async () => {
+  reads = [viewOf(settledLineFor("/media", "/data/media"))];
+
+  const page = await mount();
+  await press(page.user, page.changeFor("/media"));
+  await typeInto(page, "/media", "/scenes");
+  expect(page.closeFor("/media")).toBeNull();
 
   await press(page.user, page.cancelFor("/media"));
-
   expect(page.inputFor("/media")).toBeNull();
-  expect(page.changeFor("/media")).not.toBeNull();
+
+  await press(page.user, page.changeFor("/media"));
+  expect(page.inputFor("/media")?.value).toBe("/data/media");
+  expect(puts()).toEqual([]);
 });
 
 test("Change opens and focuses the field holding the path in force, so saving it unedited keeps that path", async () => {
@@ -221,11 +202,10 @@ test("Change opens and focuses the field holding the path in force, so saving it
   saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media/scene/clip.mp4"] } };
 
   const page = await mount();
-  await page.open();
   expect(page.changeFor("/media")?.getAttribute("aria-expanded")).toBe("false");
   await press(page.user, page.changeFor("/media"));
 
-  expect(page.cancelFor("/media")?.getAttribute("aria-expanded")).toBe("true");
+  expect(page.closeFor("/media")?.getAttribute("aria-expanded")).toBe("true");
   expect(document.activeElement).toBe(page.inputFor("/media"));
   expect(page.inputFor("/media")?.value).toBe("/data/media");
   expect(screen.getByText(FOLDER_AGREEMENT_PATH_HELPER)).toBeDefined();
@@ -242,7 +222,6 @@ test("saving under a working path with the field cleared withdraws it", async ()
   saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
 
   const page = await mount();
-  await page.open();
   await press(page.user, page.changeFor("/media"));
   const input = page.inputFor("/media");
   if (input === null) throw new Error("No path field found under /media");
@@ -263,16 +242,6 @@ test("a field with no path in force has a visible label and no blank-field advic
   expect(screen.getByText(FOLDER_AGREEMENT_PATH, { selector: "label" })).toBeDefined();
   expect(page.inputFor("/media")?.getAttribute("placeholder")).toBeNull();
   expect(screen.queryByText(FOLDER_AGREEMENT_PATH_HELPER)).toBeNull();
-});
-
-test("a settled folder with no stated path shows no arrow to a path it does not have", async () => {
-  reads = [viewOf({ root: "/clips", refusal: null, pathsTried: [], mapping: null })];
-
-  const page = await mount();
-  await page.open();
-
-  expect(page.text()).toContain("/clips");
-  expect(page.text()).not.toContain("→");
 });
 
 test("each row's controls name the folder they act on", async () => {
@@ -314,7 +283,6 @@ test("a folder with nothing to ask about states it and offers no field", async (
   reads = [viewOf({ root: "/empty", refusal: "noFileToProbeWith", pathsTried: [], mapping: null })];
 
   const page = await mount();
-  await page.open();
 
   expect(page.prompts().length).toBe(1);
   expect(page.text()).toContain(FOLDER_AGREEMENT_NOTHING_TO_SETTLE);
@@ -333,7 +301,6 @@ test("a folder with a stated path and nothing to probe with offers only the with
   ];
 
   const page = await mount();
-  await page.open();
 
   expect(page.text()).toContain("/data/media");
   expect(page.inputFor("/media")).toBeNull();
@@ -418,6 +385,7 @@ test("a stored path reads as a success, and Change then opens the field holding 
   await waitFor(() => {
     expect(page.changeFor("/media")).not.toBeNull();
   });
+  expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
 
   await press(page.user, page.changeFor("/media"));
 
@@ -480,14 +448,13 @@ test("a read that failed says so rather than reading as a page with no problems"
 
   const page = await mount();
 
-  expect(page.row().getAttribute("aria-expanded")).toBe("true");
   expect(screen.getByText(FOLDER_AGREEMENT_UNREADABLE)).toBeTruthy();
   expect(page.prompts().length).toBe(0);
 
   reads = [viewOf(lineFor("/media"))];
   await press(page.user, screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByText("/media")).toBeTruthy();
+  expect(await screen.findByText("Folder /media")).toBeTruthy();
 });
 
 test("no row asks for an accent control, whatever each row is asking for", async () => {
@@ -501,16 +468,4 @@ test("no row asks for an accent control, whatever each row is asking for", async
     buttons.filter((button) => button.classList.contains("bg-accent")),
     "a row asks for an accent control, which would make the whole section accent",
   ).toEqual([]);
-});
-
-test("a hairline closes a row's state off from what can be done about it", async () => {
-  reads = [viewOf(lineFor("/media"))];
-
-  const page = await mount();
-
-  const divided = page.saveFor("/media")?.closest(".border-t");
-  expect(divided, "the row's control is separated from its state by spacing alone").not.toBeNull();
-  expect([...(divided?.classList ?? [])]).toEqual(
-    expect.arrayContaining(["border-t", "border-border"]),
-  );
 });

@@ -82,10 +82,7 @@ test("typing in the web address field hands the caller what was typed", async ()
 });
 
 test.each([
-  [
-    CONNECT_ADDRESS,
-    "Enter the address Cove uses to reach Whisparr, such as http://192.168.1.10:6969.",
-  ],
+  [CONNECT_ADDRESS, "The address Cove uses to reach Whisparr."],
   [CONNECT_WEB_ADDRESS, CONNECT_WEB_ADDRESS_HELPER],
 ])("the field named %s is described by its helper text", (name, description) => {
   const { container: host } = render(section({}));
@@ -99,15 +96,15 @@ test("leaving the address field with a container name in it opens the web addres
   const stored = { ...STORED, address: "" };
   const typed = (address: string) => section({ stored, draft: { ...NO_DRAFT, address } });
   const { container: host, rerender } = render(typed("http://192.168.1.10:6969"));
-  const disclosure = host.querySelector("details");
-  expect(disclosure?.open).toBe(false);
+  const field = () => within(host).queryByRole("textbox", { name: CONNECT_WEB_ADDRESS });
+  expect(field()).toBeNull();
 
   await user.click(within(host).getByRole("textbox", { name: CONNECT_ADDRESS }));
   rerender(typed("http://whisparr:6969"));
-  expect(disclosure?.open).toBe(false);
+  expect(field()).toBeNull();
   await user.tab();
 
-  expect(disclosure?.open).toBe(true);
+  expect(field()).not.toBeNull();
 });
 
 test("a web address with no scheme is marked and described by what it needs", () => {
@@ -159,7 +156,7 @@ test.each([
     kind: "unreachable" as const,
     blamed: CONNECT_ADDRESS,
     other: CONNECT_API_KEY,
-    answer: "Cove could not reach Whisparr at http://whisparr:6969.",
+    answer: "Whisparr did not answer at http://whisparr:6969.",
   },
 ])(
   "a $kind test marks the field it blames and points it at the answer",
@@ -218,6 +215,15 @@ test("after a refused key the key field says where the key is, and draws no stor
   expect([...host.querySelectorAll("span")].some((span) => span.textContent === KEY_IS_SET)).toBe(
     false,
   );
+});
+
+test("an edited address asks for the key again, and draws no stored-key pill", () => {
+  const { container: host } = render(
+    section({ draft: { ...NO_DRAFT, address: "http://192.168.1.20:6969" } }),
+  );
+
+  expect(host.textContent).toContain("A new address needs the API key again.");
+  expect(host.textContent).not.toContain(KEY_IS_SET);
 });
 
 test("a pressed control reads as busy and cannot be pressed again", () => {

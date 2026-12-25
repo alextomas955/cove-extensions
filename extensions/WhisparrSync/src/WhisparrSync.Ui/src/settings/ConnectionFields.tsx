@@ -13,24 +13,26 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { fullAddressNeeded } from "../common/ui/copy";
-import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
+import { Disclosure } from "./Disclosure";
 import {
   CONNECT_ADDRESS,
   CONNECT_ADDRESS_HELPER,
   CONNECT_API_KEY,
+  CONNECT_API_KEY_FOR_NEW_ADDRESS,
   CONNECT_API_KEY_HELPER,
   CONNECT_API_KEY_REENTER,
   CONNECT_API_KEY_WHERE,
   CONNECT_CLEAR_STORED_KEY,
   CONNECT_KEEP_STORED_KEY,
+  CONNECT_STORED_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS,
   CONNECT_WEB_ADDRESS_HELPER,
   CONNECT_WEB_ADDRESS_SUMMARY,
   KEY_IS_SET,
   KEY_WILL_BE_REMOVED_ON_SAVE,
 } from "./settingsCopy";
-import { invalidFieldOf, testOutcome, type TransientTest } from "./connectLogic";
-import type { SettingsDraft } from "./settingsDraftLogic";
+import { invalidFieldOf, isAddressEdit, testOutcome, type TransientTest } from "./connectLogic";
+import { isFirstRun, type SettingsDraft } from "./settingsDraftLogic";
 import { isBareName, webAddressIsUnusable } from "./setupStatusLogic";
 
 export interface ConnectionFieldsProps {
@@ -66,8 +68,12 @@ export function ConnectionFields({
   // Read as the field is left, so the disclosure does not open and close while a name is typed.
   const [leftAddress, setLeftAddress] = useState(draft.address);
   const webAddressUnusable = webAddressIsUnusable(draft.webAddress);
-  let keyHelper = keyIsSet ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_WHERE;
+  // The server keeps a stored key only for the address it was entered for.
+  const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
+  let keyHelper = CONNECT_API_KEY_WHERE;
   if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
+  else if (keyIsSet)
+    keyHelper = keyIsKept ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_FOR_NEW_ADDRESS;
 
   return (
     <>
@@ -77,7 +83,10 @@ export function ConnectionFields({
             setLeftAddress(draft.address);
           }}
         >
-          <Field label={CONNECT_ADDRESS} helper={CONNECT_ADDRESS_HELPER}>
+          <Field
+            label={CONNECT_ADDRESS}
+            helper={isFirstRun(settings) ? CONNECT_ADDRESS_HELPER : CONNECT_STORED_ADDRESS_HELPER}
+          >
             {(id, helperId) => (
               <TextInput
                 id={id}
@@ -99,7 +108,7 @@ export function ConnectionFields({
                 invalid={invalid === "key"}
                 value={draft.apiKey}
                 // A refused key is not one to keep, so the stored-key pill is not drawn beside it.
-                keyIsSet={keyIsSet && invalid !== "key"}
+                keyIsSet={keyIsKept && invalid !== "key"}
                 onChange={onKeyChange}
               />
             )}
@@ -122,28 +131,28 @@ export function ConnectionFields({
         </div>
       </div>
 
-      <details open={settings.webAddress !== "" || isBareName(leftAddress)}>
-        <summary className={DISCLOSURE_SUMMARY_CLASS}>{CONNECT_WEB_ADDRESS_SUMMARY}</summary>
-        <div className="mt-3">
-          <Field label={CONNECT_WEB_ADDRESS} helper={CONNECT_WEB_ADDRESS_HELPER}>
-            {(id, helperId) => (
-              <TextInput
-                id={id}
-                describedBy={idList(helperId, webAddressUnusable ? webAddressErrorId : undefined)}
-                invalid={webAddressUnusable ? true : undefined}
-                value={draft.webAddress}
-                onChange={onWebAddressChange}
-              />
-            )}
-          </Field>
-          {/* Said, not refused: a save still stores it, and links then use the Whisparr address. */}
-          {webAddressUnusable ? (
-            <p id={webAddressErrorId} className="mt-1">
-              <StatusText kind="error">{fullAddressNeeded(CONNECT_WEB_ADDRESS)}</StatusText>
-            </p>
-          ) : null}
-        </div>
-      </details>
+      <Disclosure
+        summary={CONNECT_WEB_ADDRESS_SUMMARY}
+        defaultOpen={settings.webAddress !== "" || isBareName(leftAddress)}
+      >
+        <Field label={CONNECT_WEB_ADDRESS} helper={CONNECT_WEB_ADDRESS_HELPER}>
+          {(id, helperId) => (
+            <TextInput
+              id={id}
+              describedBy={idList(helperId, webAddressUnusable ? webAddressErrorId : undefined)}
+              invalid={webAddressUnusable ? true : undefined}
+              value={draft.webAddress}
+              onChange={onWebAddressChange}
+            />
+          )}
+        </Field>
+        {/* Said, not refused: a save still stores it, and links then use the Whisparr address. */}
+        {webAddressUnusable ? (
+          <p id={webAddressErrorId} className="mt-1">
+            <StatusText kind="error">{fullAddressNeeded(CONNECT_WEB_ADDRESS)}</StatusText>
+          </p>
+        ) : null}
+      </Disclosure>
     </>
   );
 }

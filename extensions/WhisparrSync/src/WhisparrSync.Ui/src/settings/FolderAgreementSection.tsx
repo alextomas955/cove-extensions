@@ -1,26 +1,24 @@
 /**
- * One row per Cove library folder, pairing the folder with the path Whisparr reaches it at. The
- * status card draws the rows that need a path while a root folder check asks for one, and a row of
- * the options card draws the rest.
+ * The Cove library folders, each with the path Whisparr reaches it at. The setup card draws the
+ * ones that need a path while a root folder check asks for one, and the connection card the rest.
  *
- * A settled row keeps its path field closed, because the pair on its header line is the whole of
- * what it has to say. Change opens the field holding the path in force, so saving it unedited keeps
- * that path, and saving it blank withdraws it. Where no typed path can be stored, the field is
- * replaced by a withdraw control.
+ * A settled folder is a row that opens its path field. A folder with something outstanding shows
+ * why and what can be done about it at once. Saving a path blank withdraws it. Where no typed path
+ * can be stored, the field is replaced by a withdraw control.
  */
 import {
   Button,
   CardSection,
-  CollapsibleSection,
   Field,
   HELPER_CLASS,
   INPUT_CLASS,
   Spinner,
   StatusPill,
   StatusText,
+  SUBTITLE_CLASS,
   VALUE_MONO_CLASS,
 } from "@cove-extensions/ui-shared";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 
 import type { FolderAgreementRootLine } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
@@ -31,13 +29,12 @@ import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph, type GlyphKey } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
-import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
+import { ConnectionRow } from "./ConnectionRow";
+import { Disclosure } from "./Disclosure";
 import {
-  folderAgreementCountSummary,
   folderAgreementTriedSummary,
-  FOLDER_AGREEMENT_CANCEL,
-  FOLDER_AGREEMENT_CHANGE,
-  FOLDER_AGREEMENT_DESCRIPTION,
+  folderRowTitle,
+  folderRowValue,
   FOLDER_AGREEMENT_PATH,
   FOLDER_AGREEMENT_PATH_HELPER,
   FOLDER_AGREEMENT_SAVE,
@@ -56,139 +53,124 @@ import {
   stateOf,
   withdrawsOnly,
   type FolderAgreementState,
-  type FolderSaveAnswer,
 } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 
+type OutstandingState = Exclude<FolderAgreementState, "settled">;
+
 // A tint and a mark, never a tint alone: every other status pill the product draws carries one.
-const PILL_FACE: Record<
-  FolderAgreementState,
-  { variant: "green" | "amber" | "gray"; glyph: GlyphKey }
-> = {
-  settled: { variant: "green", glyph: "check" },
+const PILL_FACE: Record<OutstandingState, { variant: "amber" | "gray"; glyph: GlyphKey }> = {
   needsAPath: { variant: "amber", glyph: "circleAlert" },
   nothingToSettle: { variant: "gray", glyph: "circleDashed" },
 };
 
-export interface FolderPromptsProps {
+interface FoldersProps {
   folders: UseFolderAgreement;
   lines: readonly FolderAgreementRootLine[];
 }
 
-/** The rows as a block inside the status card, under the section's own title. */
-export function FolderPrompts(props: Readonly<FolderPromptsProps>) {
+interface FolderProps {
+  folders: UseFolderAgreement;
+  line: FolderAgreementRootLine;
+}
+
+/** The folders as a block inside the setup card, under a title of its own. */
+export function FolderPrompts({ folders, lines }: Readonly<FoldersProps>) {
   return (
     <CardSection title={FOLDER_AGREEMENT_TITLE}>
-      <Prompts {...props} />
+      <Folders folders={folders} lines={lines} />
     </CardSection>
   );
 }
 
-export function FolderAgreementSection({ folders, lines }: Readonly<FolderPromptsProps>) {
+/** The folders as rows of the connection card. */
+export function FolderRows({ folders, lines }: Readonly<FoldersProps>) {
   const { read } = folders;
   return (
     <AsyncRegion
       // A failed read must still draw something. Drawing nothing reads as no folders outstanding.
-      // With rows held, the ones not listed here are in the status card.
+      // With folders held, the ones not listed here are in the setup card.
       available={lines.length > 0 || (!read.hasContent && (read.failed || read.reading))}
       state={deriveAsyncRegionState(read)}
       reading={
-        <div className="flex items-center gap-3 px-4 py-3">
+        <div className="flex items-center gap-3 border-t border-border py-3">
           <Spinner />
           <StatusText kind="muted">{FOLDER_AGREEMENT_READING}</StatusText>
         </div>
       }
       empty={null}
-      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
+      outageNotice={
+        <div className="border-t border-border py-3">
+          <RefusalNotice reason={READ_IS_STALE} />
+        </div>
+      }
       failed={
-        <CollapsibleSection key="failed" title={FOLDER_AGREEMENT_TITLE} defaultOpen>
-          <div className="flex flex-wrap items-center gap-3">
-            <p role="alert">
-              <StatusText kind="error" size="sm">
-                {FOLDER_AGREEMENT_UNREADABLE}
-              </StatusText>
-            </p>
-            <Button variant="ghost" onClick={folders.reread}>
-              {TRY_AGAIN}
-            </Button>
-          </div>
-        </CollapsibleSection>
+        <div className="flex flex-wrap items-center gap-3 border-t border-border py-3">
+          <p role="alert">
+            <StatusText kind="error" size="sm">
+              {FOLDER_AGREEMENT_UNREADABLE}
+            </StatusText>
+          </p>
+          <Button variant="ghost" onClick={folders.reread}>
+            {TRY_AGAIN}
+          </Button>
+        </div>
       }
-      content={
-        <CollapsibleSection
-          key="content"
-          title={FOLDER_AGREEMENT_TITLE}
-          summary={folderAgreementCountSummary(lines.length)}
-          defaultOpen={lines.some((line) => stateOf(line) === "needsAPath")}
-        >
-          <p className="text-sm text-secondary">{FOLDER_AGREEMENT_DESCRIPTION}</p>
-          <Prompts folders={folders} lines={lines} />
-        </CollapsibleSection>
-      }
+      content={<Folders folders={folders} lines={lines} />}
     />
   );
 }
 
-function Prompts({ folders, lines }: Readonly<FolderPromptsProps>) {
-  const { drafts, saving, answers } = folders;
+function Folders({ folders, lines }: Readonly<FoldersProps>) {
   return (
-    <ul className="list-none space-y-2">
-      {lines.map((line) => (
-        <Prompt
-          key={line.root}
-          line={line}
-          draft={drafts[line.root] ?? ""}
-          saving={saving === line.root}
-          blocked={saving !== null && saving !== line.root}
-          answer={answers[line.root] ?? null}
-          onPathChange={folders.editPath}
-          onSave={folders.save}
-          onWithdraw={folders.withdraw}
-        />
-      ))}
-    </ul>
+    <div>
+      {lines.map((line) => {
+        const state = stateOf(line);
+        return (
+          <div key={line.root} data-root={line.root}>
+            {state === "settled" ? (
+              <SettledFolder folders={folders} line={line} />
+            ) : (
+              <OutstandingFolder folders={folders} line={line} state={state} />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
-function Prompt({
-  line,
-  draft,
-  saving,
-  blocked,
-  answer,
-  onPathChange,
-  onSave,
-  onWithdraw,
-}: Readonly<{
-  line: FolderAgreementRootLine;
-  draft: string;
-  saving: boolean;
-  /** Another folder's save is in flight, so this one would be refused. */
-  blocked: boolean;
-  answer: FolderSaveAnswer | null;
-  onPathChange: (root: string, next: string) => void;
-  onSave: (root: string) => void;
-  onWithdraw: (root: string) => void;
-}>) {
-  const [opened, setOpened] = useState(false);
-  const pathField = useRef<HTMLInputElement>(null);
+function SettledFolder({ folders, line }: Readonly<FolderProps>) {
+  const { root, mapping } = line;
+  const draft = folders.drafts[root];
   const answerId = useId();
-  // Change opens the field so the path can be typed, so the field takes the focus it opens with.
-  useEffect(() => {
-    if (opened) pathField.current?.focus();
-  }, [opened]);
-  const state = stateOf(line);
-  const reason = reasonFor(line);
-  const blockedReason = saving || blocked ? FOLDER_AGREEMENT_SAVE_IS_RUNNING : null;
-  // A settled folder asks for nothing, so its field stays closed until the reader opens it.
-  const fieldShown = asksForAPath(line) && (state !== "settled" || opened);
-
   return (
-    <li
-      data-root={line.root}
-      className="space-y-2 rounded-xl border border-border bg-card px-3 py-2"
+    <ConnectionRow
+      name={folderRowTitle(root)}
+      value={mapping === null ? "" : folderRowValue(mapping)}
+      edited={draft !== undefined && draft !== mapping}
+      onDiscard={() => {
+        folders.discard(root);
+      }}
+      outcome={<SaveAnswer id={answerId} folders={folders} root={root} />}
     >
+      <PathField folders={folders} line={line} answerId={answerId} />
+    </ConnectionRow>
+  );
+}
+
+function OutstandingFolder({
+  folders,
+  line,
+  state,
+}: Readonly<FolderProps & { state: OutstandingState }>) {
+  const { root, mapping, pathsTried } = line;
+  const reason = reasonFor(line);
+  const answerId = useId();
+  return (
+    <div className="space-y-2 border-t border-border py-3">
       <div className="flex flex-wrap items-center gap-2">
+        <h4 className={`min-w-0 break-all ${SUBTITLE_CLASS}`}>{folderRowTitle(root)}</h4>
         <StatusPill
           variant={PILL_FACE[state].variant}
           shape="tag"
@@ -196,30 +178,9 @@ function Prompt({
         >
           {STATE_LABELS[state]}
         </StatusPill>
-        {/* One unit, so a narrow row wraps the pair under the pill rather than between its halves. */}
-        <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-          <span className={VALUE_MONO_CLASS}>{line.root}</span>
-          {line.mapping === null ? null : (
-            <>
-              <span className="text-muted">→</span>
-              <span className={VALUE_MONO_CLASS}>{line.mapping}</span>
-            </>
-          )}
-        </span>
-        {state === "settled" ? (
-          <button
-            type="button"
-            aria-label={`${opened ? FOLDER_AGREEMENT_CANCEL : FOLDER_AGREEMENT_CHANGE} ${line.root}`}
-            aria-expanded={opened}
-            className="ml-auto rounded px-2 py-0.5 text-xs text-secondary hover:text-foreground"
-            onClick={() => {
-              if (!opened) onPathChange(line.root, line.mapping ?? "");
-              setOpened(!opened);
-            }}
-          >
-            {opened ? FOLDER_AGREEMENT_CANCEL : FOLDER_AGREEMENT_CHANGE}
-          </button>
-        ) : null}
+        {mapping === null ? null : (
+          <span className={`min-w-0 break-all ${VALUE_MONO_CLASS}`}>{folderRowValue(mapping)}</span>
+        )}
       </div>
 
       {reason === null ? null : (
@@ -228,80 +189,101 @@ function Prompt({
         </p>
       )}
 
-      {line.pathsTried.length === 0 ? null : (
-        <details>
-          <summary className={DISCLOSURE_SUMMARY_CLASS}>
-            {folderAgreementTriedSummary(line.pathsTried.length)}
-          </summary>
-          <ul className={`mt-1 list-none space-y-0.5 font-mono ${HELPER_CLASS}`}>
-            {line.pathsTried.map((path) => (
-              <li key={path}>{path}</li>
+      {pathsTried.length === 0 ? null : (
+        <Disclosure summary={folderAgreementTriedSummary(pathsTried.length)}>
+          <ul className={`list-none space-y-0.5 font-mono ${HELPER_CLASS}`}>
+            {pathsTried.map((path) => (
+              <li key={path} className="break-all">
+                {path}
+              </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
 
-      {/* What can be done about the folder is a different subject from what is outstanding on it,
-          so a hairline closes the lines above rather than spacing alone. */}
-      {fieldShown ? (
-        <div className="border-t border-border pt-2">
-          <Field
-            label={FOLDER_AGREEMENT_PATH}
-            helper={line.mapping === null ? undefined : FOLDER_AGREEMENT_PATH_HELPER}
-          >
-            {(id, describedBy) => (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={pathField}
-                  id={id}
-                  type="text"
-                  aria-label={`${FOLDER_AGREEMENT_PATH}: ${line.root}`}
-                  aria-describedby={
-                    describedBy === undefined ? answerId : `${describedBy} ${answerId}`
-                  }
-                  value={draft}
-                  disabled={blockedReason !== null}
-                  onChange={(e) => {
-                    onPathChange(line.root, e.target.value);
-                  }}
-                  className={`${INPUT_CLASS} flex-1 font-mono`}
-                />
-                <DisabledControl
-                  name={FOLDER_AGREEMENT_SAVE}
-                  nameSuffix={line.root}
-                  variant="ghost"
-                  reason={blockedReason}
-                  busy={saving}
-                  onClick={() => {
-                    onSave(line.root);
-                  }}
-                />
-              </div>
-            )}
-          </Field>
-        </div>
-      ) : null}
+      {asksForAPath(line) ? <PathField folders={folders} line={line} answerId={answerId} /> : null}
 
       {withdrawsOnly(line) ? (
-        <div className="border-t border-border pt-2">
+        <DisabledControl
+          name={FOLDER_AGREEMENT_WITHDRAW}
+          nameSuffix={root}
+          variant="ghost"
+          reason={folders.saving === null ? null : FOLDER_AGREEMENT_SAVE_IS_RUNNING}
+          onClick={() => {
+            folders.withdraw(root);
+          }}
+        />
+      ) : null}
+
+      <SaveAnswer id={answerId} folders={folders} root={root} />
+    </div>
+  );
+}
+
+function PathField({
+  folders,
+  line,
+  answerId,
+}: Readonly<
+  FolderProps & {
+    /** The id of what the last save came to, which describes the field. */
+    answerId: string;
+  }
+>) {
+  const { root, mapping } = line;
+  const path = folders.drafts[root] ?? mapping ?? "";
+  // One save runs at a time, so another folder's save holds this one too.
+  const blockedReason = folders.saving === null ? null : FOLDER_AGREEMENT_SAVE_IS_RUNNING;
+  return (
+    <Field
+      label={FOLDER_AGREEMENT_PATH}
+      helper={mapping === null ? undefined : FOLDER_AGREEMENT_PATH_HELPER}
+    >
+      {(id, describedBy) => (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <input
+              id={id}
+              type="text"
+              aria-label={`${FOLDER_AGREEMENT_PATH}: ${root}`}
+              aria-describedby={describedBy === undefined ? answerId : `${describedBy} ${answerId}`}
+              value={path}
+              disabled={blockedReason !== null}
+              onChange={(e) => {
+                folders.editPath(root, e.target.value);
+              }}
+              className={`${INPUT_CLASS} font-mono`}
+            />
+          </div>
           <DisabledControl
-            name={FOLDER_AGREEMENT_WITHDRAW}
-            nameSuffix={line.root}
+            name={FOLDER_AGREEMENT_SAVE}
+            nameSuffix={root}
             variant="ghost"
             reason={blockedReason}
+            busy={folders.saving === root}
             onClick={() => {
-              onWithdraw(line.root);
+              folders.save(root, path);
             }}
           />
         </div>
-      ) : null}
+      )}
+    </Field>
+  );
+}
 
-      <div id={answerId}>
-        <OutcomeLine
-          kind={answer !== null && saveSettled(answer) ? "success" : "error"}
-          sentence={answer === null ? null : saveAnswerSentence(answer)}
-        />
-      </div>
-    </li>
+function SaveAnswer({
+  id,
+  folders,
+  root,
+}: Readonly<{ id: string; folders: UseFolderAgreement; root: string }>) {
+  const answer = folders.answers[root];
+  return (
+    <div id={id}>
+      <OutcomeLine
+        kind={answer !== undefined && saveSettled(answer) ? "success" : "error"}
+        sentence={answer === undefined ? null : saveAnswerSentence(answer)}
+        className={answer === undefined ? undefined : "pt-2"}
+      />
+    </div>
   );
 }

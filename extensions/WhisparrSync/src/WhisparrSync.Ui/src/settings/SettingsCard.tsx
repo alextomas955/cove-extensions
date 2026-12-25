@@ -1,0 +1,176 @@
+/**
+ * The choices a person makes, each a row with its name at the left and its control at the right.
+ *
+ * Neither replacement choice moves, renames or deletes a file on disk, so both sentences say what
+ * is kept. No performer choice monitors a performer, so the group says that nothing is downloaded.
+ */
+import { useId, type ReactNode } from "react";
+import { HELPER_CLASS, SectionCard, SUBTITLE_CLASS, Toggle } from "@cove-extensions/ui-shared";
+
+import type { PerformersInWhisparr, UpgradeBehavior } from "../wire";
+import {
+  PERFORMERS_HELPER,
+  PERFORMERS_IN_EVERY_SCENE,
+  PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
+  PERFORMERS_IN_SCENES_YOU_HAVE,
+  PERFORMERS_LEFT_HIDDEN,
+  PERFORMERS_TITLE,
+  SETTINGS_TITLE,
+  SYNC_LINK_AFTER_SCAN,
+  SYNC_LINK_AFTER_SCAN_HELPER,
+  UPGRADE_DROPS_THE_SUPERSEDED_FILE,
+  UPGRADE_KEEP_BOTH,
+  UPGRADE_KEEP_ONLY_THE_NEW_FILE,
+  UPGRADE_KEEPS_BOTH_FILES,
+  UPGRADE_TITLE,
+} from "./settingsCopy";
+
+export interface SettingsCardProps {
+  behavior: UpgradeBehavior;
+  onBehaviorChange: (next: UpgradeBehavior) => void;
+  linkAfterScan: boolean;
+  onLinkAfterScan: (checked: boolean) => void;
+  performers: PerformersInWhisparr;
+  onPerformersChange: (next: PerformersInWhisparr) => void;
+}
+
+interface Choice<T extends string> {
+  readonly value: T;
+  readonly label: string;
+  readonly consequence?: string;
+}
+
+const UPGRADE_CHOICES: readonly Choice<UpgradeBehavior>[] = [
+  { value: "add", label: UPGRADE_KEEP_BOTH, consequence: UPGRADE_KEEPS_BOTH_FILES },
+  {
+    value: "replace",
+    label: UPGRADE_KEEP_ONLY_THE_NEW_FILE,
+    consequence: UPGRADE_DROPS_THE_SUPERSEDED_FILE,
+  },
+];
+
+const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
+  { value: "inScenesYouOwn", label: PERFORMERS_IN_SCENES_YOU_HAVE },
+  {
+    value: "inEveryScene",
+    label: PERFORMERS_IN_EVERY_SCENE,
+    consequence: PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
+  },
+  { value: "hiddenByWhisparr", label: PERFORMERS_LEFT_HIDDEN },
+];
+
+const ROW_CLASS = "border-t border-border pt-4";
+
+export function SettingsCard({
+  behavior,
+  onBehaviorChange,
+  linkAfterScan,
+  onLinkAfterScan,
+  performers,
+  onPerformersChange,
+}: Readonly<SettingsCardProps>) {
+  const linkHelpId = useId();
+  return (
+    <SectionCard title={SETTINGS_TITLE}>
+      <ChoiceRow
+        title={UPGRADE_TITLE}
+        choices={UPGRADE_CHOICES}
+        value={behavior}
+        onChange={onBehaviorChange}
+      />
+      {/* On a narrow page the switch shares the line of the name, with the help below both. */}
+      <div className={`${ROW_CLASS} grid grid-cols-3 gap-x-6 gap-y-1`}>
+        <div className="contents sm:block">
+          <h4 className={`col-span-2 ${SUBTITLE_CLASS}`}>{SYNC_LINK_AFTER_SCAN}</h4>
+        </div>
+        <div className="contents items-center gap-3 sm:col-span-2 sm:flex">
+          <div style={{ justifySelf: "end" }}>
+            <Toggle
+              label=""
+              ariaLabel={SYNC_LINK_AFTER_SCAN}
+              describedBy={linkHelpId}
+              checked={linkAfterScan}
+              onChange={onLinkAfterScan}
+            />
+          </div>
+          <p id={linkHelpId} className={`col-span-3 min-w-0 ${HELPER_CLASS}`}>
+            {SYNC_LINK_AFTER_SCAN_HELPER}
+          </p>
+        </div>
+      </div>
+      <ChoiceRow
+        title={PERFORMERS_TITLE}
+        help={PERFORMERS_HELPER}
+        choices={PERFORMER_CHOICES}
+        value={performers}
+        onChange={onPerformersChange}
+      />
+    </SectionCard>
+  );
+}
+
+function ChoiceRow<T extends string>({
+  title,
+  help,
+  choices,
+  value,
+  onChange,
+}: Readonly<{
+  title: string;
+  help?: string;
+  choices: readonly Choice<T>[];
+  value: T;
+  onChange: (next: T) => void;
+}>): ReactNode {
+  const name = useId();
+
+  return (
+    <div className={`${ROW_CLASS} grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3`}>
+      <div>
+        <h4 id={`${name}-title`} className={SUBTITLE_CLASS}>
+          {title}
+        </h4>
+        {help === undefined ? null : (
+          <p id={`${name}-help`} className={`mt-1 ${HELPER_CLASS}`}>
+            {help}
+          </p>
+        )}
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby={`${name}-title`}
+        aria-describedby={help === undefined ? undefined : `${name}-help`}
+        className="min-w-0 space-y-3 sm:col-span-2"
+      >
+        {choices.map(({ value: choice, label, consequence }) => {
+          const id = `${name}-${choice}`;
+          return (
+            <div key={choice} className="flex items-start gap-2">
+              <input
+                type="radio"
+                id={id}
+                name={name}
+                checked={value === choice}
+                aria-describedby={consequence === undefined ? undefined : `${id}-consequence`}
+                onChange={() => {
+                  onChange(choice);
+                }}
+                className="mt-1 accent-accent"
+              />
+              <div className="min-w-0">
+                <label htmlFor={id} className="text-sm text-foreground">
+                  {label}
+                </label>
+                {consequence === undefined ? null : (
+                  <p id={`${id}-consequence`} className={HELPER_CLASS}>
+                    {consequence}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

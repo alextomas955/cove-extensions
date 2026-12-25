@@ -1,53 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  SYNC_ALREADY_RUNNING,
-  SYNC_COUNT,
-  SYNC_COUNT_AGAIN,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
-  SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
 } from "./settingsCopy";
 import {
-  countControl,
-  monitorToggleReason,
   syncConfirmation,
   syncDisabledReason,
   type SyncControlState,
   type SyncCounts,
 } from "./syncLibraryLogic";
-
-describe("the count control's name and its one reason", () => {
-  const IDLE = { counting: false, hasResult: false, syncRunning: false, connectionReason: null };
-  // Copied from the page, which states it while the connection check fails.
-  const CONNECTION_FAILED =
-    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
-
-  // A failed count is not a reason to dim the control, or the reader has nothing to retry with.
-  it("is named for a first press until a result exists, and has no reason when idle", () => {
-    expect(countControl(IDLE)).toEqual({ name: SYNC_COUNT, reason: null });
-    expect(countControl({ ...IDLE, hasResult: true })).toEqual({
-      name: SYNC_COUNT_AGAIN,
-      reason: null,
-    });
-  });
-
-  it("states one reason, the count in flight first, then a run, then the connection", () => {
-    const everything = {
-      ...IDLE,
-      counting: true,
-      syncRunning: true,
-      connectionReason: CONNECTION_FAILED,
-    };
-    expect(countControl(everything).reason).toBe(SYNC_IS_COUNTING);
-    expect(countControl({ ...everything, counting: false }).reason).toBe(SYNC_ALREADY_RUNNING);
-    expect(countControl({ ...IDLE, connectionReason: CONNECTION_FAILED }).reason).toBe(
-      CONNECTION_FAILED,
-    );
-  });
-});
 
 const LIBRARY: SyncCounts = {
   notYetThere: 5894,
@@ -77,7 +41,6 @@ const FULLY_HELD_WITH_FILES_OUTSTANDING: SyncCounts = { ...FULLY_HELD, withNoFil
 
 const PRESSABLE: SyncControlState = {
   setupReason: null,
-  syncRunning: false,
   starting: false,
   counting: false,
   counts: LIBRARY,
@@ -136,25 +99,21 @@ describe("the sync control states one reason at a time", () => {
       syncDisabledReason({
         ...PRESSABLE,
         setupReason: "Whisparr Sync setup is not finished.",
-        syncRunning: true,
+        starting: true,
       }),
     ).toBe("Whisparr Sync setup is not finished.");
   });
 
-  it("states the run in flight over the enqueue in flight", () => {
-    expect(syncDisabledReason({ ...PRESSABLE, syncRunning: true, starting: true })).toBe(
-      SYNC_ALREADY_RUNNING,
-    );
-  });
-
-  it("states the enqueue in flight over the absent count", () => {
-    expect(syncDisabledReason({ ...PRESSABLE, starting: true, counts: null })).toBe(
+  it("states the enqueue in flight over a count in flight", () => {
+    expect(syncDisabledReason({ ...PRESSABLE, starting: true, counting: true })).toBe(
       SYNC_IS_STARTING,
     );
   });
 
-  it("states the absent count over there being nothing left", () => {
-    expect(syncDisabledReason({ ...PRESSABLE, counts: null })).toBe(SYNC_NEEDS_A_COUNT_FIRST);
+  it("states a count in flight over there being nothing left", () => {
+    expect(syncDisabledReason({ ...PRESSABLE, counting: true, counts: FULLY_HELD })).toBe(
+      SYNC_IS_COUNTING,
+    );
   });
 
   it("is pressable with counts held and nothing in flight", () => {
@@ -191,30 +150,6 @@ describe("the sync control states one reason at a time", () => {
         ...PRESSABLE,
         counts: FULLY_HELD_WITH_FILES_OUTSTANDING,
         monitorAlso: false,
-      }),
-    ).toBeNull();
-  });
-});
-
-describe("the monitor choice states one reason at a time", () => {
-  it("cannot be made while a run it would apply to is in flight", () => {
-    expect(monitorToggleReason({ ...PRESSABLE, syncRunning: true })).toBe(SYNC_ALREADY_RUNNING);
-    expect(monitorToggleReason({ ...PRESSABLE, syncRunning: true, starting: true })).toBe(
-      SYNC_ALREADY_RUNNING,
-    );
-  });
-
-  it("cannot be made while the enqueue that would read it is in flight", () => {
-    expect(monitorToggleReason({ ...PRESSABLE, starting: true })).toBe(SYNC_IS_STARTING);
-  });
-
-  // Nothing else disables it: it issues no request and it is read at press time.
-  it("can be made whatever else the page could not do", () => {
-    expect(monitorToggleReason(PRESSABLE)).toBeNull();
-    expect(
-      monitorToggleReason({
-        ...PRESSABLE,
-        counts: null,
       }),
     ).toBeNull();
   });

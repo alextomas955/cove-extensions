@@ -45,8 +45,8 @@ export interface SyncRunResult {
 export interface UseSyncLibrary {
   readonly read: SyncPreviewRead | null;
   /**
-   * The counts to show: the ones read, or while a sync runs or its count after did not finish, the
-   * last ones this page read before it.
+   * The counts to show: the ones read, or while the count after a sync did not finish, the last ones
+   * this page read before it.
    */
   readonly counts: SyncPreviewView | null;
   readonly preview: AsyncRead;
@@ -224,9 +224,7 @@ export function useSyncLibrary(): UseSyncLibrary {
   const recountFailed =
     (read?.recountFailed ?? false) && countJob === null && countRefusedAt === null && !counting;
   const syncRunning = (read?.syncRunning ?? false) || (syncJob !== null && !syncStopped);
-  // The server forgets the counts while a run takes them again, so the figures stay as they were
-  // rather than leaving the section while the run lasts.
-  const counts = readCounts ?? (syncRunning || recountFailed ? lastCounts : null);
+  const counts = readCounts ?? (recountFailed ? lastCounts : null);
   const preview: AsyncRead = {
     reading: counting || previewQuery.isPending,
     // A failed count stands until the next count or run starts. The counts are read again whenever

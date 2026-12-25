@@ -65,14 +65,14 @@ If step 2 says _Whisparr could not reach Cove at these addresses:_ instead, see
 2. Make the change each check names. For two Whisparr settings, a button on the check makes it for you.
 3. Select **Check again**.
 
-![The setup check titled Whisparr Sync is set up, naming the connected Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
+![The Status card, titled Connected to Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
 
-When no check fails, the steps go away and the section is titled **Whisparr Sync is set up**. A
-check marked **Warning** blocks nothing. Until every check passes, Whisparr Sync makes at most two
-changes in Whisparr that you do not select a button for: it adds the import webhook, and it turns
-Whisparr's own file renaming off if you use the Renamer extension. See
-[Who names a new download](./linking#who-names-a-new-download).
-[A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
+When no check fails, the steps go away and the **Status** card says _Connected to Whisparr_ and the
+version. A check marked **Warning** blocks nothing. Until every check passes, Whisparr Sync makes at
+most two changes in Whisparr that you do not select a button for: it adds the import webhook, and it
+turns Whisparr's own file renaming off if you use the Renamer extension. See [Who names a new
+download](./linking#who-names-a-new-download). [A setup check
+fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
 ## 5. Add your library to Whisparr
 
@@ -128,8 +128,8 @@ where it is, such as **Downloading 45%**. Select **Refresh** to read it again. S
 ## 8. See it in Cove
 
 When Whisparr finishes the import, it calls Cove's webhook and Cove imports the file into your
-library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, in the
-setup section, the page says _Import webhook registered. Last import:_ and when the import arrived.
+library. The scene appears in Cove's Videos list. On the **Whisparr Sync** settings tab, the
+**Status** card says _Last import:_ and when the import arrived.
 For a day it gives an age, such as _5 min ago_. After that it gives the date.
 
 If the scene does not appear, see

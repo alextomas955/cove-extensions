@@ -350,6 +350,7 @@ export function Toggle({
   onChange,
   helper,
   ariaLabel,
+  describedBy,
   disabled,
 }: {
   label: ReactNode;
@@ -357,6 +358,8 @@ export function Toggle({
   onChange: (checked: boolean) => void;
   helper?: string;
   ariaLabel?: string;
+  /** Ids of texts the caller draws that describe the switch, where no `helper` is given. */
+  describedBy?: string;
   disabled?: boolean;
 }) {
   const id = useId();
@@ -377,7 +380,7 @@ export function Toggle({
           role="switch"
           aria-checked={checked}
           aria-label={label ? undefined : ariaLabel}
-          aria-describedby={helper ? helperId : undefined}
+          aria-describedby={helper ? helperId : describedBy}
           disabled={disabled}
           onClick={() => {
             onChange(!checked);

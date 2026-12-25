@@ -71,7 +71,7 @@ describe("what each refusal names", () => {
 
   it("sends an unreachable address to the address and to Whisparr, not to waiting", () => {
     expect(sentenceForKind("unreachable", NAMED)).toBe(
-      "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address.",
+      "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
     );
   });
 

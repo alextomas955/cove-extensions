@@ -237,7 +237,7 @@ test.each<[string, string, string, (sections: Sections) => void]>([
     "PUT",
     "addressing/folder-mappings",
     (sections) => {
-      sections.folders.save("/data");
+      sections.folders.save("/data", "/data/media");
     },
   ],
 ])(

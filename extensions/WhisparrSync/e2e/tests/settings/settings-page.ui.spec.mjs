@@ -7,7 +7,7 @@ import { expect, test } from "../../lib/whisparr-sync-fixtures.mjs";
 const WARNING = "No download client is available";
 
 // The underline is a class the host stylesheet has to declare. The link sits right after the
-// message's own amber text, so the underline is what tells the two apart.
+// message's own text, so the underline is what tells the two apart.
 test("a Whisparr health message's Wiki link is underlined, so it is not told from the message by colour alone", async ({
   page,
   baseUrl,
@@ -53,11 +53,13 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
     }),
   );
 
-  const health = page.getByRole("region", { name: "Messages from Whisparr" });
-  await visit(page, baseUrl, SETTINGS_PAGE_PATH, health, "the settings page");
+  const reports = page.getByRole("button", { name: "Whisparr reports 1 problem", exact: true });
+  await visit(page, baseUrl, SETTINGS_PAGE_PATH, reports, "the settings page");
+  await reports.click();
 
-  await expect(health.getByText(WARNING, { exact: true })).toBeVisible();
-  await expect(health.getByRole("link", { name: /^Wiki/ })).toHaveCSS(
+  const status = page.getByRole("region", { name: "Status", exact: true });
+  await expect(status.getByText(WARNING, { exact: true })).toBeVisible();
+  await expect(status.getByRole("link", { name: /^Wiki/ })).toHaveCSS(
     "text-decoration-line",
     "underline",
   );

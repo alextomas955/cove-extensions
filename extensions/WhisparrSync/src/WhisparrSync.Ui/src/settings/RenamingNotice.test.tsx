@@ -68,7 +68,7 @@ const RENAMER_ON = setupRenaming({
 });
 const RENAMER_OFF = setupRenaming({ renamerActive: false, renameScenesTurnedOff: true });
 
-async function openPage(setup: SetupCheckView, card = "Whisparr Sync is set up") {
+async function openPage(setup: SetupCheckView, card = "Connected to Whisparr") {
   answerSetup(setup);
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", { name: card });
@@ -123,7 +123,7 @@ test.each([
       .getAllByRole("heading", { level: 3 })
       .slice(0, 2)
       .map((heading) => heading.textContent),
-  ).toEqual(["Renamer names your files", "Whisparr Sync is set up"]);
+  ).toEqual(["Renamer names your files", "Connected to Whisparr"]);
 });
 
 test("with Renamer off, the notice offers to turn Whisparr's renaming back on", async () => {

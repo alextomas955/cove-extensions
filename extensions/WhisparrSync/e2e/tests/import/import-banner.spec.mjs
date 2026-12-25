@@ -35,7 +35,7 @@ async function rootsAfterOpening(page, baseUrl) {
       page,
       baseUrl,
       SETTINGS_PAGE_PATH,
-      page.getByRole("heading", { name: "Options" }),
+      page.getByRole("region", { name: "Settings", exact: true }),
       "the settings page",
     ),
   ]);

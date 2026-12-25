@@ -30,7 +30,6 @@ import {
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
-  SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
   SYNC_COUNT,
@@ -38,7 +37,6 @@ import {
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_DID_NOT_FINISH,
   SYNC_IS_COUNTING,
-  SYNC_NOTHING_COUNTED_YET,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
@@ -193,6 +191,18 @@ function syncButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name: startsWith(SYNC_LIBRARY) });
 }
 
+/** What the card announces, without the regions that hold nothing. */
+function statusLines(): string[] {
+  return screen
+    .getAllByRole("status")
+    .map((line) => line.textContent)
+    .filter((text) => text !== "");
+}
+
+function isRunning(): boolean {
+  return statusLines().includes(SYNC_ALREADY_RUNNING);
+}
+
 function spinners(): Element[] {
   return [...document.body.querySelectorAll("svg.animate-spin")];
 }
@@ -201,7 +211,7 @@ function figures(): Record<string, string> {
   return Object.fromEntries(
     [SYNC_NOT_YET_IN_WHISPARR, SYNC_ALREADY_IN_WHISPARR, SKIPPED_LABEL].flatMap((label) => {
       const shown = screen.queryByText(label);
-      return shown === null ? [] : [[label, shown.nextElementSibling?.textContent ?? ""]];
+      return shown === null ? [] : [[label, shown.previousElementSibling?.textContent ?? ""]];
     }),
   );
 }
@@ -212,13 +222,24 @@ const HELD_FIGURES = {
   [SKIPPED_LABEL]: "1,648",
 };
 
-describe("the preview's four slots", () => {
-  test("before any count the empty sentence renders and no figure does", () => {
-    render(section({ preview: { status: "empty", outage: false } }));
+function isPrimary(button: HTMLElement): boolean {
+  return button.classList.contains("bg-accent");
+}
 
-    expect(screen.getByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
+describe("the preview's four slots", () => {
+  test("before any count the count is the only control, and the main one until a sync has run", () => {
+    const { unmount } = render(section({ lastSyncedAt: null }));
+
+    expect(screen.getAllByRole("button")).toEqual([countButton()]);
+    expect(isPrimary(countButton())).toBe(true);
     // No figure at all. Three zeros would read as a report that nothing would sync.
     expect(figures()).toEqual({});
+    unmount();
+
+    render(section({ lastSyncedAt: new Date(NOW - 3 * 60 * 60_000).toISOString() }));
+
+    expect(isPrimary(countButton())).toBe(false);
+    expect(screen.getByText("Last sync: 3 hours ago.")).toBeDefined();
   });
 
   test("while the count runs a spinner and the counting sentence render, and the region is busy", () => {
@@ -272,14 +293,13 @@ describe("the preview's four slots", () => {
     expect(figures()).toEqual(HELD_FIGURES);
   });
 
-  test("while a run is in flight with no counts held, the card says a sync is running", () => {
-    render(section({ syncRunning: true }));
+  test("while a run is in flight the card says so and offers nothing to press", () => {
+    render(section({ counts: COUNTS, preview: CONTENT, syncRunning: true }));
 
-    expect(
-      screen.getAllByText((_, element) => element?.textContent === SYNC_ALREADY_RUNNING),
-    ).not.toHaveLength(0);
-    expect(countButton().getAttribute("aria-label")).toContain(SYNC_ALREADY_RUNNING);
-    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
+    expect(isRunning()).toBe(true);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(figures()).toEqual({});
   });
 });
 
@@ -299,7 +319,7 @@ describe("the count control", () => {
     const control = countButton();
     expect(control.getAttribute("aria-disabled")).toBe("true");
     expect(control.getAttribute("aria-label")).toContain(SYNC_IS_COUNTING);
-    // One, in the reading slot. A second beside the control would mark the same wait twice.
+    // One, beside the sentence. A second on the control would mark the same wait twice.
     expect(spinners()).toHaveLength(1);
   });
 
@@ -375,14 +395,6 @@ describe("the count control and the connection", () => {
     expect(screen.getByText(SETUP_COULD_NOT_BE_READ)).toBeDefined();
     expect(syncButton().getAttribute("aria-label")).toContain(SETUP_COULD_NOT_BE_READ);
   });
-
-  test("while a library sync runs it cannot be pressed, and says so", () => {
-    render(section({ syncRunning: true }));
-
-    const control = countButton();
-    expect(control.getAttribute("aria-disabled")).toBe("true");
-    expect(control.getAttribute("aria-label")).toContain(SYNC_ALREADY_RUNNING);
-  });
 });
 
 describe("every way a count can fail leaves the same failed state", () => {
@@ -390,7 +402,6 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, NO_COUNTS);
     await renderPage();
 
-    expect(await screen.findByText(SYNC_NOTHING_COUNTED_YET)).toBeDefined();
     expect(callsTo("GET", PREVIEW)).toHaveLength(1);
     expect(hostCalls.filter((call) => call.method !== "GET")).toEqual([]);
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
@@ -426,7 +437,6 @@ describe("every way a count can fail leaves the same failed state", () => {
 
     expect(await screen.findByText("Last sync: 3 hours ago.")).toBeDefined();
     expect(screen.getByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
-    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
   });
 
   test("a count the last sync could not take says so, until a count from the page fails", async () => {
@@ -434,7 +444,6 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     expect(await screen.findByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeDefined();
-    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
 
     onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
     await userEvent.click(countButton());
@@ -509,10 +518,8 @@ describe("every way a count can fail leaves the same failed state", () => {
 const CONTENT: AsyncRegionState = { status: "content", outage: false };
 
 const EVERY_SYNC_REASON = [
-  SYNC_ALREADY_RUNNING,
   SYNC_IS_STARTING,
   SYNC_IS_COUNTING,
-  SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_LEFT_TO_SYNC,
   SYNC_NOTHING_IDENTIFIED,
 ];
@@ -555,12 +562,12 @@ describe("the monitor choice", () => {
     expect(screen.getByText(SYNC_MONITORED_MAY_UPGRADE)).toBeDefined();
   });
 
-  test("while a run is in flight it cannot be made, and says which run", async () => {
+  test("while the run starts it cannot be made, and says why", async () => {
     const chosen = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, syncRunning: true, onMonitorAlso: chosen }));
+    render(section({ counts: COUNTS, preview: CONTENT, starting: true, onMonitorAlso: chosen }));
 
     const choice = screen.getByRole<HTMLButtonElement>("switch", {
-      name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_ALREADY_RUNNING),
+      name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_IS_STARTING),
     });
     expect(choice.disabled).toBe(true);
 
@@ -614,15 +621,6 @@ describe("the sync control states one reason at a time", () => {
 });
 
 describe("the confirmation in front of the run", () => {
-  test("with no counts held, the sync asks for a count first and the monitor choice is not drawn", () => {
-    render(section({ counts: null }));
-
-    expect(countButton().textContent).toBe(SYNC_COUNT);
-    expect(syncButton().getAttribute("aria-disabled")).toBe("true");
-    expect(syncButton().getAttribute("aria-label")).toContain(SYNC_NEEDS_A_COUNT_FIRST);
-    expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
-  });
-
   test("pressing sync opens it, names the figures, and enqueues nothing yet", async () => {
     const started = vi.fn();
     render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
@@ -681,24 +679,6 @@ describe("the run the section enqueues", () => {
     await user.click(within(confirmDialog()).getByRole("button", { name: SYNC_LIBRARY }));
   }
 
-  test("the last counts stay on screen while the server holds none", async () => {
-    const user = fakeClock();
-    onRoute("GET", PREVIEW, HELD_COUNTS);
-    await renderPage();
-    await screen.findByText(SYNC_NOT_YET_IN_WHISPARR);
-
-    onRoute("POST", RUN, { jobId: "run-5", refusal: "none" } satisfies SyncEnqueued);
-    onRoute("GET", "job-status/run-5", { id: "run-5", status: "running" });
-    onRoute("GET", PREVIEW, { ...NO_COUNTS, syncRunning: true });
-    await confirmSync(user);
-
-    await waitFor(() => {
-      expect(callsTo("GET", PREVIEW)).toHaveLength(2);
-    });
-    expect(figures()).toEqual(HELD_FIGURES);
-    expect(screen.queryByText(SYNC_NOTHING_COUNTED_YET)).toBeNull();
-  });
-
   test("a refused enqueue says the run was not started", async () => {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
@@ -723,7 +703,9 @@ describe("the run the section enqueues", () => {
     onRoute("GET", PREVIEW, { ...NO_COUNTS, syncRunning: true });
     await confirmSync(userEvent.setup());
 
-    expect(await screen.findAllByText(SYNC_ALREADY_RUNNING)).not.toHaveLength(0);
+    await waitFor(() => {
+      expect(isRunning()).toBe(true);
+    });
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
@@ -732,31 +714,20 @@ describe("the run the section enqueues", () => {
     onRoute("GET", PREVIEW, { ...NO_COUNTS, syncRunning: true });
     await renderPage();
     await waitFor(() => {
-      expect(countButton().getAttribute("aria-label")).toContain(SYNC_ALREADY_RUNNING);
+      expect(isRunning()).toBe(true);
     });
 
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(4000);
 
     await waitFor(() => {
-      expect(reasonsStated()).toEqual([]);
+      expect(figures()).toEqual(HELD_FIGURES);
     });
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
-    expect(figures()).toEqual(HELD_FIGURES);
 
     const asked = callsTo("GET", PREVIEW).length;
     await advance(10_000);
     expect(callsTo("GET", PREVIEW)).toHaveLength(asked);
-  });
-
-  test("the card says when the library was last synced", async () => {
-    onRoute("GET", PREVIEW, {
-      ...HELD_COUNTS,
-      lastSyncedAt: new Date(Date.now() - 3.5 * 60 * 60_000).toISOString(),
-    });
-    await renderPage();
-
-    expect(await screen.findByText("Last sync: 3 hours ago.")).toBeDefined();
   });
 
   test("an accepted run says it started until the run stops, then reads the counts again", async () => {
@@ -769,8 +740,10 @@ describe("the run the section enqueues", () => {
     await confirmSync(user);
 
     await waitFor(() => {
-      expect(reasonsStated()).toEqual([SYNC_ALREADY_RUNNING]);
+      expect(isRunning()).toBe(true);
     });
+    // The control that was confirmed is gone, so the line that replaced it holds the focus.
+    expect(document.activeElement?.textContent).toBe(SYNC_ALREADY_RUNNING);
     expect(callsTo("POST", RUN)[0]?.body).toEqual({ alsoMonitor: false });
     await waitFor(() => {
       expect(callsTo("GET", PREVIEW)).toHaveLength(2);
@@ -829,14 +802,14 @@ test("a run where scenes failed states the job's own result and nothing more", (
     }),
   );
 
-  expect(screen.getByRole("status").textContent).toBe("120 scenes added, 4 failed.");
+  expect(statusLines()).toEqual(["120 scenes added, 4 failed."]);
 });
 
 describe("a run that did not finish", () => {
   test("the card says so", () => {
     render(section({ counts: COUNTS, preview: CONTENT, runFailed: true }));
 
-    expect(screen.getByRole("status").textContent).toBe(SYNC_DID_NOT_FINISH);
+    expect(statusLines()).toEqual([SYNC_DID_NOT_FINISH]);
   });
 
   async function runEndingIn(status: "completed" | "failed" | "cancelled"): Promise<boolean> {

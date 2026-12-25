@@ -160,7 +160,8 @@ says what each line means and what to do.
 
 **Link my files** and the runs that start when you add a studio or performer or turn monitoring on
 end with one more step. Cove lists in Whisparr the performers credited on the studio's or
-performer's scenes, as [Performers in Whisparr](./settings#performers-in-whisparr) sets. Whisparr
+performer's scenes, as
+[Performers shown in Whisparr](./settings#performers-shown-in-whisparr) sets. Whisparr
 shows each one on its **Performers** page, reads its photo and details, and does not monitor it.
 
 When Whisparr imports a file and reports it to Cove, Cove lists that scene's performers in the same
@@ -172,7 +173,7 @@ could not list every performer in Whisparr. The next Link my files run tries aga
 
 ## Starting the run that finishes the job
 
-On the settings tab, select **Count again** in **Library sync** once the catalogs have loaded.
+On the settings tab, under **Library sync**, count again once the catalogs have loaded.
 Under **Already in Whisparr**, the page says how many entries have no file recorded. While there are
 any, the **Sync library to Whisparr** button stays available, even when there is nothing left to
 add. Select it, and the sync hands those files over.
@@ -188,9 +189,8 @@ scene as missing, and a monitored missing scene downloads again.
 To link new files as Cove finds them:
 
 1. Open the **Whisparr Sync** settings tab.
-2. Under **Options**, select **Imports and scans**.
-3. Turn on **Link new files after each Cove scan**.
-4. Select **Save changes** in the bar at the foot of the page.
+2. Under **Settings**, turn on **Link new files after each Cove scan**.
+3. Select **Save changes** in the bar at the foot of the page.
 
 After each Cove library scan that added files, Cove now starts a background job named
 **[Whisparr Sync] Link the files a Cove scan added**. It links each new file the way **Link my

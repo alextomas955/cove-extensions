@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Button,
@@ -13,24 +13,27 @@ import {
 
 import { whisparrSyncGetSettingsOptions, type WhisparrSyncSettingsView } from "../wire";
 import {
+  CONNECT_ROW_TITLE,
+  CONNECT_TITLE,
   SETTINGS_ARE_BEING_READ,
   SETTINGS_COULD_NOT_BE_READ,
   SETTINGS_SAVED,
   SETTINGS_SAVE_FAILED,
   UNSAVED_CHANGES,
+  WEBHOOK_SECTION_TITLE,
 } from "./settingsCopy";
 import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { SETUP_COULD_NOT_BE_READ, TRY_AGAIN, unavailableUntilCheckPasses } from "../common/ui/copy";
+import { ConnectionRow } from "./ConnectionRow";
 import { ConnectionControls } from "./ConnectionSection";
-import { FolderAgreementSection, FolderPrompts } from "./FolderAgreementSection";
+import { FolderPrompts, FolderRows } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
-import { OptionsSection } from "./OptionsSection";
 import { RenamingNotice } from "./RenamingNotice";
-import { SetupStatusSection } from "./SetupStatusSection";
+import { SettingsCard } from "./SettingsCard";
+import { LIBRARY_SYNC_ID, SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
-import { WhisparrHealthSection } from "./WhisparrHealthSection";
 import { WebhookForm } from "./WebhookForm";
 import { stateOf } from "./folderAgreementLogic";
 import {
@@ -158,7 +161,7 @@ function Connected({
   const steps = setupSteps(checks);
   // While the checks are read again the last reading decides where the connection is drawn, so a
   // save from the first step does not move the fields it was made from. Before any reading they
-  // are in the options card.
+  // are in the connection card.
   const failing = setup.view === null ? null : steps.connect === "current";
   const [heldFailing, setHeldFailing] = useState(false);
   if (failing !== null && failing !== heldFailing) setHeldFailing(failing);
@@ -168,7 +171,7 @@ function Connected({
     <WebhookForm
       registration={registration}
       connectionReason={connectionReason}
-      mode={registers ? "setup" : "options"}
+      mode={registers ? "setup" : "connection"}
       whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
     />
   );
@@ -192,6 +195,10 @@ function Connected({
       ? lines.filter((line) => stateOf(line) === "needsAPath")
       : [];
 
+  const syncCard = useRef<HTMLDivElement>(null);
+  const neverSynced = sync.read?.lastSyncedAt === null && !sync.syncRunning;
+  const coveAddress = registration.view?.coveAddress ?? "";
+
   return (
     <>
       <RenamingNotice
@@ -199,6 +206,8 @@ function Connected({
         connectionReason={connectionReason}
         whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
       />
+
+      <Banner settings={settings} />
 
       <SetupStatusSection
         setup={setup}
@@ -211,68 +220,70 @@ function Connected({
         folderPrompts={
           asked.length === 0 ? null : <FolderPrompts folders={folders} lines={asked} />
         }
+        onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
       />
 
-      <Banner settings={settings} />
-
-      {connecting ? null : (
-        <SyncLibrarySection
-          counts={sync.counts}
-          preview={deriveAsyncRegionState(sync.preview)}
-          counting={sync.counting}
-          recountFailed={sync.recountFailed}
-          now={now}
-          onCount={sync.count}
-          setupReason={setupBlockReason(
-            setupRead,
-            unavailableUntilCheckPasses,
-            SETUP_COULD_NOT_BE_READ,
-          )}
-          connectionReason={connectionReason}
-          syncRunning={sync.syncRunning}
-          runFailed={sync.runFailed}
-          runResult={sync.runResult}
-          lastSyncedAt={sync.read?.lastSyncedAt ?? null}
-          starting={sync.starting}
-          refused={sync.refused}
-          monitorAlso={sync.monitorAlso}
-          onMonitorAlso={sync.chooseMonitorAlso}
-          onSync={sync.sync}
-        />
-      )}
-
-      {/* While the connection fails the health read fails too, and the setup card says why. */}
-      {connecting ? null : (
-        <WhisparrHealthSection
-          whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
-        />
-      )}
-
-      <OptionsSection
-        connectionAddress={settings.connection.address}
-        connectionControls={connecting ? null : connectionControls}
-        webhookAddress={registration.view?.coveAddress ?? ""}
-        webhookForm={registers ? null : webhookForm}
-        folders={
-          // The folder read asks Whisparr, so it has nothing to show while the connection fails.
-          // While the setup card asks for a path, the folders are there and not here.
-          connecting || asked.length > 0 ? null : (
-            <FolderAgreementSection
-              folders={folders}
-              lines={lines.filter((line) => !asked.includes(line))}
-            />
-          )
-        }
-        storedBehavior={settings.upgradeBehavior}
-        storedLinkAfterScan={settings.linkAfterScan}
+      <SettingsCard
         behavior={form.draft.upgradeBehavior}
         onBehaviorChange={form.editBehavior}
         linkAfterScan={form.draft.linkAfterScan}
         onLinkAfterScan={form.editLinkAfterScan}
-        storedPerformers={settings.performersInWhisparr}
         performers={form.draft.performersInWhisparr}
         onPerformersChange={form.editPerformers}
       />
+
+      {/* While the connection fails, its form is in the setup card and nothing below can act. */}
+      {connecting ? null : (
+        <>
+          <SectionCard title={CONNECT_TITLE}>
+            <div>
+              {/* The save bar names an edit of the connection, so its row closes over one. */}
+              <ConnectionRow name={CONNECT_ROW_TITLE} value={settings.connection.address}>
+                {connectionControls}
+              </ConnectionRow>
+              {registers ? null : (
+                <ConnectionRow
+                  name={WEBHOOK_SECTION_TITLE}
+                  value={coveAddress}
+                  edited={registration.address !== null && registration.address !== coveAddress}
+                  onDiscard={() => {
+                    registration.editAddress(null);
+                  }}
+                >
+                  {webhookForm}
+                </ConnectionRow>
+              )}
+              <FolderRows folders={folders} lines={lines.filter((line) => !asked.includes(line))} />
+            </div>
+          </SectionCard>
+
+          <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
+            <SyncLibrarySection
+              counts={sync.counts}
+              preview={deriveAsyncRegionState(sync.preview)}
+              counting={sync.counting}
+              recountFailed={sync.recountFailed}
+              now={now}
+              onCount={sync.count}
+              setupReason={setupBlockReason(
+                setupRead,
+                unavailableUntilCheckPasses,
+                SETUP_COULD_NOT_BE_READ,
+              )}
+              connectionReason={connectionReason}
+              syncRunning={sync.syncRunning}
+              runFailed={sync.runFailed}
+              runResult={sync.runResult}
+              lastSyncedAt={sync.read?.lastSyncedAt}
+              starting={sync.starting}
+              refused={sync.refused}
+              monitorAlso={sync.monitorAlso}
+              onMonitorAlso={sync.chooseMonitorAlso}
+              onSync={sync.sync}
+            />
+          </div>
+        </>
+      )}
 
       <SaveBar
         dirty={unsaved.length > 0}

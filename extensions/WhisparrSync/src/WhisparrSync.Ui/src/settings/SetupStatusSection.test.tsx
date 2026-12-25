@@ -49,9 +49,11 @@ const REGISTERED: CallbackView = {
 function Status({
   webhookForm = null,
   registration = { view: REGISTERED, readFailed: false },
+  onGoToSync = null,
 }: Readonly<{
   webhookForm?: ReactNode;
   registration?: { view: CallbackView | null; readFailed: boolean };
+  onGoToSync?: (() => void) | null;
 }>) {
   return (
     <SetupStatusSection
@@ -63,12 +65,14 @@ function Status({
       testAnswered={false}
       webhookForm={webhookForm}
       folderPrompts={null}
+      onGoToSync={onGoToSync}
     />
   );
 }
 
 beforeEach(() => {
   resetHost();
+  onRoute("GET", "whisparr-health", { outcome: "read", messages: [] });
 });
 
 afterEach(cleanup);
@@ -133,7 +137,7 @@ test("a setting left to change is listed in the current third step, after two do
   expect(await steps()).toEqual([
     "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
     "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://cove:5073.",
-    "FailedCheck folders and Whisparr settings" +
+    "3FailedCheck folders and Whisparr settings" +
       "FailedRoot folder/mnt/other" +
       'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
       "FailedFile renaming" +
@@ -144,7 +148,7 @@ test("a setting left to change is listed in the current third step, after two do
       "Check again",
   ]);
   expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(
-    /^FailedCheck folders/,
+    /^3FailedCheck folders/,
   );
   expect(screen.getByRole<HTMLAnchorElement>("link", { name: /Settings → General/ }).href).toBe(
     "http://localhost:6969/settings/general",
@@ -189,7 +193,9 @@ test.each(SETTINGS_LEFT)(
 
     await user.click(await screen.findByRole("button", { name: button }));
 
-    expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" }),
+    ).toBeTruthy();
     expect(callsTo("POST", "setup/setting").map((call) => call.body)).toEqual([{ setting }]);
     await waitFor(() => {
       expect(document.activeElement?.textContent).toBe(says);
@@ -304,7 +310,7 @@ test("a refused change keeps its steps through a later reading, until the check 
     items: [check("connection", "passed"), check("renaming", "passed")],
   });
   await act(() => client.invalidateQueries());
-  await screen.findByRole("heading", { name: "Whisparr Sync is set up" });
+  await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" });
   expect(screen.queryByText(/refused the change|Cove turned off/)).toBeNull();
 });
 
@@ -394,7 +400,7 @@ test.each([
     agreement: null,
     sentence:
       "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
-    marks: { step: "Failed", check: "Failed" },
+    marks: { step: "3Failed", check: "Failed" },
   },
 ])(
   "a root folder no library path holds, with agreement $agreement, says what to do",
@@ -429,22 +435,24 @@ test("a ready setup shows no steps and lists each warning with what to change", 
   } satisfies SetupCheckView);
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" }),
+  ).toBeTruthy();
   expect(screen.queryByRole("listitem", { current: "step" })).toBeNull();
   expect(screen.getAllByRole("list")[0].textContent).toBe(
     "WarningCove metadata server" +
       "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
   );
-  expect(screen.getByRole("group").textContent).toBe(
-    "2 checks passedWhisparr connectionImport webhook",
-  );
+
+  await userEvent.click(screen.getByRole("button", { name: /^2 checks passed/ }));
+  expect(screen.getAllByRole("list")[1].textContent).toBe("Whisparr connectionImport webhook");
 });
 
 test.each([
   {
     reason: "unreachable",
     line:
-      "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address." +
+      "Whisparr did not answer at http://whisparr:6969. Check that it is running." +
       "Last successful connection test: 10 min ago.",
   },
   {
@@ -465,21 +473,28 @@ test.each([
     );
     render(withQueryClient(<Status />));
 
-    expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Whisparr Sync has stopped" })).toBeTruthy();
+    expect(screen.getByRole("alert")).toBeDefined();
     expect(await steps()).toEqual([
-      "FailedConnect to Whisparr" + line + "Test connection",
+      "1FailedConnect to Whisparr" + line + "Test connection",
       "2Let Whisparr tell Cove about downloads",
       "3Check folders and Whisparr settings",
     ]);
   },
 );
 
-test("a ready setup names the connected Whisparr", async () => {
-  onRoute("GET", "setup", SETUP_READY);
-  render(withQueryClient(<Status />));
+test("a connection that fails before the webhook was ever registered is still a setup to finish", async () => {
+  onRoute("GET", "setup", UNREACHABLE);
+  render(
+    withQueryClient(
+      <Status
+        registration={{ view: { ...REGISTERED, status: "notCheckedYet" }, readFailed: false }}
+      />,
+    ),
+  );
 
-  expect(await screen.findByText("Whisparr Sync is set up")).toBeTruthy();
-  expect(await screen.findByText("Whisparr 3.4.0.1500 at http://whisparr:6969.")).toBeTruthy();
+  await screen.findByRole("listitem", { current: "step" });
+  expect(screen.getByRole("heading", { name: "Set up Whisparr Sync" })).toBeDefined();
 });
 
 // The held reading is not taken again on its own, so a Whisparr that stopped since still reads as
@@ -488,7 +503,7 @@ test("a ready setup says when its checks last ran", async () => {
   onRoute("GET", "setup", { ...SETUP_READY, checkedAtUtc: "2026-12-01T08:48:00Z" });
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByText("Last checked: 12 min ago.")).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "9 checks passed 12 min ago" })).toBeTruthy();
 });
 
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {
@@ -498,7 +513,9 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
   render(withQueryClient(<Status />));
   await user.click(await screen.findByRole("button", { name: "Check again" }));
 
-  expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" }),
+  ).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
   // The fresh reading replaces the held one, so the list is not read a second time.
   expect(callsTo("GET", "setup")).toHaveLength(1);
@@ -515,7 +532,7 @@ test("a Check again that failed says so and keeps the last result on screen", as
     "Cove could not run the checks again. This is the last result.",
   );
   const step = screen.getByRole("listitem", { current: "step" });
-  expect(step.textContent).toMatch(/^FailedCheck folders/);
+  expect(step.textContent).toMatch(/^3FailedCheck folders/);
   // At the top of the card, not at the foot.
   expect(failure.compareDocumentPosition(step) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -584,25 +601,23 @@ test("at the checks step, Check again is in the step and not in the card's heade
 test.each([
   { at: "a ready setup", answer: () => jsonResponse(SETUP_READY) },
   { at: "a setup read that failed", answer: () => Promise.reject(new Error("nothing answered")) },
-])("at $at, Check again is in the card's header", async ({ answer }) => {
+])("at $at, Check again is offered once", async ({ answer }) => {
   onRoute("GET", "setup", answer);
   render(withQueryClient(<Status />));
 
-  const control = await screen.findByRole("button", { name: "Check again" });
-  expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
-  expect(control.closest("header")).not.toBeNull();
+  expect(await screen.findAllByRole("button", { name: "Check again" })).toHaveLength(1);
 });
 
 test.each([
   {
     named: "an import that arrived",
     registration: { view: REGISTERED, readFailed: false },
-    sentence: "Import webhook registered. Last import: 2 min ago.",
+    sentence: "Last import: 2 min ago.",
   },
   {
     named: "no import yet",
     registration: { view: { ...REGISTERED, lastImportAtUtc: null }, readFailed: false },
-    sentence: "Import webhook registered. No import yet.",
+    sentence: "No import yet.",
   },
   {
     named: "a webhook never checked",
@@ -620,7 +635,7 @@ test.each([
     onRoute("GET", "setup", SETUP_READY);
     render(withQueryClient(<Status registration={registration} />));
 
-    await screen.findByRole("heading", { name: "Whisparr Sync is set up" });
+    await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" });
     expect(screen.getByText(sentence)).toBeDefined();
   },
 );
@@ -639,6 +654,26 @@ test("a delivery that carried the secret in the address adds the standing note u
   );
 
   expect((await screen.findByRole("note")).textContent).toBe(
-    "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Try this address in Options → Import webhook.",
+    "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Try this address in Connection → Import webhook.",
   );
+});
+
+test("until a library sync has run, the status leads to it in place of the line that no import came", async () => {
+  onRoute("GET", "setup", SETUP_READY);
+  const goToSync = vi.fn();
+  render(
+    withQueryClient(
+      <Status
+        registration={{ view: { ...REGISTERED, lastImportAtUtc: null }, readFailed: false }}
+        onGoToSync={goToSync}
+      />,
+    ),
+  );
+
+  const link = await screen.findByRole("link", { name: "add the scenes you have to Whisparr" });
+  expect(link.closest("p")?.textContent).toBe("Next: add the scenes you have to Whisparr.");
+  expect(screen.queryByText("No import yet.")).toBeNull();
+
+  await userEvent.click(link);
+  expect(goToSync).toHaveBeenCalledOnce();
 });

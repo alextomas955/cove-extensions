@@ -7,7 +7,6 @@ import {
   folderAgreementTriedSentence,
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
-  FOLDER_AGREEMENT_SETTLED,
   FOLDER_INSTANCE_DECLARES_NO_ROOT,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
@@ -77,8 +76,7 @@ export function stateOf(line: FolderAgreementRootLine): FolderAgreementState {
   return NOTHING_TO_STATE.has(line.refusal) ? "nothingToSettle" : "needsAPath";
 }
 
-export const STATE_LABELS: Record<FolderAgreementState, string> = {
-  settled: FOLDER_AGREEMENT_SETTLED,
+export const STATE_LABELS: Record<Exclude<FolderAgreementState, "settled">, string> = {
   needsAPath: FOLDER_AGREEMENT_NEEDS_A_PATH,
   nothingToSettle: FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
 };

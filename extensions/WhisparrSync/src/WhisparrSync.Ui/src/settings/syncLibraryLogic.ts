@@ -1,52 +1,19 @@
 /**
- * How the sync section's numbers read, and what its count control says at each state.
+ * What the sync section's confirmation covers, and why its sync control cannot be pressed.
  *
  * Relative imports only, so this module runs with no environment.
  */
 import type { MetadataSource, SyncPreviewView } from "../wire";
 import {
-  SYNC_ALREADY_RUNNING,
   SYNC_ALSO_MONITORS_EACH,
-  SYNC_COUNT,
-  SYNC_COUNT_AGAIN,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
-  SYNC_NEEDS_A_COUNT_FIRST,
   SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_LEFT_TO_SYNC,
   SYNC_NOTHING_MONITORED_OR_DOWNLOADED,
   syncOffersScenes,
   syncSkips,
 } from "./settingsCopy";
-
-export interface CountControl {
-  readonly name: string;
-  /** Why the control is unavailable, or null when it is available. */
-  readonly reason: string | null;
-}
-
-export interface CountControlState {
-  readonly counting: boolean;
-  readonly hasResult: boolean;
-  readonly syncRunning: boolean;
-  /** Why Whisparr cannot be reached for a count, or null once the connection check passed. */
-  readonly connectionReason: string | null;
-}
-
-/**
- * The name is one of two fixed constants and interpolates neither, so the control has no
- * variable-length text. A failed count leaves it pressable: the failure belongs in the preview
- * region, not on the control that would retry it.
- *
- * A run in flight holds it, because the run counts again when it ends and a count taken part way
- * describes a library the run is still changing.
- */
-export function countControl(state: CountControlState): CountControl {
-  let reason = state.connectionReason;
-  if (state.syncRunning) reason = SYNC_ALREADY_RUNNING;
-  if (state.counting) reason = SYNC_IS_COUNTING;
-  return { name: state.hasResult ? SYNC_COUNT_AGAIN : SYNC_COUNT, reason };
-}
 
 /**
  * Cove's Videos page in its Tagger view, filtered to the videos with no Remote ID under `endpoint`.
@@ -74,13 +41,11 @@ export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source" | "endpoin
 export interface SyncControlState {
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
-  readonly syncRunning: boolean;
   /** Whether the enqueue request itself is in flight. */
   readonly starting: boolean;
   /** Whether a count is in flight. */
   readonly counting: boolean;
-  /** The counts held, or null when none are. */
-  readonly counts: SyncCounts | null;
+  readonly counts: SyncCounts;
   readonly monitorAlso: boolean;
 }
 
@@ -114,26 +79,12 @@ export function syncConfirmation(
  */
 export function syncDisabledReason(state: SyncControlState): string | null {
   if (state.setupReason !== null) return state.setupReason;
-  if (state.syncRunning) return SYNC_ALREADY_RUNNING;
   if (state.starting) return SYNC_IS_STARTING;
   // A count that ends after the run starts would put back counts from before the run.
   if (state.counting) return SYNC_IS_COUNTING;
-  if (state.counts === null) return SYNC_NEEDS_A_COUNT_FIRST;
   // Checked before the monitor choice, which would otherwise enable a run with nothing to mark.
   if (state.counts.notYetThere + state.counts.alreadyThere === 0) return SYNC_NOTHING_IDENTIFIED;
   if (!state.monitorAlso && state.counts.notYetThere === 0 && state.counts.withNoFileRecorded === 0)
     return SYNC_NOTHING_LEFT_TO_SYNC;
-  return null;
-}
-
-/**
- * The one reason the monitor choice cannot be made, or null.
- *
- * A run in flight is the only thing the choice could contradict: it is read at press time. A scene
- * the run could not mark is counted in the run's own ending rather than refused here.
- */
-export function monitorToggleReason(state: SyncControlState): string | null {
-  if (state.syncRunning) return SYNC_ALREADY_RUNNING;
-  if (state.starting) return SYNC_IS_STARTING;
   return null;
 }

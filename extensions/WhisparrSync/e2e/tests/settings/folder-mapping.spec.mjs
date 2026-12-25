@@ -7,9 +7,8 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
-  FOLDER_AGREEMENT_CHANGE,
   FOLDER_AGREEMENT_SAVE,
-  FOLDER_AGREEMENT_TITLE,
+  ROW_CHANGE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
@@ -34,23 +33,16 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
-const promptFor = (page, root) => page.locator(`li[data-root="${root}"]`);
+const promptFor = (page, root) => page.locator(`[data-root="${root}"]`);
 
-/**
- * Opens the settings page on one folder's prompt. A folder no check asks about is in a row of the
- * options card, which stays closed unless a folder in it needs a path.
- */
-async function visitPrompt(page, baseUrl, prompt) {
-  const row = page.getByRole("button", { name: new RegExp(`^${FOLDER_AGREEMENT_TITLE}`) });
-  await visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt.or(row).first(), "the settings page");
-  if (!(await prompt.isVisible())) await row.click();
-}
+const visitPrompt = (page, baseUrl, prompt) =>
+  visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt, "the settings page");
 
 /** Saves `path` under one folder's prompt and answers with the outcome the server gave. */
 async function statePath(page, prompt, path) {
   const field = prompt.getByRole("textbox");
   // A settled folder keeps its field closed until the reader opens it.
-  const change = prompt.getByRole("button", { name: new RegExp(`^${FOLDER_AGREEMENT_CHANGE} `) });
+  const change = prompt.getByRole("button", { name: new RegExp(`^${ROW_CHANGE} `) });
   await expect(field.or(change)).toBeVisible();
   if (await change.isVisible()) await change.click();
   await field.fill(path);

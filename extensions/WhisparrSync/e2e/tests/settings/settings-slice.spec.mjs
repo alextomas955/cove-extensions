@@ -49,8 +49,8 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 async function openPanel(page, baseUrl) {
   const addressField = page.getByLabel("Whisparr address", { exact: true });
-  // Once a connection is stored and passes, its fields are in a closed row of the options card.
-  const connectionRow = page.getByRole("button", { name: /^Connection/ });
+  // Once a connection is stored and passes, its fields are in a closed row of the connection card.
+  const connectionRow = page.getByRole("button", { name: "Change Whisparr", exact: true });
   await visit(
     page,
     baseUrl,
@@ -69,9 +69,9 @@ async function openPanel(page, baseUrl) {
     connectButton: page.getByRole("button", { name: /^Connect(?!ion)/ }),
     // The save bar is drawn only while something is unsaved or a save is being reported.
     saveButton: page.getByRole("button", { name: "Save changes" }),
-    webhookRow: page.getByRole("button", { name: /^Import webhook/ }),
-    // The options card is the last card, so its last control is the page's.
-    lastControl: page.getByRole("region", { name: "Options" }).getByRole("button").last(),
+    webhookRow: page.getByRole("button", { name: "Change Import webhook", exact: true }),
+    // The sync card is the last card, so its last control is the page's.
+    lastControl: page.getByRole("region", { name: "Library sync" }).getByRole("button").last(),
   };
 }
 
@@ -105,7 +105,7 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await expect(page.getByText("Whisparr refused the API key.")).toBeVisible({
       timeout: ANSWER_BUDGET_MS,
     });
-    await expect(page.getByText("Cove could not reach Whisparr at")).toHaveCount(0);
+    await expect(page.getByText("Whisparr did not answer at")).toHaveCount(0);
     expect((await storedConnection()).keyIsSet, "a refused key was stored").toBe(false);
   });
 
@@ -115,7 +115,9 @@ test("the page reports a wrong key, and one Connect stores the connection and co
 
     await expect(panel.connectButton).toHaveCount(0, { timeout: ANSWER_BUDGET_MS });
     await panel.connectionRow.click();
-    await expect(page.getByText(`Connected to Whisparr ${PINNED_VERSION}`)).toBeVisible();
+    await expect(
+      page.getByText(`Connected to Whisparr ${PINNED_VERSION}.`, { exact: true }),
+    ).toBeVisible();
     // A saved key is never handed back.
     await expect(panel.keyField).toHaveValue("");
     await expect

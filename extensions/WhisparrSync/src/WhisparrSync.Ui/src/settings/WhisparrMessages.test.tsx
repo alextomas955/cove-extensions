@@ -9,7 +9,7 @@ import type { WhisparrHealthView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-const { WhisparrHealthSection } = await import("./WhisparrHealthSection");
+const { WhisparrMessages } = await import("./WhisparrMessages");
 
 beforeEach(() => {
   resetHost();
@@ -19,10 +19,10 @@ afterEach(cleanup);
 
 function mount(answered: WhisparrHealthView | (() => Promise<Response>)): void {
   onRoute("GET", "whisparr-health", answered);
-  render(withQueryClient(<WhisparrHealthSection whisparrBase="http://whisparr:6969" />));
+  render(withQueryClient(<WhisparrMessages whisparrBase="http://whisparr:6969" />));
 }
 
-test("each message Whisparr reports is listed, with a link to the page it names", async () => {
+test("the line counts what Whisparr reports, and opens to each message with its page", async () => {
   mount({
     outcome: "read",
     messages: [
@@ -36,7 +36,11 @@ test("each message Whisparr reports is listed, with a link to the page it names"
     ],
   });
 
-  const items = await screen.findAllByRole("listitem");
+  const line = await screen.findByRole("button", { name: "Whisparr reports 2 problems" });
+  expect(screen.queryByRole("listitem")).toBeNull();
+  await userEvent.click(line);
+
+  const items = screen.getAllByRole("listitem");
   expect(items.map((item) => item.textContent)).toEqual([
     "Indexers unavailable due to failures: Example Wiki",
     "Unable to communicate with SABnzbd.",
@@ -44,6 +48,15 @@ test("each message Whisparr reports is listed, with a link to the page it names"
   expect(
     screen.getByRole("link", { name: /^Wiki: Indexers unavailable/ }).getAttribute("href"),
   ).toBe("https://wiki.servarr.com/whisparr/system#indexers-are-unavailable-due-to-failures");
+});
+
+test("one message is one problem", async () => {
+  mount({
+    outcome: "read",
+    messages: [{ level: "error", message: "No root folder.", wikiUrl: null }],
+  });
+
+  expect(await screen.findByRole("button", { name: "Whisparr reports 1 problem" })).toBeDefined();
 });
 
 test.each([

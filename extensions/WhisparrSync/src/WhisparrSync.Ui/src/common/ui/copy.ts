@@ -326,7 +326,7 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
   "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.";
 
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
-export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Folder paths in Whisparr" in ${SETTINGS_PATH}.`;
+export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Connection" in ${SETTINGS_PATH}.`;
 
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR =
@@ -1068,7 +1068,7 @@ export function connectionFailure(
       }
       return LOOPBACK_ADDRESS.test(address)
         ? `Cove could not reach Whisparr at ${address}. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`
-        : `Cove could not reach Whisparr at ${address}. Start Whisparr, or correct the address.`;
+        : `Whisparr did not answer at ${address}. Check that it is running.`;
     case "keyRejected":
       return `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`;
     case "notWhisparr":
@@ -1152,19 +1152,23 @@ export const SETUP_WARNING = "Warning";
 /** What the setup card marks a check that failed with. */
 export const SETUP_FAILED = "Failed";
 
-/** The disclosure holding the checks that passed. */
-export function setupPassedChecks(count: number): string {
-  return count === 1 ? "1 check passed" : `${String(count)} checks passed`;
+/**
+ * The disclosure holding the checks that passed.
+ *
+ * @param when how long ago the checks ran, as the page words an age
+ */
+export function setupPassedChecks(count: number, when: string): string {
+  return `${count === 1 ? "1 check" : `${String(count)} checks`} passed ${when}`;
 }
 
-/** Heads the setup card in every state but ready. */
+/** Heads the setup card until the setup is finished. */
 export const SETUP_TITLE = "Set up Whisparr Sync";
+
+/** Heads the setup card when the connection of a finished setup fails. */
+export const SETUP_STOPPED = "Whisparr Sync has stopped";
 
 /** The control that runs every check again. */
 export const SETUP_CHECK_AGAIN = "Check again";
-
-/** Heads the setup card once no check fails. */
-export const SETUP_READY = "Whisparr Sync is set up";
 
 /** The checks have not answered yet. */
 export const SETUP_IS_BEING_CHECKED = "Checking the Whisparr Sync setup";

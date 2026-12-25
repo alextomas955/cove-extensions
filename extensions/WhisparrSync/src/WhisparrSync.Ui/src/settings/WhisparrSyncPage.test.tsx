@@ -84,15 +84,17 @@ const keyRefusals = () =>
       ),
   );
 
-// The options row named by its title, which its accessible name starts with.
-const optionsRow = (title: string) =>
-  screen.getByRole("button", { name: (name) => name.startsWith(title) });
+/** Each row of the connection card that a button opens or closes, by its accessible name. */
+const connectionRows = () =>
+  within(screen.getByRole("region", { name: "Connection" }))
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label"));
 
 async function openPage(): Promise<UserEvent> {
   render(withQueryClient(<WhisparrSyncPage />));
-  await screen.findByRole("heading", { name: "Whisparr Sync is set up" });
+  await screen.findByRole("heading", { name: "Connected to Whisparr" });
   const user = userEvent.setup();
-  await user.click(optionsRow("Connection"));
+  await user.click(screen.getByRole("button", { name: "Change Whisparr" }));
   return user;
 }
 
@@ -135,7 +137,6 @@ test.each([
   {
     edited: "the replacement behaviour",
     edit: async (user: UserEvent) => {
-      await user.click(optionsRow("Imports and scans"));
       await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
     },
     named: '"When Whisparr replaces a file" is not saved yet.',
@@ -144,10 +145,9 @@ test.each([
   {
     edited: "the performers choice",
     edit: async (user: UserEvent) => {
-      await user.click(optionsRow("Imports and scans"));
-      await user.click(screen.getByRole("radio", { name: "Leave hidden" }));
+      await user.click(screen.getByRole("radio", { name: "Only performers you add yourself" }));
     },
-    named: '"Performers in Whisparr" is not saved yet.',
+    named: '"Performers shown in Whisparr" is not saved yet.',
     sent: { ...NOTHING_ELSE, performersInWhisparr: "hiddenByWhisparr" },
   },
 ])("the save bar names $edited and saves only that", async ({ edit, named, sent }) => {
@@ -175,22 +175,22 @@ test("a changed address with the key field blank cannot be saved, and the bar sa
   );
 });
 
-test("a closed options row shows what is stored, not an edit that is not saved or registered", async () => {
+test("Change opens the connection form at its first field, and Close keeps the stored address on the row", async () => {
   const user = await openPage();
+  expect(document.activeElement).toBe(screen.getByLabelText("Whisparr address"));
+  await retypeAddress(user);
 
-  await user.click(optionsRow("Imports and scans"));
-  await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
-  await user.click(screen.getByRole("switch", { name: "Link new files after each Cove scan" }));
-  await user.click(screen.getByRole("radio", { name: "Every performer in their scenes" }));
-  await user.click(optionsRow("Import webhook"));
-  const callback = screen.getByLabelText("Address Whisparr can reach Cove at");
-  await user.clear(callback);
-  await user.type(callback, "http://elsewhere:5073");
+  const close = screen.getByRole("button", { name: "Close Whisparr", expanded: true });
+  await user.click(close);
 
-  expect(optionsRow("Imports and scans").textContent).toBe(
-    "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
+  expect(screen.queryByLabelText("Whisparr address")).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Change Whisparr", expanded: false }),
   );
-  expect(optionsRow("Import webhook").textContent).toBe("Import webhookhttp://cove:5073");
+  expect(screen.getByText("http://whisparr:6969")).toBeDefined();
+  expect(
+    screen.getByText("Enter the API key for the new Whisparr address, then save."),
+  ).toBeDefined();
 });
 
 test("while Cove checks a saved connection again, its fields stay in the first step", async () => {
@@ -210,9 +210,7 @@ test("while Cove checks a saved connection again, its fields stay in the first s
   const status = screen.getByRole("region", { name: "Set up Whisparr Sync" });
   expect(within(status).getByText("Checking the Whisparr Sync setup")).toBeDefined();
   expect(screen.getByLabelText("API key")).toBeDefined();
-  expect(
-    screen.queryByRole("button", { name: (name) => name.startsWith("Connection") }),
-  ).toBeNull();
+  expect(screen.queryByRole("region", { name: "Connection" })).toBeNull();
 });
 
 test("discarding puts the stored address back and takes the save bar away", async () => {
@@ -267,17 +265,14 @@ const SETTLED_FOLDER: FolderAgreementView = {
   roots: [{ root: "/media", mapping: "/data/media", refusal: null, pathsTried: [] }],
 };
 
+const EVERY_ROW = ["Change Whisparr", "Change Import webhook", "Change Folder /media"];
+
 test.each([
   {
     state: "a ready setup",
     setup: null,
-    cards: ["Whisparr Sync is set up", "Library sync", "Options"],
-    rows: [
-      "Connectionhttp://whisparr:6969",
-      "Import webhookhttp://cove:5073",
-      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
-      "Folder paths in Whisparr1 folder.",
-    ],
+    cards: ["Connected to Whisparr", "Settings", "Connection", "Library sync"],
+    rows: EVERY_ROW,
   },
   {
     state: "a failing connection",
@@ -287,11 +282,8 @@ test.each([
       reason: "keyRejected",
       agreement: null,
     }),
-    cards: ["Set up Whisparr Sync", "Options"],
-    rows: [
-      "Import webhookhttp://cove:5073",
-      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
-    ],
+    cards: ["Whisparr Sync has stopped", "Settings"],
+    rows: null,
   },
   {
     state: "a missing webhook",
@@ -301,46 +293,71 @@ test.each([
       reason: "notRegistered",
       agreement: null,
     }),
-    cards: ["Set up Whisparr Sync", "Library sync", "Options"],
-    rows: [
-      "Connectionhttp://whisparr:6969",
-      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
-      "Folder paths in Whisparr1 folder.",
-    ],
+    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
+    rows: ["Change Whisparr", "Change Folder /media"],
   },
   {
     state: "a setup read that failed",
     setup: () => jsonResponse({}, 500),
-    cards: ["Set up Whisparr Sync", "Library sync", "Options"],
-    rows: [
-      "Connectionhttp://whisparr:6969",
-      "Import webhookhttp://cove:5073",
-      "Imports and scansKeep both files. New files are not linked after a scan. Performers in scenes you own are listed in Whisparr.",
-      "Folder paths in Whisparr1 folder.",
-    ],
+    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
+    rows: EVERY_ROW,
   },
-])(
-  "with $state the page draws its cards and options rows in order",
-  async ({ setup, cards, rows }) => {
-    if (setup !== null) onRoute("GET", "setup", setup);
-    onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
-    const client = createTestQueryClient();
-    render(withQueryClient(<WhisparrSyncPage />, client));
-    await screen.findByRole("heading", { name: cards[0] });
-    await waitFor(() => {
-      expect(client.isFetching()).toBe(0);
-    });
+])("with $state the page draws its cards in order", async ({ setup, cards, rows }) => {
+  if (setup !== null) onRoute("GET", "setup", setup);
+  onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByRole("heading", { name: cards[0] });
+  await waitFor(() => {
+    expect(client.isFetching()).toBe(0);
+  });
 
-    expect(
-      screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(cards);
-    expect(
-      within(screen.getByRole("region", { name: "Options" }))
-        .getAllByRole("button", { expanded: false })
-        .map((row) => row.textContent),
-    ).toEqual(rows);
-  },
-);
+  expect(
+    screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
+  ).toEqual(cards);
+  if (rows === null) expect(screen.queryByRole("region", { name: "Connection" })).toBeNull();
+  else expect(connectionRows()).toEqual(rows);
+});
+
+test("the files that did not arrive stand above the status", async () => {
+  onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 1)));
+  render(withQueryClient(<WhisparrSyncPage />));
+  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+
+  expect(
+    screen
+      .getAllByRole("heading", { level: 3 })
+      .slice(0, 2)
+      .map((heading) => heading.textContent),
+  ).toEqual(["Cove did not import these files from Whisparr", "Connected to Whisparr"]);
+});
+
+test("before the first library sync the status leads to the Library sync card", async () => {
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  await user.click(
+    await screen.findByRole("link", { name: "add the scenes you have to Whisparr" }),
+  );
+
+  const card = screen.getByRole("region", { name: "Library sync" });
+  expect(document.activeElement?.contains(card)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+});
+
+test("once a library sync has run the status names no next step", async () => {
+  onRoute("GET", "sync/preview", {
+    view: null,
+    refusal: "none",
+    syncRunning: false,
+    recountFailed: false,
+    lastSyncedAt: "2026-12-01T09:00:00Z",
+  } satisfies SyncPreviewRead);
+  render(withQueryClient(<WhisparrSyncPage />));
+
+  expect(await screen.findByText("No import yet.")).toBeDefined();
+  expect(screen.queryByText(/^Next:/)).toBeNull();
+});
 
 test("a first run asks for the connection in the first of three steps, and Connect stores the pair Whisparr answered and has Cove find the webhook address", async () => {
   const answer = Promise.withResolvers<Response>();
@@ -366,7 +383,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
   onRoute("POST", "connection/test", CONNECTED);
   answer.resolve(jsonResponse(CONNECTED));
 
-  expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
@@ -485,7 +502,7 @@ test("clearing the stored key returns to a first run that claims no connection",
   onRoute("POST", "connection/test", CONNECTED);
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
-  await screen.findByText(/^Connected to Whisparr/);
+  await screen.findByText("Connected to Whisparr 3.4.0.1500.");
   onRoute("PUT", "settings", () => {
     const view = { ...STORED, connection: { ...STORED.connection, keyIsSet: false } };
     onRoute("GET", "settings", view);
@@ -510,7 +527,7 @@ test("settings that could not be read draw no form over them, and Try again read
   onRoute("GET", "settings", STORED);
   await user.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("heading", { name: "Whisparr Sync is set up" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
 });
 
 test("a setup read Cove refused for want of a permission names it, and offers no Check again", async () => {
@@ -523,9 +540,6 @@ test("a setup read Cove refused for want of a permission names it, and offers no
   expect((await within(setupCard).findByRole("alert")).textContent).toBe(sentence);
   expect(within(setupCard).queryByRole("button", { name: "Check again" })).toBeNull();
   expect(screen.getByRole("button", { name: `Count what would sync. ${sentence}` })).toBeDefined();
-  expect(
-    screen.getByRole("button", { name: `Sync library to Whisparr. ${sentence}` }),
-  ).toBeDefined();
 });
 
 const WEBHOOK_MISSING = setupFailing({
@@ -562,9 +576,7 @@ test("a missing webhook offers one control in the step that asks for it, and not
   expect(within(current).getByRole("button", { name: "Connect Whisparr to Cove" })).toBeDefined();
   expect(screen.queryByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeNull();
   expect(screen.queryByText(BY_HAND)).toBeNull();
-  expect(
-    screen.queryByRole("button", { name: (name) => name.startsWith("Import webhook") }),
-  ).toBeNull();
+  expect(connectionRows()).toEqual(["Change Whisparr"]);
 });
 
 test("Connect Whisparr to Cove lets Cove find the address, says Whisparr is trying while it runs, and then names the address Whisparr reached", async () => {
@@ -609,7 +621,7 @@ test("Connect Whisparr to Cove lets Cove find the address, says Whisparr is tryi
     "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://172.18.0.5:5073.",
   );
   expect(screen.getByRole("listitem", { current: "step" }).textContent).toMatch(
-    /^FailedCheck folders and Whisparr settings/,
+    /^3FailedCheck folders and Whisparr settings/,
   );
 });
 
@@ -647,10 +659,10 @@ test("when Whisparr reached no address, each is listed with what stopped it, and
   expect(field.placeholder).toBe("http://192.168.1.10:5073");
   expect(
     screen.getByText(
-      "The address of the computer Cove runs on, as Whisparr sees it, with Cove's port.",
+      "Whisparr calls this address when a download finishes. Use the address of the computer Cove runs on, with Cove's port.",
     ),
   ).toBeDefined();
-  expect(screen.getByText(BY_HAND).closest("details")?.open).toBe(false);
+  expect(screen.getByRole("button", { name: BY_HAND, expanded: false })).toBeDefined();
 
   await user.type(field, "http://192.168.1.10:5073");
   await user.click(screen.getByRole("button", { name: "Try this address" }));
@@ -720,7 +732,7 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
     ],
   } satisfies CallbackView);
   const user = await openPage();
-  await user.click(optionsRow("Import webhook"));
+  await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
   const field = screen.getByRole<HTMLInputElement>("textbox", {
     name: "Address Whisparr can reach Cove at",
   });
@@ -737,11 +749,18 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
     { callbackAddress: "http://no-such-host:5073" },
   ]);
   expect(field.value).toBe("http://no-such-host:5073");
-  await user.click(optionsRow("Import webhook"));
-  expect(optionsRow("Import webhook").textContent).toBe("Import webhookhttp://cove:5073");
+  expect(screen.getByText("http://cove:5073")).toBeDefined();
+
+  // An address that is not registered is on no other part of the page, so the row says it is dropped.
+  await user.click(screen.getByRole("button", { name: "Cancel Import webhook" }));
+  await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
+  expect(
+    screen.getByRole<HTMLInputElement>("textbox", { name: "Address Whisparr can reach Cove at" })
+      .value,
+  ).toBe("http://cove:5073");
 });
 
-test("Whisparr's own messages have a section of their own after Library sync, with a link to its status page", async () => {
+test("Whisparr's own messages open in the status card, with a link to its status page", async () => {
   onRoute("GET", "whisparr-health", {
     outcome: "read",
     messages: [
@@ -752,19 +771,12 @@ test("Whisparr's own messages have a section of their own after Library sync, wi
       },
     ],
   } satisfies WhisparrHealthView);
-  await openPage();
+  const user = await openPage();
 
-  const headings = screen
-    .getAllByRole("heading", { level: 3 })
-    .map((heading) => heading.textContent);
+  const messages = within(screen.getByRole("region", { name: "Status" }));
+  await user.click(await messages.findByRole("button", { name: "Whisparr reports 1 problem" }));
   expect(
-    headings.slice(headings.indexOf("Library sync"), headings.indexOf("Library sync") + 2),
-  ).toEqual(["Library sync", "Messages from Whisparr"]);
-  const messages = within(screen.getByRole("region", { name: "Messages from Whisparr" }));
-  expect(
-    messages.getByText(
-      "Whisparr reports these about itself. Setup does not need them. Fix them in Whisparr when you want it to find and download scenes.",
-    ),
+    messages.getByText("These are about Whisparr, not about Whisparr Sync. Fix them in Whisparr."),
   ).toBeDefined();
   expect(messages.getByText("Unable to communicate with SABnzbd.")).toBeDefined();
   expect(messages.getByRole<HTMLAnchorElement>("link", { name: /Wiki/ }).href).toBe(
@@ -773,11 +785,9 @@ test("Whisparr's own messages have a section of their own after Library sync, wi
   expect(
     messages.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's System → Status/ }).href,
   ).toBe("http://whisparr:6969/system/status");
-  const setupCard = within(screen.getByRole("region", { name: "Whisparr Sync is set up" }));
-  expect(setupCard.queryByText("Unable to communicate with SABnzbd.")).toBeNull();
 });
 
-test("a folder whose path a root folder check asks for is listed with that check, and Options has no folders row", async () => {
+test("a folder whose path a root folder check asks for is listed with that check, and the connection card keeps the others", async () => {
   answerSetup(
     setupFailing({
       kind: "rootFolders",
@@ -798,8 +808,9 @@ test("a folder whose path a root folder check asks for is listed with that check
   const asked = await screen.findByRole("region", { name: "Folder paths in Whisparr" });
   expect(asked.textContent).toContain("/other");
   expect(asked.textContent).not.toContain("/media");
-  expect(optionsRow("Connection")).toBeDefined();
-  expect(
-    screen.queryByRole("button", { name: (name) => name.startsWith("Folder paths in Whisparr") }),
-  ).toBeNull();
+  expect(connectionRows()).toEqual([
+    "Change Whisparr",
+    "Change Import webhook",
+    "Change Folder /media",
+  ]);
 });

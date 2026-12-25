@@ -45,16 +45,20 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
       ...overrides,
     },
     connectionReason,
-    mode: "options",
+    mode: "connection",
     whisparrBase: "http://whisparr:6969",
   });
 }
 
 afterEach(cleanup);
 
-test("a failed connection check makes Try this address unavailable, says why beside it, and leaves the URL to copy", () => {
+const openByHand = () =>
+  userEvent.click(screen.getByRole("button", { name: "Add the webhook in Whisparr yourself" }));
+
+test("a failed connection check makes Try this address unavailable, says why beside it, and leaves the URL to copy", async () => {
   const reason = "Unavailable until the Whisparr connection check passes.";
   render(form({}, reason));
+  await openByHand();
 
   expect(
     screen
@@ -67,7 +71,7 @@ test("a failed connection check makes Try this address unavailable, says why bes
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Copy URL" }).disabled).toBe(false);
 });
 
-test("each copy outcome is drawn beside the control that copied", () => {
+test("each copy outcome is drawn beside the control that copied", async () => {
   const rowOf = (name: string): HTMLElement => {
     const row = screen.getByRole("button", { name }).closest<HTMLElement>("div.flex");
     if (row === null) throw new Error(`no row holds ${name}`);
@@ -75,11 +79,13 @@ test("each copy outcome is drawn beside the control that copied", () => {
   };
 
   render(form({ copyResult: { status: "copied", target: "secret" } }));
+  await openByHand();
   expect(within(rowOf("Copy header value")).getByText(WEBHOOK_ADDRESS_COPIED)).toBeDefined();
   expect(within(rowOf("Copy URL")).queryByText(WEBHOOK_ADDRESS_COPIED)).toBeNull();
   cleanup();
 
   render(form({ copyResult: { status: "failed", target: "secret" } }));
+  await openByHand();
   expect(
     within(rowOf("Copy header value")).getByText(WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED),
   ).toBeDefined();
@@ -92,6 +98,7 @@ test("the header a webhook added by hand needs is shown with its value masked an
   const { container: host } = render(
     form({ copy: () => copied.push("url"), copySecret: () => copied.push("secret") }),
   );
+  await openByHand();
 
   expect(host.textContent).toContain(
     'Add a Webhook connection in Whisparr\'s Settings → Connect (opens in a new tab). Paste the URL into "Webhook URL". Add this header under "Headers".',

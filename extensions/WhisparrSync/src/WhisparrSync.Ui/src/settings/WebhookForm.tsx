@@ -2,7 +2,7 @@
  * The import webhook's controls. The setup card draws them in its webhook step: one control that
  * lets Cove find an address Whisparr reaches it at, and, once Whisparr reached none, the addresses
  * it tried, a field for an address the reader knows and the steps to add the webhook by hand. The
- * options card draws the field and the steps at all times.
+ * connection card draws the field and the steps at all times.
  *
  * Neither the URL shown nor the one copied carries the secret. A webhook added by hand carries it
  * in a header, as a registration does.
@@ -20,7 +20,7 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
+import { Disclosure } from "./Disclosure";
 import {
   NOTHING_TO_COPY,
   REGISTRATION_WOULD_LOCK_COVE_DOWN,
@@ -58,8 +58,8 @@ export function WebhookForm({
   registration: UseRegistration;
   /** Why nothing can be registered while the connection check fails, or null once it passed. */
   connectionReason: string | null;
-  /** The setup card's webhook step, or the options card's Import webhook row. */
-  mode: "setup" | "options";
+  /** The setup card's webhook step, or the connection card's Import webhook row. */
+  mode: "setup" | "connection";
   /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
@@ -69,8 +69,8 @@ export function WebhookForm({
   const [offered, setOffered] = useState(false);
   const failed = unreached.length > 0 || refusal !== null;
   if (failed && !offered) setOffered(true);
-  const withAddress = mode === "options" || failed || offered;
-  const address = registration.address ?? (mode === "options" ? (view?.coveAddress ?? "") : "");
+  const withAddress = mode === "connection" || failed || offered;
+  const address = registration.address ?? (mode === "connection" ? (view?.coveAddress ?? "") : "");
 
   let registerAnswer: string | null = null;
   if (registerFailed) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
@@ -146,12 +146,9 @@ export function WebhookForm({
               </div>
             )}
           </Field>
-          <details>
-            <summary className={DISCLOSURE_SUMMARY_CLASS}>{WEBHOOK_BY_HAND_TITLE}</summary>
-            <div className="mt-3">
-              <ByHand registration={registration} whisparrBase={whisparrBase} />
-            </div>
-          </details>
+          <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
+            <ByHand registration={registration} whisparrBase={whisparrBase} />
+          </Disclosure>
         </>
       ) : null}
     </div>

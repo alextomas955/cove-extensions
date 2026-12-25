@@ -124,7 +124,7 @@ describe("the sentence for videos that cannot be matched agrees with their numbe
 describe("a connection failure reads the same on the test and on the setup check", () => {
   it("names the address where one is known", () => {
     expect(copy.connectionFailure("unreachable", "http://whisparr:6969")).toBe(
-      "Cove could not reach Whisparr at http://whisparr:6969. Start Whisparr, or correct the address.",
+      "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
     );
     expect(copy.connectionFailure("unreachable", "http://localhost:6969")).toBe(
       "Cove could not reach Whisparr at http://localhost:6969. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.",

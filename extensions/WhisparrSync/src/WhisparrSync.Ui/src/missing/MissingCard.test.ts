@@ -289,7 +289,7 @@ test("a refusal that names the settings path links to the settings page", () => 
   });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.parentElement?.textContent).toBe(
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
   );
 });
 

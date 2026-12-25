@@ -1,8 +1,7 @@
 /**
- * The setup card. Until the setup is ready it shows three numbered steps, each done, current or
- * upcoming, and holds the controls of the current one. Once ready it names the connected Whisparr,
- * the import webhook's state and any check that warns. Cove changes nothing in Whisparr until then,
- * so this card comes first.
+ * The first card of the page. Until the setup is ready it shows three numbered steps, each done,
+ * current or upcoming, and holds the controls of the current one. Once ready it is the status: the
+ * connected Whisparr, the last import, what Whisparr reports and any check that warns.
  */
 import { useId, type ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -41,32 +40,36 @@ import {
   SETUP_FAILED,
   SETUP_IS_BEING_CHECKED,
   SETUP_NEEDS_VIDEOS_VIEW,
-  SETUP_READY,
+  SETUP_STOPPED,
   SETUP_TITLE,
   SETUP_WARNING,
   WAITING_FOR_WHISPARR,
   setupPassedChecks,
 } from "../common/ui/copy";
 import { OFF_SCREEN } from "../common/ui/offScreen";
-import { DISCLOSURE_SUMMARY_CLASS } from "../common/ui/textRoles";
+import { IN_TEXT_LINK_CLASS } from "../common/ui/textRoles";
 import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
   CONNECT_SAVE_FAILED,
   connectedInstanceSentence,
+  connectedTitle,
   lastReachableSentence,
   REGISTRATION_WOULD_LOCK_COVE_DOWN,
-  setupCheckedSentence,
   LESS_PRIVATE_FORM_NOTE,
+  NEXT_STEP,
+  NEXT_STEP_SYNC,
   SETUP_CONNECT,
   SETUP_CONNECTING,
   SETUP_STEP_CHECKS,
   SETUP_STEP_CONNECT,
   SETUP_STEP_DONE,
   SETUP_STEP_WEBHOOK,
+  STATUS_TITLE,
   WEBHOOK_STATUS_NOT_READ,
   webhookReachedSentence,
 } from "./settingsCopy";
 import { testUnavailability, type TransientTest } from "./connectLogic";
+import { Disclosure } from "./Disclosure";
 import {
   describeRegistration,
   registrationRead,
@@ -86,6 +89,7 @@ import {
 import type { UseSetupCheck } from "./useSetupCheck";
 import { useSettingFix, type UseSettingFix } from "./useSettingFix";
 import type { SaveState } from "./useSettingsDraft";
+import { WhisparrMessages } from "./WhisparrMessages";
 
 interface ConnectFormProps extends ConnectionFieldsProps {
   test: TransientTest;
@@ -110,6 +114,8 @@ interface CheckedSetupProps {
   webhookForm: ReactNode;
   /** Drawn in the checks step while a root folder check asks for a path, or null. */
   folderPrompts: ReactNode;
+  /** Moves to the library sync, which the status names while no sync ever ran, or null. */
+  onGoToSync: (() => void) | null;
 }
 
 interface RegistrationRead {
@@ -154,6 +160,9 @@ function CheckedSetup(props: Readonly<CheckedSetupProps>) {
   );
 }
 
+/** The id of the element that holds the Library sync card. */
+export const LIBRARY_SYNC_ID = "whisparr-library-sync";
+
 const baseOf = ({ webAddress, connection }: WhisparrSyncSettingsView) =>
   whisparrBase(webAddress, connection.address);
 
@@ -166,6 +175,7 @@ function CheckedSetupCard({
   testAnswered,
   webhookForm,
   folderPrompts,
+  onGoToSync,
   fix,
 }: Readonly<CheckedSetupProps & { fix: UseSettingFix }>) {
   // Check again would show a reading that the next read refuses again, so it is not offered.
@@ -208,12 +218,44 @@ function CheckedSetupCard({
     const item = items.find((candidate) => candidate.kind === kind);
     return item === undefined ? null : reasonOf(item, true);
   };
-  const ready = view?.ready === true;
-  const checkedAt = view === null ? null : describeInstant(view.checkedAtUtc, now);
+  if (view?.ready === true) {
+    const noImportYet =
+      registration.view?.status === "registered" && registration.view.lastImportAtUtc === null;
+    return (
+      <StatusCard version={settings.connection.recordedVersion} checkAgain={checkAgain}>
+        {setup.checkFailed ? (
+          <p>
+            <StatusText kind="error" size="sm">
+              {SETUP_CHECK_AGAIN_FAILED}
+            </StatusText>
+          </p>
+        ) : null}
+        {region.outage ? <RefusalNotice reason={READ_IS_STALE} /> : null}
+        <RegistrationStatus
+          registration={registration}
+          now={now}
+          size="sm"
+          // The next step says more than that no import arrived.
+          sentenceShown={onGoToSync === null || !noImportYet}
+        />
+        {onGoToSync === null ? null : <NextStep onGoToSync={onGoToSync} />}
+        <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
+        <WhisparrMessages whisparrBase={base} />
+        <PassedChecks
+          items={items.filter((item) => item.state === "passed")}
+          when={describeInstant(view.checkedAtUtc, now) ?? view.checkedAtUtc}
+        />
+      </StatusCard>
+    );
+  }
   // The connection and webhook steps each test through their own control. Check again is offered
-  // where nothing else runs the checks: on the ready card, in the checks step, and where no
-  // reading arrived to show a step at all.
-  const checkAgainInHeader = ready || region.status === "failed" || region.status === "empty";
+  // where nothing else runs the checks: in the checks step, and where no reading arrived to show a
+  // step at all.
+  const checkAgainInHeader = region.status === "failed" || region.status === "empty";
+  const stopped =
+    steps.connect === "current" &&
+    steps.currentFailed &&
+    registration.view?.status === "registered";
 
   const connected = connectedInstanceSentence(
     settings.connection.recordedVersion,
@@ -222,14 +264,7 @@ function CheckedSetupCard({
 
   return (
     <SectionCard
-      title={ready ? SETUP_READY : SETUP_TITLE}
-      badge={
-        ready ? (
-          <HueText hue="green">
-            <StateGlyph iconKey="check" className="h-5 w-5" />
-          </HueText>
-        ) : undefined
-      }
+      title={stopped ? SETUP_STOPPED : SETUP_TITLE}
       headerRight={checkAgainInHeader ? checkAgain : undefined}
     >
       {/* With no result on screen, the failed read's own sentence already says so. */}
@@ -249,60 +284,42 @@ function CheckedSetupCard({
         }
         outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
         content={
-          ready ? (
-            <>
-              {/* The two standing lines, at one size and one indent. */}
-              <div className="space-y-1">
-                <p className={HELPER_CLASS}>{connected}</p>
-                <div className="flex flex-wrap items-baseline gap-x-2">
+          <Steps
+            steps={steps}
+            failed={steps.currentFailed}
+            details={{
+              connect: <StatusText kind="muted">{connected}</StatusText>,
+              webhook:
+                registration.view?.status === "registered" ? (
+                  <StatusText kind="muted">
+                    {webhookReachedSentence(registration.view.coveAddress)}
+                  </StatusText>
+                ) : (
                   <RegistrationStatus registration={registration} now={now} />
-                </div>
-                {checkedAt === null ? null : (
-                  <p className={HELPER_CLASS}>{setupCheckedSentence(checkedAt)}</p>
-                )}
-              </div>
-              <ReadyChecks items={items} reasonOf={reasonOf} />
-            </>
-          ) : (
-            <>
-              <Steps
-                steps={steps}
-                failed={steps.currentFailed}
-                details={{
-                  connect: <StatusText kind="muted">{connected}</StatusText>,
-                  webhook:
-                    registration.view?.status === "registered" ? (
-                      <StatusText kind="muted">
-                        {webhookReachedSentence(registration.view.coveAddress)}
-                      </StatusText>
-                    ) : (
-                      <RegistrationStatus registration={registration} now={now} />
-                    ),
-                }}
-                leads={{
-                  connect: testAnswered ? null : leadOf("connection"),
-                  // The step's own body says what is missing.
-                  webhook: webhookMissing(items) ? null : leadOf("callback"),
-                }}
-                connect={
-                  <>
-                    {connectionUnreachable(items) ? (
-                      <LastReachable settings={settings} now={now} />
-                    ) : null}
-                    {connectionControls}
-                  </>
-                }
-                webhook={webhookForm}
-                checks={
-                  <>
-                    <CheckList items={steps.outstanding} reasonOf={reasonOf} />
-                    {folderPrompts}
-                    <div>{checkAgain}</div>
-                  </>
-                }
-              />
-            </>
-          )
+                ),
+            }}
+            leads={{
+              connect: testAnswered ? null : leadOf("connection"),
+              // The step's own body says what is missing.
+              webhook: webhookMissing(items) ? null : leadOf("callback"),
+            }}
+            connect={
+              <>
+                {connectionUnreachable(items) ? (
+                  <LastReachable settings={settings} now={now} />
+                ) : null}
+                {connectionControls}
+              </>
+            }
+            webhook={webhookForm}
+            checks={
+              <>
+                <CheckList items={steps.outstanding} reasonOf={reasonOf} />
+                {folderPrompts}
+                <div>{checkAgain}</div>
+              </>
+            }
+          />
         }
         // Unreachable: every answer carries the checks. Given the failed node so that reaching it
         // states something.
@@ -315,6 +332,51 @@ function CheckedSetupCard({
         }
       />
     </SectionCard>
+  );
+}
+
+/** Whisparr answers and no check fails. */
+function StatusCard({
+  version,
+  checkAgain,
+  children,
+}: Readonly<{ version: string | null; checkAgain: ReactNode; children: ReactNode }>) {
+  return (
+    <section aria-label={STATUS_TITLE}>
+      <SectionCard>
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
+          <div className="min-w-0 space-y-1 sm:flex-1">
+            <div className="flex items-center gap-2">
+              <HueText hue="green">
+                <StateGlyph iconKey="check" className="h-5 w-5 shrink-0" />
+              </HueText>
+              <h3 className="text-base font-semibold text-foreground">{connectedTitle(version)}</h3>
+            </div>
+            {children}
+          </div>
+          <div className="shrink-0 self-start">{checkAgain}</div>
+        </div>
+      </SectionCard>
+    </section>
+  );
+}
+
+function NextStep({ onGoToSync }: Readonly<{ onGoToSync: () => void }>) {
+  return (
+    <p className="text-sm text-secondary">
+      {NEXT_STEP}{" "}
+      <a
+        href={`#${LIBRARY_SYNC_ID}`}
+        className={IN_TEXT_LINK_CLASS}
+        onClick={(event) => {
+          event.preventDefault();
+          onGoToSync();
+        }}
+      >
+        {NEXT_STEP_SYNC}
+      </a>
+      .
+    </p>
   );
 }
 
@@ -419,9 +481,14 @@ function Step({
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${failed ? FAILED_MARKER_CLASS : MARKER_CLASS[state]}`}
         style={failed ? { color: failedColor, borderColor: failedColor } : undefined}
       >
-        {state === "done" ? <Marked glyph="check" text={SETUP_STEP_DONE} /> : null}
-        {failed ? <Marked glyph="ban" text={SETUP_FAILED} /> : null}
-        {state === "done" || failed ? null : number}
+        {state === "done" ? (
+          <>
+            <StateGlyph iconKey="check" />
+            <span style={OFF_SCREEN}>{SETUP_STEP_DONE}</span>
+          </>
+        ) : null}
+        {state === "done" ? null : number}
+        {failed ? <span style={OFF_SCREEN}>{SETUP_FAILED}</span> : null}
       </span>
       <div className="min-w-0 flex-1 space-y-3">
         <div>
@@ -434,16 +501,6 @@ function Step({
         {children}
       </div>
     </li>
-  );
-}
-
-// A marker glyph, and the word it stands for where the glyph is not read.
-function Marked({ glyph, text }: Readonly<{ glyph: "check" | "ban"; text: string }>) {
-  return (
-    <>
-      <StateGlyph iconKey={glyph} />
-      <span style={OFF_SCREEN}>{text}</span>
-    </>
   );
 }
 
@@ -503,34 +560,24 @@ function CheckAgain({ setup, fix }: Readonly<{ setup: UseSetupCheck; fix: UseSet
 
 type ReasonOf = (item: SetupCheckItem, lead: boolean) => ReactNode;
 
-function ReadyChecks({
+function PassedChecks({
   items,
-  reasonOf,
-}: Readonly<{
-  items: readonly SetupCheckItem[];
-  reasonOf: ReasonOf;
-}>) {
-  const passed = items.filter((item) => item.state === "passed");
-  return (
-    <>
-      <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
-      {passed.length === 0 ? null : (
-        <details>
-          <summary className={DISCLOSURE_SUMMARY_CLASS}>{setupPassedChecks(passed.length)}</summary>
-          <ul className="mt-3 grid list-none grid-cols-1 gap-2 md:grid-cols-2">
-            {passed.map((item) => (
-              <li key={keyOf(item)} className="flex min-w-0 items-center gap-2 text-sm">
-                <HueText hue="green">
-                  <StateGlyph iconKey="check" />
-                </HueText>
-                <span className="text-foreground">{SETUP_CHECK_NAME[item.kind]}</span>
-                <Subject item={item} />
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </>
+  when,
+}: Readonly<{ items: readonly SetupCheckItem[]; when: string }>) {
+  return items.length === 0 ? null : (
+    <Disclosure summary={setupPassedChecks(items.length, when)}>
+      <ul className="list-none space-y-2">
+        {items.map((item) => (
+          <li key={keyOf(item)} className="flex min-w-0 items-center gap-2 text-sm">
+            <HueText hue="green">
+              <StateGlyph iconKey="check" className="h-4 w-4 shrink-0" />
+            </HueText>
+            <span className="text-foreground">{SETUP_CHECK_NAME[item.kind]}</span>
+            <Subject item={item} />
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
   );
 }
 
@@ -599,9 +646,16 @@ function Reason({
   if (sentence === null) return null;
   const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
   return failed ? (
-    <p>
-      <StatusText kind="error">{placed}</StatusText>
-    </p>
+    <div role="alert" className="flex items-start gap-2">
+      <HueText hue="red">
+        <StateGlyph iconKey="ban" className="mt-0.5 h-4 w-4 shrink-0" />
+      </HueText>
+      <p className="min-w-0 break-words">
+        <StatusText kind="error" size="sm">
+          {placed}
+        </StatusText>
+      </p>
+    </div>
   ) : (
     <p className={HELPER_CLASS}>{placed}</p>
   );
@@ -614,9 +668,33 @@ function Reason({
 function RegistrationStatus({
   registration,
   now,
-}: Readonly<{ registration: RegistrationRead; now: number }>) {
+  size,
+  sentenceShown = true,
+}: Readonly<{
+  registration: RegistrationRead;
+  now: number;
+  size?: "sm";
+  /** False where another line stands in for the status sentence. */
+  sentenceShown?: boolean;
+}>) {
   const { view, readFailed } = registration;
-  const status = <RegisteredStatus view={view} now={now} />;
+  const described = view === null ? null : describeRegistration(view, now);
+  const status = (
+    <>
+      {described !== null && sentenceShown ? (
+        <p>
+          <StatusText kind={described.tone} size={size}>
+            {described.sentence}
+          </StatusText>
+        </p>
+      ) : null}
+      {view !== null && shouldShowLessPrivateFormNote(view) ? (
+        <div className="w-full">
+          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} />
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <AsyncRegion
       state={deriveAsyncRegionState(registrationRead(view, readFailed))}
@@ -624,23 +702,14 @@ function RegistrationStatus({
       outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
       content={status}
       empty={status}
-      failed={<StatusText kind="error">{WEBHOOK_STATUS_NOT_READ}</StatusText>}
+      failed={
+        <p>
+          <StatusText kind="error" size={size}>
+            {WEBHOOK_STATUS_NOT_READ}
+          </StatusText>
+        </p>
+      }
     />
-  );
-}
-
-function RegisteredStatus({ view, now }: Readonly<{ view: CallbackView | null; now: number }>) {
-  if (view === null) return null;
-  const described = describeRegistration(view, now);
-  return (
-    <>
-      <StatusText kind={described.tone}>{described.sentence}</StatusText>
-      {shouldShowLessPrivateFormNote(view) ? (
-        <div className="w-full">
-          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} />
-        </div>
-      ) : null}
-    </>
   );
 }
 

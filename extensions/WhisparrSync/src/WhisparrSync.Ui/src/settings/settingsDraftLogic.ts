@@ -49,7 +49,7 @@ export type UnsavedField =
   | "linkAfterScan"
   | "performersInWhisparr";
 
-/** In the order the page draws the controls that hold them. */
+/** In the order the save bar names them. */
 const FIELD_ORDER: readonly UnsavedField[] = [
   "address",
   "apiKey",

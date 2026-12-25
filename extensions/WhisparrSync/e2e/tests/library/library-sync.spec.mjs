@@ -48,7 +48,7 @@ const RUN_BUDGET_MS = 240_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const countValue = (page, label) =>
-  page.getByText(label, { exact: true }).locator("xpath=following-sibling::*[1]");
+  page.getByText(label, { exact: true }).locator("xpath=preceding-sibling::*[1]");
 
 async function countAndRead(page, name) {
   await page.getByRole("button", { name, exact: true }).click();

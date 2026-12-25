@@ -15,7 +15,7 @@ fail. Each one sends you somewhere different.
 | The page says                                                                                                                                                                             | What it means                                                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Enter the full Whisparr address, with http:// or https://.                                                                                                                                | The address has no `http://` or `https://` in front, so nothing was tried.                                                            |
-| Cove could not reach Whisparr at \<address\>…                                                                                                                                             | The request left Cove and got no answer. Check the address and port, and that Whisparr is running. In Docker, do not use `localhost`. |
+| Whisparr did not answer at \<address\>… / Cove could not reach Whisparr at \<address\>…                                                                                                   | The request left Cove and got no answer. Check the address and port, and that Whisparr is running. In Docker, do not use `localhost`. |
 | Whisparr refused the API key…                                                                                                                                                             | Something answered and refused the key. Check the key, not the address.                                                               |
 | \<address\> is not the Whisparr API…                                                                                                                                                      | Something is at that address, but it is not Whisparr's API.                                                                           |
 | That address is \<app\> \<version\>. Enter the Whisparr v5 address. / That address is Whisparr \<version\>. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance. | Whisparr's API answered on a version this extension does not manage, or another \*arr application answered in its place.              |
@@ -48,7 +48,7 @@ words:
 - The **Whisparr Sync** widget on Cove's dashboard: _Cove could not reach Whisparr._ Select **Try
   again**. Cove also asks again by itself for some minutes. When only the queue did not answer,
   **Queue** reads **Could not read**.
-- The **Messages from Whisparr** section of the settings tab: _Cove could not read the messages
+- The **Status** card of the settings tab: _Cove could not read the messages
   from Whisparr._ Select **Try again** beside it.
 
 When a **Try again** finds Whisparr still not running, Cove keeps that result for 10 seconds, and
@@ -83,9 +83,9 @@ own words:
   permission._
 - The Missing tab: _Your Cove account cannot read this list. It needs the Videos view permission._
   The tab shows no search, filters or buttons.
-- The setup section of the settings tab, and every action that changes Whisparr: _Your Cove account
+- The setup card of the settings tab, and every action that changes Whisparr: _Your Cove account
   cannot read the Whisparr Sync setup. It needs the Videos view permission._ The action stays
-  unavailable. The setup section shows no **Check again**.
+  unavailable. The setup card shows no **Check again**.
 
 ### A page says your Cove account cannot change Whisparr
 
@@ -223,7 +223,7 @@ yourself** and follow the steps there. See [Import webhook](./settings#import-we
 The page says _Whisparr refused the webhook. Whisparr said:_ followed by Whisparr's answer.
 Whisparr reached the address, but did not save the webhook. Correct what Whisparr names, then
 select **Try this address** again. If Whisparr already has the webhook, the field is in the
-**Import webhook** row under **Options**.
+**Import webhook** row under **Connection**. Select **Change** to open it.
 
 ### Connecting signs you out
 
@@ -242,17 +242,17 @@ then select **Connect Whisparr to Cove** again.
 
 ### The status line says no import has reached Cove
 
-_Import webhook registered. No import yet._ is what a wrong webhook URL looks like. Whisparr's
-**Test** of the connection is not an import and does not count. If Whisparr has imported something
-since you registered, open **Import webhook** under **Options**, check **Address Whisparr can
-reach Cove at** and select **Try this address**.
+_No import yet._ is what a wrong webhook URL looks like. Whisparr's **Test** of the connection is
+not an import and does not count. If Whisparr has imported something since you registered, under
+**Connection**, select **Change** beside **Import webhook**, check **Address Whisparr can reach Cove
+at** and select **Try this address**.
 
 ### The page says the webhook secret is in the URL
 
-The note reads _The webhook secret is in the URL, where proxies can log it._ Deliveries carry
-the webhook secret in the URL, where proxies and load balancers record it. Under **Options →
-Import webhook**, select **Try this address** to move the secret into a request header. The note
-clears itself once a delivery arrives that way.
+The note reads _The webhook secret is in the URL, where proxies can log it._ Deliveries carry the
+webhook secret in the URL, where proxies and load balancers record it. Under **Connection**, select
+**Change** beside **Import webhook**, then **Try this address** to move the secret into a request
+header. The note clears itself once a delivery arrives that way.
 
 ## Imports
 
@@ -274,8 +274,7 @@ older.
 
 ### Files that did not reach your library
 
-The card _Cove did not import these files from Whisparr_ appears on the settings tab, under the setup
-check, only when there is something to list. It groups the files by reason:
+The card _Cove did not import these files from Whisparr_ appears at the top of the settings tab only when there is something to list. It groups the files by reason:
 
 | The page says                                       | What to do                                                                                                                                                                                                                                         |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -479,18 +478,18 @@ change_ after any button. There, the last two also say _Nothing was changed._ Af
 do not, because the scene can be unmonitored already: a refusal reads _Whisparr refused the request_,
 and no answer from Whisparr reads _Cove could not reach Whisparr_.
 
-| What you see                                                                                                                           | What it means                                                                                                                                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.                                                            | On an action that adds. Cove reads the quality profile before the root folder, so an instance offering neither names the quality profile.                                                                                                                                                                                                                |
-| Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.                                                        | On an action that adds.                                                                                                                                                                                                                                                                                                                                  |
-| Cove could not reach Whisparr. Check that Whisparr is running.                                                                         | No answer came from Whisparr. When the change itself got no answer, Whisparr may still have made it. Reload the page once Whisparr is running to see its state.                                                                                                                                                                                          |
-| Whisparr refused the change. The reason is in Whisparr's System → Log Files.                                                           | Whisparr refused.                                                                                                                                                                                                                                                                                                                                        |
-| Cove could not finish the change. Try again.                                                                                           | The request did not reach Whisparr, or failed inside Cove.                                                                                                                                                                                                                                                                                               |
-| Your Cove account does not have access to this studio. Nothing was changed.                                                            | Your Cove account has no access to this entity.                                                                                                                                                                                                                                                                                                          |
-| This is no longer in Whisparr. Reload the page.                                                                                        | On **Search all monitored** and **Add my scenes**. Whisparr no longer has the entity it had when the page opened.                                                                                                                                                                                                                                        |
-| Whisparr's answer is too large for Cove to read. Reload the page.                                                                      | On any read or action. This extension's own limit, not a fault in Whisparr. A later request may be answered with less.                                                                                                                                                                                                                                   |
-| Whisparr accepted the change but does not show it yet. Reload the page.                                                                | The one case where something did happen. Whisparr accepted the change, and the read straight afterwards does not show it, so what Whisparr now has is unknown. No **Link my files** job started. Reload the page, then select **Link my files**, or **Monitor all scenes** again if you chose that. In a selection run the same entity counts as failed. |
-| Cove does not know this folder's path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync. | On an action that adds. The files are in a Cove library path that is not matched to one of Whisparr's root folders. Enter the path under [Folder paths in Whisparr](./settings#folder-paths-in-whisparr), then try again.                                                                                                                                |
+| What you see                                                                                                             | What it means                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.                                              | On an action that adds. Cove reads the quality profile before the root folder, so an instance offering neither names the quality profile.                                                                                                                                                                                                                |
+| Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.                                          | On an action that adds.                                                                                                                                                                                                                                                                                                                                  |
+| Cove could not reach Whisparr. Check that Whisparr is running.                                                           | No answer came from Whisparr. When the change itself got no answer, Whisparr may still have made it. Reload the page once Whisparr is running to see its state.                                                                                                                                                                                          |
+| Whisparr refused the change. The reason is in Whisparr's System → Log Files.                                             | Whisparr refused.                                                                                                                                                                                                                                                                                                                                        |
+| Cove could not finish the change. Try again.                                                                             | The request did not reach Whisparr, or failed inside Cove.                                                                                                                                                                                                                                                                                               |
+| Your Cove account does not have access to this studio. Nothing was changed.                                              | Your Cove account has no access to this entity.                                                                                                                                                                                                                                                                                                          |
+| This is no longer in Whisparr. Reload the page.                                                                          | On **Search all monitored** and **Add my scenes**. Whisparr no longer has the entity it had when the page opened.                                                                                                                                                                                                                                        |
+| Whisparr's answer is too large for Cove to read. Reload the page.                                                        | On any read or action. This extension's own limit, not a fault in Whisparr. A later request may be answered with less.                                                                                                                                                                                                                                   |
+| Whisparr accepted the change but does not show it yet. Reload the page.                                                  | The one case where something did happen. Whisparr accepted the change, and the read straight afterwards does not show it, so what Whisparr now has is unknown. No **Link my files** job started. Reload the page, then select **Link my files**, or **Monitor all scenes** again if you chose that. In a selection run the same entity counts as failed. |
+| Cove does not know this folder's path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync. | On an action that adds. The files are in a Cove library path that is not matched to one of Whisparr's root folders. Enter the path under [Folder paths in Whisparr](./settings#folder-paths-in-whisparr), then try again.                                                                                                                                |
 
 ### The scene tab shows a message
 

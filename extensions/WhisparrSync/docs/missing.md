@@ -52,7 +52,7 @@ Every row also starts a [Link my files](./linking) job for the entity, so Whispa
 you already have as on disk rather than missing. Every row registers the entity on the Whisparr root folder for the library path that holds most of
 its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
 agreed Whisparr folder for that library path, the panel says _Cove does not know this folder's
-path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr
+path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr
 Sync._ and nothing is sent.
 
 A row Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
