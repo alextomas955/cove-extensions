@@ -240,6 +240,20 @@ test("a link opens its page in a new tab after a separator, and closes the panel
   expect(answers).toEqual([null]);
 });
 
+test("a link that takes focus on a panel with no row is described by the reason for it", () => {
+  draw({
+    rows: [],
+    links: [{ key: "w", label: "Open in Whisparr", href: "http://whisparr:6969/studio/1" }],
+    notice: { kind: "line", mark: null, sentence: "Your Cove account cannot change Whisparr." },
+  });
+
+  const link = screen.getByRole("menuitem", {
+    name: "Open in Whisparr",
+    description: "Your Cove account cannot change Whisparr.",
+  });
+  expect(document.activeElement).toBe(link);
+});
+
 test.each([
   [true, [null]],
   [false, []],

@@ -197,8 +197,9 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
 
   // Mounted before any sentence arrives, because a screen reader announces a change to a region it
   // already knows and not a region that appears with its text in it. A sentence the panel opens
-  // with is not announced, so the Close row it explains takes it as its description. Under the
-  // heading, so a panel taller than the window does not scroll it out of sight.
+  // with is not announced, so on a panel with no row the link or the Close row that takes focus has it
+  // as its description. Under the heading, so a panel taller than the window does not scroll it out of
+  // sight.
   const status = (
     <div
       role="status"
@@ -270,6 +271,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
               href={link.href}
               target="_blank"
               rel="noreferrer"
+              aria-describedby={rows.length === 0 && notice !== null ? noticeId : undefined}
               onClick={leave}
               className={ONE_LINE_ROW_CLASS}
             >
