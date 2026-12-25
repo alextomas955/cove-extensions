@@ -78,8 +78,9 @@ Use the generated client package `Whisparr5.Net`.
 ## Where an e2e spec lives
 
 `e2e/tests/` holds one directory per capability, named the way the C# folders and the UI slices are:
-`monitoring`, `missing`, `scene`, `library`, `linking`, `import`, `settings`. `host` is the exception and holds
-the specs about the host contract rather than a capability of this extension. Playwright collects
+`monitoring`, `missing`, `scene`, `library`, `linking`, `import`, `settings`. `host` and `renaming`
+are the exceptions. `host` holds the specs about the host contract, and `renaming` holds the specs
+about the names a file gets with and without the Renamer in the same Cove. Playwright collects
 the directory recursively, so a new one needs no configuration.
 
 A `*.ui.spec.mjs` spec drives the browser against answers it supplies itself. It starts no
