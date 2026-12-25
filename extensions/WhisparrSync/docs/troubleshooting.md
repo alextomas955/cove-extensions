@@ -533,8 +533,9 @@ These messages have no box:
 
 - **No Search.** The scene is in Whisparr's download queue and the download has not failed, or the
   scene is not in Whisparr yet, or it is excluded.
-- **No Exclude.** The scene is excluded already, or it is monitored and the
-  [setup check](./settings#setup-check) has not passed.
+- **No Exclude.** The scene is excluded already.
+- **No buttons.** Cove could not read the scene from Whisparr, or your Cove account cannot change
+  Whisparr.
 
 ### Whisparr does not replace a file with a better one
 
