@@ -112,7 +112,8 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
     public Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
         => Task.FromResult<IReadOnlyList<HeldName>>(
             [.. Held.Where(row => row.Value.VideoId == videoId)
-                .Select(row => new HeldName(row.Key, AddedAt.GetValueOrDefault(row.Key)))
+                .Select(row => new HeldName(
+                    row.Value.FileId, row.Key, AddedAt.GetValueOrDefault(row.Key)))
                 .OrderBy(name => name.Path, StringComparer.Ordinal)]);
 
     public HashSet<int> WithNoDetails { get; } = [];

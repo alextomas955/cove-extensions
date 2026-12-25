@@ -222,10 +222,11 @@ internal sealed class CoveLibraryPort(
                 .AsNoTracking()
                 .Where(file => file.VideoId == videoId)
                 .OrderBy(file => file.Path)
-                .Select(file => new { file.Path, file.CreatedAt })
+                .Select(file => new { file.Id, file.Path, file.CreatedAt })
                 .ToListAsync(ct)
                 .ConfigureAwait(false))
             .Select(file => new HeldName(
+                file.Id,
                 file.Path,
                 new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
 

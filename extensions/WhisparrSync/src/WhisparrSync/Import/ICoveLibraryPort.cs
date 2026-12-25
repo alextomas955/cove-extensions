@@ -44,9 +44,9 @@ public sealed record LibraryImport(LibraryImportOutcome Outcome, int? VideoId)
 /// </remarks>
 public sealed record HeldFile(int FileId, int? VideoId);
 
-/// <summary>Where the library keeps one file, and when Cove first added that file.</summary>
+/// <summary>One file row, where the library keeps its file, and when Cove first added it.</summary>
 /// <remarks>A rename or a move inside Cove keeps the row, so it keeps the instant too.</remarks>
-public sealed record HeldName(string Path, DateTimeOffset AddedAtUtc);
+public sealed record HeldName(int FileId, string Path, DateTimeOffset AddedAtUtc);
 
 /// <summary>Which video a remote identifier names, or why none can be named.</summary>
 /// <remarks>

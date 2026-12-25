@@ -78,12 +78,12 @@ test("each replacement choice states what it does to the file Cove holds, and ch
   const keepBoth = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep both files",
     description:
-      "The scene holds both files and plays the file it played before. The old file stays in your library folder.",
+      "The scene holds both files and plays the file it played before. If Whisparr deletes the old file, the scene plays the new one.",
   });
   const keepNew = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep only the new file",
     description:
-      "The scene holds and plays only the new file. The old file stays in your library folder.",
+      "The scene holds and plays only the new file. If Cove linked the old file, it stays in your library folder.",
   });
   expect([keepBoth.checked, keepNew.checked]).toEqual([true, false]);
 
