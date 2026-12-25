@@ -58,9 +58,8 @@ internal sealed class WhisparrTransport(
     }
 
     // The settings every request through this transport is made under. The timeout set here is the
-    // longest any attempt may take, because no request can outlast the client's own. A streamed read
-    // is given all of it: the instance builds a large entity's whole answer before it sends the
-    // first header. Every other send bounds itself with the shorter RequestTimeout.
+    // longest any attempt may take, because no request can outlast the client's own. Each request
+    // names its own budget within it.
     internal static void Configure(HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -191,12 +190,13 @@ internal sealed class WhisparrTransport(
         Uri baseAddress,
         string apiKey,
         string path,
+        TimeSpan budget,
         Func<HttpResponseMessage, CancellationToken, Task<TResult>> consume,
         CancellationToken ct)
     {
         using var request = Compose(HttpMethod.Get, baseAddress, apiKey, path, null);
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(http.Timeout);
+        attempt.CancelAfter(budget);
 
         using var response = await http
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
@@ -206,16 +206,21 @@ internal sealed class WhisparrTransport(
 
     // Sent once, for the reason GeneratedSendAsync gives.
     internal async Task<WhisparrResponse> SendAsync(
-        Uri baseAddress, string apiKey, HttpMethod method, string path, JsonNode? body, CancellationToken ct)
+        Uri baseAddress,
+        string apiKey,
+        HttpMethod method,
+        string path,
+        JsonNode? body,
+        TimeSpan budget,
+        CancellationToken ct)
     {
         using var request = Compose(method, baseAddress, apiKey, path, body);
 
         // The whole attempt is bounded here, headers and body alike: the client's own timeout stops
         // at the headers once the body is asked for separately, so a body phase left to it runs
-        // until the instance gives up. A client given a shorter timeout than one request's is
-        // bounded by its own.
+        // until the instance gives up.
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(http.Timeout < RequestTimeout ? http.Timeout : RequestTimeout);
+        attempt.CancelAfter(budget);
 
         try
         {

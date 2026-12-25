@@ -224,7 +224,7 @@ public sealed class WhisparrClientTransportTests
     // what tells this bound from the caller's own token, and TaskCanceledException as the type is
     // what carries it into the unreachable classification.
     [Fact]
-    public async Task AnAnswerThatStallsAfterItsHeadersIsBoundedByTheConfiguredTimeout()
+    public async Task AnAnswerThatStallsAfterItsHeadersIsBoundedByTheBudgetOfItsRequest()
     {
         var stalling = new TaskCompletionSource();
         var (port, served) = Serving(
@@ -232,13 +232,18 @@ public sealed class WhisparrClientTransportTests
             _ => stalling.Task,
             connections: 1);
         var bound = TimeSpan.FromMilliseconds(400);
-        using var http = new HttpClient { Timeout = bound };
+        using var http = NewHttpClient();
         var started = Stopwatch.StartNew();
 
         var failure = await Assert.ThrowsAsync<TaskCanceledException>(
-            () => TestWhisparrClient
-                .Over(http, baseAddress: new Uri($"http://127.0.0.1:{port}"), apiKey: SomeKey)
-                .CreateNotificationAsync(new JsonObject(), TestContext.Current.CancellationToken));
+            () => TestWhisparrClient.TransportOver(http).SendAsync(
+                new Uri($"http://127.0.0.1:{port}"),
+                SomeKey,
+                HttpMethod.Post,
+                "api/v5/notification",
+                new JsonObject(),
+                bound,
+                TestContext.Current.CancellationToken));
 
         started.Stop();
         Assert.IsType<TimeoutException>(failure.InnerException);

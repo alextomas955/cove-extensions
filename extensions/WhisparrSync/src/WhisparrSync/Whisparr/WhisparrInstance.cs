@@ -97,5 +97,12 @@ internal sealed partial class WhisparrInstance(
 
     private Task<WhisparrResponse> ActAsync(
         HttpMethod method, string path, JsonNode body, CancellationToken ct)
-        => transport.SendAsync(binding.BaseAddress, binding.ApiKey, method, path, body, ct);
+        => transport.SendAsync(
+            binding.BaseAddress,
+            binding.ApiKey,
+            method,
+            path,
+            body,
+            WhisparrTransport.RequestTimeout,
+            ct);
 }

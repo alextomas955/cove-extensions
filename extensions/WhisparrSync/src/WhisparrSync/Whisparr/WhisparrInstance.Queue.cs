@@ -31,7 +31,14 @@ internal sealed partial class WhisparrInstance
         var path = string.Create(
             CultureInfo.InvariantCulture, $"{QueuePath}?page=1&pageSize={QueueRowsRead}&{named}");
         var answered = await transport
-            .SendAsync(binding.BaseAddress, binding.ApiKey, HttpMethod.Get, path, body: null, ct)
+            .SendAsync(
+                binding.BaseAddress,
+                binding.ApiKey,
+                HttpMethod.Get,
+                path,
+                body: null,
+                WhisparrTransport.RequestTimeout,
+                ct)
             .ConfigureAwait(false);
 
         if (answered.Outcome() is not MonitorRefusalKind.None)

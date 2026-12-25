@@ -119,6 +119,7 @@ internal sealed partial class WhisparrInstance
                     binding.BaseAddress,
                     binding.ApiKey,
                     ExclusionsPath,
+                    WhisparrTransport.RequestTimeout,
                     (response, token) => VisitRowsAsync(response, visit, token),
                     ct)
                 .ConfigureAwait(false);
