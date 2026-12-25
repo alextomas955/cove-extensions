@@ -59,6 +59,11 @@ export function setupFailing(failing: Omit<SetupCheckItem, "state">): SetupCheck
   };
 }
 
+/** A ready reading that states `renaming` about Whisparr's own file naming. */
+export function setupRenaming(renaming: Partial<SetupCheckView["renaming"]>): SetupCheckView {
+  return { ...SETUP_READY, renaming: { ...SETUP_READY.renaming, ...renaming } };
+}
+
 /** Answers the setup read with `view`. */
 export function answerSetup(view: SetupCheckView = SETUP_READY): void {
   onRoute("GET", "setup", view);

@@ -27,6 +27,7 @@ import { ConnectionControls } from "./ConnectionSection";
 import { FolderAgreementSection, FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
 import { OptionsSection } from "./OptionsSection";
+import { RenamingNotice } from "./RenamingNotice";
 import { SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WhisparrHealthSection } from "./WhisparrHealthSection";
@@ -193,6 +194,12 @@ function Connected({
 
   return (
     <>
+      <RenamingNotice
+        renaming={setup.view?.renaming ?? null}
+        connectionReason={connectionReason}
+        whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
+      />
+
       <SetupStatusSection
         setup={setup}
         settings={settings}

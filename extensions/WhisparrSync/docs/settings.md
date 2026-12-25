@@ -108,13 +108,21 @@ leaves the `.wsync` folder and its `.coveignore` file in place. See
 ### Whisparr's own file renaming
 
 Whisparr can name the files it downloads, and so can the Renamer extension. While Renamer is on, Cove
-turns **Rename Movies** and **Rename Scenes** off in Whisparr's **Settings → Media Management**, and
-this section says which of the two it turned off. If Whisparr does not accept the change, the
-**File renaming** check warns and says what to turn off yourself.
+turns **Rename Movies** and **Rename Scenes** off in Whisparr's **Settings → Media Management**. A
+notice at the top of this tab, _Renamer names your files_, then says which of the two it turned off.
+**Dismiss** takes the notice away. If Whisparr does not accept the change, the **File renaming** check
+warns and says what to turn off yourself.
 
 Without Renamer, or while it is off, the two settings are yours and Cove does not change them. Once
-you turn Renamer off, Cove can turn on again exactly what it turned off, when you ask it to. See
-[Who names a new download](./linking#who-names-a-new-download).
+you turn Renamer off, the notice reads _Renamer is off_ and holds two buttons:
+
+- **Turn on Whisparr's renaming** turns on again exactly what Cove turned off. It is unavailable
+  while Cove cannot reach Whisparr.
+- **Leave it off** changes nothing in Whisparr, and Cove does not ask again.
+
+The notice can take up to a minute to follow a change to Renamer. When you save a different Whisparr
+address, Cove forgets what it turned off, so turn the two settings on in Whisparr yourself if you
+want them. See [Who names a new download](./linking#who-names-a-new-download).
 
 ## Whisparr on your dashboard
 
@@ -127,11 +135,11 @@ The **Whisparr Sync** widget puts three facts on Cove's home dashboard. To add i
 
 The widget shows three rows:
 
-| Row             | What it shows                                                                                                                                        |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Setup**       | **Ready**, or **Not finished** with the check to fix first, such as _The Import webhook check failed._                                               |
-| **Queue**       | How many items are in Whisparr's download queue, such as **3 items**, or **Empty**. It counts every item, as Whisparr's queue badge does by default. |
-| **Last import** | When the last import reached Cove through the import webhook, or **None yet**.                                                                       |
+| Row             | What it shows                                                                                                                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Setup**       | **Ready**, or **Not finished** with the check to fix first, such as _The Import webhook check failed._ While Renamer is on, **Ready** also says that Cove turned Whisparr's file renaming off, until you select **Dismiss** on this tab. |
+| **Queue**       | How many items are in Whisparr's download queue, such as **3 items**, or **Empty**. It counts every item, as Whisparr's queue badge does by default.                                                                                     |
+| **Last import** | When the last import reached Cove through the import webhook, or **None yet**.                                                                                                                                                           |
 
 **Open settings** opens this tab, where each problem is stated and fixed. The widget offers it only
 to an account that Cove shows this tab to. See

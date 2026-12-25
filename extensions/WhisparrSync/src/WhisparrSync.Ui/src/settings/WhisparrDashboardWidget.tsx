@@ -12,6 +12,7 @@ import { Button, HueText, LABEL_CLASS, StatusPill, StatusText } from "@cove-exte
 import {
   whisparrSyncGetAccessOptions,
   whisparrSyncGetActivityOptions,
+  whisparrSyncGetSetupCheckOptions,
   type WhisparrActivityView,
 } from "../wire";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
@@ -24,6 +25,7 @@ import {
   SETUP_NEEDS_VIDEOS_VIEW,
 } from "../common/ui/copy";
 import { describeInstant } from "./relativeTimeLogic";
+import { renamingNotice } from "./renamingLogic";
 import { useNow } from "./useNow";
 import {
   WIDGET_LAST_IMPORT,
@@ -31,6 +33,7 @@ import {
   WIDGET_OPEN_SETTINGS,
   WIDGET_QUEUE,
   WIDGET_QUEUE_NOT_READ,
+  WIDGET_RENAMING_TURNED_OFF,
   WIDGET_SETUP,
   WIDGET_SETUP_NOT_FINISHED,
   WIDGET_SETUP_READY,
@@ -52,6 +55,8 @@ export function WhisparrDashboardWidget({
 }: Readonly<{ onNavigate: (route: typeof SETTINGS_ROUTE) => void }>) {
   const headingId = useId();
   const setupReason = useSetupReadiness(widgetCheckFailed);
+  const renaming = useQuery({ ...whisparrSyncGetSetupCheckOptions(), retry: retryUnlessRefused })
+    .data?.renaming;
   // An unread queue is shown only once every setup check passes, so only then is it read again.
   const reconnectPoll = useReconnectPoll<WhisparrActivityView>(
     (state) =>
@@ -77,9 +82,16 @@ export function WhisparrDashboardWidget({
   let setup: ReactNode = PENDING;
   if (setupReason === null) {
     setup = (
-      <StatusPill variant="green" shape="tag" icon={<StateGlyph iconKey="check" />}>
-        {WIDGET_SETUP_READY}
-      </StatusPill>
+      <div className="space-y-1">
+        <StatusPill variant="green" shape="tag" icon={<StateGlyph iconKey="check" />}>
+          {WIDGET_SETUP_READY}
+        </StatusPill>
+        {renamingNotice(renaming ?? null) === "renamerNames" ? (
+          <p>
+            <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
+          </p>
+        ) : null}
+      </div>
     );
   } else if (unread) {
     setup = <span className="text-secondary">{refused ? setupReason : WIDGET_QUEUE_NOT_READ}</span>;
