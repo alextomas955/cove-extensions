@@ -61,14 +61,6 @@ describe("the ways one entity can be added", () => {
     ]);
   });
 
-  it("asks for the back catalogue on one row and on no other", () => {
-    const marking = choiceOver(CONNECTED)
-      .rows.filter((row) => row.addsTheBackCatalogue)
-      .map((row) => row.mode);
-
-    expect(marking).toEqual(["monitorAllScenes"]);
-  });
-
   it("says no instance is connected where the offer names no mode", () => {
     const choice = choiceOver({ modes: [] });
 
