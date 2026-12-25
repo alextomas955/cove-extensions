@@ -23,9 +23,9 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // reading never holds the broken check alone.
 test.use({ stashdbStub: true });
 
-// Each sentence ends on a Whisparr place, which is drawn as a link that carries an off-screen
-// "(opens in a new tab)" before the final full stop.
-const drawnFailure = (reason) => SETUP_FAILURE[reason].replace(/\.$/, "");
+// The first sentence says what to change. It ends on a Whisparr place, which is drawn as a link that
+// carries an off-screen "(opens in a new tab)" before the full stop.
+const drawnFailure = (reason) => SETUP_FAILURE[reason].split(/\.(?: |$)/)[0];
 
 /** Runs the check again and asserts that only the named check fails, and that the current step lists it. */
 async function expectOnlyFailing(page, baseUrl, kind, reason) {
