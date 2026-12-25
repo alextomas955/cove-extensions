@@ -70,7 +70,7 @@ const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0 text-secondary";
 const RADIO_CLASS = "mt-1 h-3.5 w-3.5 shrink-0 rounded-full border";
 
 function Separator() {
-  return <div role="separator" className="my-1 border-t border-border" />;
+  return <hr className="my-1 border-t border-border" />;
 }
 
 function Row<TRow extends ChoiceRow>({

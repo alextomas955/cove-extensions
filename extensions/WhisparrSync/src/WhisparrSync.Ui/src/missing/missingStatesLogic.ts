@@ -57,6 +57,9 @@ export type MissingGridStateKind =
   | "whisparrExclusionsNotRead"
   | "readIsStale";
 
+/** What a list with no cards shows: a state of its own, or the notice above the grid. */
+type MissingGridAnswer = MissingGridStateKind | "statedByTheNotice";
+
 export interface MissingGridState {
   readonly sentence: string;
   /** A read failed, so the sentence is announced as an alert. */
@@ -267,9 +270,7 @@ export interface MissingGridSituation {
  * `statedByTheNotice` is an empty list whose reason is the notice above the grid, so the grid is not
  * drawn at all.
  */
-export function deriveGridState(
-  situation: MissingGridSituation,
-): MissingGridStateKind | "statedByTheNotice" | null {
+export function deriveGridState(situation: MissingGridSituation): MissingGridAnswer | null {
   const { read, view } = situation;
 
   if (read.failed) {
@@ -305,7 +306,7 @@ function statedRefusal({ refusal, cards }: MissingPageView): MissingGridStateKin
 function emptyListReason(
   view: MissingPageView,
   situation: MissingGridSituation,
-): MissingGridStateKind | "statedByTheNotice" {
+): MissingGridAnswer {
   if (situation.filtersActive) {
     return "noScenesMatchTheseFilters";
   }
@@ -356,7 +357,7 @@ function emptyListReason(
  */
 export type MissingLayout = "reasonAlone" | "noListYet" | "refreshOnly" | "list";
 
-export function layoutFor(kind: MissingGridStateKind | "statedByTheNotice" | null): MissingLayout {
+export function layoutFor(kind: MissingGridAnswer | null): MissingLayout {
   switch (kind) {
     case null:
       return "list";
@@ -390,9 +391,7 @@ export function describeGridState(
  * Why the list was not read, where a new read can answer and the search and the filters stay, or
  * null.
  */
-export function listNotReadSentence(
-  kind: MissingGridStateKind | "statedByTheNotice" | null,
-): string | null {
+export function listNotReadSentence(kind: MissingGridAnswer | null): string | null {
   if (kind === null || kind === "statedByTheNotice" || layoutFor(kind) !== "list") return null;
   return STATES[kind].failed ? STATES[kind].sentence : null;
 }

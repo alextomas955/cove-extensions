@@ -370,7 +370,7 @@ function MonitorControl({
         <ChoiceOverlay<MenuChoice>
           name={name}
           state={monitoring.readRefused ? null : menuState(view, region.status === "failed")}
-          rows={openMenu.items.map(choiceOf)}
+          rows={openMenu.items.map((item, index, items) => choiceOf(item, index, items))}
           links={
             whisparrUrl === null
               ? []

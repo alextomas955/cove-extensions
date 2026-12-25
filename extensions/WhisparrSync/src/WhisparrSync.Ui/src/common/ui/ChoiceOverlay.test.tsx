@@ -237,7 +237,7 @@ test("a link opens its page in a new tab after a separator, and closes the panel
   const link = screen.getByRole("menuitem", { name: "Open in Whisparr" });
   expect(link.getAttribute("href")).toBe("http://whisparr:6969/studio/1");
   expect(link.getAttribute("target")).toBe("_blank");
-  expect(link.previousElementSibling?.getAttribute("role")).toBe("separator");
+  expect(link.previousElementSibling?.tagName).toBe("HR");
 
   link.addEventListener("click", (event) => {
     event.preventDefault();

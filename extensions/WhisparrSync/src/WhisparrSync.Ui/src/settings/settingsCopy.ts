@@ -8,7 +8,7 @@ import type {
   WhisparrRenamingView,
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { SETUP_CHECK_NAME, SOURCE_NAME, groupThousands } from "../common/ui/copy.ts";
+import { SETUP_CHECK_NAME, SOURCE_NAME, counted, groupThousands } from "../common/ui/copy.ts";
 
 /** "a", "a and b", "a, b and c". */
 function listWithAnd(items: readonly string[]): string {
@@ -790,10 +790,10 @@ export function syncResultSentence(summary: string): string {
  * links files to. A side with nothing in it is left out.
  */
 export function syncOffersScenes(adds: number, alreadyThere: number): string {
-  const scenes = (count: number) => `${groupThousands(count)} ${count === 1 ? "scene" : "scenes"}`;
   if (adds === 0 && alreadyThere === 0) return "Adds no scenes to Whisparr";
-  if (adds === 0) return `Links your files to the ${scenes(alreadyThere)} already in Whisparr`;
-  const added = `Adds ${groupThousands(adds)} new ${adds === 1 ? "scene" : "scenes"} to Whisparr`;
+  if (adds === 0)
+    return `Links your files to the ${counted(alreadyThere, "scene")} already in Whisparr`;
+  const added = `Adds ${counted(adds, "new scene")} to Whisparr`;
   const linked = `and links your files to ${adds === 1 ? "it" : "them"}`;
   return alreadyThere === 0
     ? `${added} ${linked}`
@@ -837,7 +837,7 @@ export function minutesAgo(count: number): string {
 
 /** An age in hours. */
 export function hoursAgo(count: number): string {
-  return `${String(count)} hour${count === 1 ? "" : "s"} ago`;
+  return `${counted(count, "hour")} ago`;
 }
 
 /**
@@ -861,7 +861,7 @@ export function dateSentence(day: number, monthIndex: number, year: number): str
 
 /** The disclosure holding Whisparr's own health messages. */
 export function healthSummary(count: number): string {
-  return `Whisparr reports ${count === 1 ? "1 message" : `${String(count)} messages`}`;
+  return `Whisparr reports ${counted(count, "message")}`;
 }
 
 /**

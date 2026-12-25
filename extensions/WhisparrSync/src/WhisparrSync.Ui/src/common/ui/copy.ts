@@ -794,11 +794,11 @@ export const ADDING_SCENES_DOWNLOADS_NOTHING = "This does not monitor or downloa
 /** Heads the notice while Whisparr adds the entity's scenes. */
 export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
 
-function scenesAddedSoFar(listed: number, counted: number | null): string {
-  if (counted !== null) {
-    return `${groupThousands(listed)} of about ${groupThousands(counted)} scenes`;
+function scenesAddedSoFar(listed: number, expected: number | null): string {
+  if (expected !== null) {
+    return `${groupThousands(listed)} of about ${groupThousands(expected)} scenes`;
   }
-  return `${groupThousands(listed)} ${listed === 1 ? "scene" : "scenes"}`;
+  return counted(listed, "scene");
 }
 
 /**
@@ -871,8 +871,8 @@ function entitiesCovered(n: number, kind: WhisparrEntityKind | "scene"): string[
   return n === 1 ? [] : [`This covers ${String(n)} ${kind}s.`];
 }
 
-/** How many entities of one kind an action covers, such as "12 scenes". */
-function counted(count: number, noun: WhisparrEntityKind | "scene"): string {
+/** A count and what it counts, such as "12 scenes". The noun's plural only adds an "s". */
+export function counted(count: number, noun: string): string {
   return `${groupThousands(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
@@ -1153,7 +1153,7 @@ export const SETUP_FAILED = "Failed";
  * @param when how long ago the checks ran, as the page words an age
  */
 export function setupPassedChecks(count: number, when: string): string {
-  return `${count === 1 ? "1 check" : `${String(count)} checks`} passed ${when}`;
+  return `${counted(count, "check")} passed ${when}`;
 }
 
 /** Heads the setup card until the setup is finished. */
