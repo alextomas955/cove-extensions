@@ -98,7 +98,7 @@ test("the search, the ordering and the filter survive a reload and a change of t
 
   // Cove deletes the list keys of its own from the address on every tab change.
   await page.getByRole("tab").first().click();
-  await expect(searchField(page)).toBeHidden();
+  await expect(missingCards(page)).toHaveCount(0);
   await missingTab(page).click();
   await expectTheNarrowedView(page);
 });
