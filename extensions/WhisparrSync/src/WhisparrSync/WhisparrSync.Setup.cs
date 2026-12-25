@@ -25,12 +25,21 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
 
         endpoints.MapPost(SetupCheckRoute,
-            (ICurrentPrincipalAccessor principal, SetupReadingHold hold,
+            (ICurrentPrincipalAccessor principal, WhisparrRenaming renaming, SetupReadingHold hold,
              IServiceScopeFactory scopes, CancellationToken ct)
-                => CheckSetupAsync(principal, hold, scopes, ct))
+                => CheckSetupAsync(principal, renaming, hold, scopes, ct))
             .WithName("WhisparrSyncRunSetupCheck")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+
+        endpoints.MapPost(SetupRenamingRoute,
+            (RenamingActionRequest request, ICurrentPrincipalAccessor principal,
+             WhisparrRenaming renaming, CancellationToken ct)
+                => ActOnRenamingAsync(request, principal, renaming, ct))
+            .WithName("WhisparrSyncActOnRenaming")
+            .WithTags(WireTag)
+            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .DropsSetupReading();
 
         // The read tier, because the controls that ask Whisparr again sit on pages a reader opens.
         // It replaces only a reading that found Whisparr unreachable, and each such reading once, so
@@ -55,12 +64,39 @@ public sealed partial class WhisparrSync
 
     internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
         ICurrentPrincipalAccessor principal,
+        WhisparrRenaming renaming,
         SetupReadingHold hold,
         IServiceScopeFactory scopes,
         CancellationToken ct)
-        => HasConfigurePermission(principal)
-            ? TypedResults.Ok((await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View)
-            : new ForbiddenProblem();
+    {
+        if (!HasConfigurePermission(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        // Before the reading, so the reading describes what is left.
+        await renaming.SettleAsync(ct).ConfigureAwait(false);
+        return TypedResults.Ok((await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View);
+    }
+
+    internal static async Task<Results<Ok<RenamingActionResult>, ForbiddenProblem>> ActOnRenamingAsync(
+        RenamingActionRequest request,
+        ICurrentPrincipalAccessor principal,
+        WhisparrRenaming renaming,
+        CancellationToken ct)
+    {
+        if (!HasConfigurePermission(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        ArgumentNullException.ThrowIfNull(request);
+
+        return TypedResults.Ok(
+            request.Action is RenamingAction.TurnBackOn
+                ? await renaming.TurnBackOnAsync(ct).ConfigureAwait(false)
+                : await renaming.AcknowledgeAsync(ct).ConfigureAwait(false));
+    }
 
     internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
         ICurrentPrincipalAccessor principal,

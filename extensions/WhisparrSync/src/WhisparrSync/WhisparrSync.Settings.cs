@@ -27,8 +27,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(ConnectionTestRoute,
             (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
-             ConnectionTestRunner runner, CancellationToken ct)
-                => ConnectionTestAsync(request, principal, runner, ct))
+             ConnectionTestRunner runner, WhisparrRenaming renaming, CancellationToken ct)
+                => ConnectionTestAsync(request, principal, runner, renaming, ct))
             .WithName("WhisparrSyncTestConnection")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -115,6 +115,7 @@ public sealed partial class WhisparrSync
         ConnectionTestRequest request,
         ICurrentPrincipalAccessor principal,
         ConnectionTestRunner runner,
+        WhisparrRenaming renaming,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -124,10 +125,20 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        return TypedResults.Ok(
-            string.IsNullOrWhiteSpace(request.Address) && string.IsNullOrWhiteSpace(request.ApiKey)
-                ? await runner.TestStoredAsync(ct).ConfigureAwait(false)
-                : await runner.TestTransientAsync(request.Address, request.ApiKey, ct).ConfigureAwait(false));
+        if (!string.IsNullOrWhiteSpace(request.Address) || !string.IsNullOrWhiteSpace(request.ApiKey))
+        {
+            return TypedResults.Ok(
+                await runner.TestTransientAsync(request.Address, request.ApiKey, ct).ConfigureAwait(false));
+        }
+
+        // The stored instance alone. A test of an address that is not saved changes nothing there.
+        var tested = await runner.TestStoredAsync(ct).ConfigureAwait(false);
+        if (tested.Kind is ConnectionFailureKind.Connected)
+        {
+            await renaming.SettleAsync(ct).ConfigureAwait(false);
+        }
+
+        return TypedResults.Ok(tested);
     }
 
     // The answer cannot carry an API key: the view has no member that could hold one, and only a

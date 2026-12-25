@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 
 namespace WhisparrSync;
 
@@ -56,6 +57,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         var clock = services.GetRequiredService<TimeProvider>();
         var scopes = services.GetRequiredService<IServiceScopeFactory>();
         var followUp = services.GetRequiredService<ImportFollowUp>();
+        var renamer = services.GetRequiredService<RenamerPresence>();
         Interlocked.Exchange(ref _workerStartedAtUtcTicks, clock.GetUtcNow().UtcTicks);
 
         try
@@ -64,6 +66,8 @@ public sealed partial class WhisparrSync : IBackgroundExtension
 
             // Before every instant the clock can report, so the first wake after a start runs a pass.
             var lastPassStartedAt = DateTimeOffset.MinValue;
+
+            var renamerWasActive = false;
 
             while (await period.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
@@ -90,7 +94,24 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                     WhisparrSyncLog.BackstopIntervalUnreadable,
                     ct).ConfigureAwait(false);
 
-                if (clock.GetUtcNow() - lastPassStartedAt < interval)
+                var passIsDue = clock.GetUtcNow() - lastPassStartedAt >= interval;
+
+                // The host reports no change to the installed extensions, so a Renamer that was just
+                // turned on is noticed here. Asking the host sends nothing: Whisparr is asked on that
+                // one wake and with each pass.
+                var renamerIsActive = renamer.IsActive() is true;
+                var renamerCameOn = renamerIsActive && !renamerWasActive;
+                renamerWasActive = renamerIsActive;
+                if (passIsDue || renamerCameOn)
+                {
+                    await ContainedAsync(
+                        () => RunAsSystem.RunInSystemScopeAsync(
+                            scopes, scope => scope.GetRequiredService<WhisparrRenaming>().SettleAsync(ct)),
+                        WhisparrSyncLog.RenamingFaulted,
+                        ct).ConfigureAwait(false);
+                }
+
+                if (!passIsDue)
                 {
                     continue;
                 }

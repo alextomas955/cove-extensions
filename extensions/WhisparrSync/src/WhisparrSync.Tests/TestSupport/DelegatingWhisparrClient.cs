@@ -87,6 +87,10 @@ internal abstract class DelegatingWhisparrClient(IWhisparrClient inner) : IWhisp
     public virtual Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
         => inner.ReadNamingSettingsAsync(ct);
 
+    public virtual Task<WhisparrResponse> SetRenamingAsync(
+        RenamingFlags members, bool enabled, CancellationToken ct)
+        => inner.SetRenamingAsync(members, enabled, ct);
+
     public virtual Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct)
         => inner.ReadHostSettingsAsync(ct);
 

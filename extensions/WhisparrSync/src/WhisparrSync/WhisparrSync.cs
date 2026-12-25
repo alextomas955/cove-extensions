@@ -147,6 +147,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // Holds nothing between calls: each one reaches the filesystem.
         services.AddSingleton<ITreeLinkPort, TreeLinkPort>();
         services.AddSingleton<RenamerPresence>();
+        services.AddScoped<WhisparrRenaming>();
 
         // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
         services.AddScoped<SetupCheck>();

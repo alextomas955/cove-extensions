@@ -167,6 +167,8 @@ public sealed class SeamRouteAndCommandTests
         (nameof(IWhisparrClient.ReadRecordedFilesAsync), c => c.ReadRecordedFilesAsync(9, TestCt)),
         (nameof(IWhisparrClient.ReadMediaManagementAsync), c => c.ReadMediaManagementAsync(TestCt)),
         (nameof(IWhisparrClient.ReadNamingSettingsAsync), c => c.ReadNamingSettingsAsync(TestCt)),
+        (nameof(IWhisparrClient.SetRenamingAsync),
+            c => c.SetRenamingAsync(new RenamingFlags(Movies: true, Scenes: true), enabled: false, TestCt)),
         (nameof(IWhisparrClient.ReadHostSettingsAsync), c => c.ReadHostSettingsAsync(TestCt)),
         (nameof(IWhisparrClient.AttachOwnedFilesAsync),
             c => c.AttachOwnedFilesAsync(

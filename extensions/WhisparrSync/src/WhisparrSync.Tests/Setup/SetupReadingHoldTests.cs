@@ -12,7 +12,7 @@ public sealed class SetupReadingHoldTests : IDisposable
 {
     private const string StoredAddress = "http://whisparr:6969/";
 
-    private static readonly SetupCheckView Reading = new(true, DateTimeOffset.UnixEpoch, []);
+    private static readonly SetupCheckView Reading = new(true, DateTimeOffset.UnixEpoch, [], MonitorHost.NoRenaming);
 
     private static readonly SetupCheckView Unreached = ConnectionFailed(SetupFailureReason.Unreachable);
 
@@ -302,5 +302,6 @@ public sealed class SetupReadingHoldTests : IDisposable
         => new(
             false,
             DateTimeOffset.UnixEpoch,
-            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)]);
+            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)],
+            MonitorHost.NoRenaming);
 }

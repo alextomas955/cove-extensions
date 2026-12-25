@@ -36,6 +36,12 @@ export const SETUP_READY: SetupCheckView = {
   ready: true,
   checkedAtUtc: "2026-12-01T09:00:00Z",
   items: KINDS.map(passed),
+  renaming: {
+    renamerActive: false,
+    renameMoviesTurnedOff: false,
+    renameScenesTurnedOff: false,
+    acknowledged: false,
+  },
 };
 
 /**

@@ -206,13 +206,18 @@ public sealed class EndpointPermissionTests : IDisposable
             new ConnectionTestRequest("http://whisparr:6969", "a-key"),
             FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
             runner,
+            renaming: null!,
             TestCt);
 
         Assert.Equal(403, StatusOf(refused));
         Assert.Empty(instance.Calls);
 
         var answered = await global::WhisparrSync.WhisparrSync.ConnectionTestAsync(
-            new ConnectionTestRequest("http://whisparr:6969", "a-key"), Configure(), runner, TestCt);
+            new ConnectionTestRequest("http://whisparr:6969", "a-key"),
+            Configure(),
+            runner,
+            renaming: null!,
+            TestCt);
 
         Assert.NotEqual(403, StatusOf(answered));
         Assert.Single(instance.Calls);

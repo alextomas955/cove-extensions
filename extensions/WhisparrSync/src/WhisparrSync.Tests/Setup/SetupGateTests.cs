@@ -36,7 +36,8 @@ public sealed class SetupGateTests
                     null,
                     kind is SetupCheckKind.Callback ? SetupFailureReason.NotRegistered : null,
                     null),
-            ]);
+            ],
+            MonitorHost.NoRenaming);
 
     // One route from each refusal vocabulary the routes answered in before the gate: an entity verb,
     // a linking run, a scene verb, a Missing card verb, the library run and a selection job.

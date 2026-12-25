@@ -268,15 +268,26 @@ public interface IWhisparrClient
 
     /// <summary>Reads the instance's whole naming resource.</summary>
     /// <remarks>
-    /// A read, and there is no member that writes one. These config routes replace what they are
-    /// sent, so a caller that read one and wrote it back would reset every member it did not carry.
+    /// These config routes replace what they are sent, so a write that does not carry the whole
+    /// answer back resets every member it leaves out.
     /// </remarks>
     Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Turns the rename settings <paramref name="members"/> names on or off, and changes nothing else
+    /// in the naming resource.
+    /// </summary>
+    /// <remarks>
+    /// The two settings decide the name of a file the instance downloads later. No file that exists
+    /// is renamed or moved. The instance checks the whole resource on a write, so it can refuse one
+    /// for a naming format it saved earlier and no longer accepts.
+    /// </remarks>
+    Task<WhisparrResponse> SetRenamingAsync(RenamingFlags members, bool enabled, CancellationToken ct);
 
     /// <summary>Reads the instance's whole general settings resource.</summary>
     /// <remarks>
     /// A read, for the setup check's Monitor New Items reading. Like the naming resource, the route
-    /// replaces what it is sent, so nothing writes this body back.
+    /// replaces what it is sent. Nothing writes this one back.
     /// </remarks>
     Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct);
 
