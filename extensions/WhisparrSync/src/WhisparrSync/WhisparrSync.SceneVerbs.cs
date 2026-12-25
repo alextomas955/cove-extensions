@@ -357,8 +357,12 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.WhisparrIsNotMonitoringThisScene);
         }
 
-        return await SearchRowAsync(ground.Row, ground.Resolved.Target, log, ct)
-                .ConfigureAwait(false) switch
+        return await SearchRowAsync(
+                ground.Row,
+                ground.Resolved.Target,
+                log,
+                ct,
+                unansweredReadBack: SceneSearchOutcome.Unconfirmed).ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed
                 => new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true),

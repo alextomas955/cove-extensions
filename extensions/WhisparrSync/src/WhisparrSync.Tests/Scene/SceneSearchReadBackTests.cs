@@ -96,7 +96,7 @@ public sealed class SceneSearchReadBackTests
     }
 
     [Fact]
-    public async Task AReadBackThatNeverArrivesIsDidNotReachRatherThanConfirmed()
+    public async Task AReadBackThatNeverArrivesIsNeitherConfirmedNorARefusal()
     {
         await using var host = await MonitorHost.CreateAsync();
         var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
@@ -107,8 +107,7 @@ public sealed class SceneSearchReadBackTests
 
         var result = await host.SceneActionAsync(coveId, Search);
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, result.Refusal);
-        Assert.False(result.SearchIsWithWhisparr);
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
     }
 
     // The calls are counted rather than read off the result, because a loop that settles after one

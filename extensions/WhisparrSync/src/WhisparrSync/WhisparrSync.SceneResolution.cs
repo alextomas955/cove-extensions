@@ -113,7 +113,7 @@ public sealed partial class WhisparrSync
     {
         Confirmed,
 
-        // The instance took the command, and the read of it did not name it back.
+        // The instance took the command, and the read of it did not confirm it.
         Unconfirmed,
         DidNotReach,
         Declined,
@@ -122,9 +122,14 @@ public sealed partial class WhisparrSync
 
     // The row decides whether the command is sent at all: a scene the instance holds no entry for
     // has no instance-side identifier for the command to name. The scene tab and a catalogue card
-    // both search through here, so the two cannot come to answer one row differently.
+    // both search through here. unansweredReadBack is the outcome for a command the instance took
+    // and whose read got no answer: a catalogue card has no wording for such a search.
     private static async Task<SceneSearchOutcome> SearchRowAsync(
-        SceneOnInstance row, MonitoringTarget target, ILogger log, CancellationToken ct)
+        SceneOnInstance row,
+        MonitoringTarget target,
+        ILogger log,
+        CancellationToken ct,
+        SceneSearchOutcome unansweredReadBack = SceneSearchOutcome.DidNotReach)
     {
         if (row.State == MissingSceneState.NotAdded)
         {
@@ -132,7 +137,8 @@ public sealed partial class WhisparrSync
         }
 
         return row.InstanceId is { } sceneId
-            ? await SearchScenesConfirmedAsync(target, [sceneId], log, ct).ConfigureAwait(false)
+            ? await SearchScenesConfirmedAsync(target, [sceneId], log, ct, unansweredReadBack)
+                .ConfigureAwait(false)
             : SceneSearchOutcome.Declined;
     }
 
@@ -141,7 +147,11 @@ public sealed partial class WhisparrSync
     // is the instance declining, not an accepted search: nothing was named that could be asked about
     // afterwards.
     private static async Task<SceneSearchOutcome> SearchScenesConfirmedAsync(
-        MonitoringTarget target, IReadOnlyList<int> sceneIds, ILogger log, CancellationToken ct)
+        MonitoringTarget target,
+        IReadOnlyList<int> sceneIds,
+        ILogger log,
+        CancellationToken ct,
+        SceneSearchOutcome unansweredReadBack = SceneSearchOutcome.DidNotReach)
     {
         var posted = await ContainedAsync(
             () => target.Instance.SearchScenesAsync(sceneIds, ct), target, log, ct).ConfigureAwait(false);
@@ -160,7 +170,7 @@ public sealed partial class WhisparrSync
             () => target.Instance.ReadCommandAsync(commandId, ct), target, log, ct).ConfigureAwait(false);
         if (readBack is null)
         {
-            return SceneSearchOutcome.DidNotReach;
+            return unansweredReadBack;
         }
 
         return CommandProjector.Confirmed(readBack, commandId)
