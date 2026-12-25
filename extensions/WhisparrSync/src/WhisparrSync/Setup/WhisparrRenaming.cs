@@ -91,10 +91,14 @@ internal sealed class WhisparrRenaming(
             return Answering(RenamingActionOutcome.NotAnswered, null);
         }
 
-        return renamer.IsActive() is true
-            ? Answering(
-                RenamingActionOutcome.RenamerActive,
-                await RecordedAsync(binding, ct).ConfigureAwait(false))
+        var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
+        if (renamer.IsActive() is true)
+        {
+            return Answering(RenamingActionOutcome.RenamerActive, recorded);
+        }
+
+        return recorded is null
+            ? Answering(RenamingActionOutcome.NothingTurnedOff, null)
             : Answering(
                 RenamingActionOutcome.Done,
                 await RecordAsync(binding, _ => null, ct).ConfigureAwait(false));
@@ -117,7 +121,7 @@ internal sealed class WhisparrRenaming(
 
         if (recorded is null)
         {
-            return Answering(RenamingActionOutcome.Done, null);
+            return Answering(RenamingActionOutcome.NothingTurnedOff, null);
         }
 
         try

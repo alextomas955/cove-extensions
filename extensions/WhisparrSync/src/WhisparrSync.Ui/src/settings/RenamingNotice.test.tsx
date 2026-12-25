@@ -149,7 +149,7 @@ test.each([
     button: "Dismiss",
     action: "acknowledge",
     after: { ...RENAMER_ON.renaming, acknowledged: true },
-    says: null,
+    says: "Notice dismissed.",
   },
   {
     setup: RENAMER_OFF,
@@ -166,7 +166,7 @@ test.each([
     says: "Whisparr's file renaming is on again.",
   },
 ])(
-  "$button takes the notice away and reads the setup again",
+  "$button takes the notice away, moves focus to what came of it and reads the setup again",
   async ({ setup, button, action, after, says }) => {
     const user = await openPage(setup);
     answerAction("done", after);
@@ -178,7 +178,9 @@ test.each([
     });
     expect(callsTo("POST", "setup/renaming").map((call) => call.body)).toEqual([{ action }]);
     expect(callsTo("GET", "setup")).toHaveLength(2);
-    if (says !== null) expect(screen.getByText(says)).not.toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe(says);
+    });
   },
 );
 
@@ -198,6 +200,20 @@ test.each([
     expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(sentence);
   });
   expect(screen.getByRole("region", { name: "Renamer is off" })).not.toBeNull();
+});
+
+test("a decision another window already made is not reported as this one's", async () => {
+  const user = await openPage(RENAMER_OFF);
+  answerAction("nothingTurnedOff", NOTHING);
+
+  await user.click(screen.getByRole("button", { name: "Turn on Whisparr's renaming" }));
+
+  expect(
+    await screen.findByText(
+      "This was already decided in another window, so nothing was changed. Whisparr's settings show if its file renaming is on.",
+    ),
+  ).not.toBeNull();
+  expect(screen.queryByText("Whisparr's file renaming is on again.")).toBeNull();
 });
 
 test("an offer made before Renamer was turned on again gives way to what holds now", async () => {

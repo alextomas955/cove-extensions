@@ -926,6 +926,14 @@ export const RENAMING_IS_ON_AGAIN = "Whisparr's file renaming is on again.";
 export const RENAMING_STAYS_OFF = "Whisparr's file renaming stays off.";
 
 /** Renamer was turned on after the page was read, so neither answer to the offer applies. */
+
+/** Another window already decided, so this one changed nothing. */
+export const RENAMING_ALREADY_DECIDED =
+  "This was already decided in another window, so nothing was changed. Whisparr's settings show if its file renaming is on.";
+
+/** The notice was dismissed. */
+export const RENAMING_DISMISSED = "Notice dismissed.";
+
 export const RENAMER_IS_ON_AGAIN = "Renamer is on again, so Whisparr's file renaming stays off.";
 
 /** The dashboard widget's heading, and the name it is offered under. */

@@ -214,6 +214,12 @@ public enum RenamingActionOutcome
     RenamerActive,
 
     /// <summary>
+    /// Cove has no record of a setting it turned off, so nothing was sent. The person decided in
+    /// another window, or connected another Whisparr.
+    /// </summary>
+    NothingTurnedOff,
+
+    /// <summary>
     /// Whisparr is not connected, or gave no answer that says whether it took the change.
     /// </summary>
     NotAnswered,
