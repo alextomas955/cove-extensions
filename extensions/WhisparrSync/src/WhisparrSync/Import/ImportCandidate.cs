@@ -28,6 +28,6 @@ internal sealed record ImportCandidate(
     // path names: the file at the path can have been replaced since the record was written.
     public long? RecordedSize { get; init; }
 
-    // When the instance imported the file, by its own clock. Only a history record says it.
+    // When the instance imported the file, by its own clock.
     public DateTimeOffset? RecordedAt { get; init; }
 }

@@ -222,13 +222,14 @@ internal sealed class CoveLibraryPort(
                 .AsNoTracking()
                 .Where(file => file.VideoId == videoId)
                 .OrderBy(file => file.Path)
-                .Select(file => new { file.Id, file.Path, file.CreatedAt })
+                .Select(file => new { file.Id, file.Path, file.CreatedAt, file.Size })
                 .ToListAsync(ct)
                 .ConfigureAwait(false))
             .Select(file => new HeldName(
                 file.Id,
                 file.Path,
-                new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
+                new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc)),
+                file.Size))];
 
     public async Task<IdentityResolution> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
@@ -43,7 +42,7 @@ internal static class HistoryProjector
         var instants = new List<DateTimeOffset>(records.Count);
         foreach (var record in records)
         {
-            if (InstantOf(record as JsonObject) is not { } instant)
+            if (WhisparrPayloadReader.Instant(record as JsonObject, "date") is not { } instant)
             {
                 return null;
             }
@@ -114,17 +113,7 @@ internal static class HistoryProjector
                 WhisparrPayloadReader.RemoteId(record["movie"] as JsonObject, "foreignId"))
             {
                 RecordedSize = WhisparrPayloadReader.WholeNumber(data, "size"),
-                RecordedAt = InstantOf(record),
+                RecordedAt = WhisparrPayloadReader.Instant(record, "date"),
             });
     }
-
-    private static DateTimeOffset? InstantOf(JsonObject? record)
-        => WhisparrPayloadReader.RenderedText(record, "date") is { } rendered
-            && DateTimeOffset.TryParse(
-                rendered,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
-                out var instant)
-                ? instant
-                : null;
 }

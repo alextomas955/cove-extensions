@@ -20,10 +20,27 @@ internal sealed class ImportCore(
     ProviderEndpointPort providers,
     ILogger log)
 {
+    // Both channels can bring one file at the same moment. The second one has to read the library
+    // after the first has added the file, or it adds the file again once Renamer has moved it.
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+
     public async Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(candidate);
 
+        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await IngestAloneAsync(candidate, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
+    }
+
+    private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
+    {
         // Before anything is read or recorded.
         if (await HasNoMetadataServerAsync(candidate.Source, ct).ConfigureAwait(false))
         {
@@ -96,7 +113,9 @@ internal sealed class ImportCore(
         // Before the already-held reading, because that reading asks about the path the library
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
         // also keeps the dedupe that makes the two ingest channels register one file once.
-        if (await PlacedAsync(candidate, path, repointedTo, ct).ConfigureAwait(false) is not { } libraryPath)
+        var held = await HeldFileOfAsync(candidate, path, repointedTo, ct).ConfigureAwait(false);
+        if ((held.Same?.Path ?? await PlacedAsync(path, held.Beside, ct).ConfigureAwait(false))
+            is not { } libraryPath)
         {
             return await RefusedAsync(
                 candidate,
@@ -106,7 +125,11 @@ internal sealed class ImportCore(
                 ct).ConfigureAwait(false);
         }
 
-        if (await AlreadyHeldAsync(candidate, reading, libraryPath, identity, repointedTo, ct)
+        // The row found above is used as it was read, because a rename can change its path meanwhile.
+        var row = held.Same is { } same
+            ? new HeldFile(same.FileId, repointedTo)
+            : await library.HeldFileAtAsync(libraryPath, ct).ConfigureAwait(false);
+        if (await AlreadyHeldAsync(candidate, reading, row, identity, repointedTo, ct)
                 .ConfigureAwait(false) is { } settled)
         {
             return settled;
@@ -148,7 +171,12 @@ internal sealed class ImportCore(
         var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
         return held.FirstOrDefault(name => SizeAt(name.Path) == size) is { } sameFile
             ? await AlreadyHeldAsync(
-                    candidate with { FollowsANewerRefusal = true }, reading, sameFile.Path, identity, video, ct)
+                    candidate with { FollowsANewerRefusal = true },
+                    reading,
+                    new HeldFile(sameFile.FileId, video),
+                    identity,
+                    video,
+                    ct)
                 .ConfigureAwait(false)
             : null;
     }
@@ -160,10 +188,13 @@ internal sealed class ImportCore(
     // later than this after it.
     private static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(5);
 
-    // Where the library keeps this file, or null where it cannot be placed. The file of an earlier
-    // delivery can have been renamed or moved since, so the arrival is compared with the files the
-    // item holds before it is given a name. A new name for a file the item already holds would be
-    // registered as a second one.
+    // Same is the item's file made from this arrival, where it holds one. Beside is a path the item
+    // already holds, whose folder a new file goes in.
+    private readonly record struct HeldFiles(HeldName? Same, string? Beside);
+
+    // The file of an earlier delivery can have been renamed or moved since, so the arrival is compared
+    // with the files the item holds before it is given a name. A new name for a file the item already
+    // holds would be registered as a second one.
     //
     // A move to another drive copies the file, so its identity changes and its size does not. Two
     // mounts of one drive also copy, and report one volume. The size alone does not settle it: the same
@@ -171,9 +202,9 @@ internal sealed class ImportCore(
     // to the library after the instance recorded the import, and the damaged one before it. The modified
     // time cannot tell them apart, because Renamer's copy to another drive gets a new one.
     //
-    // Only a history record is read more than once, and only it carries that instant. A delivery is sent
-    // once, when the file arrives.
-    private async Task<string?> PlacedAsync(
+    // The size is the one the library recorded and not one read at the held path, where no file is
+    // while Renamer moves it.
+    private async Task<HeldFiles> HeldFileOfAsync(
         ImportCandidate candidate, string path, int? repointedTo, CancellationToken ct)
     {
         IReadOnlyList<HeldName> held =
@@ -185,25 +216,25 @@ internal sealed class ImportCore(
             if (held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name.Path)))
                 is { } sameFile)
             {
-                return sameFile.Path;
+                return new HeldFiles(sameFile, null);
             }
 
             if (candidate.RecordedAt is { } recordedAt
                 && SizeAt(path) is { } size
                 && held.FirstOrDefault(name => name.AddedAtUtc >= recordedAt - ClockDifference
-                    && SizeAt(name.Path) == size) is { } movedFile)
+                    && name.Size == size) is { } movedFile)
             {
-                return movedFile.Path;
+                return new HeldFiles(movedFile, null);
             }
         }
 
-        return await ArrivalPlacementStep.PlaceAsync(
-            path,
-            library.LibraryRoots,
-            _ => Task.FromResult(held.Count > 0 ? held[0].Path : null),
-            filesystem.Links,
-            ct).ConfigureAwait(false);
+        return new HeldFiles(null, held.Count > 0 ? held[0].Path : null);
     }
+
+    // Where the library keeps a new file, or null where it cannot be placed.
+    private Task<string?> PlacedAsync(string path, string? beside, CancellationToken ct)
+        => ArrivalPlacementStep.PlaceAsync(
+            path, library.LibraryRoots, _ => Task.FromResult(beside), filesystem.Links, ct);
 
     private async Task SettleAsync(
         PathCandidateReading reading,
@@ -429,26 +460,25 @@ internal sealed class ImportCore(
             _ => null,
         };
 
-    // What the library already holds at this path, or null where it holds nothing there and the
-    // ingest carries on.
+    // Null where the library holds no file for this delivery and the ingest carries on.
     private async Task<ImportOutcome?> AlreadyHeldAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
-        string path,
+        HeldFile? held,
         DeliveredIdentity? identity,
         int? repointedTo,
         CancellationToken ct)
     {
-        if (await library.HeldFileAtAsync(path, ct).ConfigureAwait(false) is not { } row)
+        if (held is not { } row)
         {
             return null;
         }
 
-        if (row.VideoId is { } held)
+        if (row.VideoId is { } holder)
         {
             // Stamped as well, this item would be the second to carry the identifier, and every later
             // delivery of the scene would be refused as ambiguous.
-            if (repointedTo is { } named && named != held)
+            if (repointedTo is { } named && named != holder)
             {
                 return await RefusedAsync(
                         candidate,
@@ -462,7 +492,7 @@ internal sealed class ImportCore(
             // The identity is still written where the item carries none: the channel that arrives
             // first may be the one that reads no identifier.
             var detailsSaved = identity is { } carried
-                && await StampAndEnrichAsync(carried, held, ct).ConfigureAwait(false);
+                && await StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
 
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted
@@ -472,7 +502,7 @@ internal sealed class ImportCore(
             {
                 await FollowUpAsync(
                         reading,
-                        new TakenFile(held, row.FileId, MayBeNew: true, detailsSaved),
+                        new TakenFile(holder, row.FileId, MayBeNew: true, detailsSaved),
                         identity,
                         ct)
                     .ConfigureAwait(false);

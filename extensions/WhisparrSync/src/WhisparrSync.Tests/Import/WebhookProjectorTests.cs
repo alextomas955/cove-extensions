@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
@@ -27,6 +28,9 @@ public sealed class WebhookProjectorTests
         Assert.Equal(
             "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4", candidate.ReportedPath);
         Assert.Equal(2000000, candidate.ReportedSize);
+        Assert.Equal(
+            DateTimeOffset.Parse("2026-12-06T21:53:55.3611789Z", CultureInfo.InvariantCulture),
+            candidate.RecordedAt);
         Assert.Equal("ddad979c-1e3f-4df1-9581-5c2c94923ffe", candidate.RemoteId);
     }
 

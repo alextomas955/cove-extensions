@@ -60,6 +60,16 @@ internal static class WhisparrPayloadReader
                 ? number
                 : null;
 
+    // Null where the member is absent or is no date. One with no offset is in UTC.
+    internal static DateTimeOffset? Instant(JsonObject? parent, string member)
+        => DateTimeOffset.TryParse(
+            RenderedText(parent, member),
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+            out var instant)
+                ? instant
+                : null;
+
     internal static bool? Flag(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
 
