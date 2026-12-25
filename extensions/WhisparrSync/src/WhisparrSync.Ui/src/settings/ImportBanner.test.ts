@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createElement } from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
 import { lineFor, viewOf } from "../common/lib/testImportBanner";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../wire";
 import { ImportBanner, type ImportBannerProps } from "./ImportBanner";
@@ -66,9 +66,9 @@ function ConnectedBanner() {
   });
 }
 
-function mount(view: ImportBannerView) {
+function mount(view: ImportBannerView, client = createTestQueryClient()) {
   onRoute("GET", "import/banner", view);
-  render(withQueryClient(createElement(ConnectedBanner)));
+  render(withQueryClient(createElement(ConnectedBanner), client));
   return userEvent.setup();
 }
 
@@ -389,6 +389,40 @@ test("a file still listed that cannot be tried again says that alone", async () 
 
   await waitFor(() => {
     expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull();
+  });
+  expect(screen.queryByText(NOT_TRIED)).toBeNull();
+});
+
+test("the line about a file no longer listed goes when the file is listed again", async () => {
+  onRoute("POST", "import/banner/retry", { outcome: "notRetryable", banner: NOTHING });
+  const client = createTestQueryClient();
+  const user = mount(RETRYABLE, client);
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+  await screen.findByText(NOT_TRIED);
+
+  await act(() => client.invalidateQueries());
+
+  expect(await screen.findByRole("button", { name: "Try again /media/a.mp4" })).toBeTruthy();
+  expect(screen.queryByText(NOT_TRIED)).toBeNull();
+});
+
+test("dismissing a file that cannot be tried again leaves no line about it", async () => {
+  onRoute("POST", "import/banner/retry", {
+    outcome: "notRetryable",
+    banner: listing(refused("/media/a.mp4", "unreadable", { canRetry: false })),
+  });
+  onRoute("POST", "import/banner/dismiss", NOTHING);
+  const user = mount(RETRYABLE);
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Try again /media/a.mp4" })).toBeNull();
+  });
+
+  await user.click(screen.getByRole("button", { name: "Dismiss all" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("region")).toBeNull();
   });
   expect(screen.queryByText(NOT_TRIED)).toBeNull();
 });

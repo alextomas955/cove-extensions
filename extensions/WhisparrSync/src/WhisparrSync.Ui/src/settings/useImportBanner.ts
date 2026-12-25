@@ -62,14 +62,16 @@ function notTakenAgain(
   return { path: target.path, held: outcome === "held" };
 }
 
-// A file still listed says in its own row why it cannot be tried again.
+// A file still listed says in its own row why it cannot be tried again. The list on screen is asked
+// too, because the file can be listed again after the answer.
 function noLongerListed(
   result: ImportRetryResult | undefined,
   target: ImportRetryRequest | undefined,
+  shown: ImportBannerView | undefined,
 ): string | null {
   if (target === undefined || result?.outcome !== "notRetryable") return null;
-  const listed = result.banner.roots.some(({ newestPaths }) =>
-    newestPaths.some(({ path }) => path === target.path),
+  const listed = [result.banner, shown].some((banner) =>
+    banner?.roots.some(({ newestPaths }) => newestPaths.some(({ path }) => path === target.path)),
   );
   return listed ? null : target.path;
 }
@@ -114,6 +116,6 @@ export function useImportBanner(): ImportBannerRead {
     retryFailed: retrying.isError ? retrying.variables.body.path : null,
     notTakenAgain: notTakenAgain(retrying.data?.outcome, retrying.variables?.body),
     takenIn: takenIn(retrying.data?.outcome, retrying.variables?.body),
-    noLongerListed: noLongerListed(retrying.data, retrying.variables?.body),
+    noLongerListed: noLongerListed(retrying.data, retrying.variables?.body, query.data),
   };
 }
