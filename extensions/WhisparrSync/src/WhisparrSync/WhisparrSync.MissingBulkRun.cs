@@ -12,8 +12,8 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
-    // cancelled while the reader is still told what it managed to mark. A run the instance refused
-    // outright throws for the same reason, behind the cancellation so a stop stays a stop.
+    // cancelled while the reader is still told what it managed to mark. A run that marked no
+    // scene because it failed throws for the same reason, behind the cancellation so a stop stays a stop.
     //
     // The run can start long after the request the setup gate let through, so setup is read again.
     private async Task RunMissingBulkAsync(
@@ -64,7 +64,7 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
 
-        if (run.Outcome == MissingBulkRunOutcome.EverythingRefused)
+        if (run.Outcome is MissingBulkRunOutcome.EverySceneFailed or MissingBulkRunOutcome.NotStarted)
         {
             throw new InvalidOperationException(summary);
         }
@@ -73,37 +73,39 @@ public sealed partial class WhisparrSync
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run
     // leaves out the selected scenes the list names. A list not read whole cannot say a scene is not
     // on it, so the run ends at its first scene.
-    private async Task<Func<string, CancellationToken, Task<SceneRegistration>>?>
-        ComposeSelectionMarkAsync(
-            MissingBulkBatch batch,
-            string? checkedAddress,
-            IServiceProvider services,
-            CancellationToken runCt)
+    private async Task<SceneMarking> ComposeSelectionMarkAsync(
+        MissingBulkBatch batch,
+        string? checkedAddress,
+        IServiceProvider services,
+        CancellationToken runCt)
     {
         if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), runCt)
                 .ConfigureAwait(false) is not { } target)
         {
-            return null;
+            return SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
         }
 
-        var mark = await ComposeSceneMarkAsync(
+        var marking = await ComposeSceneMarkAsync(
                 batch.Kind, batch.CoveId, batch.Verb, target, services, runCt)
             .ConfigureAwait(false);
-        if (mark is null || batch.Verb != MissingBulkVerb.Monitor)
+        if (marking.Mark is not { } mark || batch.Verb != MissingBulkVerb.Monitor)
         {
-            return mark;
+            return marking;
         }
 
         var exclusions = await ReadExclusionsAsync(target, batch.ProviderSceneIds, runCt)
             .ConfigureAwait(false);
         if (!exclusions.ReadCompleted)
         {
-            return StopsTheRun;
+            return new SceneMarking(StopsTheRun);
         }
 
-        return (providerSceneId, markCt) => exclusions.Excluded.Contains(providerSceneId)
-            ? Task.FromResult(SceneRegistration.Excluded)
-            : mark(providerSceneId, markCt);
+        return marking with
+        {
+            Mark = (providerSceneId, markCt) => exclusions.Excluded.Contains(providerSceneId)
+                ? Task.FromResult(SceneRegistration.Excluded)
+                : mark(providerSceneId, markCt),
+        };
     }
 
     private Task<SceneExclusionReading> ReadExclusionsAsync(

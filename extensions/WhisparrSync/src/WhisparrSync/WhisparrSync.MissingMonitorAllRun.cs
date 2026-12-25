@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Setup;
@@ -15,8 +14,8 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
-    // cancelled while the reader is still told what it managed to mark. A run the instance refused
-    // outright, or one whose list of scenes could not be read, throws for the same reason, behind
+    // cancelled while the reader is still told what it managed to mark. A run that marked no
+    // scene because it failed, or one whose list of scenes could not be read, throws for the same reason, behind
     // the cancellation so a stop stays a stop.
     private async Task RunMissingMonitorAllAsync(
         MissingMonitorAllBatch batch,
@@ -42,7 +41,8 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
 
-        if (run.Outcome is MissingBulkRunOutcome.EverythingRefused
+        if (run.Outcome is MissingBulkRunOutcome.EverySceneFailed
+            or MissingBulkRunOutcome.NotStarted
             or MissingBulkRunOutcome.ScenesNotRead)
         {
             throw new InvalidOperationException(summary);
@@ -73,8 +73,7 @@ public sealed partial class WhisparrSync
 
         // The scenes come from the entity's own catalogue on the instance, so this run's are
         // normally ones it already holds a row for and marking one is a flip of that row.
-        Task<Func<string, CancellationToken, Task<SceneRegistration>>?> AimAsync(
-            IServiceProvider services, CancellationToken runCt)
+        Task<SceneMarking> AimAsync(IServiceProvider services, CancellationToken runCt)
             => ComposeSceneMarkAsync(
                 batch.Kind, batch.CoveId, batch.Verb, checkedAddress, services, runCt);
 

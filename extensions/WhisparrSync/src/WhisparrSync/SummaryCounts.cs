@@ -7,6 +7,8 @@ namespace WhisparrSync;
 // fault.
 internal static class SummaryCounts
 {
+    internal const string NoAnswer = "with no answer from Whisparr";
+
     internal static string Figures(params ReadOnlySpan<(int Count, string Words)> figures)
     {
         var stated = new List<string>(figures.Length);

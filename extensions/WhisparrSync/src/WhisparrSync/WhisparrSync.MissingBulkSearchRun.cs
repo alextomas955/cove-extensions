@@ -1,6 +1,7 @@
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -27,7 +28,9 @@ public sealed partial class WhisparrSync
         var summary = MissingBulkSearch.SummaryOf(run);
         progress.SetSummary(summary);
 
-        if (run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined)
+        if (run.Outcome is MissingBulkSearchOutcome.NotStarted
+            or MissingBulkSearchOutcome.NotReached
+            or MissingBulkSearchOutcome.Declined)
         {
             throw new InvalidOperationException(summary);
         }
@@ -46,9 +49,14 @@ public sealed partial class WhisparrSync
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
         if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
-                .ConfigureAwait(false) is not { Source: { } source } target)
+                .ConfigureAwait(false) is not { } target)
         {
-            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+            return MissingBulkSearchRun.NotStarted(MonitorRefusalKind.NotConfigured);
+        }
+
+        if (target.Source is not { } source)
+        {
+            return MissingBulkSearchRun.NotStarted(target.SourceRefusal);
         }
 
         var (rows, refusal) = await ReadHeldRowsAsync(
@@ -56,16 +64,20 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (rows is null)
         {
-            return refusal == WhisparrCatalogueRefusal.EntityNotHeld
-                ? new MissingBulkSearchRun(
-                    MissingBulkSearchOutcome.NothingToSearch, 0, selected.Count)
-                : new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+            return refusal switch
+            {
+                WhisparrCatalogueRefusal.EntityNotHeld => new MissingBulkSearchRun(
+                    MissingBulkSearchOutcome.NothingToSearch, 0, selected.Count),
+                WhisparrCatalogueRefusal.TooLargeToRead
+                    => MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead),
+                _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached),
+            };
         }
 
         var exclusions = await ReadExclusionsAsync(target, selected, ct).ConfigureAwait(false);
         if (!exclusions.ReadCompleted)
         {
-            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached);
         }
 
         List<string> known = [.. selected.Where(rows.ContainsKey)];
@@ -87,8 +99,8 @@ public sealed partial class WhisparrSync
             SceneSearchOutcome.Unconfirmed => new MissingBulkSearchRun(
                 MissingBulkSearchOutcome.Unconfirmed, held.Count, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
-                => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0),
-            _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, 0, 0),
+                => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached),
+            _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined),
         };
     }
 }

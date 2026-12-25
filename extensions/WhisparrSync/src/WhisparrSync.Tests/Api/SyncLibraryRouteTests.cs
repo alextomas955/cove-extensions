@@ -509,21 +509,39 @@ public sealed class SyncLibraryRouteTests
         Assert.True(read.RecountFailed);
     }
 
-    // Whisparr stopped answering after the setup check passed, so the run offered no scene and has
-    // no sync to record.
-    [Fact]
-    public async Task ARunThatCouldNotReadTheAddDefaultsRecordsNoSync()
+    // The run offered no scene, so it has no sync to record.
+    [Theory]
+    [InlineData(
+        200,
+        "Nothing was added. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
+    [InlineData(
+        401,
+        "Nothing was added. Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(
+        null, "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.")]
+    public async Task ARunWithNoAddDefaultsFailsWithTheReasonAndRecordsNoSync(int? status, string expected)
     {
         await using var host = await HoldingHost();
         var studioId = await host.SeedStudioAsync(null, null);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        if (status is { } answered)
+        {
+            host.Client.Answering(
+                nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(answered, "[]"));
+        }
+        else
+        {
+            host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        }
 
         await RunAsync(host);
         var progress = new RecordingJobProgress();
-        await host.RunEnqueuedBatchAsync(progress);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
 
-        Assert.Equal([SyncLibraryJob.NoInstanceLine], progress.Summaries);
+        Assert.Equal(expected, failure.Message);
+        Assert.Equal([expected], progress.Summaries);
+        Assert.Empty(progress.DeclaredUnitCounts);
         var read = await ReadPreviewAsync(host);
         Assert.Null(read.LastSyncedAt);
         Assert.False(read.RecountFailed);
@@ -556,7 +574,8 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.Equal(
-            "0 scenes added, 3 failed, then Whisparr stopped answering. 0 imported by Whisparr.",
+            "0 scenes added, 3 with no answer from Whisparr, then Whisparr stopped answering. "
+                + "0 imported by Whisparr.",
             progress.Summaries[^1]);
         Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);
     }

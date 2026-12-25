@@ -1,7 +1,6 @@
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Missing;
 
@@ -33,8 +32,7 @@ public static class MissingMonitorAllJob
     internal static Task<MissingBulkRun> RunAsync(
         MissingMonitorAllBatch batch,
         IServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken,
-            Task<Func<string, CancellationToken, Task<SceneRegistration>>?>> aiming,
+        Func<IServiceProvider, CancellationToken, Task<SceneMarking>> aiming,
         Func<IServiceProvider, MissingMonitorAllBatch, CancellationToken,
             Task<IReadOnlyList<string>?>> readScenes,
         CancellationToken ct)
@@ -46,9 +44,10 @@ public static class MissingMonitorAllJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (await aiming(services, ct).ConfigureAwait(false) is not { } mark)
+            var marking = await aiming(services, ct).ConfigureAwait(false);
+            if (marking.Mark is null)
             {
-                return MissingBulkJob.Untaken;
+                return MissingBulkRun.NotStarted(marking.Refusal);
             }
 
             IReadOnlyList<string>? providerSceneIds;
@@ -58,12 +57,12 @@ public static class MissingMonitorAllJob
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                return new MissingBulkRun(MissingBulkRunOutcome.Cancelled, 0, 0, 0);
+                return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
             }
 
             return providerSceneIds is null
-                ? new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead, 0, 0, 0)
-                : await MissingBulkJob.MarkAsync(providerSceneIds, mark, ct).ConfigureAwait(false);
+                ? new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead)
+                : await MissingBulkJob.MarkAsync(providerSceneIds, marking, ct).ConfigureAwait(false);
         });
     }
 }

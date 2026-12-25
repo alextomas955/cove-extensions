@@ -40,13 +40,12 @@ public sealed partial class WhisparrSync
         ct.ThrowIfCancellationRequested();
 
         // Failed rather than completed, so the run does not read as a sync that reached every scene.
-        if (run?.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
+        if (run.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
         {
             throw new WhisparrStoppedAnsweringException();
         }
 
-        // A run that could offer no scene records no sync and takes no count.
-        if (run is not null && target.Resolved is { Binding: var aimedAt })
+        if (target.Resolved is { Binding: var aimedAt })
         {
             await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
                 .ConfigureAwait(false);
@@ -56,12 +55,14 @@ public sealed partial class WhisparrSync
         // Scenes only: the instance creates a scene's studio and performers itself, so there is no
         // studio or performer pass, and no catalogue refresh, which is a per-entity act with no
         // single entity here.
-        async Task<SyncLibraryAiming?> AimAsync(
+        //
+        // A run that cannot be aimed offers no scene, so it fails with the reason and records no sync.
+        async Task<SyncLibraryAiming> AimAsync(
             IServiceProvider services, CancellationToken runCt)
         {
             if (await target.OfAsync(services, runCt).ConfigureAwait(false) is not { } reached)
             {
-                return null;
+                throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
             }
 
             if (reached.Source is not { } source)
@@ -76,11 +77,12 @@ public sealed partial class WhisparrSync
 
             // Added unmonitored: these are scenes the library already holds. The reader's monitor
             // choice is applied afterwards, to added and already-held scenes alike.
-            if (await ComposeSceneAddAsync(
-                        owningKind: null, owningId: 0, monitored: false, reached, services, runCt)
-                    .ConfigureAwait(false) is not { } register)
+            var adding = await ComposeSceneAddAsync(
+                    owningKind: null, owningId: 0, monitored: false, reached, services, runCt)
+                .ConfigureAwait(false);
+            if (adding.Add is not { } register)
             {
-                return null;
+                throw NothingAdded(adding.Refusal, progress);
             }
 
             return new SyncLibraryAiming(

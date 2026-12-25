@@ -99,7 +99,7 @@ public sealed class AddAllMissingPlannerTests
     }
 
     [Fact]
-    public async Task ARegistrationThatReachedNoAnswerIsRefusedAndTheRunCarriesOn()
+    public async Task ARegistrationThatGotNoAnswerIsCountedApartAndTheRunCarriesOn()
     {
         var client = Accepting();
 
@@ -111,7 +111,8 @@ public sealed class AddAllMissingPlannerTests
             ct => Refresh(client, ct),
             TestCt);
 
-        Assert.Equal(1, run.Refused);
+        Assert.Equal(1, run.Unanswered);
+        Assert.Equal(0, run.Refused);
         Assert.Equal(1, run.Registered);
         Assert.Equal(AddAllMissingRunOutcome.Completed, run.Outcome);
     }
@@ -119,7 +120,7 @@ public sealed class AddAllMissingPlannerTests
     // The bounded read answers a success status with an empty body and states the refusal on the
     // answer itself, so a classification reading only status and body would count it as registered.
     [Fact]
-    public async Task AnAnswerLargerThanTheReadBoundIsRefusedRatherThanRegistered()
+    public async Task AnAnswerLargerThanTheReadBoundIsNotCountedAsRegistered()
     {
         var client = Accepting();
 
@@ -135,7 +136,7 @@ public sealed class AddAllMissingPlannerTests
             ct => Refresh(client, ct),
             TestCt);
 
-        Assert.Equal(1, run.Refused);
+        Assert.Equal(1, run.Unanswered);
         Assert.Equal(1, run.Registered);
         Assert.Equal(0, run.AlreadyHeld);
     }

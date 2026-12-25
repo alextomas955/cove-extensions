@@ -251,7 +251,7 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
         Assert.Equal(
-            "0 scenes added, 3 failed, then Whisparr stopped answering.",
+            "0 scenes added, 3 with no answer from Whisparr, then Whisparr stopped answering.",
             Assert.Single(progress.Summaries));
     }
 
@@ -291,7 +291,7 @@ public sealed class AddAllMissingRouteTests
 
     // The scene may be excluded, and an add would lift that.
     [Fact]
-    public async Task ASceneWhoseExclusionCouldNotBeReadIsSentNoAddAndCountsAsFailed()
+    public async Task ASceneWhoseExclusionCouldNotBeReadIsSentNoAddAndCountsAsUnanswered()
     {
         await using var host = await HoldingHost();
         host.Client.Answering(
@@ -306,7 +306,9 @@ public sealed class AddAllMissingRouteTests
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 failed. ", Assert.Single(progress.Summaries), StringComparison.Ordinal);
+            "0 scenes added, 1 with no answer from Whisparr. ",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
     }
 
     // Read as a studio with no scene to add, the reader would look for IDs their videos already have.
@@ -319,13 +321,14 @@ public sealed class AddAllMissingRouteTests
 
         await host.AddAllMissingViewAsync("studio", studioId);
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        var progress = new RecordingJobProgress();
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
-        Assert.Equal(
-            "Nothing was added. Whisparr did not give Cove what it needs to add scenes. Check that "
-                + "Whisparr is running, then select Add my scenes again.",
-            failure.Message);
+        const string reason =
+            "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
+        Assert.Equal(reason, failure.Message);
+        Assert.Equal(reason, Assert.Single(progress.Summaries));
     }
 
     // The job can wait behind others for a long time after the route checked the setup.

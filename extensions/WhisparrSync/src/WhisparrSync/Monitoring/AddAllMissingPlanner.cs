@@ -17,7 +17,13 @@ internal enum SceneRegistration
     // On the instance's exclusion list, so it was sent no request that would take it off.
     Excluded,
 
+    // The instance holds no row for it and the run was not to add one, so nothing was sent.
+    NotHeld,
+
     Refused,
+
+    // The request left, and no whole answer said whether the instance took it.
+    Unanswered,
 }
 
 // How the offers of one run ended. A value this does not name throws rather than counting as
@@ -32,7 +38,11 @@ internal sealed class RegistrationTally
 
     internal int Excluded { get; private set; }
 
+    internal int NotHeld { get; private set; }
+
     internal int Refused { get; private set; }
+
+    internal int Unanswered { get; private set; }
 
     internal void Record(SceneRegistration registration)
     {
@@ -50,8 +60,14 @@ internal sealed class RegistrationTally
             case SceneRegistration.Excluded:
                 Excluded++;
                 break;
+            case SceneRegistration.NotHeld:
+                NotHeld++;
+                break;
             case SceneRegistration.Refused:
                 Refused++;
+                break;
+            case SceneRegistration.Unanswered:
+                Unanswered++;
                 break;
             default:
                 throw new ArgumentOutOfRangeException(
@@ -74,7 +90,12 @@ internal enum AddAllMissingRunOutcome
 
 // Counts only. A member listing the identifiers would grow with the entity.
 internal sealed record AddAllMissingRun(
-    AddAllMissingRunOutcome Outcome, int Registered, int AlreadyHeld, int Refused, int Excluded = 0);
+    AddAllMissingRunOutcome Outcome,
+    int Registered,
+    int AlreadyHeld,
+    int Refused,
+    int Excluded = 0,
+    int Unanswered = 0);
 
 // Offers one entity's scenes, one bounded request each. Each identifier is offered, counted and
 // dropped, so nothing grows with the entity. Whether a scene is already held is the instance's own
@@ -96,13 +117,14 @@ internal static class AddAllMissingPlanner
     // would report a whole entity as already registered.
     //
     // Only that member is read. The rest of the refusal document carries a full stack trace and
-    // reaches no count, no log line and no wire answer. An answer nothing can be read out of is
-    // refused rather than held, so a reader is not told a catalogue is complete when it is not.
+    // reaches no count, no log line and no wire answer. A refusal nothing can be read out of is
+    // counted as refused rather than held, so a reader is not told a catalogue is complete when it
+    // is not.
     internal static SceneRegistration Classify(WhisparrResponse? answer)
     {
         if (answer is null || answer.Refusal is not MonitorRefusalKind.None)
         {
-            return SceneRegistration.Refused;
+            return SceneRegistration.Unanswered;
         }
 
         if (WhisparrResponse.OutcomeOf(answer.StatusCode) == MonitorRefusalKind.None)
@@ -159,7 +181,13 @@ internal static class AddAllMissingPlanner
         return Ended(AddAllMissingRunOutcome.Completed);
 
         AddAllMissingRun Ended(AddAllMissingRunOutcome outcome)
-            => new(outcome, tally.Registered, tally.AlreadyHeld, tally.Refused, tally.Excluded);
+            => new(
+                outcome,
+                tally.Registered,
+                tally.AlreadyHeld,
+                tally.Refused,
+                tally.Excluded,
+                tally.Unanswered);
     }
 
     private static bool NamesASceneAlreadyHeld(string? body)

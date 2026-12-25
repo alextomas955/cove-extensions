@@ -10,10 +10,6 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private const string NothingWasAdded =
-        "Nothing was added. Whisparr did not give Cove what it needs to add scenes. Check that Whisparr "
-        + "is running, then select Add my scenes again.";
-
     // The scenes are added unmonitored, so the run links their files in the same job: an owned
     // scene Whisparr holds with no file reads as missing. Cancellation is rethrown after the summary
     // is written, so the host classifies the run as cancelled while the reader is still told what
@@ -68,13 +64,13 @@ public sealed partial class WhisparrSync
             return ReflectOwnedJob.SummaryOf(linked);
         }
 
-        async Task<AddAllMissingAiming?> AddAimAsync(IServiceProvider services, CancellationToken runCt)
+        async Task<AddAllMissingAiming> AddAimAsync(IServiceProvider services, CancellationToken runCt)
         {
             if (await ResolveTargetAsync(
                     WhisparrAccess.ForRun(services, checkedAddress),
                     runCt).ConfigureAwait(false) is not { } target)
             {
-                return null;
+                throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
             }
 
             var resolved = await ResolveAddAllMissingAsync(
@@ -88,7 +84,17 @@ public sealed partial class WhisparrSync
             // The request that queued the run resolved the same values, so a refusal here is
             // something that changed since or a read that did not arrive. Failed rather than read as
             // a library with no scene to add.
-            return resolved.Aiming ?? throw new InvalidOperationException(NothingWasAdded);
+            return resolved.Aiming ?? throw NothingAdded(resolved.Refusal, progress);
         }
+    }
+
+    // The pages read the summary of a failed run and the host shows the failure, so both carry the
+    // reason.
+    private static InvalidOperationException NothingAdded(
+        MonitorRefusalKind refusal, CoreJobProgress progress)
+    {
+        var summary = "Nothing was added. " + RunRefusal.SentenceFor(refusal);
+        progress.SetSummary(summary);
+        return new InvalidOperationException(summary);
     }
 }

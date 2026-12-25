@@ -74,26 +74,6 @@ public sealed class SyncLibraryJobTests
         Assert.Equal(4, progress.Units.Count);
     }
 
-    // A run that declared zero units never derives a fraction and would sit in the job list with
-    // no ending, so it declares no count at all.
-    [Fact]
-    public async Task ARunThatCouldNotBeAimedOffersNothingAndSaysSo()
-    {
-        var progress = new RecordingJobProgress();
-        await using var provider = Scopes(StubLibraryIdentities.OfScenes(Identifiers(3)));
-
-        var run = await SyncLibraryJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncLibraryAiming?>(null),
-            progress,
-            TestCt);
-
-        Assert.Null(run);
-        Assert.Empty(progress.Units);
-        Assert.Empty(progress.DeclaredUnitCounts);
-        Assert.Equal(SyncLibraryJob.NoInstanceLine, Assert.Single(progress.Summaries));
-    }
-
     // The projection fills both the summary and the sub-task from the host's job, and the host
     // copies its summary over the sub-task, so both are asserted.
     [Fact]
@@ -162,7 +142,7 @@ public sealed class SyncLibraryJobTests
 
         var run = await SyncLibraryJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncLibraryAiming?>(
+            (_, _) => Task.FromResult<SyncLibraryAiming>(
                 new SyncLibraryAiming(
                     MetadataSource.StashDb,
                     (identity, _, ct) => Offered(register, identity, ct),

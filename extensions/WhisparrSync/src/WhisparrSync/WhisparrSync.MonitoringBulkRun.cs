@@ -55,7 +55,9 @@ public sealed partial class WhisparrSync
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
-            if (acting.Linking.ListsNotRead && marked.Outcome != MissingBulkRunOutcome.ScenesNotRead)
+            if (acting.Linking.ListsNotRead
+                && marked.Outcome
+                    is not (MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted))
             {
                 summary += " Some scene lists could not be read.";
             }
@@ -231,7 +233,7 @@ public sealed partial class WhisparrSync
             => SetupRefusal is not null
                 || _tally.Total.LeftFilesUnlinked
                 || ListsNotRead
-                || Marking is { Refused: > 0 };
+                || Marking is { Failed: > 0 };
 
         // Some entity was monitored with the scenes the instance already listed left unmonitored.
         internal bool MarksListed => _unmarked.Count > 0;
@@ -328,17 +330,22 @@ public sealed partial class WhisparrSync
                         scopes,
                         ct)
                     .ConfigureAwait(false);
-                ListsNotRead |= run.Outcome == MissingBulkRunOutcome.ScenesNotRead;
+                ListsNotRead |= run.Outcome
+                    is MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted;
                 var outcome = run.Outcome
                     is MissingBulkRunOutcome.Cancelled or MissingBulkRunOutcome.StoppedAnswering
                     ? run.Outcome
                     : MissingBulkRunOutcome.Completed;
+                var withoutTheAdd = Marking is { NotAdded: > 0 } earlier ? earlier : run;
                 Marking = Marking is { } before
                     ? new MissingBulkRun(
                         outcome,
                         before.Marked + run.Marked,
                         before.AlreadyHeld + run.AlreadyHeld,
-                        before.Refused + run.Refused)
+                        before.Refused + run.Refused,
+                        Unanswered: before.Unanswered + run.Unanswered,
+                        NotHeld: before.NotHeld + run.NotHeld,
+                        Refusal: withoutTheAdd.Refusal)
                     : run;
 
                 if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)
