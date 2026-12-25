@@ -52,8 +52,8 @@ export interface Monitoring {
   /** An action is in flight, so the control is not pressable again. */
   readonly acting: boolean;
   /**
-   * The last action produced no answer at all, and the read after it does not show the state it
-   * asked for.
+   * The last action produced no answer at all, and the read after it does not show that the change
+   * was made in full.
    *
    * Records that it produced none, never what the answer said. Whisparr can answer a refused add
    * with a stack trace in the body, and a field holding that invites something to render it.
@@ -169,14 +169,13 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     mutation.variables?.entity.kind === kind && mutation.variables.entity.coveId === coveId;
 
   const asked = own ? mutation.variables : undefined;
-  const tookEffect =
+  // The state never shows whether the job that follows a change was started.
+  const tookFullEffect =
     asked !== undefined &&
     !asked.alreadyShown &&
+    !startsALinkingJob(asked.verb, asked.scope) &&
     showsStateAskedFor(query.data ?? null, asked.verb, asked.scope);
-  const lostAnswerSettled =
-    tookEffect &&
-    mutation.data?.refusal === "didNotReachWhisparr" &&
-    !startsALinkingJob(asked.verb, asked.scope);
+  const lostAnswerSettled = tookFullEffect && mutation.data?.refusal === "didNotReachWhisparr";
 
   const answered =
     own && mutation.isSuccess && !lostAnswerSettled
@@ -217,7 +216,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     acting: own && mutation.isPending,
-    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error) && !tookEffect,
+    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error) && !tookFullEffect,
     actionNotAllowed: own && mutation.isError && isReadinessRefusal(mutation.error),
     answered,
     run,

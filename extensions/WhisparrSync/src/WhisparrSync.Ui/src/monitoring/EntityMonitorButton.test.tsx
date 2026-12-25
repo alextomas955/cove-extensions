@@ -724,6 +724,24 @@ async function pressScope(label: string, user: ReturnType<typeof userEvent.setup
 // The change can reach Whisparr although its answer never reaches the browser.
 test("a press that got no answer has the state read again, and states no failure over the state it asked for", async () => {
   const user = userEvent.setup();
+  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  render(studio(1));
+  await openMenu(user);
+  actionAnswer = () => {
+    readAnswer = () => jsonResponse(view());
+    return Promise.reject(new Error("the connection dropped"));
+  };
+
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+
+  await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
+  await answered();
+  expect(notices()).toEqual([]);
+});
+
+// The connection can drop after Whisparr takes the change and before Cove starts the job.
+test("All Scenes that got no answer states the failure over the state it asked for", async () => {
+  const user = userEvent.setup();
   actionAnswer = () => {
     readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
     return Promise.reject(new Error("the connection dropped"));
@@ -735,7 +753,7 @@ test("a press that got no answer has the state read again, and states no failure
   expect(
     await screen.findByRole("button", { name: "Whisparr: Monitored, all scenes" }),
   ).toBeTruthy();
-  expect(notices()).toEqual([]);
+  expect(notices()).toEqual([NOT_FINISHED]);
 });
 
 test("a press that got no answer keeps its failure while the state is not the one it asked for", async () => {
