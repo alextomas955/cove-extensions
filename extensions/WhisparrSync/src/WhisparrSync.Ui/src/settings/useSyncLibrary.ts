@@ -124,10 +124,17 @@ export function useSyncLibrary(): UseSyncLibrary {
 
   // The same read carries the counts and the run flag, so the two cannot disagree. Only a finished
   // count changes the counts the server holds, so a read while one runs refreshes the flag alone. A
-  // failed read keeps the last answer, because the server refuses a second run regardless.
+  // failed read keeps the last answer, because the server refuses a second run regardless. While the
+  // flag stands it is read again, because nothing else reports the end of a run this page did not
+  // start.
   const previewQuery = useQuery({
     ...whisparrSyncGetSyncPreviewOptions(),
-    refetchInterval: counting ? POLL_MS : false,
+    refetchInterval: (query) => {
+      if (counting) return POLL_MS;
+      return query.state.data?.syncRunning === true
+        ? pollDelayMs(query.state.dataUpdateCount)
+        : false;
+    },
   });
 
   const count = useCallback(() => {

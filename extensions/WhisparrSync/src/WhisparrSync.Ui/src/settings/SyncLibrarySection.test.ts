@@ -727,6 +727,28 @@ describe("the run the section enqueues", () => {
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
+  test("a run the page finds already going is followed until it ends", async () => {
+    fakeClock();
+    onRoute("GET", PREVIEW, { ...NO_COUNTS, syncRunning: true });
+    await renderPage();
+    await waitFor(() => {
+      expect(countButton().getAttribute("aria-label")).toContain(SYNC_ALREADY_RUNNING);
+    });
+
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await advance(4000);
+
+    await waitFor(() => {
+      expect(reasonsStated()).toEqual([]);
+    });
+    expect(countButton().getAttribute("aria-disabled")).toBeNull();
+    expect(figures()).toEqual(HELD_FIGURES);
+
+    const asked = callsTo("GET", PREVIEW).length;
+    await advance(10_000);
+    expect(callsTo("GET", PREVIEW)).toHaveLength(asked);
+  });
+
   test("the card says when the library was last synced", async () => {
     onRoute("GET", PREVIEW, {
       ...HELD_COUNTS,
