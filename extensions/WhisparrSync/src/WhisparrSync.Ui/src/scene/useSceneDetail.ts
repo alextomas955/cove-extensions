@@ -1,10 +1,9 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
   whisparrSyncExcludeScene,
-  whisparrSyncGetJobStatusOptions,
   whisparrSyncGetSceneDetailOptions,
   whisparrSyncGetSceneDetailQueryKey,
   whisparrSyncLinkSceneFile,
@@ -12,12 +11,13 @@ import {
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
   whisparrSyncUnmonitorScene,
+  type BulkJobStatus,
   type SceneDetailView,
   type SceneRefusalKind,
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pollDelayMs, retryStatusRead, runHasStopped } from "../common/lib/runCompletion";
+import { followRunOptions } from "../common/lib/runCompletion";
 import {
   isReadinessRefusal,
   useRereadSetupOnRefusal,
@@ -78,6 +78,24 @@ const FILE_IMPORT_REREAD_MS = 2_000;
 // not keep the tab asking.
 const FILE_IMPORT_WAIT_MS = 120_000;
 
+// A failed status read reports nothing: Cove's own job list reports the run.
+function linkRunOf(
+  jobId: string | null,
+  status: UseQueryResult<BulkJobStatus, unknown>,
+): SceneLinkRun | null {
+  if (jobId === null || status.isError) return null;
+  switch (status.data?.status) {
+    case undefined:
+    case "pending":
+    case "running":
+      return { state: "running" };
+    case "completed":
+      return { state: "completed", summary: status.data.summary };
+    default:
+      return { state: "stopped" };
+  }
+}
+
 interface SceneAction {
   readonly coveId: number;
   readonly verb: SceneVerb;
@@ -120,25 +138,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linked = ownLink && link.isSuccess ? link.data : null;
   const jobId = linked?.jobId ?? null;
 
-  const status = useQuery({
-    ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
-    enabled: jobId !== null,
-    retry: retryStatusRead,
-    staleTime: Infinity,
-    refetchInterval: (polled) =>
-      polled.state.status === "error" ||
-      (polled.state.data !== undefined && runHasStopped(polled.state.data.status))
-        ? false
-        : pollDelayMs(polled.state.dataUpdateCount),
-  });
-  const linkRun: SceneLinkRun | null =
-    jobId === null || status.isError
-      ? null
-      : status.data === undefined || !runHasStopped(status.data.status)
-        ? { state: "running" }
-        : status.data.status === "completed"
-          ? { state: "completed", summary: status.data.summary }
-          : { state: "stopped" };
+  const status = useQuery(followRunOptions(jobId));
+  const linkRun = linkRunOf(jobId, status);
 
   // The run ends long after the answer that started it, and what it changes is the scene's file.
   const runEnded = linkRun !== null && linkRun.state !== "running";
