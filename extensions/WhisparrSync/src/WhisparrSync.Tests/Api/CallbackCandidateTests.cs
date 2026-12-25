@@ -130,6 +130,23 @@ public sealed class CallbackCandidateTests : IDisposable
         Assert.Equal(RegistrationStatus.Registered, view.Status);
     }
 
+    // Testing the addresses Cove finds instead would answer about addresses the person did not type.
+    [Fact]
+    public async Task AnEnteredAddressThatIsNotAUrlIsNamedAndNothingIsTested()
+    {
+        var instance = Declaring(listing: null);
+
+        var (view, stored) = await RegisterAsync(
+            instance, entered: " 192.168.1.20:5073 ", "http://localhost:5073", Machine);
+
+        Assert.Equal(
+            [new UnreachedAddress(
+                "192.168.1.20:5073", "not a full address with http:// or https:// at the start")],
+            view.Unreached);
+        Assert.Empty(instance.Verbs);
+        Assert.Equal("", stored.CallbackHost);
+    }
+
     [Fact]
     public async Task AnAddressFoundTwiceIsTestedOnce()
     {

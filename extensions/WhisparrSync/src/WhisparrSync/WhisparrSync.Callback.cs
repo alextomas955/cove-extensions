@@ -283,6 +283,21 @@ public sealed partial class WhisparrSync
                     !lockdown.WouldLockDown()));
         }
 
+        // The found addresses are not tried in place of what was typed: the answer would report on
+        // addresses the person did not enter.
+        if (edited.Length == 0 && !string.IsNullOrWhiteSpace(request.CallbackAddress))
+        {
+            return TypedResults.Ok(
+                ProjectCallback(
+                    stored,
+                    extensionId,
+                    secret,
+                    host,
+                    null,
+                    !lockdown.WouldLockDown(),
+                    [new UnreachedAddress(request.CallbackAddress.Trim(), NotAFullAddress)]));
+        }
+
         IReadOnlyList<string> candidates = edited.Length > 0
             ? [edited]
             : CallbackCandidates.For(
@@ -341,6 +356,8 @@ public sealed partial class WhisparrSync
                 !lockdown.WouldLockDown(),
                 unreached));
     }
+
+    internal const string NotAFullAddress = "not a full address with http:// or https:// at the start";
 
     // The status is the one a registration or a setup check last recorded. This read asks Whisparr
     // nothing.

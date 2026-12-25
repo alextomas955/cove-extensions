@@ -109,6 +109,71 @@ public sealed class RegistrationIdempotencyTests
         Assert.Equal(MovedAddress, UrlFieldOf(update));
     }
 
+    // A person switched the webhook's triggers off in Whisparr, or added a header their proxy wants.
+    // Registering again has to bring the imports back without taking the header away.
+    [Fact]
+    public async Task AnUpdateTurnsTheImportTriggersOnAndKeepsThePersonsOwnHeaders()
+    {
+        var client = ClientAnswering(
+            listBefore: $$"""
+                [{"id":7,"name":"Cove Whisparr Sync","onDownload":false,"onUpgrade":false,"onRename":false,
+                  "fields":[{"name":"url","value":"{{Address}}"},{"name":"method","value":1},
+                   {"name":"headers","value":[{"key":"X-Proxy-Key","value":"theirs"},
+                    {"key":"X-Cove-Whisparr-Sync-Secret","value":"an-older-secret"}]}]}]
+                """,
+            listAfter: ListHolding(Address));
+
+        await PortOver(client).RegisterAsync(Bound(client), [Address], Secret, TestCt);
+
+        var update = client.IdAndBodyCalls
+            .Single(call => call.Verb == nameof(IWhisparrClient.UpdateNotificationAsync))
+            .Body!;
+        Assert.True(update["onDownload"]!.GetValue<bool>());
+        Assert.True(update["onUpgrade"]!.GetValue<bool>());
+        Assert.False(update["onRename"]!.GetValue<bool>());
+        var headers = ((JsonArray)update["fields"]!)
+            .Single(field => field!["name"]!.GetValue<string>() == "headers")!["value"]!;
+        Assert.Equal(
+            [("X-Cove-Whisparr-Sync-Secret", Secret), ("X-Proxy-Key", "theirs")],
+            ((JsonArray)headers).Select(
+                header => (header!["key"]!.GetValue<string>(), header["value"]!.GetValue<string>())));
+    }
+
+    // Creating on this answer would leave a second webhook beside one the list did not show.
+    [Fact]
+    public async Task AListThatCouldNotBeReadCreatesNothing()
+    {
+        var client = ClientAnswering(listBefore: "[]", listAfter: "[]");
+        client.Answering(
+            nameof(IWhisparrClient.ListNotificationsAsync),
+            RecordingWhisparrClient.Json(502, "<html><body>Bad Gateway</body></html>"));
+
+        var outcome = await PortOver(client).RegisterAsync(Bound(client), [Address], Secret, TestCt);
+
+        Assert.Equal("the instance did not return its list of connections", outcome.Refusal);
+        Assert.Equal(RegistrationStatus.NotCheckedYet, outcome.Status);
+        Assert.DoesNotContain(
+            nameof(IWhisparrClient.CreateNotificationAsync),
+            client.IdAndBodyCalls.Select(call => call.Verb));
+    }
+
+    // The earlier entry holds the same address, so the read-back alone reads as a success while
+    // Whisparr goes on sending the earlier secret.
+    [Fact]
+    public async Task ARefusedUpdateOfTheSameAddressIsNotReportedAsRegistered()
+    {
+        var client = ClientAnswering(listBefore: ListHolding(Address), listAfter: ListHolding(Address));
+        client.Answering(
+            nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(503, ""));
+
+        var outcome = await PortOver(client).RegisterAsync(Bound(client), [Address], Secret, TestCt);
+
+        Assert.Equal(RegistrationStatus.NotRegistered, outcome.Status);
+        Assert.Equal(
+            "the write answered 503 and the instance kept the connection it already had",
+            outcome.Refusal);
+    }
+
     // The case the read-back exists for: the write answers 202 and the notification still points
     // somewhere else.
     [Fact]

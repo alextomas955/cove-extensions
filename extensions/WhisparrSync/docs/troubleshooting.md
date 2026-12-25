@@ -156,11 +156,12 @@ setup checks passed, so nothing more was sent to Whisparr. Try again._ Start it 
 After **Connect Whisparr to Cove**, the page says _Whisparr could not reach Cove at these
 addresses:_ and lists each address Whisparr tried, with the reason:
 
-| Reason                     | What it means                                                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| the connection was refused | Whisparr reached the computer, but nothing answered on that port. From inside a container, `localhost` is the container itself.    |
-| no answer                  | Whisparr got no answer from that address in time. The address is on a network Whisparr cannot reach, or a firewall drops the call. |
-| Other words                | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                                       |
+| Reason                                                   | What it means                                                                                                                      |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| the connection was refused                               | Whisparr reached the computer, but nothing answered on that port. From inside a container, `localhost` is the container itself.    |
+| no answer                                                | Whisparr got no answer from that address in time. The address is on a network Whisparr cannot reach, or a firewall drops the call. |
+| not a full address with http:// or https:// at the start | The address you entered is not a full URL, so Whisparr tested nothing. Enter it as `http://192.168.1.10:5073`.                     |
+| Other words                                              | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                                       |
 
 To give Whisparr an address yourself:
 

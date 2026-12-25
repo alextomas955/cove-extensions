@@ -81,7 +81,8 @@ public sealed record CallbackView(
 /// <summary>An address Whisparr's test of the webhook did not reach, and why.</summary>
 /// <remarks>
 /// <c>Address</c> is the address given for Cove, without this extension's route. <c>Reason</c> is
-/// "the connection was refused", "no answer", or Whisparr's own words.
+/// "the connection was refused", "no answer", Whisparr's own words, or, for an entered address that
+/// is not a full URL and was not tested, that it is not one.
 /// </remarks>
 public sealed record UnreachedAddress(string Address, string Reason);
 
