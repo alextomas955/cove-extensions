@@ -63,6 +63,7 @@ function mountToolbar(
       runUnderWay={over.runUnderWay ?? false}
       kind={over.kind ?? "studio"}
       read={over.read ?? READ}
+      pageIsOutgoing={false}
       listIsIncomplete={over.listIsIncomplete ?? false}
       provider="StashDB"
       catalogue={
@@ -310,6 +311,7 @@ test("Refresh waits while the list is being read, and says so", async () => {
       runUnderWay={false}
       kind="studio"
       read={NOT_YET_READ}
+      pageIsOutgoing={false}
       listIsIncomplete={false}
       provider="StashDB"
     />,
@@ -356,6 +358,7 @@ test("clearing the search from outside the box leaves it cleared after the settl
             runUnderWay={false}
             kind="studio"
             read={READ}
+            pageIsOutgoing={false}
             listIsIncomplete={false}
             provider="StashDB"
           />
@@ -401,6 +404,7 @@ test("a typed search is written once typing settles, and not before", async () =
         runUnderWay={false}
         kind="studio"
         read={READ}
+        pageIsOutgoing={false}
         listIsIncomplete={false}
         provider="StashDB"
       />,
@@ -438,4 +442,26 @@ test("monitor all is unavailable while a setup check fails, and names that reaso
   await user.click(control);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(pressed).toBe(0);
+});
+
+// The figure in the confirmation is the list's before the search, and the request that follows
+// carries the search.
+test("a search still settling holds both whole-catalogue controls", async () => {
+  const user = typingWithFakeTimers();
+  try {
+    mountToolbar([YEAR], { catalogueSize: 665 });
+
+    await user.type(screen.getByRole("textbox"), "harbor");
+    for (const label of [MISSING_MONITOR_ALL, MISSING_UNMONITOR_ALL]) {
+      const held = screen.getByRole("button", { name: `${label}. ${MISSING_LIST_IS_BEING_READ}` });
+      expect(held.getAttribute("aria-disabled"), label).toBe("true");
+    }
+
+    settle();
+    expect(
+      screen.getByRole("button", { name: MISSING_MONITOR_ALL }).getAttribute("aria-disabled"),
+    ).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

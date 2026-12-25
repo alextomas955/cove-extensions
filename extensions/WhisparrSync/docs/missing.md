@@ -297,6 +297,8 @@ keyboard focus to it, for the reason.
   scenes._
 - Cove could not read the list: _Cove could not read this list._ See
   [When the tab shows a message](#when-the-tab-shows-a-message).
+- The list is still loading, for example after you change the search or a filter: _Cove is reading
+  the list._
 - A job from this tab is running: _Cove is waiting for Whisparr._
 
 Where the cards stay on screen under a reason, **Monitor all listed** stays available.
@@ -306,9 +308,10 @@ covers every page of the narrowed list. Your browser sends no list of scenes: Co
 set on the server that it drew for you.
 
 It runs in the background, one job, named such as **[Whisparr Sync] Monitor every listed scene,
-Vixen**. It reports the same three counts a selection's run reports. While it runs, every card on
-screen shows **Working** in place of its pill. When the job ends, the cards
-show what Whisparr now has. It needs permission to configure extensions, as each card's own
+Vixen**. It reports the same three counts a selection's run reports. While it runs, every card
+in that list shows **Working** in place of its pill. If you clear the search or a filter, the cards
+show their pills again, although the job still runs. When the job ends, the cards show what Whisparr
+now has. It needs permission to configure extensions, as each card's own
 **Monitor** does.
 
 Cove checks the setup again when the job starts. If a check fails, nothing is changed and the result

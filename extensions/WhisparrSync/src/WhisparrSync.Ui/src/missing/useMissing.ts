@@ -35,7 +35,7 @@ import {
   keepsRereading,
   type EntityCatalogueReading,
 } from "./missingIngestLogic";
-import { runOver, RUN_OVER_EVERYTHING } from "./missingRunLogic";
+import { runOver, runOverEverything, type RunNarrowing } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
 import { runRefusalsOf, selectionOutcomeIn, type RunRefusals } from "./missingSelectionLogic";
 import { encodeFilters, type MissingView } from "./missingUrlLogic";
@@ -70,6 +70,8 @@ interface MissingState extends MissingPresses {
   readonly readRefused: boolean;
   /** Null before any read has answered. */
   readonly view: MissingPageView | null;
+  /** The page on screen answered an earlier view, and the page for the current one is still read. */
+  readonly pageIsOutgoing: boolean;
   /** What the entity's monitoring read answered, or undefined before it has. */
   readonly entity: EntityCatalogueReading | undefined;
 }
@@ -367,19 +369,19 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // set.
     mutationFn: async (press: {
       entity: MissingEntity;
-      narrowing: Narrowing;
+      narrowing: RunNarrowing;
       verb: MarkAllVerb;
     }) => {
       const { data } = await MARK_ALL_VERBS[press.verb]({
         path: press.entity,
-        query: press.narrowing,
+        query: narrowingOf(press.narrowing.q, encodeFilters(press.narrowing.filters)),
         throwOnError: true,
       });
       return data;
     },
     meta: OWN_FEEDBACK,
-    onMutate: ({ entity }) => {
-      store.beginBulk(entity, RUN_OVER_EVERYTHING);
+    onMutate: ({ entity, narrowing }) => {
+      store.beginBulk(entity, runOverEverything(narrowing));
     },
     onSuccess: (answered, { entity }) => {
       settleBulk(entity, answered);
@@ -441,9 +443,13 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   const { mutate: pressEverything } = everything;
   const markAll = useCallback(
     (verb: MarkAllVerb) => {
-      pressEverything({ entity: { kind, coveId }, narrowing: narrowingOf(q, filters), verb });
+      pressEverything({
+        entity: { kind, coveId },
+        narrowing: { q, filters: view.filters },
+        verb,
+      });
     },
-    [pressEverything, kind, coveId, q, filters],
+    [pressEverything, kind, coveId, q, view.filters],
   );
 
   const { refetch: refetchOffer } = offerQuery;
@@ -466,6 +472,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       read: { ...asyncReadOf(pageQuery), reading: pageQuery.isFetching || setupAgain.pending },
       readRefused: isPermissionRefusal(pageQuery.error),
       view: pageQuery.data ?? null,
+      pageIsOutgoing: isPlaceholderData,
       entity,
     },
     refresh,

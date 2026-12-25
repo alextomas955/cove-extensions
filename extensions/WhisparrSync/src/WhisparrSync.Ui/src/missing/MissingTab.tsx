@@ -224,6 +224,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             }}
             kind={kind}
             catalogue={page ?? undefined}
+            pageIsOutgoing={state.pageIsOutgoing}
             listIsIncomplete={listIsIncomplete}
             provider={provider}
             read={state.read}
@@ -311,6 +312,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             onToggleSelect: toggle,
             actions: state.cardActions,
             running: state.running,
+            narrowing: view,
             onMonitor: (providerSceneId) => {
               pressCard("monitor", providerSceneId);
             },

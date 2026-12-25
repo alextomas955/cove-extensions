@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { missingCard, missingPage } from "../common/lib/testMissing";
+import { missingCard, missingPage, YEAR } from "../common/lib/testMissing";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
   answerSetupReadAgain,
@@ -601,6 +601,79 @@ test("a run that left scenes unchanged says how many once it has ended", async (
   await waitFor(() => {
     expect(sentences()).toContain("2 of 3 scenes failed.");
   });
+});
+
+const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
+
+// The studio's list, which holds one more scene without its year filter than with it.
+function tabFilteredTo2024(wholeList: () => Promise<Response>): void {
+  tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=year%3A2024");
+  onRoute("GET", MISSING, (call) =>
+    call.query.has("filters")
+      ? jsonResponse(
+          missingPage({
+            cards: [CARD],
+            catalogueSize: 1,
+            rangeFrom: 1,
+            rangeTo: 1,
+            facets: [YEAR],
+          }),
+        )
+      : wholeList(),
+  );
+}
+
+const WHOLE_LIST = missingPage({
+  cards: [CARD, OLDER],
+  catalogueSize: 2,
+  rangeFrom: 1,
+  rangeTo: 2,
+  facets: [YEAR],
+});
+
+test("Monitor all listed waits for the list a cleared filter asks for, then confirms its count", async () => {
+  const user = userEvent.setup();
+  let answer: () => void = () => undefined;
+  tabFilteredTo2024(
+    () =>
+      new Promise((resolve) => {
+        answer = () => {
+          void jsonResponse(WHOLE_LIST).then(resolve);
+        };
+      }),
+  );
+  await screen.findByText(CARD.title);
+
+  await user.selectOptions(screen.getByRole("combobox", { name: "Year" }), "");
+
+  const held = screen.getByRole("button", {
+    name: `${copy.MISSING_MONITOR_ALL}. ${copy.MISSING_LIST_IS_BEING_READ}`,
+  });
+  await user.click(held);
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  answer();
+  await user.click(await screen.findByRole("button", { name: copy.MISSING_MONITOR_ALL }));
+  expect(screen.getByRole("dialog").textContent).toContain(copy.monitorAllConfirmation(2));
+});
+
+test("a run over a filtered list marks no card once the filter is cleared", async () => {
+  const user = userEvent.setup();
+  tabFilteredTo2024(() => jsonResponse(WHOLE_LIST));
+  onRoute("POST", `${MISSING}/monitor-all`, { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", { id: "job-1", status: "running" });
+  await screen.findByText(CARD.title);
+
+  await user.click(screen.getByRole("button", { name: copy.MISSING_MONITOR_ALL }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: copy.MISSING_MONITOR_ALL }),
+  );
+  expect(await screen.findByText(copy.WORKING_IN_WHISPARR)).toBeDefined();
+
+  await user.selectOptions(screen.getByRole("combobox", { name: "Year" }), "");
+
+  expect(await screen.findByText(OLDER.title)).toBeDefined();
+  expect(screen.queryByText(copy.WORKING_IN_WHISPARR)).toBeNull();
 });
 
 test("a page read without the exclusions shows its cards and warns they may include excluded scenes", async () => {
