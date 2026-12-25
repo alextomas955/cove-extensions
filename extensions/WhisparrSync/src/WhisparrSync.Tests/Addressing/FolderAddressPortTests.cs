@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
@@ -56,25 +57,27 @@ public sealed class FolderAddressPortTests
 
     // Whisparr on Windows lists nothing for a folder asked about with forward slashes, and refuses
     // to add a scene under one.
-    [Fact]
-    public async Task AWindowsInstanceIsAskedAndAnsweredInItsOwnSeparators()
+    [Theory]
+    [InlineData("E:\\media")]
+    [InlineData("\\\\nas\\media")]
+    public async Task AWindowsInstanceIsAskedAndAnsweredInItsOwnSeparators(string root)
     {
-        var (port, handler) = Over(
-            """
-            {"parent":"E:\\media\\","directories":[],
-             "files":[{"path":"E:\\media\\Blue Harbor\\scene.mp4","name":"scene.mp4","size":41,"type":"file"}]}
-            """,
-            ["E:\\media"]);
+        var listing = new JsonObject
+        {
+            ["files"] = new JsonArray(
+                new JsonObject { ["path"] = root + "\\Blue Harbor\\scene.mp4", ["size"] = SampleSize }),
+        };
+        var (port, handler) = Over(listing.ToJsonString(), [root]);
 
         var folder = await port.AddressAsync(Target(handler), CoveRoot + "/Blue Harbor", TestCt);
-        var root = await port.AgreedRootAsync(Target(handler), CoveRoot, TestCt);
+        var agreed = await port.AgreedRootAsync(Target(handler), CoveRoot, TestCt);
 
-        Assert.Equal("E:\\media\\Blue Harbor", folder.InstancePath);
-        Assert.Equal("E:\\media", root.InstancePath);
+        Assert.Equal(root + "\\Blue Harbor", folder.InstancePath);
+        Assert.Equal(root, agreed.InstancePath);
         Assert.Contains(
             handler.Targets,
             sent => sent.Contains(
-                WebUtility.UrlEncode("E:\\media\\Blue Harbor\\"), StringComparison.OrdinalIgnoreCase));
+                WebUtility.UrlEncode(root + "\\Blue Harbor\\"), StringComparison.OrdinalIgnoreCase));
     }
 
     // A library keeps files directly in its root as readily as in folders under it. Such a folder is
