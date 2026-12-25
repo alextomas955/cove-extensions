@@ -4256,6 +4256,7 @@
           "none",
           "noInstanceConnected",
           "instanceUnreachable",
+          "keyRejected",
           "instanceRefused"
         ]
       },

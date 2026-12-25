@@ -18,7 +18,7 @@ const { COULD_NOT_REACH_WHISPARR, HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } =
   await import("../common/ui/copy");
 
 const NO_PLACE_FOR_A_BADGE =
-  "Hide Whisparr status. Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
+  "Hide Whisparr status. Select Grid to see Whisparr status on the cards.";
 
 const REFUSED = `${HIDE_WHISPARR_STATUS}. ${COULD_NOT_REACH_WHISPARR}`;
 
@@ -57,7 +57,6 @@ async function anOnControlBesideABlankStudioCard(): Promise<HTMLElement> {
 test("an on control states the page's reason while a blank card of that kind is on screen", async () => {
   const button = await anOnControlBesideABlankStudioCard();
 
-  expect(button.getAttribute("aria-pressed")).toBe("true");
   expect(
     button.getAttribute("title"),
     "a card that drew no badge left the page with no reason on the control",
@@ -71,7 +70,6 @@ test("an off control states no reason, however the read before it ended", async 
 
   await user.click(button);
 
-  expect(button.getAttribute("aria-pressed")).toBe("false");
   expect(
     button.getAttribute("aria-label"),
     "a control claiming nothing about any card still stated a reason for one",

@@ -10,7 +10,7 @@ import {
   WhisparrStudioCardBadge,
   WhisparrVideoCardBadge,
 } from "./CardStatusBadge";
-import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
+import { cardStatusSettled, registerStatusRow, requestCardStatus } from "./cardStatusStore";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -137,9 +137,61 @@ test("a scene Whisparr has the file for carries the Downloaded mark beside its s
   render(<WhisparrVideoCardBadge video={{ ...HOST_OBJECT, id: 8 }} />);
 
   expect(await screen.findAllByText(STATE_MONITORED)).toHaveLength(2);
-  const marks = screen.getAllByRole("img", { name: "Downloaded" });
-  expect(marks).toHaveLength(1);
-  expect(marks[0].title).toBe("Downloaded");
+  expect(screen.getAllByText("Downloaded")).toHaveLength(1);
+});
+
+// The card's height is the line's, so a line that came and went would move every card on the page.
+test("a card on a list page keeps an empty line until its status arrives, and after a read that failed", async () => {
+  let fail = (_reason: Error): void => undefined;
+  onRoute(
+    "POST",
+    "library/video/status",
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+  );
+  showBadges();
+  const release = registerStatusRow("video");
+
+  const { container } = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
+  expect(container.childElementCount).toBe(1);
+  expect(container.textContent).toBe("");
+
+  await waitFor(() => {
+    expect(hostCalls).toHaveLength(1);
+  });
+  fail(new Error("nothing answered"));
+  await waitFor(() => {
+    expect(cardStatusSettled("video", 7)).toBe(true);
+  });
+  expect(container.childElementCount).toBe(1);
+  expect(container.textContent).toBe("");
+  act(release);
+});
+
+// Nothing on such a page can fill the line: it has no control that reads again, or no read can
+// answer until the connection changes.
+test.each([
+  ["on a page with no status row", false, "instanceUnreachable"],
+  ["while nothing is connected", true, "noInstanceConnected"],
+] as const)("a card gives its empty line up %s", async (_where, onAListPage, refusal) => {
+  onRoute("POST", "library/video/status", {
+    kind: "video",
+    rows: [],
+    refusal,
+    moreNotAnswered: false,
+  });
+  showBadges();
+  const release = onAListPage ? registerStatusRow("video") : () => undefined;
+
+  const { container } = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
+  await waitFor(() => {
+    expect(cardStatusSettled("video", 7)).toBe(true);
+  });
+
+  expect(container.childElementCount).toBe(0);
+  act(release);
 });
 
 // What the server sends for a card whose batch was dropped or whose read failed: it is on the list,

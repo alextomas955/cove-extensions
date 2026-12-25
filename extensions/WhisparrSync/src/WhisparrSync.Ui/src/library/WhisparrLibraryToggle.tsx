@@ -72,19 +72,18 @@ export function WhisparrLibraryToggle({
       onClick={() => {
         toggleLibraryStatus();
       }}
-      aria-pressed={on}
       title={spoken}
       aria-label={spoken}
-      // Drawn as Cove's "Play random" control in the same toolbar group of the Videos page.
+      // The size of Cove's own toolbar controls.
       // The border colour is held out of the shared classes, because a later host rule named
       // `border-border` resets the border colour of any element that carries it.
-      className={`inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border bg-card/70 px-2.5 py-2 text-sm transition-colors sm:min-h-0 sm:py-1 sm:text-xs ${
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border bg-card/70 px-2 transition-colors sm:min-h-9 sm:min-w-9 ${
         on
           ? "border-accent/50 text-accent"
           : "border-border text-secondary hover:border-accent/50 hover:text-accent"
       }`}
     >
-      <WhisparrLogo className="h-3.5 w-3.5" />
+      <WhisparrLogo className="h-4 w-4" />
     </button>
   );
 }

@@ -1,10 +1,11 @@
 /**
  * The Whisparr status on one library card, for all three card kinds.
  *
- * The host clips this box, so the badge is one row and never wraps. A card with no reading draws
- * nothing; the reason is stated once for the page on the row above the cards.
+ * The host clips this box, so a narrow card wraps the badge and the Downloaded mark over two lines.
+ * A card with no reading makes no claim; the reason is stated once for the page on the row above the
+ * cards.
  */
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { notLinkedReason } from "../common/ui/copy";
@@ -21,19 +22,19 @@ import { useCardStatus } from "./useCardStatus";
 // The video card mounts the slot bare, so the badge draws the card body's own padding and its
 // left edge lines up with the title. The studio and performer tiles already pad the slot.
 const BADGE_CLASS: Record<LibraryCardKind, string> = {
-  video: "flex items-center gap-1.5 border-t border-border/50 px-2.5 py-1.5",
-  studio: "flex items-center gap-1.5",
-  performer: "flex items-center gap-1.5",
+  video: "flex flex-wrap items-center gap-1.5 border-t border-border/50 px-2.5 py-1.5",
+  studio: "flex flex-wrap items-center gap-1.5",
+  performer: "flex flex-wrap items-center gap-1.5",
 };
+
+// The height of a pill, so the line is as high empty as it is with a badge in it.
+const LINE_STYLE: CSSProperties = { boxSizing: "content-box", minHeight: 22 };
 
 /**
  * A mark whose reason a keyboard or touch reader can reach: it takes focus and is described by the
  * reason, which is also its hover title.
  */
-export function ReasonedMark({
-  reason,
-  children,
-}: Readonly<{ reason: string; children: ReactNode }>) {
+function ReasonedMark({ reason, children }: Readonly<{ reason: string; children: ReactNode }>) {
   const reasonId = useId();
   return (
     <>
@@ -54,18 +55,22 @@ export function ReasonedMark({
 
 function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
   const on = useLibraryStatusOn();
-  const { reading, settled, running, pageRefused, source } = useCardStatus(kind, coveId, on);
+  const { reading, settled, running, pageRefused, keepsLine, source } = useCardStatus(
+    kind,
+    coveId,
+    on,
+  );
 
   const state = reading === null ? null : reading.state;
 
   const chip = badgeChipFor({ running, settled, state, pageRefused });
 
-  if (chip === null) {
+  if (chip === null && !keepsLine) {
     return null;
   }
 
   return (
-    <div className={BADGE_CLASS[kind]}>
+    <div className={BADGE_CLASS[kind]} style={LINE_STYLE}>
       {chip === "working" ? (
         <WorkingChip />
       ) : chip === "notLinked" ? (
@@ -80,7 +85,7 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
             {NOT_LINKED_MARKER.label}
           </StatusPill>
         </ReasonedMark>
-      ) : state === null ? null : (
+      ) : chip === null || state === null ? null : (
         <>
           <StateChip state={state} />
           {reading?.inLibrary === true ? <DownloadedMark /> : null}
@@ -90,19 +95,15 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
   );
 }
 
-// The mark alone, named on hover and to assistive technology: a narrow card has no room for a
-// second worded pill in a row the host clips.
-function DownloadedMark() {
+/** That Whisparr has the file, or how many files it has. */
+export function DownloadedMark({ count }: Readonly<{ count?: number }>) {
   return (
-    <span
-      role="img"
-      aria-label={FILE_MARKER.label}
-      title={FILE_MARKER.label}
-      className="inline-flex"
-    >
-      <StatusPill variant={FILE_MARKER.variant} icon={<StateGlyph iconKey={FILE_MARKER.iconKey} />}>
-        {null}
-      </StatusPill>
+    <span className="inline-flex items-center gap-1 text-xs text-secondary">
+      <StateGlyph iconKey={FILE_MARKER.iconKey} />
+      {count === undefined ? null : (
+        <span className="font-semibold tabular-nums text-foreground">{count}</span>
+      )}
+      {FILE_MARKER.label}
     </span>
   );
 }

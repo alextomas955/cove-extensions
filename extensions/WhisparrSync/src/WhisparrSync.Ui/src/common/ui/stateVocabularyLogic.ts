@@ -51,15 +51,12 @@ export const STATE_VOCABULARY: Record<WhisparrEntityState, StateDescription> = {
 
 /**
  * A marker, not a state. Whether the instance holds a file cross-cuts the five, so a view draws
- * this beside a state and never instead of one.
- *
- * Tinted with the host's own accent rather than a judging color: holding a file is a fact, and the
- * green next to it already means the entity is wanted.
+ * this beside a state and never instead of one. It has no tint, because it is drawn as plain text:
+ * in a pill it reads as one more state.
  */
-export const FILE_MARKER: StateDescription = {
+export const FILE_MARKER: Omit<StateDescription, "variant"> = {
   iconKey: "hardDrive",
   label: MARKER_DOWNLOADED,
-  variant: "accent",
 };
 
 /**

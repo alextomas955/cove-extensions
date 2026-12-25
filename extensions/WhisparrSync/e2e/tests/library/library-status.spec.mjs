@@ -18,9 +18,9 @@ import { visit } from "../../lib/steps.mjs";
 const SHOW_STATUS = "Show Whisparr status";
 const HIDE_STATUS = "Hide Whisparr status";
 const COULD_NOT_BE_READ = "Cove could not reach Whisparr. Check that Whisparr is running.";
-const NO_PLACE_FOR_A_BADGE =
-  "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
-const COUNTS_ARE_FOR_THIS_PAGE = "These counts are for this page only.";
+const COULD_NOT_BE_READ_TITLE = "Cove could not reach Whisparr";
+const NO_PLACE_FOR_A_BADGE = "Select Grid to see Whisparr status on the cards.";
+const ON_THIS_PAGE = "On this page";
 const TRY_AGAIN = "Try again";
 const NOT_LINKED_SCENE_REASON =
   'Cove has no usable StashDB ID for this scene. Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
@@ -47,13 +47,13 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 const statusToggle = (page) =>
   page.getByRole("button", { name: new RegExp(`^(${SHOW_STATUS}|${HIDE_STATUS})`) });
 
-// The host keeps an empty box on each grid card for a badge that draws nothing.
+// A card with no answer keeps an empty line for its badge.
 const badges = (scope) => scope.locator(".card-extension").filter({ hasText: /\S/ });
 const entityCards = (page) => page.locator(".entity-card");
 const videoCards = (page) => page.locator(".video-card");
-// The row states its scope beside the figures, and the live copy of it is not a span.
+// The row states its scope before the figures, and the live copy of it is not a span.
 const statusRow = (page) =>
-  page.locator(`span:text-is("${COUNTS_ARE_FOR_THIS_PAGE}")`).locator("xpath=ancestor::div[1]");
+  page.locator(`span:text-is("${ON_THIS_PAGE}")`).locator("xpath=ancestor::div[1]");
 const cardTitles = (page) => videoCards(page).locator(".card-title").allInnerTexts();
 
 async function openList(page, baseUrl, path, cards) {
@@ -189,7 +189,7 @@ test.describe("library status", () => {
           `the control does not say why ${mode} shows no badge`,
         ).toHaveAttribute("aria-label", `${HIDE_STATUS}. ${NO_PLACE_FOR_A_BADGE}`);
         await expect(
-          page.locator(`span:text-is("${NO_PLACE_FOR_A_BADGE}")`),
+          page.locator(`p:text-is("${NO_PLACE_FOR_A_BADGE}")`),
           `the row does not say why ${mode} shows no badge`,
         ).toBeVisible();
       }
@@ -231,7 +231,6 @@ test.describe("library status", () => {
     const colour = () => statusToggle(page).evaluate((el) => getComputedStyle(el).color);
     const off = await colour();
     await showStatus(page, STUDIO_STATUS_ROUTE);
-    await expect(statusToggle(page)).toHaveAttribute("aria-pressed", "true");
     await expect
       .poll(colour, { message: "the control has the same colour on as off" })
       .not.toBe(off);
@@ -242,7 +241,7 @@ test.describe("library status", () => {
     );
     await expect(badges(page), "a card claims a status nothing answered").toHaveCount(0);
     await expect(
-      page.getByRole("note").filter({ hasText: COULD_NOT_BE_READ }),
+      page.getByRole("region", { name: COULD_NOT_BE_READ_TITLE }),
       "the row does not say why no card has a status",
     ).toBeVisible();
 
@@ -268,7 +267,7 @@ test.describe("library status", () => {
       STUDIO_STATUS_ROUTE,
     ]);
     await expect(
-      page.getByRole("note").filter({ hasText: COULD_NOT_BE_READ }),
+      page.getByRole("region", { name: COULD_NOT_BE_READ_TITLE }),
       "the row does not say why no card has a status after reading again",
     ).toBeVisible();
   });

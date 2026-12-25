@@ -40,8 +40,10 @@ public sealed record WhisparrResponse(int StatusCode, string? ContentType, strin
 
     // No answer arrived, or the instance failed while it answered. The same request can succeed
     // later, which a refusal the instance stated does not promise.
-    internal static bool NotAnswered(WhisparrResponse? answer)
-        => answer is null or { StatusCode: >= 500 };
+    internal static bool NotAnswered(WhisparrResponse? answer) => NotAnswered(answer?.StatusCode);
+
+    // The same rule where only the status was kept, null where no answer arrived.
+    internal static bool NotAnswered(int? statusCode) => statusCode is null or >= 500;
 
     // A 403 folds in: an instance behind an auth proxy is unobserved, and the key is the setting to
     // check when the status came from Whisparr.

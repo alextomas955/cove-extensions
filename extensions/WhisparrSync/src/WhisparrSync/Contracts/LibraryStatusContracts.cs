@@ -32,10 +32,15 @@ public enum LibraryStatusRefusalKind
     /// <summary>No instance is configured, so no status could be read.</summary>
     NoInstanceConnected,
 
-    /// <summary>The instance was asked and no whole answer arrived.</summary>
+    /// <summary>
+    /// The instance was asked and no whole answer arrived, or it failed while it answered.
+    /// </summary>
     InstanceUnreachable,
 
-    /// <summary>The instance answered, and its answer was a refusal or could not be read.</summary>
+    /// <summary>The instance answered that it does not accept the stored key.</summary>
+    KeyRejected,
+
+    /// <summary>The instance answered, and its answer was another refusal or could not be read.</summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceUnreachable"/> because the instance is running, so a reader
     /// told to start it would look in the wrong place.

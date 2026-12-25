@@ -9,9 +9,11 @@
  */
 import {
   COULD_NOT_REACH_WHISPARR,
+  KEY_REFUSED_ELSEWHERE,
   NO_INSTANCE_CONNECTED,
   STATUS_COULD_NOT_BE_READ,
   STATUS_NEEDS_VIDEOS_VIEW,
+  WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { LibraryCardReading, WhisparrEntityState } from "../wire";
 import type { LibraryPageRefusal } from "./cardStatusStore";
@@ -63,19 +65,23 @@ export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string 
   none: null,
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   instanceUnreachable: COULD_NOT_REACH_WHISPARR,
+  keyRejected: KEY_REFUSED_ELSEWHERE,
+  instanceRefused: WHISPARR_REFUSED_THE_READ,
   statusCouldNotBeRead: STATUS_COULD_NOT_BE_READ,
   statusNotPermitted: STATUS_NEEDS_VIDEOS_VIEW,
 };
 
 /**
- * Whether reading the page again can answer differently. Only an answer that did not arrive can.
- * Nothing connected stays so until the reader saves the settings, and a refused permission until
- * an administrator grants it.
+ * Whether reading the page again can answer differently. Nothing connected and a refused key stay
+ * so until the reader saves the settings, and a refused permission until an administrator grants
+ * it.
  */
 export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boolean>> = {
   none: false,
   noInstanceConnected: false,
   instanceUnreachable: true,
+  keyRejected: false,
+  instanceRefused: true,
   statusCouldNotBeRead: true,
   statusNotPermitted: false,
 };
@@ -90,4 +96,18 @@ export function cardsHaveNoSlot(page: {
   readonly isLoading: boolean;
 }): boolean {
   return page.registered === 0 && !page.isLoading && page.totalCount > 0;
+}
+
+// Cove draws every card of a page up to this many, and above it only the cards near the reader.
+const CARDS_DRAWN_WHOLE = 100;
+
+/**
+ * Whether Cove draws only some of the page's cards, so the count covers fewer than the page. A page
+ * size of zero is Cove's endless page.
+ */
+export function drawsOnlyNearbyCards(perPage: number | undefined, totalCount: number): boolean {
+  return (
+    perPage === 0 ||
+    (perPage !== undefined && perPage > CARDS_DRAWN_WHOLE && totalCount > CARDS_DRAWN_WHOLE)
+  );
 }

@@ -2,7 +2,7 @@
 // twice agrees with itself whatever it is counting.
 import { expect, test } from "vitest";
 
-import { tallyReadings } from "./libraryTallyLogic";
+import { drawsOnlyNearbyCards, tallyReadings } from "./libraryTallyLogic";
 
 test("the four states partition the cards that were answered for", () => {
   const tally = tallyReadings([
@@ -42,4 +42,15 @@ test("nothing on the page is every count at zero", () => {
   expect(tally.counted).toBe(0);
   expect(tally.inLibrary).toBe(0);
   expect(Object.values(tally.states)).toEqual([0, 0, 0, 0, 0]);
+});
+
+// Cove's own rule for a long list. The page size alone does not decide it, because Cove draws a
+// short list whole however large the page.
+test.each([
+  [40, 500, false],
+  [250, 100, false],
+  [250, 101, true],
+  [0, 12, true],
+])("a page of %i over %i cards draws only the nearby ones: %s", (perPage, totalCount, nearby) => {
+  expect(drawsOnlyNearbyCards(perPage, totalCount)).toBe(nearby);
 });

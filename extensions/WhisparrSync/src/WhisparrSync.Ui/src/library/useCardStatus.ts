@@ -9,6 +9,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { LibraryCardKind, LibraryCardReading, MetadataSource } from "../wire";
 import {
   cardIsRunning,
+  cardKeepsItsLine,
   cardStatusRefusalFor,
   cardStatusSettled,
   cardStatusSource,
@@ -32,6 +33,8 @@ export interface CardStatus {
    * any card, and the reason is stated once for the page rather than on every card.
    */
   readonly pageRefused: boolean;
+  /** Whether the card keeps its badge's line while it has nothing to draw there. */
+  readonly keepsLine: boolean;
   /** The source the card was looked up in, or null before an answer named one. */
   readonly source: MetadataSource | null;
 }
@@ -57,6 +60,10 @@ export function useCardStatus(kind: LibraryCardKind, coveId: number, enabled: bo
     enabled ? cardStatusRefusalFor(kind) !== "none" : false,
   );
 
+  const keepsLine = useSyncExternalStore(subscribe, () =>
+    enabled ? cardKeepsItsLine(kind, coveId) : false,
+  );
+
   const source = useSyncExternalStore(subscribe, () => (enabled ? cardStatusSource(kind) : null));
 
   useEffect(() => {
@@ -64,5 +71,5 @@ export function useCardStatus(kind: LibraryCardKind, coveId: number, enabled: bo
     return requestCardStatus(kind, coveId);
   }, [enabled, kind, coveId]);
 
-  return { reading, settled, running, pageRefused, source };
+  return { reading, settled, running, pageRefused, keepsLine, source };
 }

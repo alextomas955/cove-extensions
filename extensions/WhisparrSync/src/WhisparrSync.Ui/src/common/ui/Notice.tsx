@@ -26,23 +26,30 @@ export function Notice({
   tone,
   text,
   coveLinks,
+  wide = false,
   children,
 }: Readonly<{
   tone: "problem" | "info";
   text: NoticeText;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
+  /**
+   * Drawn across a page of its own: the control stands beside the text where there is room, and
+   * the title is a heading of the page.
+   */
+  wide?: boolean;
   children?: ReactNode;
 }>) {
   const titleId = useId();
   const light = useLightScheme();
   const problem = tone === "problem";
   const Icon = problem ? TriangleAlert : Info;
+  const Title = wide ? "h2" : "h4";
 
   return (
     <section
       aria-labelledby={titleId}
-      className={`space-y-3 rounded-lg border p-3 ${problem ? "" : "border-accent/50 bg-accent/10"}`}
+      className={`${wide ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" : "space-y-3"} rounded-lg border p-3 ${problem ? "" : "border-accent/50 bg-accent/10"}`}
       style={problem ? hueFrame("amber", light) : undefined}
     >
       <div className="flex items-start gap-2">
@@ -52,9 +59,9 @@ export function Notice({
           aria-hidden="true"
         />
         <div className="min-w-0 space-y-1">
-          <h4 id={titleId} className={NOTICE_TITLE_CLASS}>
+          <Title id={titleId} className={NOTICE_TITLE_CLASS}>
             {text.title}
-          </h4>
+          </Title>
           {text.body === null ? null : (
             <p className="text-sm text-secondary">
               <PlaceSentence sentence={text.body} coveLinks={coveLinks} />

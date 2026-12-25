@@ -69,12 +69,7 @@ public sealed partial class WhisparrSync
         if (target.Source is not { } source)
         {
             return TypedResults.Ok(
-                new LibraryStatusView(
-                    card,
-                    [],
-                    target.SourceAnswered
-                        ? LibraryStatusRefusalKind.InstanceRefused
-                        : LibraryStatusRefusalKind.InstanceUnreachable));
+                new LibraryStatusView(card, [], LibraryStatusPort.RefusalOf(target.SourceStatus)));
         }
 
         var answered = card == LibraryCardKind.Video
@@ -130,9 +125,9 @@ public sealed partial class WhisparrSync
     // A page-wide refusal needs both halves: a read of the instance gave no usable answer, and no
     // card on the page established whether the instance holds it. Reads that all answered establish
     // no page-wide reason, because an unresolved or unreadable identifier is a fact about one card
-    // and that card already shows it by drawing no badge. An
-    // excluded card comes off the exclusion list, which says nothing about whether the batch
-    // answered, so it counts with the cards nothing was established for.
+    // and that card already shows it by drawing no badge. An excluded card comes off the exclusion
+    // list, which says nothing about whether the batch answered, so it counts with the cards
+    // nothing was established for.
     private static LibraryStatusRefusalKind RefusalOver(
         IReadOnlyList<LibraryStatusRow> rows, LibraryStatusRefusalKind dropped)
     {

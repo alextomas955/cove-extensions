@@ -17,21 +17,17 @@ export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
 /** The same control's name once the badges are on. */
 export const HIDE_WHISPARR_STATUS = "Hide Whisparr status";
 
-/** What the row's counts are over, stated on the row itself. */
-export const LIBRARY_COUNTS_ARE_FOR_THIS_PAGE = "These counts are for this page only.";
+/** What the row's counts are over, stated before them. */
+export const ON_THIS_PAGE = "On this page";
 
-/** The row while its cards are still being read. */
-export const CHECKING_WHISPARR = "Cove is checking Whisparr.";
+/** The same, on a page so long that Cove draws only the cards near the reader. */
+export const ON_SCREEN = "On screen";
 
-/**
- * Said beside the counts while cards are still being read, because a page is answered a batch at a
- * time and a running subtotal reads exactly like a finished one.
- */
-export const STILL_COUNTING = "Cove is still counting.";
+/** The row while its cards are still being read, with or without the counts so far beside it. */
+export const CHECKING_WHISPARR = "Checking Whisparr";
 
 /** The badges are on where the display mode draws none, said on the control that turned them on. */
-export const NO_PLACE_FOR_A_CARD_STATUS_HERE =
-  "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
+export const NO_PLACE_FOR_A_CARD_STATUS_HERE = "Select Grid to see Whisparr status on the cards.";
 
 /**
  * Each scene verb's label on the surfaces that offer it and in its job title. The scene tab's add
@@ -606,19 +602,33 @@ export const MARKER_DOWNLOADED = "Downloaded";
 export const MARKER_NOT_LINKED = "No usable ID";
 
 /**
- * Why a card was never asked about, for the chip's title and the count of such cards. A page read
- * does not say which of the two causes a card has, so the sentence names both.
+ * What to check for the cards Whisparr was never asked about. A page read does not say whether a
+ * card's ID is missing or there are several, so the sentence holds for both.
+ *
+ * @param kind which kind of card the page holds
+ * @param source the source the page was read in, or null where the answer named none
+ */
+export function noUsableIdHelp(kind: LibraryCardKind, source: MetadataSource | null): string {
+  const noun = kind === "video" ? "scene" : kind;
+  const check = `Check the IDs ${underRemoteIds(noun)}.`;
+  return source === null
+    ? check
+    : `Whisparr finds ${noun}s only by ${SOURCE_NAME[source]} ID. ${check}`;
+}
+
+/**
+ * Why one card was never asked about, for its chip's title.
  *
  * @param kind which kind of card the page holds
  * @param source the source the page was read in, or null where the answer named none
  */
 export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | null): string {
   const noun = kind === "video" ? "scene" : kind;
-  if (source === null) {
-    return `Cove has no usable ID for this ${noun} from the metadata source Whisparr uses. Check the IDs ${underRemoteIds(noun)}.`;
-  }
-  const name = SOURCE_NAME[source];
-  return `Cove has no usable ${name} ID for this ${noun}. Whisparr finds ${noun}s only by ${name} ID. Check the IDs ${underRemoteIds(noun)}.`;
+  const lacks =
+    source === null
+      ? `Cove has no usable ID for this ${noun} from the metadata source Whisparr uses.`
+      : `Cove has no usable ${SOURCE_NAME[source]} ID for this ${noun}.`;
+  return `${lacks} ${noUsableIdHelp(kind, source)}`;
 }
 
 /** The catalogue tab's own name, drawn at the left of its toolbar. */
@@ -986,6 +996,9 @@ export function fullAddressNeeded(field: string): string {
 
 /** A key Whisparr turned down, stated beside the key field, whose helper says where the key is. */
 export const KEY_REFUSED = "Whisparr refused the API key.";
+
+/** The same, said on a page that is not the settings page. */
+export const KEY_REFUSED_ELSEWHERE = `${KEY_REFUSED} Copy the key from Whisparr's Settings → General into ${SETTINGS_PATH}.`;
 
 const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
 

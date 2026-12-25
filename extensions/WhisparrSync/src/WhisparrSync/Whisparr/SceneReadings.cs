@@ -9,16 +9,15 @@ namespace WhisparrSync.Whisparr;
 /// </remarks>
 public sealed record SceneExclusionReading(bool ReadCompleted, IReadOnlySet<string> Excluded)
 {
-    /// <summary>Whether a read that did not complete got an answer, so the instance is running.</summary>
-    public bool InstanceAnswered { get; init; }
+    /// <summary>
+    /// The status of the answer to a read that did not complete, or null where no whole answer
+    /// arrived.
+    /// </summary>
+    public int? StatusCode { get; init; }
 
     /// <summary>No whole answer arrived, so nothing about the instance was established.</summary>
     public static SceneExclusionReading DidNotComplete { get; }
         = new(false, new HashSet<string>(StringComparer.Ordinal));
-
-    /// <summary>The instance answered with a refusal, or with something that is no exclusion list.</summary>
-    public static SceneExclusionReading Refused { get; }
-        = DidNotComplete with { InstanceAnswered = true };
 
     /// <summary>The list was read, and excludes the scenes named.</summary>
     public static SceneExclusionReading Naming(IReadOnlySet<string> excluded) => new(true, excluded);

@@ -43,6 +43,9 @@ const listeners = new Set<() => void>();
 // The cards a run this browser started is still working through, keyed as the coalescers are.
 const running = new Map<LibraryCardKind, Set<string>>();
 
+// How many status rows are on screen for each kind.
+const rows = new Map<LibraryCardKind, number>();
+
 // What a reader subscribes over. A snapshot of the answers is a fresh array on every read, which a
 // subscription cannot compare and so re-renders forever.
 let version = 0;
@@ -206,6 +209,39 @@ export function readCardStatus(kind: LibraryCardKind, coveId: number): LibraryCa
 /** Whether one card's read has answered, which tells an absent answer from an unfinished one. */
 export function cardStatusSettled(kind: LibraryCardKind, coveId: number): boolean {
   return coalescers.get(kind)?.settled(String(coveId)) ?? false;
+}
+
+/**
+ * Registers a status row for `kind` and returns the release its component calls when it unmounts.
+ * The row is where a page's reason and the control that reads it again are drawn.
+ */
+export function registerStatusRow(kind: LibraryCardKind): () => void {
+  rows.set(kind, (rows.get(kind) ?? 0) + 1);
+  emit();
+
+  return () => {
+    rows.set(kind, (rows.get(kind) ?? 1) - 1);
+    emit();
+  };
+}
+
+/**
+ * Whether a card with nothing to draw keeps the empty line of its badge, so the card does not
+ * change height when an answer arrives.
+ *
+ * An unfinished read can still answer. A failed one can only be read again from the row, so a card
+ * on a page with no row, such as Cove's home page, gives the line up. So does a card no read can
+ * answer until the connection or the account changes.
+ */
+export function cardKeepsItsLine(kind: LibraryCardKind, coveId: number): boolean {
+  if (!cardStatusSettled(kind, coveId)) return true;
+
+  const refusal = cardStatusRefusalFor(kind);
+  return (
+    (rows.get(kind) ?? 0) > 0 &&
+    refusal !== "noInstanceConnected" &&
+    refusal !== "statusNotPermitted"
+  );
 }
 
 /**

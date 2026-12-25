@@ -18,7 +18,8 @@ public sealed partial class WhisparrSync
     // that same binding. Source is the metadata source that instance identifies scenes by, read once
     // when the target is resolved, and null where the instance did not say: a verb resolving an
     // identity refuses on it rather than guessing a namespace. SourceAnswered is false where that
-    // read got no answer at all. PageAddress is where the Open in Whisparr links are built.
+    // read got no answer at all, and SourceStatus is the status of an answer that named no source.
+    // PageAddress is where the Open in Whisparr links are built.
     // Unanswered counts the contained requests sent through this target.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
@@ -28,6 +29,8 @@ public sealed partial class WhisparrSync
         bool SourceAnswered,
         Uri PageAddress)
     {
+        internal int? SourceStatus { get; init; }
+
         internal UnansweredRequests Unanswered { get; } = new();
 
         // Why a verb refuses where Source is null.
@@ -96,14 +99,17 @@ public sealed partial class WhisparrSync
             throw new ConnectionChangedException();
         }
 
-        var (source, answered) = await whisparr.SourceAsync(binding, ct).ConfigureAwait(false);
+        var source = await whisparr.SourceAsync(binding, ct).ConfigureAwait(false);
         return new MonitoringTarget(
             binding,
             instances(binding),
             stored.DefaultMonitorScope,
-            source,
-            answered,
-            WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding));
+            source.Source,
+            source.Answered,
+            WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding))
+        {
+            SourceStatus = source.StatusCode,
+        };
     }
 
     private sealed record KindActing(

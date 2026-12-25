@@ -36,9 +36,12 @@ artwork.
 | No usable ID | Cove has no ID Whisparr can find the entity by. See [below](#when-a-card-shows-no-usable-id). |
 | Working      | A job you started in this browser tab is still working through it.                            |
 
-A scene card whose file Whisparr has also carries a drive mark beside its state. Hover over the mark
-to see its name: **Downloaded**, Whisparr's own word for it. On a videos page the count row adds a
-**Downloaded** figure: how many of the cards on the page Whisparr has the file for.
+A scene card whose file Whisparr has also says **Downloaded** beside its state, with a drive mark. On
+a videos page the count row ends with a **Downloaded** figure: how many of the cards it counts
+Whisparr has the file for.
+
+While Cove waits for an answer, each card on a list page keeps an empty line for its badge, and the
+count row says "Checking Whisparr".
 
 A card reads **Working** while a job you started from the selection bar in this tab covers it. When
 the job ends, the badges and the count row are read again and show the new state. With the badges
@@ -66,7 +69,7 @@ the page offers, such as List, Wall or Tagger, there is nowhere on a card to put
 
 The button is in the toolbar of every display mode, so you can select it where no badge can appear.
 On a page that has cards, in a mode with no place for a badge, the row under the toolbar says
-"Cards show a Whisparr status only in Grid mode. Select Grid to see it." Select **Grid** and the
+"Select Grid to see Whisparr status on the cards." Select **Grid** and the
 badges are there, with nothing more to select. On a page with no cards, for example when a filter matches
 nothing, the row stays empty.
 
@@ -78,7 +81,7 @@ different entities, shows **No usable ID** instead of a status. Hover over it, o
 focus to it, to see which source the ID must come from, such as _Cove has no usable StashDB ID for
 this studio. Whisparr finds studios only by StashDB ID. Check the IDs under "Remote IDs" in the
 studio's Edit dialog._ The count row above the cards counts these cards too, even when every card on
-the page is **No usable ID**, and its **No usable ID** figure gives the same reason.
+the page is **No usable ID**. Select its **No usable ID** figure to see where to check the IDs.
 
 Nothing is sent for such a card, and no state is guessed: a badge reading **Not added** would claim
 Whisparr does not have the entity, which is a different fact from Cove not knowing what to ask
@@ -96,23 +99,24 @@ again, select the button twice: once to hide the badges, once to show them.
 
 ## When no card shows a badge
 
-**The whole page could not be read.** No card claims anything. The reason is stated once, on the
-button and in the count row above the cards, in place of the figures:
+**The whole page could not be read.** No card claims anything. The reason is stated once, above the
+cards in place of the figures. The button's name on hover gives it too.
 
-| The page says                                                                                       | What happened                                                                                                                           |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.                     | No connection is configured. The path in the row is a link to the settings tab when your Cove account can open Cove's settings.         |
-| Cove could not reach Whisparr. Check that Whisparr is running.                                      | Cove asked Whisparr and no answer came back.                                                                                            |
-| Whisparr refused to give its status. Check the connection in Settings → Extensions → Whisparr Sync. | Whisparr is running, but it refused the request, for example because it no longer accepts the API key, or its answer could not be read. |
-| Cove could not read the Whisparr status.                                                            | The request to Cove itself did not answer, so whether Whisparr was asked is not known.                                                  |
-| Your Cove account cannot read Whisparr status. It needs the Videos view permission.                 | Cove refused the read. See [Permissions](#permissions).                                                                                 |
+| The page says                                                                                                             | What happened                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.                                           | No connection is configured. The path is a link to the settings tab when your Cove account can open Cove's settings. |
+| Cove could not reach Whisparr. Check that Whisparr is running.                                                            | Cove asked Whisparr and no answer came back, or Whisparr failed while it answered.                                   |
+| Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync. | Whisparr is running and does not accept the API key that Cove has.                                                   |
+| Whisparr refused the request. The reason is in Whisparr's System → Log Files.                                             | Whisparr is running, but it refused the request for another reason, or Cove could not read its answer.               |
+| Cove could not read the Whisparr status.                                                                                  | The request to Cove itself did not answer, so whether Whisparr was asked is not known.                               |
+| Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                       | Cove refused the read. See [Permissions](#permissions).                                                              |
 
-When Cove could read only some of the cards, the count row shows their figures and the reason beside
-them. The other cards show no badge.
+When Cove could read only some of the cards, the count row shows their figures and the reason stands
+under it. The other cards show no badge.
 
-After the second, the third and the fourth, the count row offers **Try again**. It reads the setup
-and the cards again. After the fifth it offers nothing, because reading again needs the same
-permission.
+**Try again** reads the setup and the cards again. It is there when Cove could not reach Whisparr,
+when Whisparr refused the request, and when Cove could not read the status. The other reasons stay
+until you change the connection or the permission.
 
 ## What turning the badges on costs
 
@@ -139,8 +143,10 @@ Nothing is cached between pages. Leaving the page and coming back asks again.
 nothing and writes nothing to your library. Whisparr Sync itself contacts no metadata source to
 answer it: the identifier it asks about is the one your library already stores.
 
-**The counts are for the page, never for your library.** The row under the toolbar counts the cards
-on screen and says so: "These counts are for this page only." It leaves out a figure that is zero. A tally that summed to the whole library would mean fetching every
+**The counts are for the page, never for your library.** The row under the toolbar says "On this page"
+before its figures. On a page of more than 100 cards, and on an endless page, Cove draws only the
+cards near the screen. The row then counts those cards and says "On screen". It leaves out a figure
+that is zero. A tally that summed to the whole library would mean fetching every
 matching entity from Cove and asking Whisparr about all of them every time, at a cost that grows
 with your library.
 

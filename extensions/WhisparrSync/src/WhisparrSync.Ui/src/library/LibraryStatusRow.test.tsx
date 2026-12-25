@@ -11,12 +11,12 @@ import { withQueryClient } from "../common/lib/testQueryClient";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
+  CHECKING_WHISPARR,
   STATE_EXCLUDED,
   STATE_MONITORED,
   STATE_NOT_ADDED,
   STATE_STATUS_UNKNOWN,
   STATE_UNMONITORED,
-  STILL_COUNTING,
   TRY_AGAIN,
   WHISPARR_LOGO_NAME,
 } from "../common/ui/copy";
@@ -92,24 +92,19 @@ async function pageOf(
   if (libraryStatusOn()) await answered("video", ids);
 }
 
-const STASHDB_SCENE_REASON =
-  'Cove has no usable StashDB ID for this scene. Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
-
 // What the row draws on screen.
 function rowText(): string {
-  return screen.getByText(WHISPARR_LOGO_NAME).parentElement?.textContent ?? "";
+  return screen.getByRole("heading", { name: WHISPARR_LOGO_NAME }).parentElement?.textContent ?? "";
+}
+
+// The notice a page's reason is stated in, found by its title.
+function noticeText(title: string): string {
+  return screen.getByRole("region", { name: title }).textContent;
 }
 
 // What a screen reader hears. Only this copy is live.
 function announced(): string {
   return screen.getByRole("status").textContent;
-}
-
-// A reason a keyboard or touch reader can reach: the mark takes focus and is described by it.
-function expectReachable(mark: HTMLElement, reason: string): void {
-  expect(mark.tabIndex).toBe(0);
-  const describedBy = mark.getAttribute("aria-describedby") ?? "";
-  expect(document.getElementById(describedBy)?.textContent).toBe(reason);
 }
 
 test("the row counts the cards on the page and names what it counted", async () => {
@@ -127,12 +122,27 @@ test("the row counts the cards on the page and names what it counted", async () 
   expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
 });
 
-test("the row says on screen that its counts are the page's and not the library's", async () => {
+// Cove passes its list filter to the row. On an endless page it draws only the cards near the
+// reader, and those are the only cards the row can count.
+test.each([
+  [undefined, "On this page"],
+  [{ perPage: 0 }, "On screen"],
+])("the row says which cards its counts cover, for the filter %o", async (filter, scope) => {
   showBadges();
+  answering([{ state: "monitored" }]);
 
-  await pageOf([{ state: "monitored" }]);
+  render(
+    withQueryClient(
+      <div>
+        <WhisparrVideoLibraryRow totalCount={1} isLoading={false} filter={filter} />
+        <WhisparrVideoCardBadge video={{ id: 1 }} />
+      </div>,
+    ),
+  );
+  await answered("video", [1]);
 
-  expect(rowText()).toContain("These counts are for this page only.");
+  expect(rowText()).toBe(`Whisparr${scope}1${STATE_MONITORED}`);
+  expect(announced()).toContain(scope);
 });
 
 test("the row asks for nothing of its own", async () => {
@@ -179,10 +189,37 @@ test.each([
 
     await pageOf([...readings], "instanceUnreachable");
 
-    expect(rowText()).toBe(
-      `WhisparrCove could not reach Whisparr. Check that Whisparr is running.${TRY_AGAIN}`,
+    expect(noticeText("Cove could not reach Whisparr")).toBe(
+      `Cove could not reach WhisparrCheck that Whisparr is running.${TRY_AGAIN}`,
     );
+    expect(screen.queryByRole("heading", { name: WHISPARR_LOGO_NAME })).toBeNull();
     expect(announced()).toBe("Cove could not reach Whisparr. Check that Whisparr is running.");
+  },
+);
+
+// Whisparr writes nothing in its log for a key it refuses, and reading again meets the same key.
+test.each([
+  [
+    "keyRejected",
+    "Whisparr refused the API key",
+    "Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.",
+    0,
+  ],
+  [
+    "instanceRefused",
+    "Whisparr refused the request",
+    "The reason is in Whisparr's System → Log Files.",
+    1,
+  ],
+] as const)(
+  "a page Whisparr refused says what to look at, %s",
+  async (refusal, title, body, tryAgain) => {
+    showBadges();
+
+    await pageOf([null], refusal);
+
+    expect(noticeText(title)).toContain(body);
+    expect(screen.queryAllByRole("button", { name: TRY_AGAIN })).toHaveLength(tryAgain);
   },
 );
 
@@ -225,7 +262,9 @@ test("a page whose status request failed says so on the row and offers to read i
   );
   await answered("video", [1]);
 
-  expect(screen.getByRole("note").textContent).toBe("Cove could not read the Whisparr status.");
+  expect(noticeText("Cove could not read the Whisparr status")).toBe(
+    `Cove could not read the Whisparr status${TRY_AGAIN}`,
+  );
 
   answerSetupReadAgain();
   answering([{ state: "monitored" }]);
@@ -263,7 +302,9 @@ test("a page read only in part states why beside its figures, and blames no ID f
 
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(rowText()).not.toContain(NOT_LINKED_MARKER.label);
-  expect(screen.getByRole("note").textContent).toBe("Cove could not read the Whisparr status.");
+  expect(
+    screen.getByRole("region", { name: "Cove could not read the Whisparr status" }),
+  ).toBeDefined();
   expect(announced()).toContain("Cove could not read the Whisparr status.");
 
   answerSetupReadAgain();
@@ -273,7 +314,7 @@ test("a page read only in part states why beside its figures, and blames no ID f
   await waitFor(() => {
     expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
   });
-  expect(screen.queryByRole("note")).toBeNull();
+  expect(screen.queryByRole("region")).toBeNull();
 });
 
 test("a page Whisparr stopped answering part way through counts no card as Unknown", async () => {
@@ -282,7 +323,7 @@ test("a page Whisparr stopped answering part way through counts no card as Unkno
   await pageOf([{ state: "monitored" }, { state: "statusUnknown" }], "instanceUnreachable");
 
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
-  expect(rowText()).toContain("Cove could not reach Whisparr.");
+  expect(screen.getByRole("region", { name: "Cove could not reach Whisparr" })).toBeDefined();
   expect(rowText()).not.toContain("Unknown");
 });
 
@@ -304,7 +345,8 @@ test("a page whose status read was refused for want of the Videos view permissio
 
   const sentence =
     "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
-  expect(screen.getByRole("note").textContent).toBe(sentence);
+  expect(rowText()).toBe(`Whisparr${sentence}`);
+  expect(screen.queryByRole("region")).toBeNull();
   expect(announced()).toBe(sentence);
   expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
 });
@@ -320,8 +362,8 @@ test.each([
 
     await pageOf([null, null], "noInstanceConnected");
 
-    expect(screen.getByRole("note").textContent).toBe(
-      "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+    expect(noticeText("Whisparr is not connected")).toBe(
+      "Whisparr is not connectedConnect it in Settings → Extensions → Whisparr Sync.",
     );
     await waitFor(() => {
       expect(
@@ -369,12 +411,7 @@ test("a refused page left behind does not hide another kind's Not linked page", 
   await answered("studio", [1, 2]);
 
   expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
-  // The row's figure and the two cards' chips.
-  expect(
-    screen.getAllByTitle(
-      'Cove has no usable StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Check the IDs under "Remote IDs" in the studio\'s Edit dialog.',
-    ),
-  ).toHaveLength(3);
+  expect(screen.getAllByText(NOT_LINKED_MARKER.label)).toHaveLength(3);
 });
 
 test("cards the instance answered nothing usable for are counted as unknown, not as absent", async () => {
@@ -404,7 +441,7 @@ test("a figure is drawn only where a card on the page is in it", async () => {
 
   await pageOf([{ state: "notAdded", inLibrary: false }]);
 
-  expect(rowText()).toBe(`Whisparr1${STATE_NOT_ADDED}These counts are for this page only.`);
+  expect(rowText()).toBe(`WhisparrOn this page1${STATE_NOT_ADDED}`);
 });
 
 // The host mounts a card slot in its grid display mode only. Turned on in another mode, the status
@@ -414,11 +451,20 @@ test("a display mode that mounts no card says on the row where the status shows"
 
   render(withQueryClient(<WhisparrVideoLibraryRow totalCount={4} isLoading={false} />));
 
-  const sentence = "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
+  const sentence = "Select Grid to see Whisparr status on the cards.";
   await waitFor(() => {
     expect(rowText()).toBe(`${WHISPARR_LOGO_NAME}${sentence}`);
   });
   expect(announced()).toBe(sentence);
+});
+
+// Drawn before the first card, so the row does not appear above cards already on screen.
+test("the row says it is checking while Cove still loads the page", () => {
+  showBadges();
+
+  render(withQueryClient(<WhisparrVideoLibraryRow totalCount={0} isLoading />));
+
+  expect(rowText()).toBe(`Whisparr${CHECKING_WHISPARR}`);
 });
 
 // A filter that matched nothing registers no card either, and there Grid may already be showing.
@@ -468,16 +514,24 @@ test("the studio row draws no file and no Excluded figure, because no studio ans
 // A card carrying no id Whisparr could name is answered with nothing. Left out of every figure, the
 // row accounts for fewer cards than the page holds and a reader cannot tell that from a read that
 // went missing.
-test("the row counts the cards nothing could be asked about, and it and they name the link they lack", async () => {
+test("the row counts the cards nothing could be asked about, and the figure opens what to check", async () => {
+  const user = userEvent.setup();
   showBadges();
 
   await pageOf([{ state: "monitored" }, null, null]);
 
-  expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
-  // The row's figure and the two cards' chips.
-  const marks = screen.getAllByTitle(STASHDB_SCENE_REASON);
-  expect(marks).toHaveLength(3);
-  for (const mark of marks) expectReachable(mark, STASHDB_SCENE_REASON);
+  const figure = screen.getByRole("button", { name: /^2\s*No usable ID$/ });
+  const help =
+    'Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
+  expect(rowText()).not.toContain(help);
+
+  await user.click(figure);
+  expect(figure.getAttribute("aria-expanded")).toBe("true");
+  expect(rowText()).toContain(help);
+
+  await user.click(figure);
+  expect(figure.getAttribute("aria-expanded")).toBe("false");
+  expect(rowText()).not.toContain(help);
 });
 
 // A state drawn nowhere leaves the reader short of the page's own total with nothing naming the
@@ -561,11 +615,11 @@ test("the row says it is still counting, holds the figures back and announces on
   await answered("video", [1]);
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(container.querySelector(".opacity-60")).toBeNull();
-  expect(announced()).toBe(`1 ${STATE_MONITORED}These counts are for this page only.`);
+  expect(announced()).toBe(`On this page1 ${STATE_MONITORED}`);
 
   await user.click(screen.getByRole("button", { name: "mount more" }));
 
-  expect(await screen.findByText(STILL_COUNTING)).toBeDefined();
+  expect(await screen.findByText(CHECKING_WHISPARR)).toBeDefined();
   expect(container.querySelector(".opacity-60")).not.toBeNull();
   // The row changes on every batch, so a live row would read out every subtotal.
   expect(announced(), "a subtotal was announced while a read was still out").toBe("");
@@ -573,6 +627,6 @@ test("the row says it is still counting, holds the figures back and announces on
   release();
   await answered("video", [1, 2]);
   await waitFor(() => {
-    expect(announced()).toBe(`2 ${STATE_MONITORED}These counts are for this page only.`);
+    expect(announced()).toBe(`On this page2 ${STATE_MONITORED}`);
   });
 });

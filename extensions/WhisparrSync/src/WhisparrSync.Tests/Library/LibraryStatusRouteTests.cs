@@ -205,40 +205,46 @@ public sealed class LibraryStatusRouteTests
         Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, view.Refusal);
     }
 
-    // Whisparr is running here, so the page must not send the reader to start it.
+    // Each reason sends the reader to a different place: the key, Whisparr's own log, or Whisparr
+    // itself. A failed answer reads as none, because the same read can succeed later.
     [Theory]
-    [InlineData("studio")]
-    [InlineData("video")]
-    public async Task AReadWhisparrTurnedDownIsStatedApartFromOneItNeverAnswered(string kind)
+    [InlineData("studio", HttpStatusCode.Unauthorized, "keyRejected")]
+    [InlineData("video", HttpStatusCode.Forbidden, "keyRejected")]
+    [InlineData("studio", HttpStatusCode.BadRequest, "instanceRefused")]
+    [InlineData("video", HttpStatusCode.BadRequest, "instanceRefused")]
+    [InlineData("studio", HttpStatusCode.InternalServerError, "instanceUnreachable")]
+    [InlineData("video", HttpStatusCode.InternalServerError, "instanceUnreachable")]
+    public async Task AReadWhisparrTurnedDownIsStatedByWhatItAnswered(
+        string kind, HttpStatusCode status, string expected)
     {
         await using var host = await MonitorHost.CreateAsync(
-            bytes: BodyRecordingHandler.Answering(HttpStatusCode.Unauthorized, string.Empty));
+            bytes: BodyRecordingHandler.Answering(status, string.Empty));
 
-        var refusal = await RefusalOnTheWireAsync(host, kind);
-
-        Assert.Equal("instanceRefused", refusal);
+        Assert.Equal(expected, await RefusalOnTheWireAsync(host, kind));
     }
 
-    [Fact]
-    public async Task ASourceReadWhisparrTurnedDownIsStatedAsTheRefusal()
+    [Theory]
+    [InlineData(401, "keyRejected")]
+    [InlineData(400, "instanceRefused")]
+    [InlineData(500, "instanceUnreachable")]
+    public async Task ASourceReadWhisparrTurnedDownIsStatedByWhatItAnswered(
+        int status, string expected)
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(401, ""));
+            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(status, ""));
 
-        var refusal = await RefusalOnTheWireAsync(host, "studio");
-
-        Assert.Equal("instanceRefused", refusal);
+        Assert.Equal(expected, await RefusalOnTheWireAsync(host, "studio"));
     }
 
     // One of a video page's two reads is enough to leave every card unestablished, and an answer to
     // either one shows that Whisparr is running.
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, false)]
-    [InlineData(HttpStatusCode.Unauthorized, true)]
-    [InlineData(HttpStatusCode.OK, false)]
+    [InlineData(HttpStatusCode.Unauthorized, false, "keyRejected")]
+    [InlineData(HttpStatusCode.Unauthorized, true, "keyRejected")]
+    [InlineData(HttpStatusCode.OK, false, "instanceRefused")]
     public async Task AnExclusionListWhisparrAnsweredWithoutGivingIsStatedAsTheRefusal(
-        HttpStatusCode exclusions, bool sceneReadStops)
+        HttpStatusCode exclusions, bool sceneReadStops, string expected)
     {
         await using var host = await MonitorHost.CreateAsync(
             bytes: BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
@@ -247,13 +253,24 @@ public sealed class LibraryStatusRouteTests
                     : (HttpStatusCode.OK, "[]"),
                 (_, path) => sceneReadStops && !IsExclusions(path)));
 
-        var refusal = await RefusalOnTheWireAsync(host, "video");
-
-        Assert.Equal("instanceRefused", refusal);
-
-        static bool IsExclusions(string path)
-            => path.EndsWith("/exclusions", StringComparison.Ordinal);
+        Assert.Equal(expected, await RefusalOnTheWireAsync(host, "video"));
     }
+
+    [Fact]
+    public async Task ARefusedSceneReadIsStatedOverAnExclusionListThatNeverArrived()
+    {
+        await using var host = await MonitorHost.CreateAsync(
+            bytes: BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
+                (_, path) => (
+                    IsExclusions(path) ? HttpStatusCode.OK : HttpStatusCode.Unauthorized,
+                    string.Empty),
+                (_, path) => IsExclusions(path)));
+
+        Assert.Equal("keyRejected", await RefusalOnTheWireAsync(host, "video"));
+    }
+
+    private static bool IsExclusions(string path)
+        => path.EndsWith("/exclusions", StringComparison.Ordinal);
 
     private static async Task<int> SeedCardAsync(MonitorHost host, string kind)
     {

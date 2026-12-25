@@ -40,7 +40,7 @@ words:
   Whisparr is running._ Cove asks again by itself for some minutes, and the button returns when
   Whisparr answers. To ask now, select the button, then select **Try again**.
 - The library card badges: _Cove could not reach Whisparr. Check that Whisparr is running._ Select
-  **Try again** in the count row above the cards to read the setup and the cards again.
+  **Try again** above the cards to read the setup and the cards again.
 - The Missing tab: _Cove could not read the scenes Whisparr has for this studio. Select Refresh to
   try again._ Select **Refresh**.
 - A scene's **Whisparr** tab: _Cove could not reach Whisparr. Check that Whisparr is running._

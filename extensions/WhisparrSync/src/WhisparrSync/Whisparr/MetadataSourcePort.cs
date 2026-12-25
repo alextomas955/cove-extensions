@@ -77,7 +77,7 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         {
             return new MetadataSourceReading(null, Answered: true)
             {
-                KeyRejected = WhisparrResponse.KeyRejectedBy(answered.StatusCode),
+                StatusCode = answered.StatusCode,
             };
         }
 
@@ -124,10 +124,13 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
 /// <summary>A metadata source read: the source, and whether the instance answered at all.</summary>
 /// <remarks>
 /// Answered is false only where no whole answer arrived, which a caller reports as the instance not
-/// being reached rather than as the instance refusing. KeyRejected is true where the instance
-/// answered that it does not accept the stored key.
+/// being reached rather than as the instance refusing. StatusCode is the status of an answer that
+/// named no source. KeyRejected is true where the instance answered that it does not accept the
+/// stored key.
 /// </remarks>
 internal sealed record MetadataSourceReading(MetadataSource? Source, bool Answered)
 {
-    public bool KeyRejected { get; init; }
+    public int? StatusCode { get; init; }
+
+    public bool KeyRejected => WhisparrResponse.KeyRejectedBy(StatusCode);
 }

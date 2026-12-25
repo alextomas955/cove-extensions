@@ -137,15 +137,23 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
     // reached nothing.
     private static LibraryStatusRefusalKind DroppedOver(
         SceneExclusionReading excluded, LibraryStatusRefusalKind batch)
+        => excluded.ReadCompleted
+            || batch is LibraryStatusRefusalKind.KeyRejected or LibraryStatusRefusalKind.InstanceRefused
+                ? batch
+                : RefusalOf(excluded.StatusCode);
+
+    // Why a read that gave nothing usable gave nothing, from the status it was answered with, null
+    // where no answer arrived.
+    internal static LibraryStatusRefusalKind RefusalOf(int? statusCode)
     {
-        if (excluded.ReadCompleted || batch is LibraryStatusRefusalKind.InstanceRefused)
+        if (WhisparrResponse.NotAnswered(statusCode))
         {
-            return batch;
+            return LibraryStatusRefusalKind.InstanceUnreachable;
         }
 
-        return excluded.InstanceAnswered
-            ? LibraryStatusRefusalKind.InstanceRefused
-            : LibraryStatusRefusalKind.InstanceUnreachable;
+        return WhisparrResponse.KeyRejectedBy(statusCode)
+            ? LibraryStatusRefusalKind.KeyRejected
+            : LibraryStatusRefusalKind.InstanceRefused;
     }
 
     // One read for the whole page, null beside the reason where it dropped. A contained failure
@@ -172,11 +180,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
             Contained(binding, failure);
-            return (
-                null,
-                failure is HttpRequestException { StatusCode: not null }
-                    ? LibraryStatusRefusalKind.InstanceRefused
-                    : LibraryStatusRefusalKind.InstanceUnreachable);
+            return (null, RefusalOf((int?)(failure as HttpRequestException)?.StatusCode));
         }
     }
 
