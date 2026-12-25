@@ -10,6 +10,8 @@ import {
   resetHost,
 } from "../common/lib/testHost";
 
+import { announceCardsChanged } from "../common/lib/cardsChanged";
+
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const STATUS = "library/studio/status";
@@ -275,4 +277,31 @@ test("a card that mounts while a failed page is still on screen leaves its reaso
     cardStatusRefusal(),
     "the card that mounted mid-read took away the reason the page had established",
   ).toBe("statusCouldNotBeRead");
+});
+
+test("a change to cards on another page leaves this page's reason standing", async () => {
+  answering({ rows: [], refusal: "instanceUnreachable" });
+  register(700);
+  await settle();
+
+  announceCardsChanged("studio", [900]);
+  await settle();
+
+  expect(cardStatusRefusal()).toBe("instanceUnreachable");
+  expect(callsTo("POST", STATUS)).toHaveLength(1);
+});
+
+test("a change to one card of a page that could not be read has the whole page read again", async () => {
+  answering({ rows: [], refusal: "instanceUnreachable" });
+  register(710);
+  register(711);
+  await settle();
+
+  onRoute("POST", STATUS, truncatingAt(40));
+  announceCardsChanged("studio", [710]);
+  await settle();
+
+  expect(cardStatusRefusal()).toBe("none");
+  expect(readCardStatus("studio", 710)).not.toBeNull();
+  expect(readCardStatus("studio", 711)).not.toBeNull();
 });

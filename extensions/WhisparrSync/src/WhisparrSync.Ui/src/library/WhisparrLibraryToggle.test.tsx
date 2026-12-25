@@ -109,3 +109,20 @@ test("a page with no cards gets no display-mode sentence", async () => {
     "the control told the reader to switch to Grid on a page with no cards",
   ).toBe(HIDE_WHISPARR_STATUS);
 });
+
+test("a reason from a list page the reader has left is not stated on the next one", async () => {
+  await anOnControlBesideABlankStudioCard();
+  onRoute("POST", "library/video/status", {
+    kind: "video",
+    rows: [{ coveId: 2, reading: { state: "monitored" } }],
+    refusal: "none",
+    moreNotAnswered: false,
+  });
+
+  act(() => {
+    teardowns.pop()?.();
+    teardowns.push(requestCardStatus("video", 2));
+  });
+
+  expect(await screen.findByRole("button", { name: HIDE_WHISPARR_STATUS })).toBeDefined();
+});

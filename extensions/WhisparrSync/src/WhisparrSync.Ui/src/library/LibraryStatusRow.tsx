@@ -88,15 +88,16 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
   const settled = useRegistrationsSettled(on);
   const setupAgain = useSetupReadAgain();
 
-  // A refused page draws its reason in place of the figures, because a row of zeroes would
-  // contradict it. A refused page's cards are all Not linked or of unknown status, because the read
-  // reached Whisparr for none of them. A page where every card is Not linked was not refused, so it
-  // still draws its figures.
-  const nothingEstablished = tally.counted === tally.states.statusUnknown;
-  const refusalSentence = PAGE_REFUSAL_SENTENCES[refusal];
-  const refused = on && answered > 0 && nothingEstablished && refusalSentence !== null;
+  // A page is read a batch at a time, so a reason can cover all of its cards or only some. It is
+  // stated while any card on screen has no answer.
+  const established = tally.counted - tally.states.statusUnknown;
+  const refusalSentence = on && established < answered ? PAGE_REFUSAL_SENTENCES[refusal] : null;
+  // With no card answered, the reason stands in place of the figures, because a row of zeroes would
+  // contradict it. A page where every card is Not linked was not refused, so it still draws its
+  // figures.
+  const refused = refusalSentence !== null && established === 0;
   // Read only while the row states a refusal, so a page that refuses nothing asks nothing of its own.
-  const coveLinks = useCanOpenSettings(refused);
+  const coveLinks = useCanOpenSettings(refusalSentence !== null);
 
   if (!on) {
     return null;
@@ -120,8 +121,9 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
       ? []
       : [{ key: "file", description: FILE_MARKER, count: tally.inLibrary }]),
     // The cards nothing was asked about. Without it the figures account for fewer cards than the
-    // page holds, and a reader cannot tell the difference from a read that went missing.
-    ...(answered - tally.counted === 0
+    // page holds, and a reader cannot tell the difference from a read that went missing. Where the
+    // row states a reason, a card with no answer can be one whose read failed, so none is counted.
+    ...(refusalSentence !== null || answered - tally.counted === 0
       ? []
       : [
           {
@@ -133,15 +135,10 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
         ]),
   ];
 
-  let body: ReactNode = null;
-  if (registered === 0) {
-    if (noSlot) {
-      body = <span className={SENTENCE_CLASS}>{NO_PLACE_FOR_A_CARD_STATUS_HERE}</span>;
-    }
-  } else if (refused) {
-    // The server holds a setup reading that found Whisparr unreachable for some seconds and answers
-    // every card read from it, so the setup is read again before the cards are.
-    body = (
+  // The server holds a setup reading that found Whisparr unreachable for some seconds and answers
+  // every card read from it, so the setup is read again before the cards are.
+  const stated =
+    refusalSentence === null ? null : (
       <>
         <RefusalNotice reason={refusalSentence} coveLinks={coveLinks} />
         {PAGE_REFUSAL_READS_AGAIN[refusal] ? (
@@ -158,6 +155,14 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
         ) : null}
       </>
     );
+
+  let body: ReactNode = null;
+  if (registered === 0) {
+    if (noSlot) {
+      body = <span className={SENTENCE_CLASS}>{NO_PLACE_FOR_A_CARD_STATUS_HERE}</span>;
+    }
+  } else if (refused) {
+    body = stated;
   } else if (answered === 0) {
     body = (
       <span className={SENTENCE_CLASS}>
@@ -187,6 +192,7 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
           </span>
         ) : null}
         <span className="text-xs text-muted">{LIBRARY_COUNTS_ARE_FOR_THIS_PAGE}</span>
+        {stated}
       </span>
     );
   }
@@ -209,6 +215,7 @@ function LibraryStatusRow({ kind, totalCount, isLoading }: Props & { kind: Libra
           ))}
         </ul>
         <p>{LIBRARY_COUNTS_ARE_FOR_THIS_PAGE}</p>
+        {refusalSentence === null ? null : <p>{refusalSentence}</p>}
       </>
     );
   }

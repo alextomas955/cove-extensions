@@ -236,6 +236,46 @@ test("a page whose status request failed says so on the row and offers to read i
   });
 });
 
+test("a page read only in part states why beside its figures, and blames no ID for the rest", async () => {
+  const user = userEvent.setup();
+  showBadges();
+  onRoute("POST", "library/video/status", (call) =>
+    idsIn(call).includes(1)
+      ? jsonResponse({
+          kind: "video",
+          rows: [{ coveId: 1, reading: { state: "monitored" } }],
+          refusal: "none",
+          moreNotAnswered: true,
+          source: "stashDb",
+        } satisfies LibraryStatusView)
+      : Promise.reject(new Error("nothing answered")),
+  );
+  render(
+    withQueryClient(
+      <div>
+        <WhisparrVideoLibraryRow totalCount={2} isLoading={false} />
+        <WhisparrVideoCardBadge video={{ id: 1 }} />
+        <WhisparrVideoCardBadge video={{ id: 2 }} />
+      </div>,
+    ),
+  );
+  await answered("video", [1, 2]);
+
+  expect(rowText()).toContain(`1${STATE_MONITORED}`);
+  expect(rowText()).not.toContain(NOT_LINKED_MARKER.label);
+  expect(screen.getByRole("note").textContent).toBe("Cove could not read the Whisparr status.");
+  expect(announced()).toContain("Cove could not read the Whisparr status.");
+
+  answerSetupReadAgain();
+  answering([{ state: "monitored" }, { state: "notAdded" }]);
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
+
+  await waitFor(() => {
+    expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
+  });
+  expect(screen.queryByRole("note")).toBeNull();
+});
+
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a page whose status read was refused for want of the Videos view permission says so and offers nothing to press", async () => {
   showBadges();

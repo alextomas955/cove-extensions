@@ -243,3 +243,29 @@ test("re-reading names only the keys it was given", async () => {
   expect(fetching.calls).toEqual([["7", "8", "9"], ["8"]]);
   expect(coalescer.settled("7")).toBe(true);
 });
+
+// A run can end while the page it covers is still being read.
+test("an answer sent for before a re-read does not replace the re-read's own", async () => {
+  const answers: ((value: string) => void)[] = [];
+  const coalescer = createBatchCoalescer<string>(
+    (keys) =>
+      new Promise((resolve) => {
+        answers.push((value) => {
+          resolve({ answers: new Map(keys.map((key) => [key, value])), moreNotAnswered: false });
+        });
+      }),
+  );
+  coalescer.request("7");
+  coalescer.request("8");
+  await settle();
+
+  coalescer.reread(["7"]);
+  await settle();
+  answers[1]("after");
+  await settle();
+  answers[0]("before");
+  await settle();
+
+  expect(coalescer.get("7")).toBe("after");
+  expect(coalescer.get("8")).toBe("before");
+});
