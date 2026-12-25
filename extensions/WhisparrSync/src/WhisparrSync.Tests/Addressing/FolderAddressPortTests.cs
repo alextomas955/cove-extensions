@@ -54,6 +54,29 @@ public sealed class FolderAddressPortTests
         Assert.Equal(CoveRoot, addressed.CoveRoot);
     }
 
+    // Whisparr on Windows lists nothing for a folder asked about with forward slashes, and refuses
+    // to add a scene under one.
+    [Fact]
+    public async Task AWindowsInstanceIsAskedAndAnsweredInItsOwnSeparators()
+    {
+        var (port, handler) = Over(
+            """
+            {"parent":"E:\\media\\","directories":[],
+             "files":[{"path":"E:\\media\\Blue Harbor\\scene.mp4","name":"scene.mp4","size":41,"type":"file"}]}
+            """,
+            ["E:\\media"]);
+
+        var folder = await port.AddressAsync(Target(handler), CoveRoot + "/Blue Harbor", TestCt);
+        var root = await port.AgreedRootAsync(Target(handler), CoveRoot, TestCt);
+
+        Assert.Equal("E:\\media\\Blue Harbor", folder.InstancePath);
+        Assert.Equal("E:\\media", root.InstancePath);
+        Assert.Contains(
+            handler.Targets,
+            sent => sent.Contains(
+                WebUtility.UrlEncode("E:\\media\\Blue Harbor\\"), StringComparison.OrdinalIgnoreCase));
+    }
+
     // A library keeps files directly in its root as readily as in folders under it. Such a folder is
     // the root, and it has to resolve to that root rather than to none: a blank one reports the run
     // as holding folders under no library path, and leaves the registration with no root to pick.

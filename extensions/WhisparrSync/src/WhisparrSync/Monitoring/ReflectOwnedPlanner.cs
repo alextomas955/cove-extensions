@@ -189,7 +189,7 @@ internal static class ReflectOwnedPlanner
             yield break;
         }
 
-        var folderName = FolderNameOf(instanceFolder);
+        var folderName = PathCandidateGuard.LeafOf(instanceFolder);
         var files = new JsonArray();
         var attached = 0;
         var leftUnderAnotherRoot = 0;
@@ -197,12 +197,12 @@ internal static class ReflectOwnedPlanner
         {
             ct.ThrowIfCancellationRequested();
 
-            var path = PathCandidateGuard.CandidateUnder(instanceFolder, fileName);
-            if (path is null)
+            if (PathCandidateGuard.CandidateUnder(instanceFolder, fileName) is not { } candidate)
             {
                 continue;
             }
 
+            var path = FolderAgreement.AsTheInstanceSpells(candidate);
             if (UnderDifferentRoots(path, scene.Path, instanceRoots))
             {
                 leftUnderAnotherRoot++;
@@ -259,13 +259,6 @@ internal static class ReflectOwnedPlanner
         }
 
         return (quality, row["languages"] as JsonArray ?? []);
-    }
-
-    private static string FolderNameOf(string instanceFolder)
-    {
-        var trimmed = instanceFolder.TrimEnd('/');
-        var cut = trimmed.LastIndexOf('/');
-        return cut < 0 ? trimmed : trimmed[(cut + 1)..];
     }
 
     // The linking import mode copies the whole file whenever source and destination are not on one

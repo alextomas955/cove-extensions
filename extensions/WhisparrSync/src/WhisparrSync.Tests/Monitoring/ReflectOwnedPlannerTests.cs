@@ -65,6 +65,29 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal(0, planned.LeftUnderAnotherRoot);
     }
 
+    // Whisparr on Windows refuses a file path spelled with forward slashes.
+    [Fact]
+    public async Task AFileInAWindowsFolderIsSentInThatSpelling()
+    {
+        var asked = new List<string>();
+
+        await Composed(
+            "E:\\media\\videos",
+            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
+            {
+                ["a.mp4"] = new RegisteredScene(7, "E:\\media\\scenes\\a"),
+            },
+            ["E:\\media"],
+            (file, _) =>
+            {
+                asked.Add(file.Path);
+                return Task.FromResult<WhisparrResponse?>(null);
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["E:\\media\\videos\\a.mp4"], asked);
+    }
+
     // A file the instance read no quality for comes back carrying the unknown quality it was asked
     // with. Sending that back would store a file the instance then treats as below every profile and
     // replaces, so the file is left rather than sent.

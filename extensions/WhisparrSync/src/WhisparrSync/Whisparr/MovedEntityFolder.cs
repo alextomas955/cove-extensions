@@ -39,10 +39,9 @@ internal static class MovedEntityFolder
             : string.Create(CultureInfo.InvariantCulture, $"{root}{separator}{lastSegment}");
     }
 
-    // The separator comes off the entity's own held path rather than off the root. The root arrives
-    // from the addressing port, which spells every candidate with forward slashes whichever host the
-    // instance runs on, and joining a Windows path with a forward slash yields one that instance
-    // will not resolve.
+    // The separator comes off the entity's own held path rather than off the root, because that path
+    // is in the instance's own spelling. Joining a Windows path with a forward slash yields one that
+    // instance will not resolve.
     private static char SeparatorOf(string path)
     {
         var trimmed = path.TrimEnd('/', '\\');

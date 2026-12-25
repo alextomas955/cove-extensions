@@ -82,10 +82,10 @@ internal static class TreeRelocationStep
     }
 
     // The intended path is built on the agreed root, which reaches here through the addressing
-    // port, and that port spells every candidate with forward slashes and verifies it against the
-    // instance's own listing without regard to case. The instance answers its own verbatim
-    // spelling. Compared literally, a Windows instance holding D:\Media never matches the agreed
-    // D:/Media, so every held entity is moved again on every run and the correction never converges.
+    // port, and that port composes its own spelling and verifies it against the instance's own
+    // listing without regard to case. The instance answers its own verbatim spelling. Compared
+    // literally, an instance holding D:\Media never matches an agreed d:\media, so every held entity
+    // is moved again on every run and the correction never converges.
     private static bool SamePlace(string registeredAt, string intended)
         => string.Equals(
             PathCandidateGuard.Normalize(registeredAt),

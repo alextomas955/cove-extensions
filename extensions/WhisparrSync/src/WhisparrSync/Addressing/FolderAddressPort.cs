@@ -274,7 +274,8 @@ internal sealed class FolderAddressPort(
         try
         {
             answer = await target.Filesystem
-                .ReadInstanceFolderAsync(candidate[..separator], ct)
+                .ReadInstanceFolderAsync(
+                    FolderAgreement.AsTheInstanceSpells(candidate[..separator]), ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
