@@ -4,9 +4,42 @@
  * The live region is mounted before any answer arrives, because a screen reader announces a change
  * to a region it already knows and not a region that appears with its text in it.
  */
-import { StatusText, type StatusKind } from "@cove-extensions/ui-shared";
+import { Check, TriangleAlert } from "lucide-react";
+import { hueColor, StatusText, useLightScheme, type StatusKind } from "@cove-extensions/ui-shared";
 
 import { PlaceSentence } from "./PlaceSentence";
+
+/** An outcome as a mark beside plain text: a green tick, or an amber triangle where it failed. */
+export function MarkedOutcomeLine({
+  sentence,
+  failed,
+  coveLinks,
+}: Readonly<{
+  /** Null while there is nothing to say. The region stays mounted and empty. */
+  sentence: string | null;
+  failed: boolean;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
+}>) {
+  const light = useLightScheme();
+  const Mark = failed ? TriangleAlert : Check;
+  return (
+    <p role="status" aria-live="polite">
+      {sentence === null ? null : (
+        <span className="flex items-start gap-2 text-sm text-secondary">
+          <Mark
+            className="mt-0.5 h-4 w-4 shrink-0"
+            style={{ color: hueColor(failed ? "amber" : "green", light) }}
+            aria-hidden="true"
+          />
+          <span className="min-w-0">
+            <PlaceSentence sentence={sentence} coveLinks={coveLinks} />
+          </span>
+        </span>
+      )}
+    </p>
+  );
+}
 
 export function OutcomeLine({
   kind,

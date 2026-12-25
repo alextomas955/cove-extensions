@@ -222,7 +222,7 @@ address** from the [settings](./settings#connection).
 4. If a confirmation opens, read it, then confirm.
 
 The panel opens under the **Whisparr** button and is headed by the Whisparr mark. While Cove checks
-the setup, it says _Cove is checking the Whisparr Sync setup._ Until every setup check passes, it
+the setup, it says _Checking the Whisparr Sync setup_. Until every setup check passes, it
 shows only the reason and **Close**. Each row states what it does.
 
 - A studio selection is offered **Monitor new releases**, **Monitor all scenes**, **Unmonitor** and

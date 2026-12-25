@@ -7,7 +7,7 @@ import { SETUP_READY, setupFailing } from "./testSetup";
 const CONNECTION_FAILED =
   "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
 const WEBHOOK_FAILED =
-  "Whisparr Sync setup is not finished. The Import webhook check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+  "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
 const CALLBACK_ONLY = setupFailing({
   kind: "callback",
@@ -16,7 +16,7 @@ const CALLBACK_ONLY = setupFailing({
   agreement: null,
 });
 const RENAMING_FAILED =
-  "Whisparr Sync setup is not finished. The File renaming check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+  "Whisparr Sync setup is not finished. The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
 const RENAMING_THEN_CALLBACK = {
   ...CALLBACK_ONLY,
@@ -63,7 +63,7 @@ describe("the reason a control that changes Whisparr states", () => {
   // may refuse.
   it("waits while the setup is unread, and says so when the read failed", () => {
     expect(setupBlockReason({ view: null, failed: false, refused: false })).toBe(
-      "Cove is checking the Whisparr Sync setup.",
+      "Checking the Whisparr Sync setup",
     );
     expect(setupBlockReason({ view: null, failed: true, refused: false })).toBe(
       "Cove could not check the Whisparr Sync setup. Reload the page.",
@@ -94,7 +94,7 @@ describe("the reason the webhook registration states", () => {
 
   it("waits while the setup is unread", () => {
     expect(connectionBlockReason({ view: null, failed: false, refused: false })).toBe(
-      "Cove is checking the Whisparr Sync setup.",
+      "Checking the Whisparr Sync setup",
     );
   });
 

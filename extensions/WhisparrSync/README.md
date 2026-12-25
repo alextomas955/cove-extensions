@@ -40,7 +40,8 @@ are in Whisparr's download queue, and when the last import arrived. It changes n
 
 Cove shows the settings tab only to an account that may change application settings. Every control
 that changes Whisparr needs permission to configure extensions. Outside the settings tab, an account
-without it sees each such control as unavailable, with that reason. The
+without it sees each such control as unavailable, with that reason. The scene tab shows the reason in
+place of its buttons. The
 [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#who-can-open-and-change-these-settings)
 lists the permission each part needs.
 
@@ -78,7 +79,7 @@ straight from that source.
 - **[Link the files you already own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/linking)** - what appears in the library paths and what Whisparr's file list shows
 - **[Browse what you do not own](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/missing)** - the Missing tab and what its number counts
 - **[Show Whisparr status on library cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/library-status)** - the toolbar button, the card badge and what turning the badges on costs
-- **[Control one scene, or a selection of scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes)** - the scene tab, its four controls and the selection bar's six rows
+- **[Control one scene, or a selection of scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/scenes)** - the scene tab, its buttons and the selection bar's six rows
 - **[Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting)** - what each message means, and the fix
 - **[Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings)** - the setup check and every setting on the tab
 

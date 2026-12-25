@@ -48,7 +48,7 @@ public sealed class BulkReflectOwnedTests
             progress.Units.Select(unit => unit.Outcome));
         Assert.Equal(
             "3 studios monitored. No files were linked. Whisparr Sync setup is not "
-                + "finished. The Import webhook check failed. Finish it in Settings → Extensions → "
+                + "finished. The Import webhook check failed. Finish the setup in Settings → Extensions → "
                 + "Whisparr Sync.",
             Assert.Single(progress.Summaries));
     }
@@ -72,7 +72,7 @@ public sealed class BulkReflectOwnedTests
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-                + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+                + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
     }
 

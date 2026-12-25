@@ -914,7 +914,7 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   );
 
   const reason =
-    "Whisparr Sync setup is not finished. The Root folder check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. The Root folder check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
   const monitor = await screen.findByRole("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
@@ -948,7 +948,7 @@ test.each([
     );
 
     expect((await screen.findByRole("note")).textContent).toBe(
-      "Whisparr Sync setup is not finished. The Root folder check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. The Root folder check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
     );
     expect(
       screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),

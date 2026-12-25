@@ -15,7 +15,7 @@ public sealed class SetupGateTests
 {
     private const string Detail =
         "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-        + "check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+        + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 

@@ -91,9 +91,10 @@ own words:
 Your Cove role does not hold permission to configure extensions (`extensions.configure`), which
 every action that changes Whisparr needs. No default Viewer or Member role holds it. The Whisparr
 button on a studio or performer page, the Missing tab and a scene's **Whisparr** tab still show what
-Whisparr has, and every control there that would change it is unavailable with the sentence _Your Cove
-account cannot change Whisparr. It needs permission to configure extensions._ Ask an administrator
-to add the permission to your role, then reload the page.
+Whisparr has, with the sentence _Your Cove account cannot change Whisparr. It needs permission to
+configure extensions._ Every control that would change Whisparr is unavailable, and the scene's tab
+shows no buttons at all. Ask an administrator to add the permission to your role, then reload the
+page.
 
 ## Setup checks
 
@@ -164,15 +165,15 @@ user that owns your library instead, which is normally the user Whisparr runs as
 ### A control or a job says Whisparr Sync setup is not finished
 
 A control that changes Whisparr reads _Whisparr Sync setup is not finished. The \<check\> check
-failed. Finish it in Settings → Extensions → Whisparr Sync._ While the connection check fails, it reads
-_Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync._ instead. Fix that
+failed. Finish the setup in Settings → Extensions → Whisparr Sync._ While the connection check fails,
+it reads _Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync._ instead. Fix that
 check, as [A setup check fails](#a-setup-check-fails) describes.
 
 A job that you start, or that starts when you turn monitoring on, checks the setup again when it
 begins, because Whisparr's settings can change after you start it. If a check fails then, the job sends
 nothing to Whisparr, builds no folder and makes no link. Its result in **Settings → Operations → Jobs** names the
 check, for example: _Nothing was changed. Whisparr Sync setup is not finished. The Hard links check
-failed. Finish it in Settings → Extensions → Whisparr Sync._
+failed. Finish the setup in Settings → Extensions → Whisparr Sync._
 
 A selection job checks again before it links files. It has already applied the monitoring by then,
 so it links nothing and keeps the monitoring it applied. Its result does not name the check. See
@@ -259,7 +260,7 @@ Whisparr calls Cove's import webhook when it finishes an import, and Cove import
 your library. Check these in order:
 
 1. The **Import webhook** check passes. If not, select **Connect Whisparr to Cove**.
-2. Whisparr has finished. A scene's **Queue** row, or the line on a Missing tab card, reads
+2. Whisparr has finished. A scene's **Whisparr** tab, or the line on a Missing tab card, reads
    **Waiting to import** or **Unable to import automatically** while Whisparr still has work to do.
    Whisparr's own queue says what.
 3. The settings tab shows no block headed _Some files Whisparr imported are not in your Cove
@@ -427,7 +428,7 @@ Replace `media` with your group. Whisparr imports the download the next time it 
 A file you add to Cove is not linked until a run reaches it. Until then, Whisparr shows that scene as
 missing, and a monitored missing scene downloads again. Open the scene's **Whisparr** tab and select
 **Link my file**. See
-[When Whisparr has no file for a scene Cove has](./scenes#when-whisparr-has-no-file-for-a-scene-cove-has).
+[When Whisparr does not have your file](./scenes#when-whisparr-does-not-have-your-file).
 
 To link new files by themselves from now on, turn on
 [Link new files after each Cove scan](./linking#link-new-files-after-each-cove-scan).
@@ -453,18 +454,18 @@ result line when the job ends.
 
 Cove shows one reason, not several. Open the button's menu to read it.
 
-| What you see                                                                                                                                          | What it means                                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                                                                                          | See [A setup check fails](#a-setup-check-fails).                                                                                                                                                                                          |
-| Cove has no StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Add the StashDB ID under "Remote IDs" in the studio's Edit dialog. | The button is named **Whisparr: No usable ID**. See [Cove has no ID, or the wrong one, for an entity](#cove-has-no-id-or-the-wrong-one-for-an-entity).                                                                                    |
-| This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio's Edit dialog.                                       | Cove has two IDs from the source Whisparr uses naming different entities, so neither can be chosen.                                                                                                                                       |
-| Your Cove account does not have access to this studio.                                                                                                | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                                                                                                   |
-| Cove could not reach Whisparr. Check that Whisparr is running.                                                                                        | See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr).                                                                                                                                              |
-| Cove could not read this studio from Whisparr.                                                                                                        | Cove's own read failed, so it is not known whether Whisparr was asked. The button is named **Whisparr: Unknown** rather than unmonitored, because not knowing is a different fact from Whisparr monitoring nothing. Select **Try again**. |
-| Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                                                   | Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr status read needs, so reading again would be refused too. Ask an administrator to add it to your role.                                  |
-| Your Cove account cannot change Whisparr. It needs permission to configure extensions.                                                                | On every row. See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr).                                                                                                          |
-| Cove is waiting for Whisparr.                                                                                                                         | A request is still on its way. Every row is unavailable until it settles.                                                                                                                                                                 |
-| Whisparr does not monitor this studio.                                                                                                                | On **Unmonitor**, while Whisparr does not monitor the entity.                                                                                                                                                                             |
+| What you see                                                                                                                     | What it means                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A sentence naming a setup check that failed.                                                                                     | See [A setup check fails](#a-setup-check-fails).                                                                                                                                                                                          |
+| This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio's Edit dialog. | The button is named **Whisparr: No usable ID**. See [Cove has no ID, or the wrong one, for an entity](#cove-has-no-id-or-the-wrong-one-for-an-entity).                                                                                    |
+| This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio's Edit dialog.                  | Cove has two IDs from the source Whisparr uses naming different entities, so neither can be chosen.                                                                                                                                       |
+| Your Cove account does not have access to this studio.                                                                           | Your Cove account has no access to this entity, so nothing was sent to Whisparr for it.                                                                                                                                                   |
+| Cove could not reach Whisparr. Check that Whisparr is running.                                                                   | See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr).                                                                                                                                              |
+| Cove could not read this studio from Whisparr.                                                                                   | Cove's own read failed, so it is not known whether Whisparr was asked. The button is named **Whisparr: Unknown** rather than unmonitored, because not knowing is a different fact from Whisparr monitoring nothing. Select **Try again**. |
+| Your Cove account cannot read Whisparr status. It needs the Videos view permission.                                              | Your Cove role does not hold the **Videos** view permission (`videos.read`), which every Whisparr status read needs, so reading again would be refused too. Ask an administrator to add it to your role.                                  |
+| Your Cove account cannot change Whisparr. It needs permission to configure extensions.                                           | On every row. See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr).                                                                                                          |
+| Cove is waiting for Whisparr.                                                                                                    | A request is still on its way. Every row is unavailable until it settles.                                                                                                                                                                 |
+| Whisparr does not monitor this studio.                                                                                           | On **Unmonitor**, while Whisparr does not monitor the entity.                                                                                                                                                                             |
 
 The second to the seventh are read when the page opens. For the second to the fourth and the
 seventh, the menu opens with only the reason and no rows. For the fifth and the sixth, it offers only
@@ -479,9 +480,9 @@ again. Except where the table says otherwise, nothing was sent, nothing was chan
 background job started. The same sentences follow **Monitor**, **Unmonitor** and a change of scope,
 as well as the three items.
 
-A scene tab states five of these under its controls: the quality profile, root folder and folder
-reasons on Add, and _Whisparr refused the change_ and _Cove could not finish the change_ on any
-control.
+A scene tab states five of these under its buttons: the quality profile, root folder and folder
+reasons after **Add to Whisparr**, and _Whisparr refused the change_ and _Cove could not finish the
+change_ after any button.
 
 | What you see                                                                                                                           | What it means                                                                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -496,29 +497,51 @@ control.
 | Whisparr accepted the change but does not show it yet. Reload the page.                                                                | The one case where something did happen. Whisparr accepted the change, and the read straight afterwards does not show it, so what Whisparr now has is unknown. No **Link my files** job started. Reload the page, then select **Link my files**, or **Monitor all scenes** again if you chose that. In a selection run the same entity counts as failed. |
 | Cove does not know this folder's path in Whisparr. Enter it under "Folder paths in Whisparr" in Settings → Extensions → Whisparr Sync. | On an action that adds. The files are in a Cove library path that is not matched to one of Whisparr's root folders. Enter the path under [Folder paths in Whisparr](./settings#folder-paths-in-whisparr), then try again.                                                                                                                                |
 
-### A scene tab control is unavailable
+### The scene tab shows a message
 
-The reason is the second half of the control's name. Hover over it, or read it with a screen
-reader. A reason that stops two or more controls is also shown once, above them.
+Most messages are in a box with a heading. An amber box names a problem. A blue box is information.
+Where Whisparr uses ThePornDB, the messages name ThePornDB instead of StashDB.
 
-| What you read                                                                             | When                                                                        |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| A sentence naming a setup check that failed.                                              | On all four, until every setup check passes.                                |
-| Your Cove account cannot change Whisparr. It needs permission to configure extensions.    | On all four, while your Cove role lacks permission to configure extensions. |
-| This scene is already in Whisparr.                                                        | On Add, once Whisparr has the scene.                                        |
-| Add this scene to Whisparr first.                                                         | On Monitor and Search, while Whisparr does not have the scene.              |
-| This scene is excluded in Whisparr. Select Remove exclusion to add, monitor or search it. | On Add, Monitor and Search, on an excluded scene.                           |
-| Cove could not read this scene from Whisparr.                                             | On all four, while the state is unknown.                                    |
-| Cove is waiting for Whisparr.                                                             | On all four, while any one request is on its way.                           |
+| Heading                                               | What to do                                                                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Whisparr does not have your file                      | Select **Link my file**. See [When Whisparr does not have your file](./scenes#when-whisparr-does-not-have-your-file).                                   |
+| Unable to import automatically                        | Whisparr downloaded the scene and did not import it. Finish the import in Whisparr, under **Activity** → **Queue**.                                     |
+| Import failed, Download failed or Download warning    | Read the reason in Whisparr, under **Activity** → **Queue**.                                                                                            |
+| Whisparr Sync setup is not finished                   | The box names the check that failed. See [A setup check fails](#a-setup-check-fails). The buttons stay unavailable until every check passes.            |
+| Cove could not check the Whisparr Sync setup          | Reload the page. The buttons stay unavailable until Cove can check it.                                                                                  |
+| Whisparr is not connected                             | Connect it in **Settings → Extensions → Whisparr Sync**.                                                                                                |
+| Cove could not reach Whisparr                         | Check that Whisparr is running, then select **Try again**. See [A page says Cove could not reach Whisparr](#a-page-says-cove-could-not-reach-whisparr). |
+| Cove could not read this again                        | The tab shows the last values it read, which can be out of date. Select **Try again**.                                                                  |
+| Cove could not read the quality profile from Whisparr | Select **Try again**.                                                                                                                                   |
+| Cove could not read this scene from Whisparr          | Select **Try again**.                                                                                                                                   |
+| Your Cove account cannot read Whisparr status         | See [A page says your Cove account needs the Videos view permission](#a-page-says-your-cove-account-needs-the-videos-view-permission).                  |
+| Your Cove account does not have access to this scene  | Ask an administrator for access to it.                                                                                                                  |
+| Whisparr refused the request                          | Read the reason in Whisparr, under **System** → **Log Files**.                                                                                          |
+| This video has no StashDB ID                          | Add the ID under **Remote IDs** on the video's **Edit** tab.                                                                                            |
+| This video has more than one StashDB ID               | Remove the wrong IDs under **Remote IDs** on the video's **Edit** tab.                                                                                  |
 
-After a refused Add, Add stays unavailable with the same reason until you select another control or
-open the scene again.
+These messages have no box:
 
-Some reasons cover the whole tab. The tab then shows the header and the reason, with no facts and
-no controls: Whisparr is not connected, Cove has no ID for the scene from the metadata source
-Whisparr uses, Cove has more than one ID from that source naming different scenes, or Whisparr
-could not be reached or refused the read. Add or correct the ID under **Remote IDs** on the video's
-**Edit** tab.
+| What you read                                                                                      | What it means                                                                                                      |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Whisparr does not have this scene. Add it to monitor it or to search for it.                       | Select **Add to Whisparr**. The other buttons appear after that.                                                   |
+| This scene is on Whisparr's exclusion list. Remove the exclusion to add, monitor or search for it. | Select **Remove exclusion**.                                                                                       |
+| Checking the Whisparr Sync setup                                                                   | Wait. The buttons become available when every setup check passes.                                                  |
+| Cove is waiting for Whisparr.                                                                      | Wait. The buttons become available when Whisparr answers.                                                          |
+| Your Cove account cannot change Whisparr. It needs permission to configure extensions.             | See [A page says your Cove account cannot change Whisparr](#a-page-says-your-cove-account-cannot-change-whisparr). |
+
+### The scene tab has no Search or no Exclude button
+
+- **No Search.** The scene is in Whisparr's download queue and the download has not failed, or the
+  scene is not in Whisparr yet, or it is excluded.
+- **No Exclude.** The scene is monitored. Select **Unmonitor** first. See
+  [Why Exclude appears only after Unmonitor](./scenes#why-exclude-appears-only-after-unmonitor).
+
+### Whisparr does not replace a file with a better one
+
+The scene's quality profile does not allow upgrades, or the file already has the quality at which the
+profile stops. When the profile allows upgrades, the scene's **Whisparr** tab shows that quality as
+**Upgrades until**. Change the profile in Whisparr, under **Settings** → **Profiles**.
 
 ### Search finds nothing
 
@@ -641,9 +664,9 @@ is not on the list at all.
 
 ### A scene cannot be added, monitored or searched
 
-The scene is on Whisparr's exclusion list. Whisparr itself would still act on an excluded scene, so Cove refuses these three for it, on the scene tab and in a selection. Select **Remove
-exclusion** on the scene's **Whisparr** tab, or the **Remove exclusion** row in the videos selection
-bar for several scenes.
+The scene is on Whisparr's exclusion list. Cove does not add, monitor or search for an excluded scene.
+Select **Remove exclusion** on the scene's **Whisparr** tab, or the **Remove exclusion** row in the
+videos selection bar for several scenes.
 
 The Missing tab refuses **Monitor** and **Search** for an excluded scene too. A scene there has no
 **Whisparr** tab, so remove its exclusion in Whisparr, under **Settings** → **Import Lists** →

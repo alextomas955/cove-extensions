@@ -104,7 +104,8 @@ const tint = (variable: string, percent: number) =>
 // transparent and a missing border color falls back to currentColor. So a hued pill is drawn from
 // the host's custom properties instead. Red's fill is Cove's own dark red, which a light scheme
 // turns into a dark field under dark text, so there it takes the tint the other hues use.
-function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
+/** The border and fill of a box or pill in `hue`. @public */
+export function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
   if (hue === "red" && !light) {
     return {
       borderColor: tint("--color-red-700", 50),

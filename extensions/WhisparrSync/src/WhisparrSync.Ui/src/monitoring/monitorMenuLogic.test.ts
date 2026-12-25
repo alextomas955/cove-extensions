@@ -37,7 +37,7 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   callerMayNotReachThisEntity:
     "Your Cove account does not have access to this studio. Nothing was changed.",
   noIdentityInThisNamespace:
-    'Cove has no ID for this studio from the metadata source Whisparr uses. Add it under "Remote IDs" in the studio\'s Edit dialog.',
+    'This studio has no ID from the metadata source Whisparr uses. Add it under "Remote IDs" in the studio\'s Edit dialog.',
   severalIdentitiesInThisNamespace:
     'This studio has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
   noQualityProfile: "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
@@ -261,7 +261,7 @@ describe("one refusal, one sentence", () => {
   it.each([
     [
       "noIdentityInThisNamespace",
-      'Cove has no ThePornDB ID for this performer. Whisparr finds performers only by ThePornDB ID. Add the ThePornDB ID under "Remote IDs" in the performer\'s Edit dialog.',
+      'This performer has no ThePornDB ID. Whisparr finds performers only by ThePornDB ID. Add it under "Remote IDs" in the performer\'s Edit dialog.',
     ],
     [
       "severalIdentitiesInThisNamespace",

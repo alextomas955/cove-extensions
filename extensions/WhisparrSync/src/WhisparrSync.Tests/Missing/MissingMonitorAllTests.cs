@@ -521,7 +521,7 @@ public sealed class MissingMonitorAllTests
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-                + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+                + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
     }
 

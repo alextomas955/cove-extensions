@@ -33,7 +33,10 @@ export const STILL_COUNTING = "Cove is still counting.";
 export const NO_PLACE_FOR_A_CARD_STATUS_HERE =
   "Cards show a Whisparr status only in Grid mode. Select Grid to see it.";
 
-/** Each scene verb's label, the same on every surface that offers it and in its job title. */
+/**
+ * Each scene verb's label on the surfaces that offer it and in its job title. The scene tab's add
+ * is the exception and reads {@link SCENE_ADD}.
+ */
 export const VERB_LABEL: Record<SceneBatchVerb, string> = {
   add: "Add",
   monitor: "Monitor",
@@ -251,6 +254,9 @@ export const SOURCE_NAME: Record<MetadataSource, string> = {
   thePornDb: "ThePornDB",
 };
 
+// Cove keeps the IDs of a scene on its video.
+const holderOf = (noun: "scene" | WhisparrEntityKind) => (noun === "scene" ? "video" : noun);
+
 /**
  * The entity has no ID from the metadata source the connected instance identifies entities by.
  *
@@ -262,10 +268,10 @@ export function noLinkFromTheInstanceSource(
   source: MetadataSource | null,
 ): string {
   if (source === null) {
-    return `Cove has no ID for this ${noun} from the metadata source Whisparr uses. Add it ${underRemoteIds(noun)}.`;
+    return `This ${holderOf(noun)} has no ID from the metadata source Whisparr uses. Add it ${underRemoteIds(noun)}.`;
   }
   const name = SOURCE_NAME[source];
-  return `Cove has no ${name} ID for this ${noun}. Whisparr finds ${noun}s only by ${name} ID. Add the ${name} ID ${underRemoteIds(noun)}.`;
+  return `This ${holderOf(noun)} has no ${name} ID. Whisparr finds ${noun}s only by ${name} ID. Add it ${underRemoteIds(noun)}.`;
 }
 
 /**
@@ -283,7 +289,7 @@ export function severalLinksFromTheInstanceSource(
     source === null
       ? "IDs from the metadata source Whisparr uses that disagree"
       : `more than one ${SOURCE_NAME[source]} ID`;
-  return `This ${noun} has ${links}. Remove the wrong ones ${underRemoteIds(noun)}.`;
+  return `This ${holderOf(noun)} has ${links}. Remove the wrong ones ${underRemoteIds(noun)}.`;
 }
 
 /** The instance offers no quality profile, so nothing could be composed to send. */
@@ -307,6 +313,10 @@ export const TRY_AGAIN = "Try again";
 /** The instance answered and declined. */
 export const INSTANCE_REFUSED =
   "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
+
+/** Whisparr answered a read with a refusal. */
+export const WHISPARR_REFUSED_THE_READ =
+  "Whisparr refused the request. The reason is in Whisparr's System → Log Files.";
 
 /** The instance answered, and the answer was past what this extension reads at once. */
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
@@ -337,32 +347,48 @@ export const MISSING_SCENE_IS_EXCLUDED =
  */
 export const WHISPARR_LOGO_NAME = "Whisparr";
 
-/** The label on the scene tab's quality row, which names the file the instance holds. */
-export const SCENE_FACT_QUALITY = "Quality";
+/** What the scene tab says of a scene Whisparr does not have. */
+export const SCENE_NOT_ADDED =
+  "Whisparr does not have this scene. Add it to monitor it or to search for it.";
+
+/** What the scene tab says of a scene on Whisparr's exclusion list. */
+export const SCENE_EXCLUDED =
+  "This scene is on Whisparr's exclusion list. Remove the exclusion to add, monitor or search for it.";
+
+/** The scene tab's control that adds the scene. */
+export const SCENE_ADD = "Add to Whisparr";
+
+/** The caption under {@link SCENE_ADD}. */
+export const SCENE_ADD_DOWNLOADS_NOTHING = "Adding a scene downloads nothing.";
+
+/** The label on the scene tab's quality row, which names the file Whisparr has. */
+export const SCENE_FACT_QUALITY = "File quality";
 
 /** The label on the scene tab's profile row. */
 export const SCENE_FACT_PROFILE = "Quality profile";
 
+/** The label on the row naming the quality a profile stops upgrading at, in Whisparr's words. */
+export const SCENE_FACT_UPGRADES = "Upgrades until";
+
 /** The scene was read and its quality profile was not. */
 export const SCENE_PROFILE_NOT_READ = "Cove could not read the quality profile from Whisparr.";
 
-/** The label on the scene tab's cutoff row, which the profile above it resolves. */
-export const SCENE_FACT_CUTOFF = "Cutoff";
-
-/** The label on the scene tab's queue row, in Whisparr's word for it. */
-export const SCENE_FACT_DOWNLOAD = "Queue";
-
-/** The label on the scene tab's file row, on a scene Whisparr has. */
-export const SCENE_FACT_FILE = "File";
-
-/** The file row's value while Whisparr has a file for the scene. */
-export const SCENE_FILE_IN_WHISPARR = "In Whisparr";
-
 /**
- * The file row's value while Whisparr has no file for the scene. Not "Missing": Cove can have the
- * file while Whisparr does not.
+ * What a press on the scene tab can download: the scene again where Cove has a file Whisparr lacks,
+ * the scene for the first time where neither has one, or a better file.
  */
-export const SCENE_FILE_NOT_IN_WHISPARR = "Not in Whisparr";
+export const SCENE_CAN_DOWNLOAD = {
+  monitored: {
+    again: "Search can download this scene again.",
+    first: "Search can download this scene.",
+    better: "Search can download a better file, up to the quality in Upgrades until.",
+  },
+  unmonitored: {
+    again: "Monitor and Search can download this scene again.",
+    first: "Monitor and Search can download this scene.",
+    better: "Monitor and Search can download a better file, up to the quality in Upgrades until.",
+  },
+} as const;
 
 // Whisparr's own queue words, in this product's sentence case.
 const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
@@ -379,6 +405,11 @@ const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   warning: "Download warning",
 };
 
+/** One stage of Whisparr's queue, in its words. */
+export function downloadStage(stage: SceneDownloadStage): string {
+  return DOWNLOAD_STAGE[stage];
+}
+
 /**
  * Where one scene is in Whisparr's queue, such as "Downloading 45%".
  *
@@ -390,35 +421,36 @@ export function downloadLine(download: SceneDownload): string {
   return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
 }
 
-/** Why monitor and search are unavailable on a scene Whisparr does not have. */
-export const SCENE_NEEDS_AN_ENTRY = "Add this scene to Whisparr first.";
+/** Where Whisparr states why a download or its import went wrong. */
+export const DOWNLOAD_REASON_IS_IN_WHISPARR = "The reason is in Whisparr's Activity → Queue.";
 
-/** The add control's reason once the instance holds the scene. */
-export const SCENE_IS_ALREADY_IN_WHISPARR = "This scene is already in Whisparr.";
+/** What to do about a download Whisparr did not import by itself. */
+export const DOWNLOAD_NEEDS_A_MANUAL_IMPORT =
+  "Whisparr downloaded this scene but did not import it. Finish the import in Whisparr's Activity → Queue.";
 
-/** Why the other three controls are unavailable on an excluded scene. */
-export const SCENE_IS_ON_THE_EXCLUSION_LIST =
-  "This scene is excluded in Whisparr. Select Remove exclusion to add, monitor or search it.";
+/** Heads the scene tab's notice on a file Cove has and Whisparr does not. */
+export const SCENE_FILE_NOTICE_TITLE = "Whisparr does not have your file";
 
-/** The scene tab's control that hands the file Cove holds to Whisparr's entry for the scene. */
+/** That notice's text on a scene Whisparr does not monitor. */
+export const SCENE_FILE_NOTICE_UNMONITORED =
+  "Link it so that Whisparr knows you have this scene. Nothing is downloaded.";
+
+/** That notice's text on a scene Whisparr monitors. */
+export const SCENE_FILE_NOTICE_MONITORED =
+  "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.";
+
+/** That notice's text while the job it started runs. */
+export const SCENE_LINK_RUNNING =
+  "The link job is running. Its result is in Settings → Operations → Jobs.";
+
+/** The scene tab's control that hands the file Cove has to Whisparr's entry for the scene. */
 export const SCENE_LINK_MY_FILE = "Link my file";
 
-/** Why the scene tab offers Link my file on a scene Whisparr does not monitor. */
-export const SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED =
-  "Whisparr has no file for this scene, but Cove has one.";
-
-/** Why the scene tab offers Link my file on a scene Whisparr monitors. */
-export const SCENE_FILE_NOT_IN_WHISPARR_MONITORED = `${SCENE_FILE_NOT_IN_WHISPARR_UNMONITORED} Whisparr downloads the scene when your indexers offer it.`;
-
-/** What Link my file does on a monitored scene, said only to an account that can press it. */
-export const SCENE_LINK_MY_FILE_STOPS_THE_DOWNLOAD = "Select Link my file to stop this.";
-
-/** What Link my file does on an unmonitored scene, said only to an account that can press it. */
-export const SCENE_LINK_MY_FILE_GIVES_THE_FILE = "Select Link my file to give Whisparr the file.";
+/** The same control while its job runs. */
+export const SCENE_LINKING = "Linking your file";
 
 /** What confirms a search, read back off the instance by the command's own id. */
-export const SCENE_SEARCH_IS_WITH_WHISPARR =
-  "Whisparr is searching for this scene. What it downloads appears in Cove after the import.";
+export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 
 /**
  * Why a selection larger than the search row's own bound did nothing.
@@ -1070,7 +1102,7 @@ export const SETUP_CHECK_AGAIN = "Check again";
 export const SETUP_READY = "Whisparr Sync is set up";
 
 /** The checks have not answered yet. */
-export const SETUP_IS_BEING_CHECKED = "Cove is checking the Whisparr Sync setup.";
+export const SETUP_IS_BEING_CHECKED = "Checking the Whisparr Sync setup";
 
 /** The checks did not answer, said on the settings page, where Check again sits. */
 export const SETUP_COULD_NOT_BE_READ =
@@ -1103,9 +1135,9 @@ export const SETUP_CHECK_AGAIN_FAILED =
 export function setupIncompleteReason(kind: SetupCheckKind | undefined): string {
   if (kind === "connection") return NO_INSTANCE_CONNECTED;
   if (kind === undefined) {
-    return `Whisparr Sync setup is not finished. Finish it in ${SETTINGS_PATH}.`;
+    return `Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
   }
-  return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Finish it in ${SETTINGS_PATH}.`;
+  return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Finish the setup in ${SETTINGS_PATH}.`;
 }
 
 /**
@@ -1121,4 +1153,4 @@ export function unavailableUntilCheckPasses(kind: SetupCheckKind | undefined): s
 }
 
 /** Why the server refused a run: a setup check failed when it was asked. In the server's order. */
-export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish it in ${SETTINGS_PATH}.`;
+export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;

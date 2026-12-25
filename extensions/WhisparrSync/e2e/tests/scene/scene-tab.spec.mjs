@@ -21,7 +21,7 @@ const MONITORED = "Monitored";
 const UNMONITORED = "Unmonitored";
 const NOT_ADDED = "Not added";
 const EXCLUDED = "Excluded";
-const ADD = "Add";
+const ADD = "Add to Whisparr";
 const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 const SEARCH = "Search";
@@ -31,9 +31,7 @@ const INSTANCE_REFUSED =
   "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 const LINK_MY_FILE = "Link my file";
-// The warning goes on to name what happens next, which differs between a monitored scene and an
-// unmonitored one.
-const FILE_NOT_IN_WHISPARR = "Whisparr has no file for this scene, but Cove has one.";
+const FILE_NOTICE_TITLE = "Whisparr does not have your file";
 // The run's own summary counts the file it linked.
 const LINK_RESULT = /\blinked\b/;
 
@@ -112,7 +110,8 @@ async function expectState(page, api, remoteId, state) {
 
 /**
  * Puts a quality profile on the instance under the two long names and answers with its id. Its cutoff
- * is a quality group, because a single quality has a fixed name.
+ * is a quality group, because a single quality has a fixed name. It allows upgrades, because the tab
+ * names a cutoff only then.
  */
 async function seedLongNamedProfile(api) {
   const { id: _, ...template } = (await api.get("/api/v5/qualityprofile")).json[0];
@@ -120,6 +119,7 @@ async function seedLongNamedProfile(api) {
   const made = await api.post("/api/v5/qualityprofile", {
     ...template,
     name: LONG_PROFILE_NAME,
+    upgradeAllowed: true,
     cutoff: group.id,
     items: template.items.map((item) =>
       item === group ? { ...item, name: LONG_CUTOFF_GROUP_NAME, allowed: true } : item,
@@ -207,7 +207,7 @@ test.describe("scene tab", () => {
     }
   });
 
-  test("add, monitor, search and exclude act on the instance", async ({
+  test("add, monitor, search, unmonitor and exclude act on the instance", async ({
     page,
     baseUrl,
     connected,
@@ -257,6 +257,18 @@ test.describe("scene tab", () => {
       ).not.toEqual([]);
     });
 
+    await test.step("unmonitor, which is what offers Exclude", async () => {
+      await expect(sceneControl(page, UNMONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(
+        sceneControl(page, EXCLUDE),
+        "the tab offers Exclude on a scene Whisparr monitors",
+      ).toHaveCount(0);
+
+      await sceneControl(page, UNMONITOR).click();
+      await expect(sceneControl(page, EXCLUDE)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expectState(page, instance, remoteId, UNMONITORED);
+    });
+
     await test.step("exclude, then remove the exclusion", async () => {
       await sceneControl(page, EXCLUDE).click();
       await expect(sceneControl(page, REMOVE_EXCLUSION)).toBeVisible({
@@ -266,14 +278,14 @@ test.describe("scene tab", () => {
 
       await sceneControl(page, REMOVE_EXCLUSION).click();
       await expect(sceneControl(page, EXCLUDE)).toBeVisible({ timeout: REGION_BUDGET_MS });
-      await expectState(page, instance, remoteId, MONITORED);
+      await expectState(page, instance, remoteId, UNMONITORED);
     });
   });
 
   test.describe("for a scene whose file only Cove has", () => {
     test.use({ ownedMedia: true });
 
-    test("the missing-file warning clears after Link my file, with no reload", async ({
+    test("the missing-file notice clears after Link my file, with no reload", async ({
       page,
       baseUrl,
       connected,
@@ -283,10 +295,10 @@ test.describe("scene tab", () => {
 
       await openSceneTab(page, baseUrl, owned.video.id);
 
-      const warning = page.getByText(FILE_NOT_IN_WHISPARR);
+      const notice = page.getByRole("region", { name: FILE_NOTICE_TITLE, exact: true });
       await expect(
-        warning,
-        "the tab does not warn about a scene the instance holds with no file",
+        notice,
+        "the tab draws no notice for a scene the instance holds with no file",
       ).toBeVisible({ timeout: REGION_BUDGET_MS });
 
       const readAfterRun = page.waitForResponse((response) =>
@@ -302,8 +314,8 @@ test.describe("scene tab", () => {
       // file.
       await readAfterRun;
       await expect(
-        warning,
-        "the warning cleared while the instance's import was still waiting",
+        notice,
+        "the notice cleared while the instance's import was still waiting",
       ).toBeVisible();
 
       await releaseDiskQueue();
@@ -313,13 +325,13 @@ test.describe("scene tab", () => {
         `the instance never imported the file; its file rows last read ${imported.note}`,
       ).toBe(true);
       await expect(
-        warning,
-        "the instance holds the file and the tab still warns that it has none",
+        notice,
+        "the instance holds the file and the tab still says that it has none",
       ).toHaveCount(0, { timeout: REREAD_BUDGET_MS });
       await expect(sceneControl(page, LINK_MY_FILE)).toHaveCount(0);
 
       // The line belongs to the press, so a page that reloaded would have lost it.
-      await expect(result, "the run's result line went away with the warning").toBeVisible();
+      await expect(result, "the run's result line went away with the notice").toBeVisible();
     });
   });
 });

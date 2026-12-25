@@ -555,7 +555,7 @@ test("a failed setup check disables every row and states the reason beneath them
 
   // Copied from the copy table, so a sentence drawn from the wrong check reads differently.
   const reason =
-    "Whisparr Sync setup is not finished. The Hard links check failed. Finish it in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. The Hard links check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   const menu = within(screen.getByRole("menu"));
   const rows = [
     ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
@@ -600,7 +600,7 @@ test.each([
     await openMenu(user);
 
     expect(notices()).toEqual([
-      "Whisparr Sync setup is not finished. The Hard links check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. The Hard links check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
     ]);
     expect(
       within(noticeRegion()).queryAllByRole("link", {
@@ -952,7 +952,7 @@ test.each([
     "found no ID from the instance's source",
     view({ refusal: "noIdentityInThisNamespace", source: "stashDb" }),
     "Whisparr: No usable ID",
-    'Cove has no StashDB ID for this studio. Whisparr finds studios only by StashDB ID. Add the StashDB ID under "Remote IDs" in the studio\'s Edit dialog.',
+    'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.',
   ],
   [
     "found IDs that disagree",

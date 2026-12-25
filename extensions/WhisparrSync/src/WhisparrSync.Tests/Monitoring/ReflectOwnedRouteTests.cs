@@ -92,7 +92,7 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-            + "check failed. Finish it in Settings → Extensions → Whisparr Sync.",
+            + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
     }
 
