@@ -74,9 +74,14 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        // Before the reading, so the reading describes what is left.
-        await renaming.SettleAsync(ct).ConfigureAwait(false);
-        return TypedResults.Ok((await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View);
+        // The connection check comes first, so an instance that does not answer is waited for once.
+        var view = (await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View;
+        var connected = view.Items.Any(item =>
+            item is { Kind: SetupCheckKind.Connection, State: SetupCheckState.Passed });
+        return TypedResults.Ok(
+            connected && await renaming.SettleAsync(ct).ConfigureAwait(false)
+                ? (await hold.FreshAsync(scopes, ct).ConfigureAwait(false)).View
+                : view);
     }
 
     internal static async Task<Results<Ok<RenamingActionResult>, ForbiddenProblem>> ActOnRenamingAsync(
