@@ -79,15 +79,7 @@ public sealed class DownloadLinkRunTests
     public async Task AFullBatchIsScannedOnlyAfterEveryRenameHasFinished()
     {
         await using var host = await DownloadedAsync(HoldingTheDownload);
-        string[] sceneIds =
-            [.. Enumerable.Range(1, RenamerFollowUp.BatchCeiling).Select(_ => Guid.NewGuid().ToString())];
-        var files = await host.SeedScenesWithAFileAsync(CoveRoot + "/vixen", sceneIds);
-        DownloadToLink[] downloads =
-        [
-            .. files.Zip(sceneIds, (file, sceneId) =>
-                new DownloadToLink(file.VideoId!.Value, sceneId, file.Id, TellRenamer: true)),
-        ];
-        await host.ShareTheLibraryMountAsync();
+        var downloads = await SeedDownloadsAsync(host, RenamerFollowUp.BatchCeiling);
         var early = LibraryHolding(downloads);
         host.Renaming = () => host.FollowUpScan.FlushAsync(early, TestCt);
 
@@ -123,6 +115,52 @@ public sealed class DownloadLinkRunTests
         Assert.Equal(2, host.TreeLinks.Links.Count);
         Assert.Equal(downloads.Select(download => download.VideoId), host.UpdatesPublished);
         Assert.False(RenamerIn(host).AnyToLink);
+    }
+
+    // Several requests in a row with no answer end the run before it reaches the last downloads.
+    [Theory]
+    [InlineData(2, null)]
+    [InlineData(5, typeof(WhisparrStoppedAnsweringException))]
+    public async Task DownloadsWhisparrGaveNoAnswerAboutAreLinkedByALaterJob(int count, Type? failure)
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var downloads = await SeedDownloadsAsync(host, count);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+
+        Enqueue(host, downloads);
+        var thrown = await Record.ExceptionAsync(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+
+        Assert.Equal(failure, thrown?.GetType());
+        Assert.Empty(host.UpdatesPublished);
+        Assert.True(RenamerIn(host).WaitsForSetup);
+
+        host.Client.Unreachable.Clear();
+        Enqueue(host);
+        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+
+        Assert.Equal(count, host.TreeLinks.Links.Count);
+        Assert.Equal(downloads.Select(download => download.VideoId), host.UpdatesPublished);
+        Assert.False(RenamerIn(host).AnyToLink);
+    }
+
+    [Fact]
+    public async Task ADownloadWhisparrNeverAnswersAboutIsGivenUp()
+    {
+        await using var host = await DownloadedAsync(HoldingTheDownload);
+        var downloads = await SeedDownloadsAsync(host, 1);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+        Enqueue(host, downloads);
+
+        for (var job = 1; job <= RenamerFollowUp.UnansweredCeiling; job++)
+        {
+            Assert.True(RenamerIn(host).AnyToLink);
+            await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+            Enqueue(host);
+        }
+
+        Assert.False(RenamerIn(host).AnyToLink);
+        Assert.False(RenamerIn(host).WaitsForSetup);
     }
 
     // Whisparr holds no entry for the scenes, so nothing is linked. Whisparr would lose a file Renamer
@@ -293,6 +331,19 @@ public sealed class DownloadLinkRunTests
 
         await host.ShareTheLibraryMountAsync();
         return downloads;
+    }
+
+    private static async Task<IReadOnlyList<DownloadToLink>> SeedDownloadsAsync(
+        MonitorHost host, int count)
+    {
+        string[] sceneIds = [.. Enumerable.Range(1, count).Select(_ => Guid.NewGuid().ToString())];
+        var files = await host.SeedScenesWithAFileAsync(CoveRoot + "/vixen", sceneIds);
+        await host.ShareTheLibraryMountAsync();
+        return
+        [
+            .. files.Zip(sceneIds, (file, sceneId) =>
+                new DownloadToLink(file.VideoId!.Value, sceneId, file.Id, TellRenamer: true)),
+        ];
     }
 
     private static IEnumerable<string> FileNames(IEnumerable<DownloadToLink> downloads)

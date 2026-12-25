@@ -74,7 +74,7 @@ public sealed partial class WhisparrSync
     private async Task<bool> RunSceneLinksAsync(
         IReadOnlyList<SceneToLink> scenes,
         IServiceScopeFactory scopes,
-        Action<SceneToLink> handedOver,
+        Action<SceneToLink, bool> answered,
         CoreJobProgress progress,
         CancellationToken ct)
     {
@@ -86,7 +86,7 @@ public sealed partial class WhisparrSync
         }
 
         var run = await ReflectOwnedJob.RunScenesAsync(
-                scenes, scopes, LinkAimAt(checkedAddress), handedOver, ct)
+                scenes, scopes, LinkAimAt(checkedAddress), answered, ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);

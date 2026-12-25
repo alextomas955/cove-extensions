@@ -83,13 +83,22 @@ public sealed partial class WhisparrSync
         var followUp = scope.ServiceProvider.GetRequiredService<ImportFollowUp>();
         var downloads = followUp.Renamer.Take();
         var linked = new HashSet<int>();
+        var answered = new HashSet<int>();
+        var setupIsReady = true;
         try
         {
-            var setupIsReady = await RunSceneLinksAsync(
+            setupIsReady = await RunSceneLinksAsync(
                     [.. downloads.Select(download => new SceneToLink(
                         download.VideoId, download.RemoteId, download.FileId))],
                     scopes,
-                    scene => linked.Add(scene.FileId!.Value),
+                    (scene, handedOver) =>
+                    {
+                        answered.Add(scene.FileId!.Value);
+                        if (handedOver)
+                        {
+                            linked.Add(scene.FileId.Value);
+                        }
+                    },
                     progress,
                     ct)
                 .ConfigureAwait(false);
@@ -104,6 +113,12 @@ public sealed partial class WhisparrSync
         }
         finally
         {
+            if (setupIsReady && !ct.IsCancellationRequested)
+            {
+                followUp.Renamer.Unanswered(
+                    downloads.Where(download => !answered.Contains(download.FileId)));
+            }
+
             await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
                 var library = services.GetRequiredService<ICoveLibraryPort>();
