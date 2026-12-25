@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Scene;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -15,6 +16,8 @@ public sealed partial class WhisparrSync
 {
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
     // cancelled while the reader is still told what it managed to do.
+    //
+    // The run can start long after the request the setup gate let through, so setup is read again.
     private async Task RunSceneBatchAsync(
         SceneBatchVerb verb,
         int[] coveIds,
@@ -23,7 +26,14 @@ public sealed partial class WhisparrSync
         CoreJobProgress progress,
         CancellationToken ct)
     {
-        var target = new BatchTarget();
+        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+            return;
+        }
+
+        var target = new BatchTarget(checkedAddress);
 
         // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
         SceneExclusionReading? exclusions = null;
