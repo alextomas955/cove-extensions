@@ -50,7 +50,7 @@ public sealed partial class WhisparrSync
         // and the reader still sees what it managed to do.
         var summary = acting.Linking.SetupRefusal is { } refused
             ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb)
-                + " " + NoFilesLinkedSentence + " " + refused
+                + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
             : MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.Linking.Summary);
         if (acting.Linking.Marking is { } marked)
         {
@@ -232,6 +232,9 @@ public sealed partial class WhisparrSync
                 || _tally.Total.LeftFilesUnlinked
                 || ListsNotRead
                 || Marking is { Refused: > 0 };
+
+        // Some entity was monitored with the scenes the instance already listed left unmonitored.
+        internal bool MarksListed => _unmarked.Count > 0;
 
         internal bool StoppedAnswering
             => _tally.Total.Outcome == ReflectOwnedRunOutcome.StoppedAnswering

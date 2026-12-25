@@ -11,8 +11,6 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private const string NoFilesLinkedSentence = "No files were linked.";
-
     // How often the instance's command list is read again while it reads an entity's catalogue.
     private static readonly TimeSpan CatalogueReadPoll = TimeSpan.FromSeconds(5);
 
@@ -29,9 +27,9 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            // A monitor can have started the run, so the line speaks of the files alone.
+            // A monitor can have started the run, so the line names only what the run left undone.
             ReportUnfinishedLinking(progress);
-            progress.SetSummary(NoFilesLinkedSentence + " " + refused);
+            progress.SetSummary(NothingLinkedSentence(markListed) + " " + refused);
             return;
         }
 
@@ -80,6 +78,11 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
     }
+
+    private static string NothingLinkedSentence(bool markListed)
+        => markListed
+            ? "No files were linked and the older scenes were not monitored."
+            : "No files were linked.";
 
     // The counts are the one place the run status can say that a completed run left something undone.
     // Called before the summary, because the host clears a summary when a unit starts.

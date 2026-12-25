@@ -58,6 +58,28 @@ public sealed class BulkReflectOwnedTests
             Assert.Single(progress.Summaries));
     }
 
+    [Fact]
+    public async Task WithSetupIncompleteAtTheLinkStepAnAllScenesBatchSaysTheOlderScenesWereNotMonitored()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes));
+        var seeded = await SeedAsync(host, 1);
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(
+            $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{seeded.Ids[0]}}]}""");
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            "1 studio monitored. No files were linked and the older scenes were not monitored. "
+                + "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup "
+                + "in Settings → Extensions → Whisparr Sync.",
+            Assert.Single(progress.Summaries));
+    }
+
     // A batch can wait behind a long job, so the setup the route checked may have changed before the
     // batch sends its first request.
     [Theory]

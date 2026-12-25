@@ -97,6 +97,29 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
+    [Fact]
+    public async Task AnAllScenesRunWhoseSetupIsIncompleteSaysTheOlderScenesWereNotMonitored()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.ChangeScopeAsync("studio", studioId, "allScenes");
+
+        host.Setup = MonitorHost.NotReady;
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            "No files were linked and the older scenes were not monitored. Whisparr Sync setup is "
+            + "not finished. The Import webhook check failed. Finish the setup in Settings → "
+            + "Extensions → Whisparr Sync.",
+            progress.Summaries[^1]);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
