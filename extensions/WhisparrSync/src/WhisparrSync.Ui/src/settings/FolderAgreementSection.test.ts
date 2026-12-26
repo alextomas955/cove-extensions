@@ -20,11 +20,10 @@ import {
   FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_STORED,
 } from "./settingsCopy";
+import { FolderList } from "./FolderAgreementSection";
+import { useFolderAgreement } from "./useFolderAgreement";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { FolderList } = await import("./FolderAgreementSection");
-const { useFolderAgreement } = await import("./useFolderAgreement");
 
 function Section() {
   const folders = useFolderAgreement();
@@ -38,31 +37,28 @@ function Section() {
 
 const MAPPINGS = "addressing/folder-mappings";
 
-// GET answers taken in order, so a re-read can answer differently from the first read.
-let reads: (FolderAgreementView | Error)[] = [];
-
-let saves: Partial<Record<string, FolderMappingSaveResult | Promise<FolderMappingSaveResult>>> = {};
-
-beforeEach(() => {
-  resetHost();
+// Taken in order, so a re-read can answer differently from the first read.
+function answerReads(...answers: (FolderAgreementView | Error)[]): void {
   onRoute("GET", MAPPINGS, () => {
-    const answer = reads.shift();
+    const answer = answers.shift();
     if (answer === undefined) return Promise.reject(new Error("no read arranged"));
     return answer instanceof Error ? Promise.reject(answer) : answer;
   });
+}
+
+function answerSaves(
+  answers: Partial<Record<string, FolderMappingSaveResult | Promise<FolderMappingSaveResult>>>,
+): void {
   onRoute("PUT", MAPPINGS, (call) => {
     const root = (call.body as { coveRoot: string }).coveRoot;
-    const answer = saves[root];
+    const answer = answers[root];
     if (answer === undefined) return Promise.reject(new Error(`no save arranged for ${root}`));
     return answer;
   });
-});
+}
 
-afterEach(() => {
-  cleanup();
-  reads = [];
-  saves = {};
-});
+beforeEach(resetHost);
+afterEach(cleanup);
 
 function lineFor(
   root: string,
@@ -156,7 +152,7 @@ async function press(user: ReturnType<typeof userEvent.setup>, button: HTMLEleme
 const puts = () => hostCalls.filter((call) => call.method === "PUT");
 
 test("one unresolved folder shows one prompt, naming it, its state and the path that was tried", async () => {
-  reads = [viewOf(lineFor("/media"))];
+  answerReads(viewOf(lineFor("/media")));
 
   const page = await mount();
 
@@ -175,7 +171,7 @@ test("one unresolved folder shows one prompt, naming it, its state and the path 
 });
 
 test("two unresolved folders show two prompts, each with its own field", async () => {
-  reads = [viewOf(lineFor("/media"), lineFor("/archive"))];
+  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
 
   const page = await mount();
 
@@ -185,7 +181,7 @@ test("two unresolved folders show two prompts, each with its own field", async (
 });
 
 test("a folder whose path works shows the path, and opens its field in place", async () => {
-  reads = [viewOf(settledLineFor("/media", "/data/media"))];
+  answerReads(viewOf(settledLineFor("/media", "/data/media")));
 
   const page = await mount();
 
@@ -203,7 +199,7 @@ test("a folder whose path works shows the path, and opens its field in place", a
 });
 
 test("a path Cove found itself is shown without the words about a set one, and cannot be removed", async () => {
-  reads = [viewOf({ ...settledLineFor("/media", "/data/media"), mapping: null })];
+  answerReads(viewOf({ ...settledLineFor("/media", "/data/media"), mapping: null }));
 
   const page = await mount();
   expect(screen.queryByText("Set by you")).toBeNull();
@@ -214,7 +210,7 @@ test("a path Cove found itself is shown without the words about a set one, and c
 });
 
 test("a row that holds an unsaved path offers Cancel, which drops the path and closes it", async () => {
-  reads = [viewOf(settledLineFor("/media", "/data/media"))];
+  answerReads(viewOf(settledLineFor("/media", "/data/media")));
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -230,7 +226,7 @@ test("a row that holds an unsaved path offers Cancel, which drops the path and c
 });
 
 test("Change opens and focuses the field holding the path in force, which cannot be saved unedited", async () => {
-  reads = [viewOf(settledLineFor("/media", "/data/media"))];
+  answerReads(viewOf(settledLineFor("/media", "/data/media")));
 
   const page = await mount();
   expect(page.changeFor("/media")?.getAttribute("aria-expanded")).toBe("false");
@@ -247,7 +243,7 @@ test("Change opens and focuses the field holding the path in force, which cannot
 });
 
 test("a cleared field cannot be saved, so it does not remove the path", async () => {
-  reads = [viewOf(settledLineFor("/media", "/data/media"))];
+  answerReads(viewOf(settledLineFor("/media", "/data/media")));
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -262,11 +258,11 @@ test("a cleared field cannot be saved, so it does not remove the path", async ()
 });
 
 test("Remove this path under the open field takes the set path off and closes the field", async () => {
-  reads = [
+  answerReads(
     viewOf(settledLineFor("/media", "/data/media")),
     viewOf({ ...settledLineFor("/media", "/found/media"), mapping: null }),
-  ];
-  saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
+  );
+  answerSaves({ "/media": { outcome: "removed", refusal: null, tried: [] } });
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -300,8 +296,8 @@ test.each([
     after: lineFor("/media"),
   },
 ])("removing $row keeps the keyboard focus on the answer", async ({ before, after }) => {
-  reads = [viewOf(before), viewOf(after)];
-  saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
+  answerReads(viewOf(before), viewOf(after));
+  answerSaves({ "/media": { outcome: "removed", refusal: null, tried: [] } });
 
   const page = await mount();
   const change = page.changeFor("/media");
@@ -317,11 +313,11 @@ test.each([
 });
 
 test("a set path of a folder that is no longer a library path can only be removed", async () => {
-  reads = [
+  answerReads(
     viewOf({ ...settledLineFor("/old", "/data/old"), state: "noLongerALibraryPath" }),
     viewOf(),
-  ];
-  saves = { "/old": { outcome: "removed", refusal: null, tried: [] } };
+  );
+  answerSaves({ "/old": { outcome: "removed", refusal: null, tried: [] } });
 
   const page = await mount();
   expect(screen.getByText("No longer a Cove library path")).toBeDefined();
@@ -335,8 +331,8 @@ test("a set path of a folder that is no longer a library path can only be remove
 });
 
 test("a set path Whisparr does not have can be saved again unedited", async () => {
-  reads = [viewOf(lineFor("/films", ["/movies"], "/movies"))];
-  saves = { "/films": { outcome: "refused", refusal: "nothingResolved", tried: ["/movies"] } };
+  answerReads(viewOf(lineFor("/films", ["/movies"], "/movies")));
+  answerSaves({ "/films": { outcome: "refused", refusal: "nothingResolved", tried: ["/movies"] } });
 
   const page = await mount();
   expect(page.inputFor("/films")?.value).toBe("/movies");
@@ -349,10 +345,10 @@ test("a set path Whisparr does not have can be saved again unedited", async () =
 });
 
 test("Cancel on a set path that does not work brings the path and its removal back", async () => {
-  reads = [viewOf(lineFor("/films", ["/movies"], "/movies"))];
-  saves = {
+  answerReads(viewOf(lineFor("/films", ["/movies"], "/movies")));
+  answerSaves({
     "/films": { outcome: "refused", refusal: "nothingResolved", tried: ["/movies/new"] },
-  };
+  });
 
   const page = await mount();
   expect(page.cancelFor("/films")).toBeNull();
@@ -379,7 +375,7 @@ test.each([
     opens: false,
   },
 ] as const)("a folder in the state $state says so in the place of a path", async (each) => {
-  reads = [viewOf({ ...lineFor("/media", []), state: each.state })];
+  answerReads(viewOf({ ...lineFor("/media", []), state: each.state }));
 
   const page = await mount();
 
@@ -388,7 +384,7 @@ test.each([
 });
 
 test("a field with no path in force shows what a path looks like and offers no removal", async () => {
-  reads = [viewOf(lineFor("/media"))];
+  answerReads(viewOf(lineFor("/media")));
 
   const page = await mount();
 
@@ -397,7 +393,7 @@ test("a field with no path in force shows what a path looks like and offers no r
 });
 
 test("each row's controls name the folder they act on", async () => {
-  reads = [viewOf(lineFor("/media"), lineFor("/archive"))];
+  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
 
   await mount();
 
@@ -406,9 +402,9 @@ test("each row's controls name the folder they act on", async () => {
 });
 
 test("a folder nothing resolved for and one whose path works show a field each", async () => {
-  reads = [viewOf(lineFor("/archive"), settledLineFor("/media", "/data/media"))];
+  answerReads(viewOf(lineFor("/archive"), settledLineFor("/media", "/data/media")));
   const save = Promise.withResolvers<FolderMappingSaveResult>();
-  saves = { "/archive": save.promise };
+  answerSaves({ "/archive": save.promise });
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -429,7 +425,7 @@ test("a folder nothing resolved for and one whose path works show a field each",
 });
 
 test("a folder with nothing to ask about states it and offers no field", async () => {
-  reads = [viewOf(lineWithNoVideoFor("/empty", null))];
+  answerReads(viewOf(lineWithNoVideoFor("/empty", null)));
 
   const page = await mount();
 
@@ -440,7 +436,7 @@ test("a folder with nothing to ask about states it and offers no field", async (
 });
 
 test("a folder with a stated path and nothing to probe with offers only the withdrawal", async () => {
-  reads = [viewOf(lineWithNoVideoFor("/media", "/data/media"))];
+  answerReads(viewOf(lineWithNoVideoFor("/media", "/data/media")));
 
   const page = await mount();
 
@@ -453,8 +449,8 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
   const withdrawable = lineWithNoVideoFor("/media", "/data/media");
   // The draft survives the re-read that turns /media into a line with no field. So the press below
   // meets a draft nothing on screen can reach.
-  reads = [viewOf(lineFor("/media"), lineFor("/archive")), viewOf(withdrawable)];
-  saves = { "/archive": { outcome: "stored", refusal: null, tried: ["/data/archive"] } };
+  answerReads(viewOf(lineFor("/media"), lineFor("/archive")), viewOf(withdrawable));
+  answerSaves({ "/archive": { outcome: "stored", refusal: null, tried: ["/data/archive"] } });
 
   const page = await mount();
   await typeInto(page, "/media", "/typed/earlier");
@@ -465,7 +461,7 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
     expect(page.buttonNamesFor("/media")).toEqual([`${FOLDER_AGREEMENT_WITHDRAW} /media`]);
   });
 
-  saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
+  answerSaves({ "/media": { outcome: "removed", refusal: null, tried: [] } });
   await press(page.user, page.removeFor("/media"));
 
   await waitFor(() => {
@@ -474,8 +470,10 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
 });
 
 test("saving sends the folder it is under and the path that was typed, and nothing else", async () => {
-  reads = [viewOf(lineFor("/media"), lineFor("/archive"))];
-  saves = { "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] } };
+  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
+  answerSaves({
+    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] },
+  });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -493,10 +491,10 @@ test("saving sends the folder it is under and the path that was typed, and nothi
 });
 
 test("a save that did not resolve leaves the prompt standing and says what was tried, as an error", async () => {
-  reads = [viewOf(lineFor("/media"))];
-  saves = {
+  answerReads(viewOf(lineFor("/media")));
+  answerSaves({
     "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/wrong/media"] },
-  };
+  });
 
   const page = await mount();
   await typeInto(page, "/media", "/wrong");
@@ -510,11 +508,11 @@ test("a save that did not resolve leaves the prompt standing and says what was t
 });
 
 test("each folder keeps the answer to its own last save", async () => {
-  reads = [viewOf(lineFor("/media"), lineFor("/archive"))];
-  saves = {
+  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
+  answerSaves({
     "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/first/media"] },
     "/archive": { outcome: "refused", refusal: "nothingResolved", tried: ["/second/archive"] },
-  };
+  });
 
   const page = await mount();
   await typeInto(page, "/media", "/first");
@@ -529,8 +527,8 @@ test("each folder keeps the answer to its own last save", async () => {
 });
 
 test("a stored path reads as a success, and Change then opens the field holding it", async () => {
-  reads = [viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media"))];
-  saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
+  answerReads(viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media")));
+  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -549,8 +547,8 @@ test("a stored path reads as a success, and Change then opens the field holding 
 });
 
 test("the answer to a saved path goes once another path is typed", async () => {
-  reads = [viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media"))];
-  saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
+  answerReads(viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media")));
+  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -567,8 +565,8 @@ test("the answer to a saved path goes once another path is typed", async () => {
 });
 
 test("a saved path stays in its field when the folders could not be read again", async () => {
-  reads = [viewOf(settledLineFor("/media", "/data/media")), new Error("nothing answered")];
-  saves = { "/media": { outcome: "stored", refusal: null, tried: ["/new"] } };
+  answerReads(viewOf(settledLineFor("/media", "/data/media")), new Error("nothing answered"));
+  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/new"] } });
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -586,8 +584,10 @@ test("a saved path stays in its field when the folders could not be read again",
 });
 
 test("a save that was refused leaves the typed path in the field to be corrected", async () => {
-  reads = [viewOf(lineFor("/media"))];
-  saves = { "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/wrong/media"] } };
+  answerReads(viewOf(lineFor("/media")));
+  answerSaves({
+    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/wrong/media"] },
+  });
 
   const page = await mount();
   await typeInto(page, "/media", "/wrong/media");
@@ -600,8 +600,8 @@ test("a save that was refused leaves the typed path in the field to be corrected
 });
 
 test("a save that resolved removes its own prompt and leaves the other standing", async () => {
-  reads = [viewOf(lineFor("/media"), lineFor("/archive")), viewOf(lineFor("/archive"))];
-  saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
+  answerReads(viewOf(lineFor("/media"), lineFor("/archive")), viewOf(lineFor("/archive")));
+  answerSaves({ "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -613,9 +613,9 @@ test("a save that resolved removes its own prompt and leaves the other standing"
 });
 
 test("the field and the control cannot act while that folder's save is in flight", async () => {
-  reads = [viewOf(lineFor("/media"))];
+  answerReads(viewOf(lineFor("/media")));
   const save = Promise.withResolvers<FolderMappingSaveResult>();
-  saves = { "/media": save.promise };
+  answerSaves({ "/media": save.promise });
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -633,7 +633,7 @@ test("the field and the control cannot act while that folder's save is in flight
 });
 
 test("no row asks for an accent control, whatever each row is asking for", async () => {
-  reads = [viewOf(lineFor("/media"), settledLineFor("/films", "/data/films"))];
+  answerReads(viewOf(lineFor("/media"), settledLineFor("/films", "/data/films")));
 
   await mount();
 

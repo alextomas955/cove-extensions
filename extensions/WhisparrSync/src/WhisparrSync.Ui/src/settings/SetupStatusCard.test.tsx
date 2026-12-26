@@ -16,6 +16,8 @@ import {
 } from "../common/lib/testAnswers";
 import { whisparrBase } from "./addressLogic";
 import { setupSteps } from "./setupStatusLogic";
+import { SetupStatusCard } from "./SetupStatusCard";
+import { useSetupCheck } from "./useSetupCheck";
 import type {
   CallbackView,
   SetupCheckItem,
@@ -26,9 +28,6 @@ import type {
 } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
-
-const { SetupStatusCard } = await import("./SetupStatusCard");
-const { useSetupCheck } = await import("./useSetupCheck");
 
 const SETTINGS: WhisparrSyncSettingsView = {
   ...STORED_SETTINGS,
