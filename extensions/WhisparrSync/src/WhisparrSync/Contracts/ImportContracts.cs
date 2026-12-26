@@ -24,12 +24,8 @@ public enum ImportEventOutcome
 }
 
 /// <summary>What the inbound callback answers a delivery it authenticated with.</summary>
-/// <remarks>
-/// Neither member varies with the contents of the filesystem.
-/// </remarks>
-public sealed record ImportAcknowledgement(
-    CallbackSecretPosition SecretPosition,
-    ImportEventOutcome Outcome);
+/// <remarks>The answer does not vary with the contents of the filesystem.</remarks>
+public sealed record ImportAcknowledgement(ImportEventOutcome Outcome);
 
 /// <summary>Why a reported file was not imported.</summary>
 /// <remarks>

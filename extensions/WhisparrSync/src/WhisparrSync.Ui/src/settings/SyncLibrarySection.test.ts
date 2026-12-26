@@ -896,15 +896,14 @@ describe("how the sync this page started ended", () => {
 });
 
 describe("nothing the host says about the run reaches a reader", () => {
-  // The host writes its own unit line into a unit-mode job's status and the wire carries it
-  // through unaltered. Built as data so the section cannot match on it.
+  // The host writes its own words into a job's status and the wire carries them through unaltered.
+  // Built as data so the section cannot match on it.
   const HOST_SAID = {
     summary: "4,132 of 5,898 units succeeded",
-    subTask: "unit 4,132 of 5,898",
     progress: 0.7013,
   };
 
-  test("a job status carrying its summary, sub-task and progress renders none of them", async () => {
+  test("a job status carrying its summary and progress renders neither of them", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NOTHING_COUNTED);
     await renderPage();
@@ -918,7 +917,7 @@ describe("nothing the host says about the run reaches a reader", () => {
     });
 
     const shown = document.body.textContent;
-    for (const fragment of [HOST_SAID.summary, HOST_SAID.subTask, String(HOST_SAID.progress)]) {
+    for (const fragment of [HOST_SAID.summary, String(HOST_SAID.progress)]) {
       expect(shown).not.toContain(fragment);
     }
   });

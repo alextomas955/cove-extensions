@@ -145,7 +145,7 @@ public sealed partial class WhisparrSync
             return ImportEventOutcome.Accepted;
         }).ConfigureAwait(false);
 
-        return TypedResults.Ok(new ImportAcknowledgement(position, outcome));
+        return TypedResults.Ok(new ImportAcknowledgement(outcome));
     }
 
     // The delivery names the scene under the member of the source the instance reads, so the source

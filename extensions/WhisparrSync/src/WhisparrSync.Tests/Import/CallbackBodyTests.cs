@@ -92,7 +92,7 @@ public sealed class CallbackBodyTests
         using var answered = await host.DeliverAsync(Download(host));
 
         Assert.Equal(
-            """{"secretPosition":"outOfBand","outcome":"accepted"}""", await answered.Content.ReadAsStringAsync(Ct));
+            """{"outcome":"accepted"}""", await answered.Content.ReadAsStringAsync(Ct));
         var added = await ArrivedAsync(host);
         var identity = Assert.Single((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
         Assert.Equal(("https://stashdb.org/graphql", ExampleLibrary.OtherScene), (identity.Endpoint, identity.RemoteId));
@@ -110,8 +110,7 @@ public sealed class CallbackBodyTests
         using var answered = await host.Http.PostAsJsonAsync(
             host.Route("callback?s=" + host.CallbackSecret), Download(host), Ct);
 
-        var acknowledged = await answered.Content.ReadFromJsonAsync<ImportAcknowledgement>(Ct);
-        Assert.Equal(CallbackSecretPosition.Address, acknowledged!.SecretPosition);
+        Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
         Assert.Single(host.Scans.Imported);
         Assert.Equal(
             CallbackSecretPosition.Address, (await host.StoredOptionsAsync()).Connection?.LastCallbackSecretPosition);

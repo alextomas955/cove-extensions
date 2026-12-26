@@ -3552,7 +3552,6 @@
           "id",
           "status",
           "progress",
-          "subTask",
           "error",
           "summary",
           "entitiesTotal",
@@ -3571,12 +3570,6 @@
           "progress": {
             "type": "number",
             "format": "double"
-          },
-          "subTask": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "error": {
             "type": [
@@ -3623,7 +3616,8 @@
       "CallbackSecretPosition": {
         "enum": [
           "address",
-          "outOfBand"
+          "outOfBand",
+          null
         ]
       },
       "CallbackView": {
@@ -4044,14 +4038,10 @@
       },
       "ImportAcknowledgement": {
         "required": [
-          "secretPosition",
           "outcome"
         ],
         "type": "object",
         "properties": {
-          "secretPosition": {
-            "$ref": "#/components/schemas/CallbackSecretPosition"
-          },
           "outcome": {
             "$ref": "#/components/schemas/ImportEventOutcome"
           }
@@ -4498,8 +4488,7 @@
         "required": [
           "key",
           "label",
-          "values",
-          "reportedValueCount"
+          "values"
         ],
         "type": "object",
         "properties": {
@@ -4514,10 +4503,6 @@
             "items": {
               "$ref": "#/components/schemas/MissingFacetValue"
             }
-          },
-          "reportedValueCount": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },

@@ -238,7 +238,6 @@ export function jobStatus(
     id: "job-1",
     status,
     progress: status === "completed" ? 1 : 0,
-    subTask: null,
     error: null,
     summary: null,
     entitiesTotal: null,
@@ -304,22 +303,18 @@ export const SOURCE_UNREACHABLE: MissingBulkEnqueued = {
   refusal: "providerUnreachable",
 };
 
-// Every value the source reported.
 export const YEAR: MissingFacetMenu = {
   key: "year",
   label: "Year",
-  reportedValueCount: 2,
   values: [
     { value: "2024", label: "2024" },
     { value: "2023", label: "2023" },
   ],
 };
 
-// Part of what the source reported, because the source serves one page.
 export const PERFORMER: MissingFacetMenu = {
   key: "performer",
   label: "Performer",
-  reportedValueCount: 400,
   values: [
     { value: "p-1", label: "Ada Byron" },
     { value: "p-2", label: "Grace Hopper" },

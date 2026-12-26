@@ -293,13 +293,12 @@ public sealed record MissingFacetValue(string Value, string Label);
 /// <remarks>
 /// The values are every value those scenes carry. The page shown, the title search and a picked
 /// value do not narrow them. A facet none of those scenes carries a value for is absent from this
-/// list rather than present and empty. <c>ReportedValueCount</c> is how many values the menu carries.
+/// list rather than present and empty.
 /// </remarks>
 public sealed record MissingFacetMenu(
     string Key,
     string Label,
-    IReadOnlyList<MissingFacetValue> Values,
-    int ReportedValueCount);
+    IReadOnlyList<MissingFacetValue> Values);
 
 /// <summary>The entity's videos that carry no identifier from the source the instance uses.</summary>
 /// <remarks>
