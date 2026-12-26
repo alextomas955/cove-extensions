@@ -1,5 +1,5 @@
 /**
- * The Whisparr image every fixture starts. The settings-slice spec asserts the version it reports.
+ * The Whisparr image every fixture starts. The connect spec asserts the version it reports.
  *
  * Whisparr v5 publishes no release channel, so this is a develop build named by its digest: a develop
  * tag moves. The registry host is part of the reference because one without it resolves to Docker
