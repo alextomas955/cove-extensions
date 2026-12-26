@@ -1,6 +1,5 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
@@ -237,49 +236,6 @@ public sealed class WhisparrSyncOptionsTests
 
         Assert.Equal(ImportRootRefusals.NewestPathsKept, entry.NewestPaths.Count);
         Assert.Equal("/whisparr/media/0.mp4", entry.NewestPaths[0].Path);
-    }
-
-    // Written as a literal because the serializer never emits this shape, and nothing else on the
-    // load path reaches it. A property initialiser runs only for an absent key, and the store's
-    // non-null restore does not descend into a collection's elements.
-    [Fact]
-    public async Task AnExplicitlyNullNewestPathsLoadsAsAnEmptyList()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        await host.StoreBlobAsync(
-            """
-            {
-              "InstanceSettings": {
-                "ImportRefusals": [
-                  {
-                    "Root": "/whisparr/media",
-                    "CountSinceLastSuccess": 2,
-                    "NewestPaths": null
-                  }
-                ]
-              }
-            }
-            """);
-
-        var loaded = await host.StoredOptionsAsync();
-
-        var entry = Assert.Single(loaded.InstanceSettings.ImportRefusals);
-        Assert.NotNull(entry.NewestPaths);
-        Assert.Empty(entry.NewestPaths);
-
-        var refused = ImportRefusalProjector.Refuse(
-            loaded.InstanceSettings.ImportRefusals,
-            entry.Root,
-            "/whisparr/media/scene-a/file.mp4",
-            ImportRefusalCause.Unreadable);
-        var counted = Assert.Single(refused);
-        Assert.Equal(3, counted.CountSinceLastSuccess);
-        Assert.Single(counted.NewestPaths);
-        Assert.Empty(ImportRefusalProjector.Succeed(refused, entry.Root, "/whisparr/media/scene-a/file.mp4"));
-
-        var line = Assert.Single((await host.GetAsync<ImportBannerView>("import/banner")).Roots);
-        Assert.Equal("/whisparr/media", line.Root);
-        Assert.Empty(line.NewestPaths);
     }
 
     // A version is shortened where it is stored, so an instance at the configured address cannot

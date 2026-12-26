@@ -84,9 +84,9 @@ public enum ImportRefusalCause
 /// <summary>One offending path, and why it was not imported.</summary>
 /// <remarks>
 /// The cause is named per path rather than per root, so a misconfigured root and one unreadable
-/// file do not read identically. Whether the import can run again is false for a path recorded
-/// before its delivery was kept. The scene ID is the one the kept delivery named, so it is false for
-/// such a path too.
+/// file do not read identically. The import can run again only for a delivery that was kept, and one
+/// with a path or an identifier that is too long is not kept. The scene ID is the one the kept
+/// delivery named, so it is false for such a path too.
 /// </remarks>
 public sealed record ImportBannerPathLine(
     string Path, ImportRefusalCause Cause, bool CanRetry, bool HasSceneId);

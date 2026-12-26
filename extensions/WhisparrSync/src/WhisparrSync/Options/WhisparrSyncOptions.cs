@@ -140,38 +140,20 @@ public sealed record WhisparrSyncConnection
     public ChosenQualityProfile? ChosenQualityProfile { get; init; }
 }
 
-/// <summary>What the connected instance answered about the folders it holds.</summary>
-/// <remarks>
-/// Every member here is keyed on a path the connected instance declares. Held in a nullable slot:
-/// null means the instance has never answered, which is a different state from one whose folders
-/// all resolved and left nothing outstanding.
-/// </remarks>
+/// <summary>
+/// How the paths of Cove and of the connected instance pair up: what an operator stated, and what is
+/// still outstanding.
+/// </summary>
 public sealed record WhisparrSyncInstanceSettings
 {
-    private readonly List<OutboundRootMapping> _outboundMappings = [];
-    private readonly List<OutboundRootRefusal> _outboundRefusals = [];
-    private readonly List<ImportRootRefusals> _importRefusals = [];
-
     /// <summary>The paths an operator stated for the instance, one per Cove library root.</summary>
-    public List<OutboundRootMapping> OutboundMappings
-    {
-        get => _outboundMappings;
-        init => _outboundMappings = value ?? [];
-    }
+    public List<OutboundRootMapping> OutboundMappings { get; init; } = [];
 
     /// <summary>The Cove library roots the instance established no path for.</summary>
-    public List<OutboundRootRefusal> OutboundRefusals
-    {
-        get => _outboundRefusals;
-        init => _outboundRefusals = value ?? [];
-    }
+    public List<OutboundRootRefusal> OutboundRefusals { get; init; } = [];
 
     /// <summary>The instance roots whose imports Cove could not open.</summary>
-    public List<ImportRootRefusals> ImportRefusals
-    {
-        get => _importRefusals;
-        init => _importRefusals = value ?? [];
-    }
+    public List<ImportRootRefusals> ImportRefusals { get; init; } = [];
 }
 
 /// <summary>The rename settings of one instance that were on until Cove turned them off.</summary>
@@ -258,8 +240,8 @@ public sealed record ImportRefusalEntry
 
     /// <summary>What the refused delivery handed the import, so the import can run again.</summary>
     /// <remarks>
-    /// Null for an entry stored before deliveries were kept, and for a delivery whose path or
-    /// identifier did not fit its bound. Such an entry cannot be run again.
+    /// Null for a delivery whose path or identifier did not fit its bound. Such an entry cannot be run
+    /// again.
     /// </remarks>
     public ImportRefusalDelivery? Delivery { get; init; }
 }
@@ -308,16 +290,11 @@ public sealed record ImportRootRefusals
     public int CountSinceLastSuccess { get; init; }
 
     /// <summary>The newest offending paths, newest first.</summary>
-    /// <remarks>
-    /// Emptied and bounded here rather than by an initialiser, which runs only for an absent key: a
-    /// stored blob naming this member as null binds it as null, and the load path's non-null restore
-    /// does not descend into a collection's elements to replace it.
-    /// </remarks>
     public List<ImportRefusalEntry> NewestPaths
     {
         get => _newestPaths;
-        init => _newestPaths = value is null || value.Count <= NewestPathsKept
-            ? value ?? []
+        init => _newestPaths = value.Count <= NewestPathsKept
+            ? value
             : [.. value.Take(NewestPathsKept)];
     }
 
@@ -371,16 +348,11 @@ public sealed record OutboundRootRefusal
     public FolderAgreementRefusal Refusal { get; init; }
 
     /// <summary>The paths the instance was asked about, in the order they were formed.</summary>
-    /// <remarks>
-    /// Emptied and bounded here rather than by an initialiser, which runs only for an absent key: a
-    /// stored blob naming this member as null binds it as null, and the load path's non-null restore
-    /// does not descend into a collection's elements to replace it.
-    /// </remarks>
     public List<string> PathsTried
     {
         get => _pathsTried;
-        init => _pathsTried = value is null || value.Count <= PathsTriedKept
-            ? value ?? []
+        init => _pathsTried = value.Count <= PathsTriedKept
+            ? value
             : [.. value.Take(PathsTriedKept)];
     }
 
@@ -430,8 +402,6 @@ public sealed record OutboundRootMapping
 /// </remarks>
 public sealed record WhisparrSyncOptions
 {
-    private readonly WhisparrSyncInstanceSettings _instanceSettings = new();
-
     /// <summary>The connection, or null when none has ever been configured.</summary>
     public WhisparrSyncConnection? Connection { get; init; }
 
@@ -454,7 +424,6 @@ public sealed record WhisparrSyncOptions
     public UpgradeBehavior UpgradeBehavior { get; init; } = UpgradeBehavior.Add;
 
     /// <summary>Which performers Cove lists in Whisparr.</summary>
-    /// <remarks>A stored blob without this member reads as the default.</remarks>
     public PerformersInWhisparr PerformersInWhisparr { get; init; } = PerformersInWhisparr.InScenesYouOwn;
 
     /// <summary>Where a browser opens Whisparr's web interface, as the person typed it.</summary>
@@ -468,22 +437,15 @@ public sealed record WhisparrSyncOptions
 
     /// <summary>Files Cove adds after this mark are linked to Whisparr after each library scan.</summary>
     /// <remarks>
-    /// Null while that setting is off, which is the default, so a stored blob without this member
-    /// reads as off. The save that turns the setting on stamps the instant of the save, so files
-    /// already in the library are left to the library sync. Each page of a run moves it to the
-    /// newest file the page reached, so a cancelled run leaves it at the last page it finished. A
-    /// run that stops because Whisparr's answer about a file's scene could not be read leaves it
-    /// just before that file.
+    /// Null while that setting is off, which is the default. The save that turns the setting on
+    /// stamps the instant of the save, so files already in the library are left to the library sync.
+    /// Each page of a run moves it to the newest file the page reached, so a cancelled run leaves it
+    /// at the last page it finished. A run that stops because Whisparr's answer about a file's scene
+    /// could not be read leaves it just before that file.
     /// </remarks>
     public LinkAfterScanMark? LinkAfterScan { get; init; }
 
-    /// <summary>What the instance answered about its folders, empty where it never has.</summary>
-    /// <remarks>A stored blob carrying a null here reads as empty.</remarks>
-    public WhisparrSyncInstanceSettings InstanceSettings
-    {
-        get => _instanceSettings;
-        init => _instanceSettings = value ?? new();
-    }
+    public WhisparrSyncInstanceSettings InstanceSettings { get; init; } = new();
 
     /// <summary>
     /// Shared serializer settings used by both save and load, so the round-trip is symmetric.
