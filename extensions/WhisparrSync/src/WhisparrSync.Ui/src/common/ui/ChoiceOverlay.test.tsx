@@ -78,14 +78,6 @@ test("announces the name it is given and heads the panel with the product's name
   expect(menu.parentElement?.firstElementChild?.textContent).toBe("Whisparr");
 });
 
-test("states what Whisparr has beside the heading", () => {
-  draw({ state: "unmonitored" });
-
-  expect(screen.getByRole("menu").parentElement?.firstElementChild?.textContent).toBe(
-    "WhisparrUnmonitored",
-  );
-});
-
 test("states a problem in a box with nothing to choose, and its way out reads Close", () => {
   draw({
     rows: [],

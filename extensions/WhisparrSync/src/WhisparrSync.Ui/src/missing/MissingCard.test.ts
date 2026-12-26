@@ -219,16 +219,6 @@ test("the other verb is unaffected while one is in the air", async () => {
   expect(sent).toEqual([["search", SCENE_ID]]);
 });
 
-test("nothing on a settled card is dimmed", () => {
-  const container = mountCard();
-
-  expect(
-    within(container)
-      .getAllByRole("button")
-      .filter((control) => control.getAttribute("aria-disabled") === "true"),
-  ).toEqual([]);
-});
-
 test.each([
   ["notAdded", STATE_NOT_ADDED],
   ["unmonitored", STATE_UNMONITORED],

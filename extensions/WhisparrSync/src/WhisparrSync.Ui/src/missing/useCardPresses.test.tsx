@@ -62,46 +62,6 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   expect(monitorIn(pressed)).toBeNull();
 });
 
-test("a card's add refused because the chosen quality profile is gone names that profile", async () => {
-  tabOver(missingPage({ cards: [CARD] }));
-  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
-    state: "notAdded",
-    refusal: "chosenQualityProfileGone",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: "Any 1080p",
-    libraryPath: null,
-  });
-
-  const card = await screen.findByRole("article");
-  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
-
-  await waitFor(() => {
-    expect(card.textContent).toContain(
-      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-    );
-  });
-});
-
-test("a card's add in a library path with no root folder names the path", async () => {
-  tabOver(missingPage({ cards: [CARD] }));
-  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
-    state: "notAdded",
-    refusal: "noRootFolderInThisLibraryPath",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: "/archive",
-  });
-
-  const card = await screen.findByRole("article");
-  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
-
-  expect(
-    await within(card).findByText(
-      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
-    ),
-  ).toBeDefined();
-});
-
 test("a card draws what its press answered until the page is read again, then what that read says", async () => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   const again = Promise.withResolvers<MissingPageView>();

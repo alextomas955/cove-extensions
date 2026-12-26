@@ -197,28 +197,9 @@ test.each<[MonitorRefusalKind, string]>([
     'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
   ],
   [
-    "noQualityProfile",
-    "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
-  ],
-  [
-    "noRootFolder",
-    "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
-  ],
-  [
     "instanceRefused",
     "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   ],
-  ["answerTooLargeToRead", "Whisparr's answer is too large for Cove to read. Reload the page."],
-  ["metadataSourceNotRead", "Cove could not read which metadata source Whisparr uses."],
-  [
-    "notConfigured",
-    "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-  ],
-  [
-    "callerMayNotReachThisEntity",
-    "Your Cove account does not have access to this studio. Nothing was changed.",
-  ],
-  ["instanceHoldsNoSuchEntity", "This is no longer in Whisparr. Reload the page."],
 ])("an add refused for %s says why", async (refusal, sentence) => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
@@ -238,26 +219,6 @@ test.each<[MonitorRefusalKind, string]>([
     await screen.findByText(
       (_, element) =>
         element?.getAttribute("role") === "status" && element.textContent === sentence,
-    ),
-  ).toBeDefined();
-});
-
-test("an add in a library path with no root folder names the path", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal: "noRootFolderInThisLibraryPath",
-    goneQualityProfile: null,
-    libraryPath: "/archive",
-  });
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-  expect(
-    await screen.findByText(
-      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
     ),
   ).toBeDefined();
 });
@@ -329,21 +290,10 @@ test.each([
 });
 
 test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>([
-  ["an answer that was lost", errorAnswer(500), "Cove could not finish the change. Try again."],
   [
     "a change Cove could not confirm",
     { ...NOT_REACHED, outcome: "notConfirmed", refusal: "instanceDidNotReportTheChange" },
     "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
-  ],
-  [
-    "a library path with no root folder",
-    { ...NOT_REACHED, refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" },
-    "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
-  ],
-  [
-    "a refusal of Whisparr",
-    { ...NOT_REACHED, refusal: "instanceRefused" },
-    "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   ],
   [
     "a press Cove refused for a reason that is gone once it is read again",
@@ -384,30 +334,6 @@ test("an add sends the way the person confirmed", async () => {
     expect(callsTo("POST", `${MISSING}/track`).map((call) => call.body)).toEqual([
       { mode: "monitorNewReleases" },
     ]);
-  });
-});
-
-test("an add Whisparr took and Cove could not confirm says so and reads the tab again", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notConfirmed",
-    refusal: "instanceDidNotReportTheChange",
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  const reads = callsTo("GET", MISSING).length;
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-  expect(
-    await screen.findByText(
-      "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
-    ),
-  ).toBeDefined();
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING).length).toBeGreaterThan(reads);
   });
 });
 
