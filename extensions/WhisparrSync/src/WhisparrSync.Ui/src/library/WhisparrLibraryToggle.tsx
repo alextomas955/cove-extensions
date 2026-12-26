@@ -25,7 +25,7 @@ export function WhisparrLibraryToggle({ pageKey, totalCount, isLoading, listKey 
   const on = useLibraryStatusOn();
   // A list inside a detail page gives no page key, and the control is only on its scene lists.
   const kind = pageKey === undefined ? "video" : PAGE_KINDS[pageKey];
-  const { refusal, registered, settled } = useLibraryTally(kind, on);
+  const { refusal, registered, settled } = useLibraryTally(kind);
 
   const name = on ? HIDE_WHISPARR_STATUS : SHOW_WHISPARR_STATUS;
 

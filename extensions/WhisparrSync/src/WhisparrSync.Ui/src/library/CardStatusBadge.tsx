@@ -51,13 +51,14 @@ function ReasonedMark({ reason, children }: Readonly<{ reason: string; children:
   );
 }
 
-function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
-  const on = useLibraryStatusOn();
-  const { reading, settled, running, pageRefused, keepsLine, source } = useCardStatus(
-    kind,
-    coveId,
-    on,
-  );
+type Card = Readonly<{ kind: LibraryCardKind; coveId: number }>;
+
+function CardStatusBadge(card: Card) {
+  return useLibraryStatusOn() && <ShownCardStatus {...card} />;
+}
+
+function ShownCardStatus({ kind, coveId }: Card) {
+  const { reading, settled, running, pageRefused, keepsLine, source } = useCardStatus(kind, coveId);
 
   const chip = badgeChipFor({ running, settled, state: reading?.state ?? null, pageRefused });
 

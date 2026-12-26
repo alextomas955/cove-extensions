@@ -3,8 +3,6 @@
  *
  * Reads the answers the card badges already fetched rather than asking for anything of its own, so
  * the row costs no request and cannot disagree with the badges beside it.
- *
- * `enabled` gates the count the way it gates a badge's read.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -19,6 +17,7 @@ import {
   type LibraryPageRefusal,
 } from "./cardStatusStore";
 import { tallyReadings, type LibraryTally } from "./libraryTallyLogic";
+import { useLibraryStatusOn } from "./libraryToggleStore";
 
 export interface LibraryTallyState {
   readonly tally: LibraryTally;
@@ -34,35 +33,23 @@ export interface LibraryTallyState {
   readonly refusal: LibraryPageRefusal;
 }
 
-const NOTHING: LibraryTallyState = {
-  tally: tallyReadings([]),
-  registered: 0,
-  answered: 0,
-  settled: false,
-  source: null,
-  refusal: "none",
-};
-
-export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): LibraryTallyState {
+export function useLibraryTally(kind: LibraryCardKind): LibraryTallyState {
   // Subscribed over the version rather than over the answers. A snapshot of the answers is a fresh
   // array on every read, which the subscription cannot compare and so re-renders forever.
   useSyncExternalStore(subscribeCardStatus, cardStatusVersion);
 
   // A badge registers in its own effect, so a count read as the status turns on is the count of
   // badges that had not mounted yet.
+  const on = useLibraryStatusOn();
   const [settled, setSettled] = useState(false);
   useEffect(() => {
     const settle = setTimeout(() => {
-      setSettled(enabled);
+      setSettled(on);
     });
     return () => {
       clearTimeout(settle);
     };
-  }, [enabled]);
-
-  if (!enabled) {
-    return NOTHING;
-  }
+  }, [on]);
 
   // Counted on each render rather than held between them: a held count can be a page behind what
   // the badges are drawing.

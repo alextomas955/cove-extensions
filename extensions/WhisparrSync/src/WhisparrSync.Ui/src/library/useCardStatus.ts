@@ -1,10 +1,7 @@
 /**
  * One card's status data layer: the only place a card badge reads what the instance holds.
- *
- * `enabled` gates the subscription, the snapshot and the registration together. With it off nothing
- * is registered and no request is sent at all.
  */
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import type { LibraryCardKind, LibraryCardReading, MetadataSource } from "../wire";
 import {
@@ -13,6 +10,7 @@ import {
   cardStatusRefusalFor,
   cardStatusSettled,
   cardStatusSource,
+  cardStatusVersion,
   readCardStatus,
   requestCardStatus,
   subscribeCardStatus,
@@ -39,37 +37,19 @@ export interface CardStatus {
   readonly source: MetadataSource | null;
 }
 
-export function useCardStatus(kind: LibraryCardKind, coveId: number, enabled: boolean): CardStatus {
-  const subscribe = useCallback(
-    (onChange: () => void) => (enabled ? subscribeCardStatus(onChange) : () => undefined),
-    [enabled],
-  );
+export function useCardStatus(kind: LibraryCardKind, coveId: number): CardStatus {
+  // One subscription for all of the card's facts, over the version, because a set of facts is a
+  // fresh object on every read and the subscription compares what it is given.
+  useSyncExternalStore(subscribeCardStatus, cardStatusVersion);
 
-  const reading = useSyncExternalStore(subscribe, () =>
-    enabled ? readCardStatus(kind, coveId) : null,
-  );
-  const settled = useSyncExternalStore(subscribe, () =>
-    enabled ? cardStatusSettled(kind, coveId) : false,
-  );
+  useEffect(() => requestCardStatus(kind, coveId), [kind, coveId]);
 
-  const running = useSyncExternalStore(subscribe, () =>
-    enabled ? cardIsRunning(kind, coveId) : false,
-  );
-
-  const pageRefused = useSyncExternalStore(subscribe, () =>
-    enabled ? cardStatusRefusalFor(kind) !== "none" : false,
-  );
-
-  const keepsLine = useSyncExternalStore(subscribe, () =>
-    enabled ? cardKeepsItsLine(kind, coveId) : false,
-  );
-
-  const source = useSyncExternalStore(subscribe, () => (enabled ? cardStatusSource(kind) : null));
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    return requestCardStatus(kind, coveId);
-  }, [enabled, kind, coveId]);
-
-  return { reading, settled, running, pageRefused, keepsLine, source };
+  return {
+    reading: readCardStatus(kind, coveId),
+    settled: cardStatusSettled(kind, coveId),
+    running: cardIsRunning(kind, coveId),
+    pageRefused: cardStatusRefusalFor(kind) !== "none",
+    keepsLine: cardKeepsItsLine(kind, coveId),
+    source: cardStatusSource(kind),
+  };
 }

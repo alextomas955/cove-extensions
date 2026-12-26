@@ -140,13 +140,22 @@ test.each([
   expect(announced()).toContain(scope);
 });
 
-test("the row asks for nothing of its own", async () => {
-  showBadges();
+test("a list page of 40 cards sends nothing while the status is off, and one request once it is on", async () => {
+  await pageOf(Array.from({ length: 40 }, () => ({ state: "monitored", inLibrary: false })));
+  // The coalescer sends in the tick after a registration, so a request would have been sent by now.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  expect(hostCalls).toHaveLength(0);
 
-  await pageOf([{ state: "monitored", inLibrary: false }]);
+  const ids = Array.from({ length: 40 }, (_, index) => index + 1);
+  act(toggleLibraryStatus);
+  await answered("video", ids);
 
-  // One request for the whole page, which is the badges' own. A second would be the row asking.
+  // The one request is the badges' own. A second would be the row asking.
   expect(hostCalls).toHaveLength(1);
+  expect(idsIn(hostCalls[0])).toEqual(ids);
+  expect(rowText()).toContain(`40${STATE_MONITORED}`);
 });
 
 test("the row is absent until a reader asks for the status", async () => {
@@ -546,8 +555,15 @@ test("the row counts the cards nothing could be asked about, and the figure open
   expect(figure.getAttribute("aria-expanded")).toBe("true");
   expect(rowText()).toContain(help);
 
-  await user.click(figure);
-  expect(figure.getAttribute("aria-expanded")).toBe("false");
+  act(toggleLibraryStatus);
+  expect(screen.queryByText(WHISPARR_LOGO_NAME)).toBeNull();
+  act(toggleLibraryStatus);
+  const shownAgain = await screen.findByRole("button", { name: /^2\s*No usable ID$/ });
+  expect(shownAgain.getAttribute("aria-expanded")).toBe("true");
+  expect(rowText()).toContain(help);
+
+  await user.click(shownAgain);
+  expect(shownAgain.getAttribute("aria-expanded")).toBe("false");
   expect(rowText()).not.toContain(help);
 });
 
