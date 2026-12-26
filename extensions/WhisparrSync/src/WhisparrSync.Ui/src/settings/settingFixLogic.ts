@@ -6,15 +6,15 @@ import type {
   SetupSettingResult,
 } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
+import { membersOf } from "../common/lib/totalTableLogic";
 import { CHANGE_NOT_TAKEN, requestFailure } from "./changeFailureLogic";
 import { SETTING_FIX } from "./settingsCopy";
 
 export type FixPress = Press<{ body: SetupSettingRequest }, SetupSettingResult>;
 
 /** The Whisparr setting Cove can change to settle a check, or null where it cannot settle it. */
-export function fixableSetting(item: SetupCheckItem): SetupSetting | null {
-  if (item.reason === "renameFoldersOn") return "renameFolders";
-  return item.reason === "hardLinksOff" ? "hardLinks" : null;
+export function fixableSetting({ reason }: SetupCheckItem): SetupSetting | null {
+  return membersOf(SETTING_FIX).find((setting) => SETTING_FIX[setting].reason === reason) ?? null;
 }
 
 /**
