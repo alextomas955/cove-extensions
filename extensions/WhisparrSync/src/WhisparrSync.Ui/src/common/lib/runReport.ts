@@ -1,18 +1,48 @@
-/**
- * What a selection-bar run reports once it ends.
- *
- * A run that left part of the selection unchanged says so over the cards, because the host's Jobs
- * button is gone by the time a short run ends. The cards say which item, so the line names none.
- * Nothing is said once the reader has moved to another page, where those cards are not on screen.
- */
+/** What a background run reports once it ends, on the page that started it and over a selection. */
 import { whisparrSyncGetJobStatus, type BulkJobStatus, type LibraryCardKind } from "../../wire";
 import { RUN_DID_NOT_FINISH, RUN_FINISHED } from "../ui/copy";
 import { stateOverSelection } from "../ui/selectionChoice";
 import { announceWhenRunEnds } from "./cardsChanged";
 
+/** An ended run's own line, and whether it reports a problem. */
+export interface RunReport {
+  readonly tone: "problem" | "info";
+  readonly line: string;
+}
+
 /**
- * Repaints the selection's cards when the run ends, then states its result where an item failed or
- * was skipped, or the run stopped.
+ * What an ended run says, or null for a run that has not ended.
+ *
+ * @param noReasonGiven what to say of a run that stopped early and reported neither a summary nor
+ * an error
+ */
+export function endedRunReport(
+  run: BulkJobStatus | undefined,
+  noReasonGiven: string = RUN_DID_NOT_FINISH,
+): RunReport | null {
+  switch (run?.status) {
+    case undefined:
+    case "pending":
+    case "running":
+      return null;
+    case "completed":
+      return {
+        tone: (run.entitiesRefused ?? 0) > 0 ? "problem" : "info",
+        line: run.summary ?? RUN_FINISHED,
+      };
+    case "failed":
+    case "cancelled":
+      return { tone: "problem", line: run.summary ?? run.error ?? noReasonGiven };
+  }
+}
+
+/**
+ * Repaints the selection's cards when the run ends, then states its result over them where an item
+ * failed or was skipped, or the run stopped.
+ *
+ * It is stated there because the host's Jobs button is gone by the time a short run ends. The cards
+ * say which item, so the line names none. Nothing is said once the reader has moved to another page,
+ * where those cards are not on screen.
  *
  * @param title the action and the selection it covered, which heads the result
  */
@@ -33,31 +63,9 @@ export async function reportWhenRunEnds(
     return;
   }
 
-  const result = partialRunResult(status);
-  if (result !== null && window.location.href === page) {
-    await stateOverSelection(coveIds.length, result.tone, { title, body: result.line });
-  }
-}
-
-// The job's own summary where any item failed or was skipped, or the run stopped short. Null where
-// every item took the change, or where the run has not stopped.
-// A run the setup check stopped completes with no count at all, and its summary says why.
-function partialRunResult(
-  status: BulkJobStatus,
-): { readonly tone: "problem" | "info"; readonly line: string } | null {
-  switch (status.status) {
-    case "pending":
-    case "running":
-      return null;
-    case "completed": {
-      const line = status.summary ?? RUN_FINISHED;
-      if ((status.entitiesTotal ?? 0) === 0 || (status.entitiesRefused ?? 0) > 0) {
-        return { tone: "problem", line };
-      }
-      return (status.entitiesPassedOver ?? 0) > 0 ? { tone: "info", line } : null;
-    }
-    case "failed":
-    case "cancelled":
-      return { tone: "problem", line: status.summary ?? RUN_DID_NOT_FINISH };
+  const report = endedRunReport(status);
+  if (report === null || window.location.href !== page) return;
+  if (report.tone === "problem" || (status.entitiesPassedOver ?? 0) > 0) {
+    await stateOverSelection(coveIds.length, report.tone, { title, body: report.line });
   }
 }
