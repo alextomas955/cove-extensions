@@ -6,195 +6,119 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// These cases read the serialized request rather than the arguments a seam was handed. Whether the
-// instance moves terabytes is decided by what the request carries, and that is composed below the
-// level a call site can see.
+// Where Whisparr records a held scene is changed so that it finds Cove's link there. Whether Whisparr
+// then moves the files themselves is decided by what the request carries.
 public sealed class EntityFolderMoveTests
 {
-    private const int EntityId = 9;
+    private const string BuiltFolder = WhisparrDouble.RootFolder + "/.wsync/" + ExampleLibrary.OwnedScene;
 
-    private const string OldRoot = "/library/rootA";
-
-    private const string AgreedRoot = "/library/rootB";
-
-    private const string Folder = "Tushy";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    private static string HeldAt(string path, string root, bool hasFile = true)
-        => $$"""
-            {"id":{{EntityId}},"title":"{{Folder}}","foreignId":"tushy-9",
-             "path":"{{path}}","rootFolderPath":"{{root}}","hasFile":{{(hasFile ? "true" : "false")}},
-             "qualityProfileId":6,"monitored":true,"tags":[4,9],"itemType":"scene"}
-            """;
-
-    // The re-read is counted because the update alone records nothing readable: the instance
-    // rewrites its own file record to the old file name under the new folder, which is a path
-    // nothing holds until the folder is read again.
+    // Whisparr writes the scene's file record anew under the new folder and the old name, which is a
+    // path nothing holds. Reading the folder again puts that right.
     [Fact]
-    public async Task OneReadOneUpdateAndTheFolderReReadLeave()
+    public async Task ASceneWithAFileIsReadAndUpdatedAndItsFolderIsReadAgain()
     {
-        var (answered, sent) = await MoveAsync();
+        await using var host = await StartAsync(hasFile: true);
+        var id = IdOf(host);
 
-        Assert.True(answered.StatusCode is >= 200 and < 300);
+        await LinkAsync(host);
+
         Assert.Equal(
-            [HttpMethod.Get, HttpMethod.Put, HttpMethod.Post],
-            sent.Requests.Select(request => request.Method));
-        Assert.EndsWith(
-            "/api/v5/movie/" + EntityId, sent.Requests[0].Path, StringComparison.Ordinal);
-        Assert.EndsWith(
-            "/api/v5/movie/" + EntityId, sent.Requests[1].Path, StringComparison.Ordinal);
-        Assert.EndsWith("/command", sent.Requests[2].Path, StringComparison.Ordinal);
+            [
+                $"GET movie/{id} ",
+                $"PUT movie/{id} ",
+                $"POST command {{\"movieId\":{id},\"name\":\"RescanMovie\"}}",
+            ],
+            Move(host).Select(sent => $"{sent} {(sent.Method == HttpMethod.Post ? sent.Body : null)}"));
     }
 
+    // The attach that follows would import the file a second time after a read of the folder.
     [Fact]
-    public async Task AnEntryHoldingNoFileIsNotReReadSoTheAttachIsItsOnlyImport()
+    public async Task ASceneWithNoFileIsNotReadAgainSoTheAttachIsItsOnlyImport()
     {
-        var (answered, sent) = await MoveAsync(
-            readAnswer: HeldAt(OldRoot + "/" + Folder, OldRoot, hasFile: false));
+        await using var host = await StartAsync(hasFile: false);
 
-        Assert.True(answered.StatusCode is >= 200 and < 300);
-        Assert.Equal(
-            [HttpMethod.Get, HttpMethod.Put], sent.Requests.Select(request => request.Method));
+        await LinkAsync(host);
+
+        Assert.Equal([HttpMethod.Get, HttpMethod.Put], Move(host).Select(sent => sent.Method));
+        Assert.Single(host.Whisparr.SceneFiles);
     }
 
-    // The path is what relocates an entity. The root folder alone is accepted and relocates
-    // nothing.
+    // The path is what moves the scene: Whisparr accepts a root folder alone and moves nothing. The
+    // rest is sent back as it was read, or Whisparr would drop the tags and the profile. With no word
+    // about files the bytes stay where they are, which was measured on a real Whisparr.
     [Fact]
-    public async Task TheUpdateCarriesThePathRecomposedUnderTheAgreedRoot()
+    public async Task TheUpdateIsWhatWasReadWithTheFolderChangedAndNoWordAboutMovingFiles()
     {
-        var (_, sent) = await MoveAsync();
-        var body = UpdateBody(sent);
+        await using var host = await StartAsync(hasFile: true);
+        var held = host.Whisparr.Scenes[0];
+        held["tags"] = new JsonArray(4, 9);
+        var expected = held.DeepClone();
+        expected["path"] = BuiltFolder;
+        expected["rootFolderPath"] = WhisparrDouble.RootFolder;
 
-        Assert.Equal(AgreedRoot + "/" + Folder, body["path"]!.GetValue<string>());
-        Assert.Equal(AgreedRoot, body["rootFolderPath"]!.GetValue<string>());
+        await LinkAsync(host);
+
+        var update = Move(host).Single(sent => sent.Method == HttpMethod.Put);
+        Assert.Equal(expected.ToJsonString(), update.Json!.ToJsonString());
+        Assert.Empty(update.Address.Query);
     }
 
-    // The folder this product built is sent as it stands. Its last segment names the entity, and
-    // the entity's own held path names wherever the instance put it, so carrying that segment
-    // across would move the entity to a folder no entity owns.
-    [Fact]
-    public async Task TheUpdateCarriesAFolderThisProductBuiltUnchanged()
+    // The "null" answer is a success, so taken as it stands it would count as a move that happened.
+    [Theory]
+    [InlineData("GET", HttpStatusCode.NotFound, "{}")]
+    [InlineData("GET", HttpStatusCode.OK, "null")]
+    [InlineData("PUT", HttpStatusCode.BadRequest, "[]")]
+    public async Task AMoveWhisparrDidNotMakeStopsThereAndNothingIsImported(
+        string method, HttpStatusCode status, string answer)
     {
-        var (_, sent) = await MoveAsync(entityFolder: AgreedRoot + "/.tree/4628");
+        await using var host = await StartAsync(hasFile: true);
+        host.Whisparr.Answering = sent => sent.Is(new HttpMethod(method), $"movie/{IdOf(host)}")
+            ? WhisparrDouble.Json(status, answer)
+            : null;
 
-        Assert.Equal(AgreedRoot + "/.tree/4628", UpdateBody(sent)["path"]!.GetValue<string>());
+        var said = await LinkAsync(host);
+
+        Assert.Equal(method, Move(host)[^1].Method.Method);
+        Assert.EndsWith(", 0 imported by Whisparr, 1 folder refused.", said, StringComparison.Ordinal);
     }
 
-    // Every candidate the addressing port builds is forward-slashed whichever host the instance
-    // runs on, so the agreed root cannot say which separator that host resolves. A Windows instance
-    // does not resolve a path joined with the other one.
-    [Fact]
-    public async Task TheUpdateIsSpelledWithTheSeparatorTheHeldPathUses()
+    // Cove's own paths have forward slashes, and a Whisparr on Windows does not find a path that mixes
+    // the two. The folder this product built is sent as it is, because its last part names the scene.
+    [Theory]
+    [InlineData("/library/rootA/Tushy", "/library/rootB", null, "/library/rootB/Tushy", "/library/rootB")]
+    [InlineData("/library/rootA/Tushy/", "/library/rootB/", null, "/library/rootB/Tushy", "/library/rootB")]
+    [InlineData(
+        "/library/rootA/Tushy", "/library/rootB", "/library/rootB/.tree/4628",
+        "/library/rootB/.tree/4628", "/library/rootB")]
+    [InlineData(@"D:\MediaA\Tushy", "D:/MediaB", null, @"D:\MediaB\Tushy", @"D:\MediaB")]
+    [InlineData(@"D:\MediaA\Tushy", "D:/MediaB", "D:/MediaB/.tree/4628", @"D:\MediaB\.tree\4628", @"D:\MediaB")]
+    public void TheNewFolderIsSpelledAsWhisparrSpellsTheOldOne(
+        string held, string root, string? built, string path, string rootSent)
+        => Assert.Equal((path, rootSent), MovedEntityFolder.Composed(held, root, built));
+
+    private static async Task<WhisparrSyncHost> StartAsync(bool hasFile)
     {
-        var (_, sent) = await MoveAsync(readAnswer: HeldAt(@"D:\\MediaA\\" + Folder, @"D:\\MediaA"),
-            agreedRoot: "D:/MediaB");
-        var body = UpdateBody(sent);
-
-        Assert.Equal(@"D:\MediaB\" + Folder, body["path"]!.GetValue<string>());
-        Assert.Equal(@"D:\MediaB", body["rootFolderPath"]!.GetValue<string>());
-    }
-
-    // Absence is the guarantee, measured against a live instance holding linked
-    // files under the old root: with the transfer parameter absent the bytes stay where they are. A
-    // request naming it at all could move a library.
-    [Fact]
-    public async Task TheUpdateInstructsNoFileTransfer()
-    {
-        var (_, sent) = await MoveAsync();
-
-        Assert.DoesNotContain("moveFiles", sent.Targets[1], StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(
-            "moveFiles", sent.Requests[1].Body, StringComparison.OrdinalIgnoreCase);
-    }
-
-    // The update is a re-send rather than a replacement. Composing a member set here would drop the
-    // instance's own tags, profile and per-year flags with nothing saying so.
-    [Fact]
-    public async Task AMemberTheCompositionDoesNotNameSurvivesIntoTheUpdate()
-    {
-        var (_, sent) = await MoveAsync();
-        var body = UpdateBody(sent);
-
-        Assert.Equal([4, 9], ((JsonArray)body["tags"]!).Select(tag => tag!.GetValue<int>()));
-        Assert.Equal(6, body["qualityProfileId"]!.GetValue<int>());
-        Assert.True(body["monitored"]!.GetValue<bool>());
-        Assert.Equal("tushy-9", body["foreignId"]!.GetValue<string>());
-    }
-
-    // There is nothing to re-send. An update composed from a refused read would write a member set
-    // this product named over an entity it never saw.
-    [Fact]
-    public async Task AReadTheInstanceRefusedProducesNoUpdate()
-    {
-        var (answered, sent) = await MoveAsync(readStatus: HttpStatusCode.NotFound);
-
-        Assert.Equal((int)HttpStatusCode.NotFound, answered.StatusCode);
-        Assert.Equal([HttpMethod.Get], sent.Requests.Select(request => request.Method));
-    }
-
-    // The status alone is a success here, so an answer handed back unchanged would count as a move
-    // that happened while the entity is still registered where none of its files sit.
-    [Fact]
-    public async Task AReadAnsweringNothingReadableSendsNoUpdateAndIsNotAccepted()
-    {
-        var (answered, sent) = await MoveAsync(readAnswer: "null");
-
-        Assert.Equal([HttpMethod.Get], sent.Requests.Select(request => request.Method));
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, answered.Outcome());
-    }
-
-    [Fact]
-    public async Task AnUpdateTheInstanceRefusedStopsBeforeTheFolderReRead()
-    {
-        var (answered, sent) = await MoveAsync(updateStatus: HttpStatusCode.BadRequest);
-
-        Assert.Equal((int)HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Equal(
-            [HttpMethod.Get, HttpMethod.Put], sent.Requests.Select(request => request.Method));
-    }
-
-    // The rescan takes one scalar movie id. A body naming an id array is accepted and runs over
-    // nothing.
-    [Fact]
-    public async Task TheReReadNamesTheRescanCommandAndTheMovedSceneAsAScalar()
-    {
-        var (_, sent) = await MoveAsync();
-        var command = Assert.IsType<JsonObject>(JsonNode.Parse(sent.Requests[2].Body));
-
-        Assert.Equal("RescanMovie", command["name"]!.GetValue<string>());
-        Assert.Equal(EntityId, Assert.IsAssignableFrom<JsonValue>(command["movieId"]).GetValue<int>());
-        Assert.Null(command["movieIds"]);
-    }
-
-    private static JsonObject UpdateBody(BodyRecordingHandler sent)
-        => Assert.IsType<JsonObject>(JsonNode.Parse(sent.Requests[1].Body));
-
-    private static async Task<(WhisparrResponse Answered, BodyRecordingHandler Sent)> MoveAsync(HttpStatusCode readStatus = HttpStatusCode.OK,
-        HttpStatusCode updateStatus = HttpStatusCode.Accepted,
-        string? readAnswer = null,
-        string agreedRoot = AgreedRoot,
-        string? entityFolder = null)
-    {
-        var held = readAnswer ?? HeldAt(OldRoot + "/" + Folder, OldRoot);
-        var sent = BodyRecordingHandler.AnsweringEach((method, _) => Answer(method));
-
-        (HttpStatusCode Status, string Answer) Answer(HttpMethod method)
+        var host = await ExampleLibrary.StartAsync(held: true);
+        if (hasFile)
         {
-            if (method == HttpMethod.Get)
-            {
-                return (readStatus, held);
-            }
-
-            return method == HttpMethod.Put
-                ? (updateStatus, held)
-                : (HttpStatusCode.Created, """{"id":41,"name":"RescanMovie"}""");
+            var scene = host.Whisparr.Scenes[0];
+            host.Whisparr.HoldsFile(scene, scene["path"]!.GetValue<string>() + "/other.mp4", 41);
         }
 
-        var client = TestWhisparrClient.Over(sent);
-        var answered = await client.MoveEntityFolderAsync(
-            EntityId, agreedRoot, entityFolder, TestCt);
-
-        return (answered, sent);
+        host.Whisparr.Forget();
+        return host;
     }
+
+    private static async Task<string> LinkAsync(WhisparrSyncHost host)
+    {
+        await host.PostAsync<SceneLinkEnqueued>("scene/1/link-file");
+        return (await host.RunJobsAsync()).Summaries[^1];
+    }
+
+    // What the move itself sent. A command after it imports the link.
+    private static List<SentRequest> Move(WhisparrSyncHost host)
+        => [.. host.Whisparr.Requests.Where(sent => sent.Route == $"movie/{IdOf(host)}"
+            || (sent.Route == "command" && sent.Json!["name"]!.GetValue<string>() != "ManualImport"))];
+
+    private static int IdOf(WhisparrSyncHost host) => host.Whisparr.Scenes[0]["id"]!.GetValue<int>();
 }

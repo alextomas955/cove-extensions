@@ -18,7 +18,7 @@ public sealed class WhisparrBodyProjectorTests
 
     private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
-    private static readonly DateTimeOffset Now = new(2026, 9, 2, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now = new(2026, 9, 2, 14, 30, 5, TimeSpan.Zero);
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
 
@@ -84,7 +84,7 @@ public sealed class WhisparrBodyProjectorTests
     public void TheAddTimeGateIsPresentForTheNarrowerScopeAndAbsentForTheWider()
     {
         Assert.Equal(
-            "2026-09-02T00:00:00Z",
+            "2026-09-02T14:30:05Z",
             ComposedBody
                 .Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now))
                 ["afterDate"]
@@ -97,7 +97,7 @@ public sealed class WhisparrBodyProjectorTests
     // The instance clears a gate sent empty and leaves an omitted one alone, so the wider scope has to
     // be present. The search flag is sent off because the instance may hold it on.
     [Theory]
-    [InlineData(MonitorScope.FutureScenes, "2026-09-02T00:00:00Z")]
+    [InlineData(MonitorScope.FutureScenes, "2026-09-02T14:30:05Z")]
     [InlineData(MonitorScope.AllScenes, "")]
     public void AScopeChangeNamesTheGateAndTheSearchFlagAndNothingElse(MonitorScope scope, string gate)
     {
@@ -119,7 +119,7 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Equal(
             ["afterDate", "monitored", "searchOnAdd", "studioIds", "whisparrMonitorNewItems"],
             body.Select(member => member.Key).Order());
-        Assert.Equal("2026-09-02T00:00:00Z", body["afterDate"]!.GetValue<string>());
+        Assert.Equal("2026-09-02T14:30:05Z", body["afterDate"]!.GetValue<string>());
         Assert.True(body["monitored"]!.GetValue<bool>());
         Assert.True(body["whisparrMonitorNewItems"]!.GetValue<bool>());
         Assert.False(body["searchOnAdd"]!.GetValue<bool>());
@@ -188,6 +188,7 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
     }
 
+    // Whisparr refuses an add with an empty title, and puts the scene's own in its place.
     [Fact]
     public void TheSceneAddNamesItsSceneTheSceneOnlyMonitorTypeAndTheManualAddMethod()
     {
@@ -195,8 +196,31 @@ public sealed class WhisparrBodyProjectorTests
         var addOptions = Assert.IsType<JsonObject>(body["addOptions"]);
 
         Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
+        Assert.Equal(SceneForeignId, body["title"]!.GetValue<string>());
         Assert.Equal("sceneOnly", addOptions["monitor"]!.GetValue<string>());
         Assert.Equal("manual", addOptions["addMethod"]!.GetValue<string>());
+    }
+
+    // Whisparr takes the root from the path. The root sent beside it says which of its roots was meant.
+    // A studio's resource has no member for a path.
+    [Fact]
+    public void OnlyASceneAddNamesAFolderAndOnlyWhereOneWasBuilt()
+    {
+        const string Built = "/config/library/.wsync/" + SceneForeignId;
+        var withAFolder = Defaults with { EntityFolderPath = Built };
+
+        var scene = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, withAFolder));
+        Assert.Equal(
+            (Built, "/config/library"),
+            (scene["path"]!.GetValue<string>(), scene["rootFolderPath"]!.GetValue<string>()));
+        Assert.All(
+            [
+                ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults)),
+                ComposedBody.Of(WhisparrBodyProjector.AddStudio(
+                    StudioForeignId, MonitorScope.FutureScenes, withAFolder, Now)),
+                ComposedBody.Of(WhisparrBodyProjector.TrackStudio(StudioForeignId, withAFolder)),
+            ],
+            body => Assert.False(body.ContainsKey("path")));
     }
 
     // A payload naming the wrong id member is answered as created and does nothing, so what is

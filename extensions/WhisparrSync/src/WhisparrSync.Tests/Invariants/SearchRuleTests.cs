@@ -66,7 +66,6 @@ public sealed class SearchRuleTests
     [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
     public async Task WhatRunsWithoutAReaderSendsNoSearch()
     {
-        var walked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var host = await WhisparrSyncHost.StartAsync(clock: new WakesAtOnce());
         var folder = await host.FinishSetupAsync();
         host.Renamer.Install();
@@ -80,23 +79,10 @@ public sealed class SearchRuleTests
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
         host.Whisparr.Holds(host.Whisparr.Knows(
             ExampleLibrary.OtherScene, ExampleLibrary.Studio, [ExampleLibrary.Performer]));
-        host.Whisparr.Answering = sent =>
-        {
-            if (sent.Is(HttpMethod.Get, "history"))
-            {
-                walked.TrySetResult();
-            }
-
-            return null;
-        };
 
         await DeliverAsync(host, folder);
         await host.EndLibraryScanAsync();
-        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        var worker = host.Extension.RunAsync(host.Services, stopping.Token);
-        await walked.Task.WaitAsync(TimeSpan.FromMinutes(1), Ct);
-        await stopping.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
+        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
         await host.RunJobsAsync();
 
         // Both jobs ran to the end and handed Whisparr their file.
@@ -163,11 +149,4 @@ public sealed class SearchRuleTests
             JsonArray rows => rows.SelectMany(row => Flags(row, name)),
             _ => [],
         };
-
-    private sealed class WakesAtOnce : TimeProvider
-    {
-        public override ITimer CreateTimer(
-            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-            => System.CreateTimer(callback, state, TimeSpan.Zero, period);
-    }
 }

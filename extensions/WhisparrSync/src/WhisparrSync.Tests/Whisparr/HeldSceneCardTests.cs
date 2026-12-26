@@ -1,152 +1,155 @@
-using System.Net;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Asserted on the served answer rather than on source text, as the other outbound cases are. The
-// identifiers are the uuid shape the instance names a scene by.
+// What one read of several scenes says of each. The cards of Cove's library and the job that adds the
+// whole library both use it.
 public sealed class HeldSceneCardTests
 {
-    private const string FirstScene = "1d468eaf-af0f-4f11-9dcf-9aa3cf62aa95";
-
-    private const string SecondScene = "8b2c1e04-7a35-4d6f-9c81-52e0af3d7b16";
-
-    private const string UnheldScene = "c40f9a72-6d18-4e2b-8f53-a91c7d604e38";
-
-    private const string RecordedFixture = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
-
-    // The StashDB uuid the recorded row names, and a ThePornDB uuid for the same scene.
-    private const string StashDbScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
     private const string ThePornDbScene = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a83";
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // Parsed rather than compared as text. An object naming the identifiers as a member is answered
-    // 400 by a real instance and would satisfy any assertion made on the body's characters.
+    // Whisparr answers 400 to a body that puts the identifiers under a member.
     [Fact]
-    public async Task TheComposedBodyIsABareArrayOfIdentifiers()
+    public async Task EachSceneIsAnsweredForFromOneReadOfABareArrayOfIdentifiers()
     {
-        var bytes = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        var reading = TestWhisparrClient.Over(bytes);
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        await host.Library.SceneAsync("33333333-3333-4333-8333-333333333339");
+        host.Whisparr.HoldsFile(host.Whisparr.Scenes[0], "/config/library/scenes/one.mp4", 41);
+        host.Whisparr.Scenes[1]["monitored"] = false;
 
-        await reading.ReadHeldSceneCardsAsync([FirstScene, SecondScene], TestCt);
+        var rows = await ReadAsync(host, 1, 2, 3);
 
-        var sent = Assert.Single(bytes.Requests);
-        Assert.Equal(HttpMethod.Post, sent.Method);
-        using var body = JsonDocument.Parse(sent.Body);
-        Assert.Equal(JsonValueKind.Array, body.RootElement.ValueKind);
         Assert.Equal(
-            [FirstScene, SecondScene],
-            body.RootElement.EnumerateArray().Select(id => id.GetString()));
-    }
-
-    [Fact]
-    public async Task EachHeldSceneCarriesTheFileFlagItsRowStates()
-    {
-        var client = Over(Rows(Row(FirstScene, hasFile: true), Row(SecondScene, hasFile: false)));
-
-        var held = await client.ReadHeldSceneCardsAsync([FirstScene, SecondScene], TestCt);
-
-        Assert.True(held[FirstScene].HasFile);
-        Assert.False(held[SecondScene].HasFile);
-    }
-
-    // A row carrying no member for it states nothing, which is not this product claiming a file on
-    // the instance's behalf.
-    [Fact]
-    public async Task ARowCarryingNoFileMemberStatesNoFile()
-    {
-        var client = Over(
-            new JsonArray { new JsonObject { ["foreignId"] = FirstScene } }.ToJsonString());
-
-        var held = await client.ReadHeldSceneCardsAsync([FirstScene], TestCt);
-
-        Assert.Null(held[FirstScene].HasFile);
-    }
-
-    // The list answers rows of the same resource the per-scene read answers, so the recorded row of
-    // that read stands in for one row of the list.
-    [Fact]
-    public async Task AHeldSceneCarriesTheIdAndFolderItsRowStates()
-    {
-        var row = JsonNode.Parse(ProbeFixtures.Read(RecordedFixture))!["response"]![0]!.DeepClone();
-
-        var held = await Over(new JsonArray(row).ToJsonString())
-            .ReadHeldSceneCardsAsync([StashDbScene], TestCt);
-
-        Assert.Equal(1, held[StashDbScene].InstanceId);
+            [
+                new LibraryCardReading(WhisparrEntityState.Monitored, true),
+                new LibraryCardReading(WhisparrEntityState.Unmonitored, false),
+                new LibraryCardReading(WhisparrEntityState.NotAdded, false),
+            ],
+            rows);
         Assert.Equal(
-            "/config/library/scenes/Blowpass Network/1000 Facials/2010-11-15 - Tay Dash [023bacff-8d1d-4f27-bac5-bdaf833f5616]",
-            held[StashDbScene].Path);
+            $"""["{ExampleLibrary.OwnedScene}","{ExampleLibrary.OtherScene}","33333333-3333-4333-8333-333333333339"]""",
+            Assert.Single(host.Whisparr.Requests, AsksForScenes).Body);
+    }
+
+    // Whisparr answers an empty list, which is an answer and not a failure to answer.
+    [Fact]
+    public async Task AWhisparrThatHoldsNoneOfThemIsNotOneThatCouldNotBeRead()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+
+        Assert.Equal([new LibraryCardReading(WhisparrEntityState.NotAdded, false)], await ReadAsync(host, 1));
+    }
+
+    // Cove and Whisparr can store one identifier in different letter case.
+    [Fact]
+    public async Task AnExcludedSceneIsShownAsExcludedHoweverItsIdentifierIsSpelled()
+    {
+        const string Lower = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a83";
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        await host.Library.SceneAsync(Lower.ToUpperInvariant());
+        host.Whisparr.Exclusions.Add(new() { ["id"] = 7, ["foreignId"] = Lower, ["reason"] = "manual" });
+
+        Assert.Equal(WhisparrEntityState.Excluded, (await ReadAsync(host, 2))[0]!.State);
+    }
+
+    // A row without the member states nothing, and Cove does not state it for Whisparr.
+    [Fact]
+    public async Task ARowThatDoesNotSayWhetherItHasAFileIsNotReadAsHavingNone()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        host.Whisparr.Scenes[0].Remove("hasFile");
+
+        Assert.Equal([new LibraryCardReading(WhisparrEntityState.Monitored)], await ReadAsync(host, 1));
+    }
+
+    // Whisparr keeps its movie and jav items under the same routes as its scenes.
+    [Theory]
+    [InlineData("movie")]
+    [InlineData("jav")]
+    public async Task AnItemThatIsNoSceneIsNeitherOnACardNorOnAPage(string itemType)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        host.Whisparr.Scenes[1]["itemType"] = itemType;
+
+        Assert.Equal(WhisparrEntityState.NotAdded, (await ReadAsync(host, 2))[0]!.State);
+        Assert.Equal(1, (await PageAsync(host)).InstanceCatalogueCount);
     }
 
     [Fact]
-    public async Task ASceneTheInstanceHoldsNoEntryForIsNotAKey()
+    public async Task ASceneWithNoIdentifierIsNotAskedAbout()
     {
-        var client = Over(Rows(Row(FirstScene, hasFile: false)));
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        await host.Library.SceneAsync();
 
-        var held = await client.ReadHeldSceneCardsAsync([FirstScene, UnheldScene], TestCt);
+        Assert.Equal([null], await ReadAsync(host, 2));
 
-        Assert.Equal([FirstScene], held.Keys);
+        Assert.DoesNotContain(host.Whisparr.Requests, AsksForScenes);
     }
 
+    // Such a Whisparr puts the ThePornDB identifier in foreignId and still fills stashId with the one
+    // StashDB gave. Read by stashId, a held scene would be shown as one Whisparr does not hold.
     [Fact]
-    public async Task AnEmptyInputAnswersEmptyWithNoRequest()
+    public async Task AWhisparrThatReadsThePornDbAnswersByTheForeignId()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, Rows());
-        var client = TestWhisparrClient.Over(handler);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.TakeScenesFromThePornDb();
+        var studio = await host.Library.StudioAsync(ExampleLibrary.Studio, "theporndb.net/graphql");
+        await host.Library.SceneAsync(ThePornDbScene, studio, endpoint: "theporndb.net/graphql");
+        var held = host.Whisparr.Holds(host.Whisparr.Knows(ThePornDbScene, ExampleLibrary.Studio));
+        held["stashId"] = ExampleLibrary.OwnedScene;
 
-        var held = await client.ReadHeldSceneCardsAsync([], TestCt);
+        Assert.Equal(WhisparrEntityState.Monitored, (await ReadAsync(host, 1))[0]!.State);
 
-        Assert.Empty(held);
-        Assert.Empty(handler.Requests);
+        await host.Library.SceneAsync(ExampleLibrary.OtherScene, studio, endpoint: "theporndb.net/graphql");
+        held["foreignId"] = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a84";
+        Assert.Equal("5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a84", Assert.Single((await PageAsync(host)).Cards).ProviderSceneId);
     }
 
-    // An instance reading ThePornDB keys a scene by its ThePornDB uuid and still fills the stash id
-    // member with the scene's StashDB uuid. The library asks in the instance's own source, so a
-    // reader preferring the stash id would report a held scene as one the instance does not hold.
+    // The row has the scene's id and folder too, so the job asks for a held scene once.
     [Fact]
-    public async Task AThePornDbInstanceAnswersForTheSceneByItsForeignId()
+    public async Task AddMyScenesMovesAHeldSceneFromWhatTheRowSaysOfIt()
     {
-        var answered = new JsonArray(ThePornDbRow()).ToJsonString();
+        await using var host = await ExampleLibrary.StartAsync(held: true);
 
-        var held = await Over(answered).ReadHeldSceneCardsAsync([ThePornDbScene], TestCt);
-        var catalogue = await Over(answered).ReadEntityCatalogueAsync(
-            WhisparrEntityKind.Studio, "a-studio", TestCt);
+        await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false });
+        await host.RunJobsAsync();
 
-        Assert.Equal([ThePornDbScene], held.Keys);
-        Assert.Equal([ThePornDbScene], catalogue.Scenes!.Select(scene => scene.ProviderSceneId));
+        Assert.Equal(
+            WhisparrDouble.RootFolder + "/.wsync/" + ExampleLibrary.OwnedScene,
+            host.Whisparr.Scenes[0]["path"]!.GetValue<string>());
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "movie"));
     }
 
-    private static IWhisparrClient Over(string answered)
-        => TestWhisparrClient.Over(BodyRecordingHandler.Answering(HttpStatusCode.OK, answered));
-
-    private static string Rows(params JsonObject[] rows) => new JsonArray([.. rows]).ToJsonString();
-
-    private static JsonObject Row(string foreignId, bool hasFile)
-        => new()
-        {
-            ["id"] = 427,
-            ["stashId"] = foreignId,
-            ["foreignId"] = foreignId,
-            ["hasFile"] = hasFile,
-        };
-
-    // The recorded row with the identifiers a ThePornDB-sourced instance stores: the foreign id
-    // and the ThePornDB id are the scene's ThePornDB uuid, and the stash id keeps its StashDB uuid.
-    private static JsonObject ThePornDbRow()
+    // One studio is added and wants every scene, the other is held only for its list.
+    [Fact]
+    public async Task AStudioHeldOnlyForItsListIsNotShownAsMonitored()
     {
-        var row = JsonNode.Parse(ProbeFixtures.Read(RecordedFixture))!["response"]![0]!.AsObject();
-        Assert.Equal(StashDbScene, row["stashId"]!.GetValue<string>());
+        const string Tracked = "11111111-1111-4111-8111-111111111112";
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        await host.Library.StudioAsync(Tracked);
+        host.Whisparr.HoldsStudio(Tracked)["whisparrMonitorNewItems"] = false;
 
-        var shaped = row.DeepClone().AsObject();
-        shaped["foreignId"] = ThePornDbScene;
-        shaped["tpdbId"] = ThePornDbScene;
-        return shaped;
+        Assert.Equal(
+            [WhisparrEntityState.Monitored, WhisparrEntityState.Unmonitored],
+            (await ReadAsync(host, "studio", 1, 2)).Select(reading => reading!.State));
     }
+
+    private static Task<IReadOnlyList<LibraryCardReading?>> ReadAsync(WhisparrSyncHost host, params int[] coveIds)
+        => ReadAsync(host, "video", coveIds);
+
+    private static async Task<IReadOnlyList<LibraryCardReading?>> ReadAsync(
+        WhisparrSyncHost host, string kind, params int[] coveIds)
+    {
+        host.Whisparr.Forget();
+        var view = await host.PostAsync<LibraryStatusView>($"library/{kind}/status", new { coveIds });
+        return [.. view.Rows.Select(row => row.Reading)];
+    }
+
+    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host)
+        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
+
+    private static bool AsksForScenes(SentRequest sent) => sent.Is(HttpMethod.Post, "movie/list");
 }
