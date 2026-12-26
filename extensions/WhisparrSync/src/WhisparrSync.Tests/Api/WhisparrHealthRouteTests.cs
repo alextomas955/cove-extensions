@@ -49,7 +49,7 @@ public sealed class WhisparrHealthRouteTests
         await using var host = await WhisparrSyncHost.StartAsync();
         Assert.Equal(HealthReadOutcome.Read, (await ReadAsync(host)).Outcome);
         host.Whisparr.Answering = _ => status == 0
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : WhisparrDouble.Json((HttpStatusCode)status, body);
 
         var view = await ReadAsync(host);

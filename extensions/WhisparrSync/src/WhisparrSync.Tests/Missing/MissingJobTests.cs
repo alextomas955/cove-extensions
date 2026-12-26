@@ -4,7 +4,6 @@ using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -84,8 +83,8 @@ public sealed class MissingJobTests
     {
         await using var host = await MissingJobs.StartAsync("a", "kept-out");
         host.Whisparr.Knows("never-added", ExampleLibrary.Studio);
-        MissingJobs.Excludes(host, "kept-out");
-        MissingJobs.Excludes(host, "never-added");
+        host.Whisparr.Excludes("kept-out");
+        host.Whisparr.Excludes("never-added");
 
         var progress = await MissingJobs.RunAsync(host, route, verb, "a", "kept-out", "never-added");
 
@@ -132,7 +131,7 @@ public sealed class MissingJobTests
     {
         await using var host = await MissingJobs.StartAsync("a");
         await PageAsync(host);
-        host.Whisparr.AnsweringAfter = sent => sent.Method == HttpMethod.Patch ? MissingJobs.Lost() : null;
+        host.Whisparr.AnsweringAfter = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Lost() : null;
 
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a");
 
@@ -209,7 +208,7 @@ public sealed class MissingJobTests
         host.Whisparr.MetadataSource["locked"] = false;
         await MissingJobs.QueueAsync(host, route, verb, "a", "b");
         MissingJobs.AnswersAfterTheChecks(
-            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? MissingJobs.Error() : null);
+            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
 
         var progress = await host.RunJobsAsync();
 
@@ -245,7 +244,7 @@ public sealed class MissingJobTests
     {
         await using var host = await MissingJobs.StartAsync("a", "b");
         host.Whisparr.Answering = sent
-            => sent.Method == HttpMethod.Patch && host.Whisparr.Writes.Count > taken ? MissingJobs.Error() : null;
+            => sent.Method == HttpMethod.Patch && host.Whisparr.Writes.Count > taken ? WhisparrDouble.Error() : null;
 
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a", "b");
 
@@ -271,7 +270,7 @@ public sealed class MissingJobTests
         await using var host = await MissingJobs.StartAsync("a");
         if (chosen)
         {
-            await ChooseAsync(host, new ChosenQualityProfile { Id = 99, Name = "Best" });
+            await host.ChooseProfileAsync(id: 99, name: "Best");
         }
         else
         {
@@ -279,7 +278,7 @@ public sealed class MissingJobTests
         }
 
         host.Whisparr.Answering = sent
-            => refuses && sent.Method == HttpMethod.Patch ? MissingJobs.Error() : null;
+            => refuses && sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
 
         var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "monitor", ticked.Split(','));
 
@@ -413,7 +412,7 @@ public sealed class MissingJobTests
     public async Task ARunStopsAskingAWhisparrThatStoppedAnswering(string route)
     {
         await using var host = await MissingJobs.StartAsync("a", "b", "c", "d", "e");
-        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? MissingJobs.Lost() : null;
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Lost() : null;
 
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a", "b", "c", "d", "e");
 
@@ -436,8 +435,8 @@ public sealed class MissingJobTests
     public async Task ASearchSendsOneCommandForTheScenesWhisparrHasAndCountsTheOthers(string ticked, string line)
     {
         await using var host = await MissingJobs.StartAsync("a", "b", "out", "out-2");
-        MissingJobs.Excludes(host, "out");
-        MissingJobs.Excludes(host, "out-2");
+        host.Whisparr.Excludes("out");
+        host.Whisparr.Excludes("out-2");
         var held = ticked.Split(',').Where(scene => scene.Length == 1).ToList();
 
         var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "search", [.. ticked.Split(','), "a"]);
@@ -459,7 +458,7 @@ public sealed class MissingJobTests
     public async Task ASearchForNoSceneOfWhisparrsSendsNoCommand(string ticked, string line)
     {
         await using var host = await MissingJobs.StartAsync("out");
-        MissingJobs.Excludes(host, "out");
+        host.Whisparr.Excludes("out");
 
         var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "search", ticked.Split(','));
 
@@ -479,9 +478,9 @@ public sealed class MissingJobTests
         await using var host = await MissingJobs.StartAsync("a");
         host.Whisparr.AnsweringAfter = sent => (command, sent.Method.Method) switch
         {
-            ("lost", "POST") => MissingJobs.Lost(),
-            ("refused", "POST") => MissingJobs.Error(),
-            ("taken", "GET") when sent.Route.StartsWith("command/", StringComparison.Ordinal) => MissingJobs.Error(),
+            ("lost", "POST") => WhisparrDouble.Lost(),
+            ("refused", "POST") => WhisparrDouble.Error(),
+            ("taken", "GET") when sent.Route.StartsWith("command/", StringComparison.Ordinal) => WhisparrDouble.Error(),
             _ => null,
         };
 
@@ -503,7 +502,7 @@ public sealed class MissingJobTests
         host.Whisparr.MetadataSource["locked"] = false;
         await MissingJobs.QueueAsync(host, MissingJobs.Ticked, "search", "a");
         MissingJobs.AnswersAfterTheChecks(
-            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? MissingJobs.Error() : null);
+            host, sent => sent.Route.EndsWith(unread, StringComparison.Ordinal) ? WhisparrDouble.Error() : null);
 
         var progress = await host.RunJobsAsync();
 
@@ -523,12 +522,4 @@ public sealed class MissingJobTests
 
     private static Task<MissingPageView> PageAsync(WhisparrSyncHost host)
         => host.GetAsync<MissingPageView>("entity/studio/1/missing");
-
-    private static async Task ChooseAsync(WhisparrSyncHost host, ChosenQualityProfile profile)
-    {
-        var options = await host.StoredOptionsAsync();
-        var chosen = new ChosenAddValues { Address = WhisparrDouble.Address, QualityProfile = profile };
-        await host.StoreOptionsAsync(
-            options with { Connection = options.Connection! with { ChosenAddValues = chosen } });
-    }
 }

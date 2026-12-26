@@ -27,8 +27,8 @@ public sealed class ReflectOwnedNeverTransfersTests
         Assert.All(
             host.Whisparr.Writes,
             sent => Assert.DoesNotContain("\"importMode\":\"move\"", sent.Body, StringComparison.OrdinalIgnoreCase));
-        Assert.True(File.Exists(Library(host) + "/owned/scene.mp4"));
-        Assert.True(File.Exists(Library(host) + "/elsewhere/scene.mp4"));
+        Assert.True(File.Exists(host.LibraryFolder + "/owned/scene.mp4"));
+        Assert.True(File.Exists(host.LibraryFolder + "/elsewhere/scene.mp4"));
     }
 
     // A file sent with the unknown quality Whisparr answered would be stored as one below every
@@ -59,12 +59,10 @@ public sealed class ReflectOwnedNeverTransfersTests
         {
             PerformersInWhisparr = PerformersInWhisparr.HiddenByWhisparr,
         });
-        await host.AddFileAsync(Library(host) + "/elsewhere/scene.mp4", videoId: 1);
+        await host.AddFileAsync(host.LibraryFolder + "/elsewhere/scene.mp4", videoId: 1);
         await host.HoldSetupAsync();
         return host;
     }
-
-    private static string Library(WhisparrSyncHost host) => host.Configuration.CovePaths[0].Path;
 
     private static string Unread(string path, bool unknown)
     {

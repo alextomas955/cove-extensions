@@ -107,7 +107,7 @@ public sealed class AddAllMissingRouteTests
         await host.Library.SceneAsync(unknown, studioId: 1);
         await AddSceneAsync(host, older, "2014-12-31");
         host.Whisparr.Holds(host.Whisparr.Knows(held, ExampleLibrary.Studio));
-        host.Whisparr.Exclusions.Add(ExcludedByAPerson(excluded));
+        host.Whisparr.Excludes(excluded);
         host.Whisparr.Answering = sent => (sent.ToString(), Named(sent)) switch
         {
             ("POST movie", var named) when named == broken
@@ -115,7 +115,7 @@ public sealed class AddAllMissingRouteTests
             ("POST movie", var named) when named == bare => WhisparrDouble.Json(HttpStatusCode.Conflict, "[]"),
             ("POST movie", var named) when named == tooLong => WhisparrDouble.TooLong(HttpStatusCode.Created),
             ("GET exclusions", var named) when named == exclusionLost
-                => throw new HttpRequestException("The connection was lost."),
+                => WhisparrDouble.Lost(),
             _ => null,
         };
 
@@ -321,9 +321,6 @@ public sealed class AddAllMissingRouteTests
         host.Whisparr.Knows(foreignId, ExampleLibrary.Studio, date: date);
         return host.Library.SceneAsync(foreignId, studioId: 1, performerId: 1);
     }
-
-    private static JsonObject ExcludedByAPerson(string foreignId)
-        => new() { ["id"] = 57, ["foreignId"] = foreignId, ["movieTitle"] = "Example Scene", ["type"] = "scene", ["reason"] = "manual" };
 
     private static async Task<RecordingJobProgress> RunAsync(WhisparrSyncHost host, int studio = 1)
     {

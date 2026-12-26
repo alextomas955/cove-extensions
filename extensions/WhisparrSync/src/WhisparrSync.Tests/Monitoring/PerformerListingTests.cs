@@ -38,8 +38,8 @@ public sealed class PerformerListingTests
         await using var host = await StartAsync(PerformersInWhisparr.InEveryScene);
         host.Whisparr.Answering = sent => (sent.Route.EndsWith("/works", StringComparison.Ordinal), lost) switch
         {
-            (true, true) => throw new HttpRequestException("The connection was lost."),
-            (true, false) => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}"),
+            (true, true) => WhisparrDouble.Lost(),
+            (true, false) => WhisparrDouble.Error(),
             _ => null,
         };
 
@@ -126,7 +126,7 @@ public sealed class PerformerListingTests
         await DeliverAsync(host, ExampleLibrary.OtherScene);
         host.Whisparr.Answering = sent => sent.Query("stashId") is null
             ? null
-            : throw new HttpRequestException("The connection was lost.");
+            : WhisparrDouble.Lost();
 
         await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
 
@@ -157,7 +157,7 @@ public sealed class PerformerListingTests
     // Whisparr's word that it has imported a file for the scene.
     private static async Task DeliverAsync(WhisparrSyncHost host, string scene)
     {
-        var path = $"{host.Configuration.CovePaths[0].Path}/arrived/{scene}.mp4";
+        var path = $"{host.LibraryFolder}/arrived/{scene}.mp4";
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, "an invented scene", TestContext.Current.CancellationToken);
         var delivery = JsonNode.Parse(ProbeFixtures.Read("whisparr-v5-5.0.0.320-download-delivery.json"))!;

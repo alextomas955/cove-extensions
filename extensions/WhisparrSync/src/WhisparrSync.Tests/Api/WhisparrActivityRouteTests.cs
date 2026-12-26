@@ -43,7 +43,7 @@ public sealed class WhisparrActivityRouteTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         host.Whisparr.Answering = _ => status == 0
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : WhisparrDouble.Json((HttpStatusCode)status, body);
 
         Assert.Equal(new WhisparrActivityView(null, null), await ReadAsync(host));

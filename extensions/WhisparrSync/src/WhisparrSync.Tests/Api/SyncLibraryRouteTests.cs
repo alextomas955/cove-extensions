@@ -64,9 +64,9 @@ public sealed class SyncLibraryRouteTests
         await using var host = await StartAsync();
         await HoldsAsync(host, Second, monitored: false);
         await OwnsAsync(host, First);
-        await host.AddFileAsync(LibraryOf(host) + "/owned/unknown.mp4", await host.Library.SceneAsync());
+        await host.AddFileAsync(host.LibraryFolder + "/owned/unknown.mp4", await host.Library.SceneAsync());
 
-        var ran = await SyncAsync(host);
+        var ran = await host.SyncLibraryAsync();
 
         Assert.StartsWith("1 scene added, 1 already in Whisparr.", ran.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal([2], ran.DeclaredUnitCounts);
@@ -87,7 +87,7 @@ public sealed class SyncLibraryRouteTests
         await HoldsAsync(host, Id(3), monitored: true);
         await OwnsAsync(host, First);
 
-        var ran = await SyncAsync(host, alsoMonitor: true);
+        var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
             "1 scene added, 2 already in Whisparr, 3 monitored.", ran.Summaries[^1], StringComparison.Ordinal);
@@ -104,10 +104,10 @@ public sealed class SyncLibraryRouteTests
         await using var host = await StartAsync();
         await HoldsAsync(host, First, monitored: false);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list") && Added(host).Count == 0
-            ? throw new HttpRequestException("Nothing answers.")
+            ? WhisparrDouble.Lost()
             : null;
 
-        var ran = await SyncAsync(host, alsoMonitor: true);
+        var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
             "Nothing was added. 1 scene already in Whisparr, 1 monitored.",
@@ -124,9 +124,9 @@ public sealed class SyncLibraryRouteTests
         await using var host = await StartAsync();
         await OwnsAsync(host, First);
         await OwnsAsync(host, Second);
-        host.Whisparr.Excludes(Second, "manual");
+        host.Whisparr.Excludes(Second);
 
-        var ran = await SyncAsync(host, alsoMonitor: true);
+        var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
             "1 scene added, 1 excluded in Whisparr, 1 monitored.", ran.Summaries[^1], StringComparison.Ordinal);
@@ -147,10 +147,10 @@ public sealed class SyncLibraryRouteTests
         await HoldsAsync(host, First, monitored: false);
         host.Whisparr.Excludes(First, reason);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") && !listIsRead
-            ? throw new HttpRequestException("Nothing answers.")
+            ? WhisparrDouble.Lost()
             : null;
 
-        var ran = await SyncAsync(host, alsoMonitor: true);
+        var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
             "Nothing was added. 1 scene already in Whisparr, 1 " + (monitored ? "monitored." : "not monitored."),
@@ -172,7 +172,7 @@ public sealed class SyncLibraryRouteTests
             ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "{}")
             : null;
 
-        var ran = await SyncAsync(host, alsoMonitor: true);
+        var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(said, ran.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal([JobUnitOutcome.Succeeded, JobUnitOutcome.Failed], ran.Units.Select(unit => unit.Outcome!.Value));
@@ -189,18 +189,18 @@ public sealed class SyncLibraryRouteTests
         await OwnsAsync(host, Second, folder: "two");
         host.Whisparr.Forget();
 
-        var first = await SyncAsync(host);
+        var first = await host.SyncLibraryAsync();
 
         Assert.Equal(
             ["POST movie", "POST command", "POST movie", "POST command"],
             host.Whisparr.Writes.Select(sent => sent.ToString()));
-        Assert.Equal(2, WhisparrSyncHost.LinksIn(LibraryOf(host)).Count);
+        Assert.Equal(2, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
         Assert.All(host.Whisparr.Scenes, scene => Assert.True(scene["hasFile"]!.GetValue<bool>()));
         Assert.Equal(
             "2 scenes added. 2 folders created, 2 files linked, 2 imported by Whisparr.", first.Summaries[^1]);
         host.Whisparr.Forget();
 
-        var second = await SyncAsync(host);
+        var second = await host.SyncLibraryAsync();
 
         Assert.StartsWith(
             "Nothing was added. 2 scenes already in Whisparr. 2 files linked",
@@ -218,7 +218,7 @@ public sealed class SyncLibraryRouteTests
             ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
             : null;
 
-        var ran = await SyncAsync(host);
+        var ran = await host.SyncLibraryAsync();
 
         const string reason =
             "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files.";
@@ -309,11 +309,11 @@ public sealed class SyncLibraryRouteTests
         {
             if (sent.Is(HttpMethod.Post, "movie/list") && host.Whisparr.Commands.Count > 0)
             {
-                await (cancelled ? stopping.CancelAsync() : throw new HttpRequestException("Nothing answers."));
+                await (cancelled ? stopping.CancelAsync() : throw new HttpRequestException("The connection was lost."));
             }
         };
 
-        var ran = await SyncAsync(host, stopping: stopping);
+        var ran = await host.SyncLibraryAsync(stopping: stopping);
 
         Assert.Equal(status, LastJob(host).Status);
         Assert.Equal(said, ran.Summaries[^1]);
@@ -337,10 +337,10 @@ public sealed class SyncLibraryRouteTests
         {
             (false, _) => null,
             (_, { } answered) => WhisparrDouble.Json((HttpStatusCode)answered, "[]"),
-            _ => throw new HttpRequestException("Nothing answers."),
+            _ => WhisparrDouble.Lost(),
         };
 
-        var ran = await SyncAsync(host);
+        var ran = await host.SyncLibraryAsync();
 
         Assert.Equal((JobStatus.Failed, reason), (LastJob(host).Status, LastJob(host).Error));
         Assert.Equal([reason], ran.Summaries);
@@ -362,7 +362,7 @@ public sealed class SyncLibraryRouteTests
         host.Whisparr.Forget();
         host.Whisparr.Answering = _ => host.Whisparr.Requests
             .Count(sent => sent.Is(HttpMethod.Get, "config/metadatasource")) > 1
-                ? throw new HttpRequestException("Nothing answers.")
+                ? WhisparrDouble.Lost()
                 : null;
 
         var ran = await host.RunJobsAsync();
@@ -384,11 +384,9 @@ public sealed class SyncLibraryRouteTests
             await OwnsAsync(host, Id(scene));
         }
 
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie")
-            ? throw new HttpRequestException("Nothing answers.")
-            : null;
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie");
 
-        var ran = await SyncAsync(host);
+        var ran = await host.SyncLibraryAsync();
 
         Assert.Equal([Id(1), Id(2), Id(3)], Added(host));
         Assert.Equal(
@@ -414,12 +412,10 @@ public sealed class SyncLibraryRouteTests
         return host;
     }
 
-    private static string LibraryOf(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
-
     // A scene in Cove with its file, which Whisparr's metadata names too.
     private static async Task<KnownScene> OwnsAsync(WhisparrSyncHost host, string id, string folder = "owned")
     {
-        await host.AddFileAsync($"{LibraryOf(host)}/{folder}/{id}.mp4", await host.Library.SceneAsync(id));
+        await host.AddFileAsync($"{host.LibraryFolder}/{folder}/{id}.mp4", await host.Library.SceneAsync(id));
         return host.Whisparr.Knows(id);
     }
 
@@ -427,20 +423,13 @@ public sealed class SyncLibraryRouteTests
     private static async Task HoldsAsync(WhisparrSyncHost host, string id, bool monitored)
     {
         await OwnsAsync(host, id);
-        await SyncAsync(host);
-        host.Whisparr.Scenes.Single(scene => IdOf(scene) == id)["monitored"] = monitored;
+        await host.SyncLibraryAsync();
+        host.Whisparr.SceneRow(id)["monitored"] = monitored;
         host.Whisparr.Forget();
     }
 
     private static Task<SyncEnqueued> PressAsync(WhisparrSyncHost host, bool alsoMonitor = false)
         => host.PostAsync<SyncEnqueued>("sync/run", new SyncRunRequest(alsoMonitor));
-
-    private static async Task<RecordingJobProgress> SyncAsync(
-        WhisparrSyncHost host, bool alsoMonitor = false, CancellationTokenSource? stopping = null)
-    {
-        Assert.Equal(SyncRefusalKind.None, (await PressAsync(host, alsoMonitor)).Refusal);
-        return await host.RunJobsAsync(stopping);
-    }
 
     private static Task<SyncPreviewRead> ReadAsync(WhisparrSyncHost host)
         => host.GetAsync<SyncPreviewRead>("sync/preview");

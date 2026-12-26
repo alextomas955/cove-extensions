@@ -2,7 +2,6 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -31,7 +30,7 @@ public sealed class RegistrationFollowsItsFilesTests
             return Task.CompletedTask;
         };
 
-        var said = (await SyncAsync(host)).Summaries[^1];
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
 
         Assert.Equal(1, linksAtTheMove);
         var link = InWhisparr(host, Assert.Single(LinksIn(host, 1)));
@@ -62,7 +61,7 @@ public sealed class RegistrationFollowsItsFilesTests
         await host.AddFileAsync(library + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
         await host.HoldSetupAsync();
 
-        var said = (await SyncAsync(host)).Summaries[^1];
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
 
         Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
         Assert.Equal(
@@ -78,7 +77,7 @@ public sealed class RegistrationFollowsItsFilesTests
         await using var host = await SyncedAsync();
         ForgetTheFile(host);
 
-        await SyncAsync(host);
+        await host.SyncLibraryAsync();
 
         Assert.Equal(["POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
         Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
@@ -91,7 +90,7 @@ public sealed class RegistrationFollowsItsFilesTests
         await using var host = await SyncedAsync();
         File.Delete(await MoveTheFileAsync(host));
 
-        await SyncAsync(host);
+        await host.SyncLibraryAsync();
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
@@ -115,13 +114,13 @@ public sealed class RegistrationFollowsItsFilesTests
         {
             if (sent.Is(HttpMethod.Get, "qualityprofile"))
             {
-                WhisparrSyncHost.BlockLinksIn(host.Configuration.CovePaths[0].Path);
+                WhisparrSyncHost.BlockLinksIn(host.LibraryFolder);
             }
 
             return Task.CompletedTask;
         };
 
-        await SyncAsync(host);
+        await host.SyncLibraryAsync();
 
         Assert.Equal(hasFile ? [] : ["POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
         Assert.Equal(
@@ -148,7 +147,7 @@ public sealed class RegistrationFollowsItsFilesTests
             _ => null,
         };
 
-        await SyncAsync(host);
+        await host.SyncLibraryAsync();
 
         var job = host.Jobs.GetAllJobs()[^1];
         Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
@@ -169,7 +168,7 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Whisparr.Knows(ExampleLibrary.OwnedScene);
         await host.AddFileAsync(one + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
         await host.HoldSetupAsync();
-        await SyncAsync(host);
+        await host.SyncLibraryAsync();
         Assert.Single(host.Whisparr.SceneFiles);
         host.Whisparr.Forget();
         return host;
@@ -183,7 +182,7 @@ public sealed class RegistrationFollowsItsFilesTests
             await db.VideoFiles.Where(file => file.VideoId == 1).ExecuteDeleteAsync(Ct);
         }
 
-        File.Delete(host.Configuration.CovePaths[0].Path + "/owned/scene.mp4");
+        File.Delete(host.LibraryFolder + "/owned/scene.mp4");
         return await host.AddFileAsync(host.Configuration.CovePaths[1].Path + "/owned/scene.mp4", videoId: 1);
     }
 
@@ -192,12 +191,6 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Whisparr.SceneFiles.Clear();
         host.Whisparr.Scenes[0]["hasFile"] = false;
         host.Whisparr.Scenes[0].Remove("movieFile");
-    }
-
-    private static async Task<RecordingJobProgress> SyncAsync(WhisparrSyncHost host)
-    {
-        Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false })).JobId);
-        return await host.RunJobsAsync();
     }
 
     private static IReadOnlyList<string> LinksIn(WhisparrSyncHost host, int library)

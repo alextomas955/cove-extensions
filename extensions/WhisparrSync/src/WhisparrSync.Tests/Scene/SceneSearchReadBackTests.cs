@@ -101,7 +101,7 @@ public sealed class SceneSearchReadBackTests
             }
 
             return status == 0
-                ? throw new HttpRequestException("The connection was lost.")
+                ? WhisparrDouble.Lost()
                 : WhisparrDouble.Json((HttpStatusCode)status, body);
         };
 

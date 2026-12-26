@@ -96,7 +96,7 @@ public sealed class AddRootFolderTests
         await using var host = await StartAsync("1", "2");
         HoldsRootFolders(host, "/mnt/data");
         var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1);
-        await host.AddFileAsync(host.Configuration.CovePaths[0].Path + "/own/scene.mp4", scene);
+        await host.AddFileAsync(host.LibraryFolder + "/own/scene.mp4", scene);
 
         await host.PostAsync<SceneActionResult>($"scene/{scene}/add");
 

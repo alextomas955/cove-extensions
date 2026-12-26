@@ -1,5 +1,3 @@
-using System.Net;
-using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -16,7 +14,7 @@ public sealed class SceneExclusionRouteTests
     [InlineData(false)]
     public async Task ExcludingASceneWhisparrDoesNotMonitorSendsTheSceneAndItsTitleInCove(bool held)
     {
-        await using var host = await StartAsync(held, monitored: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
 
         var said = await PressAsync(host, Exclude);
 
@@ -32,7 +30,7 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task ExcludingAMonitoredSceneUnmonitorsItFirst()
     {
-        await using var host = await StartAsync(held: true, monitored: true);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
 
         var said = await PressAsync(host, Exclude);
 
@@ -46,7 +44,7 @@ public sealed class SceneExclusionRouteTests
     [InlineData(false, SceneRefusalKind.SceneIsAlreadyExcluded)]
     public async Task ExcludingAnExcludedSceneOnlyStopsItsMonitoring(bool monitored, SceneRefusalKind refusal)
     {
-        await using var host = await StartAsync(held: true, monitored);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
         host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
 
         var said = await PressAsync(host, Exclude);
@@ -59,8 +57,8 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task AMonitoredSceneWhisparrWillNotUnmonitorIsNotExcluded()
     {
-        await using var host = await StartAsync(held: true, monitored: true);
-        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? Refusing() : null;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
 
         var said = await PressAsync(host, Exclude);
 
@@ -71,8 +69,8 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task AnExclusionThatFailsAfterTheUnmonitorIsFinishedByASecondPress()
     {
-        await using var host = await StartAsync(held: true, monitored: true);
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "exclusions") ? Refusing() : null;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "exclusions") ? WhisparrDouble.Error() : null;
         var first = await PressAsync(host, Exclude);
         host.Whisparr.Answering = null;
 
@@ -88,7 +86,7 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task ExcludingASceneWhisparrExcludedForItsDateMakesTheEntryThePersonsOwn()
     {
-        await using var host = await StartAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         var entry = host.Whisparr.Excludes(ExampleLibrary.OwnedScene, "studioAfterDate")["id"]!.GetValue<int>();
 
         var said = await PressAsync(host, Exclude);
@@ -105,8 +103,8 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task ASceneIsNotExcludedWhereCoveCannotReadWhetherItIsMonitored()
     {
-        await using var host = await StartAsync(held: true, monitored: true);
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list") ? Lost() : null;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
 
         var said = await PressAsync(host, Exclude);
 
@@ -118,7 +116,7 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task RemovingAnExclusionRemovesTheEntryOfTheScene()
     {
-        await using var host = await StartAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         host.Whisparr.Excludes(ExampleLibrary.OtherScene);
         var entry = host.Whisparr.Excludes(ExampleLibrary.OwnedScene)["id"]!.GetValue<int>();
 
@@ -133,7 +131,7 @@ public sealed class SceneExclusionRouteTests
     [Fact]
     public async Task RemovingTheExclusionOfASceneThatHasNoneSendsNothing()
     {
-        await using var host = await StartAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         host.Whisparr.Excludes(ExampleLibrary.OtherScene);
 
         var said = await PressAsync(host, RemoveExclusion);
@@ -148,8 +146,8 @@ public sealed class SceneExclusionRouteTests
     [InlineData(RemoveExclusion)]
     public async Task NothingIsSentWhereTheExclusionListWasNotRead(string pressed)
     {
-        await using var host = await StartAsync(held: true, monitored: true);
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") ? Lost() : null;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "exclusions");
 
         var said = await PressAsync(host, pressed);
 
@@ -157,28 +155,15 @@ public sealed class SceneExclusionRouteTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)
-    {
-        var host = await ExampleLibrary.StartAsync(held, monitored);
-        host.Whisparr.Forget();
-        return host;
-    }
-
     private static Task<SceneActionResult> PressAsync(WhisparrSyncHost host, string pressed)
         => host.PostAsync<SceneActionResult>(pressed);
 
-    private static JsonObject OwnedIn(WhisparrSyncHost host)
-        => host.Whisparr.Scenes.Single(row => row["foreignId"]!.GetValue<string>() == ExampleLibrary.OwnedScene);
+    private static bool IsMonitored(WhisparrSyncHost host)
+        => host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["monitored"]!.GetValue<bool>();
 
-    private static bool IsMonitored(WhisparrSyncHost host) => OwnedIn(host)["monitored"]!.GetValue<bool>();
-
-    private static string Unmonitors(WhisparrSyncHost host) => $"PATCH movie/{OwnedIn(host)["id"]}";
+    private static string Unmonitors(WhisparrSyncHost host)
+        => $"PATCH movie/{host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["id"]}";
 
     private static IEnumerable<string> Sent(WhisparrSyncHost host)
         => host.Whisparr.Writes.Select(sent => sent.ToString());
-
-    private static HttpResponseMessage Refusing()
-        => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}");
-
-    private static HttpResponseMessage Lost() => throw new HttpRequestException("The connection was lost.");
 }

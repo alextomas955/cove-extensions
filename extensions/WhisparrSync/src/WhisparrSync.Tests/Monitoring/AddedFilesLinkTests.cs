@@ -111,8 +111,8 @@ public sealed class AddedFilesLinkTests
         await AddAsync(host, One);
         host.Whisparr.Answering = sent => (sent.ToString().StartsWith(request, StringComparison.Ordinal), lost) switch
         {
-            (true, true) => throw new HttpRequestException("The connection was lost."),
-            (true, false) => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}"),
+            (true, true) => WhisparrDouble.Lost(),
+            (true, false) => WhisparrDouble.Error(),
             _ => null,
         };
         await host.EndLibraryScanAsync();
@@ -201,7 +201,7 @@ public sealed class AddedFilesLinkTests
             && sent.Query("path")!.Contains("archived", StringComparison.Ordinal), answers) switch
         {
             (true, true) => WhisparrDouble.TooLong(),
-            (true, false) => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}"),
+            (true, false) => WhisparrDouble.Error(),
             _ => null,
         };
 
@@ -527,7 +527,7 @@ public sealed class AddedFilesLinkTests
     {
         var scene = await host.Library.SceneAsync();
         var path = await host.AddFileAsync(
-            $"{folder ?? host.Configuration.CovePaths[0].Path + "/added"}/{scene}.mp4", scene);
+            $"{folder ?? host.LibraryFolder + "/added"}/{scene}.mp4", scene);
         await using (var db = host.NewContext())
         {
             await db.VideoFiles.Where(file => file.Path == path)
@@ -585,7 +585,7 @@ public sealed class AddedFilesLinkTests
 
     private static Func<SentRequest, HttpResponseMessage?> Unread(params string[] scenes)
         => sent => sent.Is(HttpMethod.Get, "movie") && scenes.Contains(sent.Query("stashId"))
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
     // A read that failed is sent a second time, and no job hands one scene over twice.

@@ -87,7 +87,7 @@ public sealed class MissingPageTests
                 break;
             case MissingRefusalKind.WhisparrCatalogueNotRead:
                 host.Whisparr.Answering = sent
-                    => AsksForWorks(sent) ? throw new HttpRequestException("The connection was lost.") : null;
+                    => AsksForWorks(sent) ? WhisparrDouble.Lost() : null;
                 break;
         }
 
@@ -107,7 +107,7 @@ public sealed class MissingPageTests
     {
         await using var host = await StartAsync("a");
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource")
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
         var page = await PageAsync(host);
@@ -135,7 +135,7 @@ public sealed class MissingPageTests
     {
         await using var host = await StartAsync("a");
         host.Whisparr.Answering = sent => !answers && sent.Address.Host == "stashdb.org"
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
         var page = await PageAsync(host);
@@ -148,7 +148,7 @@ public sealed class MissingPageTests
     public async Task AnExcludedSceneIsInNeitherThePageNorTheFigure()
     {
         await using var host = await StartAsync("a", "b", "c");
-        host.Whisparr.Exclusions.Add(new() { ["id"] = 7, ["foreignId"] = "b", ["reason"] = "manual" });
+        host.Whisparr.Excludes("b");
 
         var page = await PageAsync(host);
 
@@ -162,7 +162,7 @@ public sealed class MissingPageTests
     public async Task AListWhoseExclusionsWereNotReadIsShownUnderItsOwnRefusal()
     {
         await using var host = await StartAsync("a", "b");
-        host.Whisparr.Exclusions.Add(new() { ["id"] = 7, ["foreignId"] = "b", ["reason"] = "manual" });
+        host.Whisparr.Excludes("b");
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions")
             ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "[]")
             : null;
@@ -189,7 +189,7 @@ public sealed class MissingPageTests
         await using var host = await ExampleLibrary.StartAsync(held: true, monitored);
         host.Whisparr.ProviderSceneCount = provider ?? 0;
         host.Whisparr.Answering = sent => provider is null && sent.Address.Host == "stashdb.org"
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
         Assert.Equal(expected, await CountAsync(host, kind));

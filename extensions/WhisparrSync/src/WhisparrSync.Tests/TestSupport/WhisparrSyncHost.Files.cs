@@ -11,6 +11,9 @@ internal sealed partial class WhisparrSyncHost
 
     private readonly List<string> _folders = [];
 
+    /// <summary>The first library folder of Cove.</summary>
+    public string LibraryFolder => Configuration.CovePaths[0].Path;
+
     /// <summary>
     /// Gives Cove a library folder on this disk, which Whisparr reaches at <paramref name="instancePath"/>.
     /// </summary>

@@ -59,7 +59,7 @@ public sealed class HandOverTests
     public async Task EveryFileOnRecordForASceneIsCountedAndNoneIsHandedOverAgain()
     {
         await using var host = await StartAsync();
-        await host.AddFileAsync(LibraryOf(host) + "/elsewhere/scene.mp4", videoId: 1);
+        await host.AddFileAsync(host.LibraryFolder + "/elsewhere/scene.mp4", videoId: 1);
         Assert.Equal("1 folder created, 2 files linked, 2 imported by Whisparr.", await LinkAsync(host));
         Records(host, [.. LinksIn(host)]);
         host.Whisparr.Forget();
@@ -81,7 +81,7 @@ public sealed class HandOverTests
         Records(host, FolderOf(link) + Downloaded);
         if (withASecondFile)
         {
-            await host.AddFileAsync(LibraryOf(host) + "/elsewhere/scene.mp4", videoId: 1);
+            await host.AddFileAsync(host.LibraryFolder + "/elsewhere/scene.mp4", videoId: 1);
         }
 
         host.Whisparr.Forget();
@@ -123,7 +123,7 @@ public sealed class HandOverTests
         await ReplaceTheFileAsync(host);
         host.Whisparr.Forget();
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "moviefile")
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
         var said = await LinkAsync(host);
@@ -154,7 +154,7 @@ public sealed class HandOverTests
     public async Task ASceneIsNotMovedToAFolderItsFileCouldNotBeLinkedInto()
     {
         await using var host = await StartAsync();
-        File.Delete(LibraryOf(host) + "/owned/scene.mp4");
+        File.Delete(host.LibraryFolder + "/owned/scene.mp4");
 
         var said = await LinkAsync(host);
 
@@ -216,13 +216,13 @@ public sealed class HandOverTests
 
     private static async Task ReplaceTheFileAsync(WhisparrSyncHost host)
     {
-        File.Delete(LibraryOf(host) + "/owned/scene.mp4");
+        File.Delete(host.LibraryFolder + "/owned/scene.mp4");
         await using (var db = host.NewContext())
         {
             await db.VideoFiles.Where(file => file.VideoId == 1).ExecuteDeleteAsync(Ct);
         }
 
-        await host.AddFileAsync(LibraryOf(host) + "/owned/replaced.mp4", videoId: 1);
+        await host.AddFileAsync(host.LibraryFolder + "/owned/replaced.mp4", videoId: 1);
     }
 
     // The scene's own row names one file, and the list of its files names them all.
@@ -236,16 +236,14 @@ public sealed class HandOverTests
         host.Whisparr.SceneFiles.AddRange(records);
     }
 
-    private static string LibraryOf(WhisparrSyncHost host) => host.Configuration.CovePaths[0].Path;
-
     private static List<string> LinksIn(WhisparrSyncHost host)
-        => WhisparrSyncHost.LinksIn(LibraryOf(host)).Where(link => link.EndsWith(".mp4", StringComparison.Ordinal))
+        => WhisparrSyncHost.LinksIn(host.LibraryFolder).Where(link => link.EndsWith(".mp4", StringComparison.Ordinal))
             .ToList();
 
     private static string FolderOf(string link) => link[..link.LastIndexOf('/')];
 
     private static string InWhisparr(WhisparrSyncHost host, string link)
-        => WhisparrDouble.RootFolder + link[LibraryOf(host).Length..];
+        => WhisparrDouble.RootFolder + link[host.LibraryFolder.Length..];
 
     private static IEnumerable<JsonObject> HandedOver(WhisparrSyncHost host)
         => host.Whisparr.Writes

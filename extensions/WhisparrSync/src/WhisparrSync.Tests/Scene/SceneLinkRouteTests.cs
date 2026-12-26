@@ -19,10 +19,10 @@ public sealed class SceneLinkRouteTests
 
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
         Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", Assert.Single(ran.Summaries));
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var link = Assert.Single(WhisparrSyncHost.LinksIn(library));
         Assert.True(WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
-        var scene = OwnedIn(host);
+        var scene = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene);
         var inWhisparr = WhisparrDouble.RootFolder + link[library.Length..];
         Assert.Equal(inWhisparr[..inWhisparr.LastIndexOf('/')], scene["path"]!.GetValue<string>());
         Assert.Equal(inWhisparr, scene["movieFile"]!["path"]!.GetValue<string>());
@@ -51,7 +51,7 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(
             "Some files were not linked. Whisparr does not have their scenes.", Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
-        Assert.Empty(WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -84,7 +84,7 @@ public sealed class SceneLinkRouteTests
         await PressAsync(host);
         var asked = 0;
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource") && ++asked > 1
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : null;
 
         await host.RunJobsAsync();
@@ -159,14 +159,9 @@ public sealed class SceneLinkRouteTests
         return await host.RunJobsAsync();
     }
 
-    private static string LibraryOf(WhisparrSyncHost host) => host.Configuration.CovePaths[0].Path;
-
-    private static JsonObject OwnedIn(WhisparrSyncHost host)
-        => host.Whisparr.Scenes.Single(row => row["foreignId"]!.GetValue<string>() == ExampleLibrary.OwnedScene);
-
     private static void AssertNothingWasDone(WhisparrSyncHost host)
     {
-        Assert.Empty(WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.Empty(host.Whisparr.Writes);
     }
 }

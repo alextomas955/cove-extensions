@@ -124,7 +124,7 @@ public sealed class ReflectOwnedRouteTests
         }
 
         await host.Library.FileAsync(
-            Library(host) + "/many/other studio.mp4",
+            host.LibraryFolder + "/many/other studio.mp4",
             await host.Library.SceneAsync(ExampleLibrary.OtherScene, await host.Library.StudioAsync()),
             size: 41);
 
@@ -226,7 +226,7 @@ public sealed class ReflectOwnedRouteTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "command")
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
         await host.LinkEntityAsync();
@@ -280,7 +280,7 @@ public sealed class ReflectOwnedRouteTests
             withAnId ? ExampleLibrary.OwnedScene : null, await host.Library.StudioAsync(ExampleLibrary.Studio));
         if (withAFile)
         {
-            await host.AddFileAsync(Library(host) + "/owned/scene.mp4", scene);
+            await host.AddFileAsync(host.LibraryFolder + "/owned/scene.mp4", scene);
         }
 
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio, monitored: false);
@@ -292,7 +292,7 @@ public sealed class ReflectOwnedRouteTests
     {
         var foreignId = string.Create(CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{number:D12}");
         await host.Library.FileAsync(
-            Library(host) + $"/many/{number}.mp4", await host.Library.SceneAsync(foreignId, studioId: 1), size: 41);
+            host.LibraryFolder + $"/many/{number}.mp4", await host.Library.SceneAsync(foreignId, studioId: 1), size: 41);
         return foreignId;
     }
 
@@ -307,8 +307,6 @@ public sealed class ReflectOwnedRouteTests
     private static IEnumerable<string> ScenesRead(WhisparrSyncHost host)
         => host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
             .Select(sent => sent.Query("stashId")!);
-
-    private static string Library(WhisparrSyncHost host) => host.Configuration.CovePaths[0].Path;
 
     private static void AssertFailed(WhisparrSyncHost host, string said)
         => Assert.Equal(

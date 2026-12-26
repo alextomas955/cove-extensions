@@ -46,8 +46,8 @@ public sealed class QualityProfileChoiceTests
         await using var host = await WhisparrSyncHost.StartAsync();
         host.Whisparr.Answering = sent => (sent.Is(HttpMethod.Get, "qualityprofile"), lost) switch
         {
-            (true, true) => throw new HttpRequestException("The connection was lost."),
-            (true, false) => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+            (true, true) => WhisparrDouble.Lost(),
+            (true, false) => WhisparrDouble.Error(),
             _ => null,
         };
 

@@ -86,7 +86,7 @@ public sealed class MissingTrackTests
         await host.GetAsync<SetupCheckView>("setup");
         host.Whisparr.Forget();
 
-        using var answered = await MissingJobs.PostAsync(host, "entity/tag/1/missing/track", new { mode = "trackOnly" });
+        using var answered = await host.PostRawAsync("entity/tag/1/missing/track", new { mode = "trackOnly" });
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Whisparr.Requests);
@@ -118,8 +118,8 @@ public sealed class MissingTrackTests
         var id = failure == "no identifier" ? await host.Library.StudioAsync() : 1;
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "studio") ? failure switch
         {
-            "lost" => MissingJobs.Lost(),
-            "refused" => MissingJobs.Error(),
+            "lost" => WhisparrDouble.Lost(),
+            "refused" => WhisparrDouble.Error(),
             _ => null,
         } : null;
         if (failure == "no profile")
@@ -139,7 +139,7 @@ public sealed class MissingTrackTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         host.Whisparr.Holds(host.Whisparr.Knows("another", ExampleLibrary.Studio));
-        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put ? MissingJobs.Error() : null;
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put ? WhisparrDouble.Error() : null;
 
         var result = await host.PostAsync<MissingTrackResult>("entity/studio/1/missing/track", new { mode = "trackOnly" });
 

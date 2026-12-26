@@ -53,7 +53,7 @@ public sealed class EveryAddTests
     public async Task AnAddNamesTheChosenProfileAndTheRootFolderTheFilesAreIn(Adder adder)
     {
         await using var host = await StartAsync(adder);
-        await host.AddFileAsync(host.Configuration.CovePaths[0].Path + "/owned/scene.mp4", videoId: 1);
+        await host.AddFileAsync(host.LibraryFolder + "/owned/scene.mp4", videoId: 1);
         var chosen = host.Whisparr.QualityProfiles[^1]!["id"]!.GetValue<int>();
         await host.ChooseProfileAsync(chosen);
 

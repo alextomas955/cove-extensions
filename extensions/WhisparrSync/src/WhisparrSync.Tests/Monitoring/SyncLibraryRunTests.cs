@@ -21,11 +21,11 @@ public sealed class SyncLibraryRunTests
     {
         await using var host = await StartAsync(First, Second);
 
-        var ran = await SyncAsync(host);
+        var ran = await host.SyncLibraryAsync();
 
         Assert.Equal(
             "2 scenes added. 2 folders created, 2 files linked, 2 imported by Whisparr.", ran.Summaries[^1]);
-        var library = host.Configuration.CovePaths[0].Path;
+        var library = host.LibraryFolder;
         var links = WhisparrSyncHost.LinksIn(library);
         Assert.Equal(2, links.Count);
         foreach (var scene in host.Whisparr.Scenes)
@@ -83,9 +83,9 @@ public sealed class SyncLibraryRunTests
     {
         await using var host = await StartAsync();
         await host.AddFileAsync(
-            host.Configuration.CovePaths[0].Path + "/shared/unknown.mp4", await host.Library.SceneAsync());
+            host.LibraryFolder + "/shared/unknown.mp4", await host.Library.SceneAsync());
 
-        var ran = await SyncAsync(host);
+        var ran = await host.SyncLibraryAsync();
 
         Assert.Empty(ran.DeclaredUnitCounts);
         Assert.Empty(ran.Units);
@@ -105,7 +105,7 @@ public sealed class SyncLibraryRunTests
             ? stopping.CancelAsync()
             : Task.CompletedTask;
 
-        var ran = await SyncAsync(host, stopping);
+        var ran = await host.SyncLibraryAsync(stopping: stopping);
 
         Assert.StartsWith("1 scene added, then cancelled. ", ran.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
@@ -132,13 +132,6 @@ public sealed class SyncLibraryRunTests
 
     private static async Task PressAsync(WhisparrSyncHost host)
         => Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false })).JobId);
-
-    private static async Task<RecordingJobProgress> SyncAsync(
-        WhisparrSyncHost host, CancellationTokenSource? stopping = null)
-    {
-        await PressAsync(host);
-        return await host.RunJobsAsync(stopping);
-    }
 
     private static string InWhisparr(string library, string path)
         => WhisparrDouble.RootFolder + path[library.Length..];

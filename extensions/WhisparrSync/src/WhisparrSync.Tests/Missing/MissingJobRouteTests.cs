@@ -20,7 +20,7 @@ public sealed class MissingJobRouteTests
     public async Task ThePressIsAnsweredWithOneJobAndNothingIsSentBeforeItRuns(
         string entity, string route, string? verb, int ticked, string description)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
 
         var queued = await host.PostAsync<MissingBulkEnqueued>(
             $"entity/{entity}/missing/{route}", verb is null ? null : Body(verb, ticked));
@@ -39,11 +39,11 @@ public sealed class MissingJobRouteTests
     [InlineData(MissingJobs.UnmonitorAll)]
     public async Task AStudioCoveHidesFromTheCallerIsRefusedAndNoJobIsQueued(string route)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         host.Authorization.Denying(EntityKinds.Studio, 1);
         host.Caller = WhisparrSyncHost.CallerHolding(Permissions.StudiosRead, Permissions.ExtensionsConfigure);
 
-        var answered = await MissingJobs.PostAsync(host, "entity/studio/1/missing/" + route, Body("monitor", 1));
+        var answered = await host.PostRawAsync("entity/studio/1/missing/" + route, Body("monitor", 1));
 
         Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
         Assert.Empty(host.Jobs.Enqueued);
@@ -60,11 +60,11 @@ public sealed class MissingJobRouteTests
     public async Task ASelectionNoPageCanMakeIsRefusedAndNoJobIsQueued(
         int ticked, string? id = null, int length = 1, string kind = "studio")
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         var ids = Enumerable.Range(0, ticked).Select(at => id ?? new string('a', length) + (length == 1 ? $"{at}" : ""));
 
-        var answered = await MissingJobs.PostAsync(
-            host, $"entity/{kind}/1/missing/{MissingJobs.Ticked}", new { providerSceneIds = ids });
+        var answered = await host.PostRawAsync(
+            $"entity/{kind}/1/missing/{MissingJobs.Ticked}", new { providerSceneIds = ids });
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Jobs.Enqueued);
@@ -76,20 +76,12 @@ public sealed class MissingJobRouteTests
     [InlineData(MissingJobs.UnmonitorAll)]
     public async Task EveryListedSceneOfATagIsRefusedAndNoJobIsQueued(string route)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
 
-        var answered = await MissingJobs.PostAsync(host, "entity/tag/1/missing/" + route);
+        var answered = await host.PostRawAsync("entity/tag/1/missing/" + route);
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await ExampleLibrary.StartAsync(held: true);
-        Assert.True((await host.GetAsync<SetupCheckView>("setup")).Ready);
-        host.Whisparr.Forget();
-        return host;
     }
 
     private static object Body(string verb, int ticked)

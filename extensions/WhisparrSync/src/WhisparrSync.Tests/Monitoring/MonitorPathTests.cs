@@ -123,8 +123,8 @@ public sealed class MonitorPathTests
         host.Whisparr.AnswersAfterAWrite("studio/" + ExampleLibrary.Studio, () => readBack switch
         {
             "nothing" => new HttpResponseMessage(HttpStatusCode.NotFound),
-            "a failure" => new HttpResponseMessage(HttpStatusCode.InternalServerError),
-            "no answer" => throw new HttpRequestException("The connection was lost."),
+            "a failure" => WhisparrDouble.Error(),
+            "no answer" => WhisparrDouble.Lost(),
             "too long an answer" => WhisparrDouble.TooLong(),
             "an unmonitored studio" => Changed("monitored", false),
             _ => Changed("afterDate", null),
@@ -243,7 +243,7 @@ public sealed class MonitorPathTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Put, "studio/editor")
-            ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+            ? WhisparrDouble.Error()
             : null;
 
         var view = await host.PressEntityAsync("monitor", FutureScenes);
@@ -299,7 +299,7 @@ public sealed class MonitorPathTests
         host.Whisparr.MetadataSource["locked"] = false;
         await host.HoldSetupAsync();
         host.Whisparr.Answering = sent => sent.ToString() == lost
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : null;
 
         var answered = await host.PostAsync<JsonObject>("entity/studio/1/" + verb, FutureScenes);

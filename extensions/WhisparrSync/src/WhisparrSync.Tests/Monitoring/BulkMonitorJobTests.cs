@@ -1,4 +1,3 @@
-using System.Net;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -52,7 +51,7 @@ public sealed class BulkMonitorJobTests
         var absent = await host.AddStudioAsync(ExampleLibrary.OtherScene);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Put, "studio/editor")
             && sent.Json!["studioIds"]![0]!.GetValue<int>() == refusedId
-                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                ? WhisparrDouble.Error()
                 : null;
 
         var progress = await host.RunSelectionAsync(
@@ -130,7 +129,7 @@ public sealed class BulkMonitorJobTests
         }
 
         host.Whisparr.Answering = sent => sent.Route.StartsWith("studio/", StringComparison.Ordinal)
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : null;
 
         var progress = await host.RunSelectionAsync(verb, [.. studios]);

@@ -80,7 +80,7 @@ public sealed class RefusalPrecedenceTests
             "GET studio/" + ExampleLibrary.OtherScene when host.Whisparr.Writes.Count > 0
                 => new HttpResponseMessage(HttpStatusCode.NotFound),
             "POST studio" when reasons.Contains(MonitorRefusalKind.InstanceRefused)
-                => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+                => WhisparrDouble.Error(),
             _ => null,
         };
         return studio;

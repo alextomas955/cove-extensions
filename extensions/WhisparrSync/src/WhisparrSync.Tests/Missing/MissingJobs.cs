@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -36,17 +34,6 @@ internal static class MissingJobs
     public static JsonObject Holds(WhisparrSyncHost host, string scene, bool monitored = false)
         => host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio), monitored);
 
-    public static void Excludes(WhisparrSyncHost host, string scene)
-        => host.Whisparr.Exclusions.Add(new()
-        {
-            ["id"] = 900 + host.Whisparr.Exclusions.Count,
-            ["foreignId"] = scene,
-            ["reason"] = "manual",
-        });
-
-    public static Task<HttpResponseMessage> PostAsync(WhisparrSyncHost host, string below, object? body = null)
-        => host.Http.PostAsJsonAsync(host.Route(below), body ?? new { }, TestContext.Current.CancellationToken);
-
     /// <summary>Queues the job. A route for every listed scene takes no scenes and has its own verb.</summary>
     public static async Task QueueAsync(WhisparrSyncHost host, string route, string verb, params string[] ticked)
     {
@@ -75,20 +62,14 @@ internal static class MissingJobs
         };
     }
 
-    public static HttpResponseMessage Error() => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}");
-
-    public static HttpResponseMessage Lost() => throw new HttpRequestException("The connection was lost.");
-
     public static bool IsWorks(SentRequest sent) => sent.Route == $"studio/{ExampleLibrary.Studio}/works";
 
     /// <summary>The number Whisparr has given the scene.</summary>
-    public static int NumberOf(WhisparrSyncHost host, string scene) => RowOf(host, scene)["id"]!.GetValue<int>();
+    public static int NumberOf(WhisparrSyncHost host, string scene)
+        => host.Whisparr.SceneRow(scene)["id"]!.GetValue<int>();
 
     public static bool IsMonitored(WhisparrSyncHost host, string scene)
-        => RowOf(host, scene)["monitored"]!.GetValue<bool>();
-
-    private static JsonObject RowOf(WhisparrSyncHost host, string scene)
-        => host.Whisparr.Scenes.Single(row => row["foreignId"]!.GetValue<string>() == scene);
+        => host.Whisparr.SceneRow(scene)["monitored"]!.GetValue<bool>();
 
     private static string RouteFor(string route, string verb)
         => route == Ticked || verb == "monitor" ? route : UnmonitorAll;

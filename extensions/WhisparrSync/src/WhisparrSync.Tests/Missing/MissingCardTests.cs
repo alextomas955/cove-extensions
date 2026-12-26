@@ -72,7 +72,7 @@ public sealed class MissingCardTests
         await using var host = await StartAsync();
         Hold(host, "a");
         host.Whisparr.Answering = sent
-            => AsksTheQueue(sent) ? throw new HttpRequestException("The connection was lost.") : null;
+            => AsksTheQueue(sent) ? WhisparrDouble.Lost() : null;
 
         var page = await PageAsync(host);
 

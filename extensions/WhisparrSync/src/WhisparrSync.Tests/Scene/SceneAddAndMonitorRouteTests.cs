@@ -9,7 +9,7 @@ public sealed class SceneAddAndMonitorRouteTests
     [Fact]
     public async Task AddSendsTheSceneOnceAndUnmonitored()
     {
-        await using var host = await StartAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
@@ -26,7 +26,7 @@ public sealed class SceneAddAndMonitorRouteTests
     [Fact]
     public async Task ASceneOlderThanItsStudiosDateIsAddedByOnePress()
     {
-        await using var host = await StartAsync(held: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio)["afterDate"] = "2021-01-01";
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
@@ -43,9 +43,9 @@ public sealed class SceneAddAndMonitorRouteTests
     [InlineData("monitor", true)]
     public async Task ARequestWhoseAnswerIsLostIsNotSentAgain(string pressed, bool held)
     {
-        await using var host = await StartAsync(held, monitored: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
         host.Whisparr.AnsweringAfter = sent => host.Whisparr.Writes.Contains(sent)
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : null;
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
@@ -59,7 +59,7 @@ public sealed class SceneAddAndMonitorRouteTests
     [InlineData("unmonitor", false)]
     public async Task MonitorAndUnmonitorSetTheFlagOfTheSceneAndSendNothingElse(string pressed, bool monitored)
     {
-        await using var host = await StartAsync(held: true, monitored: !monitored);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: !monitored);
         var scene = host.Whisparr.Scenes[0];
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
@@ -77,19 +77,12 @@ public sealed class SceneAddAndMonitorRouteTests
     [InlineData("unmonitor", false, SceneRefusalKind.WhisparrHasNoEntryForScene)]
     public async Task NothingIsSentWhereThereIsNothingToChange(string pressed, bool held, SceneRefusalKind refusal)
     {
-        await using var host = await StartAsync(held);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held);
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
 
         Assert.Equal(refusal, said.Refusal);
         Assert.Empty(host.Whisparr.Writes);
-    }
-
-    private static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)
-    {
-        var host = await ExampleLibrary.StartAsync(held, monitored);
-        host.Whisparr.Forget();
-        return host;
     }
 
     private static IEnumerable<string> Sent(WhisparrSyncHost host)

@@ -1,9 +1,6 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using WhisparrSync.Connection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -51,7 +48,7 @@ public sealed class ListedScenesTests
         await using var host = await StartAsync();
         await StudioAsync(host, ExampleLibrary.Studio, "a");
 
-        await host.PostAsync<EntityMonitoringView>("entity/studio/1/scope", new { scope = "futureScenes" });
+        await host.PressEntityAsync("scope", new { scope = "futureScenes" });
 
         Assert.Empty(host.Jobs.Enqueued);
     }
@@ -134,7 +131,7 @@ public sealed class ListedScenesTests
         await StudioAsync(host, ExampleLibrary.Studio, "a", "b");
         await StudioAsync(host, OtherStudio, "c");
         host.Whisparr.Answering = sent => sent.Route == $"studio/{OtherStudio}/works"
-            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+            ? WhisparrDouble.Error()
             : null;
 
         var progress = await RunAsync(host, "bulk", selected);
@@ -172,14 +169,12 @@ public sealed class ListedScenesTests
     private static async Task<RecordingJobProgress> RunAsync(
         WhisparrSyncHost host, string press, int[] studios, CancellationTokenSource? stopping = null)
     {
-        var asked = press == "bulk"
-            ? await host.Http.PostAsJsonAsync(
-                host.Route("entities/bulk-monitor"),
-                new { entityType = "studios", verb = "monitor", scope = "allScenes", entityIds = studios },
-                TestContext.Current.CancellationToken)
-            : await host.Http.PostAsJsonAsync(
-                host.Route("entity/studio/1/" + press), new { scope = "allScenes" }, TestContext.Current.CancellationToken);
-        asked.EnsureSuccessStatusCode();
+        if (press == "bulk")
+        {
+            return await host.RunSelectionAsync("monitor", studios, "allScenes", stopping);
+        }
+
+        await host.PressEntityAsync(press, new { scope = "allScenes" });
         return await host.RunJobsAsync(stopping);
     }
 }

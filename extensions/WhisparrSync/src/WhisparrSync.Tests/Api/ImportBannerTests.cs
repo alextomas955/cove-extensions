@@ -247,7 +247,7 @@ public sealed class ImportBannerTests
     }
 
     private static string OnDisk(WhisparrSyncHost host)
-        => host.Configuration.CovePaths.Single().Path + Arrived[Root.Length..];
+        => host.LibraryFolder + Arrived[Root.Length..];
 
     // Written and not recorded, so Cove does not know the file yet.
     private static async Task PutFileAsync(WhisparrSyncHost host)

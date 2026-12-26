@@ -68,7 +68,8 @@ internal sealed partial class WhisparrSyncHost
     }
 
     /// <summary>Stores the profile every add names, as the settings page does.</summary>
-    public async Task ChooseProfileAsync(int id, string chosenAt = WhisparrDouble.Address)
+    public async Task ChooseProfileAsync(
+        int id, string chosenAt = WhisparrDouble.Address, string name = "HD Films")
     {
         var stored = await StoredOptionsAsync();
         await StoreOptionsAsync(stored with
@@ -78,19 +79,19 @@ internal sealed partial class WhisparrSyncHost
                 ChosenAddValues = new ChosenAddValues
                 {
                     Address = chosenAt,
-                    QualityProfile = new ChosenQualityProfile { Id = id, Name = "HD Films" },
+                    QualityProfile = new ChosenQualityProfile { Id = id, Name = name },
                 },
             },
         });
     }
 
-    /// <summary>How a job ends the unit of one selected entity.</summary>
+    /// <summary>How a job ends the unit of one selected entity or scene.</summary>
     public static ReportedUnit Unit(
-        int coveId, JobUnitOutcome outcome, MonitorRefusalKind refusal = MonitorRefusalKind.None)
+        int coveId, JobUnitOutcome outcome, Enum? refusal = null)
         => new(
             coveId.ToString(CultureInfo.InvariantCulture),
             outcome,
-            refusal == MonitorRefusalKind.None ? null : refusal.ToString(),
+            refusal?.ToString(),
             Disposed: true);
 
     /// <summary>Queues a selection of studios and runs it to the end.</summary>
@@ -99,6 +100,14 @@ internal sealed partial class WhisparrSyncHost
     {
         await PostAsync<JobEnqueued>(
             "entities/bulk-monitor", new { entityType = "studios", verb, scope, entityIds = studios });
+        return await RunJobsAsync(stopping);
+    }
+
+    /// <summary>Presses "Add my scenes" for the whole library and runs the job to the end.</summary>
+    public async Task<RecordingJobProgress> SyncLibraryAsync(
+        bool alsoMonitor = false, CancellationTokenSource? stopping = null)
+    {
+        Assert.NotNull((await PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor })).JobId);
         return await RunJobsAsync(stopping);
     }
 

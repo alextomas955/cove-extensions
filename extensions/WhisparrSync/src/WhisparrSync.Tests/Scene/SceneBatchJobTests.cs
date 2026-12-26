@@ -1,13 +1,10 @@
-using System.Globalization;
 using System.Net;
-using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
@@ -75,10 +72,12 @@ public sealed class SceneBatchJobTests
                 return null;
             }
 
-            return status == 0
-                ? throw new HttpRequestException("The connection was lost.")
-                : WhisparrDouble.Json(
-                    (HttpStatusCode)status, body ?? new string(' ', (int)WhisparrTransport.MaxResponseBytes + 1));
+            return (status, body) switch
+            {
+                (0, _) => WhisparrDouble.Lost(),
+                (_, null) => WhisparrDouble.TooLong((HttpStatusCode)status),
+                _ => WhisparrDouble.Json((HttpStatusCode)status, body),
+            };
         };
 
         var ran = await RunAsync(host, "add", [1, 2, excluded, failing]);
@@ -88,10 +87,10 @@ public sealed class SceneBatchJobTests
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
         Assert.Equal(
             [
-                Unit(1, JobUnitOutcome.Succeeded, SceneRefusalKind.None),
-                Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.WhisparrAlreadyHoldsThisScene),
-                Unit(excluded, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded),
-                Unit(failing, JobUnitOutcome.Failed, refusal),
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.WhisparrAlreadyHoldsThisScene),
+                WhisparrSyncHost.Unit(excluded, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded),
+                WhisparrSyncHost.Unit(failing, JobUnitOutcome.Failed, refusal),
             ],
             ran.Units);
     }
@@ -109,7 +108,7 @@ public sealed class SceneBatchJobTests
         var ran = await RunAsync(host, verb, [1]);
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal([Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded)], ran.Units);
+        Assert.Equal([WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded)], ran.Units);
     }
 
     [Theory]
@@ -159,9 +158,9 @@ public sealed class SceneBatchJobTests
         Assert.Equal("Whisparr is searching for 1 scene. 2 skipped.", Assert.Single(ran.Summaries));
         Assert.Equal(
             [
-                Unit(1, JobUnitOutcome.Succeeded, SceneRefusalKind.None),
-                Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrIsNotMonitoringThisScene),
-                Unit(notHeld, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrHasNoEntryForScene),
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrIsNotMonitoringThisScene),
+                WhisparrSyncHost.Unit(notHeld, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrHasNoEntryForScene),
             ],
             ran.Units);
     }
@@ -208,7 +207,8 @@ public sealed class SceneBatchJobTests
             (excluded["foreignId"]!.GetValue<string>(), excluded["movieTitle"]!.GetValue<string>()));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, "movie/list"));
         Assert.Equal("2 scenes excluded, 1 already excluded.", Assert.Single(ran.Summaries));
-        Assert.Equal(Unit(done, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
+        Assert.Equal(
+            WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
     }
 
     // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene. Once
@@ -241,7 +241,8 @@ public sealed class SceneBatchJobTests
         Assert.Equal([$"DELETE exclusions/{entry}"], Sent(host));
         Assert.Equal(
             "1 scene removed from the exclusion list, 1 already not excluded.", Assert.Single(ran.Summaries));
-        Assert.Equal(Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsNotExcluded), ran.Units[^1]);
+        Assert.Equal(
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsNotExcluded), ran.Units[^1]);
     }
 
     // The job reads the library as System, so what the person who started it may see is decided apart.
@@ -257,7 +258,8 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             ExampleLibrary.OwnedScene, Assert.Single(host.Whisparr.Writes).Json!["foreignId"]!.GetValue<string>());
         Assert.Equal("1 scene added, 1 skipped.", Assert.Single(ran.Summaries));
-        Assert.Equal(Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene), ran.Units[^1]);
+        Assert.Equal(
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene), ran.Units[^1]);
         Assert.Equal(
             [(Permissions.VideosRead, EntityKinds.Video, 1), (Permissions.VideosRead, EntityKinds.Video, 2)],
             host.Authorization.Asked);
@@ -272,7 +274,8 @@ public sealed class SceneBatchJobTests
         var ran = await RunAsync(host, "add", [1]);
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal([Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene)], ran.Units);
+        Assert.Equal(
+            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene)], ran.Units);
     }
 
     [Fact]
@@ -285,9 +288,7 @@ public sealed class SceneBatchJobTests
             scenes.Add(await host.Library.SceneAsync($"44444444-4444-4444-8444-44444444444{more}"));
         }
 
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "movie")
-            ? throw new HttpRequestException("The connection was lost.")
-            : null;
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "movie");
 
         var ran = await RunAsync(host, "unmonitor", [.. scenes]);
 
@@ -364,18 +365,8 @@ public sealed class SceneBatchJobTests
         return await host.RunJobsAsync(stopping);
     }
 
-    private static ReportedUnit Unit(int scene, JobUnitOutcome outcome, SceneRefusalKind said)
-        => new(
-            scene.ToString(CultureInfo.InvariantCulture),
-            outcome,
-            said is SceneRefusalKind.None ? null : said.ToString(),
-            Disposed: true);
-
     private static string Unmonitors(WhisparrSyncHost host, string scene)
-        => $"PATCH movie/{RowOf(host, scene)["id"]}";
-
-    private static JsonObject RowOf(WhisparrSyncHost host, string scene)
-        => host.Whisparr.Scenes.Single(row => row["foreignId"]!.GetValue<string>() == scene);
+        => $"PATCH movie/{host.Whisparr.SceneRow(scene)["id"]}";
 
     private static IEnumerable<string> Sent(WhisparrSyncHost host)
         => host.Whisparr.Writes.Select(sent => sent.ToString());

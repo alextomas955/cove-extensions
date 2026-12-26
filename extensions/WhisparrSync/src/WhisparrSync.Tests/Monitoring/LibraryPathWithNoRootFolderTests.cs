@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -18,7 +17,7 @@ public sealed class LibraryPathWithNoRootFolderTests
         await using var host = await ExampleLibrary.StartAsync(held: false);
         await AddSceneAsync(host, "/data2", ExampleLibrary.OtherScene);
 
-        var ending = await SyncAsync(host);
+        var ending = (await host.SyncLibraryAsync()).Summaries[^1];
 
         Assert.Equal(
             ExampleLibrary.OwnedScene,
@@ -38,7 +37,7 @@ public sealed class LibraryPathWithNoRootFolderTests
         await AddSceneAsync(host, "/data2", ExampleLibrary.OwnedScene);
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
 
-        var ending = await SyncAsync(host);
+        var ending = (await host.SyncLibraryAsync()).Summaries[^1];
 
         Assert.Empty(ImportedPaths(host));
         Assert.Equal(
@@ -61,7 +60,7 @@ public sealed class LibraryPathWithNoRootFolderTests
         await StatePathAsync(host, folder, "/data2");
         host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
 
-        var ending = await SyncAsync(host);
+        var ending = (await host.SyncLibraryAsync()).Summaries[^1];
 
         Assert.Contains("then Whisparr stopped answering", ending, StringComparison.Ordinal);
         Assert.Equal(
@@ -77,7 +76,7 @@ public sealed class LibraryPathWithNoRootFolderTests
         await using var host = await StartAsync();
         await AddSceneAsync(host, "/config/clips", ExampleLibrary.OwnedScene);
 
-        await SyncAsync(host);
+        await host.SyncLibraryAsync();
 
         Assert.Equal(
             WhisparrDouble.RootFolder,
@@ -104,12 +103,6 @@ public sealed class LibraryPathWithNoRootFolderTests
     // Cove finds where Whisparr sees a library folder on its own only inside a root folder.
     private static Task<JsonObject> StatePathAsync(WhisparrSyncHost host, string folder, string instancePath)
         => host.PutAsync<JsonObject>("addressing/folder-mappings", new { coveRoot = folder, instancePath });
-
-    private static async Task<string> SyncAsync(WhisparrSyncHost host)
-    {
-        await host.PostAsync<JobEnqueued>("sync/run", new { alsoMonitor = false });
-        return (await host.RunJobsAsync()).Summaries[^1];
-    }
 
     private static IEnumerable<string> ImportedPaths(WhisparrSyncHost host)
         => host.Whisparr.Commands

@@ -56,6 +56,9 @@ internal sealed partial class WhisparrDouble
         return row;
     }
 
+    /// <summary>The row of a scene this instance holds.</summary>
+    public JsonObject SceneRow(string foreignId) => Scenes.Single(row => Text(row, "foreignId") == foreignId);
+
     /// <summary>Records a file against a held scene in place of the one it had, as an import would.</summary>
     public JsonObject HoldsFile(JsonObject scene, string path, long size)
     {

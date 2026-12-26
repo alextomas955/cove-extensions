@@ -20,7 +20,7 @@ public sealed class BulkReflectOwnedTests
     public async Task EachStudioThatIsMonitoredGetsTheFilesOfItsOwnScenesLinked()
     {
         await using var host = await StartWithTwoStudiosAsync();
-        var library = Library(host);
+        var library = host.LibraryFolder;
         var unnamed = await host.Library.StudioAsync();
         await host.AddFileAsync(
             library + "/unnamed/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, unnamed));
@@ -70,7 +70,7 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
             progress.Units.Select(unit => unit.Outcome));
-        Assert.Empty(WhisparrSyncHost.LinksIn(Library(host)));
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     // A job can wait behind a long one, so what the route checked may be gone when it starts.
@@ -104,7 +104,7 @@ public sealed class BulkReflectOwnedTests
 
         Assert.Equal(
             "2 studios monitored. No files were linked. " + ConnectionChangedException.Reason, progress.Summaries[^1]);
-        Assert.Empty(WhisparrSyncHost.LinksIn(Library(host)));
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     [Theory]
@@ -122,7 +122,7 @@ public sealed class BulkReflectOwnedTests
         {
             if (sent.ToString() == stopsAt
                 && host.Whisparr.Studios.Count == 2
-                && WhisparrSyncHost.LinksIn(Library(host)).Count == links)
+                && WhisparrSyncHost.LinksIn(host.LibraryFolder).Count == links)
             {
                 await stopping.CancelAsync();
             }
@@ -133,10 +133,8 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
         Assert.All(host.Whisparr.Studios, studio => Assert.True(studio["monitored"]!.GetValue<bool>()));
-        Assert.Equal(links, WhisparrSyncHost.LinksIn(Library(host)).Count);
+        Assert.Equal(links, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
     }
-
-    private static string Library(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
 
     private static async Task<WhisparrSyncHost> StartWithTwoStudiosAsync()
     {
@@ -144,7 +142,7 @@ public sealed class BulkReflectOwnedTests
         var second = await host.AddStudioAsync(Second);
         host.Whisparr.Knows(SceneOfSecond, Second);
         await host.AddFileAsync(
-            Library(host) + "/second/scene.mp4", await host.Library.SceneAsync(SceneOfSecond, second));
+            host.LibraryFolder + "/second/scene.mp4", await host.Library.SceneAsync(SceneOfSecond, second));
         return host;
     }
 }

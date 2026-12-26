@@ -13,7 +13,7 @@ public sealed class EntityLinkTests
     public async Task TheFileOfASceneGetsASecondNameThatWhisparrImportsAndNoCopyIsMade(string kind)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
 
         await LinkAsync(host, kind);
 
@@ -28,7 +28,7 @@ public sealed class EntityLinkTests
     public async Task ASecondRunMakesNoSecondLinkAndImportsNothing()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await LinkAsync(host, "studio");
         var links = WhisparrSyncHost.LinksIn(library);
         host.Whisparr.Forget();
@@ -44,7 +44,7 @@ public sealed class EntityLinkTests
     public async Task WhereNoFolderForLinksCanBeMadeNothingIsLinkedOrImportedAndTheRunSaysWhy()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         var answer = host.Whisparr.HoldBack(HttpMethod.Get, "studio/" + ExampleLibrary.Studio);
 
         var running = LinkAsync(host, "studio");
@@ -66,7 +66,7 @@ public sealed class EntityLinkTests
     public async Task AFileOnAnotherDeviceIsNotCopiedAndTheRunSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         host.PutOnAnotherDevice(library + "/drive");
         await host.AddFileAsync(
             library + "/drive/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));

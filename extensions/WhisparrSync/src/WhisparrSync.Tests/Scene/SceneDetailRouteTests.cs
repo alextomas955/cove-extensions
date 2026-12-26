@@ -29,7 +29,7 @@ public sealed class SceneDetailRouteTests
         string quality, int cutoff, bool upgradeAllowed, string? cutoffName)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        host.Whisparr.HoldsFile(OwnedIn(host), "/data/elsewhere/scene.mp4", 10);
+        host.Whisparr.HoldsFile(host.Whisparr.SceneRow(ExampleLibrary.OwnedScene), "/data/elsewhere/scene.mp4", 10);
         var profile = host.Whisparr.QualityProfiles[0]!;
         profile["items"] = new JsonArray(JsonNode.Parse(quality));
         profile["cutoff"] = cutoff;
@@ -55,7 +55,7 @@ public sealed class SceneDetailRouteTests
         await using var host = await ExampleLibrary.StartAsync(held: true, monitored);
         if (whisparrHasAFile)
         {
-            host.Whisparr.HoldsFile(OwnedIn(host), "/data/elsewhere/scene.mp4", 10);
+            host.Whisparr.HoldsFile(host.Whisparr.SceneRow(ExampleLibrary.OwnedScene), "/data/elsewhere/scene.mp4", 10);
         }
 
         var scene = coveHasAFile ? 1 : await host.Library.SceneAsync(ExampleLibrary.OtherScene);
@@ -117,7 +117,7 @@ public sealed class SceneDetailRouteTests
     public async Task ProfilesThatWereNotReadAreSaidSoAndTheRestOfTheSceneIsShown(int status, string body)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        host.Whisparr.HoldsFile(OwnedIn(host), "/data/elsewhere/scene.mp4", 10);
+        host.Whisparr.HoldsFile(host.Whisparr.SceneRow(ExampleLibrary.OwnedScene), "/data/elsewhere/scene.mp4", 10);
         AnswerWith(host, "qualityprofile", status, body);
 
         Assert.Equal(
@@ -137,7 +137,7 @@ public sealed class SceneDetailRouteTests
         host.Whisparr.Queue.Add(new JsonObject
         {
             ["id"] = 1,
-            ["movieId"] = OwnedIn(host)["id"]!.GetValue<int>(),
+            ["movieId"] = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["id"]!.GetValue<int>(),
             ["status"] = "downloading",
             ["trackedDownloadStatus"] = "ok",
             ["trackedDownloadState"] = "downloading",
@@ -183,9 +183,6 @@ public sealed class SceneDetailRouteTests
     private static Task<SceneDetailView> ReadAsync(WhisparrSyncHost host, int scene = 1)
         => host.GetAsync<SceneDetailView>($"scene/{scene}");
 
-    private static JsonObject OwnedIn(WhisparrSyncHost host)
-        => host.Whisparr.Scenes.Single(row => row["foreignId"]!.GetValue<string>() == ExampleLibrary.OwnedScene);
-
     // A status of zero is a connection lost before any answer.
     private static void AnswerWith(WhisparrSyncHost host, string route, int status, string body)
         => host.Whisparr.Answering = sent =>
@@ -196,7 +193,7 @@ public sealed class SceneDetailRouteTests
             }
 
             return status == 0
-                ? throw new HttpRequestException("The connection was lost.")
+                ? WhisparrDouble.Lost()
                 : WhisparrDouble.Json((HttpStatusCode)status, body);
         };
 }

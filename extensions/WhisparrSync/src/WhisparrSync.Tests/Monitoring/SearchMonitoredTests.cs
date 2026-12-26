@@ -1,4 +1,3 @@
-using System.Net;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -105,5 +104,5 @@ public sealed class SearchMonitoredTests
     }
 
     private static HttpResponseMessage? Refusing(SentRequest sent)
-        => sent.Is(HttpMethod.Post, "command") ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null;
+        => sent.Is(HttpMethod.Post, "command") ? WhisparrDouble.Error() : null;
 }
