@@ -51,6 +51,7 @@ public sealed partial class WhisparrSync
         // Bounded to one page of scenes: a longer body is one no page of this surface can produce,
         // and the run's cost grows with what it carries.
         if (!TryReadEntity(route, out var entityKind)
+            || !Enum.IsDefined(request.Verb)
             || request is not { ProviderSceneIds.Count: > 0 }
             || request.ProviderSceneIds.Count > MaxMissingPerPage
             || !request.ProviderSceneIds.All(IsBoundedSceneId))
