@@ -3925,14 +3925,31 @@
       "FolderAgreementRootLine": {
         "required": [
           "root",
+          "state",
+          "instancePath",
+          "mapping",
           "refusal",
-          "pathsTried",
-          "mapping"
+          "pathsTried"
         ],
         "type": "object",
         "properties": {
           "root": {
             "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LibraryPathState"
+          },
+          "instancePath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mapping": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "refusal": {
             "oneOf": [
@@ -3949,12 +3966,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "mapping": {
-            "type": [
-              "null",
-              "string"
-            ]
           }
         }
       },
@@ -4252,6 +4263,17 @@
             ]
           }
         }
+      },
+      "LibraryPathState": {
+        "enum": [
+          "found",
+          "notFoundInWhisparr",
+          "noScannedVideo",
+          "needsScannedVideo",
+          "needsPath",
+          "notRead",
+          "noLongerALibraryPath"
+        ]
       },
       "LibraryStatusRefusalKind": {
         "enum": [

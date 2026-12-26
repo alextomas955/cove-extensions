@@ -349,16 +349,20 @@ internal sealed class MonitorHost : IAsyncDisposable
             resolved => new ReportedRootPort(
                 resolved.GetRequiredService<WhisparrClientSource>(),
                 host._tables.NewCredentials(),
-                new ReportedRootCache(TimeProvider.System),
+                resolved.GetRequiredService<ReportedRootCache>(),
                 NullLogger<ReportedRootPort>.Instance));
-        builder.Services.AddSingleton(
+
+        // Scoped, because it reads the stored paths once and one instance would answer every later
+        // request from that reading.
+        builder.Services.AddScoped(
             resolved => new FolderAddressPort(
                 host._sampleFiles,
                 libraryPort,
                 resolved.GetRequiredService<ReportedRootPort>(),
                 options,
-                new FolderAgreementCache(TimeProvider.System),
+                resolved.GetRequiredService<FolderAgreementCache>(),
                 NullLogger<FolderAddressPort>.Instance));
+        builder.Services.AddScoped<LibraryPathReader>();
         host.SceneIdentities = new EntitySceneIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.SceneIdentities);
         host.LibraryScenes = new LibrarySceneIdentityPort(host._db, options);

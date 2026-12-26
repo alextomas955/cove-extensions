@@ -242,7 +242,16 @@ test("a first run draws the files that did not arrive below the setup card", asy
 });
 
 const SETTLED_FOLDER: FolderAgreementView = {
-  roots: [{ root: "/media", mapping: "/data/media", refusal: null, pathsTried: [] }],
+  roots: [
+    {
+      root: "/media",
+      state: "found",
+      instancePath: "/data/media",
+      mapping: "/data/media",
+      refusal: null,
+      pathsTried: [],
+    },
+  ],
 };
 
 const EVERY_ROW = ["Change Whisparr", "Change Import webhook", "Change Folder /media"];
@@ -814,8 +823,23 @@ test("a folder whose path a root folder check asks for is listed with that check
   );
   onRoute("GET", "addressing/folder-mappings", {
     roots: [
-      { root: "/other", mapping: null, refusal: "nothingResolved", pathsTried: [] },
-      { root: "/media", mapping: "/data/media", refusal: null, pathsTried: [] },
+      {
+        root: "/other",
+        state: "needsPath",
+        instancePath: null,
+        mapping: null,
+        refusal: "nothingResolved",
+        pathsTried: [],
+      },
+      {
+        root: "/unneeded",
+        state: "notFoundInWhisparr",
+        instancePath: null,
+        mapping: null,
+        refusal: "nothingResolved",
+        pathsTried: [],
+      },
+      ...SETTLED_FOLDER.roots,
     ],
   });
   render(withQueryClient(<WhisparrSyncPage />));

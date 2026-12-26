@@ -17,6 +17,7 @@ import {
 } from "./settingsCopy";
 import {
   asksForAPath,
+  foldersWithARow,
   reasonFor,
   saveAnswerSentence,
   saveSettled,
@@ -43,16 +44,53 @@ function lineFor(
   pathsTried: string[] = [],
   mapping: string | null = null,
 ): FolderAgreementRootLine {
-  return { root, refusal, pathsTried, mapping };
+  return { root, state: "needsPath", instancePath: null, refusal, pathsTried, mapping };
 }
 
 function settledLineFor(root: string, mapping: string): FolderAgreementRootLine {
-  return { root, refusal: null, pathsTried: [], mapping };
+  return { root, state: "found", instancePath: mapping, refusal: null, pathsTried: [], mapping };
 }
 
 function answered(result: FolderMappingSaveResult): FolderSaveAnswer {
   return { kind: "answered", result };
 }
+
+describe("which folders have a row", () => {
+  const unstated = (state: FolderAgreementRootLine["state"]) => ({
+    ...lineFor("/media", "nothingResolved"),
+    state,
+  });
+
+  it("leaves out a folder with no stated path that nothing needs", () => {
+    expect(
+      foldersWithARow([
+        unstated("found"),
+        unstated("notFoundInWhisparr"),
+        unstated("noScannedVideo"),
+        unstated("notRead"),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("has one for a folder that needs something, and for every stated path", () => {
+    const lines = [
+      unstated("needsPath"),
+      unstated("needsScannedVideo"),
+      settledLineFor("/archive", "/data/archive"),
+      { ...settledLineFor("/old", "/data/old"), state: "noLongerALibraryPath" as const },
+    ];
+
+    expect(foldersWithARow(lines)).toEqual(lines);
+  });
+
+  it("shows a stated path alone while Whisparr could not be asked about it", () => {
+    const rows = foldersWithARow([
+      { ...lineFor("/media", "probeCouldNotBeRead", [], "/data/media"), state: "notRead" },
+    ]);
+
+    expect(rows.map(stateOf)).toEqual(["settled"]);
+  });
+});
 
 describe("each folder says what happened to it", () => {
   it("gives the reason where nothing resolved", () => {

@@ -1,6 +1,5 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Tests.Addressing;
 
@@ -82,112 +81,6 @@ public sealed class OutboundRefusalProjectorTests
         Assert.Equal("/mnt/media", Assert.Single(moved).InstanceRoot);
 
         Assert.Empty(OutboundRefusalProjector.WithMapping(moved, CoveRoot, "  "));
-    }
-
-    [Fact]
-    public void TheViewCarriesOneLinePerRootTheInstanceCouldNotSee()
-    {
-        var view = OutboundRefusalProjector.View(
-            [
-                new OutboundRootRefusal
-                {
-                    Root = CoveRoot,
-                    Refusal = FolderAgreementRefusal.NothingResolved,
-                    PathsTried = ["/data/Blue Harbor/a.mp4"],
-                },
-            ],
-            []);
-
-        var line = Assert.Single(view.Roots);
-        Assert.Equal(CoveRoot, line.Root);
-        Assert.Equal(FolderAgreementRefusal.NothingResolved, line.Refusal);
-        Assert.Equal(["/data/Blue Harbor/a.mp4"], line.PathsTried);
-        Assert.Null(line.Mapping);
-    }
-
-    // A root that vanished the moment its path worked could not be reviewed or withdrawn through
-    // the product at all.
-    [Fact]
-    public void ARootWhoseStoredPathIsWorkingReadsAsALineCarryingThatPath()
-    {
-        var view = OutboundRefusalProjector.View(
-            [], [new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = "/data" }]);
-
-        var line = Assert.Single(view.Roots);
-        Assert.Equal(CoveRoot, line.Root);
-        Assert.Equal("/data", line.Mapping);
-        Assert.Empty(line.PathsTried);
-    }
-
-    [Fact]
-    public void AStoreHoldingNeitherARefusalNorAPathReadsAsNoLines()
-        => Assert.Empty(OutboundRefusalProjector.View([], []).Roots);
-
-    // A page already showing refusals keeps them where the reader last saw them when a root below
-    // starts working.
-    [Fact]
-    public void ARefusedRootReadsBeforeAWorkingOne()
-    {
-        var view = OutboundRefusalProjector.View(
-            [
-                new OutboundRootRefusal
-                {
-                    Root = "/shared",
-                    Refusal = FolderAgreementRefusal.InstanceDeclaresNoRoot,
-                },
-            ],
-            [new OutboundRootMapping { CoveRoot = CoveRoot, InstanceRoot = "/data" }]);
-
-        Assert.Equal(["/shared", CoveRoot], view.Roots.Select(line => line.Root));
-        Assert.Equal(FolderAgreementRefusal.InstanceDeclaresNoRoot, view.Roots[0].Refusal);
-    }
-
-    // A root with a mapping stored can still be refused, because the instance's answer decides on
-    // every run. The two are one line even where the spellings differ by a trailing separator.
-    [Fact]
-    public void TheMappingInForceTravelsBesideTheRootItWasSuppliedFor()
-    {
-        var view = OutboundRefusalProjector.View(
-            [
-                new OutboundRootRefusal
-                {
-                    Root = CoveRoot,
-                    Refusal = FolderAgreementRefusal.NothingResolved,
-                    PathsTried = ["/gone/Blue Harbor/a.mp4"],
-                },
-            ],
-            [new OutboundRootMapping { CoveRoot = CoveRoot + "/", InstanceRoot = "/gone" }]);
-
-        var line = Assert.Single(view.Roots);
-        Assert.Equal("/gone", line.Mapping);
-        Assert.Equal(FolderAgreementRefusal.NothingResolved, line.Refusal);
-    }
-
-    // A folder under none of the library roots is refused with an empty root. A line for it would
-    // ask for a path for nothing.
-    [Fact]
-    public void ARefusalNamingNoRootHasNoLine()
-    {
-        var view = OutboundRefusalProjector.View(
-            [
-                new OutboundRootRefusal
-                {
-                    Root = "",
-                    Refusal = FolderAgreementRefusal.FolderUnderNoLibraryRoot,
-                },
-                new OutboundRootRefusal
-                {
-                    Root = CoveRoot,
-                    Refusal = FolderAgreementRefusal.NothingResolved,
-                    PathsTried = ["/data/Blue Harbor/a.mp4"],
-                },
-            ],
-            []);
-
-        var line = Assert.Single(view.Roots);
-        Assert.Equal(CoveRoot, line.Root);
-        Assert.Equal(FolderAgreementRefusal.NothingResolved, line.Refusal);
-        Assert.Equal(["/data/Blue Harbor/a.mp4"], line.PathsTried);
     }
 
     private static FolderAddressRefusal Refused(

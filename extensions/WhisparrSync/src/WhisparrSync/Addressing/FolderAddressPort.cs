@@ -111,6 +111,9 @@ internal sealed class FolderAddressPort(
     FolderAgreementCache cache,
     ILogger<FolderAddressPort> log)
 {
+    private static readonly FolderAgreementReading NotAsked =
+        new(null, FolderAgreementRefusal.ProbeCouldNotBeRead, []) { Unanswered = true };
+
     private WhisparrSyncOptions? _stored;
 
     /// <summary><paramref name="folder"/> as <paramref name="target"/> spells it.</summary>
@@ -174,11 +177,7 @@ internal sealed class FolderAddressPort(
             cache.Hold(target, coveRoot, reading.InstanceRoot, reading);
         }
 
-        return new AddressedFolder(
-            reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried)
-        {
-            Unanswered = reading.Unanswered,
-        };
+        return Addressed(coveRoot, reading);
     }
 
     /// <summary>
@@ -197,21 +196,57 @@ internal sealed class FolderAddressPort(
         ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        // Read before the cache is asked, not inside the establishing path: a held reading taken
-        // under a path that has since been withdrawn or changed must lose to the store.
-        var stated = OutboundRefusalProjector.MappingFor(
-            (await StoredAsync(ct).ConfigureAwait(false))
-                .InstanceSettings.OutboundMappings,
-            coveRoot);
+        var stated = await StatedForAsync(coveRoot, ct).ConfigureAwait(false);
 
-        var reading = cache.Held(target, coveRoot, stated)
-            ?? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false);
+        return Addressed(
+            coveRoot,
+            cache.Held(target, coveRoot, stated)
+                ?? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false));
+    }
 
-        return new AddressedFolder(reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried)
+    /// <summary>What each of <paramref name="coveRoots"/> agrees with, in the same order.</summary>
+    /// <remarks>
+    /// Once a request gets no answer, the instance is asked nothing more: each further root would
+    /// wait out the same timeout. The roots left over read as not answered, and that is not held, so
+    /// the next reader asks about them.
+    /// </remarks>
+    public async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(
+        FolderAddressTarget target, IReadOnlyList<string> coveRoots, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(coveRoots);
+
+        var agreed = new List<AddressedFolder>(coveRoots.Count);
+        var answers = true;
+        foreach (var coveRoot in coveRoots)
+        {
+            var stated = await StatedForAsync(coveRoot, ct).ConfigureAwait(false);
+            if (cache.Held(target, coveRoot, stated) is not { } reading)
+            {
+                reading = answers
+                    ? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false)
+                    : NotAsked;
+                answers = !reading.Unanswered;
+            }
+
+            agreed.Add(Addressed(coveRoot, reading));
+        }
+
+        return agreed;
+    }
+
+    private static AddressedFolder Addressed(string coveRoot, FolderAgreementReading reading)
+        => new(reading.InstanceRoot, reading.Refusal, coveRoot, reading.Tried)
         {
             Unanswered = reading.Unanswered,
         };
-    }
+
+    // Read before the cache is asked, not inside the establishing path: a held reading taken under a
+    // path that has since been withdrawn or changed must lose to the store.
+    private async Task<string?> StatedForAsync(string coveRoot, CancellationToken ct)
+        => OutboundRefusalProjector.MappingFor(
+            (await StoredAsync(ct).ConfigureAwait(false)).InstanceSettings.OutboundMappings,
+            coveRoot);
 
     private async Task<FolderAgreementReading> EstablishAsync(
         FolderAddressTarget target, string coveRoot, string? stated, CancellationToken ct)

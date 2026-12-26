@@ -67,11 +67,29 @@ function lineFor(
   pathsTried: string[] = [`${root}/scene/clip.mp4`],
   mapping: string | null = null,
 ): FolderAgreementRootLine {
-  return { root, refusal: "nothingResolved", pathsTried, mapping };
+  return {
+    root,
+    state: "needsPath",
+    instancePath: null,
+    refusal: "nothingResolved",
+    pathsTried,
+    mapping,
+  };
 }
 
 function settledLineFor(root: string, mapping: string): FolderAgreementRootLine {
-  return { root, refusal: null, pathsTried: [], mapping };
+  return { root, state: "found", instancePath: mapping, refusal: null, pathsTried: [], mapping };
+}
+
+function lineWithNoVideoFor(root: string, mapping: string | null): FolderAgreementRootLine {
+  return {
+    root,
+    state: "needsScannedVideo",
+    instancePath: null,
+    refusal: "noFileToProbeWith",
+    pathsTried: [],
+    mapping,
+  };
 }
 
 function viewOf(...roots: FolderAgreementRootLine[]): FolderAgreementView {
@@ -281,7 +299,7 @@ test("a folder nothing resolved for and one whose path works show a field each",
 });
 
 test("a folder with nothing to ask about states it and offers no field", async () => {
-  reads = [viewOf({ root: "/empty", refusal: "noFileToProbeWith", pathsTried: [], mapping: null })];
+  reads = [viewOf(lineWithNoVideoFor("/empty", null))];
 
   const page = await mount();
 
@@ -292,14 +310,7 @@ test("a folder with nothing to ask about states it and offers no field", async (
 });
 
 test("a folder with a stated path and nothing to probe with offers only the withdrawal", async () => {
-  reads = [
-    viewOf({
-      root: "/media",
-      refusal: "noFileToProbeWith",
-      pathsTried: [],
-      mapping: "/data/media",
-    }),
-  ];
+  reads = [viewOf(lineWithNoVideoFor("/media", "/data/media"))];
 
   const page = await mount();
 
@@ -309,12 +320,7 @@ test("a folder with a stated path and nothing to probe with offers only the with
 });
 
 test("pressing that withdrawal sends no path, whatever is left typed under the folder", async () => {
-  const withdrawable: FolderAgreementRootLine = {
-    root: "/media",
-    refusal: "noFileToProbeWith",
-    pathsTried: [],
-    mapping: "/data/media",
-  };
+  const withdrawable = lineWithNoVideoFor("/media", "/data/media");
   // The draft survives the re-read that turns /media into a line with no field. So the press below
   // meets a draft nothing on screen can reach.
   reads = [viewOf(lineFor("/media"), lineFor("/archive")), viewOf(withdrawable)];

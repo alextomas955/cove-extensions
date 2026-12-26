@@ -76,9 +76,8 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapGet(FolderMappingsRoute,
-            (ICurrentPrincipalAccessor principal, OptionsStore options, ICoveLibraryPort library,
-             CancellationToken ct)
-                => ReadFolderMappingsAsync(principal, options, library, ct))
+            (ICurrentPrincipalAccessor principal, IServiceScopeFactory scopes, CancellationToken ct)
+                => ReadFolderMappingsAsync(principal, scopes, ct))
             .WithName("WhisparrSyncGetFolderMappings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -318,31 +317,15 @@ public sealed partial class WhisparrSync
                 ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.ImportHealth));
     }
 
-    // The configure tier, for the reason above. The answer's size is the stored aggregate's, not
-    // the library's.
     internal static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
         ReadFolderMappingsAsync(
-            ICurrentPrincipalAccessor principal,
-            OptionsStore options,
-            ICoveLibraryPort library,
-            CancellationToken ct)
-    {
-        if (!HasConfigurePermission(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        // Only a check or a run over a root clears its refusal, and neither visits a path that is no
-        // longer a library path.
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var instance = stored.InstanceSettings;
-        var libraryRoots = library.ReadLibraryRoots();
-        return TypedResults.Ok(
-            OutboundRefusalProjector.View(
-                [.. instance.OutboundRefusals.Where(
-                    refusal => libraryRoots.Any(root => SameRoot(root, refusal.Root)))],
-                instance.OutboundMappings));
-    }
+            ICurrentPrincipalAccessor principal, IServiceScopeFactory scopes, CancellationToken ct)
+        => HasConfigurePermission(principal)
+            ? TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
+                .ConfigureAwait(false))
+            : new ForbiddenProblem();
 
     // A typed mapping is stored only where the probe found the library's own sample file at the
     // size the library holds. A path taken on trust would attach the wrong file to a scene with

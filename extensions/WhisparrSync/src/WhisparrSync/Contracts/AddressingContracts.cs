@@ -80,31 +80,68 @@ public enum FolderAgreementRefusal
     FolderUnderNoLibraryRoot,
 }
 
-/// <summary>One Cove library root a path or a refusal is stored for.</summary>
+/// <summary>What the settings page says about one Cove library folder.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum LibraryPathState
+{
+    /// <summary>The folder has a path on the instance.</summary>
+    Found,
+
+    /// <summary>
+    /// The instance has the folder under no path Cove knows, and nothing has needed it to. Cove may
+    /// hold folders the instance has nothing to do with, so a reader has nothing to correct.
+    /// </summary>
+    NotFoundInWhisparr,
+
+    /// <summary>
+    /// Cove holds no scanned video in the folder to look for, and nothing has needed its path.
+    /// </summary>
+    NoScannedVideo,
+
+    /// <summary>
+    /// Cove holds no scanned video in the folder, and a check or a run needed its path or a reader
+    /// stated one. No typed path can be checked until Cove holds a video there.
+    /// </summary>
+    NeedsScannedVideo,
+
+    /// <summary>
+    /// The folder has no path on the instance, and a check or a run needed one, a reader stated one
+    /// that no longer works, or more than one path fits. A reader has to state the path.
+    /// </summary>
+    NeedsPath,
+
+    /// <summary>The instance could not be asked, or its answer could not be read.</summary>
+    NotRead,
+
+    /// <summary>
+    /// A path is stored for the folder, and the folder is no longer one of the host's library paths.
+    /// </summary>
+    NoLongerALibraryPath,
+}
+
+/// <summary>One Cove library folder and the path the instance reaches it at.</summary>
 /// <remarks>
-/// Refusal is what the last run left, and a line with no refusal always carries a Mapping, because
-/// a root with neither has no line. PathsTried holds at most
+/// InstancePath is the path in force. It is null except where State is
+/// <see cref="LibraryPathState.Found"/>. Mapping is the path a reader stated, and null where Cove
+/// works the path out itself, so a line with both states a path the reader set. Mapping stays beside
+/// a Refusal, because the instance's answer decides on every read.
+/// <para>
+/// Refusal says why InstancePath is null, as the instance answers now. It is also null where the
+/// folder is no longer a library path. PathsTried holds at most
 /// <see cref="OutboundRootRefusal.PathsTriedKept"/> paths and is empty where nothing is refused.
-/// Mapping can sit beside a refusal, because a mapped root can still be refused: the instance's
-/// answer decides on every run.
+/// </para>
 /// </remarks>
 public sealed record FolderAgreementRootLine(
     string Root,
+    LibraryPathState State,
+    string? InstancePath,
+    string? Mapping,
     FolderAgreementRefusal? Refusal,
-    IReadOnlyList<string> PathsTried,
-    string? Mapping);
+    IReadOnlyList<string> PathsTried);
 
-/// <summary>
-/// The Cove library roots a path or a refusal is stored for, as the settings page reads them.
-/// </summary>
+/// <summary>Every Cove library folder, as the settings page reads them.</summary>
 /// <remarks>
-/// A projection of the stored aggregates, never a live options type. Its size is the library root
-/// count times <see cref="OutboundRootRefusal.PathsTriedKept"/>, a property of what is stored and
-/// not of a truncation applied here.
-/// <para>
-/// A root with nothing stored either way has no line. A root a path is stored for keeps its line
-/// once that path works, because the field that withdraws the path sits beside the line.
-/// </para>
-/// <para>Roots lists the refused roots in stored order, then the roots a path is stored for.</para>
+/// Roots has one line for each of the host's configured library paths, in the host's order, then one
+/// for each stored path whose folder is no longer one of them.
 /// </remarks>
 public sealed record FolderAgreementView(IReadOnlyList<FolderAgreementRootLine> Roots);

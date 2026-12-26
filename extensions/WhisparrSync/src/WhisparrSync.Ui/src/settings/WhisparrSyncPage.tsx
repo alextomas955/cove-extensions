@@ -35,7 +35,7 @@ import { SettingsCard } from "./SettingsCard";
 import { LIBRARY_SYNC_ID, SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
-import { stateOf } from "./folderAgreementLogic";
+import { foldersWithARow, stateOf } from "./folderAgreementLogic";
 import {
   isFirstRun,
   saveUnavailability,
@@ -189,7 +189,7 @@ function Connected({
     />
   );
 
-  const lines = folders.view?.roots ?? [];
+  const lines = foldersWithARow(folders.view?.roots ?? []);
   const asked =
     steps.checks === "current" && needsAStatedPath(checks)
       ? lines.filter((line) => stateOf(line) === "needsAPath")
