@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <!--
-    The linking seam calls the platform for a hard link and a file identity, neither of which the
+    TreeLinkPort calls the platform for a hard link and a file identity, neither of which the
     runtime exposes. The source-generated interop stubs marshal through pointers, so the generator
     refuses to emit without this (SYSLIB1062). Nothing else in this project is unsafe, and the
     generated stubs are the only place a pointer appears.

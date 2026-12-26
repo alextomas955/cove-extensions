@@ -43,7 +43,7 @@ public sealed class WhisparrRenamingTests
         await using var host = await StartAsync(scenes: scenes, folders: true);
         var before = host.Whisparr.MediaManagement.DeepClone();
 
-        Assert.True(await SettleAsync(host));
+        await SettleAsync(host);
 
         Assert.False(FoldersOn(host));
         host.Whisparr.MediaManagement["autoRenameFolders"] = true;
@@ -76,14 +76,29 @@ public sealed class WhisparrRenamingTests
     }
 
     [Theory]
-    [InlineData(RenamerState.Absent)]
-    [InlineData(RenamerState.Disabled)]
-    [InlineData(RenamerState.Unresolvable)]
-    public async Task WithRenamerNotActiveWhisparrIsNotAsked(RenamerState state)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithRenamerNotActiveWhisparrIsNotAsked(bool installed)
     {
-        var presence = await RenamerHost.PresenceAsync(state);
-        await using var host = await WhisparrSyncHost.StartAsync(
-            alsoReplacing: services => services.Replace(ServiceDescriptor.Singleton(presence)));
+        await using var host = await WhisparrSyncHost.StartAsync();
+        SetNaming(host, movies: true, scenes: true);
+        if (installed)
+        {
+            host.Renamer.Install();
+            await host.Renamer.DisableAsync();
+        }
+
+        await SettleAsync(host);
+
+        Assert.Empty(host.Whisparr.Requests);
+        Assert.Null(await RecordedAsync(host));
+    }
+
+    [Fact]
+    public async Task WithACoveThatCannotSayWhetherRenamerIsActiveWhisparrIsNotAsked()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync(alsoReplacing: services => services.Replace(
+            ServiceDescriptor.Singleton(new RenamerPresence(new ServiceCollection().BuildServiceProvider()))));
         SetNaming(host, movies: true, scenes: true);
 
         await SettleAsync(host);
@@ -118,7 +133,7 @@ public sealed class WhisparrRenamingTests
         await using var host = await StartAsync(scenes: true, folders: true);
         host.Whisparr.Answering = Refusing(refusesNaming ? "config/naming" : "config/mediamanagement");
 
-        Assert.True(await SettleAsync(host));
+        await SettleAsync(host);
 
         Assert.Equal(refusesNaming, Flags(host).Scenes);
         Assert.Equal(!refusesNaming, FoldersOn(host));
@@ -282,17 +297,22 @@ public sealed class WhisparrRenamingTests
         DropsTheConnection,
     }
 
-    // A held reading still warns about the settings the write just turned off.
+    // A held reading still warns about the settings the worker just turned off.
     [Fact]
-    public async Task AWriteDropsTheHeldSetupReading()
+    public async Task AWriteOfTheWorkerDropsTheHeldSetupReading()
     {
-        await using var host = await StartAsync(scenes: true);
+        await using var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));
+        SetNaming(host, movies: false, scenes: true);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        host.Renamer.Install();
+        await host.GetAsync<SetupCheckView>("setup");
+        host.Whisparr.Forget();
+
+        await worker.WakeAsync();
         await host.GetAsync<SetupCheckView>("setup");
 
-        await SettleAsync(host);
-        await host.GetAsync<SetupCheckView>("setup");
-
-        Assert.Equal(2, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "system/status")));
+        Assert.False(Flags(host).Any);
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "system/status"));
     }
 
     private static readonly WhisparrRenamingView NothingToOffer = new(false, false, false, false, false);
@@ -312,13 +332,10 @@ public sealed class WhisparrRenamingTests
         return host;
     }
 
-    // As the background worker asks for it.
-    private static async Task<bool> SettleAsync(WhisparrSyncHost host)
-    {
-        using var scope = host.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<WhisparrRenaming>()
-            .SettleAsync(TestContext.Current.CancellationToken);
-    }
+    // A save of the connection asks Whisparr for nothing but the settings that rename files.
+    private static async Task SettleAsync(WhisparrSyncHost host)
+        => await host.PutAsync<WhisparrSyncSettingsSaveResult>(
+            "settings", new { connection = new { address = WhisparrDouble.Address } });
 
     private static Task<RenamingActionResult> ActAsync(WhisparrSyncHost host, string action)
         => host.PostAsync<RenamingActionResult>("setup/renaming", new { action });

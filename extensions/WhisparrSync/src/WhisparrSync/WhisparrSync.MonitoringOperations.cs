@@ -356,7 +356,7 @@ public sealed partial class WhisparrSync
         return new MonitorResolution(view, CoversTheBackCatalogue(kind, scope));
     }
 
-    // A refusal the answering seam read for itself outranks the status, for the reason
+    // A refusal the client stated itself outranks the status, for the reason
     // MonitoringProjector.Classify states.
     private static MonitorRefusalKind RefusalIn(MonitoringProjector.EntityAnswer answer)
         => (answer.Refusal, answer.Reading) switch

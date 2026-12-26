@@ -6,11 +6,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Api;
@@ -87,12 +85,12 @@ public sealed class EndpointPermissionTests
     // other route starts with none held, which would hide that its handler took one.
     private static async Task HoldAReadingWhereOneIsRequiredAsync(WhisparrSyncHost host, RouteCase route)
     {
-        host.Services.GetRequiredService<SetupReadingHold>().Drop();
+        host.Caller = WhisparrSyncHost.CallerHolding("*");
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { });
         if (host.Routes.Single(mounted => Mounted(mounted, host) == route.Mounted).Metadata
             .GetOrderedMetadata<IProducesResponseTypeMetadata>()
             .Any(answer => answer.StatusCode == StatusCodes.Status409Conflict))
         {
-            host.Caller = WhisparrSyncHost.CallerHolding("*");
             Assert.True((await host.GetAsync<SetupCheckView>("setup")).Ready);
         }
 
