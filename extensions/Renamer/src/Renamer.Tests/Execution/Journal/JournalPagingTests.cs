@@ -240,7 +240,7 @@ public sealed class JournalPagingTests
 
     private static async Task<(DbContext db, SqliteConnection conn)> ContextWithBudgetAsync(CommandBudget budget)
     {
-        var conn = new SqliteConnection("Data Source=:memory:");
+        var conn = CoveContextFactory.CreateConnection();
         await conn.OpenAsync(CancellationToken.None);
         var options = new DbContextOptionsBuilder<CoveContext>()
             .UseSqlite(conn)

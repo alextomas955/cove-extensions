@@ -16,7 +16,7 @@ public sealed class RenameChunkPlanningLoadTests
     private static async Task<(SqliteConnection Connection, DbContext Db, CommandCountingInterceptor Interceptor,
         ServiceProvider Provider)> OpenAsync()
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connection = CoveContextFactory.CreateConnection();
         await connection.OpenAsync();
         var interceptor = new CommandCountingInterceptor();
 

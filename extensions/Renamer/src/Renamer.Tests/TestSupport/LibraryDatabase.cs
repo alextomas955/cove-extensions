@@ -41,7 +41,7 @@ internal sealed class LibraryDatabase : IAsyncDisposable
 
     public static async Task<LibraryDatabase> CreateAsync()
     {
-        var conn = new SqliteConnection("Data Source=:memory:");
+        var conn = CoveContextFactory.CreateConnection();
         await conn.OpenAsync();
         var library = new LibraryDatabase(conn);
         await using var seed = library.NewContext();

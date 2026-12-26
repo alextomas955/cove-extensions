@@ -4,11 +4,12 @@
 // carries its own credential from one that does not. Flipping auth is instance-global, hence the
 // per-test harness rather than the worker-shared one.
 //
-// A logged-in browser holds a `cove_access_token` cookie, and the host's principal middleware falls
-// back to that cookie whenever a request carries no Authorization header - so an extension calling
-// plain `fetch` same-origin is authenticated by ambient authority and answers 200 either way. That
-// cookie also delivers the extension's own UI bundle (`/api/extensions/assets/...` requires
-// ExtensionsRead and a module import cannot carry a bearer), so the panel cannot mount without it.
+// A logged-in browser holds a `cove_access_token_<port>` cookie, and the host's principal
+// middleware falls back to that cookie whenever a request carries no Authorization header - so an
+// extension calling plain `fetch` same-origin is authenticated by ambient authority and answers 200
+// either way. That cookie also delivers the extension's own UI bundle (`/api/extensions/assets/...`
+// requires ExtensionsRead and a module import cannot carry a bearer), so the panel cannot mount
+// without it.
 //
 // So the panel mounts and reads with the cookie, then the cookie is dropped and the write is
 // exercised on the already-mounted panel. A logged-in session whose access cookie has lapsed is
@@ -24,6 +25,8 @@ import { RENAMER_EXTENSION } from "../lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 
 const ACCESS_COOKIE = "cove_access_token";
+// The host appends its port to the name, and still reads the name without one.
+const ACCESS_COOKIE_NAME = new RegExp(`^${ACCESS_COOKIE}(_\\d+)?$`);
 
 const test = base.extend({
   authHarness: [
@@ -67,11 +70,11 @@ async function putStoredOptions(harness, dataPathname, payload) {
  * cookie the host has since started setting on a second path, with nothing to say so.
  */
 async function dropAmbientAuthority(page) {
-  await page.context().clearCookies({ name: ACCESS_COOKIE });
+  await page.context().clearCookies({ name: ACCESS_COOKIE_NAME });
   expect(
-    (await page.context().cookies()).map((c) => c.name),
+    (await page.context().cookies()).map((c) => c.name).filter((n) => ACCESS_COOKIE_NAME.test(n)),
     `the ${ACCESS_COOKIE} cookie survived clearCookies - ambient authority is still in play, so a 200 below would prove nothing`,
-  ).not.toContain(ACCESS_COOKIE);
+  ).toEqual([]);
 }
 
 /**

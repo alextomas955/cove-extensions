@@ -2,6 +2,13 @@
 
 User-facing changes, newest first.
 
+## 0.7.0 - Needs Cove 1.9.0
+
+**Upgrade Cove to 1.9.0 before you update Renamer.** Below that, Cove will not load this version, and
+0.6.0 keeps working until you upgrade. No Renamer feature needs 1.9.0. The minimum moved because
+1.9.0 is the first Cove release with the fix for a high severity .NET vulnerability
+(CVE-2026-128145), and Renamer is now built and tested against it.
+
 ## 0.6.0 - Resolution labels that match Cove, and a settings page you can scan
 
 **This version needs Cove 1.7.0.** Below that, Cove will not load it, and 0.5.0 keeps working until

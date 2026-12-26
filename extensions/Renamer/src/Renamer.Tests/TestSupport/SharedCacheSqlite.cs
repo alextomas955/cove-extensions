@@ -27,7 +27,7 @@ internal sealed class SharedCacheSqlite : IAsyncDisposable
 
     private SqliteConnection OpenConnection()
     {
-        var conn = new SqliteConnection(ConnectionString);
+        var conn = CoveContextFactory.CreateConnection(ConnectionString);
         conn.Open();
         using (var pragma = conn.CreateCommand())
         {
@@ -55,7 +55,7 @@ internal sealed class SharedCacheSqlite : IAsyncDisposable
         string name = "renamer-concurrency-" + Guid.NewGuid().ToString("N");
         string cs = $"Data Source={name};Mode=Memory;Cache=Shared";
 
-        var keepAlive = new SqliteConnection(cs);
+        var keepAlive = CoveContextFactory.CreateConnection(cs);
         await keepAlive.OpenAsync();
 
         var seedOptions = new DbContextOptionsBuilder<CoveContext>().UseSqlite(keepAlive).Options;
