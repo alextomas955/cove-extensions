@@ -252,6 +252,13 @@ public enum MonitorRefusalKind
     /// </remarks>
     AnswerTooLargeToRead,
 
+    /// <summary>The instance answered, and named no metadata source this product reads.</summary>
+    /// <remarks>
+    /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing, so its log
+    /// holds no reason.
+    /// </remarks>
+    MetadataSourceNotRead,
+
     /// <summary>The instance answered, and does not hold the entity.</summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing: it reported

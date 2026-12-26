@@ -26,8 +26,7 @@ public sealed partial class WhisparrSync
         var (setupRefusal, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (setupRefusal is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + setupRefusal);
-            return;
+            throw NothingDone(SetupGate.NothingChangedSentence + " " + setupRefusal, progress);
         }
 
         var acting = new BulkVerbs(this, batch, caller, checkedAddress, progress);
@@ -47,7 +46,8 @@ public sealed partial class WhisparrSync
         }
 
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
-        // and the reader still sees what it managed to do.
+        // and the reader still sees what it managed to do. A run whose every entity failed throws for
+        // the same reason, behind the cancellation so a stop stays a stop.
         var summary = acting.Linking.SetupRefusal is { } refused
             ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.AlreadyInThatState)
                 + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
@@ -56,16 +56,23 @@ public sealed partial class WhisparrSync
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
-            if (acting.Linking.ListsNotRead && marked.Outcome != MissingBulkRunOutcome.ScenesNotRead)
+            if (acting.Linking.ListsNotRead
+                && marked.Outcome
+                    is not (MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted))
             {
                 summary += " Some scene lists could not be read.";
             }
         }
 
+        if (acting.Linking.MarkingRefusal is { } markingRefused)
+        {
+            summary += " " + markingRefused;
+        }
+
         // Every entity's own unit closed with its monitoring, so a later step needs its own.
         if (acting.Linking.LeftWorkUndone)
         {
-            ReportUnfinishedLinking(progress);
+            ReflectOwnedJob.ReportUnfinished(progress);
         }
 
         progress.SetSummary(summary);
@@ -74,6 +81,11 @@ public sealed partial class WhisparrSync
         if (run.Outcome == MonitorBulkOutcomeKind.StoppedAnswering || acting.Linking.StoppedAnswering)
         {
             throw new WhisparrStoppedAnsweringException();
+        }
+
+        if (MonitoringBulkJob.EveryEntityFailed(run))
+        {
+            throw new InvalidOperationException(summary);
         }
     }
 
@@ -242,12 +254,16 @@ public sealed partial class WhisparrSync
         // The sentence a linking step that found setup incomplete ends on, having linked nothing.
         internal string? SetupRefusal { get; private set; }
 
+        // Why the listed scenes were not all marked, where the files are linked already.
+        internal string? MarkingRefusal { get; private set; }
+
         // The setup stopped the step, a file could not be linked, or a listed scene stayed unmarked.
         internal bool LeftWorkUndone
             => SetupRefusal is not null
+                || MarkingRefusal is not null
                 || _tally.Total.LeftFilesUnlinked
                 || ListsNotRead
-                || Marking is { Refused: > 0 };
+                || Marking is { Failed: > 0 };
 
         // Some entity was monitored with the scenes the instance already listed left unmonitored.
         internal bool MarksListed => _unmarked.Count > 0;
@@ -321,10 +337,26 @@ public sealed partial class WhisparrSync
 
             if (SetupRefusal is null && !StoppedAnswering)
             {
-                await MarkUnmarkedAsync(
-                    resolved.Binding.BaseAddress.ToString(), scopes, ct).ConfigureAwait(false);
+                try
+                {
+                    await MarkUnmarkedAsync(
+                        resolved.Binding.BaseAddress.ToString(), scopes, ct).ConfigureAwait(false);
+                }
+                catch (ConnectionChangedException changed)
+                {
+                    MarkingRefusal = changed.Message;
+                }
             }
         }
+
+        // One reason is stated beside the sum, so two different ones leave none.
+        private static MonitorRefusalKind ReasonFor(MissingBulkRun before, MissingBulkRun run)
+            => (before.NotAdded, run.NotAdded) switch
+            {
+                (0, _) => run.Refusal,
+                (_, 0) => before.Refusal,
+                _ => before.Refusal == run.Refusal ? run.Refusal : MonitorRefusalKind.None,
+            };
 
         // After every entity is linked, for the reason linking waits for every monitor.
         private async Task MarkUnmarkedAsync(
@@ -342,9 +374,11 @@ public sealed partial class WhisparrSync
                         new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
                         checkedAddress,
                         scopes,
+                        progress: null,
                         ct)
                     .ConfigureAwait(false);
-                ListsNotRead |= run.Outcome == MissingBulkRunOutcome.ScenesNotRead;
+                ListsNotRead |= run.Outcome
+                    is MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted;
                 var outcome = run.Outcome
                     is MissingBulkRunOutcome.Cancelled or MissingBulkRunOutcome.StoppedAnswering
                     ? run.Outcome
@@ -354,7 +388,11 @@ public sealed partial class WhisparrSync
                         outcome,
                         before.Marked + run.Marked,
                         before.AlreadyHeld + run.AlreadyHeld,
-                        before.Refused + run.Refused)
+                        before.Refused + run.Refused,
+                        Unanswered: before.Unanswered + run.Unanswered,
+                        NotHeld: before.NotHeld + run.NotHeld,
+                        NotAdded: before.NotAdded + run.NotAdded,
+                        Refusal: ReasonFor(before, run))
                     : run;
 
                 if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)

@@ -217,11 +217,11 @@ public sealed class SyncLibraryRouteTests
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A date gate's
     // entry is no person's choice, and a list that was not read cannot say the scene is not excluded.
     [Theory]
-    [InlineData(false, false, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.")]
-    [InlineData(true, false, "0 scenes added, 1 already in Whisparr, 1 monitored.")]
-    [InlineData(false, true, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.")]
+    [InlineData(false, false, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.", 0)]
+    [InlineData(true, false, "0 scenes added, 1 already in Whisparr, 1 monitored.", 0)]
+    [InlineData(false, true, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.", 1)]
     public async Task AnExcludedSceneWhisparrAlreadyHasIsMonitoredOnlyWhereADateGateExcludedIt(
-        bool byDateGate, bool listDoesNotArrive, string result)
+        bool byDateGate, bool listDoesNotArrive, string result, int failures)
     {
         await using var host = await HoldingHost();
         host.Client.HeldSceneCards[SecondScene] = new WhisparrHeldCard(false, false, HeldSceneId);
@@ -244,6 +244,29 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             byDateGate, host.Client.Verbs.Contains(nameof(IWhisparrClient.SetSceneMonitoredAsync)));
         Assert.StartsWith(result, progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.Equal(failures, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
+    }
+
+    [Fact]
+    public async Task ARunWhoseMonitoringWhisparrRefusedReportsAFailureBesideTheAddedScene()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host, alsoMonitor: true);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome!.Value));
+        Assert.StartsWith(
+            "1 scene added, 0 monitored, 1 not monitored.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
     }
 
     // A library sync offers every scene, so a read that cannot change the outcome is not sent.
@@ -367,6 +390,47 @@ public sealed class SyncLibraryRouteTests
             call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
+    [Fact]
+    public async Task ARunThatLeftAFileUnlinkedReportsAFailureBesideTheAddedScene()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(400, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome!.Value));
+    }
+
+    [Fact]
+    public async Task ARunWhoseEverySceneWasRefusedFailsRecordsNoSyncAndTakesTheCountsAgain()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(400, "[]"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal("0 scenes added, 1 failed.", failure.Message);
+        Assert.StartsWith(failure.Message, progress.Summaries[^1], StringComparison.Ordinal);
+        var read = await ReadPreviewAsync(host);
+        Assert.Null(read.LastSyncedAt);
+        Assert.Equal(1, read.View?.NotYetThere);
+    }
+
     // The second run finds the folder the first one made, so it reports none as created.
     [Fact]
     public async Task ARunOverScenesAnEarlierRunPlacedCountsNoFolderAsCreated()
@@ -391,7 +455,7 @@ public sealed class SyncLibraryRouteTests
     // The setup is read again when the run starts, minutes after the route answered. With the
     // hard-link setting turned off in between, every attached file would be copied in full.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
     {
         await using var host = await LinkingHost();
         var studioId = await host.SeedStudioAsync(null, null);
@@ -402,13 +466,33 @@ public sealed class SyncLibraryRouteTests
 
         await RunAsync(host);
         host.Setup = MonitorHost.NotReady;
-        await host.RunEnqueuedBatchAsync(progress);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
                 + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(progress.Summaries[^1], failure.Message);
+    }
+
+    // The page reads the summary of a failed run.
+    [Fact]
+    public async Task ARunThatGotNoAnswerAboutTheMetadataSourceFailsSayingWhy()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
+
+        const string reason =
+            "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
+        Assert.Equal(reason, failure.Message);
+        Assert.Equal(reason, Assert.Single(progress.Summaries));
     }
 
     // The run acts through a connection it resolves after its own checks, so a save between the two
@@ -509,21 +593,72 @@ public sealed class SyncLibraryRouteTests
         Assert.True(read.RecountFailed);
     }
 
-    // Whisparr stopped answering after the setup check passed, so the run offered no scene and has
-    // no sync to record.
+    // Every scene was offered by then, so the summary the run already set reads as a finished sync.
     [Fact]
-    public async Task ARunThatCouldNotReadTheAddDefaultsRecordsNoSync()
+    public async Task ARunCancelledWhileItCountsAgainSaysThatItStoppedAndHoldsTheCountAsFailed()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
+        using var stopping = new CancellationTokenSource();
+        host.Client.OnSceneBatchRead = () =>
+        {
+            if (host.Client.Verbs.Contains(nameof(IWhisparrClient.AddSceneAsync)))
+            {
+                stopping.Cancel();
+                stopping.Token.ThrowIfCancellationRequested();
+            }
+        };
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Equal(
+            "1 scene added, then stopped. 1 folder created, 1 file linked, 1 imported by Whisparr.",
+            progress.Summaries[^1]);
+        var read = await ReadPreviewAsync(host);
+        Assert.NotNull(read.LastSyncedAt);
+        Assert.Null(read.View);
+        Assert.True(read.RecountFailed);
+    }
+
+    // The run offered no scene, so it has no sync to record.
+    [Theory]
+    [InlineData(
+        200,
+        "Nothing was added. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
+    [InlineData(
+        401,
+        "Nothing was added. Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(
+        null, "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.")]
+    public async Task ARunWithNoAddDefaultsFailsWithTheReasonAndRecordsNoSync(int? status, string expected)
     {
         await using var host = await HoldingHost();
         var studioId = await host.SeedStudioAsync(null, null);
         await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        if (status is { } answered)
+        {
+            host.Client.Answering(
+                nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(answered, "[]"));
+        }
+        else
+        {
+            host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        }
 
         await RunAsync(host);
         var progress = new RecordingJobProgress();
-        await host.RunEnqueuedBatchAsync(progress);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.RunEnqueuedBatchAsync(progress));
 
-        Assert.Equal([SyncLibraryJob.NoInstanceLine], progress.Summaries);
+        Assert.Equal(expected, failure.Message);
+        Assert.Equal([expected], progress.Summaries);
+        Assert.Empty(progress.DeclaredUnitCounts);
         var read = await ReadPreviewAsync(host);
         Assert.Null(read.LastSyncedAt);
         Assert.False(read.RecountFailed);
@@ -556,7 +691,8 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.Equal(
-            "0 scenes added, 3 failed, then Whisparr stopped answering. 0 imported by Whisparr.",
+            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering. "
+                + "0 imported by Whisparr.",
             progress.Summaries[^1]);
         Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);
     }

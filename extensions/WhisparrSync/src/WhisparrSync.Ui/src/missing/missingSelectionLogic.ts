@@ -1,6 +1,7 @@
-/** What the tab says when a run is refused before it starts or leaves scenes unchanged. */
-import type { BulkJobStatus, MissingBulkEnqueued } from "../wire";
-import { RUN_WAS_NOT_STARTED, selectionRunFailed } from "../common/ui/copy";
+/** What the tab says when a run is refused before it starts or leaves a scene unchanged. */
+import type { MissingBulkEnqueued } from "../wire";
+import type { RunReport } from "../common/lib/runReport";
+import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import { describeGridState, fillNames } from "./missingStatesLogic";
 
 /**
@@ -15,36 +16,19 @@ export type SelectionOutcome =
 
 export const SELECTION_AT_REST: SelectionOutcome = { kind: "atRest" };
 
-/** How many of the scenes a finished run was given it left unchanged. Never zero. */
-export interface RunRefusals {
-  readonly refused: number;
-  readonly total: number;
-  /** The job's own summary, or null where it wrote none. */
-  readonly summary: string | null;
-}
-
-/** What a finished run left unchanged, or null where it changed every scene it was given. */
-export function runRefusalsOf(status: BulkJobStatus): RunRefusals | null {
-  const refused = status.entitiesRefused ?? 0;
-  return refused === 0
-    ? null
-    : { refused, total: status.entitiesTotal ?? refused, summary: status.summary };
-}
-
 /**
  * The answer to the selection buttons: why the last press started nothing, or else what the last run
- * left unchanged.
+ * reported.
  */
-export function selectionOutcomeLine(
+export function selectionReport(
   outcome: SelectionOutcome,
-  runRefusals: RunRefusals | null,
+  runReport: RunReport | null,
   provider: string,
   entityName: string,
-): string | null {
-  if (outcome.kind === "refused") return fillNames(outcome.sentence, provider, entityName);
-  if (runRefusals === null) return null;
-  const { refused, total, summary } = runRefusals;
-  return summary ?? selectionRunFailed(refused, total);
+): RunReport | null {
+  return outcome.kind === "refused"
+    ? { tone: "problem", line: fillNames(outcome.sentence, provider, entityName) }
+    : runReport;
 }
 
 /**

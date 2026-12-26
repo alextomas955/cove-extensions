@@ -75,7 +75,7 @@ public sealed class ContainedTransportFailureTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync("studios", "monitor", first, second);
-        await host.RunEnqueuedBatchAsync(progress);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
             [

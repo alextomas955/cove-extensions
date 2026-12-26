@@ -251,7 +251,7 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
         Assert.Equal(
-            "0 scenes added, 3 failed, then Whisparr stopped answering.",
+            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
             Assert.Single(progress.Summaries));
     }
 
@@ -291,7 +291,7 @@ public sealed class AddAllMissingRouteTests
 
     // The scene may be excluded, and an add would lift that.
     [Fact]
-    public async Task ASceneWhoseExclusionCouldNotBeReadIsSentNoAddAndCountsAsFailed()
+    public async Task ASceneWhoseExclusionCouldNotBeReadIsSentNoAddAndCountsAsUnanswered()
     {
         await using var host = await HoldingHost();
         host.Client.Answering(
@@ -302,11 +302,60 @@ public sealed class AddAllMissingRouteTests
 
         await host.AddAllMissingViewAsync("studio", studioId);
         var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 failed. ", Assert.Single(progress.Summaries), StringComparison.Ordinal);
+            "0 scenes added, 1 with no readable answer from Whisparr. ",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARunWhoseEverySceneWasRefusedIsRecordedAsFailed()
+    {
+        await using var host = await HoldingHost();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(400, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        var progress = new RecordingJobProgress();
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.StartsWith("0 scenes added, 2 failed. ", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
+    }
+
+    // The scenes were added and their files were not linked, which a completed status alone hides.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteAtTheLinkStepReportsAFailure()
+    {
+        await using var host = await HoldingHost();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+
+        await host.AddAllMissingViewAsync("studio", studioId);
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.StartsWith(
+            "1 scene added. No files were linked. ",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
     }
 
     // Read as a studio with no scene to add, the reader would look for IDs their videos already have.
@@ -319,18 +368,19 @@ public sealed class AddAllMissingRouteTests
 
         await host.AddAllMissingViewAsync("studio", studioId);
         host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
+        var progress = new RecordingJobProgress();
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
-        Assert.Equal(
-            "Nothing was added. Whisparr did not give Cove what it needs to add scenes. Check that "
-                + "Whisparr is running, then select Add my scenes again.",
-            failure.Message);
+        const string reason =
+            "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
+        Assert.Equal(reason, failure.Message);
+        Assert.Equal(reason, Assert.Single(progress.Summaries));
     }
 
     // The job can wait behind others for a long time after the route checked the setup.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
     {
         await using var host = await HoldingHost();
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -340,13 +390,15 @@ public sealed class AddAllMissingRouteTests
         await host.AddAllMissingViewAsync("studio", studioId);
         host.Client.Verbs.Clear();
         host.Setup = MonitorHost.NotReady;
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Empty(host.Client.Verbs);
         Assert.StartsWith(
             "Nothing was changed. Whisparr Sync setup is not finished.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     private static async Task<MonitorHost> HoldingHost()

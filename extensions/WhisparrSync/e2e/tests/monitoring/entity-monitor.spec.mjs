@@ -35,6 +35,7 @@ import {
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
 const HOW_TO_LINK_THIS_STUDIO =
   'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
+const ADD_REFUSED = "0 scenes added, 1 failed. 0 imported by Whisparr.";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -139,7 +140,7 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await monitored.click();
 
   // The instance refuses an identifier its metadata source does not know, so the one scene is
-  // offered and refused.
+  // offered and refused. A job in which every scene failed is a failed job.
   const enqueued = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith("/add-all-missing"),
   );
@@ -147,8 +148,9 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
     .getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING, exact: true })
     .click();
   const { jobId } = await (await enqueued).json();
-  expect(await followJob(api, jobId, "the add-all-missing run")).toMatchObject({
-    summary: "0 scenes added, 1 failed. 0 imported by Whisparr.",
+  await followJob(api, jobId, "the add-all-missing run", { ends: "failed" });
+  await expect(page.getByRole("status").filter({ hasText: ADD_REFUSED })).toBeVisible({
+    timeout: GESTURE_BUDGET_MS,
   });
 
   // Watched for a while, because a command the instance has not issued yet reads the same as one it

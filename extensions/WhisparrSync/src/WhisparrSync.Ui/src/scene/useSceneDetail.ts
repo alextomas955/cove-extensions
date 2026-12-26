@@ -18,6 +18,7 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
+import { endedRunReport } from "../common/lib/runReport";
 import {
   isReadinessRefusal,
   useRereadSetupOnRefusal,
@@ -84,16 +85,8 @@ function linkRunOf(
   status: UseQueryResult<BulkJobStatus, unknown>,
 ): SceneLinkRun | null {
   if (jobId === null || status.isError) return null;
-  switch (status.data?.status) {
-    case undefined:
-    case "pending":
-    case "running":
-      return { state: "running" };
-    case "completed":
-      return { state: "completed", summary: status.data.summary };
-    default:
-      return { state: "stopped" };
-  }
+  const report = endedRunReport(status.data);
+  return report === null ? { state: "running" } : { state: "ended", ...report };
 }
 
 interface SceneAction {
@@ -140,7 +133,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linkRun = linkRunOf(jobId, status);
 
   // The run ends long after the answer that started it, and what it changes is the scene's file.
-  const runEnded = linkRun !== null && linkRun.state !== "running";
+  const runEnded = linkRun?.state === "ended";
   const linkEndedAt = runEnded ? status.dataUpdatedAt : null;
 
   const query = useQuery({

@@ -53,6 +53,7 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read. Reload the page.",
+  metadataSourceNotRead: "Cove could not read which metadata source Whisparr uses.",
   instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload the page.",
   instanceDidNotReportTheChange:
     "Whisparr accepted the change but does not show it yet. Reload the page.",
@@ -427,23 +428,12 @@ describe("what the control says about a run the last action started", () => {
       },
     ],
     [
-      { state: "completed", summary: "3 files linked, 1 failed.", refusedAPart: true } as const,
-      { mark: "info", sentence: "3 files linked, 1 failed." },
+      { state: "ended", tone: "info", line: "3 files linked." } as const,
+      { mark: "info", sentence: "3 files linked." },
     ],
     [
-      { state: "completed", summary: null, refusedAPart: false } as const,
-      {
-        mark: "info",
-        sentence: "The job finished. The result is in Settings → Operations → Jobs.",
-      },
-    ],
-    [
-      { state: "stopped" } as const,
-      {
-        mark: "problem",
-        sentence:
-          "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
-      },
+      { state: "ended", tone: "problem", line: "3 files linked, 1 failed." } as const,
+      { mark: "problem", sentence: "3 files linked, 1 failed." },
     ],
   ])("states %o as its own line", (run, expected) => {
     expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);

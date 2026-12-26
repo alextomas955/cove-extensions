@@ -810,8 +810,13 @@ test("Monitor whose answer Whisparr lost still says so over a monitored studio",
 test.each([
   [
     "stopped",
-    jobStatus("failed"),
-    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+    jobStatus("cancelled", { summary: "2 files linked, then stopped." }),
+    "2 files linked, then stopped.",
+  ],
+  [
+    "failed with no summary",
+    jobStatus("failed", { error: "Whisparr stopped answering." }),
+    "Whisparr stopped answering.",
   ],
   [
     "left files unlinked",
@@ -969,7 +974,7 @@ test("a job that stops after its running notice was dismissed still says so", as
 
   await user.click(document.body);
   expect(notices()).toEqual([]);
-  state = "failed";
+  state = "cancelled";
 
   await waitFor(
     () => {

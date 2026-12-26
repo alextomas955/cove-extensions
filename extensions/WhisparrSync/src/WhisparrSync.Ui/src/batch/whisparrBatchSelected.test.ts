@@ -374,14 +374,13 @@ test("a run that left part of the selection unchanged states its summary over th
   await press(BULK_CLOSE);
 });
 
-// The host reports no counts for a run that reached no scene.
 test("a run the setup check stopped states its summary over the selection", async () => {
   const summary = "Nothing was changed. Whisparr Sync setup is not finished.";
   onRoute("POST", BATCH, () => ({ jobId: "job-stopped" }));
   onRoute(
     "GET",
     "job-status/job-stopped",
-    jobStatus("completed", {
+    jobStatus("failed", {
       id: "job-stopped",
       summary,
       entitiesTotal: null,

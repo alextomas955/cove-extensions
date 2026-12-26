@@ -31,7 +31,7 @@ import { catalogueGap, type CatalogueGap, type EntityCatalogueReading } from "./
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
 import { deriveGridState, fillNames, layoutFor, listNotReadSentence } from "./missingStatesLogic";
-import { selectionOutcomeLine } from "./missingSelectionLogic";
+import { selectionReport } from "./missingSelectionLogic";
 import type {
   MissingPageView,
   MissingTrackOutcome,
@@ -220,8 +220,10 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
 
   // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
   // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
-  const selectionLine = selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName);
-  const lineAboveCards = selectedIds.size === 0 ? selectionLine : null;
+  const report = selectionReport(state.bulk, state.runReport, provider, entityName);
+  const reportKind = report?.tone === "info" ? "muted" : "error";
+  const reportLine = report?.line ?? null;
+  const lineAboveCards = selectedIds.size === 0 ? reportLine : null;
 
   const refreshButton = useRefreshFocus(showsList);
 
@@ -397,7 +399,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           }}
           onSelectNone={selectNone}
           selectionMetadata={
-            <OutcomeLine kind="error" sentence={selectionLine} coveLinks={coveLinks} />
+            <OutcomeLine kind={reportKind} sentence={reportLine} coveLinks={coveLinks} />
           }
           selectionActions={
             <MissingSelectionActions
@@ -413,7 +415,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           renderOperations={() => listActions}
         >
           <OutcomeLine
-            kind="error"
+            kind={reportKind}
             sentence={lineAboveCards}
             coveLinks={coveLinks}
             className={lineAboveCards === null ? undefined : "mb-2"}
@@ -442,8 +444,8 @@ function useTicks({
   view: page,
   running,
   bulk,
-  runRefusals,
-}: Pick<MissingState, "view" | "running" | "bulk" | "runRefusals">) {
+  runReport,
+}: Pick<MissingState, "view" | "running" | "bulk" | "runReport">) {
   const loadedPageIds = useMemo(
     () => (page?.cards ?? []).map((card) => card.providerSceneId),
     [page],
@@ -456,9 +458,9 @@ function useTicks({
 
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
-  // idea what the run was working through. A run that left scenes unchanged keeps them, because the
-  // selection bar says so.
-  const runTookAll = running === null && bulk.kind === "atRest" && runRefusals === null;
+  // idea what the run was working through. A run that left a scene unchanged, or whose end is not
+  // known, keeps them, because the selection bar says so.
+  const runTookAll = running === null && bulk.kind === "atRest" && runReport === null;
   useEffect(() => {
     if (runTookAll) selectNone();
   }, [runTookAll, selectNone]);

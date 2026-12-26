@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { RunReport } from "../common/lib/runReport";
 import { PROVIDER_UNREACHABLE, RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
-  runRefusalsOf,
-  type RunRefusals,
   selectionOutcomeIn,
-  selectionOutcomeLine,
+  selectionReport,
   type SelectionOutcome,
 } from "./missingSelectionLogic";
 
-describe("selectionOutcomeLine", () => {
-  const line = (outcome: SelectionOutcome, refusals: RunRefusals | null) =>
-    selectionOutcomeLine(outcome, refusals, "StashDB", "this studio");
+describe("selectionReport", () => {
+  const report = (outcome: SelectionOutcome, runReport: RunReport | null) =>
+    selectionReport(outcome, runReport, "StashDB", "this studio");
 
   it("states nothing until a press has been refused or a run has left a scene unchanged", () => {
     const quiet: SelectionOutcome[] = [
@@ -20,51 +19,26 @@ describe("selectionOutcomeLine", () => {
       { kind: "started", jobId: "a-job" },
     ];
     for (const outcome of quiet) {
-      expect(line(outcome, null)).toBeNull();
+      expect(report(outcome, null)).toBeNull();
     }
   });
 
   it("states a refusal with the source and the entity named", () => {
     expect(
-      line({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
-    ).toBe("StashDB lists no scenes for this studio.");
+      report({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
+    ).toEqual({ tone: "problem", line: "StashDB lists no scenes for this studio." });
   });
 
-  it.each([
-    [{ refused: 2, total: 3, summary: null }, "2 of 3 scenes failed."],
-    [{ refused: 1, total: 1200, summary: null }, "1 of 1,200 scenes failed."],
-    [
-      { refused: 2, total: 3, summary: "1 scene monitored, 2 failed." },
-      "1 scene monitored, 2 failed.",
-    ],
-  ])("states what a finished run left unchanged: %o", (refusals, expected) => {
-    expect(line({ kind: "atRest" }, refusals)).toBe(expected);
-  });
-});
-
-describe("runRefusalsOf", () => {
-  const ended = {
-    id: "job-1",
-    status: "completed",
-    progress: 100,
-    subTask: null,
-    error: null,
-  } as const;
-
-  it.each([
-    [1, 2, { refused: 2, total: 3, summary: "1 scene monitored, 2 failed." }],
-    [3, 0, null],
-  ])("reads %i applied and %i refused out of 3 as %o", (applied, refused, expected) => {
-    expect(
-      runRefusalsOf({
-        ...ended,
-        summary: "1 scene monitored, 2 failed.",
-        entitiesTotal: 3,
-        entitiesApplied: applied,
-        entitiesRefused: refused,
-        entitiesPassedOver: 0,
-      }),
-    ).toEqual(expected);
+  it("states what the last run reported, until a press is refused", () => {
+    const skipped: RunReport = {
+      tone: "info",
+      line: "0 scenes monitored, 2 excluded in Whisparr.",
+    };
+    expect(report({ kind: "atRest" }, skipped)).toEqual(skipped);
+    expect(report({ kind: "refused", sentence: RUN_WAS_NOT_STARTED }, skipped)).toEqual({
+      tone: "problem",
+      line: RUN_WAS_NOT_STARTED,
+    });
   });
 });
 

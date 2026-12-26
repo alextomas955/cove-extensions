@@ -19,14 +19,13 @@ import {
   DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
   DOWNLOAD_REASON_IS_IN_WHISPARR,
   downloadStage,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
-  RUN_DID_NOT_FINISH,
-  RUN_FINISHED,
   SCENE_ADD,
   SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
@@ -43,6 +42,7 @@ import {
   VERB_LABEL,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
+import type { RunReport } from "../common/lib/runReport";
 import type { NoticeText } from "../common/ui/Notice";
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
@@ -185,6 +185,7 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   severalIdentitiesInThisNamespace: null,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: WHISPARR_REFUSED_THE_READ,
+  answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   instanceOffersNoQualityProfile: null,
   instanceOffersNoRootFolder: null,
   noAgreedRootForThisEntity: null,
@@ -208,6 +209,7 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   severalIdentitiesInThisNamespace: null,
   didNotReachWhisparr: CHANGE_DID_NOT_FINISH,
   instanceRefused: INSTANCE_REFUSED,
+  answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   instanceOffersNoQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   instanceOffersNoRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
@@ -294,8 +296,7 @@ export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
 
 /** Where the background run a Link my file press started has got to. */
 export type SceneLinkRun =
-  | { readonly state: "running" | "stopped" }
-  | { readonly state: "completed"; readonly summary: string | null };
+  { readonly state: "running" } | ({ readonly state: "ended" } & RunReport);
 
 /** The notice on a file Cove has and Whisparr does not, or null where it does not apply. */
 export function fileNotice(
@@ -325,8 +326,7 @@ export function fileLinkLine(link: FileLinkOutcome): SceneStatusLine | null {
   if (link.failed) return { sentence: CHANGE_DID_NOT_FINISH, failed: true };
   const refused = verbRefusal(link.refusal, link.source);
   if (refused !== null) return { sentence: refused, failed: true };
-  if (link.run?.state === "completed") {
-    return { sentence: link.run.summary ?? RUN_FINISHED, failed: false };
-  }
-  return link.run?.state === "stopped" ? { sentence: RUN_DID_NOT_FINISH, failed: true } : null;
+  return link.run?.state === "ended"
+    ? { sentence: link.run.line, failed: link.run.tone === "problem" }
+    : null;
 }

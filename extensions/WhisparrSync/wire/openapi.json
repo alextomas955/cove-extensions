@@ -4655,6 +4655,7 @@
           "none",
           "didNotReachWhisparr",
           "instanceRefused",
+          "answerTooLargeToRead",
           "instanceOffersNoQualityProfile",
           "instanceOffersNoRootFolder",
           "noAgreedRootForThisEntity",
@@ -4815,6 +4816,7 @@
           "didNotReachWhisparr",
           "instanceRefused",
           "answerTooLargeToRead",
+          "metadataSourceNotRead",
           "instanceHoldsNoSuchEntity",
           "instanceDidNotReportTheChange"
         ]
@@ -5108,6 +5110,7 @@
           "severalIdentitiesInThisNamespace",
           "didNotReachWhisparr",
           "instanceRefused",
+          "answerTooLargeToRead",
           "instanceOffersNoQualityProfile",
           "instanceOffersNoRootFolder",
           "noAgreedRootForThisEntity",

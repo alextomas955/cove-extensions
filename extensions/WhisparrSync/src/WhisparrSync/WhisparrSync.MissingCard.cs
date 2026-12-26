@@ -112,11 +112,6 @@ public sealed partial class WhisparrSync
         var defaults = await ReadAddDefaultsAsync(
             target, log, EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId)), ct)
             .ConfigureAwait(false);
-        if (defaults is null)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
         if (defaults.Defaults is not { } composeWith)
         {
             return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal)));
@@ -133,16 +128,7 @@ public sealed partial class WhisparrSync
         // not arrive may still have landed, so the next read reaches the instance.
         cache.Forget();
 
-        if (added is null)
-        {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
-        }
-
-        return TypedResults.Ok(
-            added.Outcome() is MonitorRefusalKind.None
-                ? new MissingSceneActionResult(
-                    MissingSceneState.Monitored, MissingSceneActionRefusal.None)
-                : NothingWasSent(MissingSceneActionRefusal.InstanceRefused));
+        return TypedResults.Ok(MarkedAs(MissingSceneState.Monitored, added));
     }
 
     // Stops the instance wanting one catalogue scene. Only a row the instance holds can be
@@ -252,20 +238,16 @@ public sealed partial class WhisparrSync
         // instance now holds is its own to state on the next read.
         cache.Forget();
 
-        if (marked is null)
-        {
-            return NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr);
-        }
-
-        if (marked.Outcome() is not MonitorRefusalKind.None)
-        {
-            return NothingWasSent(MissingSceneActionRefusal.InstanceRefused);
-        }
-
-        return new MissingSceneActionResult(
-            monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored,
-            MissingSceneActionRefusal.None);
+        return MarkedAs(
+            monitored ? MissingSceneState.Monitored : MissingSceneState.Unmonitored, marked);
     }
+
+    private static MissingSceneActionResult MarkedAs(
+        MissingSceneState asked, WhisparrResponse? answered)
+        => answered?.Outcome() is MonitorRefusalKind.None
+            ? new MissingSceneActionResult(asked, MissingSceneActionRefusal.None)
+            : NothingWasSent(
+                ActionRefusalFor(answered?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr));
 
     // The one verb on this surface that can make an instance download. The command names the
     // instance's own scene identifier and the browser holds only the provider's, so the scene is
@@ -350,9 +332,13 @@ public sealed partial class WhisparrSync
         => new(MissingSceneState.StatusUnknown, refusal);
 
     private static MissingSceneActionRefusal ActionRefusalFor(SceneRefusalKind refusal)
-        => refusal is SceneRefusalKind.SceneIsExcluded
-            ? MissingSceneActionRefusal.SceneIsExcluded
-            : MissingSceneActionRefusal.DidNotReachWhisparr;
+        => refusal switch
+        {
+            SceneRefusalKind.SceneIsExcluded => MissingSceneActionRefusal.SceneIsExcluded,
+            SceneRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(refusal), refusal, "This refusal has no card refusal written down for it."),
+        };
 
     private static MissingSceneActionRefusal ActionRefusalFor(MonitorRefusalKind refusal)
         => refusal switch
@@ -363,6 +349,10 @@ public sealed partial class WhisparrSync
                 => MissingSceneActionRefusal.InstanceOffersNoRootFolder,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => MissingSceneActionRefusal.NoAgreedRootForThisEntity,
-            _ => MissingSceneActionRefusal.InstanceRefused,
+            MonitorRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
+            MonitorRefusalKind.InstanceRefused => MissingSceneActionRefusal.InstanceRefused,
+            MonitorRefusalKind.AnswerTooLargeToRead => MissingSceneActionRefusal.AnswerTooLargeToRead,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(refusal), refusal, "This refusal has no card refusal written down for it."),
         };
 }

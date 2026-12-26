@@ -758,7 +758,7 @@ export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.
 export const SYNC_ALREADY_RUNNING =
   "The sync is running. Its progress is in Settings → Operations → Jobs.";
 
-/** The last sync job stopped with a status other than completed. */
+/** The last sync job failed or was cancelled, and reported no reason of its own. */
 export const SYNC_DID_NOT_FINISH =
   "The sync did not finish. The reason is in Settings → Operations → Jobs.";
 
@@ -775,14 +775,14 @@ export function syncLastSyncedSentence(when: string): string {
 }
 
 /**
- * What the last sync changed, in the job's own summary, beside the line that says when it ran.
+ * How the last sync ended, in the job's own words, beside the line that says when it ran.
  *
  * Names no place to read why a scene failed: Cove's job record carries only counts.
  *
- * @param summary the job's summary line, which the server ends with a period
+ * @param line the job's summary, or its error where it wrote no summary
  */
-export function syncResultSentence(summary: string): string {
-  return `${summary}${summary.endsWith(".") ? "" : "."}`;
+export function syncResultSentence(line: string): string {
+  return `${line}${line.endsWith(".") ? "" : "."}`;
 }
 
 /**

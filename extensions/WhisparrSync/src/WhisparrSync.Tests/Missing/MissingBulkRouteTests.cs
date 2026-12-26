@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -458,7 +459,7 @@ public sealed class MissingBulkRouteTests
     [Theory]
     [InlineData("monitor")]
     [InlineData("search")]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy(string verb)
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy(string verb)
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
@@ -472,13 +473,15 @@ public sealed class MissingBulkRouteTests
                 JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
         host.Client.Verbs.Clear();
         host.Setup = MonitorHost.NotReady;
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
                 + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     // A save between the run's checks and its first request would send the selection to an instance
@@ -569,6 +572,192 @@ public sealed class MissingBulkRouteTests
             Assert.Single(progress.Summaries));
     }
 
+    // Whisparr answered and refused nothing, so its log holds no reason.
+    [Theory]
+    [InlineData("monitor", "Nothing was monitored. Cove could not read which metadata source Whisparr uses.")]
+    [InlineData("search", "Nothing was searched. Cove could not read which metadata source Whisparr uses.")]
+    public async Task ARunWhoseWhisparrNamesASourceCoveDoesNotReadSaysSo(string verb, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, "{\"sceneMetadataSource\":\"stashDb\",\"locked\":false}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, "{\"sceneMetadataSource\":\"somewhereElse\"}"));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(expected, failure.Message);
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+        Assert.Empty(host.Client.Acting);
+    }
+
+    // Whisparr refused nothing here, so a line that says it did sends a reader to Whisparr's log.
+    [Theory]
+    [InlineData(
+        nameof(IWhisparrClient.ReadQualityProfilesAsync),
+        "Nothing was monitored. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
+    [InlineData(
+        nameof(IWhisparrClient.ReadRootFoldersAsync),
+        "Nothing was monitored. Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.")]
+    public async Task ARunThatCanAddNoSceneFailsWithWhatWhisparrIsMissing(string emptyRead, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        host.Client.Answering(emptyRead, RecordingWhisparrClient.Json(200, "[]"));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(expected, failure.Message);
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+        Assert.Empty(host.Client.Acting);
+    }
+
+    // The scene Whisparr has a row for needs no quality profile, so it is still marked.
+    [Fact]
+    public async Task ARunThatCanAddNoSceneStillMarksTheOneWhisparrHasAndSaysWhyTheOtherFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            "1 scene monitored, 1 not added to Whisparr. Whisparr has no quality profile. Add one in "
+                + "Whisparr's Settings → Profiles.",
+            Assert.Single(progress.Summaries));
+    }
+
+    // A new profile helps the scene that was not added and not the one Whisparr refused.
+    [Fact]
+    public async Task ARefusedSceneIsCountedApartFromTheOneTheMissingProfileKeptOut()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, "[]"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "0 scenes monitored, 1 failed, 1 not added to Whisparr. Whisparr has no quality profile. "
+                + "Add one in Whisparr's Settings → Profiles.",
+            Assert.Single(progress.Summaries));
+        Assert.Equal(
+            [JobUnitOutcome.Failed, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome!.Value));
+    }
+
+    // The first scene is flipped on its row and the second is added.
+    [Theory]
+    [InlineData(null, "0 scenes monitored, 2 with no readable answer from Whisparr.")]
+    [InlineData(409, "0 scenes monitored, 1 failed, 1 with no readable answer from Whisparr.")]
+    public async Task ASceneWithNoAnswerIsNotCountedAsRefused(int? flipAnswer, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+            [RecordingWhisparrClient.CatalogueScene(FirstScene, instanceSceneId: 811)];
+        host.Client.TimingOut.Add(nameof(IWhisparrClient.AddSceneAsync));
+        if (flipAnswer is { } status)
+        {
+            host.Client.Answering(
+                nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(status, "{}"));
+        }
+        else
+        {
+            host.Client.TimingOut.Add(nameof(IWhisparrClient.SetSceneMonitoredAsync));
+        }
+
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync("studio", studioId, BulkVerb, Ticking(FirstScene, SecondScene)));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+    }
+
+    // Nothing was sent for a scene that Whisparr has no row for, so nothing was refused.
+    [Theory]
+    [InlineData(true, "1 scene unmonitored, 1 not in Whisparr.")]
+    [InlineData(false, "Nothing was unmonitored. Whisparr does not have these scenes.")]
+    public async Task AnUnmonitoringRunCountsTheScenesWhisparrDoesNotHaveApart(bool holdsOne, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] = holdsOne
+            ? [RecordingWhisparrClient.CatalogueScene(FirstScene, monitored: true, instanceSceneId: 811)]
+            : [];
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio", studioId, BulkVerb, TickingToUnmonitor(FirstScene, SecondScene)));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+        Assert.Equal(holdsOne ? 1 : 2, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Skipped));
+    }
+
+    [Theory]
+    [InlineData("monitor", "Nothing was monitored. Whisparr's answer is too large for Cove to read.")]
+    [InlineData("search", "Nothing was searched. Whisparr's answer is too large for Cove to read.")]
+    public async Task ARunOverACatalogueTooLargeToReadSaysSo(string verb, string expected)
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.CataloguesTooLarge.Add(MonitorHost.StudioRemoteIdValue);
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        await ReadEnqueuedAsync(
+            await host.PostRawAsync(
+                "studio",
+                studioId,
+                BulkVerb,
+                JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+    }
+
     [Fact]
     public async Task ARunThatMarkedOneOfTwoIsNotRecordedAsFailed()
     {
@@ -594,6 +783,13 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "1 scene unmonitored, 1 failed.",
             Assert.Single(progress.Summaries));
+        Assert.Equal([2], progress.DeclaredUnitCounts);
+        Assert.Equal(
+            [
+                (FirstScene, JobUnitOutcome.Succeeded, true),
+                (SecondScene, JobUnitOutcome.Failed, true),
+            ],
+            progress.Units.Select(unit => (unit.UnitId, unit.Outcome!.Value, unit.Disposed)));
     }
 
     [Fact]
@@ -650,6 +846,13 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "Whisparr is searching for 2 scenes. 1 skipped because Whisparr does not have it.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(
+            [
+                (FirstScene, JobUnitOutcome.Succeeded),
+                (SecondScene, JobUnitOutcome.Skipped),
+                (ThirdScene, JobUnitOutcome.Succeeded),
+            ],
+            progress.Units.Select(unit => (unit.UnitId, unit.Outcome!.Value)));
     }
 
     // A command naming no scene would run over nothing, which reads like a search that found nothing.
@@ -695,7 +898,7 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.SetSceneMonitoredAsync)));
         Assert.Equal(
-            "0 scenes monitored, 3 failed, then Whisparr stopped answering.",
+            "0 scenes monitored, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
             Assert.Single(progress.Summaries));
     }
 
@@ -720,6 +923,7 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             "Nothing was searched. Whisparr refused the search.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     [Theory]

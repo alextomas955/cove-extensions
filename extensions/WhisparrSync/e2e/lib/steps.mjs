@@ -255,9 +255,14 @@ const SETTLED_JOB_STATES = ["completed", "failed", "cancelled"];
 
 /**
  * Follows one enqueued run through the extension's own status route until it settles, and insists
- * it completed without a fault.
+ * it ended as `ends` names: "completed", "failed" or "cancelled".
  */
-export async function followJob(api, jobId, label, { timeoutMs = JOB_BUDGET_MS } = {}) {
+export async function followJob(
+  api,
+  jobId,
+  label,
+  { ends = "completed", timeoutMs = JOB_BUDGET_MS } = {},
+) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
       const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
@@ -270,8 +275,7 @@ export async function followJob(api, jobId, label, { timeoutMs = JOB_BUDGET_MS }
     settled,
     `${label} never settled within ${String(timeoutMs)}ms; its status route last answered ${note}`,
   ).toBe(true);
-  expect(value.error ?? null, `${label} faulted: ${String(value.error)}`).toBeNull();
-  expect(value.status, `${label} did not complete: ${JSON.stringify(value)}`).toBe("completed");
+  expect(value.status, `${label} ended otherwise: ${JSON.stringify(value)}`).toBe(ends);
   return value;
 }
 

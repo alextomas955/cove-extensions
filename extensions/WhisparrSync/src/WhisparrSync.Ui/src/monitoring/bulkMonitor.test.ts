@@ -497,8 +497,13 @@ test.each([
   ],
   [
     "stopped short",
-    jobEnded({ status: "failed" }),
+    jobEnded({ status: "cancelled" }),
     "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+  ],
+  [
+    "failed, with no summary",
+    jobEnded({ status: "failed", error: "Whisparr stopped answering." }),
+    "Whisparr stopped answering.",
   ],
 ])(
   "a run that left part of the selection %s states its result over the selection",

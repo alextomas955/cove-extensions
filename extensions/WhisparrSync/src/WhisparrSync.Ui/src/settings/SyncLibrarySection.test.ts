@@ -18,6 +18,7 @@ import { createSetupQueryClient } from "../common/lib/testSetup";
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
+  type BulkJobStatus,
   type SetupCheckView,
   type SyncPreviewRead,
   type SyncPreviewView,
@@ -96,7 +97,6 @@ function section(overrides: {
   setupReason?: string | null;
   connectionReason?: string | null;
   syncRunning?: boolean;
-  runFailed?: boolean;
   runResult?: SyncRunResult | null;
   lastSyncedAt?: string | null;
   starting?: boolean;
@@ -115,7 +115,6 @@ function section(overrides: {
     setupReason: overrides.setupReason ?? null,
     connectionReason: overrides.connectionReason ?? null,
     syncRunning: overrides.syncRunning ?? false,
-    runFailed: overrides.runFailed ?? false,
     runResult: overrides.runResult ?? null,
     lastSyncedAt: overrides.lastSyncedAt ?? null,
     starting: overrides.starting ?? false,
@@ -747,6 +746,41 @@ describe("the run the section enqueues", () => {
     });
   });
 
+  test("a sync in which every scene failed says so over the counts it took again", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+
+    onRoute("POST", RUN, { jobId: "run-4", refusal: "none" });
+    onRoute("GET", "job-status/run-4", jobStatus("running", { id: "run-4" }));
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
+    await confirmSync(user);
+    await waitFor(() => {
+      expect(isRunning()).toBe(true);
+    });
+
+    onRoute("GET", PREVIEW, {
+      ...HELD_COUNTS,
+      view: { ...COUNTS, notYetThere: 7 },
+    });
+    onRoute(
+      "GET",
+      "job-status/run-4",
+      jobStatus("failed", {
+        id: "run-4",
+        error: "0 scenes added, 7 failed.",
+        summary: "0 scenes added, 7 failed.",
+        entitiesRefused: 7,
+      }),
+    );
+    await advance(10_000);
+
+    expect(await screen.findByText("0 scenes added, 7 failed.")).toBeDefined();
+    await waitFor(() => {
+      expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" });
+    });
+  });
+
   test("a run is followed to its result through a status read that got no answer", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, HELD_COUNTS);
@@ -777,24 +811,18 @@ test("a run where scenes failed states the job's own result and nothing more", (
     section({
       counts: COUNTS,
       preview: CONTENT,
-      runResult: { summary: "120 scenes added, 4 failed.", partial: true },
+      runResult: { kind: "warning", line: "120 scenes added, 4 failed." },
     }),
   );
 
   expect(statusLines()).toEqual(["120 scenes added, 4 failed."]);
 });
 
-describe("a run that did not finish", () => {
-  test("the card says so", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, runFailed: true }));
-
-    expect(statusLines()).toEqual([SYNC_DID_NOT_FINISH]);
-  });
-
-  async function runEndingIn(status: "completed" | "failed" | "cancelled"): Promise<boolean> {
+describe("how the sync this page started ended", () => {
+  async function resultOf(run: BulkJobStatus): Promise<SyncRunResult | null> {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     onRoute("POST", RUN, { jobId: "run-3", refusal: "none" });
-    onRoute("GET", "job-status/run-3", jobStatus(status, { id: "run-3" }));
+    onRoute("GET", "job-status/run-3", { ...run, id: "run-3" });
     const hook = renderHook(() => useSyncLibrary(), {
       wrapper: ({ children }) => withQueryClient(children),
     });
@@ -805,17 +833,37 @@ describe("a run that did not finish", () => {
       expect(callsTo("GET", "job-status/run-3")).toHaveLength(1);
       expect(hook.result.current.syncRunning).toBe(false);
     });
-    return hook.result.current.runFailed;
+    return hook.result.current.runResult;
   }
 
-  test("is a run that stopped failed or cancelled, and not one that completed", async () => {
-    expect(await runEndingIn("failed")).toBe(true);
-    cleanup();
-    resetHost();
-    expect(await runEndingIn("cancelled")).toBe(true);
-    cleanup();
-    resetHost();
-    expect(await runEndingIn("completed")).toBe(false);
+  test.each<[string, BulkJobStatus, SyncRunResult]>([
+    [
+      "completed",
+      jobStatus("completed", { summary: "12 scenes added.", entitiesRefused: 0 }),
+      { kind: "success", line: "12 scenes added." },
+    ],
+    [
+      "completed with failed scenes",
+      jobStatus("completed", { summary: "12 scenes added, 4 failed.", entitiesRefused: 4 }),
+      { kind: "warning", line: "12 scenes added, 4 failed." },
+    ],
+    [
+      "failed",
+      jobStatus("failed", { summary: "Nothing was added. Whisparr is not connected." }),
+      { kind: "error", line: "Nothing was added. Whisparr is not connected." },
+    ],
+    [
+      "failed with an error alone",
+      jobStatus("failed", { error: "Whisparr stopped answering." }),
+      { kind: "error", line: "Whisparr stopped answering." },
+    ],
+    [
+      "was cancelled before it started",
+      jobStatus("cancelled"),
+      { kind: "error", line: SYNC_DID_NOT_FINISH },
+    ],
+  ])("a run that %s states its own line", async (_named, run, expected) => {
+    expect(await resultOf(run)).toEqual(expected);
   });
 });
 

@@ -44,6 +44,9 @@ public enum SceneRefusalKind
     /// <summary>The instance answered, and would not do it.</summary>
     InstanceRefused,
 
+    /// <summary>The instance answered with more than one read of it holds.</summary>
+    AnswerTooLargeToRead,
+
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     /// <remarks>
     /// A stop taken before anything is sent. A profile id of zero would leave the scene monitored

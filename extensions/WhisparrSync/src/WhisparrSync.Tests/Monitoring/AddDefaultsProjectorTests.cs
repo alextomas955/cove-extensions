@@ -180,6 +180,23 @@ public sealed class AddDefaultsProjectorTests
         Assert.Empty(Acts(host));
     }
 
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), 401)]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), 500)]
+    [InlineData(nameof(IWhisparrClient.ReadRootFoldersAsync), 401)]
+    [InlineData(nameof(IWhisparrClient.ReadRootFoldersAsync), 500)]
+    public async Task ARefusedReadIsNotReportedAsAnInstanceThatOffersNone(string refusedRead, int status)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(refusedRead, RecordingWhisparrClient.Json(status, string.Empty));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var view = await host.MonitorAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Empty(Acts(host));
+    }
+
     // Covered per route, because a stop the entity path takes says nothing about a route that
     // composes its add somewhere else. The scene route refuses in its own vocabulary.
     [Theory]
@@ -207,6 +224,25 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(refusal, result.Refusal);
         Assert.Empty(Acts(host));
+    }
+
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync))]
+    [InlineData(nameof(IWhisparrClient.AddSceneAsync))]
+    public async Task ASceneAddWhoseAnswerIsPastTheReadBoundIsNotCalledARefusal(string oversized)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+                RecordingWhisparrClient.Json(200, "[]"))
+            .Answering(oversized, RecordingWhisparrClient.TooLargeToRead());
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneOnTheProvider);
+
+        var result = await host.SceneActionAsync(coveId, "add");
+
+        Assert.Equal(SceneRefusalKind.AnswerTooLargeToRead, result.Refusal);
     }
 
     // Such an entity keeps its own profile and root because the defaults are never read, not

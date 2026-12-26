@@ -7,13 +7,12 @@ import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   callerMayNotReach,
   COULD_NOT_REACH_WHISPARR,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_INSTANCE_CONNECTED,
-  RUN_DID_NOT_FINISH,
-  RUN_FINISHED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
 } from "../common/ui/copy";
 import {
@@ -202,6 +201,7 @@ describe("the line after a press", () => {
     ],
     ["didNotReachWhisparr", "Cove could not finish the change. Try again."],
     ["instanceRefused", INSTANCE_REFUSED],
+    ["answerTooLargeToRead", INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ],
     ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
@@ -230,6 +230,9 @@ describe("the line after a press", () => {
 describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer", () => {
     expect(sceneReadRefusal("didNotReachWhisparr", null)).toBe(COULD_NOT_REACH_WHISPARR);
+    expect(sceneReadRefusal("answerTooLargeToRead", null)).toBe(
+      INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+    );
   });
 
   // A read changes nothing, so it cannot say that nothing was changed.
@@ -268,18 +271,17 @@ describe("the line after Link my file", () => {
     // The notice over the control says it.
     ["a run still going", { run: { state: "running" } }, null, false],
     [
-      "a run that finished with no summary",
-      { run: { state: "completed", summary: null } },
-      RUN_FINISHED,
+      "a run that linked the file",
+      { run: { state: "ended", tone: "info", line: "1 file linked." } },
+      "1 file linked.",
       false,
     ],
     [
-      "a run that finished with its summary",
-      { run: { state: "completed", summary: "1 linked." } },
-      "1 linked.",
-      false,
+      "a run that left the file unlinked",
+      { run: { state: "ended", tone: "problem", line: "No files were linked." } },
+      "No files were linked.",
+      true,
     ],
-    ["a run that stopped", { run: { state: "stopped" } }, RUN_DID_NOT_FINISH, true],
   ])("states %s", (_named, over, sentence, failed) => {
     expect(
       fileLinkLine({ failed: false, refusal: null, source: null, run: null, ...over }),

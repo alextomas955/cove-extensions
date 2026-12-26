@@ -1,6 +1,7 @@
 /** What one catalogue card draws, derived from the scene the server answered with. */
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -76,6 +77,7 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   none: null,
   didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
   instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
+  answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
   instanceOffersNoQualityProfile: {
     sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
     kind: "error",

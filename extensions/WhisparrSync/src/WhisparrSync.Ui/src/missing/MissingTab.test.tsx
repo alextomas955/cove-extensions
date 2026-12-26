@@ -30,6 +30,7 @@ import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/test
 import {
   whisparrSyncGetMissingPageQueryKey,
   type AccessView,
+  type BulkJobStatus,
   type MissingPageView,
   type MissingSceneActionResult,
   type MissingTrackResult,
@@ -795,32 +796,100 @@ test("a run that was not started says why in the selection bar, and above the ca
   expect(screen.getByText(reason)).toBeDefined();
 });
 
-test("a run that left scenes unchanged says how many in the selection bar, which it keeps open", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
-  onRoute(
-    "GET",
-    "job-status/job-1",
+test.each<[string, BulkJobStatus, string]>([
+  [
+    "left scenes unchanged",
     jobStatus("completed", {
+      summary: "1 scene monitored, 2 failed.",
       entitiesTotal: 3,
-      entitiesApplied: 1,
       entitiesRefused: 2,
-      entitiesPassedOver: 0,
     }),
-  );
+    "1 scene monitored, 2 failed.",
+  ],
+  [
+    "failed before its first scene",
+    jobStatus("failed", {
+      error: "Nothing was changed. Whisparr is not connected.",
+      summary: "Nothing was changed. Whisparr is not connected.",
+    }),
+    "Nothing was changed. Whisparr is not connected.",
+  ],
+  [
+    "failed with no summary",
+    jobStatus("failed", { error: "Whisparr stopped answering." }),
+    "Whisparr stopped answering.",
+  ],
+  [
+    "was cancelled",
+    jobStatus("cancelled", { summary: "1 scene monitored, then stopped.", entitiesTotal: 3 }),
+    "1 scene monitored, then stopped.",
+  ],
+  [
+    "skipped scenes",
+    jobStatus("completed", {
+      summary: "Nothing was unmonitored. Whisparr does not have these scenes.",
+      entitiesTotal: 1,
+      entitiesRefused: 0,
+      entitiesPassedOver: 1,
+    }),
+    "Nothing was unmonitored. Whisparr does not have these scenes.",
+  ],
+])(
+  "a run that %s says so in the selection bar, which it keeps open",
+  async (_named, ended, line) => {
+    const user = userEvent.setup();
+    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+    onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+    onRoute("GET", "job-status/job-1", ended);
 
-  await monitorTheSelection(user);
+    await monitorTheSelection(user);
 
-  expect(await screen.findByText("2 of 3 scenes failed.")).toBeDefined();
-  // The list is read again after the run, and the bar outlasts that.
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING)).toHaveLength(2);
-  });
-  await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
-  expect(within(selectionBar()).getByText("2 of 3 scenes failed.")).toBeDefined();
-  expect(screen.getAllByText("2 of 3 scenes failed.")).toHaveLength(1);
-});
+    expect(await screen.findByText(line)).toBeDefined();
+    // The list is read again after the run, and the bar outlasts that.
+    await waitFor(() => {
+      expect(callsTo("GET", MISSING)).toHaveLength(2);
+    });
+    await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
+    expect(within(selectionBar()).getByText(line)).toBeDefined();
+    expect(screen.getAllByText(line)).toHaveLength(1);
+  },
+);
+
+test.each<[string, () => Promise<BulkJobStatus>, string]>([
+  [
+    "gives no answer about how it ended",
+    () => Promise.reject(new Error("nothing answered")),
+    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+  ],
+  [
+    "is still running once Cove answers again",
+    () => Promise.resolve(jobStatus("running")),
+    "The job is running. Its result is in Settings → Operations → Jobs.",
+  ],
+])(
+  "a job whose status could not be followed and that %s keeps the ticks and says so",
+  async (_named, lastRead, line) => {
+    fakeClock();
+    const user = userEvent.setup();
+    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+    onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+    let asked = 0;
+    onRoute("GET", "job-status/job-1", () => {
+      asked++;
+      return asked <= 5 ? Promise.reject(new Error("nothing answered")) : lastRead();
+    });
+
+    await monitorTheSelection(user);
+
+    // Past the last read that the follow sends before it gives up.
+    await advance(15_000);
+
+    // The place the sentence names is a link, so no one element holds the whole sentence.
+    await waitFor(() => {
+      expect(selectionBar().textContent).toContain(line);
+    });
+  },
+);
 
 const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
 

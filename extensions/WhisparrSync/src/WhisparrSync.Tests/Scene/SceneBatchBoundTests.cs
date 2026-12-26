@@ -188,7 +188,7 @@ public sealed class SceneBatchBoundTests
 
     // The job can wait behind others for a long time after the route checked the setup.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
     {
         var progress = new RecordingJobProgress();
         await using var host = await MonitorHost.CreateAsync();
@@ -196,13 +196,15 @@ public sealed class SceneBatchBoundTests
         host.Client.Verbs.Clear();
         host.Setup = MonitorHost.NotReady;
 
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Empty(host.Client.Verbs);
         Assert.Equal(
             "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
                 + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     private static string BodyFor(string verb, int ids)

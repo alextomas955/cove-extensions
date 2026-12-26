@@ -167,7 +167,10 @@ export const RUN_IS_RUNNING = "The job is running. Its result is in Settings →
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
 
-/** A job that failed or was cancelled. */
+/**
+ * A job that failed or was cancelled and reported no reason of its own, or one that Cove no longer
+ * answers for.
+ */
 export const RUN_DID_NOT_FINISH =
   "The job stopped before it finished. The reason is in Settings → Operations → Jobs.";
 
@@ -346,6 +349,9 @@ export const WHISPARR_REFUSED_THE_READ =
 /** The instance answered, and the answer was past what this extension reads at once. */
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
   "Whisparr's answer is too large for Cove to read. Reload the page.";
+
+/** Whisparr answered, and its answer does not say which metadata source it uses. */
+export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
 
 /** The instance answered, and holds no such entry. */
 export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
@@ -1016,18 +1022,6 @@ export const READ_IS_STALE = "Cove could not read this again. These are the last
 
 /** A region's content has not arrived yet. */
 export const LOADING = "Loading…";
-
-/**
- * How many scenes of a selection run failed, where the job reported no summary of its own.
- *
- * Names no place to read why: Cove's job record carries only counts.
- *
- * @param failed how many scenes Whisparr refused or did not answer for
- * @param total how many scenes the run covered
- */
-export function selectionRunFailed(failed: number, total: number): string {
-  return `${groupThousands(failed)} of ${groupThousands(total)} ${total === 1 ? "scene" : "scenes"} failed.`;
-}
 
 /**
  * An address field holds no scheme Cove can send a request over.

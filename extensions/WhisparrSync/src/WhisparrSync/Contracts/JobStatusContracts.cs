@@ -40,9 +40,16 @@ public enum BulkJobState
 /// <para>
 /// <c>Progress</c> is a fraction, 0 to 1, as the host reports it. The four entity counts are
 /// applied, refused by the instance, and passed over for a reason of this product's own, against the
-/// total the run has to get through. A selection of studios or performers adds one refused count
-/// where every entity took the change and a step after it, such as linking their files, did not. The
-/// run that links one studio's or performer's files reports that count alone.
+/// total the run has to get through. A run that links files or monitors scenes after its own work
+/// adds one refused count where that step left something undone, so the counts can pass the total. A
+/// run that only links files, or that adds the library's scenes of one studio or performer, reports
+/// that count alone.
+/// </para>
+/// <para>
+/// A run that counts entities is <c>Failed</c>, not <c>Completed</c>, where every one of them failed. A
+/// run that only links files completes with its refused count, even where it linked none. A
+/// <c>Failed</c> or <c>Cancelled</c> run counts only the entities it finished, so its counts can be
+/// null or zero. <c>Summary</c> then says what happened, or <c>Error</c> where there is no summary.
 /// </para>
 /// </remarks>
 public sealed record BulkJobStatus(

@@ -156,6 +156,48 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((Mark, 0, 1), await StoredPositionAsync(host));
     }
 
+    [Theory]
+    [InlineData(
+        nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+        500,
+        "0 imported by Whisparr, 1 folder refused. Whisparr's answer about some scenes could not be "
+            + "read, so the job stopped. The job after the next scan tries their files again.")]
+    [InlineData(
+        nameof(IWhisparrClient.AttachOwnedFilesAsync),
+        400,
+        "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused, 1 not imported.")]
+    public async Task ARunThatLeftAFileUnlinkedReportsAFailure(string verb, int status, string expected)
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(verb, RecordingWhisparrClient.Json(status, "{}"));
+        await SeedAddedFileAndScanAsync(host);
+
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(expected, Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndReportsAFailure()
+    {
+        await using var host = await LinkingHost();
+        await SeedAddedFileAndScanAsync(host);
+        host.Client.Verbs.Clear();
+        host.Setup = MonitorHost.NotReady;
+
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(host.Client.Verbs);
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.StartsWith(
+            "Nothing was changed. Whisparr Sync setup is not finished.",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
     // Whisparr goes away part way through a scene. The mark must stay, because no later scan reports
     // that file as new again.
     [Theory]
@@ -591,6 +633,17 @@ public sealed class AddedFilesLinkTests
         Assert.Equal(
             new DateTimeOffset(2026, 3, 1, 0, 10, 0, TimeSpan.Zero),
             (await host.Options.LoadAsync(TestCt)).LinkAfterScan!.AddedAtUtc);
+    }
+
+    private static async Task SeedAddedFileAndScanAsync(MonitorHost host)
+    {
+        var scene = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneAfter);
+        await host.SeedSceneFileAsync(
+            scene, CoveRoot + "/vixen", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        await MarkAsync(host, Mark);
+        await host.ShareTheLibraryMountAsync();
+        await ScanAsync(host);
     }
 
     private static async Task MarkAsync(MonitorHost host, DateTimeOffset mark)

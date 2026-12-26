@@ -33,11 +33,14 @@ internal sealed record SyncRegistration(
         => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
 }
 
-// Counts only, so nothing here grows with the library. Refused is a scene left unflagged: the
-// instance declined, or a person excluded the scene.
-internal readonly record struct SceneMonitorTally(int Monitored, int Refused)
+// Counts only, so nothing here grows with the library. Refused is a scene the instance declined to
+// flag or gave no answer about. LeftOut is a scene a person excluded, which is left unflagged on
+// purpose and is no failure.
+internal readonly record struct SceneMonitorTally(int Monitored, int Refused, int LeftOut = 0)
 {
     internal static SceneMonitorTally Nothing => default;
+
+    internal static SceneMonitorTally Excluded => new(0, 0, LeftOut: 1);
 
     // An answer nothing could be read out of counts as refused. Reporting a flag as set that was
     // not leaves a reader believing the instance is watching for a scene it is not.
@@ -47,7 +50,7 @@ internal readonly record struct SceneMonitorTally(int Monitored, int Refused)
                 : new SceneMonitorTally(0, 1);
 
     internal SceneMonitorTally Plus(SceneMonitorTally other)
-        => new(Monitored + other.Monitored, Refused + other.Refused);
+        => new(Monitored + other.Monitored, Refused + other.Refused, LeftOut + other.LeftOut);
 }
 
 internal enum SyncLibraryRunOutcome
@@ -63,8 +66,8 @@ internal enum SyncLibraryRunOutcome
     StoppedAnswering,
 }
 
-// Counts only; a member listing identifiers would grow with the library. Monitored and
-// MonitorRefused count scenes, the rest count entries, and Moved is apart from Registered and
+// Counts only; a member listing identifiers would grow with the library. Monitored, MonitorRefused
+// and MonitorLeftOut count scenes, the rest count entries, and Moved is apart from Registered and
 // AlreadyHeld because the run changed the instance without adding.
 internal sealed record SyncLibraryRun(
     SyncLibraryRunOutcome Outcome,
@@ -75,7 +78,13 @@ internal sealed record SyncLibraryRun(
     int MonitorRefused,
     int Offered,
     int Moved,
-    int Excluded = 0);
+    int Excluded = 0,
+    int Unanswered = 0,
+    int MonitorLeftOut = 0)
+{
+    internal bool EverySceneFailed
+        => Outcome is SyncLibraryRunOutcome.Completed && Refused + Unanswered == Offered;
+}
 
 // What a run walks and what it does with each identifier.
 //
@@ -212,11 +221,13 @@ internal static class SyncLibraryPlanner
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
             tally.Record(answered);
 
-            // Skipped where the offer was refused or left out: there is no entry on the instance
-            // there to set a flag on.
+            // Skipped where the offer was refused, left out or not answered: no entry on the instance
+            // is known there to set a flag on.
             if (source.Monitor is not null
                 && answered.Registration
-                    is not (SceneRegistration.Refused or SceneRegistration.Excluded))
+                    is not (SceneRegistration.Refused
+                        or SceneRegistration.Unanswered
+                        or SceneRegistration.Excluded))
             {
                 tally.RecordMonitoring(
                     await source.Monitor(identity, answered, ct).ConfigureAwait(false));
@@ -285,7 +296,9 @@ internal static class SyncLibraryPlanner
                 _monitoring.Refused,
                 Offered,
                 _counts.Moved,
-                _counts.Excluded);
+                _counts.Excluded,
+                _counts.Unanswered,
+                _monitoring.LeftOut);
     }
 
     // Composed under the invariant culture with a grouped format, so one figure reads the same
@@ -319,7 +332,8 @@ internal static class SyncLibraryPlanner
                 (run.AlreadyHeld, "already in Whisparr"),
                 (run.Moved, "moved to the root holding their files"),
                 (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, "failed"))
+                (run.Refused, "failed"),
+                (run.Unanswered, SummaryCounts.NoAnswer))
             + Monitoring(run, monitoring) + ending + ".";
     }
 
@@ -342,10 +356,11 @@ internal static class SyncLibraryPlanner
             return string.Empty;
         }
 
-        var couldNot = run.MonitorRefused == 0
+        var unflagged = run.MonitorRefused + run.MonitorLeftOut;
+        var couldNot = unflagged == 0
             ? string.Empty
             : string.Create(
-                CultureInfo.InvariantCulture, $", {run.MonitorRefused:N0} not monitored");
+                CultureInfo.InvariantCulture, $", {unflagged:N0} not monitored");
 
         return string.Create(
             CultureInfo.InvariantCulture, $", {run.Monitored:N0} monitored{couldNot}");
@@ -354,11 +369,13 @@ internal static class SyncLibraryPlanner
     // A scene the instance already held is skipped rather than succeeded: nothing changed, and the
     // host's aggregate counts the two apart. An entry this run moved succeeded, because the run did
     // change the instance.
-    private static JobUnitOutcome OutcomeFor(SceneRegistration registration) => registration switch
+    internal static JobUnitOutcome OutcomeFor(SceneRegistration registration) => registration switch
     {
         SceneRegistration.Registered => JobUnitOutcome.Succeeded,
         SceneRegistration.Moved => JobUnitOutcome.Succeeded,
-        SceneRegistration.AlreadyHeld or SceneRegistration.Excluded => JobUnitOutcome.Skipped,
+        SceneRegistration.AlreadyHeld
+            or SceneRegistration.Excluded
+            or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
         _ => JobUnitOutcome.Failed,
     };
 }

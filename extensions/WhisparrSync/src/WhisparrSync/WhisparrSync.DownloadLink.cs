@@ -101,7 +101,7 @@ public sealed partial class WhisparrSync
                     },
                     progress,
                     ct)
-                .ConfigureAwait(false);
+                .ConfigureAwait(false) is null;
             if (setupIsReady)
             {
                 followUp.Renamer.SetupIsReady();

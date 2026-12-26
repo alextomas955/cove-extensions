@@ -2,8 +2,8 @@
  * Adds the library to Whisparr. A count comes first and says what a sync would do, so the sync is
  * offered only beside one.
  *
- * No progress readout here. Cove's job list is the progress surface. Of a job-status read, only
- * whether the run failed reaches this component.
+ * No progress readout here. Cove's job list is the progress surface. Of a job-status read, only how
+ * the run ended reaches this component.
  */
 import { useState, type ReactNode } from "react";
 import {
@@ -32,7 +32,6 @@ import {
   SYNC_COUNT_AGAIN,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_COUNTED_BEFORE_LAST_SYNC,
-  SYNC_DID_NOT_FINISH,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
@@ -70,9 +69,7 @@ export interface SyncLibrarySectionProps {
   connectionReason: string | null;
   /** Whether a library sync is already in flight. */
   syncRunning: boolean;
-  /** Whether the run this page started stopped with a status other than completed. */
-  runFailed: boolean;
-  /** What the run this page started reported when it completed, or null. */
+  /** How the run this page started ended, or null. */
   runResult: SyncRunResult | null;
   /** When a library run last finished, null where none has, or undefined until that is known. */
   lastSyncedAt: string | null | undefined;
@@ -95,7 +92,6 @@ export function SyncLibrarySection({
   setupReason,
   connectionReason,
   syncRunning,
-  runFailed,
   runResult,
   lastSyncedAt,
   starting,
@@ -127,8 +123,7 @@ export function SyncLibrarySection({
     preview.status === "content" &&
     !preview.outage;
 
-  const outcome =
-    syncRunning || lastPress === "count" ? null : syncOutcome({ refused, runFailed, runResult });
+  const outcome = syncRunning || lastPress === "count" ? null : syncOutcome({ refused, runResult });
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
@@ -234,19 +229,15 @@ export function SyncLibrarySection({
 /** How the last sync this page started came out, or null where it has nothing to say yet. */
 function syncOutcome({
   refused,
-  runFailed,
   runResult,
-}: Pick<SyncLibrarySectionProps, "refused" | "runFailed" | "runResult">): {
+}: Pick<SyncLibrarySectionProps, "refused" | "runResult">): {
   kind: StatusKind;
   sentence: string;
 } | null {
   if (refused) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
-  if (runFailed) return { kind: "error", sentence: SYNC_DID_NOT_FINISH };
-  if (runResult === null) return null;
-  return {
-    kind: runResult.partial ? "warning" : "success",
-    sentence: syncResultSentence(runResult.summary),
-  };
+  return runResult === null
+    ? null
+    : { kind: runResult.kind, sentence: syncResultSentence(runResult.line) };
 }
 
 function AlsoMonitor({

@@ -5,6 +5,7 @@ import type { Sent } from "../common/lib/testRoutes";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -87,6 +88,7 @@ describe("what is stated beneath the action row", () => {
     none: null,
     didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
     instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
+    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
     instanceOffersNoQualityProfile: {
       sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
       kind: "error",

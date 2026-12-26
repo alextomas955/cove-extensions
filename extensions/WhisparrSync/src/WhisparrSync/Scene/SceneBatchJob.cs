@@ -21,7 +21,11 @@ internal enum SceneBatchRunOutcome
 // Skipped and Failed split as the run's unit outcomes do. The host counts an already-state scene as
 // succeeded, so its succeeded figure is Applied plus AlreadyInThatState.
 internal sealed record SceneBatchRun(
-    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed);
+    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed)
+{
+    internal bool EverySceneFailed
+        => Outcome is SceneBatchRunOutcome.Completed && Applied + AlreadyInThatState + Skipped == 0;
+}
 
 /// <summary>The scene batch job's id and the scene loop one selection's run goes through.</summary>
 public static class SceneBatchJob
@@ -178,7 +182,8 @@ public static class SceneBatchJob
                 or SceneRefusalKind.SceneIsNotExcluded
                 or SceneRefusalKind.SceneIsAlreadyInThatState => SceneBatchTally.AlreadyInThatState,
             SceneRefusalKind.DidNotReachWhisparr
-                or SceneRefusalKind.InstanceRefused => SceneBatchTally.Failed,
+                or SceneRefusalKind.InstanceRefused
+                or SceneRefusalKind.AnswerTooLargeToRead => SceneBatchTally.Failed,
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace
@@ -205,7 +210,8 @@ public static class SceneBatchJob
                 or SceneRefusalKind.SceneIsNotExcluded
                 or SceneRefusalKind.SceneIsAlreadyInThatState => JobUnitOutcome.Succeeded,
             SceneRefusalKind.DidNotReachWhisparr
-                or SceneRefusalKind.InstanceRefused => JobUnitOutcome.Failed,
+                or SceneRefusalKind.InstanceRefused
+                or SceneRefusalKind.AnswerTooLargeToRead => JobUnitOutcome.Failed,
             SceneRefusalKind.NoInstanceConnected
                 or SceneRefusalKind.CallerMayNotReachThisScene
                 or SceneRefusalKind.NoIdentityInThisNamespace

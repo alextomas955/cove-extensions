@@ -2,7 +2,7 @@ using Cove.Core.Auth;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Missing;
 
@@ -30,9 +30,9 @@ public sealed class MissingBulkJobTests
             (IServiceProvider scoped, CancellationToken _) =>
             {
                 seen = scoped.GetRequiredService<ICurrentPrincipalAccessor>().Current?.Kind;
-                return Task.FromResult<Func<string, CancellationToken, Task<SceneRegistration>>?>(
-                    null);
+                return Task.FromResult(SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured));
             },
+            new RecordingJobProgress(),
             TestCt);
 
         Assert.NotNull(run);
@@ -46,10 +46,10 @@ public sealed class MissingBulkJobTests
     // had done the opposite of what they asked for.
     [Theory]
     [InlineData(
-        MissingBulkRunOutcome.EverythingRefused, 0, 0, 3, MissingBulkVerb.Monitor,
+        MissingBulkRunOutcome.EverySceneFailed, 0, 0, 3, MissingBulkVerb.Monitor,
         "Nothing was monitored. Whisparr refused all 3 scenes.")]
     [InlineData(
-        MissingBulkRunOutcome.EverythingRefused, 0, 0, 3, MissingBulkVerb.Unmonitor,
+        MissingBulkRunOutcome.EverySceneFailed, 0, 0, 3, MissingBulkVerb.Unmonitor,
         "Nothing was unmonitored. Whisparr refused all 3 scenes.")]
     [InlineData(
         MissingBulkRunOutcome.Completed, 2, 1, 0, MissingBulkVerb.Monitor,

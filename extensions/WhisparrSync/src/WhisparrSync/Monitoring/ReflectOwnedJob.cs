@@ -46,6 +46,16 @@ internal sealed record EntityLinkAiming(
 // library path it is in.
 internal sealed record SceneToLink(int CoveId, string RemoteId, int? FileId = null);
 
+// Why files after the mark remain when one run over the added files ends.
+internal enum AddedFilesLeft
+{
+    // One run stops at its page limit.
+    MoreFiles,
+
+    // The run stopped at an answer from the instance that it could not read.
+    UnreadAnswer,
+}
+
 /// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
 public static class ReflectOwnedJob
 {
@@ -57,13 +67,13 @@ public static class ReflectOwnedJob
     /// <summary>The id of the run over the files Whisparr has just downloaded.</summary>
     public const string DownloadsJobId = "link-new-downloads";
 
-    internal const string MoreAddedFilesLeftSentence =
+    private const string MoreAddedFilesLeftSentence =
         "Cove added more files than one job takes. The job after each later scan takes the next "
         + "ones.";
 
     // Names no scene: the line is durable. The mark stays before the file, so the file is not lost
     // to a Whisparr that did not answer.
-    internal const string AddedFilesUnreadSentence =
+    private const string AddedFilesUnreadSentence =
         "Whisparr's answer about some scenes could not be read, so the job stopped. The job after "
         + "the next scan tries their files again.";
 
@@ -344,8 +354,8 @@ public static class ReflectOwnedJob
     // it does so for every file under it. afterScan is false for a run that only a video's update
     // started, and such a run adds nothing to that count: many of them can fail within one short
     // outage. A save that turned the setting off while the run went is not undone:
-    // the mark only moves where one is stored. Left is the sentence that says why files after the
-    // mark remain, null where none do.
+    // the mark only moves where one is stored. Left is why files after the mark remain,
+    // null where none do.
     //
     // After the files, the run hands over the scenes Cove identified since it last read Cove's
     // identifier rows, so a file an earlier run passed with no identifier is linked. It reads up to
@@ -358,7 +368,7 @@ public static class ReflectOwnedJob
     // Two saves at once can commit their rows out of number order. So where Cove holds rows the run
     // has not read, it waits after reading the last one, and a lower row still being saved at that
     // moment is there when either pass reads identifiers.
-    internal static Task<(ReflectOwnedRun Run, string? Left)> RunAddedFilesAsync(
+    internal static Task<(ReflectOwnedRun Run, AddedFilesLeft? Left)> RunAddedFilesAsync(
         IServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
         int pageSize,
@@ -418,7 +428,7 @@ public static class ReflectOwnedJob
 
                 var left = await LinkAddedPagesAsync(services, linking, after, pageSize, ct)
                     .ConfigureAwait(false);
-                if (left is not AddedFilesUnreadSentence)
+                if (left is not AddedFilesLeft.UnreadAnswer)
                 {
                     left = await LinkIdentifiedPagesAsync(
                             services, linking, after, lastRow, pageSize, ct)
@@ -449,7 +459,7 @@ public static class ReflectOwnedJob
             => (failing.Unread == storedUnread ? storedRuns : 0) + (AfterScan ? 1 : 0);
     }
 
-    private static async Task<string?> LinkAddedPagesAsync(
+    private static async Task<AddedFilesLeft?> LinkAddedPagesAsync(
         IServiceProvider services,
         AddedFilesLinking linking,
         LinkAfterScanMark after,
@@ -478,7 +488,7 @@ public static class ReflectOwnedJob
                             before with { FailedRuns = failedRuns, FailedRemoteId = failing.Unread },
                             ct)
                         .ConfigureAwait(false);
-                    return AddedFilesUnreadSentence;
+                    return AddedFilesLeft.UnreadAnswer;
                 }
 
                 after = MarkOf(added[failing.Index]);
@@ -496,11 +506,11 @@ public static class ReflectOwnedJob
         }
 
         return (await linking.Cards.FilesAddedAfterAsync(after, 1, ct).ConfigureAwait(false)).Count > 0
-            ? MoreAddedFilesLeftSentence
+            ? AddedFilesLeft.MoreFiles
             : null;
     }
 
-    private static async Task<string?> LinkIdentifiedPagesAsync(
+    private static async Task<AddedFilesLeft?> LinkIdentifiedPagesAsync(
         IServiceProvider services,
         AddedFilesLinking linking,
         LinkAfterScanMark after,
@@ -531,7 +541,7 @@ public static class ReflectOwnedJob
                             },
                             ct)
                         .ConfigureAwait(false);
-                    return AddedFilesUnreadSentence;
+                    return AddedFilesLeft.UnreadAnswer;
                 }
 
                 after = ReadThrough(after, rows[failing.Index].RowId);
@@ -550,7 +560,7 @@ public static class ReflectOwnedJob
 
         return (await linking.Cards.IdentifierRowsAfterAsync(after, lastRow, 1, ct).ConfigureAwait(false))
             .Count > 0
-            ? MoreAddedFilesLeftSentence
+            ? AddedFilesLeft.MoreFiles
             : null;
     }
 
@@ -757,6 +767,16 @@ public static class ReflectOwnedJob
         return LineFor(run);
     }
 
+    internal static string SummaryOf(ReflectOwnedRun run, AddedFilesLeft? left)
+        => SummaryOf(run) + left switch
+        {
+            null => string.Empty,
+            AddedFilesLeft.MoreFiles => " " + MoreAddedFilesLeftSentence,
+            AddedFilesLeft.UnreadAnswer => " " + AddedFilesUnreadSentence,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(left), left, "This reason has no sentence written down for it."),
+        };
+
     // Read by the entity's own enqueued run and by a selection's linking step alike, so a selection
     // cannot report a run in different words from a click.
     // A run that reached the instance for nothing leads with why instead of its counts: two zeros
@@ -957,6 +977,14 @@ public static class ReflectOwnedJob
                 refusal,
                 "This refusal has no sentence written down for it."),
         };
+
+    // The counts are the one place the run status can say that a completed run left something undone.
+    // Called before the summary, because the host clears a summary when a unit starts.
+    internal static void ReportUnfinished(IJobProgress progress)
+    {
+        using var unit = progress.StartUnit("linking");
+        unit.Complete(JobUnitOutcome.Failed);
+    }
 
     // Stands for a run that reached no scene for any reason. A reason a reader can act on rides on
     // the record rather than on this instance.

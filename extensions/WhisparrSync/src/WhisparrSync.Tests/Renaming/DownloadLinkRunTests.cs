@@ -99,10 +99,12 @@ public sealed class DownloadLinkRunTests
         await using var host = await DownloadedAsync(HoldingTheDownload);
         var downloads = await SeedDownloadsAsync(host);
         host.Setup = MonitorHost.NotReady;
+        var progress = new RecordingJobProgress();
 
         Enqueue(host, downloads);
-        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
+        await host.Jobs.RunLastAsync(progress, TestCt);
 
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Empty(host.Client.Acting);
         Assert.Empty(host.TreeLinks.Links);
         Assert.Equal(FileNames(downloads), await ScannedAsync(host, downloads));
