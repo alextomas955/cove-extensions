@@ -9,6 +9,7 @@ import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryC
 import {
   callbackView,
   HEALTHY,
+  permissionDenial,
   SETUP_READY,
   STORED_SETTINGS,
   WHISPARR_VERSION,
@@ -301,6 +302,27 @@ test("why a change was not made stays through later readings, until the check ch
   // Whisparr stopping a second time is not about the change.
   await takeReading(UNREACHABLE, "2026-12-01T08:59:50Z");
   expect(screen.queryByText(why)).toBeNull();
+});
+
+// Cove's own client retries a failed read once.
+test("a setup reading refused after a change is not asked for a second time", async () => {
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0 } });
+  const change = Promise.withResolvers<SetupSettingResult>();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", () => change.promise);
+  render(withQueryClient(<Status />, client));
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  await screen.findByRole("button", { name: /^Turn it off\. / });
+
+  onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
+  change.resolve({ outcome: "done" });
+
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: /^Turn it off/ })).toBeNull();
+  });
+  expect(callsTo("GET", "setup")).toHaveLength(2);
 });
 
 test("why a change was not made goes once the button is pressed again", async () => {

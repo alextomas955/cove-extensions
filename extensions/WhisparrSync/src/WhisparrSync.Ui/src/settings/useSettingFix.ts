@@ -13,6 +13,7 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
+import { retryUnlessRefused } from "../common/lib/wireErrors";
 import { checkStateOf, type FixPress } from "./settingFixLogic";
 
 export interface UseSettingFix {
@@ -32,8 +33,13 @@ export interface UseSettingFix {
 export function useSettingFix(address: string): UseSettingFix {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
-  // The reading the card shows, which useSetup asks for.
-  const { data: setup } = useQuery({ ...whisparrSyncGetSetupCheckOptions(), enabled: false });
+  // The reading the card shows, which useSetup asks for. A read after the change can take its retry
+  // from here, so it is the one useSetup sets.
+  const { data: setup } = useQuery({
+    ...whisparrSyncGetSetupCheckOptions(),
+    retry: retryUnlessRefused,
+    enabled: false,
+  });
   // The check of the last change, as the reading after it found it.
   const [found, setFound] = useState<{
     address: string;
