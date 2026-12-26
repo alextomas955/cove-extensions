@@ -413,11 +413,11 @@ public sealed record WhisparrSyncOptions
     /// <remarks>Both slots blank by default, meaning each source's standard address.</remarks>
     public MetadataProviderEndpoints MetadataProviderEndpoints { get; init; } = new();
 
-    /// <summary>The host the callback address is built on before a registration exists.</summary>
+    /// <summary>The host in the callback address that Whisparr last accepted.</summary>
     /// <remarks>
-    /// Never typed directly: it is stored from the address the user edited, once Whisparr accepted a
-    /// registration of it, which is what makes that edit survive a refresh. Blank means the host is
-    /// derived from the request.
+    /// Stored once Whisparr has reached Cove there and holds the registration, whether a person typed
+    /// the address or Cove found it. Blank while Whisparr has accepted none, and the host is then the
+    /// one the request arrived on.
     /// </remarks>
     public string CallbackHost { get; init; } = "";
 

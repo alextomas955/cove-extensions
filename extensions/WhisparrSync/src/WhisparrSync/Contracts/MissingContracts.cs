@@ -42,15 +42,7 @@ public enum MissingTrackOutcome
     /// </summary>
     NoAddDefaults,
 
-    /// <summary>
-    /// The library root this entity's own files sit under is one the instance has agreed no
-    /// spelling for, so no add could be composed for it.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="NoAddDefaults"/>, which is the instance declaring no profile or no
-    /// root at all. Here what is unsettled is which of those roots holds this entity's files, which
-    /// is a folder mapping rather than a Whisparr setting.
-    /// </remarks>
+    /// <inheritdoc cref="MonitorRefusalKind.NoAgreedRootForThisEntity"/>
     NoAgreedRootForThisEntity,
 
     /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>

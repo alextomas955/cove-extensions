@@ -243,8 +243,8 @@ public enum MonitorRefusalKind
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="NoRootFolder"/>, which is the instance offering no root at all. Here
-    /// what is unsettled is which of those roots holds this entity's files, which is a folder mapping
-    /// rather than a Whisparr setting.
+    /// the instance offers one, and what is not known is where the instance sees the library root. A
+    /// person states that in the settings of this extension, not in Whisparr.
     /// </remarks>
     NoAgreedRootForThisEntity,
 
