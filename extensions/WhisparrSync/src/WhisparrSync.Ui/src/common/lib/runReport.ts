@@ -37,6 +37,15 @@ export function endedRunReport(
 }
 
 /**
+ * An ended run's report where it left an item unchanged: one failed or was skipped, or the run
+ * stopped. Null for a run that changed every item, and for one that has not ended.
+ */
+export function unfinishedRunReport(run: BulkJobStatus): RunReport | null {
+  const report = endedRunReport(run);
+  return report?.tone === "problem" || (run.entitiesPassedOver ?? 0) > 0 ? report : null;
+}
+
+/**
  * Repaints the selection's cards when the run ends, then states its result over them where an item
  * failed or was skipped, or the run stopped.
  *
@@ -63,9 +72,7 @@ export async function reportWhenRunEnds(
     return;
   }
 
-  const report = endedRunReport(status);
+  const report = unfinishedRunReport(status);
   if (report === null || window.location.href !== page) return;
-  if (report.tone === "problem" || (status.entitiesPassedOver ?? 0) > 0) {
-    await stateOverSelection(coveIds.length, report.tone, { title, body: report.line });
-  }
+  await stateOverSelection(coveIds.length, report.tone, { title, body: report.line });
 }

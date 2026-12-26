@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
+import type { RunReport } from "../common/lib/runReport";
 import type { MissingPageView } from "../wire";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
@@ -24,7 +25,7 @@ describe("createMissingStore", () => {
       cardActions: {},
       bulk: { kind: "atRest" },
       running: null,
-      runProblem: null,
+      runReport: null,
       arrival: null,
     });
   });
@@ -250,8 +251,8 @@ describe("a completion while a second run is still going", () => {
 });
 
 // The end of a run reads the page again, and every landed read puts the selection back at rest.
-describe("the problem an ended run reported", () => {
-  const PROBLEM = "1 scene monitored, 2 failed.";
+describe("what an ended run reported", () => {
+  const REPORT: RunReport = { tone: "problem", line: "1 scene monitored, 2 failed." };
 
   it("outlasts the read the run's end sets off", () => {
     const store = createMissingStore();
@@ -259,10 +260,10 @@ describe("the problem an ended run reported", () => {
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
 
-    store.runEnded(STUDIO, "job-1", PROBLEM);
+    store.runEnded(STUDIO, "job-1", REPORT);
     store.landed(STUDIO, answerFor(1), 0);
 
-    expect(store.getSnapshot().runProblem).toEqual(PROBLEM);
+    expect(store.getSnapshot().runReport).toEqual(REPORT);
   });
 
   it("is dropped when the next run starts", () => {
@@ -270,10 +271,10 @@ describe("the problem an ended run reported", () => {
     store.mounted(STUDIO);
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
-    store.runEnded(STUDIO, "job-1", PROBLEM);
+    store.runEnded(STUDIO, "job-1", REPORT);
 
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
 
-    expect(store.getSnapshot().runProblem).toBeNull();
+    expect(store.getSnapshot().runReport).toBeNull();
   });
 });

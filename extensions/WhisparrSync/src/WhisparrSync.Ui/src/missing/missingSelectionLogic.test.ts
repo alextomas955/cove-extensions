@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { RunReport } from "../common/lib/runReport";
 import { PROVIDER_UNREACHABLE, RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
   selectionOutcomeIn,
-  selectionOutcomeLine,
+  selectionReport,
   type SelectionOutcome,
 } from "./missingSelectionLogic";
 
-describe("selectionOutcomeLine", () => {
-  const line = (outcome: SelectionOutcome, runProblem: string | null) =>
-    selectionOutcomeLine(outcome, runProblem, "StashDB", "this studio");
+describe("selectionReport", () => {
+  const report = (outcome: SelectionOutcome, runReport: RunReport | null) =>
+    selectionReport(outcome, runReport, "StashDB", "this studio");
 
   it("states nothing until a press has been refused or a run has left a scene unchanged", () => {
     const quiet: SelectionOutcome[] = [
@@ -18,22 +19,26 @@ describe("selectionOutcomeLine", () => {
       { kind: "started", jobId: "a-job" },
     ];
     for (const outcome of quiet) {
-      expect(line(outcome, null)).toBeNull();
+      expect(report(outcome, null)).toBeNull();
     }
   });
 
   it("states a refusal with the source and the entity named", () => {
     expect(
-      line({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
-    ).toBe("StashDB lists no scenes for this studio.");
+      report({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
+    ).toEqual({ tone: "problem", line: "StashDB lists no scenes for this studio." });
   });
 
-  it("states the problem the last run reported, until a press is refused", () => {
-    const problem = "1 scene monitored, 2 failed.";
-    expect(line({ kind: "atRest" }, problem)).toBe(problem);
-    expect(line({ kind: "refused", sentence: RUN_WAS_NOT_STARTED }, problem)).toBe(
-      RUN_WAS_NOT_STARTED,
-    );
+  it("states what the last run reported, until a press is refused", () => {
+    const skipped: RunReport = {
+      tone: "info",
+      line: "0 scenes monitored, 2 excluded in Whisparr.",
+    };
+    expect(report({ kind: "atRest" }, skipped)).toEqual(skipped);
+    expect(report({ kind: "refused", sentence: RUN_WAS_NOT_STARTED }, skipped)).toEqual({
+      tone: "problem",
+      line: RUN_WAS_NOT_STARTED,
+    });
   });
 });
 

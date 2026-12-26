@@ -1,5 +1,6 @@
-/** What the tab says when a run is refused before it starts or ends with a problem. */
+/** What the tab says when a run is refused before it starts or leaves a scene unchanged. */
 import type { MissingBulkEnqueued } from "../wire";
+import type { RunReport } from "../common/lib/runReport";
 import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import { describeGridState, fillNames } from "./missingStatesLogic";
 
@@ -16,18 +17,18 @@ export type SelectionOutcome =
 export const SELECTION_AT_REST: SelectionOutcome = { kind: "atRest" };
 
 /**
- * The answer to the selection buttons: why the last press started nothing, or else the problem the
- * last run reported.
+ * The answer to the selection buttons: why the last press started nothing, or else what the last run
+ * reported.
  */
-export function selectionOutcomeLine(
+export function selectionReport(
   outcome: SelectionOutcome,
-  runProblem: string | null,
+  runReport: RunReport | null,
   provider: string,
   entityName: string,
-): string | null {
+): RunReport | null {
   return outcome.kind === "refused"
-    ? fillNames(outcome.sentence, provider, entityName)
-    : runProblem;
+    ? { tone: "problem", line: fillNames(outcome.sentence, provider, entityName) }
+    : runReport;
 }
 
 /**

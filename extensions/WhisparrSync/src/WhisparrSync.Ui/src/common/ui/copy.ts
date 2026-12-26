@@ -167,7 +167,10 @@ export const RUN_IS_RUNNING = "The job is running. Its result is in Settings →
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
 
-/** A job that failed or was cancelled, and reported no reason of its own. */
+/**
+ * A job that failed or was cancelled and reported no reason of its own, or one that Cove no longer
+ * answers for.
+ */
 export const RUN_DID_NOT_FINISH =
   "The job stopped before it finished. The reason is in Settings → Operations → Jobs.";
 

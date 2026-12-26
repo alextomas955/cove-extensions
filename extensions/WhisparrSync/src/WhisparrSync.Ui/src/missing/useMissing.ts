@@ -26,10 +26,11 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
-import { endedRunReport } from "../common/lib/runReport";
+import { unfinishedRunReport, type RunReport } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import { RUN_DID_NOT_FINISH, RUN_IS_RUNNING, RUN_IS_WAITING } from "../common/ui/copy";
 import { selectionRefusalSentence } from "../common/ui/selectionChoice";
 import {
   ARRIVAL_REREAD_MS,
@@ -325,10 +326,10 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
     // are being worked through.
     void whenRunEnds(jobId)
-      .then(() => runProblemOf(jobId))
-      .then((problem) => {
+      .then(() => runReportOf(jobId))
+      .then((report) => {
         void invalidateEntity(entity);
-        store.runEnded(entity, jobId, problem);
+        store.runEnded(entity, jobId, report);
       });
   };
 
@@ -487,15 +488,21 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   };
 }
 
-// The wait reports only that the run stopped, so its status is read once more. A status that cannot
-// be read states nothing: the run itself is reported in Cove's job list.
-async function runProblemOf(jobId: string): Promise<string | null> {
+// The wait reports neither how the run ended nor that it gave up on a run Cove did not answer for, so
+// the status is read once more. Null only for a run that changed every scene.
+async function runReportOf(jobId: string): Promise<RunReport | null> {
   try {
     const { data } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true });
-    const report = endedRunReport(data);
-    return report?.tone === "problem" ? report.line : null;
+    switch (data.status) {
+      case "pending":
+        return { tone: "info", line: RUN_IS_WAITING };
+      case "running":
+        return { tone: "info", line: RUN_IS_RUNNING };
+      default:
+        return unfinishedRunReport(data);
+    }
   } catch {
-    return null;
+    return { tone: "problem", line: RUN_DID_NOT_FINISH };
   }
 }
 

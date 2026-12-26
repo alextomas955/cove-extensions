@@ -832,6 +832,16 @@ test.each<[string, Partial<BulkJobStatus>, string]>([
     { status: "cancelled", summary: "1 scene monitored, then stopped.", entitiesTotal: 3 },
     "1 scene monitored, then stopped.",
   ],
+  [
+    "skipped scenes",
+    {
+      summary: "Nothing was unmonitored. Whisparr does not have these scenes.",
+      entitiesTotal: 1,
+      entitiesRefused: 0,
+      entitiesPassedOver: 1,
+    },
+    "Nothing was unmonitored. Whisparr does not have these scenes.",
+  ],
 ])(
   "a run that %s says so in the selection bar, which it keeps open",
   async (_named, over, line) => {
@@ -850,6 +860,42 @@ test.each<[string, Partial<BulkJobStatus>, string]>([
     await user.click(within(selectionBar()).getByRole("button", { name: "Monitor" }));
     expect(within(selectionBar()).getByText(line)).toBeDefined();
     expect(screen.getAllByText(line)).toHaveLength(1);
+  },
+);
+
+test.each<[string, () => Promise<Response>, string]>([
+  [
+    "gives no answer about how it ended",
+    () => Promise.reject(new Error("nothing answered")),
+    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+  ],
+  [
+    "is still running once Cove answers again",
+    () => jsonResponse({ ...ENDED, status: "running" }),
+    "The job is running. Its result is in Settings → Operations → Jobs.",
+  ],
+])(
+  "a job whose status could not be followed and that %s keeps the ticks and says so",
+  async (_named, lastRead, line) => {
+    fakeClock();
+    const user = userEvent.setup();
+    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+    onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+    let asked = 0;
+    onRoute("GET", "job-status/job-1", () => {
+      asked++;
+      return asked <= 5 ? Promise.reject(new Error("nothing answered")) : lastRead();
+    });
+
+    await monitorTheSelection(user);
+
+    // Past the last read that the follow sends before it gives up.
+    await advance(15_000);
+
+    // The place the sentence names is a link, so no one element holds the whole sentence.
+    await waitFor(() => {
+      expect(selectionBar().textContent).toContain(line);
+    });
   },
 );
 
