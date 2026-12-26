@@ -4,6 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 
@@ -321,7 +322,7 @@ internal sealed class ImportCore(
         var reading = PathCandidateGuard.Read(reportedPath, declared, libraryRoots);
         if (reading.Refusal is not PathCandidateRefusal.PathOutsideEveryReportedRoot
             || TreePathGuard.FolderHoldingTheTreeIn(reportedPath) is not { } holdingTheTree
-            || !declared.Any(root => PathCandidateGuard.TailBelow(root, holdingTheTree) is not null))
+            || !declared.Any(root => PathText.TailBelow(root, holdingTheTree) is not null))
         {
             return reading;
         }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
@@ -133,7 +134,7 @@ internal sealed class FolderAddressPort(
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
         // carrying segments an instance root already holds, and the rebuilt candidate then names a
         // path neither system has.
-        if (PathCandidateGuard.MostSpecificRoot(folder, library.ReadLibraryRoots()) is not { } coveRoot)
+        if (PathText.MostSpecificRoot(folder, library.ReadLibraryRoots()) is not { } coveRoot)
         {
             return new AddressedFolder(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);
@@ -360,8 +361,8 @@ internal sealed class FolderAddressPort(
         {
             if ((file["path"] as JsonValue)?.GetValue<string>() is not { } path
                 || !string.Equals(
-                    PathCandidateGuard.Normalize(path),
-                    PathCandidateGuard.Normalize(candidate),
+                    PathText.Normalize(path),
+                    PathText.Normalize(candidate),
                     StringComparison.OrdinalIgnoreCase))
             {
                 continue;

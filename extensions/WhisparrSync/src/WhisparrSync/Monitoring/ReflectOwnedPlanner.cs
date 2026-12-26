@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -215,7 +215,7 @@ internal static class ReflectOwnedPlanner
             yield break;
         }
 
-        var folderName = PathCandidateGuard.LeafOf(instanceFolder);
+        var folderName = PathText.LeafOf(instanceFolder);
         var files = new JsonArray();
         var attached = 0;
         var leftUnderAnotherRoot = 0;
@@ -225,7 +225,7 @@ internal static class ReflectOwnedPlanner
         {
             ct.ThrowIfCancellationRequested();
 
-            if (PathCandidateGuard.CandidateUnder(instanceFolder, fileName) is not { } candidate)
+            if (PathText.CandidateUnder(instanceFolder, fileName) is not { } candidate)
             {
                 continue;
             }
@@ -318,7 +318,7 @@ internal static class ReflectOwnedPlanner
         => path is null
             ? null
             : roots
-                .Where(root => PathCandidateGuard.TailBelow(path, root) is not null)
-                .OrderByDescending(root => PathCandidateGuard.Normalize(root).Length)
+                .Where(root => PathText.TailBelow(path, root) is not null)
+                .OrderByDescending(root => PathText.Normalize(root).Length)
                 .FirstOrDefault();
 }

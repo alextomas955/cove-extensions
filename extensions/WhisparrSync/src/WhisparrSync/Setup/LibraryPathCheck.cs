@@ -2,6 +2,7 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
@@ -59,7 +60,7 @@ internal sealed class LibraryPathCheck(
         foreach (var root in declared)
         {
             if (readings.Any(reading => reading.InstancePath is { } spelled
-                && PathCandidateGuard.IsAtOrBelow(root, spelled)))
+                && PathText.IsAtOrBelow(root, spelled)))
             {
                 items.Add(new SetupCheckItem(
                     SetupCheckKind.RootFolders, SetupCheckState.Passed, root, null, null));
@@ -96,7 +97,7 @@ internal sealed class LibraryPathCheck(
         var refused = readings.Where(reading => reading.Refusal is not null).ToList();
 
         return refused.FirstOrDefault(reading =>
-                   reading.Tried.Any(tried => PathCandidateGuard.IsAtOrBelow(tried, root)))
+                   reading.Tried.Any(tried => PathText.IsAtOrBelow(tried, root)))
                ?? refused.FirstOrDefault(reading => reading.Tried.Count == 0);
     }
 
@@ -108,7 +109,7 @@ internal sealed class LibraryPathCheck(
     {
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile
-            || PathCandidateGuard.CandidateUnder(treeRoot, ProbePrefix + Guid.NewGuid().ToString("N"))
+            || PathText.CandidateUnder(treeRoot, ProbePrefix + Guid.NewGuid().ToString("N"))
                 is not { } probe
             || !TreeLinkPort.WriteIgnore(treeRoot))
         {

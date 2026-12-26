@@ -1,4 +1,4 @@
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -117,7 +117,7 @@ internal static class TreeLinkRemovalGuard
     // below this one all answer null. A name is one segment directly inside the folder and nothing
     // else, which is what the listing this is driven from answers with.
     private static string? NameDirectlyIn(string entityFolder, string namePath)
-        => PathCandidateGuard.TailBelow(namePath, entityFolder) is { Length: > 0 } tail
+        => PathText.TailBelow(namePath, entityFolder) is { Length: > 0 } tail
             && !tail.Contains('/', StringComparison.Ordinal)
                 ? tail
                 : null;

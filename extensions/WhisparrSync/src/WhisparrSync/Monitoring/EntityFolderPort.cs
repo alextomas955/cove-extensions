@@ -3,7 +3,7 @@ using System.Linq.Expressions;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Monitoring;
 
@@ -89,7 +89,7 @@ internal sealed class EntityFolderPort(DbContext db)
     {
         // Stored paths are the forward-slash form, so a root configured with the other separator
         // matches nothing without this.
-        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
+        var prefix = PathText.PrefixOf(coveRoot);
 
         return ignoreCase
             ? file => file.Path.ToUpper().StartsWith(EF.Parameter(prefix).ToUpper())

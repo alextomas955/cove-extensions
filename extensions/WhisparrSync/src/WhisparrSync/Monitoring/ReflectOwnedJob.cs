@@ -13,6 +13,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -731,7 +732,7 @@ public static class ReflectOwnedJob
             return (
                 Untaken with { LibraryPathsWithNoRootFolder = placed.LibraryPathsWithNoRootFolder },
                 placed.Unread
-                    ? PathCandidateGuard.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
+                    ? PathText.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
                     : null);
         }
 

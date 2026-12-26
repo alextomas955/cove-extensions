@@ -1,4 +1,4 @@
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -65,11 +65,11 @@ internal static class ArrivalPlacementStep
             return arrivalPath;
         }
 
-        var name = PathCandidateGuard.LeafOf(arrivalPath);
+        var name = PathText.LeafOf(arrivalPath);
         var beside = await BesideTheItemsOwnFileAsync(heldByTheItem, coveRoots, name, ct)
             .ConfigureAwait(false);
 
-        foreach (var destination in Destinations(beside, PathCandidateGuard.CandidateUnder(coveRoot, name)))
+        foreach (var destination in Destinations(beside, PathText.CandidateUnder(coveRoot, name)))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -88,7 +88,7 @@ internal static class ArrivalPlacementStep
             // composes the name the first one placed it under.
             if (TreeLinkPort.Identify(arrivalPath) is not { } arrival
                 || FolderOf(destination) is not { } folder
-                || PathCandidateGuard.CandidateUnder(
+                || PathText.CandidateUnder(
                         folder, TreePathGuard.NameBesideAnother(name, arrival.Identity))
                     is not { } distinct)
             {
@@ -148,7 +148,7 @@ internal static class ArrivalPlacementStep
             || TreePathGuard.IsInsideATree(held, coveRoots)
             || FolderOf(held) is not { } folder
                 ? null
-                : PathCandidateGuard.CandidateUnder(folder, name);
+                : PathText.CandidateUnder(folder, name);
     }
 
     private static bool HoldsTheSameFile(string arrivalPath, string destination)
@@ -159,7 +159,7 @@ internal static class ArrivalPlacementStep
     // Null for a path with no folder above it to speak of, which is the root itself.
     private static string? FolderOf(string path)
     {
-        var normalized = PathCandidateGuard.Normalize(path);
+        var normalized = PathText.Normalize(path);
         var cut = normalized.LastIndexOf('/');
         return cut <= 0 ? null : normalized[..cut];
     }

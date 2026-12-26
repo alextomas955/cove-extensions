@@ -2,9 +2,9 @@ using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Identity;
-using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Library;
 
@@ -95,7 +95,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         {
             if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
-                yield return new LibraryFileIdentity(NameOf(row.Path), row.RemoteId);
+                yield return new LibraryFileIdentity(PathText.LeafOf(row.Path), row.RemoteId);
             }
         }
     }
@@ -128,7 +128,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
-        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
+        var prefix = PathText.PrefixOf(coveRoot);
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
@@ -151,14 +151,6 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
                 yield return row.Path;
             }
         }
-    }
-
-    // The last segment, over the stored forward-slash spelling.
-    private static string NameOf(string path)
-    {
-        var normalized = PathCandidateGuard.Normalize(path);
-        var cut = normalized.LastIndexOf('/');
-        return cut < 0 ? normalized : normalized[(cut + 1)..];
     }
 
     /// <summary>
@@ -250,8 +242,8 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
             var under = rootOrder[index];
             var earlier = rootOrder.Take(index).ToArray();
             await foreach (var placed in WalkAsync(
-                folder => PathCandidateGuard.IsAtOrBelow(folder, under)
-                    && !earlier.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root)),
+                folder => PathText.IsAtOrBelow(folder, under)
+                    && !earlier.Any(root => PathText.IsAtOrBelow(folder, root)),
                 namespaced,
                 videos,
                 ct).ConfigureAwait(false))
@@ -261,7 +253,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         }
 
         await foreach (var placed in WalkAsync(
-            folder => !rootOrder.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root)),
+            folder => !rootOrder.Any(root => PathText.IsAtOrBelow(folder, root)),
             namespaced,
             videos,
             ct).ConfigureAwait(false))

@@ -7,6 +7,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -204,7 +205,7 @@ public static class SyncLibraryJob
         }
 
         private bool UnderAnUnreachableRoot(string folder)
-            => library.OutOfReach.Any(root => PathCandidateGuard.IsAtOrBelow(folder, root));
+            => library.OutOfReach.Any(root => PathText.IsAtOrBelow(folder, root));
 
         // One folder, as the walk leaves it. The declared roots were read once for the whole walk
         // rather than once per folder. The files are the ones the library owns there, so the cost

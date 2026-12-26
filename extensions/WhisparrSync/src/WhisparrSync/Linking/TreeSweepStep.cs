@@ -1,4 +1,4 @@
-using WhisparrSync.Import;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
@@ -104,7 +104,7 @@ internal sealed class TreeSweepStep(TimeProvider clock)
         {
             ct.ThrowIfCancellationRequested();
 
-            if (PathCandidateGuard.CandidateUnder(treeRoot, folder) is { } entityFolder)
+            if (PathText.CandidateUnder(treeRoot, folder) is { } entityFolder)
             {
                 swept = swept.Plus(SweptFolder(treeRoot, entityFolder, ct));
             }
@@ -139,7 +139,7 @@ internal sealed class TreeSweepStep(TimeProvider clock)
         {
             ct.ThrowIfCancellationRequested();
 
-            if (PathCandidateGuard.CandidateUnder(entityFolder, name) is not { } namePath)
+            if (PathText.CandidateUnder(entityFolder, name) is not { } namePath)
             {
                 continue;
             }
