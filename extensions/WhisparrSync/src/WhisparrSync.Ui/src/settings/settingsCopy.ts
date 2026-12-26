@@ -313,8 +313,8 @@ export const FOLDER_SAVE_NOT_A_LIBRARY_ROOT =
 export const FOLDER_SAVE_NOT_CONFIGURED =
   "Whisparr is not connected. Cove could not check the path.";
 
-/** The save itself did not reach Cove, so nothing was established either way. */
-export const FOLDER_SAVE_DID_NOT_REACH = "Cove could not save that path. Nothing was changed.";
+/** No answer to the save came back. Cove can still have stored the path. */
+export const FOLDER_SAVE_DID_NOT_REACH = "Cove could not save that path. Try again.";
 
 /** A stated path under which Whisparr held no file of the size the library holds. */
 export function folderNotAtPath(path: string): string {

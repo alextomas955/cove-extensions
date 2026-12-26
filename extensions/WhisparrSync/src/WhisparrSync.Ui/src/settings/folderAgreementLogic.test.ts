@@ -7,7 +7,6 @@ import type {
 } from "../wire";
 import {
   FOLDER_MORE_THAN_ONE_RESOLVED,
-  FOLDER_SAVE_DID_NOT_REACH,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
   FOLDER_SAVE_NOT_CONFIGURED,
   FOLDER_SAVE_REMOVED,
@@ -263,7 +262,7 @@ describe("what one save came to", () => {
 
     expect(folderSaveOutcome(answer, true)).toEqual({
       kind: "error",
-      sentence: FOLDER_SAVE_DID_NOT_REACH,
+      sentence: "Cove could not save that path. Try again.",
     });
     expect(saveSettled(answer)).toBe(false);
   });
