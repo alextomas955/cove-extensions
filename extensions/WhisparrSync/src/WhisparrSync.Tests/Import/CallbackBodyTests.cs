@@ -151,16 +151,13 @@ public sealed class CallbackBodyTests
         Assert.Empty((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
     }
 
-    // Whisparr sends the first when a webhook is saved or tested. It proves the address and is no import.
-    // The type is the caller's own text, so a line break in it would start a line of theirs in the log.
-    [Theory]
-    [InlineData("Test", "Test")]
-    [InlineData("Grab\r\n[2099-01-01 ERR] Forged\tline", "Grab??[2099-01-01 ERR] Forged?line")]
-    public async Task AnEventThatIsNoImportAsksWhisparrNothingAndIsLoggedOnOneLine(string eventType, string logged)
+    // Whisparr sends this when a webhook is saved or tested. It proves the address and is no import.
+    [Fact]
+    public async Task AnEventThatIsNoImportAsksWhisparrNothing()
     {
         await using var host = await StartAsync();
         var delivery = Download(host);
-        delivery["eventType"] = eventType;
+        delivery["eventType"] = "Test";
         host.Whisparr.Forget();
 
         using var answered = await host.DeliverAsync(delivery);
@@ -172,8 +169,21 @@ public sealed class CallbackBodyTests
         var connection = (await host.StoredOptionsAsync()).Connection!;
         Assert.Equal(CallbackSecretPosition.OutOfBand, connection.LastCallbackSecretPosition);
         Assert.Null(connection.LastImportAtUtc);
+    }
+
+    // The type is the caller's own text, so a line break in it would start a line of theirs in the log.
+    // Each type is logged once for as long as the process runs, so no other case may send this one.
+    [Fact]
+    public async Task AnEventTypeThisProductDoesNotActOnIsLoggedOnOneLine()
+    {
+        await using var host = await StartAsync();
+        var delivery = Download(host);
+        delivery["eventType"] = "Grab\r\n[2099-01-01 ERR] Forged\tline";
+
+        await host.DeliverTakenAsync(delivery);
+
         Assert.Contains(
-            (LogLevel.Information, $"[WhisparrSync] Whisparr sent the event type {logged}, which this product does not act on"),
+            (LogLevel.Information, "[WhisparrSync] Whisparr sent the event type Grab??[2099-01-01 ERR] Forged?line, which this product does not act on"),
             host.Log.Lines);
     }
 
