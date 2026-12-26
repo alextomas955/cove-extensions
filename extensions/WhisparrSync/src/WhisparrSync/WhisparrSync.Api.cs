@@ -3,9 +3,15 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
+using WhisparrSync.Connection;
 using WhisparrSync.Jobs;
+using WhisparrSync.Library;
+using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
+using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -24,28 +30,28 @@ public sealed partial class WhisparrSync
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        MapSettingsEndpoints(Slice());
+        SettingsEndpoints.Map(Slice());
         QualityProfileEndpoints.Map(Slice());
-        MapSetupEndpoints(Slice());
+        SetupEndpoints.Map(Slice());
         AccessEndpoints.Map(Slice());
-        MapHealthEndpoints(Slice());
-        MapActivityEndpoints(Slice());
-        MapMonitoringEndpoints(Slice());
-        MapReflectOwnedEndpoints(Slice());
-        MapAddAllMissingEndpoints(Slice());
-        MapMonitoringBulkEndpoints(Slice());
+        HealthEndpoints.Map(Slice());
+        ActivityEndpoints.Map(Slice());
+        MonitoringEndpoints.Map(Slice());
+        EntityLinkEndpoints.Map(Slice());
+        AddAllMissingEndpoints.Map(Slice());
+        MonitoringBulkEndpoints.Map(Slice());
         JobStatusEndpoints.Map(Slice());
         MissingEndpoints.Map(Slice());
         MissingBulkEndpoints.Map(Slice());
-        MapMissingTrackEndpoints(Slice());
+        MissingTrackEndpoints.Map(Slice());
         MissingMonitorAllEndpoints.Map(Slice());
         MissingCardEndpoints.Map(Slice());
         SceneEndpoints.Map(Slice());
-        MapSceneLinkEndpoints(Slice());
+        SceneLinkEndpoints.Map(Slice());
         SceneBatchEndpoints.Map(Slice());
-        MapLibraryStatusEndpoints(Slice());
-        MapSyncLibraryEndpoints(Slice());
-        MapCallbackEndpoints(Slice());
+        LibraryStatusEndpoints.Map(Slice());
+        SyncLibraryEndpoints.Map(Slice());
+        CallbackEndpoints.Map(Slice());
 
         // The framework builds the handlers of a group together, at the first request to one of them. A
         // group for each slice keeps that small for a test, which mounts the routes again each time.

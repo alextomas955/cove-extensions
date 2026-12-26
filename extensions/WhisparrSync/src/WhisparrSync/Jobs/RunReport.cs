@@ -1,4 +1,5 @@
 using Cove.Core.Interfaces;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -62,4 +63,8 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
         progress.SetSummary(reason);
         return new InvalidOperationException(reason);
     }
+
+    /// <summary>The same for a run that adds scenes.</summary>
+    internal static InvalidOperationException NothingAdded(Refusal refusal, IJobProgress progress)
+        => NothingDone("Nothing was added. " + RunRefusal.SentenceFor(refusal), progress);
 }

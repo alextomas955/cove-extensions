@@ -20,7 +20,7 @@ internal sealed class ImportCore(
     ImportFollowUp followUp,
     ProviderEndpointPort providers,
     SerialGate<ImportCore> gate,
-    ILogger log)
+    ILogger<ImportCore> log)
 {
     // One at a time, because both channels can bring one file at the same moment. The second one has
     // to read the library after the first has added the file, or it adds the file again once Renamer

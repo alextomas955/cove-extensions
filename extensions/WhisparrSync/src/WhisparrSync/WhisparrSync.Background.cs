@@ -1,10 +1,10 @@
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
+using WhisparrSync.Linking;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync;
@@ -38,6 +38,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         var clock = services.GetRequiredService<TimeProvider>();
         var scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
         var followUp = services.GetRequiredService<ImportFollowUp>();
+        var downloads = services.GetRequiredService<DownloadLinkQueue>();
         var renamer = services.GetRequiredService<RenamerPresence>();
 
         try
@@ -50,22 +51,28 @@ public sealed partial class WhisparrSync : IBackgroundExtension
             var renamerWasActive = false;
             var callbackIsReached = false;
 
+            // The host treats anything but a cancellation as a fault and does not restart the worker, so
+            // an exception let out of the body would stop the backstop until the extension is reloaded.
+            // Every call the body makes is contained. The timer wait stays outside: a failure there is
+            // the host stopping this worker and has to reach the cancellation handling.
             while (await period.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
                 // Before the interval gate: the live channel's batch is covered whether or not this
                 // wake runs a pass, so the follow-up does not wait for the next pass.
-                await ContainedAsync(
+                await Containment.RunAsync(
                     () => FollowUpAsync(scopes, followUp.Scan, ct),
                     WhisparrSyncLog.FollowUpFaulted,
+                    _log,
                     ct).ConfigureAwait(false);
                 await followUp.Arrived.ListPerformersAsync(ct).ConfigureAwait(false);
-                await ContainedAsync(
+                await Containment.RunAsync(
                     () =>
                     {
-                        StartLinkingDownloads(services, followUp.Renamer);
+                        downloads.StartLinking();
                         return Task.CompletedTask;
                     },
                     WhisparrSyncLog.FollowUpFaulted,
+                    _log,
                     ct).ConfigureAwait(false);
 
                 var now = clock.GetUtcNow();
@@ -79,10 +86,11 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 renamerWasActive = renamerIsActive;
                 if (passIsDue || renamerCameOn)
                 {
-                    await ContainedAsync(
+                    await Containment.RunAsync(
                         () => RunAsSystem.RunInSystemScopeAsync(
                             scopes, scope => scope.GetRequiredService<WhisparrRenaming>().SettleAsync(ct)),
                         WhisparrSyncLog.RenamingFaulted,
+                        _log,
                         ct).ConfigureAwait(false);
                 }
 
@@ -94,22 +102,24 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 lastPassStartedAt = now;
                 if (!callbackIsReached)
                 {
-                    callbackIsReached = await ContainedAsync(
+                    callbackIsReached = await Containment.RunAsync(
                         () => RunAsSystem.RunInSystemScopeAsync(
                             scopes, scope => scope.GetRequiredService<CallbackRepair>().RunAsync(ct)),
                         false,
                         WhisparrSyncLog.CallbackRepairFaulted,
+                        _log,
                         ct).ConfigureAwait(false);
                 }
 
-                await ContainedAsync(
-                    () => ReadSetupForDownloadsAsync(
-                        services.GetRequiredService<SetupReadingHold>(), followUp.Renamer, ct),
+                await Containment.RunAsync(
+                    () => downloads.ReadSetupAsync(ct),
                     WhisparrSyncLog.FollowUpFaulted,
+                    _log,
                     ct).ConfigureAwait(false);
-                await ContainedAsync(
+                await Containment.RunAsync(
                     () => PassAsync(scopes, ct),
                     WhisparrSyncLog.BackstopPassFaulted,
+                    _log,
                     ct).ConfigureAwait(false);
             }
         }
@@ -141,36 +151,5 @@ public sealed partial class WhisparrSync : IBackgroundExtension
     private static async Task PassAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
         => await RunAsSystem.RunInSystemScopeAsync(
                 scopes, scope => scope.GetRequiredService<BackstopPass>().RunAsync(ct))
-            .ConfigureAwait(false);
-
-    // The host treats anything but a cancellation as a fault and does not restart the worker, so
-    // an exception let out of the body would stop the backstop until the extension is reloaded.
-    // Every call the body makes comes through here. The timer wait stays outside: a failure there
-    // is the host stopping this worker and has to reach the cancellation handling.
-    private async Task<T> ContainedAsync<T>(
-        Func<Task<T>> step, T whenContained, Action<ILogger, Exception> report, CancellationToken ct)
-    {
-        try
-        {
-            return await step().ConfigureAwait(false);
-        }
-        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
-        {
-            report(_log, failure);
-            return whenContained;
-        }
-    }
-
-    private async Task ContainedAsync(
-        Func<Task> step, Action<ILogger, Exception> report, CancellationToken ct)
-        => await ContainedAsync<object?>(
-                async () =>
-                {
-                    await step().ConfigureAwait(false);
-                    return null;
-                },
-                null,
-                report,
-                ct)
             .ConfigureAwait(false);
 }

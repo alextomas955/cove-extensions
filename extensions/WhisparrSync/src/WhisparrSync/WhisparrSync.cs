@@ -6,11 +6,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
+using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -43,119 +43,27 @@ public sealed partial class WhisparrSync : FullExtensionBase
         ArgumentNullException.ThrowIfNull(services);
         base.ConfigureServices(services, context);
 
-        // The host stands the AddHttpClient stack up before this call.
-        WhisparrTransport.Register(services);
-
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(_ => Identity);
-
-        services.AddScoped<WhisparrTargets>();
-        services.AddScoped<AddDefaultsResolver>();
-        services.AddSingleton<JobQueue>();
-        services.AddScoped<EntityJobs>();
-        services.AddScoped<SetupRecheck>();
-        services.AddScoped<SelectionRun>();
-        AddJobs(services);
-        services.AddScoped<OptionsWriter>();
-        services.AddScoped<CallbackAddressing>();
-        services.AddScoped<CallbackRegistering>();
-        services.AddScoped<CallbackRepair>();
-        services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
-        services.AddScoped<ConnectionTester>();
-        services.AddScoped<ConnectionTestRunner>();
-        services.AddScoped<CredentialPort>();
-        services.AddScoped<CallbackSecretPort>();
-        services.AddScoped<NotificationPort>();
         services.AddScoped(_ => NewOptionsStore());
-        services.AddScoped<EntityIdentityPort>();
-        services.AddScoped<HeldEntityReader>();
-        services.AddScoped<EntityMonitoring>();
-        services.AddScoped<EntityFolderPort>();
-        services.AddScoped<EntityRoot>();
 
-        // Singletons because each holds state spanning more than one request. Per scope a gate would
-        // hold back no other request, a locked metadata source would be asked for again on every
-        // request, the root cache would take a reading per delivered file, and the preview slot would
-        // be filled by a background run the later reader never sees.
-        services.AddSingleton<OptionsWriteGate>();
-        services.AddSingleton<SerialGate<NotificationPort>>();
-        services.AddSingleton<SerialGate<ImportCore>>();
-        services.AddSingleton<SerialGate<SettingChange>>();
-        services.AddSingleton<MetadataSourcePort>();
-        services.AddSingleton<ReportedRootCache>();
-        services.AddSingleton<SyncPreviewCache>();
-        services.AddScoped<ReportedRootPort>();
-
-        services.AddScoped<LibraryRoots>();
-        services.AddScoped<CoveLibraryPort>();
-        services.AddScoped<ArrivedFiles>();
-        // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
-        // batch held per scope would be a batch per delivery.
-        services.AddSingleton<FollowUpScanCoalescer>();
-        services.AddSingleton(services => new ImportFollowUp(
-            services.GetRequiredService<FollowUpScanCoalescer>(),
-            new ArrivedScenes((remoteIds, ct) => ListScenePerformersAsync(
-                services.GetRequiredService<IExtensionServiceScopeFactory>(), remoteIds, ct)),
-            new RenamerFollowUp(
-                services.GetRequiredService<RenamerPresence>(),
-                services.GetRequiredService<FollowUpScanCoalescer>(),
-                // What Cove's event bus does with this event, except that it can be awaited.
-                videoId => Task.Run(() => services.GetRequiredService<ExtensionManager>()
-                    .DispatchEventAsync(new ExtensionEvent("video.updated", "video", videoId))))));
-        services.AddScoped<BackstopPass>();
-        services.AddSingleton<BackstopRefusalTrail>();
-        services.AddScoped(services => new ImportCore(
-            services.GetRequiredService<ArrivedFiles>(),
-            services.GetRequiredService<CoveLibraryPort>(),
-            services.GetRequiredService<OptionsWriter>(),
-            services.GetRequiredService<ImportFollowUp>(),
-            services.GetRequiredService<ProviderEndpointPort>(),
-            services.GetRequiredService<SerialGate<ImportCore>>(),
-            _log));
-
-        services.AddScoped<ListedPerformerPort>();
-        services.AddScoped<LibraryStatusPort>();
-        services.AddScoped<LibraryCardIdentityPort>();
-        services.AddScoped<LibrarySceneIdentityPort>();
-
-        // One reading serves every folder under a root, so a cache held per scope would take the
-        // reading again on every request.
-        services.AddSingleton<FolderAgreementCache>();
-        services.AddScoped<SampleFilePort>();
-        services.AddScoped<FolderAddressPort>();
-        services.AddScoped<LibraryPathReader>();
-        services.AddScoped<QualityProfileReader>();
-
-        services.AddSingleton<RenamerPresence>();
-        services.AddScoped<WhisparrRenaming>();
-
-        services.AddScoped<SetupCheck>();
-        services.AddScoped<LibraryPathCheck>();
-
-        // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
-        services.AddSingleton<SetupReadingHold>();
-
-        services.AddMissingProviders();
-        services.AddMissingDerivation();
-    }
-
-    // A job is made in the scope it runs in. Each one reaches the log and the settable limits through
-    // this instance.
-    private void AddJobs(IServiceCollection services)
-    {
-        services.AddSingleton(this);
-        services.AddScoped<MonitorSelectionJob>();
-        services.AddScoped<SceneReader>();
-        services.AddScoped<SceneActions>();
-        services.AddScoped<SceneSelectionJob>();
-        services.AddScoped<AddMyScenesJob>();
-        services.AddScoped<LinkEntityFilesJob>();
-        services.AddScoped<LinkSceneFileJob>();
-        services.AddScoped<SceneLinking>();
-        services.AddScoped<LinkAddedFilesJob>();
-        services.AddScoped<LinkDownloadsJob>();
-        services.AddScoped<SyncLibraryToWhisparrJob>();
-        services.AddScoped<CountWhatWouldSyncJob>();
+        services.AddAdding();
+        services.AddAddressing();
+        services.AddConnection();
+        services.AddIdentity();
+        services.AddImport();
+        services.AddJobs();
+        services.AddLibrary();
+        services.AddLinking();
+        services.AddMissing();
+        services.AddMonitoring();
+        services.AddPaths();
+        services.AddProviders();
+        services.AddRenaming();
+        services.AddScene();
+        services.AddSetup();
+        services.AddStoredOptions();
+        services.AddWhisparr();
     }
 
     public override async Task InitializeAsync(

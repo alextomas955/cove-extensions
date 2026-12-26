@@ -3,7 +3,9 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
@@ -87,8 +89,7 @@ public sealed class AddedFilesLinkTests
     [Fact]
     public async Task FilesAddedAtOneInstantAcrossTwoPagesAreEachHandedOverOnce()
     {
-        await using var host = await StartAsync();
-        host.Extension.AddedFilesPageSize = 1;
+        await using var host = await StartAsync(filesInOnePage: () => 1);
         await AddAsync(host, One);
         await AddAsync(host, Two);
 
@@ -225,8 +226,7 @@ public sealed class AddedFilesLinkTests
     [InlineData(11, NoId + MoreFiles)]
     public async Task AJobReadsTenPagesAndTheNextOneGoesOnFromThere(int files, string said)
     {
-        await using var host = await StartAsync();
-        host.Extension.AddedFilesPageSize = 1;
+        await using var host = await StartAsync(filesInOnePage: () => 1);
         for (var day = 1; day <= files; day++)
         {
             await AddAsync(host, null, day);
@@ -407,7 +407,8 @@ public sealed class AddedFilesLinkTests
     [Fact]
     public async Task ManyScenesThatGetAnIdAtOnceStartOneJobAndALaterScanTakesTheRest()
     {
-        await using var host = await StartAsync();
+        var filesInOnePage = new LinkingSizes().AddedFilesInOnePage;
+        await using var host = await StartAsync(filesInOnePage: () => filesInOnePage);
         List<int> scenes = [];
         for (var day = 1; day <= 11; day++)
         {
@@ -415,7 +416,7 @@ public sealed class AddedFilesLinkTests
         }
 
         await ScanAndRunAsync(host);
-        host.Extension.AddedFilesPageSize = 1;
+        filesInOnePage = 1;
         foreach (var scene in scenes)
         {
             await IdentifyAsync(host, scene, $"00000000-0000-4000-8000-0000000000{scene:x2}");
@@ -500,9 +501,18 @@ public sealed class AddedFilesLinkTests
 
     private static DateTime Day(int day) => new DateTime(2026, 2, 10, 0, 0, 0, DateTimeKind.Utc).AddDays(day);
 
-    private static async Task<WhisparrSyncHost> StartAsync(WaitingClock? clock = null, bool on = true)
+    private static async Task<WhisparrSyncHost> StartAsync(
+        WaitingClock? clock = null, bool on = true, Func<int>? filesInOnePage = null)
     {
-        var host = await WhisparrSyncHost.StartSetUpAsync(clock ?? new WaitingClock());
+        var host = await WhisparrSyncHost.StartSetUpAsync(
+            clock ?? new WaitingClock(),
+            services =>
+            {
+                if (filesInOnePage is not null)
+                {
+                    services.AddTransient(_ => new LinkingSizes { AddedFilesInOnePage = filesInOnePage() });
+                }
+            });
         await using (var db = host.NewContext())
         {
             await db.VideoFiles.ExecuteUpdateAsync(file => file.SetProperty(row => row.CreatedAt, Day(-5)), Ct);

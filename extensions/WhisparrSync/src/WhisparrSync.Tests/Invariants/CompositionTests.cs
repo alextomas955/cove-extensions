@@ -6,8 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
+using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -42,6 +44,9 @@ public sealed class CompositionTests
     [InlineData(typeof(BackstopRefusalTrail))]
     [InlineData(typeof(InstanceCatalogueCache))]
     [InlineData(typeof(ProviderPacer))]
+    [InlineData(typeof(ArrivedScenes))]
+    [InlineData(typeof(AddedFilesLinkState))]
+    [InlineData(typeof(RenamerFollowUp))]
     public async Task WhatIsHeldBetweenRequestsIsOneObjectForAllOfThem(Type held)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
