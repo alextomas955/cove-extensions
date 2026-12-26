@@ -36,6 +36,17 @@ test("every Cove place in the sentence links to its route in this tab", async ()
   expect(navigateToUrl.mock.calls).toEqual([["/settings/system-info/logs"]]);
 });
 
+test("a modified press on a Cove place leaves it to the browser", async () => {
+  const user = userEvent.setup();
+  render(<PlaceSentence sentence={TWO_COVE_PLACES} coveLinks />);
+
+  await user.keyboard("{Control>}");
+  await user.click(screen.getByRole("link", { name: "Settings → System Info → Logs" }));
+  await user.keyboard("{/Control}");
+
+  expect(navigateToUrl).not.toHaveBeenCalled();
+});
+
 test("a Whisparr place is plain text where Whisparr's web address is not known", () => {
   const { container } = render(<PlaceSentence sentence={WHISPARR_PLACE} coveLinks />);
 

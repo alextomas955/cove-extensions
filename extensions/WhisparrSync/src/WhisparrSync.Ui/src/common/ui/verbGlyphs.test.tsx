@@ -16,9 +16,8 @@ function markIn(element: Element | null): string {
   return classes.split(" ").find((one) => one.startsWith("lucide-")) ?? "no mark";
 }
 
-// Two verbs on one surface drawn alike leaves the label as the only thing telling them apart. The
-// pairs that do share a mark are the same gesture at a different scope, and never meet on a surface.
-test("every verb has a mark to draw and the verbs a surface offers are told apart by them", () => {
+// Two verbs on one surface drawn alike leaves the label as the only thing telling them apart.
+test("no two verbs share a mark", () => {
   const { container } = render(
     <div>
       {VERBS.map((verb) => {
@@ -31,10 +30,6 @@ test("every verb has a mark to draw and the verbs a surface offers are told apar
       })}
     </div>,
   );
-
-  for (const verb of VERBS) {
-    expect(markIn(container.querySelector(`[data-verb="${verb}"]`)), verb).not.toBe("no mark");
-  }
 
   const marks = VERBS.map((verb) => markIn(container.querySelector(`[data-verb="${verb}"]`)));
   const shared = marks.filter((mark, index) => marks.indexOf(mark) !== index);

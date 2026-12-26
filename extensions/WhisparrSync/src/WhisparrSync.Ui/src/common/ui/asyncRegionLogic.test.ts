@@ -1,52 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { expect, test } from "vitest";
 
-import { deriveAsyncRegionState, type AsyncRead } from "./asyncRegionLogic";
+import { deriveAsyncRegionState } from "./asyncRegionLogic";
 
-const read = (over: Partial<AsyncRead>): AsyncRead => ({
-  reading: false,
-  failed: false,
-  hasContent: false,
-  ...over,
-});
-
-describe("a surface still reading", () => {
-  it("reads as reading rather than as empty when it has nothing yet", () => {
-    expect(deriveAsyncRegionState(read({ reading: true }))).toEqual({
-      status: "reading",
-      outage: false,
-    });
-  });
-
-  it("keeps content it already has rather than blanking for a refresh", () => {
-    expect(deriveAsyncRegionState(read({ reading: true, hasContent: true }))).toEqual({
-      status: "content",
-      outage: false,
-    });
-  });
-});
-
-describe("a read that finished", () => {
-  it("tells a genuinely empty answer apart from a failed one", () => {
-    const empty = deriveAsyncRegionState(read({}));
-    const failed = deriveAsyncRegionState(read({ failed: true }));
-    expect(empty.status).toBe("empty");
-    expect(failed.status).toBe("failed");
-    expect(empty).not.toEqual(failed);
-  });
-
-  it("renders content when it has some", () => {
-    expect(deriveAsyncRegionState(read({ hasContent: true }))).toEqual({
-      status: "content",
-      outage: false,
-    });
-  });
-});
-
-describe("a refresh that failed over content on screen", () => {
-  it("keeps the content and raises the outage flag rather than reading as failed", () => {
-    expect(deriveAsyncRegionState(read({ failed: true, hasContent: true }))).toEqual({
-      status: "content",
-      outage: true,
-    });
-  });
+// A refresh keeps the content on screen, and a refresh that failed says so over it.
+test.each([
+  [{ reading: true, failed: false, hasContent: false }, "reading", false],
+  [{ reading: true, failed: false, hasContent: true }, "content", false],
+  [{ reading: false, failed: false, hasContent: false }, "empty", false],
+  [{ reading: false, failed: false, hasContent: true }, "content", false],
+  [{ reading: false, failed: true, hasContent: false }, "failed", false],
+  [{ reading: false, failed: true, hasContent: true }, "content", true],
+  [{ reading: true, failed: true, hasContent: true }, "content", false],
+] as const)("the read %o draws as %s, with an outage: %s", (read, status, outage) => {
+  expect(deriveAsyncRegionState(read)).toEqual({ status, outage });
 });

@@ -35,19 +35,16 @@ describe("the last sync line carries the job's own summary", () => {
 });
 
 describe("a folder Whisparr could not be shown to hold names what was asked", () => {
-  // A composer that dropped the path would still read as a complete sentence.
-  it("names every path the instance was asked about", () => {
-    const sentence = settingsCopy.folderAgreementTriedSentence(["/data/media", "/mnt/media"]);
-
-    expect(sentence).toContain("/data/media");
-    expect(sentence).toContain("/mnt/media");
+  it("names every path the instance was asked about, and counts them on the disclosure", () => {
+    expect(settingsCopy.folderAgreementTriedSentence(["/data/media", "/mnt/media"])).toBe(
+      "Cove asked Whisparr about /data/media and /mnt/media.",
+    );
+    expect(settingsCopy.folderAgreementTriedSummary(3)).toBe("Paths Cove tried (3)");
   });
 
   it("says a folder was asked about at all where nothing was", () => {
-    expect(settingsCopy.folderAgreementTriedSentence([]).length).toBeGreaterThan(0);
-  });
-
-  it("counts the paths on the disclosure that holds them", () => {
-    expect(settingsCopy.folderAgreementTriedSummary(3)).toContain("3");
+    expect(settingsCopy.folderAgreementTriedSentence([])).toBe(
+      "Cove had no path to ask Whisparr about.",
+    );
   });
 });

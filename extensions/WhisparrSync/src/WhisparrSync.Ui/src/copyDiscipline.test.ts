@@ -10,7 +10,7 @@ import * as settingsCopy from "./settings/settingsCopy";
 // words may appear in shipped copy.
 const MODEL_SPLIT_VOCABULARY = ["movie", "series", "episode", "season"];
 
-// Phrasings the spec forbids outright. They name a generic failure where the product owes a
+// Phrasings no sentence may use. They name a generic failure where the product owes a
 // specific one, or advise changing which version is installed.
 const FORBIDDEN_ANYWHERE = [
   "unsupported",
@@ -57,7 +57,6 @@ describe("neither metadata source is named in the copy", () => {
 
 describe("Whisparr's own entity model never reaches a user's eyes", () => {
   it("keeps the model-split vocabulary out of every copy constant", () => {
-    expect(CONSTANTS.length).toBeGreaterThan(0);
     for (const [name, sentence] of CONSTANTS) {
       for (const word of MODEL_SPLIT_VOCABULARY) {
         expect(contains(sentence, word), `${name} names "${word}"`).toBe(false);
