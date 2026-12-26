@@ -37,6 +37,7 @@ import {
   webhookReachedSentence,
 } from "./settingsCopy";
 import { whisparrBase } from "./addressLogic";
+import { hasFailed } from "./changeFailureLogic";
 import {
   describeRegistration,
   registrationRead,
@@ -142,7 +143,7 @@ function Card({
       <SettingFix
         setting={setting}
         items={items}
-        checking={setup.checking}
+        checking={setup.press.kind === "inFlight"}
         whisparrBase={base}
         fix={fix}
       />
@@ -157,7 +158,7 @@ function Card({
       registration.view?.status === "registered" && registration.view.lastImportAtUtc === null;
     return (
       <ReadyCard version={settings.connection.recordedVersion} checkAgain={checkAgain}>
-        {setup.checkFailed && (
+        {hasFailed(setup.press) && (
           <p>
             <StatusText kind="error" size="sm">
               {SETUP_CHECK_AGAIN_FAILED}
@@ -202,7 +203,7 @@ function Card({
       headerRight={checkAgainInHeader ? checkAgain : undefined}
     >
       {/* With no result on screen, the failed read's own sentence already says so. */}
-      {setup.checkFailed && view !== null && (
+      {hasFailed(setup.press) && view !== null && (
         <div>
           <StatusText kind="error">{SETUP_CHECK_AGAIN_FAILED}</StatusText>
         </div>
@@ -321,14 +322,15 @@ function ReadFailed({ sentence }: Readonly<{ sentence: string }>) {
 }
 
 function CheckAgain({ setup, fix }: Readonly<{ setup: UseSetupCheck; fix: UseSettingFix }>) {
+  const checking = setup.press.kind === "inFlight";
   const waiting = fix.press.kind === "inFlight" ? WAITING_FOR_WHISPARR : null;
   return (
-    <div className="flex items-center gap-3" aria-busy={setup.checking}>
+    <div className="flex items-center gap-3" aria-busy={checking}>
       <DisabledControl
         name={SETUP_CHECK_AGAIN}
         variant="ghost"
-        reason={setup.checking ? SETUP_IS_BEING_CHECKED : waiting}
-        busy={setup.checking}
+        reason={checking ? SETUP_IS_BEING_CHECKED : waiting}
+        busy={checking}
         onClick={() => {
           fix.forget();
           setup.checkAgain();

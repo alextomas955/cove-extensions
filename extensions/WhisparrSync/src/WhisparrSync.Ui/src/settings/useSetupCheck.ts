@@ -17,26 +17,14 @@ import {
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncGetWhisparrHealthQueryKey,
   whisparrSyncRunSetupCheckMutation,
-  type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import type { SetupState } from "../common/lib/setupLogic";
+import { pressOf } from "../common/lib/pressLogic";
 import { useSetup } from "../common/lib/useSetup";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 
-export interface UseSetupCheck {
-  readonly read: AsyncRead;
-  readonly state: SetupState;
-  /** Null before any reading has answered. */
-  readonly view: SetupCheckView | null;
-  /** The last check again is still running. */
-  readonly checking: boolean;
-  /** The last check again produced no answer. */
-  readonly checkFailed: boolean;
-  readonly checkAgain: () => void;
-}
+export type UseSetupCheck = ReturnType<typeof useSetupCheck>;
 
-export function useSetupCheck(): UseSetupCheck {
+export function useSetupCheck() {
   const queryClient = useQueryClient();
   const { state, query } = useSetup();
   // A failed query that holds no data goes back to pending while it is asked again. The failure
@@ -71,9 +59,10 @@ export function useSetupCheck(): UseSetupCheck {
       hasContent: query.data !== undefined,
     },
     state,
+    /** Null before any reading has answered. */
     view: query.data ?? null,
-    checking: running.isPending,
-    checkFailed: running.isError,
+    /** The last press of Check again. */
+    press: pressOf(running),
     checkAgain: () => {
       running.mutate({});
     },
