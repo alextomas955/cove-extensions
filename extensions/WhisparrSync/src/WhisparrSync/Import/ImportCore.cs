@@ -32,7 +32,7 @@ internal sealed class ImportCore(
     // quiet period instead, so the renames those imports caused run before the scan reads where the
     // files are.
     public Task ScanImportedAsync(CancellationToken ct)
-        => followUp.Renamer.IsActive
+        => followUp.RenamerPresence.IsActive()
             ? followUp.Scan.FlushIfQuietAsync(library, ct)
             : followUp.Scan.FlushAsync(library, ct);
 
@@ -214,7 +214,7 @@ internal sealed class ImportCore(
         DeliveredIdentity? identity,
         CancellationToken ct)
     {
-        if (!followUp.Renamer.IsActive)
+        if (!followUp.RenamerPresence.IsActive())
         {
             await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
         }
@@ -386,7 +386,7 @@ internal sealed class ImportCore(
             // follow-up covers the item in case the delivery that registered it was interrupted
             // after the host committed and before it could be noted. An earlier pass that read the
             // same record has covered it, except for what waited on the item's details.
-            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.Renamer.IsActive))
+            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.RenamerPresence.IsActive()))
             {
                 await FollowUpAsync(
                         reading,

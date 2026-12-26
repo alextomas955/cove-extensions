@@ -19,10 +19,7 @@ internal sealed record DownloadToLink(
 //
 // Held in memory only. A download a restart loses keeps the library's name in Whisparr until its scene
 // is linked.
-internal sealed class RenamerFollowUp(
-    RenamerPresence renamer,
-    FollowUpScanCoalescer scan,
-    ExtensionManager extensions)
+internal sealed class RenamerFollowUp(FollowUpScanCoalescer scan, ExtensionManager extensions)
 {
     // The most downloads one job links.
     internal const int BatchCeiling = 100;
@@ -36,8 +33,6 @@ internal sealed class RenamerFollowUp(
     // By video, because Whisparr records one file for a scene.
     private readonly OrderedDictionary<int, DownloadToLink> _toLink = [];
     private bool _waitsForSetup;
-
-    public bool IsActive => renamer.IsActive();
 
     // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to. Completes
     // once that rename has, which Cove's own event bus does not tell.

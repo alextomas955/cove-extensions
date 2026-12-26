@@ -6,7 +6,8 @@ using WhisparrSync.Setup;
 namespace WhisparrSync.Linking;
 
 /// <summary>Starts the job that links what Whisparr has just downloaded.</summary>
-internal sealed class DownloadLinkQueue(RenamerFollowUp renamer, SetupReadingHold setup, JobQueue jobs)
+internal sealed class DownloadLinkQueue(
+    RenamerFollowUp renamer, RenamerPresence presence, SetupReadingHold setup, JobQueue jobs)
 {
     // Only a held setup reading is consulted, as a scan does: the job would refuse and send nothing.
     internal void StartLinking()
@@ -16,7 +17,7 @@ internal sealed class DownloadLinkQueue(RenamerFollowUp renamer, SetupReadingHol
             return;
         }
 
-        if (!renamer.IsActive)
+        if (!presence.IsActive())
         {
             renamer.LeaveToTheScan();
         }

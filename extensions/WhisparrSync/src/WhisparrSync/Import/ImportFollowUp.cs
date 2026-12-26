@@ -6,7 +6,7 @@ namespace WhisparrSync.Import;
 // What the ingest leaves to do once a file is in the library, away from the delivery, because
 // Whisparr waits for the answer to a delivery.
 internal sealed record ImportFollowUp(
-    FollowUpScanCoalescer Scan, ArrivedScenes Arrived, RenamerFollowUp Renamer)
+    FollowUpScanCoalescer Scan, ArrivedScenes Arrived, RenamerFollowUp Renamer, RenamerPresence RenamerPresence)
 {
     private readonly Lock _gate = new();
     private readonly HashSet<int> _renaming = [];
