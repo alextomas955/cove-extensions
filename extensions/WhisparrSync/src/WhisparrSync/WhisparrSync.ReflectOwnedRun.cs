@@ -61,7 +61,7 @@ public sealed partial class WhisparrSync
             summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
             stoppedAnswering |= marked.Outcome == MissingBulkRunOutcome.StoppedAnswering;
             leftWorkUndone |= marked is
-                { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
+            { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
                 or { Failed: > 0 };
         }
 
