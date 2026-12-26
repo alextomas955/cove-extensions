@@ -32,7 +32,6 @@ export interface SaveBarProps {
   canDiscard?: boolean;
   onSave: () => void;
   onDiscard: () => void;
-  saveLabel?: string;
   /** Drawn while there is nothing to report about a save. */
   summary: ReactNode;
   outcome: SaveOutcome;
@@ -66,7 +65,6 @@ export function SaveBar({
   canDiscard = true,
   onSave,
   onDiscard,
-  saveLabel = "Save changes",
   summary,
   outcome,
 }: SaveBarProps) {
@@ -111,7 +109,7 @@ export function SaveBar({
             ) : null}
             <Button onClick={onSave} disabled={!canSave || saving}>
               {saving ? <Spinner /> : null}
-              {saveLabel}
+              Save changes
             </Button>
           </div>
         )}
