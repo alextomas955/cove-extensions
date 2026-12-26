@@ -1,5 +1,5 @@
+using Cove.Plugins;
 using WhisparrSync.Import;
-using WhisparrSync.Setup;
 
 namespace WhisparrSync.Renaming;
 
@@ -22,7 +22,7 @@ internal sealed record DownloadToLink(
 internal sealed class RenamerFollowUp(
     RenamerPresence renamer,
     FollowUpScanCoalescer scan,
-    Func<int, Task> raiseUpdated)
+    ExtensionManager extensions)
 {
     // The most downloads one job links.
     internal const int BatchCeiling = 100;
@@ -40,8 +40,9 @@ internal sealed class RenamerFollowUp(
     public bool IsActive => renamer.IsActive();
 
     // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to. Completes
-    // once that rename has.
-    public Task RaiseUpdatedAsync(int videoId) => raiseUpdated(videoId);
+    // once that rename has, which Cove's own event bus does not tell.
+    public Task RaiseUpdatedAsync(int videoId)
+        => Task.Run(() => extensions.DispatchEventAsync(new ExtensionEvent("video.updated", "video", videoId)));
 
     public bool AnyToLink
     {

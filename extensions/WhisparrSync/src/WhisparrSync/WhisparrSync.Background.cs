@@ -5,7 +5,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
-using WhisparrSync.Setup;
+using WhisparrSync.Renaming;
 
 namespace WhisparrSync;
 

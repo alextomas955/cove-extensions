@@ -6,7 +6,7 @@ using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Setup;
+namespace WhisparrSync.Tests.Renaming;
 
 // Whisparr replaces a whole settings resource on a write, so what a write leaves out is lost here as
 // it is there.

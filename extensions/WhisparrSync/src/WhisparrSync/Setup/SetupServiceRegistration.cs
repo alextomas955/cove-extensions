@@ -8,8 +8,6 @@ internal static class SetupServiceRegistration
 {
     internal static IServiceCollection AddSetup(this IServiceCollection services)
     {
-        services.AddSingleton<RenamerPresence>();
-        services.AddScoped<WhisparrRenaming>();
         services.AddScoped<SetupCheck>();
         services.AddScoped<LibraryPathCheck>();
 

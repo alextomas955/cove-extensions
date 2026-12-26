@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Renaming;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;

@@ -1,21 +1,17 @@
-using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Import;
-using WhisparrSync.Setup;
 
 namespace WhisparrSync.Renaming;
 
-/// <summary>Registers what waits for Renamer.</summary>
+/// <summary>Registers what keeps Whisparr and Renamer from renaming the same files.</summary>
 internal static class RenamingServiceRegistration
 {
     internal static IServiceCollection AddRenaming(this IServiceCollection services)
     {
-        services.AddSingleton(services => new RenamerFollowUp(
-            services.GetRequiredService<RenamerPresence>(),
-            services.GetRequiredService<FollowUpScanCoalescer>(),
-            // What Cove's event bus does with this event, except that it can be awaited.
-            videoId => Task.Run(() => services.GetRequiredService<ExtensionManager>()
-                .DispatchEventAsync(new ExtensionEvent("video.updated", "video", videoId)))));
+        services.AddSingleton<RenamerPresence>();
+        services.AddScoped<WhisparrRenaming>();
+
+        // Written by a delivery and read by the worker and a job.
+        services.AddSingleton<RenamerFollowUp>();
         return services;
     }
 }

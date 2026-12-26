@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
+using WhisparrSync.Renaming;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;

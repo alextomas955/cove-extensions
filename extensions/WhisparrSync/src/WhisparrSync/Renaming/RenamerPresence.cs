@@ -1,6 +1,6 @@
 using Cove.Plugins;
 
-namespace WhisparrSync.Setup;
+namespace WhisparrSync.Renaming;
 
 /// <summary>Answers whether the Renamer extension is installed and enabled in this Cove.</summary>
 /// <remarks>

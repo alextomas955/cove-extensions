@@ -3,9 +3,10 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Setup;
+namespace WhisparrSync.Renaming;
 
 /// <summary>
 /// Keeps Whisparr from renaming files while the Renamer extension is active, and turns its file
