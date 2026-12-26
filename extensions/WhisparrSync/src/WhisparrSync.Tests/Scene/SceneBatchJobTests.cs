@@ -84,7 +84,7 @@ public sealed class SceneBatchJobTests
             {
                 scopes.Add(scoped);
                 seen.Add(scoped.GetRequiredService<ICurrentPrincipalAccessor>().Current?.Kind);
-                return Task.FromResult(SceneRefusalKind.None);
+                return Task.FromResult<SceneBatchActed>(SceneRefusalKind.None);
             },
             new RecordingJobProgress(),
             TestCt);
@@ -124,7 +124,7 @@ public sealed class SceneBatchJobTests
         Assert.Equal(SceneBatchRunOutcome.Cancelled, run.Outcome);
         Assert.Equal(2, run.Applied);
         Assert.Equal(0, run.Failed);
-        Assert.Equal("2 scenes added, then stopped.", SceneBatchJob.SummaryOf(run, SceneBatchVerb.Add));
+        Assert.Equal("2 scenes added, then cancelled.", SceneBatchJob.SummaryOf(run, SceneBatchVerb.Add));
     }
 
     // Skipped and failed are counted as the unit outcomes classify them, so the line and the host's
@@ -156,7 +156,7 @@ public sealed class SceneBatchJobTests
     [InlineData(SceneBatchVerb.Add, "2 scenes added, 1 already in Whisparr, 3 skipped, 4 failed.")]
     [InlineData(SceneBatchVerb.Monitor, "2 scenes monitored, 1 already monitored, 3 skipped, 4 failed.")]
     [InlineData(SceneBatchVerb.Unmonitor, "2 scenes unmonitored, 1 already unmonitored, 3 skipped, 4 failed.")]
-    [InlineData(SceneBatchVerb.Search, "2 scenes searched, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Search, "Whisparr is searching for 2 scenes. 3 skipped, 4 failed.")]
     [InlineData(SceneBatchVerb.Exclude, "2 scenes excluded, 1 already excluded, 3 skipped, 4 failed.")]
     [InlineData(
         SceneBatchVerb.RemoveExclusion,
@@ -166,11 +166,60 @@ public sealed class SceneBatchJobTests
             expected,
             SceneBatchJob.SummaryOf(new SceneBatchRun(SceneBatchRunOutcome.Completed, 2, 1, 3, 4), verb));
 
-    // The first figure stands at zero, so the line still says what the run did.
+    [Theory]
+    [InlineData(SceneBatchRunOutcome.Completed, 6, 0, 0, 0, "Whisparr is searching for 6 scenes.")]
+    [InlineData(SceneBatchRunOutcome.Completed, 1, 0, 0, 0, "Whisparr is searching for 1 scene.")]
+    [InlineData(
+        SceneBatchRunOutcome.Completed, 2, 1, 0, 1,
+        "Whisparr is searching for 2 scenes. 1 skipped, 1 not confirmed by Whisparr.")]
+    [InlineData(
+        SceneBatchRunOutcome.Completed, 0, 0, 0, 3,
+        "Whisparr accepted the search, but Cove could not confirm it.")]
+    [InlineData(
+        SceneBatchRunOutcome.Completed, 0, 2, 1, 3,
+        "Whisparr accepted the search, but Cove could not confirm it. 2 skipped, 1 failed.")]
+    [InlineData(
+        SceneBatchRunOutcome.Cancelled, 2, 0, 0, 0,
+        "Whisparr is searching for 2 scenes. The job was cancelled.")]
+    [InlineData(
+        SceneBatchRunOutcome.StoppedAnswering, 2, 0, 3, 0,
+        "Whisparr is searching for 2 scenes. 3 failed, then Whisparr stopped answering. Check that "
+            + "Whisparr is running.")]
+    public void ASearchSaysWhatIsSearchedForAndNeverThatItIsDone(
+        object outcome, int applied, int skipped, int failed, int unconfirmed, string expected)
+        => Assert.Equal(
+            expected,
+            SceneBatchJob.SummaryOf(
+                new SceneBatchRun(
+                    (SceneBatchRunOutcome)outcome, applied, 0, skipped, failed, unconfirmed),
+                SceneBatchVerb.Search));
+
+    // Whisparr took the command, so the run did not fail. Cove does not know that the search runs, so
+    // the scene is not reported as done.
+    [Fact]
+    public async Task ASearchWhisparrTookAndCoveCouldNotConfirmIsNotCountedAsDone()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.SearchScenesAsync),
+                RecordingWhisparrClient.Json(201, """{"id":77,"status":"queued"}"""))
+            .Answering(nameof(IWhisparrClient.ReadCommandAsync), RecordingWhisparrClient.Json(404, ""));
+        var coveId = await SeedSceneAsync(host, """[{"id":812,"monitored":true}]""");
+
+        await EnqueueAsync(host, "search", coveId);
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            "Whisparr accepted the search, but Cove could not confirm it.", ReportedIn(progress));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+    }
+
     [Fact]
     public void ALaterZeroFigureIsLeftOut()
         => Assert.Equal(
-            "0 scenes monitored, 1 failed.",
+            "Nothing was monitored. 1 scene failed.",
             SceneBatchJob.SummaryOf(
                 new SceneBatchRun(SceneBatchRunOutcome.Completed, 0, 0, 0, 1), SceneBatchVerb.Monitor));
 
@@ -207,7 +256,7 @@ public sealed class SceneBatchJobTests
         await EnqueueAsync(host, "search", coveId);
         await host.Jobs.RunLastAsync(progress, TestCt);
 
-        Assert.Equal("0 scenes searched, 1 skipped.", ReportedIn(progress));
+        Assert.Equal("Nothing was searched. 1 scene skipped.", ReportedIn(progress));
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
             [
@@ -249,8 +298,8 @@ public sealed class SceneBatchJobTests
     }
 
     [Theory]
-    [InlineData("monitor", """[{"id":812,"monitored":true}]""", "0 scenes monitored, 1 already monitored.")]
-    [InlineData("unmonitor", """[{"id":812,"monitored":false}]""", "0 scenes unmonitored, 1 already unmonitored.")]
+    [InlineData("monitor", """[{"id":812,"monitored":true}]""", "Nothing was monitored. 1 scene already monitored.")]
+    [InlineData("unmonitor", """[{"id":812,"monitored":false}]""", "Nothing was unmonitored. 1 scene already unmonitored.")]
     public async Task ASceneAlreadyInTheStateAskedForIsSentNothingAndCountedApart(
         string verb, string row, string summary)
     {
@@ -281,7 +330,7 @@ public sealed class SceneBatchJobTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
-        Assert.Equal("0 scenes monitored, 1 failed.", failure.Message);
+        Assert.Equal("Nothing was monitored. 1 scene failed.", failure.Message);
         Assert.Equal(failure.Message, ReportedIn(progress));
     }
 
@@ -381,7 +430,7 @@ public sealed class SceneBatchJobTests
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 excluded in Whisparr. ", adding.Summaries[^1], StringComparison.Ordinal);
+            "Nothing was added. 1 scene excluded in Whisparr. ", adding.Summaries[^1], StringComparison.Ordinal);
     }
 
     // The removing route names the exclusion row's own identifier, not the scene's. A scene the list
@@ -497,7 +546,7 @@ public sealed class SceneBatchJobTests
             3,
             host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)));
         Assert.Equal(
-            "0 scenes unmonitored, 3 failed, then Whisparr stopped answering.",
+            "Nothing was unmonitored. 3 scenes failed, then Whisparr stopped answering. Check that Whisparr is running.",
             progress.Summaries[^1]);
     }
 
@@ -513,7 +562,7 @@ public sealed class SceneBatchJobTests
             new ServiceCollection().BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>(),
             ReachingEvery,
-            (_, coveId, sceneCt) => act(coveId, sceneCt),
+            async (_, coveId, sceneCt) => await act(coveId, sceneCt),
             new RecordingJobProgress(),
             ct);
 

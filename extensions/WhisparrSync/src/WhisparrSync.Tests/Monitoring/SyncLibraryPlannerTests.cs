@@ -194,7 +194,7 @@ public sealed class SyncLibraryPlannerTests
         Assert.Equal(SyncLibraryRunOutcome.Cancelled, run.Outcome);
         Assert.Equal(2, run.Registered);
         Assert.Equal(nameof(IJobProgress.SetSummary), ordered.Calls[^1]);
-        Assert.Contains("then stopped", progress.Summaries[0], StringComparison.Ordinal);
+        Assert.Contains("then cancelled", progress.Summaries[0], StringComparison.Ordinal);
     }
 
     // The host returns immediately from its progress refresh at a zero total, so a run that

@@ -231,7 +231,7 @@ public sealed class EntityRootOnEveryAddTests
                 nameof(SceneRefusalKind.NoAgreedRootForThisEntity),
                 Disposed: true),
             Assert.Single(progress.Units));
-        Assert.Equal("0 scenes added, 1 skipped.", progress.Summaries[^1]);
+        Assert.Equal("Nothing was added. 1 scene skipped.", progress.Summaries[^1]);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
     }
 

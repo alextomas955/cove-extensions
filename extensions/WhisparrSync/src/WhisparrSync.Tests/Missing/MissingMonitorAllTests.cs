@@ -450,7 +450,7 @@ public sealed class MissingMonitorAllTests
             () => host.Jobs.RunLastAsync(progress, stopping.Token));
 
         Assert.EndsWith(
-            " 0 scenes monitored, then stopped.",
+            " Nothing was monitored. The job was cancelled.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }
@@ -469,7 +469,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Empty(FlipsIn(host));
         var summary = Assert.Single(progress.Summaries);
-        Assert.StartsWith("0 studios monitored, 1 already monitored.", summary, StringComparison.Ordinal);
+        Assert.StartsWith("Nothing was monitored. 1 studio already monitored.", summary, StringComparison.Ordinal);
         Assert.EndsWith(" " + ConnectionChangedException.Reason, summary, StringComparison.Ordinal);
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
@@ -563,7 +563,7 @@ public sealed class MissingMonitorAllTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.EndsWith(
-            " 0 scenes monitored, 2 not added to Whisparr.",
+            " Nothing was monitored. 2 scenes not added to Whisparr.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
     }
@@ -708,7 +708,7 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "Nothing was monitored. Whisparr refused all 85 scenes.",
+            "Nothing was monitored. Whisparr refused all 85 scenes. The reason is in Whisparr's System → Log Files.",
             Assert.Single(progress.Summaries));
         Assert.Equal([85], progress.DeclaredUnitCounts);
         Assert.Equal(85, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
@@ -730,7 +730,7 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "Nothing was monitored. Cove could not read the list of missing scenes.",
+            "Nothing was monitored. Cove could not read the list of scenes. Try again.",
             Assert.Single(progress.Summaries));
     }
 
@@ -778,7 +778,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Empty(FlipsIn(host));
         Assert.Equal(
-            "Nothing was monitored. Cove could not read the list of missing scenes.",
+            "Nothing was monitored. Cove could not read the list of scenes. Try again.",
             Assert.Single(progress.Summaries));
     }
 
@@ -802,7 +802,7 @@ public sealed class MissingMonitorAllTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
-            "1 scene monitored, 84 failed.",
+            "1 scene monitored, 84 refused by Whisparr.",
             Assert.Single(progress.Summaries));
     }
 }

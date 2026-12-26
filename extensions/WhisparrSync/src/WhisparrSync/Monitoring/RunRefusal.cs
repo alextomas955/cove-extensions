@@ -9,6 +9,12 @@ internal static class RunRefusal
 {
     internal const string SourceNotRead = "Cove could not read which metadata source Whisparr uses.";
 
+    internal const string ScenesNotRead = "Cove could not read the list of scenes. Try again.";
+
+    internal const string CheckThatItIsRunning = "Check that Whisparr is running.";
+
+    internal const string ReasonIsInItsLog = "The reason is in Whisparr's System → Log Files.";
+
     // The title of the settings card that holds the library paths.
     private const string LibraryPathsCard = "Connection";
 
@@ -20,9 +26,11 @@ internal static class RunRefusal
             MonitorRefusalKind.NotConfigured
                 => "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
             MonitorRefusalKind.NoIdentityInThisNamespace
-                => "This studio or performer has no ID from the metadata source Whisparr uses.",
+                => "This studio or performer has no ID from the metadata source Whisparr uses. Add it under "
+                    + "\"Remote IDs\" in its Edit dialog.",
             MonitorRefusalKind.SeveralIdentitiesInThisNamespace
-                => "This studio or performer has more than one ID from the metadata source Whisparr uses.",
+                => "This studio or performer has more than one ID from the metadata source Whisparr uses. "
+                    + "Remove the wrong ones under \"Remote IDs\" in its Edit dialog.",
             MonitorRefusalKind.NoQualityProfile
                 => "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
             MonitorRefusalKind.NoRootFolder
@@ -34,9 +42,9 @@ internal static class RunRefusal
                 => $"Whisparr has no root folder for {refusal.LibraryPath}. Add one in Whisparr's "
                     + "Settings → Media Management.",
             MonitorRefusalKind.DidNotReachWhisparr
-                => "Cove could not reach Whisparr. Check that Whisparr is running.",
+                => "Cove could not reach Whisparr. " + CheckThatItIsRunning,
             MonitorRefusalKind.InstanceRefused
-                => "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+                => "Whisparr refused the request. " + ReasonIsInItsLog,
             MonitorRefusalKind.AnswerTooLargeToRead
                 => "Whisparr's answer is too large for Cove to read.",
             MonitorRefusalKind.MetadataSourceNotRead => SourceNotRead,

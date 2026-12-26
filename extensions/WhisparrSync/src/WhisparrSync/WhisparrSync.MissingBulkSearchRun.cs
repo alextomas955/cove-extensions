@@ -15,6 +15,9 @@ public sealed partial class WhisparrSync
     // anonymous reader with zero rows and no error. A run that sent nothing because Whisparr did not
     // answer or declined throws after the summary is written, so the host records it as failed and
     // the reader is told why. A stop propagates as a cancellation.
+    //
+    // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported as
+    // done is one Cove knows is being searched for.
     private async Task RunMissingBulkSearchAsync(
         MissingBulkBatch batch,
         string? checkedAddress,
@@ -27,8 +30,12 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         // One command carried every scene, so the units are reported from its one answer.
-        if (run.Outcome != MissingBulkSearchOutcome.NotStarted)
+        if (run.Outcome is not (MissingBulkSearchOutcome.NotStarted
+            or MissingBulkSearchOutcome.ScenesNotRead))
         {
+            var named = run.Outcome is MissingBulkSearchOutcome.Unconfirmed
+                ? JobUnitOutcome.Failed
+                : JobUnitOutcome.Succeeded;
             var rest = run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined
                 ? JobUnitOutcome.Failed
                 : JobUnitOutcome.Skipped;
@@ -37,7 +44,7 @@ public sealed partial class WhisparrSync
             foreach (var scene in selected)
             {
                 using var unit = progress.StartUnit(scene);
-                unit.Complete(run.Searched.Contains(scene) ? JobUnitOutcome.Succeeded : rest);
+                unit.Complete(run.Searched.Contains(scene) ? named : rest);
             }
         }
 
@@ -45,6 +52,7 @@ public sealed partial class WhisparrSync
         progress.SetSummary(summary);
 
         if (run.Outcome is MissingBulkSearchOutcome.NotStarted
+            or MissingBulkSearchOutcome.ScenesNotRead
             or MissingBulkSearchOutcome.NotReached
             or MissingBulkSearchOutcome.Declined)
         {
@@ -86,14 +94,14 @@ public sealed partial class WhisparrSync
                     MissingBulkSearchOutcome.NothingToSearch, [], selected.Count),
                 WhisparrCatalogueRefusal.TooLargeToRead
                     => MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead),
-                _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
+                _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []),
             };
         }
 
         var exclusions = await ReadExclusionsAsync(target, selected, ct).ConfigureAwait(false);
         if (!exclusions.ReadCompleted)
         {
-            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []);
+            return new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
         List<string> known = [.. selected.Where(rows.ContainsKey)];

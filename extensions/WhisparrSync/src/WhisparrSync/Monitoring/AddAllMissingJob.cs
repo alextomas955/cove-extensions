@@ -51,18 +51,19 @@ public static class AddAllMissingJob
             return "Nothing was added. No video has an ID from the metadata source Whisparr uses.";
         }
 
-        var ending = run.Outcome switch
-        {
-            AddAllMissingRunOutcome.Cancelled => ", then stopped",
-            AddAllMissingRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
-            _ => string.Empty,
-        };
-        return SummaryCounts.Figures(
-                (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
-                (run.AlreadyHeld, "already in Whisparr"),
-                (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, "failed"),
-                (run.Unanswered, SummaryCounts.NoAnswer))
-            + ending + ".";
+        return SummaryCounts.Outcome(
+            "added",
+            CountedNoun.Scene,
+            run.Registered,
+            run.Outcome switch
+            {
+                AddAllMissingRunOutcome.Cancelled => RunEnding.Cancelled,
+                AddAllMissingRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+                _ => RunEnding.Reached,
+            },
+            (run.AlreadyHeld, "already in Whisparr"),
+            (run.Excluded, "excluded in Whisparr"),
+            (run.Refused, SummaryCounts.RefusedByWhisparr),
+            (run.Unanswered, SummaryCounts.NotConfirmed));
     }
 }

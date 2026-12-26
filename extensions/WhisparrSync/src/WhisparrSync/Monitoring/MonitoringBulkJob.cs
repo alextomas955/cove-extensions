@@ -210,13 +210,9 @@ public static class MonitoringBulkJob
         var failed = run.Outcomes.Count(
             outcome => UnitOutcomeFor(outcome.Refusal) == JobUnitOutcome.Failed);
 
-        var noun = (kind, changed == 1) switch
-        {
-            (WhisparrEntityKind.Studio, true) => "studio",
-            (WhisparrEntityKind.Studio, false) => "studios",
-            (_, true) => "performer",
-            (_, false) => "performers",
-        };
+        var noun = kind == WhisparrEntityKind.Studio
+            ? new CountedNoun("studio", "studios")
+            : new CountedNoun("performer", "performers");
         var done = verb switch
         {
             MonitorBulkVerb.Monitor => "monitored",
@@ -226,20 +222,29 @@ public static class MonitoringBulkJob
                 nameof(verb), verb, "This verb has no past tense written down for it."),
         };
 
-        var counts = SummaryCounts.Figures(
-            (changed, $"{noun} {done}"),
-            (alreadyInThatState, "already " + done),
-            (skipped, "skipped"),
-            (failed, "failed"));
-
         var ending = run.Outcome switch
         {
-            MonitorBulkOutcomeKind.Cancelled => ", then stopped",
-            MonitorBulkOutcomeKind.StoppedAnswering => ", then Whisparr stopped answering",
-            _ => string.Empty,
+            MonitorBulkOutcomeKind.Cancelled => RunEnding.Cancelled,
+            MonitorBulkOutcomeKind.StoppedAnswering => RunEnding.StoppedAnswering,
+            _ => RunEnding.Reached,
         };
 
-        return counts + ending + "."
+        var line = verb == MonitorBulkVerb.SearchAllMonitored && changed > 0
+            ? SummaryCounts.SearchStarted(
+                "the monitored scenes of " + noun.Counted(changed),
+                ending,
+                (skipped, "skipped"),
+                (failed, "failed"))
+            : SummaryCounts.Outcome(
+                done,
+                noun,
+                changed,
+                ending,
+                (alreadyInThatState, "already " + done),
+                (skipped, "skipped"),
+                (failed, "failed"));
+
+        return line
             + (linking is { } linked
                 ? " " + ReflectOwnedJob.SummaryOf(linked)
                 : string.Empty);

@@ -555,7 +555,7 @@ public sealed class ReflectOwnedRouteTests
                 + "this again.",
             failure.Message);
         Assert.Equal(3, host.Client.SceneStatuses.Count);
-        Assert.EndsWith(", then Whisparr stopped answering.", progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.EndsWith(", then Whisparr stopped answering. Check that Whisparr is running.", progress.Summaries[^1], StringComparison.Ordinal);
     }
 
     // The library root is one the instance cannot list, so the folder built under it has no path

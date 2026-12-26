@@ -320,21 +320,25 @@ internal static class SyncLibraryPlanner
                 + "Whisparr uses.";
         }
 
-        var ending = run.Outcome switch
-        {
-            SyncLibraryRunOutcome.Cancelled => ", then stopped",
-            SyncLibraryRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
-            _ => string.Empty,
-        };
-
-        return SummaryCounts.Figures(
-                (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
-                (run.AlreadyHeld, "already in Whisparr"),
-                (run.Moved, "moved to the root holding their files"),
-                (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, "failed"),
-                (run.Unanswered, SummaryCounts.NoAnswer))
-            + Monitoring(run, monitoring) + ending + ".";
+        // The could-not figure is every scene that was not flagged, a reader being told how many are
+        // unwatched.
+        return SummaryCounts.Outcome(
+            "added",
+            CountedNoun.Scene,
+            run.Registered,
+            run.Outcome switch
+            {
+                SyncLibraryRunOutcome.Cancelled => RunEnding.Cancelled,
+                SyncLibraryRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+                _ => RunEnding.Reached,
+            },
+            (run.AlreadyHeld, "already in Whisparr"),
+            (run.Moved, "moved to another root folder"),
+            (run.Excluded, "excluded in Whisparr"),
+            (run.Refused, SummaryCounts.RefusedByWhisparr),
+            (run.Unanswered, SummaryCounts.NotConfirmed),
+            (monitoring ? run.Monitored : 0, "monitored"),
+            (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"));
     }
 
     internal static SyncLibraryRun Nothing { get; } =
@@ -345,25 +349,6 @@ internal static class SyncLibraryPlanner
     {
         progress.SetSummary(SummaryOf(run, monitoring));
         return run;
-    }
-
-    // The noun is left implicit, every other figure already being in scenes. The could-not figure
-    // is every scene that was not flagged, a reader being told how many are unwatched.
-    private static string Monitoring(SyncLibraryRun run, bool monitoring)
-    {
-        if (!monitoring)
-        {
-            return string.Empty;
-        }
-
-        var unflagged = run.MonitorRefused + run.MonitorLeftOut;
-        var couldNot = unflagged == 0
-            ? string.Empty
-            : string.Create(
-                CultureInfo.InvariantCulture, $", {unflagged:N0} not monitored");
-
-        return string.Create(
-            CultureInfo.InvariantCulture, $", {run.Monitored:N0} monitored{couldNot}");
     }
 
     // A scene the instance already held is skipped rather than succeeded: nothing changed, and the

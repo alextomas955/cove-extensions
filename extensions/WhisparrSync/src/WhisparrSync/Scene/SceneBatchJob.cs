@@ -17,14 +17,35 @@ internal enum SceneBatchRunOutcome
     StoppedAnswering,
 }
 
+// What acting on one scene answered. SearchUnconfirmed is a search Whisparr took that the read after
+// it did not confirm, which is neither a refusal nor a search known to be running.
+internal readonly record struct SceneBatchActed(SceneRefusalKind Refusal, bool SearchUnconfirmed = false)
+{
+    public static implicit operator SceneBatchActed(SceneRefusalKind refusal) => new(refusal);
+
+    internal static SceneBatchActed From(SceneBatchVerb verb, SceneActionResult answered)
+        => new(
+            answered.Refusal,
+            verb is SceneBatchVerb.Search
+                && answered is { Refusal: SceneRefusalKind.None, SearchIsWithWhisparr: false });
+
+    public override string ToString()
+        => SearchUnconfirmed ? "SearchNotConfirmed" : Refusal.ToString();
+}
+
 // Counts only: a member listing the identifiers would grow with the selection.
 // Skipped and Failed split as the run's unit outcomes do. The host counts an already-state scene as
 // succeeded, so its succeeded figure is Applied plus AlreadyInThatState.
 internal sealed record SceneBatchRun(
-    SceneBatchRunOutcome Outcome, int Applied, int AlreadyInThatState, int Skipped, int Failed)
+    SceneBatchRunOutcome Outcome,
+    int Applied,
+    int AlreadyInThatState,
+    int Skipped,
+    int Failed,
+    int Unconfirmed = 0)
 {
     internal bool EverySceneFailed
-        => Outcome is SceneBatchRunOutcome.Completed && Applied + AlreadyInThatState + Skipped == 0;
+        => Outcome is SceneBatchRunOutcome.Completed && Applied + AlreadyInThatState + Skipped + Unconfirmed == 0;
 }
 
 /// <summary>The scene batch job's id and the scene loop one selection's run goes through.</summary>
@@ -43,7 +64,7 @@ public static class SceneBatchJob
         IReadOnlyList<int> coveIds,
         IServiceScopeFactory scopes,
         SelectionRun.AllowedSelection reach,
-        Func<IServiceProvider, int, CancellationToken, Task<SceneRefusalKind>> act,
+        Func<IServiceProvider, int, CancellationToken, Task<SceneBatchActed>> act,
         IJobProgress progress,
         CancellationToken ct)
     {
@@ -63,6 +84,7 @@ public static class SceneBatchJob
         var alreadyInThatState = 0;
         var skipped = 0;
         var failed = 0;
+        var unconfirmed = 0;
 
         SceneBatchRunOutcome outcome;
         try
@@ -73,9 +95,15 @@ public static class SceneBatchJob
                     reach,
                     act,
                     SceneRefusalKind.CallerMayNotReachThisScene,
-                    (_, refusal) =>
+                    (_, acted) =>
                     {
-                        switch (TallyFor(refusal))
+                        if (acted.SearchUnconfirmed)
+                        {
+                            unconfirmed++;
+                            return JobUnitOutcome.Failed;
+                        }
+
+                        switch (TallyFor(acted.Refusal))
                         {
                             case SceneBatchTally.Applied:
                                 applied++;
@@ -91,7 +119,7 @@ public static class SceneBatchJob
                                 break;
                         }
 
-                        return UnitOutcomeFor(refusal);
+                        return UnitOutcomeFor(acted.Refusal);
                     },
                     progress,
                     ct)
@@ -109,7 +137,8 @@ public static class SceneBatchJob
             applied,
             alreadyInThatState,
             skipped,
-            failed);
+            failed,
+            unconfirmed);
     }
 
     // Counts, never a list: a sentence naming every scene would grow with the selection. The
@@ -125,34 +154,49 @@ public static class SceneBatchJob
 
         var ending = run.Outcome switch
         {
-            SceneBatchRunOutcome.Cancelled => ", then stopped",
-            SceneBatchRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
-            _ => string.Empty,
+            SceneBatchRunOutcome.Cancelled => RunEnding.Cancelled,
+            SceneBatchRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+            _ => RunEnding.Reached,
         };
+        var skipped = (run.Skipped, "skipped");
+        var failed = (run.Failed, "failed");
 
-        // No refusal a search meets is an already state, so its line names none.
+        if (verb == SceneBatchVerb.Search && run.Applied > 0)
+        {
+            return SummaryCounts.SearchStarted(
+                CountedNoun.Scene.Counted(run.Applied),
+                ending,
+                skipped,
+                failed,
+                (run.Unconfirmed, SummaryCounts.NotConfirmed));
+        }
+
+        if (run.Unconfirmed > 0)
+        {
+            return SummaryCounts.WithOthers(SummaryCounts.SearchNotConfirmed, ending, skipped, failed);
+        }
+
+        // No refusal a search meets is an already state, so its line never states that figure.
         var (past, state) = verb switch
         {
             SceneBatchVerb.Add => ("added", "in Whisparr"),
             SceneBatchVerb.Monitor => ("monitored", "monitored"),
             SceneBatchVerb.Unmonitor => ("unmonitored", "unmonitored"),
-            SceneBatchVerb.Search => ("searched", null),
+            SceneBatchVerb.Search => ("searched", "searched"),
             SceneBatchVerb.Exclude => ("excluded", "excluded"),
             SceneBatchVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(verb), verb, "This verb has no summary words written down for it."),
         };
 
-        var applied = (run.Applied, $"{SummaryCounts.Scenes(run.Applied)} {past}");
-        var skipped = (run.Skipped, "skipped");
-        var failed = (run.Failed, "failed");
-
-        var counts = state is null
-            ? SummaryCounts.Figures(applied, skipped, failed)
-            : SummaryCounts.Figures(
-                applied, (run.AlreadyInThatState, "already " + state), skipped, failed);
-
-        return counts + ending + ".";
+        return SummaryCounts.Outcome(
+            past,
+            CountedNoun.Scene,
+            run.Applied,
+            ending,
+            (run.AlreadyInThatState, "already " + state),
+            skipped,
+            failed);
     }
 
     internal static SceneBatchRun Untaken { get; } =

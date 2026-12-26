@@ -155,7 +155,7 @@ public sealed class ReflectOwnedSummaryTests
             1,
             [Refused(FolderAgreementRefusal.NothingResolved)]);
 
-        Assert.EndsWith(" The job stopped.", ReflectOwnedJob.SummaryOf(run), StringComparison.Ordinal);
+        Assert.EndsWith(" The job was cancelled.", ReflectOwnedJob.SummaryOf(run), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class ReflectOwnedSummaryTests
 
         Assert.Equal(
             "1 folder created, 2 files linked, 2 imported by Whisparr, "
-                + "then stopped.",
+                + "then cancelled.",
             line);
     }
 

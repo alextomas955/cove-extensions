@@ -251,7 +251,7 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
         Assert.Equal(
-            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
+            "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
             Assert.Single(progress.Summaries));
     }
 
@@ -307,7 +307,7 @@ public sealed class AddAllMissingRouteTests
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 with no readable answer from Whisparr. ",
+            "0 scenes added, 1 not confirmed by Whisparr. ",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }
@@ -329,7 +329,10 @@ public sealed class AddAllMissingRouteTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
-        Assert.StartsWith("0 scenes added, 2 failed. ", failure.Message, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Nothing was added. Whisparr refused all 2 scenes. The reason is in Whisparr's System → Log Files. ",
+            failure.Message,
+            StringComparison.Ordinal);
         Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
     }
 

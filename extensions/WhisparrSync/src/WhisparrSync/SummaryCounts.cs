@@ -1,15 +1,41 @@
 using System.Globalization;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync;
 
-// The count part of a job summary line. The first figure always stands, so the line says what the
-// run did even when that is nothing. A later zero is left out: a standing "0 failed" reads as a
-// fault.
+/// <summary>How a run that a summary line reports came to its end.</summary>
+internal enum RunEnding
+{
+    Reached,
+    Cancelled,
+    StoppedAnswering,
+}
+
+internal readonly record struct CountedNoun(string One, string Many)
+{
+    internal static CountedNoun Scene { get; } = new("scene", "scenes");
+
+    internal string For(int count) => count == 1 ? One : Many;
+
+    internal string Counted(int count)
+        => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {For(count)}");
+}
+
+// The words every job summary line shares, so one thing that happened reads the same from each job.
 internal static class SummaryCounts
 {
-    // Whisparr can have answered: an answer past the read limit is counted here too.
-    internal const string NoAnswer = "with no readable answer from Whisparr";
+    internal const string RefusedByWhisparr = "refused by Whisparr";
 
+    // Whisparr can have answered: an answer past the read limit is counted here too.
+    internal const string NotConfirmed = "not confirmed by Whisparr";
+
+    internal const string NotInWhisparr = "not in Whisparr";
+
+    internal const string SearchNotConfirmed =
+        "Whisparr accepted the search, but Cove could not confirm it.";
+
+    // The first figure always stands, and a later zero is left out: a standing "0 failed" reads as a
+    // fault.
     internal static string Figures(params ReadOnlySpan<(int Count, string Words)> figures)
     {
         var stated = new List<string>(figures.Length);
@@ -25,5 +51,85 @@ internal static class SummaryCounts
         return string.Join(", ", stated);
     }
 
-    internal static string Scenes(int count) => count == 1 ? "scene" : "scenes";
+    // A run that changed nothing says so in words, and its first other figure then names what was
+    // counted. One with unconfirmed work keeps its zero, because Whisparr can have done that work.
+    internal static string Outcome(
+        string done,
+        CountedNoun noun,
+        int changed,
+        RunEnding ending,
+        params ReadOnlySpan<(int Count, string Words)> others)
+    {
+        List<(int Count, string Words)> stated = [];
+        foreach (var other in others)
+        {
+            if (other.Count != 0)
+            {
+                stated.Add(other);
+            }
+        }
+
+        if (changed != 0 || stated.Exists(other => other.Words == NotConfirmed))
+        {
+            return Closed(Figures([(changed, $"{noun.For(changed)} {done}"), .. stated]), ending);
+        }
+
+        var nothing = $"Nothing was {done}.";
+        if (stated.Count == 0)
+        {
+            return AfterASentence(nothing, ending);
+        }
+
+        var (count, words) = stated[0];
+        return nothing + " " + (stated.Count, ending, words) switch
+        {
+            (1, RunEnding.Reached, RefusedByWhisparr) => (count == 1
+                    ? $"Whisparr refused the {noun.One}. "
+                    : $"Whisparr refused all {noun.Counted(count)}. ")
+                + RunRefusal.ReasonIsInItsLog,
+            (1, RunEnding.Reached, NotInWhisparr) => $"Whisparr does not have the {noun.For(count)}.",
+            _ => Closed(
+                Figures([(count, $"{noun.For(count)} {words}"), .. stated[1..]]), ending),
+        };
+    }
+
+    // A search that Whisparr took is under way and nothing is found yet, so its line is not a count.
+    internal static string SearchStarted(
+        string searchedFor, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
+        => WithOthers($"Whisparr is searching for {searchedFor}.", ending, others);
+
+    internal static string WithOthers(
+        string sentence, RunEnding ending, params ReadOnlySpan<(int Count, string Words)> others)
+    {
+        List<string> stated = [];
+        foreach (var other in others)
+        {
+            if (other.Count != 0)
+            {
+                stated.Add(Figures(other));
+            }
+        }
+
+        return stated.Count == 0
+            ? AfterASentence(sentence, ending)
+            : sentence + " " + Closed(string.Join(", ", stated), ending);
+    }
+
+    internal static string Closed(string counts, RunEnding ending)
+        => counts + ending switch
+        {
+            RunEnding.Cancelled => ", then cancelled.",
+            RunEnding.StoppedAnswering
+                => ", then Whisparr stopped answering. " + RunRefusal.CheckThatItIsRunning,
+            _ => ".",
+        };
+
+    internal static string AfterASentence(string sentence, RunEnding ending)
+        => sentence + ending switch
+        {
+            RunEnding.Cancelled => " The job was cancelled.",
+            RunEnding.StoppedAnswering
+                => " Whisparr stopped answering. " + RunRefusal.CheckThatItIsRunning,
+            _ => string.Empty,
+        };
 }
