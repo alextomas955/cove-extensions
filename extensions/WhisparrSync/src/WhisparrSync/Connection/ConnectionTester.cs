@@ -26,7 +26,8 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         ConnectionObservation observation;
         try
         {
-            var response = await transport.ReadStatusAsync(baseAddress, apiKey, ct).ConfigureAwait(false);
+            var response = await transport
+                .ReadStatusAsync(new WhisparrBinding(baseAddress, apiKey), ct).ConfigureAwait(false);
             observation = ConnectionObservation.Answered(
                 response.StatusCode,
                 response.ContentType,

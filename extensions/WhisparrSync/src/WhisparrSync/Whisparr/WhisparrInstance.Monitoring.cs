@@ -17,9 +17,9 @@ internal sealed partial class WhisparrInstance
         => kind switch
         {
             WhisparrEntityKind.Studio => GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(Named(foreignId), ct)),
+                (WhisparrApi.StudioApi api) => api.GetStudioByIdAsync(Named(foreignId), ct)),
             WhisparrEntityKind.Performer => GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IPerformerApi>().GetPerformerByIdAsync(Named(foreignId), ct)),
+                (WhisparrApi.PerformerApi api) => api.GetPerformerByIdAsync(Named(foreignId), ct)),
             _ => throw NoRouteFor(kind),
         };
 
@@ -45,10 +45,10 @@ internal sealed partial class WhisparrInstance
         => kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
+                (WhisparrApi.StudioApi api) => api.PostStudioAsync(
                     WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct)),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
+                (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
                     WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct)),
             _ => throw NoRouteFor(kind),
         };
@@ -69,10 +69,10 @@ internal sealed partial class WhisparrInstance
         => kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+                (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
                     WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct)),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+                (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
                     WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct)),
             _ => throw NoRouteFor(kind),
         };
@@ -92,7 +92,7 @@ internal sealed partial class WhisparrInstance
         ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
 
         return GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IMovieApi>().PatchMovieByIdAsync(
+            (WhisparrApi.MovieApi api) => api.PatchMovieByIdAsync(
                 sceneId, WhisparrBodyProjector.SceneMonitorPatch(monitored), ct));
     }
 
@@ -105,7 +105,7 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrResponse> MonitorStudioAtAsync(
         int entityId, MonitorScope scope, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+            (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
                 WhisparrBodyProjector.MonitorStudioAt(entityId, scope, DateTimeOffset.UtcNow), ct));
 
     /// <summary>Sets the monitor scope on the studio <paramref name="entityId"/> names.</summary>
@@ -116,6 +116,6 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrResponse> SetStudioScopeAsync(
         int entityId, MonitorScope scope, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+            (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
                 WhisparrBodyProjector.WithScope(entityId, scope, DateTimeOffset.UtcNow), ct));
 }

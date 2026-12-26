@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
 using WhisparrSync.Contracts;
@@ -12,8 +13,14 @@ namespace WhisparrSync.Whisparr;
 // What every outbound request crosses. The bounds live here as one set, so an attempt's timeout, its
 // redirect cap and the size of answer that will be read are stated once.
 internal sealed class WhisparrTransport(
-    HttpClient http, GeneratedClientRegistry registry, ILogger<WhisparrTransport> log)
+    IHttpClientFactory clients, IServiceProvider services, ILogger<WhisparrTransport> log)
 {
+    // Every answer read through this client is held whole within MaxResponseBytes.
+    internal const string BoundedClient = "WhisparrSync.Whisparr";
+
+    // An answer read through this one is consumed as it arrives, and its reader sets the bound.
+    internal const string StreamingClient = "WhisparrSync.Whisparr.Streaming";
+
     // The header the instance authenticates an API request with.
     internal const string ApiKeyHeader = "X-Api-Key";
 
@@ -57,34 +64,18 @@ internal sealed class WhisparrTransport(
             && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
     }
 
-    // The settings every request through this transport is made under. The timeout set here is the
-    // longest any attempt may take, because no request can outlast the client's own. Each request
-    // names its own budget within it.
-    internal static void Configure(HttpClient client)
+    // One handler for each of the two clients, however many addresses are asked: the address, the key
+    // and the time limit are a setting a person edits, so each request brings its own.
+    internal static void Register(IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(client);
-        client.Timeout = LibraryReadTimeout;
-    }
+        // Registers what the generated classes are made from: their JSON options and their events.
+        _ = new HostConfiguration(services);
 
-    // One registration of the generated Whisparr client. That client fixes its address and key at
-    // registration and both are settings a person edits, so the registry holds one per
-    // address-and-key pair rather than one per process. The redirect cap, the read bound and the
-    // target's budget are applied to every typed client the registration creates. None is the
-    // generated client's default.
-    internal static ServiceProvider Register(WhisparrTarget target, Func<HttpMessageHandler> handler)
-    {
-        var services = new ServiceCollection();
-        services.AddWhisparr5(new Whisparr5Options
-        {
-            BaseUrl = target.BaseAddress.ToString(),
-            ApiKey = target.ApiKey,
-            ConfigureHttpClient = builder => builder
-                .ConfigurePrimaryHttpMessageHandler(handler)
-                .AddHttpMessageHandler(static () => new BoundedResponseHandler(MaxResponseBytes))
-                .ConfigureHttpClient(client => client.Timeout = target.Budget),
-        });
-
-        return services.BuildServiceProvider();
+        services.AddHttpClient(StreamingClient).ConfigurePrimaryHttpMessageHandler(CreateHandler);
+        services.AddHttpClient(BoundedClient)
+            .ConfigurePrimaryHttpMessageHandler(CreateHandler)
+            .AddHttpMessageHandler(static () => new BoundedResponseHandler(MaxResponseBytes));
+        services.AddSingleton<WhisparrTransport>();
     }
 
     // Certificate validation stays at its default, so a self-signed Whisparr reports as unreachable
@@ -119,19 +110,11 @@ internal sealed class WhisparrTransport(
         return new Uri(builder.Uri, path);
     }
 
-    // The read a connection test takes before any binding exists, so it cannot sit on an instance
-    // bound to one. Returns whatever the instance answered, a non-success status included:
-    // classifying the answer belongs to the caller.
-    internal Task<WhisparrResponse> ReadStatusAsync(
-        Uri baseAddress, string apiKey, CancellationToken ct)
-        => GeneratedReadAsync(
-            new WhisparrTarget(baseAddress, apiKey),
-            api => api.Api<Whisparr5.Net.Api.ISystemApi>().GetSystemStatusAsync(ct));
-
-    internal Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
-        WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
-        where TResponse : IApiResponse
-        => ReadAsync(() => GeneratedSendAsync(target, call));
+    // The read a connection test takes, whose binding names no stored connection. Returns whatever the
+    // instance answered, a non-success status included: classifying the answer belongs to the caller.
+    internal Task<WhisparrResponse> ReadStatusAsync(WhisparrBinding binding, CancellationToken ct)
+        => ReadAsync(() => GeneratedSendAsync(
+            binding, RequestTimeout, (Whisparr5.Net.Api.SystemApi api) => api.GetSystemStatusAsync(ct)));
 
     // Every read that is asked again where no whole answer arrived. Asking again creates nothing, and
     // the failure of the last attempt is the caller's.
@@ -155,25 +138,44 @@ internal sealed class WhisparrTransport(
 
     // Sent once: a request whose answer did not arrive is not the same as one that says nothing
     // happened. ReadAsync is the one caller that re-issues it.
-    internal async Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
-        WhisparrTarget target, Func<GeneratedClientRegistry.Lease, Task<TResponse>> call)
+    internal Task<WhisparrResponse> GeneratedSendAsync<TApi, TResponse>(
+        WhisparrBinding binding, TimeSpan budget, Func<TApi, Task<TResponse>> call)
+        where TApi : class
         where TResponse : IApiResponse
+        => WithinTheBoundAsync(binding, budget, async client => Answered(await call(
+            // It logs each request and each failure itself, and what contains a failure logs it here.
+            ActivatorUtilities.CreateInstance<TApi>(
+                services, NullLogger<TApi>.Instance, client, new KeyProvider(binding.ApiKey)))
+            .ConfigureAwait(false)));
+
+    private async Task<WhisparrResponse> WithinTheBoundAsync(
+        WhisparrBinding binding, TimeSpan budget, Func<HttpClient, Task<WhisparrResponse>> send)
     {
+        using var client = ClientFor(BoundedClient, binding, budget);
         try
         {
-            using var apis = registry.Reach(target);
-            return Answered(await call(apis).ConfigureAwait(false));
+            return await send(client).ConfigureAwait(false);
         }
         catch (AnswerTooLargeException beyond)
         {
             // The status the instance answered with, carried on the failure, and an empty body:
             // the body a short read produced would parse as a valid answer.
-            WhisparrSyncLog.ResponseBeyondReadBound(log, target.BaseAddress.Host, MaxResponseBytes);
+            WhisparrSyncLog.ResponseBeyondReadBound(log, binding.BaseAddress.Host, MaxResponseBytes);
             return new WhisparrResponse(beyond.StatusCode, null, string.Empty)
             {
                 Refusal = MonitorRefusalKind.AnswerTooLargeToRead,
             };
         }
+    }
+
+    // The factory answers a new client over the one handler each time, so its settings are this
+    // request's alone.
+    private HttpClient ClientFor(string name, WhisparrBinding binding, TimeSpan budget)
+    {
+        var client = clients.CreateClient(name);
+        client.BaseAddress = binding.BaseAddress;
+        client.Timeout = budget;
+        return client;
     }
 
     // Status and body are taken as received. The generated accessor deserialises on exactly one
@@ -187,82 +189,48 @@ internal sealed class WhisparrTransport(
 
     // For a read whose rows are consumed as they arrive. The bounded send buffers a whole answer
     // within the read bound, which a list whose length grows with the library cannot be held in.
-    // The attempt bound covers the consume as well as the headers.
+    // The client's own time limit ends with the headers here, so the attempt is bounded beside it.
     internal async Task<TResult> StreamAsync<TResult>(
-        Uri baseAddress,
-        string apiKey,
+        WhisparrBinding binding,
         string path,
         TimeSpan budget,
         Func<HttpResponseMessage, CancellationToken, Task<TResult>> consume,
         CancellationToken ct)
     {
-        using var request = Compose(HttpMethod.Get, baseAddress, apiKey, path, null);
+        using var client = ClientFor(StreamingClient, binding, budget);
+        using var request = Compose(HttpMethod.Get, binding, path, null);
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
         attempt.CancelAfter(budget);
 
-        using var response = await http
+        using var response = await client
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
             .ConfigureAwait(false);
         return await consume(response, attempt.Token).ConfigureAwait(false);
     }
 
     // Sent once, for the reason GeneratedSendAsync gives.
-    internal async Task<WhisparrResponse> SendAsync(
-        Uri baseAddress,
-        string apiKey,
+    internal Task<WhisparrResponse> SendAsync(
+        WhisparrBinding binding,
         HttpMethod method,
         string path,
         JsonNode? body,
         TimeSpan budget,
         CancellationToken ct)
-    {
-        using var request = Compose(method, baseAddress, apiKey, path, body);
-
-        // The whole attempt is bounded here, headers and body alike: the client's own timeout stops
-        // at the headers once the body is asked for separately, so a body phase left to it runs
-        // until the instance gives up.
-        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        attempt.CancelAfter(budget);
-
-        try
+        => WithinTheBoundAsync(binding, budget, async client =>
         {
-            using var response = await http
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
-                .ConfigureAwait(false);
-            var contentType = response.Content.Headers.ContentType?.ToString();
-
-            // Read here rather than by a bounding handler on this client, because the exclusions
-            // read streams its answer through the same client.
-            var answered = await BoundedBody.ReadTextAsync(response.Content, attempt.Token)
-                .ConfigureAwait(false);
-
-            if (answered is null)
-            {
-                WhisparrSyncLog.ResponseBeyondReadBound(log, baseAddress.Host, MaxResponseBytes);
-                return new WhisparrResponse((int)response.StatusCode, contentType, string.Empty)
-                {
-                    Refusal = MonitorRefusalKind.AnswerTooLargeToRead,
-                };
-            }
-
-            return new WhisparrResponse((int)response.StatusCode, contentType, answered);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            // Reported as the framework reports its own timeout, so a caller classifying the
-            // failure need not know where the bound lives. A shutdown fails the filter and
-            // propagates as itself, which keeps it classified as cancelled rather than as a verdict
-            // about the instance.
-            throw new TaskCanceledException(
-                "The request outlived the bound on one attempt.", new TimeoutException(), attempt.Token);
-        }
-    }
+            using var request = Compose(method, binding, path, body);
+            using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
+            return new WhisparrResponse(
+                (int)response.StatusCode,
+                response.Content.Headers.ContentType?.ToString(),
+                await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        });
 
     private static HttpRequestMessage Compose(
-        HttpMethod method, Uri baseAddress, string apiKey, string path, JsonNode? body)
+        HttpMethod method, WhisparrBinding binding, string path, JsonNode? body)
     {
-        var request = new HttpRequestMessage(method, RequestUri(baseAddress, path));
-        request.Headers.Add(ApiKeyHeader, apiKey);
+        var request = new HttpRequestMessage(method, RequestUri(binding.BaseAddress, path));
+        request.Headers.Add(ApiKeyHeader, binding.ApiKey);
         if (body is not null)
         {
             request.Content = new StringContent(
@@ -270,5 +238,16 @@ internal sealed class WhisparrTransport(
         }
 
         return request;
+    }
+
+    // The package has a provider of its own and does not publish it. The prefix is empty because the
+    // instance answers a key behind a scheme name with 401.
+    private sealed class KeyProvider(string apiKey) : TokenProvider<ApiKeyToken>
+    {
+        private readonly ApiKeyToken _key = new(apiKey, ClientUtils.ApiKeyHeader.X_Api_Key, prefix: "");
+
+        protected override ValueTask<ApiKeyToken> GetAsync(
+            string header = "", CancellationToken cancellation = default)
+            => new(_key);
     }
 }

@@ -39,8 +39,7 @@ internal sealed partial class WhisparrInstance
         {
             return await transport
                 .StreamAsync(
-                    binding.BaseAddress,
-                    binding.ApiKey,
+                    binding,
                     CommandPath,
                     WhisparrTransport.RequestTimeout,
                     (response, token) => NamesAPendingReadAsync(

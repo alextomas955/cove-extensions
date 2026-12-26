@@ -43,7 +43,7 @@ internal sealed partial class WhisparrInstance
         ArgumentException.ThrowIfNullOrWhiteSpace(rootFolderPath);
 
         var held = await GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IMovieApi>().GetMovieByIdAsync(
+                (WhisparrApi.MovieApi api) => api.GetMovieByIdAsync(
                     entityId.ToString(CultureInfo.InvariantCulture), ct))
             .ConfigureAwait(false);
         if (held.Outcome() is not MonitorRefusalKind.None)

@@ -46,8 +46,7 @@ internal sealed partial class WhisparrInstance
             CultureInfo.InvariantCulture, $"{QueuePath}?page=1&pageSize={QueueRowsRead}&{named}");
         var answered = await transport
             .SendAsync(
-                binding.BaseAddress,
-                binding.ApiKey,
+                binding,
                 HttpMethod.Get,
                 path,
                 body: null,

@@ -15,7 +15,7 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> ReadMediaManagementAsync(CancellationToken ct)
         => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IMediaManagementConfigApi>().GetConfigMediamanagementAsync(ct));
+            (WhisparrApi.MediaManagementConfigApi api) => api.GetConfigMediamanagementAsync(ct));
 
     /// <summary>Reads the instance's whole naming resource.</summary>
     /// <remarks>
@@ -24,7 +24,7 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
         => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.INamingConfigApi>().GetConfigNamingAsync(ct));
+            (WhisparrApi.NamingConfigApi api) => api.GetConfigNamingAsync(ct));
 
     /// <summary>What the instance reads out of the file at <paramref name="path"/>.</summary>
     /// <remarks>
@@ -49,7 +49,7 @@ internal sealed partial class WhisparrInstance
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IManualImportApi>().GetManualimportAsync(
+            (WhisparrApi.ManualImportApi api) => api.GetManualimportAsync(
                 folder: path, filterExistingFiles: false, cancellationToken: ct),
             WhisparrTransport.LibraryReadTimeout);
     }
@@ -61,7 +61,7 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
         => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IMovieFileApi>().GetMoviefileAsync(
+            (WhisparrApi.MovieFileApi api) => api.GetMoviefileAsync(
                 movieId: new List<int> { entityId }, cancellationToken: ct));
 
     /// <summary>Attaches the files <paramref name="files"/> describes to what the instance holds.</summary>
@@ -92,7 +92,7 @@ internal sealed partial class WhisparrInstance
         var asDirectory = WhisparrTransport.WithTrailingSeparator(directory);
 
         return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IFileSystemApi>().GetFilesystemAsync(
+            (WhisparrApi.FileSystemApi api) => api.GetFilesystemAsync(
                 path: asDirectory,
                 includeFiles: true,
                 allowFoldersWithoutTrailingSlashes: true,

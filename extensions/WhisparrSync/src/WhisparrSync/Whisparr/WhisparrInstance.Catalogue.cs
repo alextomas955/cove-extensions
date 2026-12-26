@@ -32,10 +32,10 @@ internal sealed partial class WhisparrInstance
         => kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
+                (WhisparrApi.StudioApi api) => api.PostStudioAsync(
                     WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct)),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
+                (WhisparrApi.PerformerApi api) => api.PostPerformerAsync(
                     WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct)),
             _ => throw NoRouteFor(kind),
         };
@@ -55,10 +55,10 @@ internal sealed partial class WhisparrInstance
         => kind switch
         {
             WhisparrEntityKind.Studio => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+                (WhisparrApi.StudioEditorApi api) => api.PutStudioEditorAsync(
                     WhisparrBodyProjector.TrackHeldStudio(entityId), ct)),
             WhisparrEntityKind.Performer => GeneratedSendAsync(
-                api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+                (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
                     WhisparrBodyProjector.TrackHeldPerformer(entityId), ct)),
             _ => throw NoRouteFor(kind),
         };
@@ -74,7 +74,7 @@ internal sealed partial class WhisparrInstance
     // Sent under the library budget: the instance recounts each performer's scenes before it answers.
     public Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+            (WhisparrApi.PerformerEditorApi api) => api.PutPerformerEditorAsync(
                 WhisparrBodyProjector.ListPerformers(performerIds), ct),
             WhisparrTransport.LibraryReadTimeout);
 
@@ -95,7 +95,7 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrResponse> AddSceneAsync(
         string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IMovieApi>().PostMovieAsync(
+            (WhisparrApi.MovieApi api) => api.PostMovieAsync(
                 WhisparrBodyProjector.AddScene(foreignId, monitored, defaults), ct));
 
     /// <summary>Asks the instance to re-read the catalogue of the entity <paramref name="entityId"/> names.</summary>
@@ -137,8 +137,7 @@ internal sealed partial class WhisparrInstance
         var path = $"api/v5/{route}/{Uri.EscapeDataString(Named(foreignId))}/works";
 
         return WhisparrTransport.ReadAsync(() => transport.StreamAsync(
-            binding.BaseAddress,
-            binding.ApiKey,
+            binding,
             path,
             WhisparrTransport.LibraryReadTimeout,
             ReadWorksAsync,
@@ -300,9 +299,9 @@ internal sealed partial class WhisparrInstance
         var answered = await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IStudioApi>().PostStudioListAsync(wanted, ct)),
+                (WhisparrApi.StudioApi api) => api.PostStudioListAsync(wanted, ct)),
             WhisparrEntityKind.Performer => GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerListAsync(wanted, ct)),
+                (WhisparrApi.PerformerApi api) => api.PostPerformerListAsync(wanted, ct)),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false);
 
@@ -327,7 +326,7 @@ internal sealed partial class WhisparrInstance
 
         List<string> wanted = [.. foreignIds];
         var answered = await GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IMovieApi>().PostMovieListAsync(wanted, ct))
+                (WhisparrApi.MovieApi api) => api.PostMovieListAsync(wanted, ct))
             .ConfigureAwait(false);
 
         return HeldIn(answered, foreignIds);
@@ -363,6 +362,6 @@ internal sealed partial class WhisparrInstance
     // in whichever source it reads, so the query names a scene in either source.
     public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
         => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IMovieApi>().GetMovieAsync(
+            (WhisparrApi.MovieApi api) => api.GetMovieAsync(
                 stashId: Named(remoteId), cancellationToken: ct));
 }

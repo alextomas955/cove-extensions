@@ -53,7 +53,7 @@ internal sealed partial class WhisparrInstance(
     /// resolving a reported file path against its root has no other source for them.
     /// </remarks>
     public Task<WhisparrResponse> ReadRootFoldersAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.RootFolderApi api) => api.GetRootfolderAsync(ct));
 
     /// <summary>Reads which metadata source the instance identifies scenes by.</summary>
     /// <remarks>
@@ -63,7 +63,7 @@ internal sealed partial class WhisparrInstance(
     /// </remarks>
     public Task<WhisparrResponse> ReadMetadataSourceAsync(CancellationToken ct)
         => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IMetadataSourceApi>().GetConfigMetadatasourceAsync(ct));
+            (WhisparrApi.MetadataSourceApi api) => api.GetConfigMetadatasourceAsync(ct));
 
     /// <summary>Reads the instance's whole general settings resource.</summary>
     /// <remarks>
@@ -71,22 +71,22 @@ internal sealed partial class WhisparrInstance(
     /// replaces what it is sent. Nothing writes this one back.
     /// </remarks>
     public Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.IHostConfigApi>().GetConfigHostAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.HostConfigApi api) => api.GetConfigHostAsync(ct));
 
     /// <summary>Reads the quality profiles the instance offers.</summary>
     /// <remarks>
     /// An add cannot be composed without one, and which profiles exist is the instance's own.
     /// </remarks>
     public Task<WhisparrResponse> ReadQualityProfilesAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.IQualityProfileApi>().GetQualityprofileAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.QualityProfileApi api) => api.GetQualityprofileAsync(ct));
 
     /// <summary>Reads the instance's own health check messages.</summary>
     public Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.IHealthApi>().GetHealthAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.HealthApi api) => api.GetHealthAsync(ct));
 
     /// <summary>Reads the instance's queue counts, one object however long the queue is.</summary>
     public Task<WhisparrResponse> ReadQueueStatusAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.IQueueStatusApi>().GetQueueStatusAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.QueueStatusApi api) => api.GetQueueStatusAsync(ct));
 
     /// <summary>
     /// Reads one page of the instance's import history, with each record's own metadata entity.
@@ -104,7 +104,7 @@ internal sealed partial class WhisparrInstance(
         ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
 
         return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IHistoryApi>().GetHistoryAsync(
+            (WhisparrApi.HistoryApi api) => api.GetHistoryAsync(
                 page: page,
                 pageSize: pageSize,
                 sortKey: WhisparrTransport.NewestFirstSortKey,
@@ -123,13 +123,14 @@ internal sealed partial class WhisparrInstance(
         ArgumentOutOfRangeException.ThrowIfLessThan(commandId, 1);
 
         return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.ICommandApi>().GetCommandByIdAsync(commandId, ct));
+            (WhisparrApi.CommandApi api) => api.GetCommandByIdAsync(commandId, ct));
     }
 
-    private Task<WhisparrResponse> GeneratedReadAsync<TResponse>(
-        Func<GeneratedClientRegistry.Lease, Task<TResponse>> call, TimeSpan? budget = null)
+    private Task<WhisparrResponse> GeneratedReadAsync<TApi, TResponse>(
+        Func<TApi, Task<TResponse>> call, TimeSpan? budget = null)
+        where TApi : class
         where TResponse : GeneratedClient.IApiResponse
-        => transport.GeneratedReadAsync(Target(budget), call);
+        => WhisparrTransport.ReadAsync(() => GeneratedSendAsync(call, budget));
 
     // Every instance-side action goes through the one command route, sent once. The searches reach
     // it through this send too, so an attempt count added here would cover the requests that
@@ -137,21 +138,18 @@ internal sealed partial class WhisparrInstance(
     private Task<WhisparrResponse> GeneratedCommandAsync(
         (string Name, JsonObject Payload) command, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.CommandApi>().SendCommandAsync(command.Name, command.Payload, ct));
+            (WhisparrApi.CommandApi api) => api.SendCommandAsync(command.Name, command.Payload, ct));
 
-    private Task<WhisparrResponse> GeneratedSendAsync<TResponse>(
-        Func<GeneratedClientRegistry.Lease, Task<TResponse>> call, TimeSpan? budget = null)
+    private Task<WhisparrResponse> GeneratedSendAsync<TApi, TResponse>(
+        Func<TApi, Task<TResponse>> call, TimeSpan? budget = null)
+        where TApi : class
         where TResponse : GeneratedClient.IApiResponse
-        => transport.GeneratedSendAsync(Target(budget), call);
-
-    private WhisparrTarget Target(TimeSpan? budget)
-        => new(binding.BaseAddress, binding.ApiKey, budget ?? WhisparrTransport.RequestTimeout);
+        => transport.GeneratedSendAsync(binding, budget ?? WhisparrTransport.RequestTimeout, call);
 
     private Task<WhisparrResponse> ActAsync(
         HttpMethod method, string path, JsonNode body, CancellationToken ct)
         => transport.SendAsync(
-            binding.BaseAddress,
-            binding.ApiKey,
+            binding,
             method,
             path,
             body,

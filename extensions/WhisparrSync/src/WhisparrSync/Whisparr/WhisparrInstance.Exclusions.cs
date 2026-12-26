@@ -26,7 +26,7 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrResponse> AddSceneExclusionAsync(
         string foreignId, string? title, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IImportListExclusionApi>().PostExclusionsAsync(
+            (WhisparrApi.ImportListExclusionApi api) => api.PostExclusionsAsync(
                 WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct));
 
     /// <summary>
@@ -40,7 +40,7 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrResponse> TakeOverSceneExclusionAsync(
         int exclusionId, string foreignId, string? title, CancellationToken ct)
         => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IImportListExclusionApi>().PutExclusionsByIdAsync(
+            (WhisparrApi.ImportListExclusionApi api) => api.PutExclusionsByIdAsync(
                 exclusionId.ToString(CultureInfo.InvariantCulture),
                 WhisparrBodyProjector.PersonsSceneExclusion(exclusionId, Named(foreignId), title),
                 ct));
@@ -56,7 +56,7 @@ internal sealed partial class WhisparrInstance
         ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
 
         return GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IImportListExclusionApi>().DeleteExclusionsByIdAsync(exclusionId, ct));
+            (WhisparrApi.ImportListExclusionApi api) => api.DeleteExclusionsByIdAsync(exclusionId, ct));
     }
 
     /// <summary>Which of <paramref name="providerSceneIds"/> the instance's user has excluded.</summary>
@@ -128,7 +128,7 @@ internal sealed partial class WhisparrInstance
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
 
         var answered = await GeneratedReadAsync(
-                api => api.Api<WhisparrApi.IImportListExclusionApi>().GetExclusionsAsync(
+                (WhisparrApi.ImportListExclusionApi api) => api.GetExclusionsAsync(
                     stashId: Named(foreignId), cancellationToken: ct))
             .ConfigureAwait(false);
 
@@ -170,8 +170,7 @@ internal sealed partial class WhisparrInstance
         {
             var read = await transport
                 .StreamAsync(
-                    binding.BaseAddress,
-                    binding.ApiKey,
+                    binding,
                     ExclusionsPath,
                     WhisparrTransport.RequestTimeout,
                     (response, token) =>

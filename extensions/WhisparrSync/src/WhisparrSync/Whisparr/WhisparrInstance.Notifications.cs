@@ -19,12 +19,12 @@ internal sealed partial class WhisparrInstance
     /// </exception>
     /// <exception cref="TaskCanceledException">The request outlived the bound on one attempt.</exception>
     public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.INotificationApi>().GetNotificationSchemaAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.NotificationApi api) => api.GetNotificationSchemaAsync(ct));
 
     /// <summary>Reads every notification the instance holds.</summary>
     /// <inheritdoc cref="ReadNotificationSchemaAsync" path="/exception"/>
     public Task<WhisparrResponse> ListNotificationsAsync(CancellationToken ct)
-        => GeneratedReadAsync(api => api.Api<WhisparrApi.INotificationApi>().GetNotificationAsync(ct));
+        => GeneratedReadAsync((WhisparrApi.NotificationApi api) => api.GetNotificationAsync(ct));
 
     /// <summary>Creates one notification.</summary>
     /// <remarks>
