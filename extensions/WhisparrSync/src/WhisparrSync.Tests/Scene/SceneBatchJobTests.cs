@@ -1,0 +1,397 @@
+using System.Net;
+using Cove.Core.Auth;
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
+using WhisparrSync.Scene;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Scene;
+
+// The job behind an action on the scenes a person selected. Scene 1 is the owned scene and scene 2 the
+// other one.
+public sealed class SceneBatchJobTests
+{
+    private const string ThirdScene = "33333333-3333-4333-8333-333333333333";
+
+    private const string FourthScene = "33333333-3333-4333-8333-333333333334";
+
+    [Fact]
+    public async Task EachSelectedSceneIsActedOnOnceInTheOrderItWasSelected()
+    {
+        await using var host = await StartAsync(held: true);
+
+        var ran = await RunAsync(host, "unmonitor", [2, 1, 2]);
+
+        Assert.Equal(["2", "1"], ran.Units.Select(unit => unit.UnitId));
+        Assert.Equal(
+            [Unmonitors(host, ExampleLibrary.OtherScene), Unmonitors(host, ExampleLibrary.OwnedScene)], Sent(host));
+        Assert.Equal("2 scenes unmonitored.", Assert.Single(ran.Summaries));
+    }
+
+    // What was sent before the stop stands, and the job is cancelled rather than failed.
+    [Fact]
+    public async Task AJobStoppedPartWayIsCancelledAndSaysWhatItDid()
+    {
+        await using var host = await StartAsync(held: true);
+        var third = await HoldsAsync(host, ThirdScene);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.ToString() == Unmonitors(host, ExampleLibrary.OtherScene))
+            {
+                stopping.Cancel();
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var ran = await RunAsync(host, "unmonitor", [1, 2, third], stopping);
+
+        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+        Assert.Equal("1 scene unmonitored, then cancelled.", Assert.Single(ran.Summaries));
+        Assert.DoesNotContain(Unmonitors(host, ThirdScene), Sent(host));
+    }
+
+    // A scene Cove did not send is skipped. One Whisparr refused or did not answer for is failed.
+    [Theory]
+    [InlineData(400, "[]", SceneRefusalKind.InstanceRefused)]
+    [InlineData(400, null, SceneRefusalKind.AnswerTooLargeToRead)]
+    [InlineData(0, "", SceneRefusalKind.DidNotReachWhisparr)]
+    public async Task EachSceneIsCountedOnceForWhatCameOfIt(int status, string? body, SceneRefusalKind refusal)
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene));
+        host.Whisparr.Excludes(ThirdScene);
+        var excluded = await host.Library.SceneAsync(ThirdScene);
+        var failing = await host.Library.SceneAsync(FourthScene);
+        host.Whisparr.Answering = sent =>
+        {
+            if (!sent.Is(HttpMethod.Post, "movie") || sent.Json!["foreignId"]!.GetValue<string>() != FourthScene)
+            {
+                return null;
+            }
+
+            return (status, body) switch
+            {
+                (0, _) => WhisparrDouble.Lost(),
+                (_, null) => WhisparrDouble.TooLong((HttpStatusCode)status),
+                _ => WhisparrDouble.Json((HttpStatusCode)status, body),
+            };
+        };
+
+        var ran = await RunAsync(host, "add", [1, 2, excluded, failing]);
+
+        Assert.Equal(
+            "1 scene added, 1 already in Whisparr, 1 skipped, 1 failed.", Assert.Single(ran.Summaries));
+        Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
+        Assert.Equal(
+            [
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.WhisparrAlreadyHoldsThisScene),
+                WhisparrSyncHost.Unit(excluded, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded),
+                WhisparrSyncHost.Unit(failing, JobUnitOutcome.Failed, refusal),
+            ],
+            ran.Units);
+    }
+
+    // Whisparr would take each of the three for an excluded scene.
+    [Theory]
+    [InlineData("add", false, true)]
+    [InlineData("monitor", true, false)]
+    [InlineData("search", true, true)]
+    public async Task AnExcludedSceneIsSentNothing(string verb, bool held, bool monitored)
+    {
+        await using var host = await StartAsync(held, monitored);
+        host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
+
+        var ran = await RunAsync(host, verb, [1]);
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal([WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.SceneIsExcluded)], ran.Units);
+    }
+
+    [Theory]
+    [InlineData("monitor", true, "Nothing was monitored. 1 scene already monitored.")]
+    [InlineData("unmonitor", false, "Nothing was unmonitored. 1 scene already unmonitored.")]
+    public async Task ASceneAlreadyInTheStateAskedForIsSentNothingAndCountedApart(
+        string verb, bool monitored, string summary)
+    {
+        await using var host = await StartAsync(held: true, monitored);
+
+        var ran = await RunAsync(host, verb, [1]);
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(summary, Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(ran.Units).Outcome);
+    }
+
+    [Fact]
+    public async Task AJobWhoseEverySceneFailedIsAFailedJob()
+    {
+        await using var host = await StartAsync(held: true, monitored: false);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "{}")
+            : null;
+
+        var ran = await RunAsync(host, "monitor", [1]);
+
+        var job = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal((JobStatus.Failed, "Nothing was monitored. 1 scene failed."), (job.Status, job.Error));
+        Assert.Equal(job.Error, Assert.Single(ran.Summaries));
+    }
+
+    // Unlike the search on the scene's own tab, a selection searches only what Whisparr monitors.
+    [Fact]
+    public async Task ASearchOfASelectionLeavesOutTheScenesWhisparrDoesNotMonitor()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Scenes[1]["monitored"] = false;
+        var notHeld = await host.Library.SceneAsync(ThirdScene);
+
+        var ran = await RunAsync(host, "search", [1, 2, notHeld]);
+
+        var search = Assert.Single(host.Whisparr.Writes);
+        Assert.Equal(
+            [host.Whisparr.Scenes[0]["id"]!.GetValue<int>()],
+            search.Json!["movieIds"]!.AsArray().Select(id => id!.GetValue<int>()));
+        Assert.Equal("Whisparr is searching for 1 scene. 2 skipped.", Assert.Single(ran.Summaries));
+        Assert.Equal(
+            [
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrIsNotMonitoringThisScene),
+                WhisparrSyncHost.Unit(notHeld, JobUnitOutcome.Skipped, SceneRefusalKind.WhisparrHasNoEntryForScene),
+            ],
+            ran.Units);
+    }
+
+    // Whisparr took the command, so the job did not fail. Cove does not know that the search runs, so
+    // the scene is not shown as done.
+    [Fact]
+    public async Task ASearchCoveCouldNotConfirmIsNotCountedAsDone()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Answering = sent => sent.Route.StartsWith("command/", StringComparison.Ordinal)
+            ? WhisparrDouble.Json(HttpStatusCode.NotFound, "{}")
+            : null;
+
+        var ran = await RunAsync(host, "search", [1]);
+
+        Assert.Equal(
+            "Whisparr accepted the search, but Cove could not confirm it.", Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
+        Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
+    }
+
+    // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.
+    [Theory]
+    [InlineData(1, "The job was cancelled. Whisparr can still start the search.")]
+    [InlineData(
+        2, "Whisparr is searching for 1 scene. The job was cancelled. Whisparr can still start the search.")]
+    public async Task ASearchCancelledOnceItIsSentSaysThatWhisparrCanStillStartIt(int stopsAt, string line)
+    {
+        await using var host = await StartAsync(held: true);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = _ => host.Whisparr.Writes.Count(sent => sent.ToString() == "POST command") == stopsAt
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var ran = await RunAsync(host, "search", [1, 2], stopping);
+
+        Assert.Equal(stopsAt, host.Whisparr.Writes.Count);
+        Assert.Equal(line, Assert.Single(ran.Summaries));
+        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+    }
+
+    // Whether Whisparr monitors the scenes is read once for the whole selection.
+    [Fact]
+    public async Task ExcludingUnmonitorsWhatIsMonitoredAndExcludesWhatIsNotListedYet()
+    {
+        await using var host = await StartAsync(held: true);
+        var done = await HoldsAsync(host, ThirdScene, monitored: false);
+        host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
+        host.Whisparr.Excludes(ThirdScene);
+
+        var ran = await RunAsync(host, "exclude", [1, 2, done]);
+
+        Assert.Equal(
+            [
+                Unmonitors(host, ExampleLibrary.OwnedScene),
+                Unmonitors(host, ExampleLibrary.OtherScene),
+                "POST exclusions",
+            ],
+            Sent(host));
+        var excluded = host.Whisparr.Writes[^1].Json!;
+        Assert.Equal(
+            (ExampleLibrary.OtherScene, "Scene 4"),
+            (excluded["foreignId"]!.GetValue<string>(), excluded["movieTitle"]!.GetValue<string>()));
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, "movie/list"));
+        Assert.Equal("2 scenes excluded, 1 already excluded.", Assert.Single(ran.Summaries));
+        Assert.Equal(
+            WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
+    }
+
+    // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene. Once
+    // a person excludes it, Add my scenes leaves it out.
+    [Fact]
+    public async Task AddMyScenesLeavesOutASceneAPersonExcludedAfterWhisparrDid()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio)["afterDate"] = "2021-01-01";
+        host.Whisparr.Excludes(ExampleLibrary.OwnedScene, "studioAfterDate");
+
+        var excluding = await RunAsync(host, "exclude", [1]);
+        await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing");
+        var adding = await host.RunJobsAsync();
+
+        Assert.Equal("1 scene excluded.", Assert.Single(excluding.Summaries));
+        Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "movie"));
+        Assert.StartsWith(
+            "Nothing was added. 1 scene excluded in Whisparr.", adding.Summaries[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RemovingExclusionsRemovesTheEntriesThereAreAndCountsTheOthersApart()
+    {
+        await using var host = await StartAsync(held: false);
+        var entry = host.Whisparr.Excludes(ExampleLibrary.OwnedScene)["id"];
+
+        var ran = await RunAsync(host, "removeExclusion", [1, 2]);
+
+        Assert.Equal([$"DELETE exclusions/{entry}"], Sent(host));
+        Assert.Equal(
+            "1 scene removed from the exclusion list, 1 already not excluded.", Assert.Single(ran.Summaries));
+        Assert.Equal(
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, SceneRefusalKind.SceneIsNotExcluded), ran.Units[^1]);
+    }
+
+    // The job reads the library as System, so what the person who started it may see is decided apart.
+    [Fact]
+    public async Task ASceneHiddenFromThePersonWhoStartedTheJobIsSentNothingAndTheOtherIsAdded()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.VideosRead);
+        host.Authorization.Denied.Add((EntityKinds.Video, 2));
+
+        var ran = await RunAsync(host, "add", [1, 2]);
+
+        Assert.Equal(
+            ExampleLibrary.OwnedScene, Assert.Single(host.Whisparr.Writes).Json!["foreignId"]!.GetValue<string>());
+        Assert.Equal("1 scene added, 1 skipped.", Assert.Single(ran.Summaries));
+        Assert.Equal(
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene), ran.Units[^1]);
+        Assert.Equal(
+            [(Permissions.VideosRead, EntityKinds.Video, 1), (Permissions.VideosRead, EntityKinds.Video, 2)],
+            host.Authorization.Asked);
+    }
+
+    [Fact]
+    public async Task ThePersonWhoStartedTheJobIsAskedAboutAndNotTheOneTheJobRunsAs()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure);
+
+        var ran = await RunAsync(host, "add", [1]);
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(
+            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, SceneRefusalKind.CallerMayNotReachThisScene)], ran.Units);
+    }
+
+    [Fact]
+    public async Task AJobStopsAskingAWhisparrThatStoppedAnsweringAndSaysSo()
+    {
+        await using var host = await StartAsync(held: true);
+        var scenes = new List<int> { 1, 2 };
+        for (var more = 0; more < 3; more++)
+        {
+            scenes.Add(await host.Library.SceneAsync($"44444444-4444-4444-8444-44444444444{more}"));
+        }
+
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "movie");
+
+        var ran = await RunAsync(host, "unmonitor", [.. scenes]);
+
+        Assert.Equal(
+            3,
+            host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
+                .Select(sent => sent.Query("stashId")).Distinct().Count());
+        Assert.Equal(
+            "Nothing was unmonitored. 3 scenes failed, then Whisparr stopped answering. Check that Whisparr is "
+                + "running.",
+            Assert.Single(ran.Summaries));
+        var job = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal(
+            (JobStatus.Failed,
+                "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again."),
+            (job.Status, job.Error));
+    }
+
+    [Theory]
+    [InlineData(SceneBatchVerb.Add, "2 scenes added, 1 already in Whisparr, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Monitor, "2 scenes monitored, 1 already monitored, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Unmonitor, "2 scenes unmonitored, 1 already unmonitored, 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Search, "Whisparr is searching for 2 scenes. 3 skipped, 4 failed.")]
+    [InlineData(SceneBatchVerb.Exclude, "2 scenes excluded, 1 already excluded, 3 skipped, 4 failed.")]
+    [InlineData(
+        SceneBatchVerb.RemoveExclusion,
+        "2 scenes removed from the exclusion list, 1 already not excluded, 3 skipped, 4 failed.")]
+    public void TheLineNamesTheVerbItCarriedOut(SceneBatchVerb verb, string expected)
+        => Assert.Equal(
+            expected,
+            SceneBatchJob.SummaryOf(
+                new SceneBatchRun(new SelectionCounts(RunEnding.Reached, 3, 3, 4), AlreadyInThatState: 1), verb));
+
+    [Theory]
+    [InlineData(RunEnding.Reached, 6, 0, 0, 0, "Whisparr is searching for 6 scenes.")]
+    [InlineData(
+        RunEnding.Reached, 2, 1, 0, 1,
+        "Whisparr is searching for 2 scenes. 1 skipped, 1 not confirmed by Whisparr.")]
+    [InlineData(
+        RunEnding.Reached, 0, 2, 1, 3,
+        "Whisparr accepted the search, but Cove could not confirm it. 2 skipped, 1 failed.")]
+    [InlineData(
+        RunEnding.Cancelled, 2, 0, 0, 0,
+        "Whisparr is searching for 2 scenes. The job was cancelled.")]
+    [InlineData(
+        RunEnding.StoppedAnswering, 2, 0, 3, 0,
+        "Whisparr is searching for 2 scenes. 3 failed, then Whisparr stopped answering. Check that "
+            + "Whisparr is running.")]
+    public void ASearchSaysWhatIsSearchedForAndNeverThatItIsDone(
+        object ending, int applied, int skipped, int failed, int unconfirmed, string expected)
+        => Assert.Equal(
+            expected,
+            SceneBatchJob.SummaryOf(
+                new SceneBatchRun(
+                    new SelectionCounts((RunEnding)ending, applied, skipped, failed + unconfirmed),
+                    Unconfirmed: unconfirmed),
+                SceneBatchVerb.Search));
+
+    private static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)
+    {
+        var host = await ExampleLibrary.StartAsync(held, monitored);
+        await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        return host;
+    }
+
+    private static Task<int> HoldsAsync(WhisparrSyncHost host, string scene, bool monitored = true)
+    {
+        host.Whisparr.Holds(host.Whisparr.Knows(scene), monitored);
+        return host.Library.SceneAsync(scene);
+    }
+
+    private static async Task<RecordingJobProgress> RunAsync(
+        WhisparrSyncHost host, string verb, int[] scenes, CancellationTokenSource? stopping = null)
+    {
+        await host.PostAsync<JobEnqueued>("scenes/batch", new { entityType = "video", verb, coveIds = scenes });
+        host.Whisparr.Forget();
+        return await host.RunJobsAsync(stopping);
+    }
+
+    private static string Unmonitors(WhisparrSyncHost host, string scene)
+        => $"PATCH movie/{host.Whisparr.SceneRow(scene)["id"]}";
+
+    private static IEnumerable<string> Sent(WhisparrSyncHost host)
+        => host.Whisparr.Writes.Select(sent => sent.ToString());
+}

@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Cove.Data;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Api;
 using Renamer.Options;
 using Renamer.Planner;
@@ -30,7 +31,7 @@ public sealed class PreviewPlanningLoadTests
 
         var ext = RenamerFixture.Create();
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(new RenamerOptions { OnlyOrganized = true });
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(new RenamerOptions { OnlyOrganized = true });
         ((IStatefulExtension)ext).SetStore(store);
 
         interceptor.ReaderCount = 0;

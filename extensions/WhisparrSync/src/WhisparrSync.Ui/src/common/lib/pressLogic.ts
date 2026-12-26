@@ -1,0 +1,37 @@
+/** One press of a control that sends a request, from the press to what came of it. */
+import { isPermissionRefusal, isSetupRefusal } from "./wireErrors";
+
+export type Press<TSent, TAnswer> =
+  | { readonly kind: "atRest" }
+  | { readonly kind: "inFlight"; readonly sent: TSent }
+  /** No answer came, or an error that states no reason the reader can act on. */
+  | { readonly kind: "unanswered"; readonly sent: TSent }
+  /** Cove did not take the press: a setup check fails, or the account lacks a permission. */
+  | { readonly kind: "refused"; readonly sent: TSent; readonly by: "setup" | "permission" }
+  | { readonly kind: "answered"; readonly sent: TSent; readonly answer: TAnswer };
+
+/** What a `useMutation` result holds of its last press. */
+type LastMutation<TSent, TAnswer> =
+  | { readonly status: "idle" }
+  | { readonly status: "pending"; readonly variables: TSent }
+  | { readonly status: "error"; readonly variables: TSent; readonly error: unknown }
+  | { readonly status: "success"; readonly variables: TSent; readonly data: TAnswer };
+
+export function pressOf<TSent, TAnswer>(
+  mutation: LastMutation<TSent, TAnswer>,
+): Press<TSent, TAnswer> {
+  switch (mutation.status) {
+    case "idle":
+      return { kind: "atRest" };
+    case "pending":
+      return { kind: "inFlight", sent: mutation.variables };
+    case "success":
+      return { kind: "answered", sent: mutation.variables, answer: mutation.data };
+    case "error": {
+      const { variables: sent, error } = mutation;
+      if (isPermissionRefusal(error)) return { kind: "refused", sent, by: "permission" };
+      if (isSetupRefusal(error)) return { kind: "refused", sent, by: "setup" };
+      return { kind: "unanswered", sent };
+    }
+  }
+}

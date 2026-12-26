@@ -9,7 +9,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import { StatusText } from "./feedback";
-import { Button } from "./fields";
+import { Button, VALUE_MONO_CLASS } from "./fields";
 
 /** The row keys {@link ObjectArrayEditor} is using, and the list they were minted for. */
 interface RowIdentity {
@@ -233,7 +233,7 @@ export function KeyValueMapEditor<TValue>({
           key={key}
           className="flex items-center gap-2 rounded-xl border border-border bg-card p-3"
         >
-          <span className="min-w-0 max-w-xs flex-1 truncate font-mono text-sm text-foreground">
+          <span className={`min-w-0 max-w-xs flex-1 truncate ${VALUE_MONO_CLASS}`}>
             {renderKeyLabel?.(key) ?? key}
           </span>
           <span className="flex-1">

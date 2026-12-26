@@ -1,0 +1,94 @@
+using Cove.Plugins;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Options;
+
+namespace WhisparrSync.Addressing;
+
+// The output is one entry per Cove library root, each holding a reason and at most
+// OutboundRootRefusal.PathsTriedKept paths. The folders under a root are never counted here.
+// Entries are keyed through ImportRootRefusals.NormaliseRoot, so two spellings of one root that
+// differ only by a trailing separator are one entry.
+internal static class OutboundRefusalProjector
+{
+    // A root's entry is replaced, never added to: the reason and the paths are what the last run
+    // established, and an accumulated entry would report a reason that no longer holds. The result
+    // equals current where the fold changes nothing, which lets a caller skip the write.
+    internal static List<OutboundRootRefusal> Fold(
+        IReadOnlyList<OutboundRootRefusal> current,
+        IReadOnlyList<FolderAddressRefusal>? refused,
+        IReadOnlyList<string>? addressed)
+    {
+        var replacing = (refused ?? [])
+            .Select(refusal => new OutboundRootRefusal
+            {
+                Root = refusal.CoveRoot,
+                Refusal = refusal.Refusal,
+                PathsTried = [.. refusal.Tried],
+            })
+            .ToList();
+
+        var settled = new HashSet<string>(
+            replacing
+                .Select(entry => entry.Root)
+                .Concat((addressed ?? []).Select(ImportRootRefusals.NormaliseRoot)),
+            StringComparer.Ordinal);
+
+        return [.. current.Where(entry => !settled.Contains(entry.Root)), .. replacing];
+    }
+
+    internal static Task RecordAsync(
+        OptionsWriter options,
+        IReadOnlyList<FolderAddressRefusal>? refused,
+        IReadOnlyList<string>? addressed,
+        CancellationToken ct)
+        => options.MutateAsync(
+            stored => stored with
+            {
+                InstanceSettings = stored.InstanceSettings with
+                {
+                    OutboundRefusals = Fold(
+                        stored.InstanceSettings.OutboundRefusals, refused, addressed),
+                },
+            },
+            ct);
+
+    // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
+    // the run's own cancellation and in a scope of its own, because what a run established about a root
+    // holds whether or not the run finished.
+    internal static async Task RecordAsync(
+        IExtensionServiceScopeFactory scopes, IReadOnlyList<FolderAddressRefusal>? refused)
+    {
+        if (refused is not { Count: > 0 })
+        {
+            return;
+        }
+
+        using var scope = scopes.CreateScope();
+
+        await RecordAsync(
+            scope.ServiceProvider.GetRequiredService<OptionsWriter>(),
+            refused,
+            addressed: null,
+            CancellationToken.None).ConfigureAwait(false);
+    }
+
+    // A blank instanceRoot removes the mapping. One entry per root: a second save replaces the
+    // first, because a root has one place on the instance.
+    internal static List<OutboundRootMapping> WithMapping(
+        IReadOnlyList<OutboundRootMapping> current, string coveRoot, string? instanceRoot)
+    {
+        var key = ImportRootRefusals.NormaliseRoot(coveRoot);
+        var without = current.Where(entry => entry.CoveRoot != key);
+
+        return string.IsNullOrWhiteSpace(instanceRoot)
+            ? [.. without]
+            : [.. without, new OutboundRootMapping { CoveRoot = key, InstanceRoot = instanceRoot }];
+    }
+
+    internal static string? MappingFor(
+        IReadOnlyList<OutboundRootMapping> mappings, string coveRoot)
+    {
+        var key = ImportRootRefusals.NormaliseRoot(coveRoot);
+        return mappings.FirstOrDefault(entry => entry.CoveRoot == key)?.InstanceRoot;
+    }
+}

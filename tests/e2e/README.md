@@ -101,23 +101,26 @@ each against its own isolated Cove instance. This is safe because:
   fixture in `extensions/Renamer/e2e/lib/renamer-fixtures.mjs` does this.
 
 **Worker count is capped, not left at Playwright's CPU-based default, and CI gets fewer workers
-than local.** Each worker brings up its own Docker Compose stack and a real browser. Every stack joins
-one shared network, so stacks do not draw on Docker's address pool; the cap is what a machine's CPU
-and memory can carry. A GitHub-hosted runner has 4 vCPU and 16GB, and the peak is twice the worker
+than local.** Each worker brings up its own Docker Compose stack and a real browser. Every stack a
+worker starts joins that worker's network, so stacks do not draw on Docker's address pool; the cap is
+what a machine's CPU and memory can carry. A GitHub-hosted runner has 4 vCPU and 16GB, and the peak is twice the worker
 count because an isolated-harness spec can start a second stack alongside its worker's, so CI is
-capped at 2. `retries: 2` and `trace: 'on-first-retry'` are also CI-only. Override with
-`--workers=N`.
+capped at 2. `retries: 2` is also CI-only, and a test that passes only on a retry still fails the run.
+Override the worker count with `--workers=N`.
 
-**If a run is killed or a worker crashes before `environment.up()` finishes**, Testcontainers'
-Ryuk cleanup can leave healthy containers running (confirmed directly - Ryuk reaps containers when
-its own tracked session ends cleanly, but a mid-`up()` crash doesn't always trigger that promptly).
-Clean up manually with:
+**If a run is killed or a worker crashes before `environment.up()` finishes**, Testcontainers' Ryuk
+cleanup can leave containers running. Remove them with:
 
 ```sh
+docker ps -a --filter "label=org.testcontainers=true" -q | xargs -r docker rm -f
 docker ps -a --filter "name=testcontainers" -q | xargs -r docker rm -f
 ```
 
-The shared `cove-e2e-shared` network is left in place on purpose, and the next run joins it.
+The first command covers the Whisparr, stub and download client containers, and the second the Compose
+stacks. Both also stop any other run in progress on the same Docker daemon.
+
+The networks are named `cove-e2e-<checkout hash>-<worker slot>` and are left in place on purpose. The
+next run from the same checkout joins them.
 
 ## Writing your first test
 
@@ -217,8 +220,9 @@ to read it rather than here. There is no CI-only fork of the harness itself; the
 
 Playwright prints which step failed (container boot / extension install / a specific assertion),
 not just a generic timeout - the harness's readiness helpers raise a specific error naming what
-didn't happen in time. On any failure, Playwright also retains a trace (`test-results/*/trace.zip`,
-openable with `npx playwright show-trace <path>`) and a screenshot.
+didn't happen in time. Playwright also keeps a trace of every failed attempt
+(`test-results/*/trace.zip`, openable with `npx playwright show-trace <path>`) and a screenshot. In CI,
+a failed attempt keeps its trace even when its retry passes.
 
 A failing test also reports what the browser saw, which is the difference between a page that was
 slow and one that never painted. Two annotations can appear:
@@ -244,11 +248,10 @@ failed navigation to point at. There is no Chromium flag that turns the notifier
 
 A run has two sources of new host addresses, and each has its own guard:
 
-- **A new bridge network takes an IPv4 address.** A network per compose stack meant a bridge per
-  stack, created while other workers' browsers were loading pages. `lib/global-setup.mjs` creates one
-  network, `cove-e2e-shared` (`COVE_E2E_NETWORK` overrides the name), before any browser starts, and
-  every stack joins it. Each stack's database answers to its own alias there, `db-<stack token>`,
-  because every stack's database also answers to `db`.
+- **A new bridge network takes an IPv4 address.** `lib/global-setup.mjs` creates one network per
+  worker slot before any browser starts, and every stack that worker starts joins it
+  (`COVE_E2E_NETWORK` overrides the base name). Two stacks can share a network, so each stack's
+  database and Cove answer to names of their own there, `db-<stack token>` and `cove-<stack token>`.
 - **Attaching a container creates a veth, and the kernel runs IPv6 address configuration on it.** CI
   sets `net.ipv6.conf.default.disable_ipv6=1` before the suite. Locally, disable IPv6 on the host if
   you see this.
@@ -258,39 +261,25 @@ network there changes none of the host's interfaces or addresses.
 
 ## How it works (implementation notes)
 
-- [`docker/docker-compose.yml`](docker/docker-compose.yml) - the official `ghcr.io/yourcove/cove-app`
-  image + a `pgvector/pgvector` Postgres container, both using `tmpfs`/ephemeral state, published on
-  a host port that defaults to `0`, letting Docker assign a free one, so parallel runs never collide
-  (`COVE_E2E_PORT` overrides it). The
-  `cove` service also mounts a `tmpfs` at `/data2`, and the compose file states why.
-- [`lib/harness.mjs`](lib/harness.mjs) - `startHarness()` uses
-  [Testcontainers-node](https://node.testcontainers.org/)'s `DockerComposeEnvironment` (not a
-  hand-rolled `docker compose` child_process wrapper - Testcontainers' Ryuk sidecar guarantees
-  cleanup even on a killed process, and it owns port resolution + health-check waiting natively).
-  Returns a handle with `baseUrl`, `container` (the raw Testcontainers container object), and the
-  install / auth / exec / teardown methods the fixtures drive - read that file for the current set
-  rather than a list here, which is free to fall behind it.
-- [`lib/stage-extension.mjs`](lib/stage-extension.mjs) - assembles the package that extension's
-  `catalog.json` entry declares, with the repo's shared packer, into the on-disk shape Cove expects
-  (`<id>/extension.json` + DLLs + optional `index.mjs`). It runs the same packer a release and a
-  local dev deploy run, so a test installs the file set a release ships, not an approximation.
-- [`lib/install-extension.mjs`](lib/install-extension.mjs) - `installViaContainerCopy`, the one
-  install path: stages the extension, then copies it into the running container's
-  `/config/extensions/<id>/` via Testcontainers' own container API and restarts (mirrors Cove's
-  documented bind-mount install, without depending on host file-sharing config).
-- [`lib/fixtures.mjs`](lib/fixtures.mjs) - wires the harness into Playwright's `test`/`expect`,
-  including owner bootstrap and setup-wizard bypass for every `page` use.
-- [`lib/seed-media.mjs`](lib/seed-media.mjs) - Cove has no "create a fake DB row with no file"
-  endpoint; video/image import requires a real on-disk file (`POST /api/videos/from-file` calls
-  `File.Exists` before doing anything else). `seedVideo()`, `seedImage()` and `seedText()` each copy
-  a tiny real fixture (see `lib/fixtures-media/`) into the container and register it through that
-  real API, so tests exercise the actual import path, not a shortcut around it.
-- [`lib/poll.mjs`](lib/poll.mjs) - `pollUntil()` for eventually-consistent reads. Some write paths are not read-your-writes on the very next request (observed
-  directly: a `GET` immediately after a `200` from an undo endpoint can still return the pre-undo
-  value) - poll instead of asserting on the first read, and never paper over this with a fixed
-  `sleep()`, which is either flaky (too short) or slows every run for no reason (too long). It is
-  built on `attemptUntil()`, the one retry loop the harness's own waits also run through; a spec
-  wanting a per-attempt abort bound can use it directly.
+Each file under `lib/` states its own contract. These are the facts that span more than one of them.
+
+- **The stack.** [`docker/docker-compose.yml`](docker/docker-compose.yml) starts the official
+  `ghcr.io/yourcove/cove-app` image and a `pgvector/pgvector` Postgres container with ephemeral state,
+  on a free host port that Docker assigns (`COVE_E2E_PORT` overrides it). `startHarness()` in
+  [`lib/harness.mjs`](lib/harness.mjs) drives it through
+  [Testcontainers](https://node.testcontainers.org/) and returns the handle the fixtures use.
+- **The package.** [`lib/stage-extension.mjs`](lib/stage-extension.mjs) runs the same packer a release
+  and a local dev deploy run, so a test installs the file set a release ships.
+- **Media.** Cove has no endpoint that creates a library item without a file, so
+  [`lib/seed-media.mjs`](lib/seed-media.mjs) copies a small real file into the container and registers
+  it through Cove's own API.
+- **Whisparr.** [`lib/whisparr-fixture.mjs`](lib/whisparr-fixture.mjs) starts a Whisparr v5 container
+  on the network of a running harness Cove. Call the handle's `stop()` before `harness.stop()`. The
+  image is declared in [`lib/whisparr-images.mjs`](lib/whisparr-images.mjs), pinned by digest because
+  v5 publishes no release channel. Catalogue rows and import history are written straight into the
+  app's own database by [`lib/whisparr-seed.mjs`](lib/whisparr-seed.mjs).
+- **Waiting.** A read can lag behind the write that answered `200`. Poll it with `pollUntil()` from
+  [`lib/poll.mjs`](lib/poll.mjs) rather than adding a fixed `sleep()`.
 
 ## Scope
 

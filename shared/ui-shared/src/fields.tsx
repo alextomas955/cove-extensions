@@ -30,10 +30,25 @@ export const INPUT_CLASS =
 /** Sentinel `value` for the "Custom…" option in {@link ExampleSelect}. */
 const CUSTOM_SENTINEL = "__custom__";
 
-const MICRO_LABEL_CLASS = "mb-1 block text-xs font-medium uppercase tracking-wide text-muted";
+/** A field label, a read-only fact label or a menu header. Spacing is the caller's. */
+const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
+
+/** A helper or cause line under a control. Spacing is the caller's. */
+export const HELPER_CLASS = "text-xs text-secondary";
+
+/** A read-only value, path or key. */
+export const VALUE_MONO_CLASS = "font-mono text-sm text-foreground";
 
 // Names a group of controls, so it stays quieter than the section title containing it.
 const GROUP_LABEL_CLASS = "mb-1 block text-sm text-secondary";
+
+/** How a {@link Field} or {@link FieldGroup} draws its label. */
+export type FieldLabelStyle = "micro" | "group";
+
+const FIELD_LABEL_CLASS: Record<FieldLabelStyle, string> = {
+  micro: `mb-1 block ${LABEL_CLASS}`,
+  group: GROUP_LABEL_CLASS,
+};
 
 /**
  * Label + one control + optional helper. Matches Cove `SettingsField`.
@@ -55,7 +70,7 @@ export function Field({
 }: {
   label: string;
   helper?: string;
-  labelStyle?: "micro" | "group";
+  labelStyle?: FieldLabelStyle;
   children: (controlId: string, describedById: string | undefined) => ReactNode;
 }) {
   const controlId = useId();
@@ -63,16 +78,13 @@ export function Field({
   return (
     <div className="block text-sm">
       {label ? (
-        <label
-          htmlFor={controlId}
-          className={labelStyle === "group" ? GROUP_LABEL_CLASS : MICRO_LABEL_CLASS}
-        >
+        <label htmlFor={controlId} className={FIELD_LABEL_CLASS[labelStyle]}>
           {label}
         </label>
       ) : null}
       {children(controlId, helper ? helperId : undefined)}
       {helper ? (
-        <span id={helperId} className="mt-1 block text-xs text-secondary">
+        <span id={helperId} className={`mt-1 block ${HELPER_CLASS}`}>
           {helper}
         </span>
       ) : null}
@@ -100,26 +112,28 @@ export function FieldGroup({
 }: {
   label: string;
   helper?: string;
-  labelStyle?: "micro" | "group";
+  labelStyle?: FieldLabelStyle;
   children: ReactNode;
 }) {
   const labelId = useId();
+  const helperId = useId();
   return (
     <fieldset
       className="block min-w-0 text-sm"
-      title={helper}
       aria-labelledby={label ? labelId : undefined}
+      aria-describedby={helper ? helperId : undefined}
     >
       {label ? (
-        <span
-          id={labelId}
-          className={labelStyle === "group" ? GROUP_LABEL_CLASS : MICRO_LABEL_CLASS}
-        >
+        <span id={labelId} className={FIELD_LABEL_CLASS[labelStyle]}>
           {label}
         </span>
       ) : null}
       {children}
-      {helper ? <span className="mt-1 block text-xs text-secondary">{helper}</span> : null}
+      {helper ? (
+        <span id={helperId} className={`mt-1 block ${HELPER_CLASS}`}>
+          {helper}
+        </span>
+      ) : null}
     </fieldset>
   );
 }
@@ -134,6 +148,7 @@ export function TextInput({
   ariaLabel,
   id,
   describedBy,
+  invalid,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -144,8 +159,12 @@ export function TextInput({
   // For an input inside a group rather than under a label of its own: a group's name does not reach it.
   ariaLabel?: string;
   id?: string;
-  /** Id of the text describing this control, which {@link Field} hands to its caller. */
+  /**
+   * Ids of the texts describing this control, space-separated. {@link Field} hands its caller the
+   * helper's.
+   */
   describedBy?: string;
+  invalid?: boolean;
 }) {
   return (
     <input
@@ -156,6 +175,7 @@ export function TextInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
+      aria-invalid={invalid}
       onChange={(e) => {
         onChange(e.target.value);
       }}
@@ -220,7 +240,8 @@ export function Select<T extends string>({
 }: {
   value: T;
   onChange: (value: T) => void;
-  options: readonly { value: T; label: string }[];
+  /** A disabled option can stay selected, and cannot be chosen. */
+  options: readonly { value: T; label: string; disabled?: boolean }[];
   disabled?: boolean;
   // A native <select> has no visible label of its own; a caller with no adjacent label names it here.
   ariaLabel?: string;
@@ -240,7 +261,7 @@ export function Select<T extends string>({
       className={`${INPUT_CLASS} disabled:opacity-60`}
     >
       {options.map((o) => (
-        <option key={o.value} value={o.value}>
+        <option key={o.value} value={o.value} disabled={o.disabled}>
           {o.label}
         </option>
       ))}
@@ -330,27 +351,42 @@ export function Toggle({
   onChange,
   helper,
   ariaLabel,
+  describedBy,
+  disabled,
 }: {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (checked: boolean) => void;
   helper?: string;
   ariaLabel?: string;
+  /** Ids of texts the caller draws that describe the switch, where no `helper` is given. */
+  describedBy?: string;
+  disabled?: boolean;
 }) {
   const id = useId();
+  const helperId = useId();
   return (
     <div>
-      <label htmlFor={id} className="flex items-center gap-2 text-sm text-secondary" title={helper}>
+      <label
+        htmlFor={id}
+        className={`flex items-center gap-2 text-sm ${disabled === true ? "text-muted" : "text-secondary"}`}
+        // The helper is already on screen below. While the switch is unavailable this title would
+        // win the hover over the reason a caller put on an ancestor, since the nearest titled
+        // ancestor is the one the pointer reads.
+        title={disabled === true ? undefined : helper}
+      >
         <button
           id={id}
           type="button"
           role="switch"
           aria-checked={checked}
           aria-label={label ? undefined : ariaLabel}
+          aria-describedby={helper ? helperId : describedBy}
+          disabled={disabled}
           onClick={() => {
             onChange(!checked);
           }}
-          className={`inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+          className={`inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent ${
             checked ? "bg-accent" : "border border-border"
           }`}
           // The off track must step away from card and surface alike or it reads as a bare knob.
@@ -371,28 +407,50 @@ export function Toggle({
         </button>
         {label ? <span>{label}</span> : null}
       </label>
-      {helper ? <p className="mt-1 text-xs text-secondary">{helper}</p> : null}
+      {helper ? (
+        <p id={helperId} className={`mt-1 ${HELPER_CLASS}`}>
+          {helper}
+        </p>
+      ) : null}
     </div>
   );
 }
+
+// `focus:` and not `focus-visible:`: the host stylesheet declares no focus-visible ring utility, so
+// that spelling paints nothing.
+const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
+
+/**
+ * The two button looks, without the display and width classes, so a control that draws its own
+ * `<button>` matches {@link Button}.
+ */
+export const BUTTON_CLASS: Readonly<Record<"primary" | "ghost", string>> = {
+  primary: `items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
+  ghost: `items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
+};
 
 export function Button({
   variant = "primary",
   children,
   onClick,
   disabled,
+  fill = false,
 }: {
   variant?: "primary" | "ghost";
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** Draw the button as a full-width bar with its contents centred. */
+  fill?: boolean;
 }) {
-  const className =
-    variant === "ghost"
-      ? "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60"
-      : "inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60";
+  const box = fill ? "flex w-full justify-center" : "inline-flex";
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={className}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`${box} ${BUTTON_CLASS[variant]}`}
+    >
       {children}
     </button>
   );

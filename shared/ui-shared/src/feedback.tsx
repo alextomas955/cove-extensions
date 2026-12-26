@@ -7,7 +7,7 @@
  * inline style over the host's own custom properties rather than an arbitrary Tailwind value, which
  * would resolve to nothing: the host's JIT never scans this bundle.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
 import { isAbsolutePathShape, isRegexValid } from "./primitivesLogic";
@@ -48,7 +48,52 @@ export function Badge({ children, mono = false }: { children: ReactNode; mono?: 
   );
 }
 
-export type StatusPillVariant = "accent" | "amber" | "red" | "green" | "gray";
+export type StatusHue = "amber" | "red" | "green" | "cyan" | "violet";
+
+function subscribeToColorScheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-color-scheme"],
+  });
+  return () => {
+    observer.disconnect();
+  };
+}
+
+const isLightScheme = () => document.documentElement.dataset.colorScheme === "light";
+
+/**
+ * Whether the page is drawn in a light colour scheme. Cove's light themes replace only its named
+ * tokens and mark the page with `data-color-scheme`, so a colour off the hue scale has to ask.
+ *
+ * @public
+ */
+export function useLightScheme(): boolean {
+  return useSyncExternalStore(subscribeToColorScheme, isLightScheme);
+}
+
+/**
+ * The text colour of `hue` under the colour scheme `light` names.
+ *
+ * The hue scale keeps the shades drawn for a dark surface, where a -400 shade on a light surface is
+ * close to invisible. There a third of the shade is mixed into the theme's own foreground, which
+ * holds every hue above 4.5:1 on each of the Light theme's surfaces. Only the -400 shades are read:
+ * the host defines a scale step as a custom property only where its own source uses it.
+ *
+ * @public
+ */
+export function hueColor(hue: StatusHue, light: boolean): string {
+  const shade = `var(--color-${hue}-400)`;
+  return light ? `color-mix(in oklab, ${shade} 35%, var(--color-foreground))` : shade;
+}
+
+/** Text, or an icon drawn in `currentColor`, in `hue`. Its size is the surrounding text's. */
+export function HueText({ hue, children }: { hue: StatusHue; children: ReactNode }) {
+  return <span style={{ color: hueColor(hue, useLightScheme()) }}>{children}</span>;
+}
+
+export type StatusPillVariant = StatusHue | "accent" | "gray";
 
 /** A theme color at partial alpha, in the same form the host's own stylesheet emits. */
 const tint = (variable: string, percent: number) =>
@@ -56,34 +101,27 @@ const tint = (variable: string, percent: number) =>
 
 // A utility the host's prebuilt stylesheet never emits contributes no declaration and no error,
 // because the host Tailwind JIT does not scan this bundle: a missing fill leaves the pill
-// transparent and a missing border color falls back to currentColor. Cove defines the color scale
-// as custom properties even for the utilities it never emits, so a `style` follows the host theme
-// rather than freezing a literal. Anything the host does emit stays a class; measure a candidate
-// against the floor `extension.json` declares before inlining it, and list the host-absent ones in
-// check-classes.
-const STATUS_PILL_VARIANT: Record<StatusPillVariant, { className: string; style?: CSSProperties }> =
-  {
-    accent: { className: "border-accent/40 bg-accent/10 text-accent" },
-    amber: {
-      className: "text-amber-400",
-      style: {
-        borderColor: tint("--color-amber-400", 40),
-        backgroundColor: tint("--color-amber-400", 10),
-      },
-    },
-    red: {
-      className: "border-red-700/50 text-red-400",
-      style: { backgroundColor: tint("--color-red-950", 40) },
-    },
-    green: {
-      className: "text-green-400",
-      style: {
-        borderColor: tint("--color-green-500", 40),
-        backgroundColor: tint("--color-green-500", 10),
-      },
-    },
-    gray: { className: "border-border bg-card text-muted" },
-  };
+// transparent and a missing border color falls back to currentColor. So a hued pill is drawn from
+// the host's custom properties instead. Red's fill is Cove's own dark red, which a light scheme
+// turns into a dark field under dark text, so there it takes the tint the other hues use.
+/** The border and fill of a box or pill in `hue`. @public */
+export function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
+  if (hue === "red" && !light) {
+    return {
+      borderColor: tint("--color-red-700", 50),
+      backgroundColor: tint("--color-red-950", 40),
+    };
+  }
+  const shade = hue === "green" ? "--color-green-500" : `--color-${hue}-400`;
+  return { borderColor: tint(shade, 40), backgroundColor: tint(shade, 10) };
+}
+
+// Gray takes the secondary token: Cove's muted token on its card fill reads below 4.5:1 in both its
+// default and its Light theme.
+const NEUTRAL_PILL_CLASS: Record<"accent" | "gray", string> = {
+  accent: "border-accent/40 bg-accent/10 text-accent",
+  gray: "border-border bg-card text-secondary",
+};
 
 /** A status-tinted pill. `icon` is a leading glyph, so status never rides on color alone. */
 export function StatusPill({
@@ -101,12 +139,13 @@ export function StatusPill({
 }) {
   const gap = shape === "pill" ? "gap-1" : "gap-1.5";
   const rounded = shape === "pill" ? "rounded-full" : "rounded-md";
-  const tone = STATUS_PILL_VARIANT[variant];
+  const light = useLightScheme();
+  const neutral = variant === "accent" || variant === "gray";
   return (
     <span
       title={title}
-      className={`inline-flex items-center ${gap} ${rounded} border px-2 py-0.5 text-xs ${tone.className}`}
-      style={tone.style}
+      className={`inline-flex items-center ${gap} ${rounded} border px-2 py-0.5 text-xs ${neutral ? NEUTRAL_PILL_CLASS[variant] : ""}`}
+      style={neutral ? undefined : { color: hueColor(variant, light), ...hueFrame(variant, light) }}
     >
       {icon}
       {children}
@@ -116,19 +155,36 @@ export function StatusPill({
 
 export type StatusKind = "success" | "error" | "muted" | "warning";
 
-const STATUS_CLASS: Readonly<Record<StatusKind, string>> = {
-  success: "text-green-400",
-  error: "text-red-400",
-  warning: "text-amber-400",
-  muted: "text-secondary",
+const STATUS_HUE: Readonly<Record<Exclude<StatusKind, "muted">, StatusHue>> = {
+  success: "green",
+  error: "red",
+  warning: "amber",
 };
 
-export function StatusText({ kind, children }: { kind: StatusKind; children: ReactNode }) {
-  return <span className={`text-xs ${STATUS_CLASS[kind]}`}>{children}</span>;
+/** `size="sm"` is for a view-level failure or a section's main state; the default sits beside a control. */
+export function StatusText({
+  kind,
+  size = "xs",
+  children,
+}: {
+  kind: StatusKind;
+  size?: "xs" | "sm";
+  children: ReactNode;
+}) {
+  const light = useLightScheme();
+  const sizeClass = size === "sm" ? "text-sm" : "text-xs";
+  return kind === "muted" ? (
+    <span className={`${sizeClass} text-secondary`}>{children}</span>
+  ) : (
+    <span className={sizeClass} style={{ color: hueColor(STATUS_HUE[kind], light) }}>
+      {children}
+    </span>
+  );
 }
 
-export function Spinner() {
-  return <Loader2 className="h-4 w-4 animate-spin" />;
+/** The one busy mark. `className` sizes it where a chip or a button row needs it smaller. */
+export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
+  return <Loader2 className={`${className} animate-spin`} aria-hidden="true" />;
 }
 
 /**

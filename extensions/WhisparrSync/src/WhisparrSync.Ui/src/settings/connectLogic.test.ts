@@ -1,0 +1,114 @@
+import { describe, expect, it, test } from "vitest";
+
+import { CONNECTED } from "../common/lib/testAnswers";
+import type { ConnectionFailureKind, ConnectionTestView } from "../wire";
+import {
+  CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
+  CONNECT_NEEDS_AN_ADDRESS_FIRST,
+  TEST_IS_STILL_RUNNING,
+} from "./settingsCopy";
+import { testOutcome, testUnavailability } from "./connectLogic";
+
+const WHISPARR = "http://whisparr:6969";
+
+const NO_VALUES = { address: null, version: null, otherApplication: null };
+
+// Transcribed by hand. A sentence derived from the module under test would always agree.
+test.each<
+  [ConnectionFailureKind, Partial<Pick<ConnectionTestView, keyof typeof NO_VALUES>>, string]
+>([
+  [
+    "notConfigured",
+    { address: WHISPARR },
+    "Enter the full Whisparr address, with http:// or https://.",
+  ],
+  [
+    "unreachable",
+    { address: WHISPARR },
+    "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
+  ],
+  ["unreachable", {}, "Cove could not reach Whisparr. Start Whisparr, or correct the address."],
+  ["keyRejected", { address: WHISPARR }, "Whisparr refused the API key."],
+  [
+    "notWhisparr",
+    { address: WHISPARR },
+    "http://whisparr:6969 is not the Whisparr API. Check the address and any URL base.",
+  ],
+  [
+    "notWhisparr",
+    {},
+    "The Whisparr address is not the Whisparr API. Check the address and any URL base.",
+  ],
+  [
+    "versionNotManaged",
+    { address: WHISPARR, version: "2.2.0.231" },
+    "That address is Whisparr 2.2.0.231. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+  ],
+  [
+    "versionNotManaged",
+    {},
+    "That address is Whisparr an unnamed version. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+  ],
+  [
+    "versionNotManaged",
+    { address: WHISPARR, version: "5.14.0.9383", otherApplication: "Radarr" },
+    "That address is Radarr 5.14.0.9383. Enter the Whisparr v5 address.",
+  ],
+])("a test that ends as %s, with %o, says: %s", (kind, values, sentence) => {
+  expect(
+    testOutcome(
+      {
+        kind: "answered",
+        sent: { body: { address: WHISPARR, apiKey: "typed" } },
+        answer: { ...CONNECTED, ...NO_VALUES, ...values, kind },
+      },
+      "",
+    ),
+  ).toEqual({ kind: "error", sentence });
+});
+
+describe("a test that runs", () => {
+  it.each([
+    ["the address it sent", "http://typed:6969", "Cove is testing http://typed:6969."],
+    ["the stored address where it sent none", null, "Cove is testing http://stored:6969."],
+  ])("names %s", (_named, address, sentence) => {
+    expect(
+      testOutcome(
+        { kind: "inFlight", sent: { body: { address, apiKey: null } } },
+        "http://stored:6969",
+      ),
+    ).toEqual({ kind: "muted", sentence });
+  });
+});
+
+describe("why Test cannot be pressed", () => {
+  const READY = {
+    running: false,
+    address: "http://whisparr:6969",
+    apiKey: "typed",
+    testsStored: false,
+  } as const;
+
+  it("offers the press where the pair is complete", () => {
+    expect(testUnavailability(READY)).toBeNull();
+  });
+
+  it("names the test still running before it looks at the pair", () => {
+    expect(testUnavailability({ ...READY, running: true, address: "" })).toBe(
+      TEST_IS_STILL_RUNNING,
+    );
+  });
+
+  it("asks for an address that is blank or space alone", () => {
+    for (const address of ["", "   "]) {
+      expect(testUnavailability({ ...READY, address })).toBe(CONNECT_NEEDS_AN_ADDRESS_FIRST);
+    }
+  });
+
+  // A stored key cannot be sent back, so only a test against the stored connection may go without
+  // a typed one.
+  it("asks for a key only where the test does not ask about the stored connection", () => {
+    expect(testUnavailability({ ...READY, apiKey: "" })).toBe(CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS);
+    expect(testUnavailability({ ...READY, apiKey: "", testsStored: true })).toBeNull();
+  });
+});

@@ -1,0 +1,149 @@
+/**
+ * The import webhook's controls. The setup card draws them in its webhook step: one control that
+ * lets Cove find an address Whisparr reaches it at, and, once Whisparr reached none, the addresses
+ * it tried, a field for an address the reader knows and the steps to add the webhook by hand. The
+ * connection card draws the field and the steps at all times.
+ */
+import { useState } from "react";
+import {
+  Field,
+  HELPER_CLASS,
+  StatusText,
+  TextInput,
+  VALUE_MONO_CLASS,
+} from "@cove-extensions/ui-shared";
+
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { RefusalNotice } from "../common/ui/RefusalNotice";
+import { Disclosure } from "./Disclosure";
+import {
+  REGISTRATION_WOULD_LOCK_COVE_DOWN,
+  unreachedLine,
+  WEBHOOK_ADDRESS,
+  WEBHOOK_ADDRESS_HELPER,
+  WEBHOOK_ADDRESS_PLACEHOLDER,
+  WEBHOOK_BY_HAND_TITLE,
+  WEBHOOK_CONNECT,
+  WEBHOOK_CONNECTING,
+  WEBHOOK_STEP_BODY,
+  WEBHOOK_TRY,
+  WEBHOOK_TRYING,
+  WEBHOOK_UNREACHED,
+} from "./settingsCopy";
+import { registerRefusal, registrationOutcome } from "./registrationLogic";
+import type { UseRegistration } from "./useRegistration";
+import { ByHand } from "./WebhookByHand";
+
+export function WebhookForm({
+  registration,
+  connectionReason,
+  mode,
+  whisparrBase,
+}: Readonly<{
+  registration: UseRegistration;
+  /** Why nothing can be registered while the connection check fails, or null once it passed. */
+  connectionReason: string | null;
+  /** The setup card's webhook step, or the connection card's Import webhook row. */
+  mode: "setup" | "connection";
+  /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
+  whisparrBase: string;
+}>) {
+  const { view, press, answer, reached } = registration;
+  const registering = press.kind === "inFlight";
+  // Whisparr is trying the addresses Cove found, rather than one typed in.
+  const connecting = registering && press.sent.body.callbackAddress === null;
+  const unreached = answer?.unreached ?? [];
+  // The field and the by-hand steps join the setup step once an attempt did not register. After a
+  // later one that did, they stay until the step is done.
+  const [offered, setOffered] = useState(false);
+  const failed = unreached.length > 0 || (answer !== null && answer.refusal !== null);
+  if (failed && !offered) setOffered(true);
+  const withAddress = mode === "connection" || failed || offered;
+  const address = registration.address ?? (mode === "connection" ? (view?.coveAddress ?? "") : "");
+
+  const said = registrationOutcome(press, answer, reached);
+
+  // Directly above the control it warns about.
+  const lockOutNote =
+    view !== null && !view.registrationIsSafe ? (
+      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />
+    ) : null;
+
+  return (
+    <div className="space-y-3">
+      {mode === "setup" && <p className={HELPER_CLASS}>{WEBHOOK_STEP_BODY}</p>}
+      {lockOutNote}
+      {mode === "setup" && !withAddress && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
+            <DisabledControl
+              name={connecting ? WEBHOOK_CONNECTING : WEBHOOK_CONNECT}
+              reason={registerRefusal({ connectionReason, registering, address: null })}
+              busy={connecting}
+              showReason
+              onClick={registration.connect}
+            />
+          </div>
+          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} coveLinks />
+        </div>
+      )}
+
+      <OutcomeLine kind={said?.kind ?? "muted"} sentence={said?.sentence ?? null} coveLinks />
+
+      {unreached.length !== 0 && (
+        <div role="alert" className="space-y-1">
+          <StatusText kind="error">{WEBHOOK_UNREACHED}</StatusText>
+          <ul className="list-none space-y-1">
+            {unreached.map((line) => (
+              <li key={line.address} className={`break-all ${VALUE_MONO_CLASS}`}>
+                {unreachedLine(line.address, line.reason)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {withAddress && (
+        <>
+          <Field label={WEBHOOK_ADDRESS} helper={WEBHOOK_ADDRESS_HELPER}>
+            {(id, describedBy) => (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <TextInput
+                    id={id}
+                    describedBy={describedBy}
+                    value={address}
+                    placeholder={WEBHOOK_ADDRESS_PLACEHOLDER}
+                    onChange={registration.editAddress}
+                    mono
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
+                  <DisabledControl
+                    name={WEBHOOK_TRY}
+                    variant={mode === "setup" ? "primary" : "ghost"}
+                    reason={registerRefusal({ connectionReason, registering, address })}
+                    busy={registering && !connecting}
+                    showReason
+                    onClick={() => {
+                      registration.tryAddress(address);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </Field>
+          <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
+            {/* Its own part per address, so what a copy came to does not outlast a new address. */}
+            <ByHand
+              key={view?.registeredAddress}
+              registration={registration}
+              whisparrBase={whisparrBase}
+            />
+          </Disclosure>
+        </>
+      )}
+    </div>
+  );
+}

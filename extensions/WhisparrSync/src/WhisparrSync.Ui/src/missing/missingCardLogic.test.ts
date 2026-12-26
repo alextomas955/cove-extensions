@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+
+import { missingCard } from "../common/lib/testAnswers";
+import { membersOf } from "../common/lib/totalTableLogic";
+import {
+  CHANGE_DID_NOT_FINISH,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  INSTANCE_OFFERS_NO_QUALITY_PROFILE,
+  INSTANCE_OFFERS_NO_ROOT_FOLDER,
+  INSTANCE_REFUSED,
+  NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
+  SCENE_SEARCH_NOT_CONFIRMED,
+} from "../common/ui/copy";
+import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
+import type {
+  MissingBulkVerb,
+  MissingCard,
+  MissingPerformerChip,
+  MissingSceneActionResult,
+  MissingSceneState,
+  SceneRefusalKind,
+} from "../wire";
+import {
+  cardPressLine,
+  deriveCardRows,
+  displayedState,
+  monitorToggleVerb,
+  overflowChipCount,
+  visiblePerformerChips,
+  type CardPress,
+} from "./missingCardLogic";
+
+function chip(id: string): MissingPerformerChip {
+  return { providerPerformerId: id, name: `Performer ${id}` };
+}
+
+function scene(overrides: Partial<MissingCard> = {}): MissingCard {
+  return missingCard({
+    releaseDate: "2026-01-02",
+    coverUrl: "https://provider.example/cover.jpg",
+    studioName: "A studio",
+    description: "A description",
+    ...overrides,
+  });
+}
+
+function answered(
+  sent: MissingBulkVerb,
+  over: Partial<MissingSceneActionResult> = {},
+  readSince = false,
+): CardPress {
+  const answer: MissingSceneActionResult = {
+    state: "monitored",
+    refusal: "none",
+    searchIsWithWhisparr: false,
+    goneQualityProfile: null,
+    libraryPath: null,
+    ...over,
+  };
+  return { press: { kind: "answered", sent, answer }, readSince };
+}
+
+const inFlight = (sent: MissingBulkVerb): CardPress => ({
+  press: { kind: "inFlight", sent },
+  readSince: false,
+});
+
+const UNANSWERED: CardPress = { press: { kind: "unanswered", sent: "monitor" }, readSince: false };
+
+describe("a row the provider gave no value for is omitted", () => {
+  it("omits the date and studio row when the scene names neither", () => {
+    expect(deriveCardRows(scene({ releaseDate: null, studioName: null })).meta).toBeNull();
+  });
+
+  it("keeps the row when only one half is known", () => {
+    expect(deriveCardRows(scene({ releaseDate: null })).meta).toEqual({
+      releaseDate: null,
+      studioName: "A studio",
+    });
+  });
+
+  it("omits the description row when the scene carries none", () => {
+    expect(deriveCardRows(scene({ description: null })).description).toBeNull();
+  });
+
+  it("omits a description that is present and blank", () => {
+    expect(deriveCardRows(scene({ description: "   " })).description).toBeNull();
+  });
+
+  it("omits the chips row when the scene names no performer", () => {
+    expect(deriveCardRows(scene({ performers: [] })).performers).toBeNull();
+  });
+});
+
+describe("performer chips are capped and the rest become a count", () => {
+  it("draws at most four", () => {
+    const performers = ["a", "b", "c", "d", "e", "f"].map(chip);
+    expect(visiblePerformerChips(performers)).toHaveLength(4);
+    expect(visiblePerformerChips(performers).map((one) => one.providerPerformerId)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
+  });
+
+  it("counts the remainder, and counts nothing at or below the cap", () => {
+    expect(overflowChipCount(["a", "b", "c", "d", "e", "f"].map(chip))).toBe(2);
+    expect(overflowChipCount(["a", "b", "c", "d"].map(chip))).toBe(0);
+    expect(overflowChipCount([])).toBe(0);
+  });
+});
+
+describe("what is stated beneath the action row", () => {
+  const EXPECTED: Record<SceneRefusalKind, { sentence: string; kind: string } | null> = {
+    none: null,
+    noInstanceConnected: null,
+    callerMayNotReachThisScene: null,
+    noIdentityInThisNamespace: null,
+    severalIdentitiesInThisNamespace: null,
+    didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
+    instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
+    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
+    instanceOffersNoQualityProfile: {
+      sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
+      kind: "error",
+    },
+    instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
+    noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+    noRootFolderInThisLibraryPath: {
+      sentence:
+        "Whisparr has no root folder for /archive/$&. Add one in Whisparr's Settings → Media Management.",
+      kind: "error",
+    },
+    chosenQualityProfileGone: {
+      sentence:
+        "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+      kind: "error",
+    },
+    whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
+    whisparrAlreadyHoldsThisScene: null,
+    whisparrIsNotMonitoringThisScene: null,
+    sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
+    sceneIsNotExcluded: null,
+    sceneIsAlreadyExcluded: null,
+    sceneIsAlreadyInThatState: null,
+  };
+
+  // Both names hold a pattern that a replacement string would read as the text it replaces.
+  it("reads every outcome as its sentence, with the profile or the path it names", () => {
+    for (const refusal of membersOf(EXPECTED)) {
+      expect(
+        cardPressLine(
+          answered("monitor", { refusal, goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
+          "notAdded",
+        ),
+        refusal,
+      ).toEqual(EXPECTED[refusal]);
+    }
+  });
+
+  it.each<[string, CardPress | undefined, ReturnType<typeof cardPressLine>]>([
+    ["nothing with no press on record", undefined, null],
+    ["nothing while a press waits", inFlight("search"), null],
+    [
+      "that a press with no answer did not finish",
+      UNANSWERED,
+      { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
+    ],
+    [
+      "a search Whisparr took, also once the page was read again",
+      answered("search", { searchIsWithWhisparr: true }, true),
+      { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" },
+    ],
+    [
+      "a warning of a search Cove could not confirm",
+      answered("search"),
+      { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
+    ],
+  ])("states %s", (_, press, line) => {
+    expect(cardPressLine(press, "notAdded")).toEqual(line);
+  });
+});
+
+describe("the state the card draws, and which way its monitor control acts", () => {
+  it.each<[string, MissingSceneState, CardPress | undefined, MissingSceneState, string]>([
+    ["with no press, the page's", "monitored", undefined, "monitored", "unmonitor"],
+    [
+      "while Monitor waits, what it asks for",
+      "notAdded",
+      inFlight("monitor"),
+      "monitored",
+      "monitor",
+    ],
+    [
+      "while Unmonitor waits, what it asks for",
+      "monitored",
+      inFlight("unmonitor"),
+      "unmonitored",
+      "unmonitor",
+    ],
+    ["while Search waits, the page's", "monitored", inFlight("search"), "monitored", "unmonitor"],
+    ["with no answer, the page's", "notAdded", UNANSWERED, "notAdded", "monitor"],
+    [
+      "after a refusal, the page's",
+      "notAdded",
+      answered("monitor", { refusal: "instanceRefused" }),
+      "notAdded",
+      "monitor",
+    ],
+    [
+      "after an answer, the one it names",
+      "monitored",
+      answered("unmonitor", { state: "unmonitored" }),
+      "unmonitored",
+      "monitor",
+    ],
+    [
+      "after a search that found no entry, the one it names",
+      "monitored",
+      answered("search", { refusal: "whisparrHasNoEntryForScene", state: "notAdded" }),
+      "notAdded",
+      "monitor",
+    ],
+    [
+      "once the page was read again, the page's",
+      "unmonitored",
+      answered("monitor", {}, true),
+      "unmonitored",
+      "monitor",
+    ],
+  ])("%s", (_, onPage, press, drawn, verb) => {
+    const state = displayedState(onPage, press);
+    expect(state).toBe(drawn);
+    expect(monitorToggleVerb(state, press)).toBe(verb);
+  });
+});

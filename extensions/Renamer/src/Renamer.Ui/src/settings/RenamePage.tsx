@@ -1,12 +1,12 @@
 /**
  * The Renamer settings page. The host renders its tab with page layout and no card around it, so this
- * owns the whole canvas: a stack of titled cards, the undo footer and a fixed save bar. It holds only
+ * owns the whole canvas: a stack of titled cards, the undo footer and a sticky save bar. It holds only
  * cross-section glue: the template inputs a token chip inserts into, and the empty-sample advisory
  * from the live preview.
  */
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 
-import { Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
+import { Button, SaveBar, StatusText, Spinner, type SaveOutcome } from "@cove-extensions/ui-shared";
 import { UndoSection } from "./UndoSection";
 import { DryRunModal } from "./dry-run/DryRunModal";
 import { FilenameSection } from "./FilenameSection";
@@ -21,12 +21,6 @@ import { canSave, useRenamerOptions, type SaveBarState } from "./useRenamerOptio
 import { useRenamePreview } from "./useRenamePreview";
 import { useRenameLibrary } from "./useRenameLibrary";
 
-// The error dot takes its colour from an inline style, so its class carries none.
-function dotClass(state: SaveBarState): string {
-  if (state.kind === "failed") return "";
-  return state.kind === "saved" ? "bg-green-400" : "bg-amber-400";
-}
-
 function Headline({ title, detail }: Readonly<{ title: string; detail: string }>) {
   return (
     <>
@@ -36,23 +30,8 @@ function Headline({ title, detail }: Readonly<{ title: string; detail: string }>
   );
 }
 
-function SaveBarMessage({ state }: Readonly<{ state: SaveBarState }>) {
+function barSummary(state: SaveBarState): ReactNode {
   switch (state.kind) {
-    case "failed":
-      return (
-        <StatusText kind="error">
-          Couldn't save settings: {state.detail}. Your changes are still here; try Save again.
-        </StatusText>
-      );
-    case "saved":
-      // The reason the read failed is on the notice above the panel.
-      return (
-        <StatusText kind="success">
-          {state.unconfirmed
-            ? "Settings saved. The page couldn't read them back, so what's shown is what was sent."
-            : "Settings saved."}
-        </StatusText>
-      );
     case "recovered":
       return (
         <Headline
@@ -73,55 +52,32 @@ function SaveBarMessage({ state }: Readonly<{ state: SaveBarState }>) {
       );
     case "unsaved":
       return <Headline title="Unsaved changes" detail="Nothing on disk changes until you save." />;
+    case "failed":
+    case "saved":
+      return null;
   }
 }
 
-function SaveBar({
-  state,
-  saving,
-  onSave,
-  onDiscard,
-}: Readonly<{
-  state: SaveBarState | null;
-  saving: boolean;
-  onSave: () => void;
-  onDiscard: () => void;
-}>) {
-  if (state === null) return null;
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 py-4">
-      {/* py-3.5 is host-absent (Cove's own UI never uses it, so its prebuilt bundle omits it);
-          inline the 0.875rem padding instead of shipping CSS. */}
-      <div
-        className="pointer-events-auto flex w-full max-w-3xl items-center gap-4 rounded-2xl border border-border bg-card px-5 shadow-lg"
-        style={{ paddingTop: "0.875rem", paddingBottom: "0.875rem" }}
-      >
-        {/* Cove's own UI writes the red-400 fill only at 80% alpha, so its prebuilt stylesheet omits
-            the full-strength utility and the error dot resolved to no fill. The colour scale's custom
-            property is declared whether or not a utility using it is, so inline the tone off that. */}
-        <span
-          className={`h-2 w-2 shrink-0 rounded-full ${dotClass(state)}`}
-          style={state.kind === "failed" ? { backgroundColor: "var(--color-red-400)" } : undefined}
-        />
-        <div className="min-w-0 flex-1">
-          <SaveBarMessage state={state} />
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {/* Recovery is the one state with no edit and no message behind it, so there is nothing
-              for Discard to take back. */}
-          {state.kind === "recovered" ? null : (
-            <Button variant="ghost" onClick={onDiscard} disabled={saving}>
-              Discard
-            </Button>
-          )}
-          <Button onClick={onSave} disabled={!canSave(state) || saving}>
-            {saving ? <Spinner /> : null}
-            Save changes
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+function barOutcome(state: SaveBarState): SaveOutcome {
+  switch (state.kind) {
+    case "failed":
+      return {
+        kind: "failed",
+        message: `Couldn't save settings: ${state.detail}. Your changes are still here; try Save again.`,
+      };
+    case "saved":
+      // The reason the read failed is on the notice above the panel.
+      return {
+        kind: "saved",
+        message: state.unconfirmed
+          ? "Settings saved. The page couldn't read them back, so what's shown is what was sent."
+          : "Settings saved.",
+      };
+    case "recovered":
+    case "blocked":
+    case "unsaved":
+      return { kind: "none" };
+  }
 }
 
 export function RenamePage() {
@@ -207,9 +163,8 @@ export function RenamePage() {
     .filter((r) => r.flags.includes("empty"))
     .map((r) => r.sampleLabel);
 
-  // pb-20 (5rem bottom clearance for the sticky save bar) is host-absent - inline it.
   return (
-    <div className="space-y-6" style={saveBar ? { paddingBottom: "5rem" } : undefined}>
+    <div className="space-y-6">
       {loadError ? (
         <StatusText kind="error">
           Couldn&apos;t re-read your saved settings: {loadError}. What&apos;s shown is the last copy
@@ -277,15 +232,21 @@ export function RenamePage() {
 
       <UndoSection />
 
-      {/* The bar and the dialog are both fixed at the same layer, and this one is the later
-          sibling, so with the dialog open the bar would paint over it. The page keeps its clearance
-          meanwhile, because the page behind the dialog must not shift under an open overlay. */}
-      <SaveBar
-        state={dryRunOpen ? null : saveBar}
-        saving={saving}
-        onSave={() => void onSave()}
-        onDiscard={discard}
-      />
+      {/* The bar and the dialog are at the same layer, and this one is the later sibling, so with
+          the dialog open the bar would paint over it. Recovery offers defaults in place of a
+          document the server could not read, so there is no edit for Discard to take back. */}
+      {dryRunOpen || saveBar === null ? null : (
+        <SaveBar
+          dirty={saveBar.kind !== "saved"}
+          saving={saving}
+          canSave={canSave(saveBar)}
+          canDiscard={saveBar.kind !== "recovered"}
+          summary={barSummary(saveBar)}
+          outcome={barOutcome(saveBar)}
+          onSave={() => void onSave()}
+          onDiscard={discard}
+        />
+      )}
     </div>
   );
 }

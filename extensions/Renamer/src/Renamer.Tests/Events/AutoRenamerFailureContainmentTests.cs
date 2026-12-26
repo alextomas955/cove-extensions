@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -119,7 +120,7 @@ public sealed class AutoRenamerFailureContainmentTests
         services.AddSingleton<IEventBus>(new CapturingEventBus());
         services.AddSingleton<ILogger<Renamer>>(log);
         var store = new FakeStore();
-        await new OptionsStore(store).SaveAsync(
+        await new OptionsStore(store, NullLogger.Instance).SaveAsync(
             new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" });
         var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);

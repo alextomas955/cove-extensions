@@ -1,0 +1,110 @@
+// The Whisparr button on the videos selection bar, in a real Cove against a real Whisparr.
+//
+// The host matches an action's declared entity types against the spelling its own selection bar
+// passes, which is singular for videos, and resolves the action's handler by exact string. It draws
+// or does nothing, with no error, when either differs.
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { EXTENSION_ID, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
+import { followJob, hostJobs } from "../../lib/job-steps.mjs";
+import {
+  cardToggles,
+  chooserPanel,
+  confirmAction,
+  selectFirstCards,
+  visit,
+} from "../../lib/page-steps.mjs";
+import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
+
+// The shipped wording, typed by hand because it is asserted here.
+const BATCH_BUTTON_LABEL = "Whisparr";
+const MONITOR = "Monitor";
+
+const BATCH_ROUTE = extensionRoute("scenes/batch");
+const SCENE_BATCH_JOB_TYPE = `ext:${EXTENSION_ID}:scene-batch`;
+
+const SEEDED_SCENES = 2;
+
+const BATCH_BUTTON_BUDGET_MS = 60_000;
+const ENQUEUE_BUDGET_MS = 60_000;
+const ROW_BUDGET_MS = 20_000;
+
+test.describe.configure({ timeout: SPEC_BUDGET_MS });
+
+const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABEL, exact: true });
+
+const selectedCards = (page) => page.getByRole("button", { name: "Deselect item", exact: true });
+
+const chooserRow = (page, name) =>
+  chooserPanel(page, SEEDED_SCENES).getByRole("menuitem", { name, exact: true });
+
+test.describe("scene batch", () => {
+  test("cancel keeps the selection, and one row starts one background run over it", async ({
+    page,
+    baseUrl,
+    connected,
+  }) => {
+    const { api: coveApi, instance, whisparr } = connected;
+
+    const batchRequests = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === BATCH_ROUTE) batchRequests.push(request.method());
+    });
+
+    const scenes = [];
+    for (let seeded = 0; seeded < SEEDED_SCENES; seeded++) {
+      scenes.push(await seedScene(coveApi, "Batch scene", { whisparr, monitored: false }));
+    }
+
+    await visit(page, baseUrl, "/videos", cardToggles(page).first(), "the videos page");
+    await selectFirstCards(page, SEEDED_SCENES, "the videos page");
+    await expect(
+      batchButton(page),
+      `the videos selection bar carries no "${BATCH_BUTTON_LABEL}" button`,
+    ).toBeVisible({ timeout: BATCH_BUTTON_BUDGET_MS });
+
+    await batchButton(page).click();
+    await expect(chooserPanel(page, SEEDED_SCENES)).toBeVisible({ timeout: ROW_BUDGET_MS });
+    await page.keyboard.press("Escape");
+    await expect(chooserPanel(page, SEEDED_SCENES)).toBeHidden();
+    expect(batchRequests, "cancelling reached the batch route").toEqual([]);
+    await expect(selectedCards(page), "cancelling cleared the selection").toHaveCount(
+      SEEDED_SCENES,
+    );
+
+    await batchButton(page).click();
+    const enqueued = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === BATCH_ROUTE,
+      { timeout: ENQUEUE_BUDGET_MS },
+    );
+    await chooserRow(page, MONITOR).click({ timeout: ROW_BUDGET_MS });
+    await confirmAction(page, MONITOR);
+    const answered = await enqueued;
+    expect(answered.status(), "the batch route refused the run").toBeLessThan(400);
+    const { jobId } = await answered.json();
+    await followJob(coveApi, jobId, "the scene batch run");
+
+    expect(batchRequests, "one press did not send exactly one request").toEqual(["POST"]);
+    const runs = (await hostJobs(coveApi)).filter((job) => job.type === SCENE_BATCH_JOB_TYPE);
+    expect(runs, "one press did not start exactly one run").toHaveLength(1);
+    expect(runs[0]).toMatchObject({
+      id: jobId,
+      unitsTotal: SEEDED_SCENES,
+      unitsSucceeded: SEEDED_SCENES,
+      unitsFailed: 0,
+      unitsSkipped: 0,
+    });
+
+    for (const { remoteId } of scenes) {
+      const held = await instance.get(`/api/v5/movie?stashId=${encodeURIComponent(remoteId)}`);
+      expect(held.json[0]?.monitored, `the instance does not monitor ${remoteId}`).toBe(true);
+    }
+
+    // A command the instance has not started yet reads the same as one it never will.
+    await page.waitForTimeout(SETTLE_DWELL_MS);
+    const { commandNames } = await whisparrActivity(instance);
+    expect(searching(commandNames), "monitoring the selection started a search").toEqual([]);
+  });
+});

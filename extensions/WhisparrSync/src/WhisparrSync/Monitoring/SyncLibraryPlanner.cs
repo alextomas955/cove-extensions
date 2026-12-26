@@ -1,0 +1,294 @@
+using System.Globalization;
+using Cove.Core.Interfaces;
+using WhisparrSync.Adding;
+using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
+using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Monitoring;
+
+// Counts only, so nothing here grows with the library. Refused is a scene the instance declined to
+// flag or gave no answer about. LeftOut is a scene a person excluded, which is left unflagged on
+// purpose and is no failure.
+internal readonly record struct SceneMonitorTally(int Monitored, int Refused, int LeftOut = 0)
+{
+    internal static SceneMonitorTally Nothing => default;
+
+    internal static SceneMonitorTally Excluded => new(0, 0, LeftOut: 1);
+
+    // An answer nothing could be read out of counts as refused. Reporting a flag as set that was
+    // not leaves a reader believing the instance is watching for a scene it is not.
+    internal static SceneMonitorTally For(WhisparrResponse? answer)
+        => answer?.Outcome() is MonitorRefusalKind.None
+                ? new SceneMonitorTally(1, 0)
+                : new SceneMonitorTally(0, 1);
+
+    internal SceneMonitorTally Plus(SceneMonitorTally other)
+        => new(Monitored + other.Monitored, Refused + other.Refused, LeftOut + other.LeftOut);
+}
+
+// Counts only; a member listing identifiers would grow with the library. Monitored, MonitorRefused
+// and MonitorLeftOut count scenes, the rest count entries, and Moved is apart from Registered and
+// AlreadyHeld because the run changed the instance without adding. The linking half of the summary says
+// why the NotAdded scenes were sent nothing.
+internal sealed record SyncLibraryRun(
+    RunEnding Ending,
+    int Registered,
+    int AlreadyHeld,
+    int Refused,
+    int Monitored,
+    int MonitorRefused,
+    int Offered,
+    int Moved,
+    int Excluded = 0,
+    int Unanswered = 0,
+    int MonitorLeftOut = 0,
+    int NotAdded = 0)
+{
+    internal bool NothingToRegister => Ending is RunEnding.Reached && Offered == 0;
+
+    internal bool EverySceneFailed
+        => Ending is RunEnding.Reached && Offered > 0 && Refused + Unanswered + NotAdded == Offered;
+}
+
+// What a run walks and what it does with each identifier.
+//
+// Identities is a factory because it is enumerated twice, to count and to offer, and both must come
+// from one derivation: the stream applies the host's same-source rule in memory after the query's
+// distinct, so a cheaper count would disagree with the number of ticks.
+//
+// Monitor is called for an entry already held as well as one just registered, the choice meaning
+// monitor what I own. It takes the offer's own answer, so the instance's id costs no further
+// request, and answers a tally because one entry can carry any number of scenes.
+internal sealed record SyncLibrarySource(
+    Func<CancellationToken, IAsyncEnumerable<LibrarySceneInFolder>> Identities,
+    Func<LibrarySceneInFolder, string> Named,
+    Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Register,
+    Func<LibrarySceneInFolder, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor = null);
+
+// The linking half. A pass that links nothing passes none of it.
+//
+// A folder is linked once the walk has left it, so the entries its files attach to are already
+// registered.
+internal sealed record SyncLibraryWalk(
+    Func<LibrarySceneInFolder, string?>? FolderOf = null,
+    Func<string, CancellationToken, Task>? LinkFolder = null);
+
+// Each identifier is offered, counted and dropped, so nothing grows with the library. Whether an
+// entry is already held is the instance's own answer per row, never computed from a listing, so a
+// second run creates no duplicate. A refusal never ends the run; every identifier is offered once
+// and refusals are counted.
+//
+// The classification rides on SyncRegistration. The scene pass composes it through
+// SceneRegistrar.Classify, reused rather than restated: the error code is transcribed from
+// what one instance answered, and a second transcription could drift while both files stayed green.
+internal static class SyncLibraryPlanner
+{
+    // The host requires this order: count, declaration, units, summary last. A declaration after a
+    // unit starts is refused, a run declaring none derives no fraction, and a summary set before
+    // the last unit is overwritten by the host's aggregate line. Each unit is completed and
+    // disposed in one scope: the host clears a unit's state only on disposal, so a run disposing
+    // none leaves an entry per scene in a host dictionary.
+    internal static async Task<SyncLibraryRun> RunAsync(
+        SyncLibrarySource source,
+        SyncLibraryWalk walk,
+        IJobProgress progress,
+        CancellationToken ct)
+    {
+        var monitors = source.Monitor is not null;
+        var tally = new SyncLibraryTally();
+
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var total = await source.Identities(ct).CountAsync(ct).ConfigureAwait(false);
+
+            // Answered before anything is declared: the host returns immediately from its progress
+            // refresh at a zero total, so a run declaring zero would derive no fraction and be
+            // given no ending.
+            if (total == 0)
+            {
+                return Ending(tally.Ended(RunEnding.Reached), monitors, progress);
+            }
+
+            progress.DeclareUnitCount(total);
+            await OfferAsync(source, walk, total, tally, progress, ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Cancelled rather than failed: what was registered before the stop is in the instance's
+            // catalogue and there is nothing to undo.
+            return Ending(
+                tally.Ended(RunEnding.Cancelled), monitors, progress);
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return Ending(
+                tally.Ended(RunEnding.StoppedAnswering), monitors, progress);
+        }
+
+        return Ending(
+            tally.Ended(RunEnding.Reached), monitors, progress);
+    }
+
+    private static async Task OfferAsync(
+        SyncLibrarySource source,
+        SyncLibraryWalk walk,
+        int total,
+        SyncLibraryTally tally,
+        IJobProgress progress,
+        CancellationToken ct)
+    {
+        var folders = new FolderWalk(walk);
+
+        await foreach (var identity in source.Identities(ct).WithCancellation(ct).ConfigureAwait(false))
+        {
+            ct.ThrowIfCancellationRequested();
+            await folders.ArriveAsync(identity, ct).ConfigureAwait(false);
+
+            tally.Offered++;
+            var line = LineFor(tally.Offered, total);
+            using var unit = progress.StartUnit(source.Named(identity), line);
+
+            var answered = await source.Register(identity, ct).ConfigureAwait(false);
+            tally.Record(answered);
+
+            // Skipped where the offer was refused, left out, not made or not answered: no entry on the
+            // instance is known there to set a flag on.
+            if (source.Monitor is not null
+                && answered.Registration
+                    is not (SceneRegistration.Refused
+                        or SceneRegistration.NotAdded
+                        or SceneRegistration.Unanswered
+                        or SceneRegistration.Excluded))
+            {
+                tally.RecordMonitoring(
+                    await source.Monitor(identity, answered, ct).ConfigureAwait(false));
+            }
+
+            unit.Complete(OutcomeFor(answered.Registration), line);
+        }
+
+        await folders.LeaveAsync(ct).ConfigureAwait(false);
+    }
+
+    // The folder the walk is inside, linked as the walk leaves it and once more after the stream
+    // ends so the last is not left out. A row naming no folder leaves the walk where it is: it is
+    // an identifier the library holds no file for.
+    private sealed class FolderWalk(SyncLibraryWalk walk)
+    {
+        private string? _inside;
+
+        private bool Links => walk.FolderOf is not null && walk.LinkFolder is not null;
+
+        internal async Task ArriveAsync(LibrarySceneInFolder identity, CancellationToken ct)
+        {
+            if (!Links || walk.FolderOf!(identity) is not { } arrived)
+            {
+                return;
+            }
+
+            if (_inside is not null && !string.Equals(_inside, arrived, StringComparison.Ordinal))
+            {
+                await walk.LinkFolder!(_inside, ct).ConfigureAwait(false);
+            }
+
+            _inside = arrived;
+        }
+
+        internal async Task LeaveAsync(CancellationToken ct)
+        {
+            if (_inside is not null && walk.LinkFolder is not null)
+            {
+                await walk.LinkFolder(_inside, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // The counters one run accumulates. Mutable and private to the run, so the offer loop states
+    // what happened rather than carrying its locals through it.
+    private sealed class SyncLibraryTally
+    {
+        private readonly RegistrationTally _counts = new();
+        private SceneMonitorTally _monitoring = SceneMonitorTally.Nothing;
+
+        internal int Offered { get; set; }
+
+        internal void Record(SyncRegistration answered) => _counts.Record(answered.Registration);
+
+        internal void RecordMonitoring(SceneMonitorTally marked)
+            => _monitoring = _monitoring.Plus(marked);
+
+        internal SyncLibraryRun Ended(RunEnding ending)
+            => new(
+                ending,
+                _counts.Registered,
+                _counts.AlreadyHeld,
+                _counts.Refused,
+                _monitoring.Monitored,
+                _monitoring.Refused,
+                Offered,
+                _counts.Moved,
+                _counts.Excluded,
+                _counts.Unanswered,
+                _monitoring.LeftOut,
+                _counts.NotAdded);
+    }
+
+    // Composed under the invariant culture with a grouped format, so one figure reads the same
+    // everywhere, including beside the browser's own grouping. No word for a batch, chunk, unit or
+    // slice appears here or in the summary: a reader could take any for a number of entries.
+    internal static string LineFor(int offered, int total)
+        => string.Create(CultureInfo.InvariantCulture, $"Scene {offered:N0} of {total:N0}");
+
+    // Counts, not a list of scenes. Added, already in Whisparr, moved, refused and not confirmed are
+    // stated apart as different facts. Monitoring is named only where it was asked for, so a run with
+    // the choice off says nothing about a flag it never set.
+    internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
+    {
+        if (run.NothingToRegister)
+        {
+            return "Nothing was added. No video in your library has an ID from the metadata source "
+                + "Whisparr uses.";
+        }
+
+        // The could-not figure is every scene that was not flagged, a reader being told how many are
+        // unwatched.
+        return SummaryCounts.Outcome(
+            "added",
+            CountedNoun.Scene,
+            run.Registered,
+            run.Ending,
+            (run.AlreadyHeld, "already in Whisparr"),
+            (run.Moved, "moved to another folder"),
+            (run.Excluded, "excluded in Whisparr"),
+            (run.Refused, SummaryCounts.RefusedByWhisparr),
+            (run.Unanswered, SummaryCounts.NotConfirmed),
+            (run.NotAdded, SummaryCounts.NotAddedToWhisparr),
+            (monitoring ? run.Monitored : 0, "monitored"),
+            (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"));
+    }
+
+    private static SyncLibraryRun Ending(
+        SyncLibraryRun run, bool monitoring, IJobProgress progress)
+    {
+        progress.SetSummary(SummaryOf(run, monitoring));
+        return run;
+    }
+
+    // A scene the instance already held is skipped rather than succeeded: nothing changed, and the
+    // host's aggregate counts the two apart. An entry this run moved succeeded, because the run did
+    // change the instance.
+    internal static JobUnitOutcome OutcomeFor(SceneRegistration registration) => registration switch
+    {
+        SceneRegistration.Registered => JobUnitOutcome.Succeeded,
+        SceneRegistration.Moved => JobUnitOutcome.Succeeded,
+        SceneRegistration.AlreadyHeld
+            or SceneRegistration.Excluded
+            or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
+        _ => JobUnitOutcome.Failed,
+    };
+}

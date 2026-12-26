@@ -1,0 +1,222 @@
+using System.Text;
+using WhisparrSync.Linking;
+
+namespace WhisparrSync.Tests.Linking;
+
+// Against the real filesystem, because the subject is what the platform does with a second name for
+// one file. A double supplying its own idea of a hard link would agree with itself whatever the
+// platform's own call answers, and the answers here are what every removal in this extension turns
+// on. Both platforms the suite runs on give a file kept under the temporary directory more than one
+// name; a filesystem that does not would fail the linking cases rather than skip them.
+public sealed class TreeLinkPortTests : IDisposable
+{
+    private static readonly byte[] Bytes = Encoding.UTF8.GetBytes("a scene the reader owns");
+
+    private readonly string _root = Path.Combine(
+        Path.GetTempPath(), "whisparrsync-linking-" + Guid.NewGuid().ToString("n"));
+
+    public TreeLinkPortTests() => Directory.CreateDirectory(_root);
+
+    [Fact]
+    public void TwoNamesOfOneFileReportOneIdentity()
+    {
+        var file = Place("scene.mp4");
+        var link = At("link.mp4");
+
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(file, link));
+
+        var probed = TreeLinkPort.Identify(file);
+        Assert.NotNull(probed);
+        Assert.Equal(probed.Identity, TreeLinkPort.Identify(link)?.Identity);
+    }
+
+    [Fact]
+    public void ACopyOfAFileReportsADifferentIdentity()
+    {
+        var file = Place("scene.mp4");
+        var copy = Place("copy.mp4");
+
+        Assert.NotEqual(TreeLinkPort.Identify(file)?.Identity, TreeLinkPort.Identify(copy)?.Identity);
+    }
+
+    [Fact]
+    public void AFileReportsOneNameUntilASecondIsMade()
+    {
+        var file = Place("scene.mp4");
+        Assert.Equal(1, TreeLinkPort.Identify(file)?.Names);
+
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(file, At("link.mp4")));
+
+        Assert.Equal(2, TreeLinkPort.Identify(file)?.Names);
+    }
+
+    [Fact]
+    public void RemovingOneOfTwoNamesLeavesTheOtherHoldingTheBytes()
+    {
+        var file = Place("scene.mp4");
+        var link = At("link.mp4");
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(file, link));
+
+        Assert.Equal(NameRemoval.Removed, TreeLinkPort.Remove(_root, link));
+
+        Assert.Equal(Bytes, File.ReadAllBytes(file));
+        Assert.Equal(1, TreeLinkPort.Identify(file)?.Names);
+        Assert.Null(TreeLinkPort.Identify(link));
+    }
+
+    [Fact]
+    public void ALinkOntoANameAlreadyThereLeavesWhatIsThere()
+    {
+        var file = Place("scene.mp4");
+        var taken = At("taken.mp4");
+        File.WriteAllText(taken, "something else");
+
+        Assert.Equal(LinkOutcome.NameAlreadyThere, TreeLinkPort.Link(file, taken));
+
+        Assert.Equal("something else", File.ReadAllText(taken));
+        Assert.NotEqual(TreeLinkPort.Identify(file)?.Identity, TreeLinkPort.Identify(taken)?.Identity);
+    }
+
+    [Fact]
+    public void ALinkFromASourceThatIsNotThereMakesNoName()
+    {
+        var link = At("link.mp4");
+
+        Assert.Equal(LinkOutcome.SourceNotThere, TreeLinkPort.Link(At("absent.mp4"), link));
+
+        Assert.False(File.Exists(link));
+    }
+
+    // Cove scans a symbolic link as a file, so one reaches the link as a library path.
+    [Fact]
+    public void ALinkToASymbolicLinkIsASecondNameForTheFileItPointsAt()
+    {
+        var file = Place("scene.mp4");
+        var symbolic = At("symbolic.mp4");
+        try
+        {
+            File.CreateSymbolicLink(symbolic, file);
+        }
+        catch (IOException)
+        {
+            Assert.Skip("the platform does not let this account make a symbolic link");
+        }
+
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(symbolic, At("link.mp4")));
+
+        Assert.Equal(2, TreeLinkPort.Identify(file)?.Names);
+        Assert.Null(new FileInfo(At("link.mp4")).LinkTarget);
+    }
+
+    // Linux only: /dev/shm is a filesystem of its own there, and no other platform gives a test a
+    // second device without setting one up.
+    [Fact]
+    public void ALinkOntoAnotherDeviceSaysSoAndMakesNoName()
+    {
+        const string sharedMemory = "/dev/shm";
+        Assert.SkipUnless(Directory.Exists(sharedMemory), "needs /dev/shm as a second device");
+
+        var file = Place("scene.mp4");
+        Assert.SkipWhen(
+            TreeLinkPort.Identify(file)?.Identity.Volume == TreeLinkPort.Identify(sharedMemory)?.Identity.Volume,
+            "the temporary directory and /dev/shm are one device");
+
+        var link = Path.Combine(sharedMemory, Path.GetFileName(_root) + ".mp4");
+
+        Assert.Equal(LinkOutcome.OnAnotherDevice, TreeLinkPort.Link(file, link));
+
+        Assert.False(File.Exists(link));
+    }
+
+    [Fact]
+    public void AFolderAlreadyOnDiskIsAnsweredAsThereRatherThanCreated()
+    {
+        Directory.CreateDirectory(At("made-earlier"));
+
+        Assert.Equal(FolderEnsured.AlreadyThere, TreeLinkPort.EnsureFolder(At("made-earlier")));
+        Assert.Equal(FolderEnsured.Created, TreeLinkPort.EnsureFolder(At("made-now")));
+        Assert.True(Directory.Exists(At("made-now")));
+    }
+
+    [Fact]
+    public void AFolderMadeUnderAFolderOthersCanWriteInLetsThemWriteInItToo()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows folders take their permissions from the folder above by themselves");
+            return;
+        }
+
+        const UnixFileMode Shared = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute;
+        File.SetUnixFileMode(_root, Shared);
+        var tree = At("tree");
+
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
+        Assert.Equal(FolderEnsured.Created, TreeLinkPort.EnsureFolder(Path.Combine(tree, "scene")));
+
+        Assert.Equal(Shared, File.GetUnixFileMode(tree));
+        Assert.Equal(Shared, File.GetUnixFileMode(Path.Combine(tree, "scene")));
+    }
+
+    [Fact]
+    public void AListingAnswersTheNamesDirectlyInsideTheFolder()
+    {
+        Place("scene.mp4");
+        Place("other.mp4");
+        Assert.Equal(FolderEnsured.Created, TreeLinkPort.EnsureFolder(At("below")));
+        File.WriteAllBytes(Path.Combine(At("below"), "buried.mp4"), Bytes);
+
+        Assert.Equal(["below", "other.mp4", "scene.mp4"], TreeLinkPort.NamesIn(_root).Order(StringComparer.Ordinal));
+        Assert.Empty(TreeLinkPort.NamesIn(At("absent")));
+    }
+
+    [Fact]
+    public void ARemovalOutsideTheTreeRootIsRefusedWithTheFileStillThere()
+    {
+        var file = Place("scene.mp4");
+
+        Assert.Equal(NameRemoval.Refused, TreeLinkPort.Remove(At("tree"), file));
+
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public void TheIgnoreFileIsWrittenOnceAndNotRewritten()
+    {
+        var tree = At("tree");
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
+
+        var ignoreFile = Path.Combine(tree, ".coveignore");
+        Assert.Equal("*\n", File.ReadAllText(ignoreFile));
+
+        // Stamped into the past rather than compared with what the first write left, so a second
+        // write shows even where the platform's timestamps are coarser than the gap between them.
+        var stamped = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(ignoreFile, stamped);
+
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
+        Assert.Equal(stamped, File.GetLastWriteTimeUtc(ignoreFile));
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A temporary directory the platform will not drop is not this suite's subject.
+        }
+    }
+
+    private string At(string name) => Path.Combine(_root, name);
+
+    private string Place(string name)
+    {
+        var path = At(name);
+        File.WriteAllBytes(path, Bytes);
+        return path;
+    }
+}

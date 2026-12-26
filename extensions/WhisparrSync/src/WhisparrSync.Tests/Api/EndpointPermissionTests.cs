@@ -1,0 +1,139 @@
+using System.Net;
+using System.Text.Json;
+using Cove.Core.Auth;
+using Cove.Plugins;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
+using WhisparrSync.Monitoring;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Api;
+
+// Cove refuses a caller by what a route declares, and each handler refuses again by itself. The two
+// are checked apart, because either one alone would hide a fault in the other.
+public sealed class EndpointPermissionTests
+{
+    // Cove answers anyone on a route that declares nothing, so a route missing from the table is one
+    // any caller reaches.
+    [Fact]
+    public async Task EveryMountedRouteDeclaresTheTierWrittenDownForItAndOnlyTheCallbackIsAnonymous()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+
+        Assert.Equal(
+            MountedRoutes.Cases.Select(route => (route.Mounted, Declaration(route.Tier))).Distinct().Order(),
+            host.Routes.Select(route => (Mounted(route, host), Declared(route))).Order());
+        Assert.Equal("POST callback", Assert.Single(MountedRoutes.Cases, route => route.Tier == RouteTier.Secret).Mounted);
+    }
+
+    // Null is a request with no principal at all, and the empty text an account with no permission.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(Permissions.VideosRead)]
+    [InlineData(Permissions.VideosRead + "," + Permissions.StudiosRead)]
+    [InlineData(Permissions.ExtensionsConfigure)]
+    [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.StudiosRead)]
+    [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.PerformersRead)]
+    public async Task EachRouteAdmitsItsOwnTierAloneAndARefusedCallerCausesNothing(string? permissions)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var held = permissions?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var caller = permissions is null ? null : WhisparrSyncHost.CallerHolding(held);
+        var asked = MountedRoutes.Cases
+            .SelectMany(route => route.Kinds.Select(kind => (Route: route, Kind: kind)))
+            .ToList();
+        var admitted = asked
+            .Where(one => held.Contains(Declaration(one.Route.Tier))
+                && (!one.Route.ChecksEntity || held.Contains(
+                    one.Kind == "studio" ? Permissions.StudiosRead : Permissions.PerformersRead)))
+            .ToList();
+
+        // The refused ones first, because the others change what is stored.
+        foreach (var (route, kind) in asked.Except(admitted))
+        {
+            await HoldAReadingWhereOneIsRequiredAsync(host, route);
+            var before = await StoredAsync(host);
+
+            var answered = await AnswerAsync(host, route, kind, caller);
+
+            Assert.True(
+                answered == (route.Tier == RouteTier.Secret ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden),
+                $"{route} for a {kind} answered {(int)answered}");
+            Assert.Empty(host.Whisparr.Requests);
+            Assert.Empty(host.Jobs.Enqueued);
+            Assert.Equal(before, await StoredAsync(host));
+        }
+
+        foreach (var (route, kind) in admitted)
+        {
+            var answered = await AnswerAsync(host, route, kind, caller);
+            Assert.True(
+                answered is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden),
+                $"{route} for a {kind} answered {(int)answered}");
+        }
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // A route that needs a finished setup reads Whisparr before its handler runs. Cove refuses the
+    // caller before that, so the reading is taken here and what is counted is the handler's own. Any
+    // other route starts with none held, which would hide that its handler took one.
+    private static async Task HoldAReadingWhereOneIsRequiredAsync(WhisparrSyncHost host, RouteCase route)
+    {
+        host.Caller = WhisparrSyncHost.CallerHolding("*");
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { });
+        if (host.Routes.Single(mounted => Mounted(mounted, host) == route.Mounted).Metadata
+            .GetOrderedMetadata<IProducesResponseTypeMetadata>()
+            .Any(answer => answer.StatusCode == StatusCodes.Status409Conflict))
+        {
+            Assert.True((await host.GetAsync<SetupCheckView>("setup")).Ready);
+        }
+
+        host.Whisparr.Forget();
+    }
+
+    private static async Task<HttpStatusCode> AnswerAsync(
+        WhisparrSyncHost host, RouteCase route, string kind, CovePrincipal? caller)
+    {
+        host.Caller = caller;
+        using var request = route.Request(host, kind);
+        using var answered = await host.Http.SendAsync(request, Ct);
+        return answered.StatusCode;
+    }
+
+    private static async Task<string> StoredAsync(WhisparrSyncHost host)
+    {
+        await using var db = host.NewContext();
+        return JsonSerializer.Serialize(new
+        {
+            settings = (await host.Store.GetAllAsync(Ct)).OrderBy(value => value.Key, StringComparer.Ordinal),
+            connections = await db.Set<WhisparrCredentialEntity>().ToListAsync(Ct),
+            secrets = await db.Set<WhisparrSecretEntity>().ToListAsync(Ct),
+            performers = await db.Set<ListedPerformerEntity>().ToListAsync(Ct),
+        });
+    }
+
+    private static string Mounted(RouteEndpoint route, WhisparrSyncHost host)
+        => $"{Assert.Single(route.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)} "
+            + $"/{route.RoutePattern.RawText!.TrimStart('/')}".Replace(host.Route(""), "", StringComparison.Ordinal);
+
+    private static string Declaration(RouteTier tier)
+        => tier switch
+        {
+            RouteTier.Read => Permissions.VideosRead,
+            RouteTier.Configure => Permissions.ExtensionsConfigure,
+            _ => "anonymous",
+        };
+
+    // Cove refuses to mount a route that declares both.
+    private static string Declared(RouteEndpoint route)
+        => string.Join(',', [
+            .. route.Metadata.GetMetadata<CoveAllowAnonymousMetadata>() is null ? [] : new[] { "anonymous" },
+            .. route.Metadata.GetMetadata<CovePermissionRequirementMetadata>()?.Permissions ?? [],
+        ]);
+}

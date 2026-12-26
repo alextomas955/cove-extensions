@@ -180,8 +180,9 @@ same words in the wrong directory do something else, or nothing.
 
 Because the UI projects and `website/` are not workspaces, each carries its own lockfile and needs
 its own `npm ci` run in its own directory. Use `cd <dir> && npm ci` rather than `npm ci --prefix
-<dir>`. A root `npm ci --no-workspaces` installs only the root tooling, which is what the lint
-workflow and the root instructions in `CONTRIBUTING.md` use.
+<dir>`. A root `npm ci --no-workspaces` installs only the root tooling. That is enough for the
+linter and the wire-type generator. The Whisparr Sync typecheck also reads its browser specs, so it
+needs a plain `npm ci` at the root.
 
 The root scripts a contributor runs are declared in the root `package.json`. `prepare` installs the
 local hook runner; see [Local hooks](#local-hooks) below.

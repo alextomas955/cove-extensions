@@ -1,0 +1,16 @@
+[
+  {
+    "propertyName": "QualityProfileId",
+    "errorMessage": "\u0027Quality Profile Id\u0027 must be greater than \u00270\u0027.",
+    "attemptedValue": 0,
+    "severity": "error",
+    "errorCode": "GreaterThanValidator",
+    "formattedMessagePlaceholderValues": {
+      "comparisonValue": 0,
+      "comparisonProperty": "",
+      "propertyName": "Quality Profile Id",
+      "propertyValue": 0,
+      "propertyPath": "QualityProfileId"
+    }
+  }
+]
