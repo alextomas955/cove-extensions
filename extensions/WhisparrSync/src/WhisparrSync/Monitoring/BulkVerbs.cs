@@ -7,6 +7,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
 
@@ -26,14 +27,14 @@ internal sealed class BulkVerbs(
 
     internal BulkLinking Linking { get; } = new(batch.Kind, services, progress);
 
-    // The chosen profile an add named that the instance no longer has, or null where every add
-    // could be composed. Each entity's unit carries only its own outcome.
-    internal string? GoneQualityProfile { get; private set; }
+    internal NotAddedReasons NotAdded { get; } = new();
 
     internal bool CancelledBehindASearch { get; private set; }
 
     // Entities that needed no change, which their units report as succeeded.
     internal int AlreadyInThatState { get; private set; }
+
+    internal int RefusedByWhisparr { get; private set; }
 
     // The search command on the instance takes an id array, so the whole selection is one call.
     // Every other verb is one call per entity.
@@ -47,8 +48,14 @@ internal sealed class BulkVerbs(
             Act = batch.Verb == MonitorBulkVerb.SearchAllMonitored ? NameOneAsync : ActOnOneAsync,
             Together = SearchNamedAsync,
             Unreached = MonitorRefusalKind.CallerMayNotReachThisEntity,
-            Settle = MonitoringBulkJob.UnitOutcomeFor,
+            Settle = Settle,
         };
+
+    private JobUnitOutcome Settle(MonitorRefusalKind refusal)
+    {
+        RefusedByWhisparr += refusal is MonitorRefusalKind.InstanceRefused ? 1 : 0;
+        return MonitoringBulkJob.UnitOutcomeFor(refusal);
+    }
 
     private async Task<WhisparrTarget?> TargetAsync(CancellationToken ct)
         => Target ??= await services.GetRequiredService<WhisparrTargets>()
@@ -124,7 +131,7 @@ internal sealed class BulkVerbs(
             AlreadyInThatState++;
         }
 
-        GoneQualityProfile = view.GoneQualityProfile ?? GoneQualityProfile;
+        NotAdded.Note(view.GoneQualityProfile, view.LibraryPath);
 
         if (batch.Verb == MonitorBulkVerb.Monitor
             && view is { Refusal: MonitorRefusalKind.None, Monitored: true })

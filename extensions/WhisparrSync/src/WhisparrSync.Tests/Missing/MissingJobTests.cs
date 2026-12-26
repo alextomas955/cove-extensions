@@ -481,10 +481,11 @@ public sealed class MissingJobTests
 
     // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.
     [Theory]
-    [InlineData("POST command", "The job was cancelled. Whisparr can still start the search.")]
-    [InlineData("GET command", "The job was cancelled. Whisparr can still start the search.")]
-    [InlineData("GET exclusions", null)]
-    public async Task ASearchCancelledOnceItIsSentSaysThatWhisparrCanStillStartIt(string stopsAt, string? line)
+    [InlineData("POST command", 1, "The job was cancelled. Whisparr can still start the search.")]
+    [InlineData("GET command", 1, "The job was cancelled. Whisparr can still start the search.")]
+    [InlineData("GET exclusions", 0, "Nothing was searched. The job was cancelled.")]
+    [InlineData("GET config/host", 0, "Nothing was searched. The job was cancelled.")]
+    public async Task ACancelledSearchSaysWhetherWhisparrCanStillStartIt(string stopsAt, int commands, string line)
     {
         await using var host = await MissingJobs.StartAsync("a");
         using var stopping = new CancellationTokenSource();
@@ -495,10 +496,8 @@ public sealed class MissingJobTests
 
         var progress = await host.RunJobsAsync(stopping);
 
-        Assert.True(stopping.IsCancellationRequested);
-        Assert.Equal(line is null ? 0 : 1, host.Whisparr.Writes.Count);
-        Assert.Equal(line, progress.Summaries.SingleOrDefault());
-        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+        Assert.Equal(commands, host.Whisparr.Writes.Count);
+        AssertEnded(host, progress, JobStatus.Cancelled, line);
     }
 
     [Theory]

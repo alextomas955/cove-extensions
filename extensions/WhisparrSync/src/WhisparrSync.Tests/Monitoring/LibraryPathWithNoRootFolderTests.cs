@@ -32,6 +32,19 @@ public sealed class LibraryPathWithNoRootFolderTests
     }
 
     [Fact]
+    public async Task ASelectionOfTwoScenesInSuchALibraryFolderNamesItOnce()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        await AddSceneAsync(host, "/data2", ExampleLibrary.OtherScene);
+        await AddSceneAsync(host, "/data2", "33333333-3333-4333-8333-333333333333");
+        await host.PostAsync<JsonObject>("scenes/batch", new { entityType = "video", verb = "add", coveIds = new[] { 2, 3 } });
+
+        var ending = (await host.RunJobsAsync()).Summaries[^1];
+
+        Assert.Equal("Nothing was added. 2 scenes skipped. " + NoRootFolder, ending);
+    }
+
+    [Fact]
     public async Task ASceneWhisparrHoldsWithNoFileGetsNoImportFromSuchALibraryFolder()
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();

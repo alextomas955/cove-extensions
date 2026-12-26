@@ -2,7 +2,6 @@ using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Scene;
 
@@ -29,17 +28,19 @@ internal readonly record struct SceneBatchActed(SceneRefusalKind Refusal, bool S
 }
 
 // Counts only: a member listing the identifiers would grow with the selection.
-// AlreadyInThatState is part of the succeeded scenes, which needed nothing, and Unconfirmed is part of
-// the failed ones.
-internal sealed record SceneBatchRun(SelectionCounts Counts, int AlreadyInThatState = 0, int Unconfirmed = 0)
+// AlreadyInThatState is part of the succeeded scenes, which needed nothing. Refused and
+// SearchesNotConfirmed are part of the failed ones. Of the other failed ones Whisparr did not say what
+// it did.
+internal sealed record SceneBatchRun(
+    SelectionCounts Counts, int AlreadyInThatState = 0, int Refused = 0, int SearchesNotConfirmed = 0)
 {
     internal bool CancelledBehindASearch { get; init; }
 
     internal int Applied => Counts.Succeeded - AlreadyInThatState;
 
-    internal int Failed => Counts.Failed - Unconfirmed;
+    internal int NotConfirmed => Counts.Failed - Refused - SearchesNotConfirmed;
 
-    internal bool EverySceneFailed => Counts.EveryOneFailed && Unconfirmed == 0;
+    internal bool EverySceneFailed => Counts.EveryOneFailed && SearchesNotConfirmed == 0;
 }
 
 /// <summary>The scene batch job's id, and what each scene of a selection counts as.</summary>
@@ -48,34 +49,36 @@ internal static class SceneBatchJob
     public const string JobId = "scene-batch";
 
     // Counts, never a list: a sentence naming every scene would grow with the selection. The
-    // per-scene answers are the run's own units. goneQualityProfile names the chosen profile that the
-    // instance no longer has, where an add of the run was refused for it. The counts do not say that.
-    internal static string SummaryOf(
-        SceneBatchRun run, SceneBatchVerb verb, string? goneQualityProfile = null)
+    // per-scene answers are the run's own units.
+    internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
     {
-        var ending = run.Counts.Ending;
+        var ending = run.CancelledBehindASearch ? RunEnding.Reached : run.Counts.Ending;
         var skipped = (run.Counts.Skipped, "skipped");
-        var failed = (run.Failed, "failed");
+        var refused = (run.Refused, SummaryCounts.RefusedByWhisparr);
 
-        if (verb == SceneBatchVerb.Search && run.Applied > 0)
+        if (run.SearchesNotConfirmed > 0 || (verb == SceneBatchVerb.Search && run.Applied > 0))
         {
-            return SummaryCounts.SearchStarted(
+            var taken = run.Applied > 0
+                ? SummaryCounts.SearchStarted(
                     CountedNoun.Scene.Counted(run.Applied),
-                    run.CancelledBehindASearch ? RunEnding.Reached : ending,
+                    ending,
                     skipped,
-                    failed,
-                    (run.Unconfirmed, SummaryCounts.NotConfirmed))
-                + (run.CancelledBehindASearch ? " " + SummaryCounts.CancelledBehindASearch : string.Empty);
+                    refused,
+                    (run.NotConfirmed + run.SearchesNotConfirmed, SummaryCounts.NotConfirmed))
+                : SummaryCounts.WithOthers(
+                    SummaryCounts.SearchNotConfirmed,
+                    ending,
+                    skipped,
+                    refused,
+                    (run.NotConfirmed, SummaryCounts.NotConfirmed));
+            return run.CancelledBehindASearch
+                ? taken + " " + SummaryCounts.CancelledBehindOneMoreSearch
+                : taken;
         }
 
         if (run.CancelledBehindASearch)
         {
             return SummaryCounts.CancelledBehindASearch;
-        }
-
-        if (run.Unconfirmed > 0)
-        {
-            return SummaryCounts.WithOthers(SummaryCounts.SearchNotConfirmed, ending, skipped, failed);
         }
 
         // No refusal a search meets is an already state, so its line never states that figure.
@@ -92,17 +95,14 @@ internal static class SceneBatchJob
         };
 
         return SummaryCounts.Outcome(
-                past,
-                CountedNoun.Scene,
-                run.Applied,
-                ending,
-                (run.AlreadyInThatState, "already " + state),
-                skipped,
-                failed)
-            + (goneQualityProfile is null
-                ? string.Empty
-                : " " + RunRefusal.SentenceFor(
-                    new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, goneQualityProfile)));
+            past,
+            CountedNoun.Scene,
+            run.Applied,
+            ending,
+            (run.AlreadyInThatState, "already " + state),
+            skipped,
+            refused,
+            (run.NotConfirmed, SummaryCounts.NotConfirmed));
     }
 
     // Every member is named, so a refusal kind added without an arm throws rather than arriving

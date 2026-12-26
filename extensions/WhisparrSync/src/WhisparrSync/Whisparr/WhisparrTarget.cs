@@ -44,7 +44,7 @@ internal sealed record WhisparrTarget(
         return answer;
     }
 
-    // For a list of what the instance holds. One it refused to answer, or that cannot be read, stops
+    // For a list of what the instance holds or excludes. One it refused to answer, or that cannot be read, stops
     // a run as an answer that did not arrive does.
     internal WhisparrAnswer<T> CountedWhereRead<T>(WhisparrAnswer<T> answer)
     {

@@ -16,21 +16,24 @@ internal sealed class MissingSelectionJob(
 {
     internal async Task RunAsync(MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-        }
-
         await (batch.Verb == MissingBulkVerb.Search
-                ? SearchAsync(batch, checkedAddress, progress, ct)
-                : MarkAsync(batch, checkedAddress, progress, ct))
+                ? SearchAsync(batch, progress, ct)
+                : MarkAsync(batch, progress, ct))
             .ConfigureAwait(false);
     }
 
-    private async Task MarkAsync(
-        MissingBulkBatch batch, string? checkedAddress, CoreJobProgress progress, CancellationToken ct)
+    private async Task<string?> CheckedAddressAsync(CoreJobProgress progress, CancellationToken ct)
     {
+        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+        return refused is null
+            ? checkedAddress
+            : throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
+    }
+
+    private async Task MarkAsync(
+        MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
+    {
+        var checkedAddress = await CheckedAddressAsync(progress, ct).ConfigureAwait(false);
         MissingBulkRun run;
         try
         {
@@ -62,37 +65,23 @@ internal sealed class MissingSelectionJob(
     // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported as
     // done is one Cove knows is being searched for.
     private async Task SearchAsync(
-        MissingBulkBatch batch, string? checkedAddress, CoreJobProgress progress, CancellationToken ct)
+        MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
         MissingBulkSearchRun run;
         try
         {
+            var checkedAddress = await CheckedAddressAsync(progress, ct).ConfigureAwait(false);
             run = await SearchSelectionAsync(batch, checkedAddress, ct).ConfigureAwait(false);
         }
-        catch (SearchCancelledException)
+        catch (OperationCanceledException stopped) when (ct.IsCancellationRequested)
         {
-            progress.SetSummary(SummaryCounts.CancelledBehindASearch);
+            progress.SetSummary(stopped is SearchCancelledException
+                ? SummaryCounts.CancelledBehindASearch
+                : SummaryCounts.Outcome("searched", CountedNoun.Scene, 0, RunEnding.Cancelled));
             throw;
         }
 
-        // One command carried every scene, so the units are reported from its one answer.
-        if (run.Outcome is not (MissingBulkSearchOutcome.NotStarted
-            or MissingBulkSearchOutcome.ScenesNotRead))
-        {
-            var named = run.Outcome is MissingBulkSearchOutcome.Unconfirmed
-                ? JobUnitOutcome.Failed
-                : JobUnitOutcome.Succeeded;
-            var rest = run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined
-                ? JobUnitOutcome.Failed
-                : JobUnitOutcome.Skipped;
-            List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
-            progress.DeclareUnitCount(selected.Count);
-            foreach (var scene in selected)
-            {
-                using var unit = progress.StartUnit(scene);
-                unit.Complete(run.Searched.Contains(scene) ? named : rest);
-            }
-        }
+        ReportUnits(batch, run, progress);
 
         new RunReport(MissingBulkSearch.SummaryOf(run))
         {
@@ -101,6 +90,29 @@ internal sealed class MissingSelectionJob(
                 or MissingBulkSearchOutcome.NotReached
                 or MissingBulkSearchOutcome.Declined,
         }.End(progress, ct);
+    }
+
+    // One command carried every scene, so the units are reported from its one answer.
+    private static void ReportUnits(MissingBulkBatch batch, MissingBulkSearchRun run, CoreJobProgress progress)
+    {
+        if (run.Outcome is MissingBulkSearchOutcome.NotStarted or MissingBulkSearchOutcome.ScenesNotRead)
+        {
+            return;
+        }
+
+        var named = run.Outcome is MissingBulkSearchOutcome.Unconfirmed
+            ? JobUnitOutcome.Failed
+            : JobUnitOutcome.Succeeded;
+        var rest = run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined
+            ? JobUnitOutcome.Failed
+            : JobUnitOutcome.Skipped;
+        List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
+        progress.DeclareUnitCount(selected.Count);
+        foreach (var scene in selected)
+        {
+            using var unit = progress.StartUnit(scene);
+            unit.Complete(run.Searched.Contains(scene) ? named : rest);
+        }
     }
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run

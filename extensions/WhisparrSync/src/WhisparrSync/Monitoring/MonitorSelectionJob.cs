@@ -1,11 +1,9 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
-using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
 // work delegate is the core's. An unqualified reference compiles and means the other one.
@@ -59,17 +57,19 @@ internal sealed class MonitorSelectionJob(
             return SummaryCounts.CancelledBehindASearch;
         }
 
-        var summary = acting.Linking.NotLinkedBecause is { } refused
-            ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.AlreadyInThatState)
-                + " " + LinkAiming.NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
-            : MonitoringBulkJob.SummaryOf(
-                run, batch.Kind, batch.Verb, acting.AlreadyInThatState, acting.Linking.Summary);
-        if (acting.GoneQualityProfile is { } gone)
+        var line = MonitoringBulkJob.SummaryOf(
+            run,
+            batch.Kind,
+            batch.Verb,
+            acting.AlreadyInThatState,
+            acting.RefusedByWhisparr,
+            acting.Linking.NotLinkedBecause is null ? acting.Linking.Summary : null);
+        if (acting.Linking.NotLinkedBecause is { } refused)
         {
-            summary += " " + RunRefusal.SentenceFor(
-                new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, gone));
+            line += " " + LinkAiming.NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused;
         }
 
+        var summary = acting.NotAdded.After(line);
         if (acting.Linking.Marking is { } marked)
         {
             summary += " " + MissingBulkJob.SummaryAfterItsEntities(marked);

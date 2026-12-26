@@ -72,6 +72,7 @@ internal sealed class SelectionRun(IAuthorizationService authorization)
                     ct).ConfigureAwait(false))
                 .ToHashSet();
 
+            progress.DeclareUnitCount(selected.Length);
             foreach (var coveId in selected)
             {
                 ct.ThrowIfCancellationRequested();

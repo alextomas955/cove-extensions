@@ -107,8 +107,8 @@ public sealed class EveryAddTests
     [InlineData(Adder.MissingSelection, "Nothing was monitored. " + NoRootFolder)]
     [InlineData(Adder.AddAllMyScenes, "noRootFolderInThisLibraryPath /data2")]
     [InlineData(Adder.SceneTab, "noRootFolderInThisLibraryPath /data2")]
-    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped.")]
-    [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped.")]
+    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + NoRootFolder)]
+    [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + NoRootFolder)]
     [InlineData(
         Adder.LibrarySync,
         "Nothing was added. 1 scene not added to Whisparr. 1 folder created, 1 file linked, "
