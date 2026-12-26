@@ -1,11 +1,12 @@
 // @ts-check
-// What the settings page takes from the stylesheet Cove serves. The page's own reads are answered
-// here, so no Whisparr is started.
+// What the settings page takes from Cove: the bundle Cove loads, and the stylesheet it serves. No
+// Whisparr is started.
 import {
   healthWarning,
   SETUP_READY,
   STORED_SETTINGS,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
+import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { visit } from "../../lib/steps.mjs";
@@ -13,8 +14,26 @@ import { expect, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const WARNING = "No download client is available";
 
-// The underline is a class the host stylesheet has to declare. The link sits right after the
-// message's own text, so the underline is what tells the two apart.
+// The host draws the tab, the heading and the description from the manifest alone, so only a sentence
+// of the panel's own shows that the bundle ran.
+//
+// `@smoke` - part of the selection host-configuration.spec.mjs explains.
+test(
+  "the settings tab renders this extension's own panel",
+  { tag: "@smoke" },
+  async ({ page, baseUrl }) => {
+    await visit(
+      page,
+      baseUrl,
+      SETTINGS_PAGE_PATH,
+      page.getByText(CONNECT_ADDRESS_HELPER, { exact: true }),
+      "the settings panel",
+    );
+  },
+);
+
+// The page's reads are answered here. The underline is a class the host stylesheet has to declare. The
+// link sits right after the message's own text, so the underline is what tells the two apart.
 test("a Whisparr health message's Wiki link is underlined, so it is not told from the message by colour alone", async ({
   page,
   baseUrl,

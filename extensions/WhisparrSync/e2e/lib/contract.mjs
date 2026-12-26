@@ -2,8 +2,6 @@
 // asserted.
 import { join } from "node:path";
 
-import { CONNECT_ADDRESS_HELPER } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-
 /** This extension's own id, as its manifest declares it. */
 export const EXTENSION_ID = "com.alextomas955.whisparrsync";
 
@@ -28,12 +26,6 @@ export const OPTIONS_KEY = "options";
 
 /** Where the settings tab renders, which is a page address rather than a route. */
 export const SETTINGS_PAGE_PATH = "/settings/whisparr-sync";
-
-/**
- * A sentence only the panel this extension ships draws, so seeing it means the bundle ran. The host
- * draws the tab button, the heading and the description from the manifest alone.
- */
-export const SETTINGS_PANEL_SENTENCE = CONNECT_ADDRESS_HELPER;
 
 /** The header an inbound delivery carries its shared secret in. */
 export const SECRET_HEADER = "X-Cove-Whisparr-Sync-Secret";
