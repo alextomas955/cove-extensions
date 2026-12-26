@@ -47,8 +47,27 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Equal(["POST movie/list", $"GET movie/{scene["id"]}"], requests[(move - 2)..move]);
         Assert.Empty(LinksIn(host, 0));
         Assert.Equal(
-            "Nothing was added. 1 scene moved to another root folder. "
+            "Nothing was added. 1 scene moved to another folder. "
                 + "1 folder created, 1 file linked, 1 imported by Whisparr, 1 link removed.",
+            said);
+    }
+
+    // Whisparr made a folder of its own for the scene before Cove added anything.
+    [Fact]
+    public async Task ASceneInAnotherFolderOfTheSameRootFolderIsMovedAndIsNotSaidToChangeRootFolder()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var library = await host.FinishSetupAsync();
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene));
+        await host.AddFileAsync(library + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
+        await host.HoldSetupAsync();
+
+        var said = (await SyncAsync(host)).Summaries[^1];
+
+        Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
+        Assert.Equal(
+            "Nothing was added. 1 scene moved to another folder. "
+                + "1 folder created, 1 file linked, 1 imported by Whisparr.",
             said);
     }
 
