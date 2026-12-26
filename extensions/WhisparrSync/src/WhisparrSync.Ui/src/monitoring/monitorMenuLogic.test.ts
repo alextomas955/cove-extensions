@@ -105,9 +105,10 @@ describe("the rows the menu offers", () => {
     ],
     ["performer", [["Monitor", "New and older scenes can download."]], false],
   ] as const)("name what each does on a %s", (kind, rows, monitored) => {
-    expect(menuFor({ kind, monitored }).items).toEqual(
-      rows.map(([label, detail]) => expect.objectContaining({ label, detail, reason: null })),
-    );
+    const { items } = menuFor({ kind, monitored });
+
+    expect(items.map(({ label, detail }) => [label, detail])).toEqual(rows);
+    expect(items.map((item) => item.reason)).toEqual(items.map(() => null));
   });
 });
 
