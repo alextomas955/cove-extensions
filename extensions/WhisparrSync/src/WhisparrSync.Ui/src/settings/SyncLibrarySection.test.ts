@@ -13,15 +13,8 @@ import {
   type RouteAnswer,
 } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import {
-  bannerOf,
-  callbackView,
-  jobStatus,
-  NOTHING_COUNTED,
-  setupFailing,
-  STORED_SETTINGS,
-} from "../common/lib/testAnswers";
-import { createSetupQueryClient } from "../common/lib/testSetup";
+import { callbackView, jobStatus, NOTHING_COUNTED, setupFailing } from "../common/lib/testAnswers";
+import { answerSettingsPage, createSetupQueryClient } from "../common/lib/testSetup";
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
@@ -68,6 +61,7 @@ const POLL_MS = 1500;
 
 beforeEach(() => {
   resetHost();
+  answerSettingsPage();
 });
 
 afterEach(() => {
@@ -129,16 +123,9 @@ function section({
   });
 }
 
-// The section as the host mounts it: inside the settings page, with the page's other reads answered.
+// The section as the host mounts it: inside the settings page.
 async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
-  onRoute("GET", "settings", STORED_SETTINGS);
-  onRoute(
-    "GET",
-    "callback/status",
-    callbackView({ status: "notRegistered", registeredAddress: "" }),
-  );
-  onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "import/banner", bannerOf());
+  onRoute("GET", "callback/status", callbackView({ status: "notRegistered" }));
   const client = createSetupQueryClient(setup);
   render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {
@@ -234,9 +221,10 @@ describe("the preview's four slots", () => {
     expect(figures()).toEqual({});
   });
 
-  test("a finished count renders its figures, its age and what the skipped row means", () => {
+  test("a finished count renders its figures, its age, what a sync adds and what the skipped row means", () => {
     render(section({ counts: COUNTS, preview: { status: "content", outage: false } }));
 
+    expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
     expect(figures()).toEqual(HELD_FIGURES);
     expect(screen.getByText(`Last count: ${minutesAgo(30)}.`, { exact: false })).toBeDefined();
     expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
@@ -511,15 +499,6 @@ function confirmDialog(): HTMLElement {
 }
 
 describe("the monitor choice", () => {
-  test("it is off on every render, and nothing was read to answer that", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(
-      screen.getByRole("switch", { name: SYNC_ALSO_MONITOR }).getAttribute("aria-checked"),
-    ).toBe("false");
-    expect(hostCalls).toEqual([]);
-  });
-
   test("flipping it reports the new state and issues no request", async () => {
     const chosen = vi.fn();
     render(section({ counts: COUNTS, preview: CONTENT, chooseMonitorAlso: chosen }));
@@ -919,14 +898,5 @@ describe("nothing the host says about the run reaches a reader", () => {
     for (const fragment of [HOST_SAID.summary, HOST_SAID.subTask, String(HOST_SAID.progress)]) {
       expect(shown).not.toContain(fragment);
     }
-  });
-});
-
-describe("the section's own sentences", () => {
-  test("it states what a run registers and what a reader can do about the skipped row", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
-    expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
   });
 });

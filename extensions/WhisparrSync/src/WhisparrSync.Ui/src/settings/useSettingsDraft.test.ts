@@ -568,7 +568,7 @@ test("a connection test whose reply could not be read is a failed test", async (
   });
 });
 
-async function edited() {
+test("discarding returns every member of the draft to what is stored", async () => {
   const hook = await mount();
   act(() => {
     hook.result.current.editAddress("http://edited:6969");
@@ -579,17 +579,7 @@ async function edited() {
   act(() => {
     hook.result.current.edit({ upgradeBehavior: "replace" });
   });
-  return hook;
-}
-
-test("discarding returns every member of the draft to what is stored", async () => {
-  const hook = await edited();
-
-  act(() => {
-    hook.result.current.discard();
-  });
-
-  expect(hook.result.current.draft).toEqual({
+  const stored = {
     address: "http://whisparr:6969",
     apiKey: "",
     keyCleared: false,
@@ -599,20 +589,20 @@ test("discarding returns every member of the draft to what is stored", async () 
     upgradeBehavior: "add",
     linkAfterScan: false,
     performersInWhisparr: "inScenesYouOwn",
-  });
-});
-
-test("discarding takes back a pending key removal", async () => {
-  const hook = await edited();
-  act(() => {
-    hook.result.current.clearStoredKey(true);
-  });
+  };
 
   act(() => {
     hook.result.current.discard();
   });
+  expect(hook.result.current.draft).toEqual(stored);
 
-  expect(hook.result.current.draft.keyCleared).toBe(false);
+  act(() => {
+    hook.result.current.clearStoredKey(true);
+  });
+  act(() => {
+    hook.result.current.discard();
+  });
+  expect(hook.result.current.draft).toEqual(stored);
 });
 
 // The bar reports a save until something is unsaved again, and it cannot report both at once.

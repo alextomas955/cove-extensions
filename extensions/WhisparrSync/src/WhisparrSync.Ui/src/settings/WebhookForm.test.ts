@@ -1,22 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { openByHand, form } from "./testWebhookForm";
-
-const written: string[] = [];
-
-beforeEach(() => {
-  written.length = 0;
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: {
-      writeText: (text: string) => {
-        written.push(text);
-        return Promise.resolve();
-      },
-    },
-  });
-});
 
 afterEach(cleanup);
 

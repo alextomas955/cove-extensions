@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
-import { withQueryClient } from "../common/lib/testQueryClient";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../common/lib/testAnswers";
 import {
   REGISTERED,
@@ -306,42 +306,32 @@ const WEBHOOK_MISSING = reading(
   check("callback", "failed", "notRegistered"),
 );
 
+// The connection and webhook steps each have their own control, which tests as Check again does.
 test.each([
-  { at: "the connection step", view: UNREACHABLE },
-  { at: "the webhook step", view: WEBHOOK_MISSING },
-])(
-  "at $at, the step's own control is the only test and Check again is absent",
-  async ({ view }) => {
-    onRoute("GET", "setup", view);
-    render(
-      withQueryClient(
-        <Status webhookForm={<button type="button">Connect Whisparr to Cove</button>} />,
-      ),
-    );
-
-    await screen.findByRole("listitem", { current: "step" });
-    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  { at: "the connection step", answer: () => UNREACHABLE, places: [] },
+  { at: "the webhook step", answer: () => WEBHOOK_MISSING, places: [] },
+  { at: "the checks step", answer: () => RENAMING_ON, places: ["in the step"] },
+  { at: "a ready setup", answer: () => SETUP_READY, places: ["in the card"] },
+  {
+    at: "a setup read that failed",
+    answer: () => Promise.reject(new Error("nothing answered")),
+    places: ["in the card"],
   },
-);
-
-test("at the checks step, Check again is in the step and not in the card's header", async () => {
-  onRoute("GET", "setup", RENAMING_ON);
-  render(withQueryClient(<Status />));
-
-  const control = await screen.findByRole("button", { name: "Check again" });
-  expect(screen.getAllByRole("button", { name: "Check again" })).toHaveLength(1);
-  expect(control.closest("header")).toBeNull();
-  expect(control.closest("li")).toBe(screen.getByRole("listitem", { current: "step" }));
-});
-
-test.each([
-  { at: "a ready setup", answer: () => SETUP_READY },
-  { at: "a setup read that failed", answer: () => Promise.reject(new Error("nothing answered")) },
-])("at $at, Check again is offered once", async ({ answer }) => {
+])("at $at, Check again is offered: $places", async ({ answer, places }) => {
   onRoute("GET", "setup", answer);
-  render(withQueryClient(<Status />));
+  const client = createTestQueryClient();
+  render(withQueryClient(<Status />, client));
+  await waitFor(() => {
+    expect(callsTo("GET", "setup")).not.toEqual([]);
+    expect(client.isFetching()).toBe(0);
+  });
 
-  expect(await screen.findAllByRole("button", { name: "Check again" })).toHaveLength(1);
+  const step = screen.queryByRole("listitem", { current: "step" });
+  expect(
+    screen
+      .queryAllByRole("button", { name: "Check again" })
+      .map((control) => (step?.contains(control) === true ? "in the step" : "in the card")),
+  ).toEqual(places);
 });
 
 test("until a library sync has run, the status leads to it in place of the line that no import came", async () => {

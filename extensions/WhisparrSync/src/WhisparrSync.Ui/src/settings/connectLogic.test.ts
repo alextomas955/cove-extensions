@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
 import { CONNECTED } from "../common/lib/testAnswers";
 import type { ConnectionFailureKind, ConnectionTestView } from "../wire";
@@ -9,59 +9,62 @@ import {
 } from "./settingsCopy";
 import { testOutcome, testUnavailability } from "./connectLogic";
 
-// Transcribed by hand from the C# enum, less "connected". A list derived from the module under test
-// would always agree.
-const REFUSAL_KINDS: readonly ConnectionFailureKind[] = [
-  "notConfigured",
-  "unreachable",
-  "keyRejected",
-  "notTheWhisparrApi",
-  "versionNotManaged",
-];
+const WHISPARR = "http://whisparr:6969";
 
-type RefusalValues = Pick<ConnectionTestView, "address" | "version" | "otherApplication">;
+const NO_VALUES = { address: null, version: null, otherApplication: null };
 
-const NO_REFUSAL_VALUES: RefusalValues = { address: null, version: null, otherApplication: null };
-
-// All values present, so a sentence that names one is exercised naming it.
-const NAMED: RefusalValues = {
-  address: "http://whisparr:6969",
-  version: "9.9.9.9999",
-  otherApplication: null,
-};
-
-function sentenceForKind(kind: ConnectionFailureKind, values: RefusalValues): string {
-  const outcome = testOutcome(
-    {
-      kind: "answered",
-      sent: { body: { address: "http://whisparr:6969", apiKey: "typed" } },
-      answer: { ...CONNECTED, ...values, kind },
-    },
-    "",
-  );
-  return outcome?.sentence ?? "";
-}
-
-describe("the four refusals are never collapsed", () => {
-  it("gives every kind a sentence with something in it", () => {
-    for (const kind of REFUSAL_KINDS) {
-      expect(sentenceForKind(kind, NAMED).trim(), kind).not.toBe("");
-    }
-  });
-
-  it("gives no two kinds the same sentence", () => {
-    const sentences = REFUSAL_KINDS.map((kind) => sentenceForKind(kind, NAMED));
-    expect(new Set(sentences).size).toBe(REFUSAL_KINDS.length);
-  });
-
-  it("still says something when the response named no values", () => {
-    for (const kind of REFUSAL_KINDS) {
-      expect(sentenceForKind(kind, NO_REFUSAL_VALUES).trim(), kind).not.toBe("");
-    }
-    expect(
-      new Set(REFUSAL_KINDS.map((kind) => sentenceForKind(kind, NO_REFUSAL_VALUES))).size,
-    ).toBe(REFUSAL_KINDS.length);
-  });
+// Transcribed by hand. A sentence derived from the module under test would always agree.
+test.each<
+  [ConnectionFailureKind, Partial<Pick<ConnectionTestView, keyof typeof NO_VALUES>>, string]
+>([
+  [
+    "notConfigured",
+    { address: WHISPARR },
+    "Enter the full Whisparr address, with http:// or https://.",
+  ],
+  [
+    "unreachable",
+    { address: WHISPARR },
+    "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
+  ],
+  ["unreachable", {}, "Cove could not reach Whisparr. Start Whisparr, or correct the address."],
+  ["keyRejected", { address: WHISPARR }, "Whisparr refused the API key."],
+  [
+    "notTheWhisparrApi",
+    { address: WHISPARR },
+    "http://whisparr:6969 is not the Whisparr API. Check the address and any URL base.",
+  ],
+  [
+    "notTheWhisparrApi",
+    {},
+    "The Whisparr address is not the Whisparr API. Check the address and any URL base.",
+  ],
+  [
+    "versionNotManaged",
+    { address: WHISPARR, version: "2.2.0.231" },
+    "That address is Whisparr 2.2.0.231. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+  ],
+  [
+    "versionNotManaged",
+    {},
+    "That address is Whisparr an unnamed version. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+  ],
+  [
+    "versionNotManaged",
+    { address: WHISPARR, version: "5.14.0.9383", otherApplication: "Radarr" },
+    "That address is Radarr 5.14.0.9383. Enter the Whisparr v5 address.",
+  ],
+])("a test that ends as %s, with %o, says: %s", (kind, values, sentence) => {
+  expect(
+    testOutcome(
+      {
+        kind: "answered",
+        sent: { body: { address: WHISPARR, apiKey: "typed" } },
+        answer: { ...CONNECTED, ...NO_VALUES, ...values, kind },
+      },
+      "",
+    ),
+  ).toEqual({ kind: "error", sentence });
 });
 
 describe("a test that runs", () => {
@@ -75,50 +78,6 @@ describe("a test that runs", () => {
         "http://stored:6969",
       ),
     ).toEqual({ kind: "muted", sentence });
-  });
-});
-
-describe("what each refusal names", () => {
-  it("names the address that was tried when nothing answered", () => {
-    expect(sentenceForKind("unreachable", NAMED)).toContain(NAMED.address);
-  });
-
-  it("names the address that answered as something else", () => {
-    expect(sentenceForKind("notTheWhisparrApi", NAMED)).toContain(NAMED.address);
-  });
-
-  it("names the version found on a version it does not manage", () => {
-    expect(sentenceForKind("versionNotManaged", NAMED)).toContain("9.9.9.9999");
-  });
-
-  it("sends an unreachable address to the address and to Whisparr, not to waiting", () => {
-    expect(sentenceForKind("unreachable", NAMED)).toBe(
-      "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
-    );
-  });
-
-  it("tells an earlier Whisparr that only v5 works", () => {
-    expect(sentenceForKind("versionNotManaged", { ...NAMED, version: "2.2.0.231" })).toBe(
-      "That address is Whisparr 2.2.0.231. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
-    );
-  });
-
-  it("names the other application from the value that instance sent", () => {
-    const sentence = sentenceForKind("versionNotManaged", {
-      address: NAMED.address,
-      version: "5.14.0.9383",
-      otherApplication: "Radarr",
-    });
-
-    expect(sentence).toContain("Radarr");
-    expect(sentence).toContain("5.14.0.9383");
-  });
-
-  it("sends a turned-down key to the key rather than to the address", () => {
-    const sentence = sentenceForKind("keyRejected", NAMED);
-
-    expect(sentence).toContain("key");
-    expect(sentence).not.toContain(NAMED.address);
   });
 });
 

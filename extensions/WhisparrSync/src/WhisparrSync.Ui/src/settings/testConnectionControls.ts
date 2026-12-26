@@ -10,9 +10,7 @@ import type { UseSettingsDraft } from "./useSettingsDraft";
 
 export const STORED = STORED_SETTINGS.connection;
 
-function settingsWith(
-  connection: WhisparrSyncConnectionSettingsView,
-): WhisparrSyncSettingsView {
+function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
   return { ...STORED_SETTINGS, connection };
 }
 
