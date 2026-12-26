@@ -34,6 +34,9 @@ export const IMPORT_FIX_THEN_TRY_AGAIN =
 /** Clears every listed file and the count of the files not listed. Nothing is imported. */
 export const IMPORT_DISMISS = "Dismiss all";
 
+/** Why Dismiss all cannot be pressed again while Cove clears the files. */
+export const IMPORT_IS_BEING_CLEARED = "Cove is clearing the list.";
+
 /** What the confirmation in front of Dismiss all states. */
 export const IMPORT_DISMISS_CONFIRM = "Cove stops listing these files. No file is deleted.";
 

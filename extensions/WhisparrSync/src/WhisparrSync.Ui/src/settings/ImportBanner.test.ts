@@ -294,6 +294,20 @@ test("Dismiss all asks first, then clears what the server recorded and takes the
   expect(callsTo("POST", "import/banner/dismiss").map((call) => call.body)).toEqual([view]);
 });
 
+test("while the list is cleared, Dismiss all says that Cove is clearing it", async () => {
+  onRoute("POST", "import/banner/dismiss", neverAnswers);
+  const user = mount(RETRYABLE);
+
+  await user.click(await screen.findByRole("button", { name: "Dismiss all" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
+
+  const control = await screen.findByRole("button", {
+    name: "Dismiss all. Cove is clearing the list.",
+  });
+  expect(control.title).toBe("Dismiss all. Cove is clearing the list.");
+  expect(control.getAttribute("aria-disabled")).toBe("true");
+});
+
 test("Cancel in front of Dismiss all clears nothing", async () => {
   const user = mount(bannerOf(bannerLineFor("/media", 2, 1)));
 

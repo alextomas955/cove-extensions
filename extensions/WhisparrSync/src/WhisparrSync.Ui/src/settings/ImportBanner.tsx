@@ -22,6 +22,7 @@ import {
   IMPORT_DISMISS,
   IMPORT_DISMISS_CONFIRM,
   IMPORT_FIX_THEN_TRY_AGAIN,
+  IMPORT_IS_BEING_CLEARED,
   IMPORT_NOT_CHECKED,
   IMPORT_NOT_FINISHED,
   IMPORT_SOME_FILES,
@@ -137,7 +138,7 @@ export function ImportBanner({
               name={IMPORT_DISMISS}
               variant="ghost"
               className={ROW_BUTTON_CLASS}
-              reason={dismissing ? WAITING_FOR_WHISPARR : null}
+              reason={dismissing ? IMPORT_IS_BEING_CLEARED : null}
               busy={dismissing}
               onClick={() => {
                 setConfirming(true);
