@@ -47,6 +47,8 @@ internal sealed class NotificationPort(
     // under this name when the address matches, so RegistrationGate serialises find-then-write.
     internal const string RegistrationName = "Cove Whisparr Sync";
 
+    private const string FieldsMember = "fields";
+
     internal const string UrlField = "url";
 
     internal const string MethodField = "method";
@@ -265,8 +267,11 @@ internal sealed class NotificationPort(
         var answered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
         return (Parsed(answered) as JsonArray)?
             .OfType<JsonObject>()
-            .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation);
+            .FirstOrDefault(IsWebhook);
     }
+
+    private static bool IsWebhook(JsonObject entry)
+        => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation;
 
     // A webhook added by hand carries whatever name the person gave it, so an entry is also this
     // extension's when it is a Webhook calling this extension's route.
@@ -276,7 +281,7 @@ internal sealed class NotificationPort(
             ?? list.OfType<JsonObject>().FirstOrDefault(CallsThisRoute);
 
     private bool CallsThisRoute(JsonObject entry)
-        => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation
+        => IsWebhook(entry)
             && FieldValue(entry, UrlField) is JsonValue url
             && url.TryGetValue<string>(out var text)
             && Uri.TryCreate(text, UriKind.Absolute, out var parsed)
@@ -301,7 +306,7 @@ internal sealed class NotificationPort(
             body[flag] = !IsSelfRaised(flag);
         }
 
-        body["fields"] = FieldsFor(callbackAddress, secret);
+        body[FieldsMember] = FieldsFor(callbackAddress, secret);
         return body;
     }
 
@@ -329,7 +334,7 @@ internal sealed class NotificationPort(
             body[trigger] = true;
         }
 
-        var fields = body["fields"] as JsonArray ?? [];
+        var fields = body[FieldsMember] as JsonArray ?? [];
         var merged = new JsonArray();
         foreach (var field in fields.OfType<JsonObject>())
         {
@@ -348,7 +353,7 @@ internal sealed class NotificationPort(
             merged.Add(added.DeepClone());
         }
 
-        body["fields"] = merged;
+        body[FieldsMember] = merged;
         return body;
     }
 
@@ -455,7 +460,7 @@ internal sealed class NotificationPort(
                 "A listed notification carried no id, so there is nothing to update in place.");
 
     private static JsonNode? FieldValue(JsonObject entry, string name)
-        => (entry["fields"] as JsonArray)?
+        => (entry[FieldsMember] as JsonArray)?
             .OfType<JsonObject>()
             .FirstOrDefault(field => WhisparrPayloadReader.Text(field, "name") == name)?["value"];
 

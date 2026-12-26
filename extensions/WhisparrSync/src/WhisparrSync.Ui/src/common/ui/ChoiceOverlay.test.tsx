@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import type { ComponentProps } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ChoiceOverlay, type ChoiceLink, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
@@ -30,7 +30,7 @@ function draw({
   rows?: readonly ChoiceRow[];
   notice?: ChoiceNotice | null;
   links?: readonly ChoiceLink[];
-  anchor?: DOMRect;
+  anchor?: HTMLElement;
   state?: ComponentProps<typeof ChoiceOverlay>["state"];
   tryAgain?: ComponentProps<typeof ChoiceOverlay>["tryAgain"];
   chosen?: (row: ChoiceRow | null) => void;
@@ -48,6 +48,12 @@ function draw({
       anchor={anchor}
     />,
   );
+}
+
+function controlAt(rect: DOMRect): HTMLElement {
+  const control = document.createElement("button");
+  control.getBoundingClientRect = () => rect;
+  return control;
 }
 
 function items(): HTMLElement[] {
@@ -231,7 +237,7 @@ test("a link opens its page in a new tab after a separator, and closes the panel
   const link = screen.getByRole("menuitem", { name: "Open in Whisparr" });
   expect(link.getAttribute("href")).toBe("http://whisparr:6969/studio/1");
   expect(link.getAttribute("target")).toBe("_blank");
-  expect(link.previousElementSibling?.getAttribute("role")).toBe("separator");
+  expect(link.previousElementSibling?.tagName).toBe("HR");
 
   link.addEventListener("click", (event) => {
     event.preventDefault();
@@ -282,14 +288,14 @@ test.each([
 
 // jsdom lays nothing out, so the rows' height is stated. The viewport is jsdom's 1024 by 768.
 test.each([
-  { at: "the top", anchor: new DOMRect(400, 40, 160, 32), placed: { top: "76px", bottom: "" } },
-  { at: "the bottom", anchor: new DOMRect(400, 700, 160, 32), placed: { top: "", bottom: "72px" } },
-])("opens beside a control near $at of the window, on the side with room", ({ anchor, placed }) => {
+  { at: "the top", rect: new DOMRect(400, 40, 160, 32), placed: { top: "76px", bottom: "" } },
+  { at: "the bottom", rect: new DOMRect(400, 700, 160, 32), placed: { top: "", bottom: "72px" } },
+])("opens beside a control near $at of the window, on the side with room", ({ rect, placed }) => {
   const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(240);
   onTestFinished(() => {
     height.mockRestore();
   });
-  draw({ anchor });
+  draw({ anchor: controlAt(rect) });
 
   const panel = screen.getByRole("menu").parentElement;
   expect({ top: panel?.style.top, bottom: panel?.style.bottom }).toEqual(placed);
@@ -300,7 +306,43 @@ test("opens below a control with room under it, even where there is more room ab
   onTestFinished(() => {
     height.mockRestore();
   });
-  draw({ anchor: new DOMRect(400, 500, 160, 32) });
+  draw({ anchor: controlAt(new DOMRect(400, 500, 160, 32)) });
 
   expect(screen.getByRole("menu").parentElement?.style.top).toBe("536px");
+});
+
+test("the panel stays in the window when a resize moves its control below the fold", () => {
+  const control = controlAt(new DOMRect(400, 700, 160, 32));
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(240);
+  onTestFinished(() => {
+    height.mockRestore();
+  });
+  draw({ anchor: control });
+
+  control.getBoundingClientRect = () => new DOMRect(400, 1100, 160, 32);
+  fireEvent(window, new Event("resize"));
+
+  expect(screen.getByRole("menu").parentElement?.style.bottom).toBe("8px");
+});
+
+test("the panel moves with the control that was pressed when the window gets narrower", () => {
+  const control = controlAt(new DOMRect(800, 100, 90, 24));
+  draw({ anchor: control });
+  const panel = screen.getByRole("menu").parentElement;
+  expect({ top: panel?.style.top, right: panel?.style.right }).toEqual({
+    top: "128px",
+    right: "134px",
+  });
+  vi.stubGlobal("innerWidth", 390);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+
+  control.getBoundingClientRect = () => new DOMRect(200, 160, 90, 24);
+  fireEvent(window, new Event("resize"));
+
+  expect({ top: panel?.style.top, right: panel?.style.right }).toEqual({
+    top: "188px",
+    right: "94px",
+  });
 });

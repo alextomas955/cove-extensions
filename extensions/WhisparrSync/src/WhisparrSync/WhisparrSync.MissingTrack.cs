@@ -145,7 +145,7 @@ public sealed partial class WhisparrSync
         var (identities, cache, work, _) = entry;
         var (_, scopes, _) = work;
 
-        var (monitoring, listedScenesUnmarked) = await MonitorResolvedAsync(
+        var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(kind, coveId),
             target,
             identities,

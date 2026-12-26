@@ -25,6 +25,7 @@ import {
   unsavedFieldsSentence,
 } from "./settingsCopy";
 import { isAddressEdit } from "./connectLogic";
+import { webAddressRefusal } from "./setupStatusLogic";
 
 /** Everything the page's plain settings controls hold, and everything one save writes. */
 export interface SettingsDraft {
@@ -126,10 +127,13 @@ export function saveUnavailability(
   view: WhisparrSyncSettingsView,
   draft: SettingsDraft,
 ): string | null {
-  if (!unsavedFields(view, draft).includes("address") || keyWriteFor(draft) !== "keep") return null;
-  return draft.address.trim() === ""
-    ? CONNECT_NEEDS_AN_ADDRESS_FIRST
-    : SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS;
+  const unsaved = unsavedFields(view, draft);
+  if (unsaved.includes("address") && keyWriteFor(draft) === "keep") {
+    return draft.address.trim() === ""
+      ? CONNECT_NEEDS_AN_ADDRESS_FIRST
+      : SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS;
+  }
+  return unsaved.includes("webAddress") ? webAddressRefusal(draft.webAddress) : null;
 }
 
 /**

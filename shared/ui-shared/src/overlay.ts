@@ -142,7 +142,8 @@ export function useOverlayKeys(
       // rows re-enable. An arrow press from there enters the list at the end it points at, in
       // both directions; a wrap from inside the list is the modulus.
       const entering = down ? 0 : list.length - 1;
-      const next = current < 0 ? entering : (current + (down ? 1 : list.length - 1)) % list.length;
+      const step = down ? 1 : list.length - 1;
+      const next = current < 0 ? entering : (current + step) % list.length;
       list[next]?.focus();
     }
 
@@ -173,7 +174,8 @@ export function useOverlayKeys(
         (el) => el === row || !rows.includes(el),
       );
       const at = stops.indexOf(active);
-      return at < 0 ? undefined : stops[at + (back ? -1 : 1)];
+      if (at < 0) return undefined;
+      return stops[back ? at - 1 : at + 1];
     }
 
     // Tab leaves a menu, as in the WAI-ARIA menu button pattern. The browser moves the focus after

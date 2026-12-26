@@ -33,10 +33,10 @@ const MIN_ROOM = 160;
 const CENTRED: CSSProperties = { top: "20vh", left: "50%", transform: "translateX(-50%)" };
 
 /**
- * The control an overlay belongs to: the element itself, which the overlay follows through a scroll
- * or a resize, or the rectangle it had when it was pressed.
+ * The control an overlay belongs to, which the overlay follows through a scroll or a resize: a ref
+ * to it, or the element that was pressed.
  */
-export type Anchor = RefObject<HTMLElement | null> | DOMRect;
+export type Anchor = RefObject<HTMLElement | null> | HTMLElement;
 
 export interface AnchoredPlacement {
   /** The style placing the overlay beside its control. */
@@ -52,7 +52,8 @@ export interface AnchoredPlacement {
 }
 
 function rectOf(anchor: Anchor): DOMRect | null {
-  return "current" in anchor ? (anchor.current?.getBoundingClientRect() ?? null) : anchor;
+  const control = "current" in anchor ? anchor.current : anchor;
+  return control?.getBoundingClientRect() ?? null;
 }
 
 /**
@@ -79,7 +80,10 @@ export function useAnchoredTo(
       const rect = rectOf(anchor);
       if (rect === null) return;
       const roomBelow = window.innerHeight - rect.bottom - OFFSET - GUTTER;
-      const roomAbove = rect.top - OFFSET - GUTTER;
+      // A narrower window can move the control below the fold. The overlay then stays at the bottom of
+      // the window.
+      const bottom = Math.max(GUTTER, window.innerHeight - rect.top + OFFSET);
+      const roomAbove = window.innerHeight - bottom - GUTTER;
       const needed = overlayRef.current?.scrollHeight ?? 0;
       const above = needed > roomBelow && roomAbove > roomBelow;
       const right = Math.min(
@@ -89,7 +93,7 @@ export function useAnchoredTo(
       setPlacement(
         above
           ? {
-              at: { bottom: window.innerHeight - rect.top + OFFSET, right },
+              at: { bottom, right },
               availableHeight: Math.max(MIN_ROOM, roomAbove),
             }
           : {
@@ -100,8 +104,6 @@ export function useAnchoredTo(
     };
 
     place();
-    // A rectangle cannot be measured again, so only an element is followed.
-    if (!("current" in anchor)) return;
     window.addEventListener("resize", place);
     // Capture, so the overlay follows a scroll of any container between it and the document rather
     // than only of the document itself.

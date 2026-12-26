@@ -9,7 +9,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { ProgressBar, Spinner } from "@cove-extensions/ui-shared";
 
-import type { SceneDetailView, SceneDownload, WhisparrEntityState } from "../wire";
+import type { SceneDetailView, SceneDownload } from "../wire";
 import {
   useCanChangeWhisparr,
   useCanOpenSettings,
@@ -22,7 +22,11 @@ import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { OFF_SCREEN } from "../common/ui/offScreen";
 import { MarkedOutcomeLine } from "../common/ui/OutcomeLine";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
-import { NOT_LINKED_MARKER, STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
+import {
+  NOT_LINKED_MARKER,
+  STATE_VOCABULARY,
+  type StateDescription,
+} from "../common/ui/stateVocabularyLogic";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
@@ -52,7 +56,11 @@ import {
   fileNotice,
   isHeld,
   sceneControls,
+  sceneMark,
   sceneReadRefusal,
+  type SceneControls,
+  type SceneMark,
+  type SceneStatusLine,
 } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
@@ -76,11 +84,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
 
   const region = deriveAsyncRegionState(scene.read);
   const view = scene.view;
-  const chip: WhisparrEntityState | null =
-    view?.state ?? (region.status === "reading" ? null : "statusUnknown");
-  const notLinked =
-    view?.refusal === "noIdentityInThisNamespace" ||
-    view?.refusal === "severalIdentitiesInThisNamespace";
+  const mark = sceneMark(view, region.status === "reading");
   const couldNotBeRead = (
     <Problem
       reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
@@ -104,9 +108,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         ref={heading}
         role="group"
         aria-label={
-          chip === null
-            ? WHISPARR_LOGO_NAME
-            : `${WHISPARR_LOGO_NAME}, ${(notLinked ? NOT_LINKED_MARKER : STATE_VOCABULARY[chip]).label}`
+          mark === null ? WHISPARR_LOGO_NAME : `${WHISPARR_LOGO_NAME}, ${describeMark(mark).label}`
         }
         tabIndex={-1}
         className="flex items-center justify-between focus:outline-none"
@@ -114,7 +116,7 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
         <h3>
           <WhisparrHeading className="text-sm font-semibold uppercase tracking-wide text-muted" />
         </h3>
-        {notLinked ? <NotLinkedChip /> : chip === null ? null : <StateChip state={chip} />}
+        {mark !== null && <MarkChip mark={mark} />}
       </div>
       <AsyncRegion
         state={region}
@@ -138,6 +140,14 @@ export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   );
 }
 
+function describeMark(mark: SceneMark): StateDescription {
+  return mark === "notLinked" ? NOT_LINKED_MARKER : STATE_VOCABULARY[mark];
+}
+
+function MarkChip({ mark }: Readonly<{ mark: SceneMark }>) {
+  return mark === "notLinked" ? <NotLinkedChip /> : <StateChip state={mark} />;
+}
+
 function Problem({
   reason,
   coveLinks,
@@ -150,7 +160,7 @@ function Problem({
 }>) {
   return (
     <Notice tone="problem" text={noticeTextOf(reason)} coveLinks={coveLinks}>
-      {onTryAgain === null ? null : (
+      {onTryAgain !== null && (
         <DisabledControl name={TRY_AGAIN} reason={null} onClick={onTryAgain} variant="ghost" fill />
       )}
     </Notice>
@@ -188,13 +198,13 @@ function SceneSurface({
 
   return (
     <>
-      {stale ? (
+      {stale && (
         <Problem
           reason={staleReason}
           coveLinks={coveLinks}
           onTryAgain={scene.readRefused ? null : scene.retry}
         />
-      ) : null}
+      )}
       {refusal === null ? (
         <ReadScene
           scene={scene}
@@ -233,9 +243,8 @@ function ReadScene({
 }>) {
   const offered = sceneControls(view);
   const linkRunning = scene.linkRun?.state === "running";
+  const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, linkRunning) : null;
-  // Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this.
-  const blockedDownload = view.download != null ? downloadNotice(view.download) : null;
   const acting = scene.acting || scene.linking;
   const checkingSetup = setupReason === SETUP_IS_BEING_CHECKED;
   const blocked = setupReason ?? (acting ? WAITING_FOR_WHISPARR : null);
@@ -260,30 +269,19 @@ function ReadScene({
         run: scene.linkRun,
       });
 
-  // Not drawn for controls that cannot be pressed. What a search can download is not drawn over the
-  // line that says a search started.
-  const captions =
-    setupReason === null
-      ? [
-          verbLine === null || verbLine.failed ? offered.caption : null,
-          offered.excludeCaption,
-        ].filter((sentence) => sentence !== null)
-      : [];
+  // Not drawn for controls that cannot be pressed.
+  const captions = setupReason === null ? captionsFor(offered, verbLine) : [];
 
   return (
     <>
-      {offered.explanation === null ? null : (
+      {offered.explanation !== null && (
         <p className="text-sm text-secondary">{offered.explanation}</p>
       )}
-      {view.state === "statusUnknown" ? (
-        <Problem reason={statusNotRead("scene")} coveLinks={coveLinks} onTryAgain={tryAgain} />
-      ) : view.profileReadDidNotComplete ? (
-        <Problem reason={SCENE_PROFILE_NOT_READ} coveLinks={coveLinks} onTryAgain={tryAgain} />
-      ) : null}
-      {!canChange || setupReason === null || checkingSetup ? null : (
+      {unread !== null && <Problem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />}
+      {canChange && setupReason !== null && !checkingSetup && (
         <Problem reason={setupReason} coveLinks={coveLinks} />
       )}
-      {file === null ? null : (
+      {file !== null && (
         <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
           <DisabledControl
             name={linkRunning ? SCENE_LINKING : SCENE_LINK_MY_FILE}
@@ -294,14 +292,10 @@ function ReadScene({
           />
         </Notice>
       )}
-      {blockedDownload === null ? null : (
-        <Notice tone="problem" text={blockedDownload} coveLinks={coveLinks} />
-      )}
-      {view.download != null && blockedDownload === null ? (
-        <DownloadProgress download={view.download} />
-      ) : null}
-      {isHeld(view.state) ? <SceneFacts view={view} /> : null}
-      {canChange && offered.controls.length > 0 ? (
+      {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
+      {view.download != null && <Download download={view.download} coveLinks={coveLinks} />}
+      {isHeld(view.state) && <SceneFacts view={view} />}
+      {canChange && offered.controls.length > 0 && (
         <div className="space-y-2">
           <div className="flex gap-2">
             {offered.controls.map((control) => (
@@ -318,14 +312,10 @@ function ReadScene({
               />
             ))}
           </div>
-          {captions.length === 0 ? null : (
-            <p className="text-xs text-secondary">{captions.join(" ")}</p>
-          )}
+          {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
-      ) : null}
-      {canChange ? null : (
-        <p className="text-sm text-secondary">{CHANGE_NEEDS_CONFIGURE_PERMISSION}</p>
       )}
+      {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_CONFIGURE_PERMISSION}</p>}
       <div>
         <p role="status" aria-live="polite">
           {canChange && (checkingSetup || acting) ? (
@@ -333,10 +323,10 @@ function ReadScene({
               <Spinner />
               {checkingSetup ? SETUP_IS_BEING_CHECKED : WAITING_FOR_WHISPARR}
             </span>
-          ) : linkRunning ? (
+          ) : (
             // The notice shows this sentence, and is not a live region.
-            <span style={OFF_SCREEN}>{SCENE_LINK_RUNNING}</span>
-          ) : null}
+            linkRunning && <span style={OFF_SCREEN}>{SCENE_LINK_RUNNING}</span>
+          )}
         </p>
         <MarkedOutcomeLine
           failed={line?.failed ?? false}
@@ -389,15 +379,39 @@ function SceneFooter({
   );
 }
 
+// What a search can download is not drawn over the line that says a search started.
+function captionsFor(offered: SceneControls, verbLine: SceneStatusLine | null): string[] {
+  const download = verbLine === null || verbLine.failed ? offered.caption : null;
+  return [download, offered.excludeCaption].filter((sentence) => sentence !== null);
+}
+
+/** The part of Whisparr's answer that did not arrive, or null where all of it did. */
+function partNotRead(view: SceneDetailView): string | null {
+  if (view.state === "statusUnknown") return statusNotRead("scene");
+  return view.profileReadDidNotComplete ? SCENE_PROFILE_NOT_READ : null;
+}
+
+function Download({
+  download,
+  coveLinks,
+}: Readonly<{ download: SceneDownload; coveLinks: boolean }>) {
+  const blocked = downloadNotice(download);
+  return blocked === null ? (
+    <DownloadProgress download={download} />
+  ) : (
+    <Notice tone="problem" text={blocked} coveLinks={coveLinks} />
+  );
+}
+
 function DownloadProgress({ download }: Readonly<{ download: SceneDownload }>) {
   const stage = downloadStage(download.stage);
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 text-sm text-foreground">
         <span>{stage}</span>
-        {download.percent === null ? null : <span>{`${String(download.percent)}%`}</span>}
+        {download.percent !== null && <span>{`${String(download.percent)}%`}</span>}
       </div>
-      {download.percent === null ? null : <ProgressBar percent={download.percent} label={stage} />}
+      {download.percent !== null && <ProgressBar percent={download.percent} label={stage} />}
     </div>
   );
 }

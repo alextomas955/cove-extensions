@@ -9,16 +9,16 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pollDelayMs, retryStatusRead, runHasStopped } from "../common/lib/runCompletion";
+import { followRunOptions, pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 
 import {
   whisparrSyncGetJobStatus,
-  whisparrSyncGetJobStatusOptions,
   whisparrSyncGetSyncPreviewOptions,
   whisparrSyncGetSyncPreviewQueryKey,
   whisparrSyncStartSyncPreviewMutation,
   whisparrSyncStartSyncRunMutation,
+  type BulkJobStatus,
   type SyncPreviewRead,
   type SyncPreviewView,
 } from "../wire";
@@ -73,6 +73,12 @@ export interface UseSyncLibrary {
   readonly sync: () => void;
 }
 
+function resultOf(run: BulkJobStatus | undefined): SyncRunResult | null {
+  if (run?.status !== "completed" || run.summary === null) return null;
+  // A sync counts a scene Whisparr already had as skipped, which is not a fault.
+  return { summary: run.summary, partial: (run.entitiesRefused ?? 0) > 0 };
+}
+
 export function useSyncLibrary(): UseSyncLibrary {
   const queryClient = useQueryClient();
   const [countJob, setCountJob] = useState<string | null>(null);
@@ -82,7 +88,7 @@ export function useSyncLibrary(): UseSyncLibrary {
   const [lastCounts, setLastCounts] = useState<SyncPreviewView | null>(null);
 
   const jobQuery = useQuery({
-    ...whisparrSyncGetJobStatusOptions({ path: { jobId: countJob ?? "" } }),
+    ...followRunOptions(countJob, () => POLL_MS),
     // The read that sees the count complete also reads the counts again, so a failed re-read fails
     // the count and the new counts arrive with its end.
     queryFn: async ({ signal }) => {
@@ -95,17 +101,6 @@ export function useSyncLibrary(): UseSyncLibrary {
         await queryClient.refetchQueries({ queryKey: PREVIEW_KEY }, { throwOnError: true });
       return job;
     },
-    enabled: countJob !== null,
-    // A job the server can no longer find is a count that did not finish, at once.
-    retry: retryStatusRead,
-    // A stopped job's status does not change, and a job read again after the server let it go
-    // would report a count that had finished as one that failed.
-    staleTime: Infinity,
-    refetchInterval: (query) =>
-      query.state.status === "error" ||
-      (query.state.data !== undefined && runHasStopped(query.state.data.status))
-        ? false
-        : POLL_MS,
   });
 
   const { mutate: enqueueCount, isPending: enqueuingCount } = useMutation({
@@ -160,7 +155,7 @@ export function useSyncLibrary(): UseSyncLibrary {
   // a reader is left unable to tell a long run from one that never started. A status that cannot be
   // read any more ends the wait as well, because the host's own job drawer reports the run.
   const syncJobQuery = useQuery({
-    ...whisparrSyncGetJobStatusOptions({ path: { jobId: syncJob ?? "" } }),
+    ...followRunOptions(syncJob),
     queryFn: async ({ signal }) => {
       try {
         const { data: run } = await whisparrSyncGetJobStatus({
@@ -175,14 +170,6 @@ export function useSyncLibrary(): UseSyncLibrary {
         throw error;
       }
     },
-    enabled: syncJob !== null,
-    retry: retryStatusRead,
-    staleTime: Infinity,
-    refetchInterval: (query) =>
-      query.state.status === "error" ||
-      (query.state.data !== undefined && runHasStopped(query.state.data.status))
-        ? false
-        : pollDelayMs(query.state.dataUpdateCount),
   });
   const syncStopped =
     syncJobQuery.isError ||
@@ -243,14 +230,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     recountFailed,
     syncRunning,
     runFailed: run !== undefined && runHasStopped(run.status) && run.status !== "completed",
-    runResult:
-      run?.status === "completed" && run.summary !== null
-        ? {
-            summary: run.summary,
-            // A sync counts a scene Whisparr already had as skipped, which is not a fault.
-            partial: (run.entitiesRefused ?? 0) > 0,
-          }
-        : null,
+    runResult: resultOf(run),
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,

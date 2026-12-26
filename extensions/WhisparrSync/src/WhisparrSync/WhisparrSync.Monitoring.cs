@@ -154,7 +154,7 @@ public sealed partial class WhisparrSync
 
         // No scope reaches the performer arm: the field a future-only scope is expressed through
         // exists on the studio resource and on no other.
-        var (monitoring, listedScenesUnmarked) = await MonitorResolvedAsync(
+        var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(entityKind, coveId),
             target,
             identities,
@@ -212,14 +212,14 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        return TypedResults.Ok(
-            await UnmonitorResolvedAsync(entityKind, coveId, target, identities, log, ct)
-                .ConfigureAwait(false));
+        var unmonitored = await UnmonitorResolvedAsync(entityKind, coveId, target, identities, log, ct)
+            .ConfigureAwait(false);
+        return TypedResults.Ok(unmonitored.View);
     }
 
     // Separate from the route so the bulk path reaches the same statement of the verb. Two
     // statements of one gesture is how a selection comes to behave differently from a click.
-    private static Task<EntityMonitoringView> UnmonitorResolvedAsync(
+    private static async Task<MonitorResolution> UnmonitorResolvedAsync(
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
@@ -227,7 +227,10 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        return ChangingHeldEntityAsync(kind, coveId, target, identities, log, Unmonitoring, ct);
+        var alreadyUnmonitored = false;
+        var view = await ChangingHeldEntityAsync(
+            kind, coveId, target, identities, log, Unmonitoring, ct).ConfigureAwait(false);
+        return new MonitorResolution(view, ListedScenesUnmarked: false, alreadyUnmonitored);
 
         async Task<EntityMonitoringView> Unmonitoring(
             HeldActing acting, int entityId, bool monitored, CancellationToken changeCt)
@@ -236,6 +239,7 @@ public sealed partial class WhisparrSync
             // held.
             if (!monitored)
             {
+                alreadyUnmonitored = true;
                 return EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
             }
 

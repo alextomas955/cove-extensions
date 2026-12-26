@@ -36,6 +36,18 @@ export interface SaveBarProps {
   outcome: SaveOutcome;
 }
 
+const DOT_CLASS: Record<SaveOutcome["kind"], string> = {
+  none: "bg-amber-400",
+  saved: "bg-green-400",
+  failed: "",
+};
+
+// A failure holds the bar until the next save answers. A live edit outranks a save that landed, so
+// the bar never reports a save while something is unsaved.
+function reportOf(dirty: boolean, outcome: SaveOutcome): SaveOutcome {
+  return dirty && outcome.kind === "saved" ? { kind: "none" } : outcome;
+}
+
 export function SaveBar({
   dirty,
   saving,
@@ -49,10 +61,7 @@ export function SaveBar({
 }: SaveBarProps) {
   if (!dirty && outcome.kind === "none") return null;
 
-  // A failure holds the bar until the next save answers. A live edit outranks a save that landed,
-  // so the bar never reports a save while something is unsaved.
-  const failure = outcome.kind === "failed" ? outcome.message : null;
-  const landed = !dirty && outcome.kind === "saved" ? outcome.message : null;
+  const report = reportOf(dirty, outcome);
 
   return (
     <div className="pointer-events-none sticky bottom-0 z-50 flex justify-center py-4">
@@ -67,26 +76,24 @@ export function SaveBar({
             the full-strength utility and the error dot resolved to no fill. The colour scale's custom
             property is declared whether or not a utility using it is, so inline the tone off that. */}
         <span
-          className={`h-2 w-2 shrink-0 rounded-full ${
-            failure !== null ? "" : landed !== null ? "bg-green-400" : "bg-amber-400"
-          }`}
-          style={failure !== null ? { backgroundColor: "var(--color-red-400)" } : undefined}
+          className={`h-2 w-2 shrink-0 rounded-full ${DOT_CLASS[report.kind]}`}
+          style={report.kind === "failed" ? { backgroundColor: "var(--color-red-400)" } : undefined}
         />
         {/* The minimum width is what makes the controls wrap below the sentence on a narrow screen:
             with no minimum, a flex-1 item counts as zero width and the row never wraps. */}
         <div className="min-w-56 flex-1">
-          {failure === null && landed === null ? summary : null}
+          {report.kind === "none" && summary}
           {/* Mounted with the bar and empty until a save answers: a live region announces only text
               inserted after it is in the tree. */}
           <div role="status" aria-live="polite">
-            {failure !== null ? (
-              <StatusText kind="error">{failure}</StatusText>
-            ) : landed !== null ? (
-              <StatusText kind="success">{landed}</StatusText>
-            ) : null}
+            {report.kind !== "none" && (
+              <StatusText kind={report.kind === "failed" ? "error" : "success"}>
+                {report.message}
+              </StatusText>
+            )}
           </div>
         </div>
-        {landed !== null ? null : (
+        {report.kind !== "saved" && (
           <div className="ml-auto flex shrink-0 items-center gap-3">
             {canDiscard ? (
               <Button variant="ghost" onClick={onDiscard} disabled={saving}>

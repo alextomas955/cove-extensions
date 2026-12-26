@@ -93,15 +93,12 @@ async function readBatch(
       answers: new Map(view.rows.map((row) => [String(row.coveId), row.reading])),
       moreNotAnswered: view.moreNotAnswered ?? false,
     };
-  } catch (failure) {
+  } catch (error) {
     // Every way the request itself can fail lands here, and each draws no badge on any card.
     // Without a reason on the page, the control was pressed and nothing happened.
-    recordRefusal(
-      kind,
-      isPermissionRefusal(failure) ? "statusNotPermitted" : "statusCouldNotBeRead",
-    );
+    recordRefusal(kind, isPermissionRefusal(error) ? "statusNotPermitted" : "statusCouldNotBeRead");
     emit();
-    throw failure;
+    throw error;
   }
 }
 

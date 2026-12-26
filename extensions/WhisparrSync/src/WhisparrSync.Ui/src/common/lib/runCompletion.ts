@@ -6,9 +6,14 @@
  * again once it has stopped, and reading it before then reports a state the next entity is about to
  * leave.
  */
+import { queryOptions } from "@tanstack/react-query";
 import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
 
-import { whisparrSyncGetJobStatus, type BulkJobState } from "../../wire";
+import {
+  whisparrSyncGetJobStatus,
+  whisparrSyncGetJobStatusOptions,
+  type BulkJobState,
+} from "../../wire";
 
 /** The states a run stops in. Total by type, so a state added to the wire enum fails this build. */
 const STOPPED: Record<BulkJobState, boolean> = {
@@ -37,12 +42,34 @@ export function pollDelayMs(asked: number): number {
 // a row say Cove no longer answers for it.
 const FAILED_POLLS_BEFORE_GIVING_UP = 5;
 
-/**
- * The `retry` of a query that follows a run. A status read that got no answer is sent again. An
- * answer that refuses it, such as a job that is gone, ends the follow.
- */
-export function retryStatusRead(failureCount: number, error: unknown): boolean {
+// A status read that got no answer is sent again. An answer that refuses it, such as a job that is
+// gone, ends the follow.
+function retryStatusRead(failureCount: number, error: unknown): boolean {
   return failureCount < FAILED_POLLS_BEFORE_GIVING_UP && !(error instanceof ApiError);
+}
+
+/**
+ * The query that follows the run `jobId` until it stops, or that stays idle while it is null.
+ *
+ * @param delayMs how long to wait before the next read, given how many have answered
+ */
+export function followRunOptions(
+  jobId: string | null,
+  delayMs: (asked: number) => number = pollDelayMs,
+) {
+  return queryOptions({
+    ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
+    enabled: jobId !== null,
+    retry: retryStatusRead,
+    // A stopped run's status does not change, and one read again after the server let it go would
+    // report a run that had finished as one that failed.
+    staleTime: Infinity,
+    refetchInterval: ({ state }) => {
+      const over =
+        state.status === "error" || (state.data !== undefined && runHasStopped(state.data.status));
+      return over ? false : delayMs(state.dataUpdateCount);
+    },
+  });
 }
 
 /**
@@ -55,8 +82,10 @@ export function retryStatusRead(failureCount: number, error: unknown): boolean {
  * @param jobId the run to wait for.
  */
 export async function whenRunEnds(jobId: string): Promise<void> {
+  let asked = 0;
   let failedInARow = 0;
-  for (let asked = 1; failedInARow < FAILED_POLLS_BEFORE_GIVING_UP; asked++) {
+  while (failedInARow < FAILED_POLLS_BEFORE_GIVING_UP) {
+    asked++;
     await new Promise((settle) => setTimeout(settle, pollDelayMs(asked)));
 
     try {

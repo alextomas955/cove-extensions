@@ -336,10 +336,11 @@ public sealed partial class WhisparrSync
         // longer a library path.
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var instance = stored.InstanceSettings;
+        var libraryRoots = library.ReadLibraryRoots();
         return TypedResults.Ok(
             OutboundRefusalProjector.View(
                 [.. instance.OutboundRefusals.Where(
-                    refusal => library.LibraryRoots.Any(root => SameRoot(root, refusal.Root)))],
+                    refusal => libraryRoots.Any(root => SameRoot(root, refusal.Root)))],
                 instance.OutboundMappings));
     }
 
@@ -375,7 +376,7 @@ public sealed partial class WhisparrSync
 
         // The host's own spelling of the root, not the caller's: what is stored has to key the same
         // way the sample-file read and the folder loop key it.
-        if (library.LibraryRoots.FirstOrDefault(root => SameRoot(root, request.CoveRoot))
+        if (library.ReadLibraryRoots().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
             is not { } coveRoot)
         {
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));

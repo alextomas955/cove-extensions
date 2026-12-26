@@ -77,13 +77,15 @@ export function answerSetupReadAgain(view: SetupCheckView = SETUP_READY): void {
   onRoute("POST", "setup/read-again", view);
 }
 
+const FULL_ACCESS: AccessView = { canChangeWhisparr: true, canOpenSettings: true };
+
 /**
  * A test client already holding `view` as the setup reading and `access` as what the account may
  * do, so a surface mounted over it states the reason from its first frame and sends neither read.
  */
 export function createSetupQueryClient(
   view: SetupCheckView = SETUP_READY,
-  access: AccessView = { canChangeWhisparr: true, canOpenSettings: true },
+  access: AccessView = FULL_ACCESS,
 ): QueryClient {
   const client = createTestQueryClient();
   client.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);

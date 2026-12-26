@@ -172,6 +172,56 @@ public sealed class BulkReadBackTests
         Assert.Equal(outcome, Assert.Single(progress.Units, unit => unit.UnitId != "linking").Outcome);
     }
 
+    [Fact]
+    public async Task UnmonitorCountsAStudioAlreadyUnmonitoredApartAndSkipsOneWhisparrDoesNotHave()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(nameof(IWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadStudioAsync),
+            RecordingWhisparrClient.Json(200, HeldMonitored),
+            RecordingWhisparrClient.Json(200, HeldUnmonitored),
+            RecordingWhisparrClient.Json(404, NotHeld));
+        int[] studios =
+        [
+            await host.SeedIdentifiedStudioAsync(),
+            await host.SeedIdentifiedStudioAsync(),
+            await host.SeedIdentifiedStudioAsync(),
+        ];
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(Studios, "unmonitor", studios);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            "1 studio unmonitored, 1 already unmonitored, 1 skipped.",
+            Assert.Single(progress.Summaries));
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Skipped],
+            progress.Units.Select(unit => unit.Outcome));
+    }
+
+    [Theory]
+    [InlineData("futureScenes", HeldMonitored)]
+    [InlineData("allScenes", HeldMonitoredAtAllScenes)]
+    public async Task MonitorCountsAStudioAlreadyMonitoredAtThatScopeApart(string scope, string held)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, held));
+        var studio = await host.SeedIdentifiedStudioAsync();
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(
+            $$"""{"entityType":"{{Studios}}","verb":"monitor","scope":"{{scope}}","entityIds":[{{studio}}]}""");
+        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.StartsWith(
+            "0 studios monitored, 1 already monitored.",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
     // The whole ordered call log is asserted rather than a count of one verb, so a request added
     // anywhere in the sequence fails here.
     [Fact]

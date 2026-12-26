@@ -62,25 +62,9 @@ export function MissingListActions({
 }>) {
   const [confirming, setConfirming] = useState<"monitor" | "unmonitor" | null>(null);
 
-  // A refused read answers size 0 as well, so size alone cannot tell an empty list from an unread
-  // one. Missing exclusions still leave a list to mark.
-  const listNotRead =
-    (read.failed && !read.hasContent) ||
-    (catalogue !== undefined &&
-      catalogue.refusal !== "none" &&
-      catalogue.refusal !== "whisparrExclusionsNotRead");
-  // A whole-list action covers the narrowing in the address, so the figure its confirmation states
-  // has to come from that narrowing.
-  const listIsChanging = catalogue === undefined || pageIsOutgoing;
   const runReason = runUnderWay ? WAITING_FOR_WHISPARR : null;
-  const listReason = listNotRead
-    ? MONITOR_ALL_LIST_NOT_READ
-    : listIsChanging
-      ? MISSING_LIST_IS_BEING_READ
-      : catalogue.catalogueSize === 0
-        ? MONITOR_ALL_HAS_NOTHING_TO_MARK
-        : null;
-  const monitorAllReason = setupReason ?? runReason ?? listReason;
+  const monitorAllReason =
+    setupReason ?? runReason ?? listReason(read, catalogue ?? null, pageIsOutgoing);
   // Dropped rather than hidden, so it does not come back by itself over the next list.
   if (confirming !== null && monitorAllReason !== null) setConfirming(null);
 
@@ -98,7 +82,7 @@ export function MissingListActions({
       {/* A studio's and a performer's catalogue is bounded by the entity, so the server can walk
           it. A tag's spans the library and is unbounded, so the controls are absent rather than
           disabled: nothing the reader can do would make them available. */}
-      {kind === "tag" ? null : (
+      {kind !== "tag" && (
         <>
           <ListAction
             name={MISSING_MONITOR_ALL}
@@ -119,7 +103,7 @@ export function MissingListActions({
         </>
       )}
 
-      {confirming === null || catalogue === undefined ? null : (
+      {confirming !== null && catalogue !== undefined && (
         <PortaledConfirm
           label={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
           message={
@@ -140,6 +124,25 @@ export function MissingListActions({
       )}
     </div>
   );
+}
+
+/** Why the list on screen cannot be marked as a whole, or null where it can. */
+function listReason(
+  read: AsyncRead,
+  catalogue: MissingPageView | null,
+  pageIsOutgoing: boolean,
+): string | null {
+  if (read.failed && !read.hasContent) return MONITOR_ALL_LIST_NOT_READ;
+  if (catalogue === null) return MISSING_LIST_IS_BEING_READ;
+  // A refused read answers size 0 as well, so size alone cannot tell an empty list from an unread
+  // one. Missing exclusions still leave a list to mark.
+  if (catalogue.refusal !== "none" && catalogue.refusal !== "whisparrExclusionsNotRead") {
+    return MONITOR_ALL_LIST_NOT_READ;
+  }
+  // A whole-list action covers the narrowing in the address, so the figure its confirmation states
+  // has to come from that narrowing.
+  if (pageIsOutgoing) return MISSING_LIST_IS_BEING_READ;
+  return catalogue.catalogueSize === 0 ? MONITOR_ALL_HAS_NOTHING_TO_MARK : null;
 }
 
 function ListAction({

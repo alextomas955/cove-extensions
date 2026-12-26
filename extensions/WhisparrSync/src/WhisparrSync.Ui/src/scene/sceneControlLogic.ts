@@ -81,6 +81,21 @@ const control = (
 export const isHeld = (state: WhisparrEntityState): state is "monitored" | "unmonitored" =>
   state === "monitored" || state === "unmonitored";
 
+/** What the tab's heading marks the scene as: its state, or that Whisparr was never asked for one. */
+export type SceneMark = WhisparrEntityState | "notLinked";
+
+/** The heading's mark for the last answer, or null while the first read is on its way. */
+export function sceneMark(view: SceneDetailView | null, reading: boolean): SceneMark | null {
+  if (view === null) return reading ? null : "statusUnknown";
+  switch (view.refusal) {
+    case "noIdentityInThisNamespace":
+    case "severalIdentitiesInThisNamespace":
+      return "notLinked";
+    default:
+      return view.state;
+  }
+}
+
 /** What the tab offers for a scene in the state its last read answered. */
 export function sceneControls(view: SceneDetailView): SceneControls {
   const nothing = {

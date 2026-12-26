@@ -12,7 +12,6 @@ import type { WhisparrSyncSettingsView } from "../wire";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { fullAddressNeeded } from "../common/ui/copy";
 import { Disclosure } from "./Disclosure";
 import {
   CONNECT_ADDRESS,
@@ -33,7 +32,7 @@ import {
 } from "./settingsCopy";
 import { invalidFieldOf, isAddressEdit, testOutcome, type TransientTest } from "./connectLogic";
 import { isFirstRun, type SettingsDraft } from "./settingsDraftLogic";
-import { isBareName, webAddressIsUnusable } from "./setupStatusLogic";
+import { isBareName, webAddressRefusal } from "./setupStatusLogic";
 
 export interface ConnectionFieldsProps {
   settings: WhisparrSyncSettingsView;
@@ -67,7 +66,7 @@ export function ConnectionFields({
   const webAddressErrorId = useId();
   // Read as the field is left, so the disclosure does not open and close while a name is typed.
   const [leftAddress, setLeftAddress] = useState(draft.address);
-  const webAddressUnusable = webAddressIsUnusable(draft.webAddress);
+  const webAddressError = webAddressRefusal(draft.webAddress);
   // The server keeps a stored key only for the address it was entered for.
   const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
   let keyHelper = CONNECT_API_KEY_WHERE;
@@ -139,19 +138,21 @@ export function ConnectionFields({
           {(id, helperId) => (
             <TextInput
               id={id}
-              describedBy={idList(helperId, webAddressUnusable ? webAddressErrorId : undefined)}
-              invalid={webAddressUnusable ? true : undefined}
+              describedBy={idList(
+                helperId,
+                webAddressError === null ? undefined : webAddressErrorId,
+              )}
+              invalid={webAddressError === null ? undefined : true}
               value={draft.webAddress}
               onChange={onWebAddressChange}
             />
           )}
         </Field>
-        {/* Said, not refused: a save still stores it, and links then use the Whisparr address. */}
-        {webAddressUnusable ? (
+        {webAddressError === null ? null : (
           <p id={webAddressErrorId} className="mt-1">
-            <StatusText kind="error">{fullAddressNeeded(CONNECT_WEB_ADDRESS)}</StatusText>
+            <StatusText kind="error">{webAddressError}</StatusText>
           </p>
-        ) : null}
+        )}
       </Disclosure>
     </>
   );

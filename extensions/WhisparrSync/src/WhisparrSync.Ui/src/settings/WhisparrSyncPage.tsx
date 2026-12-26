@@ -233,7 +233,7 @@ function Connected({
       />
 
       {/* While the connection fails, its form is in the setup card and nothing below can act. */}
-      {connecting ? null : (
+      {!connecting && (
         <>
           <SectionCard title={CONNECT_TITLE}>
             <div>
@@ -241,7 +241,7 @@ function Connected({
               <ConnectionRow name={CONNECT_ROW_TITLE} value={settings.connection.address}>
                 {connectionControls}
               </ConnectionRow>
-              {registers ? null : (
+              {!registers && (
                 <ConnectionRow
                   name={WEBHOOK_SECTION_TITLE}
                   value={coveAddress}

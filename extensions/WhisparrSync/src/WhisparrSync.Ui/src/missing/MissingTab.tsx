@@ -27,12 +27,17 @@ import {
   unmatchedVideosLine,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
 } from "../common/ui/copy";
-import { catalogueGap, type CatalogueGap } from "./missingIngestLogic";
+import { catalogueGap, type CatalogueGap, type EntityCatalogueReading } from "./missingIngestLogic";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
-import { deriveGridState, describeGridState, fillNames } from "./missingStatesLogic";
+import { deriveGridState, fillNames, layoutFor, listNotReadSentence } from "./missingStatesLogic";
 import { selectionOutcomeLine } from "./missingSelectionLogic";
-import type { MissingTrackOutcome, MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
+import type {
+  MissingPageView,
+  MissingTrackOutcome,
+  MissingUnmatchedVideos,
+  WhisparrEntityKind,
+} from "../wire";
 import { readEntityKind } from "./entityKindLogic";
 import { ListPage, useMultiSelect, type FindFilter } from "@cove/runtime/components";
 import {
@@ -56,8 +61,8 @@ import {
 import { MissingGrid } from "./MissingGrid";
 import { MissingListActions } from "./MissingListActions";
 import { MissingSelectionActions } from "./MissingSelectionActions";
-import { useMissing } from "./useMissing";
-import { MAX_PER_PAGE } from "./missingUrlLogic";
+import { useMissing, type EntryOfferState, type MissingState, type TrackState } from "./useMissing";
+import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 
 // Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
@@ -81,6 +86,43 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
 };
+
+// Null until the read of the offer has answered, so the panel's rows are never a guess. A read that
+// did not arrive opens the panel on the reason instead of leaving the press with no result.
+function entryChoiceOf(
+  offer: EntryOfferState,
+  provider: string,
+  entityName: string,
+): MissingEntryChoice | null {
+  switch (offer.kind) {
+    case "unread":
+    case "reading":
+      return null;
+    case "read":
+      return missingEntryChoice(offer.offer, provider, entityName);
+    case "failed":
+      return OFFER_NOT_READ;
+  }
+}
+
+function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
+  return track.kind === "refused"
+    ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
+    : null;
+}
+
+/**
+ * The sentence above the cards of a list that does not cover every scene, or null. A grid with no
+ * cards states its own reason.
+ */
+function lineAboveList(
+  page: MissingPageView | null,
+  entity: EntityCatalogueReading | undefined,
+  gap: CatalogueGap | null,
+): string | null {
+  if (page === null || page.cards.length === 0) return null;
+  return entity?.scope === "futureScenes" ? ONLY_NEW_RELEASES_LISTED : shortListLine(gap);
+}
 
 // The sentence above the cards of a list that is short for good or can still grow, or null where the
 // notice says more or nothing is short.
@@ -137,7 +179,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     track,
   } = useMissing(kind, coveId, view);
   // Where the add control that opened the panel sits, or null while the panel is closed.
-  const [choosingAt, setChoosingAt] = useState<DOMRect | null>(null);
+  const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
   const setupReason = useChangeReadiness();
   const canChange = useCanChangeWhisparr();
   const coveLinks = useCanOpenSettings();
@@ -146,15 +188,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   const provider = page?.providerName ?? THE_METADATA_SOURCE;
   const unmatchedVideos = page?.unmatchedVideos ?? null;
 
-  const loadedPageIds = useMemo(
-    () => (page?.cards ?? []).map((card) => card.providerSceneId),
-    [page],
-  );
-  const items = useMemo(() => loadedPageIds.map((id) => ({ id })), [loadedPageIds]);
-
-  // At the hook's preserve-on-items-change default of false, so the selection clears when the
-  // page under it changes and a tick always means a scene on screen.
-  const { selectedIds, toggle, selectIds, selectNone } = useMultiSelect(items);
+  const { loadedPageIds, selectedIds, toggle, selectIds, selectNone } = useTicks(state);
 
   const filter = findFilterOf(view);
   const onFilterChange = (next: FindFilter) => {
@@ -164,14 +198,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   const criteria = useMemo(() => criteriaFor(facets ?? [], view.filters), [facets, view.filters]);
   const objectFilter = useMemo(() => objectFilterOf(view.filters), [view.filters]);
 
-  // A page turn, a sort and a page size keep the list, so the count of the page on screen still
-  // holds. Another search or filter is another list, and its count is not read yet.
-  const narrowing = JSON.stringify([view.q, view.filters]);
-  const [countedNarrowing, setCountedNarrowing] = useState(narrowing);
-  if (page !== null && !state.pageIsOutgoing && countedNarrowing !== narrowing) {
-    setCountedNarrowing(narrowing);
-  }
-  const countNotRead = state.pageIsOutgoing && countedNarrowing !== narrowing;
+  const countNotRead = useCountNotRead(view, page !== null, state.pageIsOutgoing);
 
   const gap = page === null ? null : catalogueGap(page, state.entity, state.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
@@ -185,62 +212,24 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     entity: state.entity,
     arrival: state.arrival,
   });
-  const listIsIncomplete = gap?.cause === "notAsked" || gap?.cause === "adding";
-  // Drawn above cards alone. A grid with none states its own reason.
-  const listLine =
-    page === null || page.cards.length === 0
-      ? null
-      : state.entity?.scope === "futureScenes"
-        ? ONLY_NEW_RELEASES_LISTED
-        : shortListLine(gap);
-
-  const stated =
-    gridKind === null || gridKind === "statedByTheNotice" ? null : describeGridState(gridKind, gap);
-  // With nothing connected, or a caller Cove refuses the list, there is no list to search, refresh,
-  // mark or page through, so the grid's sentence stands alone. A refused read after a page landed
-  // still holds that page, so the page itself is no guide.
-  const gridStandsAlone = gridKind === "noInstanceConnected" || gridKind === "listNotPermitted";
-  // An entity Whisparr does not have, and one whose first scenes are still to be added, have nothing
-  // to search or mark either. Each says so with the control that adds them.
-  const noListYet = gridKind === "entityNotInWhisparr" || gridKind === "statedByTheNotice";
-
-  const showsControls = !gridStandsAlone && !noListYet;
-  // Cove's list page states a count, and with no list there is none to state.
-  const showsList = showsControls && stated?.noAnswerIsPossible !== true;
-  // A new read can answer, so the search and the filters stay.
-  const listNotRead = showsList && stated?.failed === true ? stated.sentence : null;
-
-  // The ticks are dropped once the run has finished, not when it starts: while it is under way the
-  // cards it covers say so, and a reader who could not see which ones were picked would have no
-  // idea what the run was working through. A run that left scenes unchanged keeps them, because the
-  // selection bar says so.
+  const layout = layoutFor(gridKind);
+  const showsList = layout === "list";
+  const listLine = lineAboveList(page, state.entity, gap);
+  const listNotRead = listNotReadSentence(gridKind);
   const runUnderWay = state.running !== null;
-  const runTookAll = !runUnderWay && state.bulk.kind === "atRest" && state.runRefusals === null;
-  useEffect(() => {
-    if (runTookAll) selectNone();
-  }, [runTookAll, selectNone]);
 
   // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
   // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
   const selectionLine = selectionOutcomeLine(state.bulk, state.runRefusals, provider, entityName);
   const lineAboveCards = selectedIds.size === 0 ? selectionLine : null;
 
-  // Refresh stands in Cove's list page where there is a list and on its own where there is none, so
-  // a read that changes which removes the pressed button and drops the focus it held.
-  const refreshButton = useRef<HTMLButtonElement>(null);
-  const pressedRefresh = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (pressedRefresh.current?.isConnected === false && document.activeElement === document.body) {
-      refreshButton.current?.focus();
-    }
-    pressedRefresh.current = null;
-  }, [showsList]);
+  const refreshButton = useRefreshFocus(showsList);
 
   const listActions = (
     <MissingListActions
-      refreshRef={refreshButton}
+      refreshRef={refreshButton.ref}
       onRefresh={() => {
-        pressedRefresh.current = refreshButton.current;
+        refreshButton.pressed();
         refresh();
       }}
       onMonitorAll={() => {
@@ -259,15 +248,12 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
     />
   );
 
-  const unmatchedLine =
-    unmatchedVideos === null || gridStandsAlone ? null : (
-      <p className="mb-3 text-sm text-secondary">
-        {fillNames(unmatchedVideosLine(unmatchedVideos), provider, entityName)}{" "}
-        <InAppLink href={unmatchedVideosAddress(unmatchedVideos)}>
-          {showUnmatchedVideos(unmatchedVideos.count)}
-        </InAppLink>
-      </p>
-    );
+  const clearing = (active: boolean, change: Partial<MissingView>) =>
+    active
+      ? () => {
+          changeView(change);
+        }
+      : null;
 
   const grid =
     gridKind === "statedByTheNotice" ? null : (
@@ -287,21 +273,10 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             inFlight: track.kind === "inFlight",
             offerReading: entryOffer.kind === "reading",
             setupReason,
-            refusal:
-              track.kind === "refused"
-                ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
-                : null,
+            refusal: addRefusal(track, provider, entityName),
           },
-          onClearFilters: filtersActive
-            ? () => {
-                changeView({ filters: {} });
-              }
-            : null,
-          onClearSearch: searchActive
-            ? () => {
-                changeView({ q: "" });
-              }
-            : null,
+          onClearFilters: clearing(filtersActive, { filters: {} }),
+          onClearSearch: clearing(searchActive, { q: "" }),
         }}
         cards={{
           selected: selectedIds,
@@ -324,9 +299,44 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       />
     );
 
+  const entryChoice = entryChoiceOf(entryOffer, provider, entityName);
+  const entryPanel = choosingAt !== null && entryChoice !== null && (
+    <MissingEntryDialog
+      // The layouts draw this at different places among their children. The key keeps an open
+      // confirmation when a read changes the layout.
+      key="entryPanel"
+      kind={kind}
+      anchor={choosingAt}
+      coveLinks={coveLinks}
+      choice={entryChoice}
+      onChoose={(mode) => {
+        setChoosingAt(null);
+        if (mode !== null) trackEntity(mode);
+      }}
+    />
+  );
+
+  if (layout === "reasonAlone") {
+    return (
+      <div>
+        {grid}
+        {entryPanel}
+      </div>
+    );
+  }
+
+  const unmatchedLine = unmatchedVideos !== null && (
+    <p className="mb-3 text-sm text-secondary">
+      {fillNames(unmatchedVideosLine(unmatchedVideos), provider, entityName)}{" "}
+      <InAppLink href={unmatchedVideosAddress(unmatchedVideos)}>
+        {showUnmatchedVideos(unmatchedVideos.count)}
+      </InAppLink>
+    </p>
+  );
+
   return (
     <div>
-      {gap === null || !listIsIncomplete || gridStandsAlone ? null : (
+      {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
         <CatalogueNotice
           gap={gap}
           provider={provider}
@@ -341,13 +351,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         />
       )}
       {/* Stated once for the tab. Each control it disables carries it too, off screen. */}
-      {setupReason === null || gridStandsAlone ? null : (
+      {setupReason !== null && (
         <div className="mb-3">
           <RefusalNotice reason={setupReason} coveLinks={coveLinks} />
         </div>
       )}
       {/* Cove's own panel for a failed list takes no sentence of ours, so the cause is stated here. */}
-      {listNotRead === null ? null : (
+      {listNotRead !== null && (
         <p role="alert" className="mb-3 text-sm text-secondary">
           {fillNames(listNotRead, provider, entityName)}
         </p>
@@ -408,7 +418,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
             coveLinks={coveLinks}
             className={lineAboveCards === null ? undefined : "mb-2"}
           />
-          {listLine === null ? null : (
+          {listLine !== null && (
             <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
               {fillNames(listLine, provider, entityName)}
             </p>
@@ -418,31 +428,74 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
         </ListPage>
       ) : (
         <>
-          {showsControls ? <div className="mb-4 flex justify-end">{listActions}</div> : null}
+          {layout === "refreshOnly" && <div className="mb-4 flex justify-end">{listActions}</div>}
           {unmatchedLine}
           {grid}
         </>
       )}
-      {/* The panel opens once the offer has answered, so its rows are never a guess. A read that
-          did not arrive opens it on the reason instead of leaving the press with no result. */}
-      {choosingAt === null ||
-      entryOffer.kind === "unread" ||
-      entryOffer.kind === "reading" ? null : (
-        <MissingEntryDialog
-          kind={kind}
-          anchor={choosingAt}
-          coveLinks={coveLinks}
-          choice={
-            entryOffer.kind === "read"
-              ? missingEntryChoice(entryOffer.offer, provider, entityName)
-              : OFFER_NOT_READ
-          }
-          onChoose={(mode) => {
-            setChoosingAt(null);
-            if (mode !== null) trackEntity(mode);
-          }}
-        />
-      )}
+      {entryPanel}
     </div>
   );
+}
+
+function useTicks({
+  view: page,
+  running,
+  bulk,
+  runRefusals,
+}: Pick<MissingState, "view" | "running" | "bulk" | "runRefusals">) {
+  const loadedPageIds = useMemo(
+    () => (page?.cards ?? []).map((card) => card.providerSceneId),
+    [page],
+  );
+  const items = useMemo(() => loadedPageIds.map((id) => ({ id })), [loadedPageIds]);
+
+  // At the hook's preserve-on-items-change default of false, so the selection clears when the
+  // page under it changes and a tick always means a scene on screen.
+  const { selectedIds, toggle, selectIds, selectNone } = useMultiSelect(items);
+
+  // The ticks are dropped once the run has finished, not when it starts: while it is under way the
+  // cards it covers say so, and a reader who could not see which ones were picked would have no
+  // idea what the run was working through. A run that left scenes unchanged keeps them, because the
+  // selection bar says so.
+  const runTookAll = running === null && bulk.kind === "atRest" && runRefusals === null;
+  useEffect(() => {
+    if (runTookAll) selectNone();
+  }, [runTookAll, selectNone]);
+
+  return { loadedPageIds, selectedIds, toggle, selectIds, selectNone };
+}
+
+/**
+ * Whether the count on screen is of another list. A page turn, a sort and a page size keep the list,
+ * so the count of the page on screen still holds. Another search or filter is another list, and its
+ * count is not read yet.
+ */
+function useCountNotRead(view: MissingView, pageLanded: boolean, pageIsOutgoing: boolean): boolean {
+  const narrowing = JSON.stringify([view.q, view.filters]);
+  const [counted, setCounted] = useState(narrowing);
+  const another = counted !== narrowing;
+  if (pageLanded && !pageIsOutgoing && another) setCounted(narrowing);
+  return pageIsOutgoing && another;
+}
+
+/**
+ * Keeps focus on Refresh. It stands in Cove's list page where there is a list and on its own where
+ * there is none, so a read that changes which removes the pressed button and drops the focus it held.
+ */
+function useRefreshFocus(showsList: boolean) {
+  const button = useRef<HTMLButtonElement>(null);
+  const pressed = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (pressed.current?.isConnected === false && document.activeElement === document.body) {
+      button.current?.focus();
+    }
+    pressed.current = null;
+  }, [showsList]);
+  return {
+    ref: button,
+    pressed: () => {
+      pressed.current = button.current;
+    },
+  };
 }

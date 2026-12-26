@@ -51,7 +51,7 @@ internal sealed class LibraryPathCheck(
 
         var target = new FolderAddressTarget(binding, instance);
         var readings = new List<AddressedFolder>();
-        foreach (var coveRoot in library.LibraryRoots)
+        foreach (var coveRoot in library.ReadLibraryRoots())
         {
             readings.Add(await addressing.AgreedRootAsync(target, coveRoot, ct).ConfigureAwait(false));
         }

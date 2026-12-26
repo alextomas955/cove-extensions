@@ -8,7 +8,6 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   whisparrSyncAddAllMissing,
-  whisparrSyncGetJobStatusOptions,
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
@@ -24,7 +23,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pollDelayMs, retryStatusRead, runHasStopped } from "../common/lib/runCompletion";
+import { followRunOptions } from "../common/lib/runCompletion";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import {
@@ -165,35 +164,25 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
 
   // The host keeps this component across a navigation between two entity pages, so an action
   // started on the first can settle after the second has mounted. Its outcome is not this entity's.
-  const own =
-    mutation.variables?.entity.kind === kind && mutation.variables.entity.coveId === coveId;
+  const pressed = mutation.variables?.entity;
+  const own = pressed?.kind === kind && pressed.coveId === coveId ? mutation : null;
 
-  const asked = own ? mutation.variables : undefined;
+  const asked = own?.variables;
   // The state never shows whether the job that follows a change was started.
   const tookFullEffect =
     asked !== undefined &&
     !asked.alreadyShown &&
     !startsALinkingJob(asked.verb, asked.scope) &&
     showsStateAskedFor(query.data ?? null, asked.verb, asked.scope);
-  const lostAnswerSettled = tookFullEffect && mutation.data?.refusal === "didNotReachWhisparr";
+  const lostAnswerSettled = tookFullEffect && own?.data?.refusal === "didNotReachWhisparr";
 
   const answered =
-    own && mutation.isSuccess && !lostAnswerSettled
-      ? { verb: mutation.variables.verb, answer: mutation.data }
+    own?.isSuccess === true && !lostAnswerSettled
+      ? { verb: own.variables.verb, answer: own.data }
       : null;
   const jobId = answered?.answer.jobId ?? null;
 
-  const status = useQuery({
-    ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
-    enabled: jobId !== null,
-    retry: retryStatusRead,
-    staleTime: Infinity,
-    refetchInterval: (query) =>
-      query.state.status === "error" ||
-      (query.state.data !== undefined && runHasStopped(query.state.data.status))
-        ? false
-        : pollDelayMs(query.state.dataUpdateCount),
-  });
+  const status = useQuery(followRunOptions(jobId));
   const run = entityRun(jobId, status);
 
   // The run changes what the entity's read and its Missing tab answer, and it ends long after the
@@ -215,9 +204,9 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
-    acting: own && mutation.isPending,
-    actionFailed: own && mutation.isError && !isReadinessRefusal(mutation.error) && !tookFullEffect,
-    actionNotAllowed: own && mutation.isError && isReadinessRefusal(mutation.error),
+    acting: own?.isPending === true,
+    actionFailed: own?.isError === true && !isReadinessRefusal(own.error) && !tookFullEffect,
+    actionNotAllowed: own?.isError === true && isReadinessRefusal(own.error),
     answered,
     run,
     act: (verb, scope) => {

@@ -58,13 +58,13 @@ export type TrackState =
   | { readonly kind: "refused"; readonly outcome: MissingTrackOutcome };
 
 /** What the read of how the entity can be added is doing. */
-type EntryOfferState =
+export type EntryOfferState =
   | { readonly kind: "unread" }
   | { readonly kind: "reading" }
   | { readonly kind: "read"; readonly offer: MissingEntryOffer }
   | { readonly kind: "failed" };
 
-interface MissingState extends MissingPresses {
+export interface MissingState extends MissingPresses {
   readonly read: AsyncRead;
   /** The last read failed because Cove refused the caller, which a new read would meet again. */
   readonly readRefused: boolean;

@@ -23,9 +23,9 @@ internal sealed class CoveLibraryPort(
     CoveConfiguration? config,
     ILogger log) : ICoveLibraryPort
 {
-    public IReadOnlyList<string> LibraryRoots => ReadLibraryRoots(config);
+    public IReadOnlyList<string> ReadLibraryRoots() => ReadLibraryRoots(config);
 
-    public IReadOnlyList<string> ConfiguredMetadataEndpoints
+    public IReadOnlyList<string> ReadConfiguredMetadataEndpoints()
         => config is null
             ? []
             : [.. config.Scraping.MetadataServers

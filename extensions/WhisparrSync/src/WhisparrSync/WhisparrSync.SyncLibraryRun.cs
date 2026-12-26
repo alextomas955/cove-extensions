@@ -181,7 +181,7 @@ public sealed partial class WhisparrSync
         var links = services.GetRequiredService<ITreeLinkPort>();
 
         return new TreeAiming(
-            services.GetRequiredService<ICoveLibraryPort>().LibraryRoots,
+            services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
             new TreeReconcileStep(links),
             links,
             (remoteId, coveRoot, ct) =>
@@ -250,7 +250,7 @@ public sealed partial class WhisparrSync
         var reachable = new List<string>();
         var outOfReach = new List<string>();
 
-        foreach (var root in services.GetRequiredService<ICoveLibraryPort>().LibraryRoots)
+        foreach (var root in services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots())
         {
             var addressed = await agreed(root, ct).ConfigureAwait(false);
             (addressed.InstancePath is null ? outOfReach : reachable).Add(root);

@@ -102,7 +102,7 @@ public sealed class EnrichmentNotCommittedException(Exception inner)
 public interface ICoveLibraryPort
 {
     /// <summary>The host's configured library paths, blank entries dropped.</summary>
-    IReadOnlyList<string> LibraryRoots { get; }
+    IReadOnlyList<string> ReadLibraryRoots();
 
     /// <summary>The endpoints of the metadata sources the host is configured with.</summary>
     /// <remarks>
@@ -111,7 +111,7 @@ public interface ICoveLibraryPort
     /// stamp written under a different spelling of the same source acquires a second row on the
     /// next merge, with nothing at the database level to prevent it.
     /// </remarks>
-    IReadOnlyList<string> ConfiguredMetadataEndpoints { get; }
+    IReadOnlyList<string> ReadConfiguredMetadataEndpoints();
 
     /// <summary>Registers the file at <paramref name="path"/> as a video.</summary>
     /// <remarks>

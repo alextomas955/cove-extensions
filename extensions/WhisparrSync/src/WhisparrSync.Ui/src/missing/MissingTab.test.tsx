@@ -13,7 +13,13 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testSetup";
-import type { AccessView, MissingPageView, MonitorScope, SetupCheckView } from "../wire";
+import {
+  whisparrSyncGetMissingPageQueryKey,
+  type AccessView,
+  type MissingPageView,
+  type MonitorScope,
+  type SetupCheckView,
+} from "../wire";
 import type * as Host from "@cove/runtime/components";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -1036,6 +1042,31 @@ test("an add Whisparr took and Cove could not confirm says so and reads the tab 
   await waitFor(() => {
     expect(callsTo("GET", MISSING).length).toBeGreaterThan(reads);
   });
+});
+
+test("an open confirmation stays when a read of the page answers that nothing is connected", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", MISSING, missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/monitoring", { kind: "studio", refusal: "none" });
+  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["monitorAllScenes"] });
+  window.history.replaceState({}, "", "/studios/7");
+  const client = createSetupQueryClient(SETUP_READY);
+  render(withQueryClient(<WhisparrMissingTab entityId={7} />, client));
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Monitor all scenes/ }));
+  const dialog = screen.getByRole("dialog");
+
+  onRoute("GET", MISSING, missingPage({ refusal: "noInstanceConnected" }));
+  await act(() =>
+    client.invalidateQueries({
+      queryKey: whisparrSyncGetMissingPageQueryKey({ path: { kind: "studio", coveId: 7 } }),
+    }),
+  );
+
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
+  });
+  expect(screen.getByRole("dialog")).toBe(dialog);
 });
 
 test("while the add options are read, Add to Whisparr… cannot be pressed again and says why", async () => {

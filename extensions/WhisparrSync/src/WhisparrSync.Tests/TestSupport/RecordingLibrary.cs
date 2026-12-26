@@ -36,9 +36,9 @@ internal sealed class RecordingLibrary(bool reached, IReadOnlyList<string> roots
 
     public bool IdentityIsAmbiguous { get; set; }
 
-    public IReadOnlyList<string> LibraryRoots => roots;
+    public IReadOnlyList<string> ReadLibraryRoots() => roots;
 
-    public IReadOnlyList<string> ConfiguredMetadataEndpoints => ConfiguredEndpoints;
+    public IReadOnlyList<string> ReadConfiguredMetadataEndpoints() => ConfiguredEndpoints;
 
     // Answered here the way the port answers it, never raised: the containment lives in the port, and
     // a fake that raised would be standing in for the host rather than for the seam.

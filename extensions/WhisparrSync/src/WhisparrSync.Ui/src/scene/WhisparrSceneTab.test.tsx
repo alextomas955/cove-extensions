@@ -746,6 +746,59 @@ test("a verb settling for a video no longer on screen changes nothing on the one
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
+test("a link job is still followed when the reader comes back to its video", async () => {
+  const user = userEvent.setup();
+  let end: () => void = () => undefined;
+  onRoute("POST", "scene/1/link-file", () =>
+    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
+  );
+  onRoute(
+    "GET",
+    "job-status/job-1",
+    () =>
+      new Promise((resolve) => {
+        end = () => {
+          resolve(jsonResponse({ id: "job-1", status: "completed", summary: LINK_RESULT }));
+        };
+      }),
+  );
+  onRoute("GET", "scene/1", view({ coveFileNotInWhisparr: true }));
+  onRoute("GET", "scene/2", view({ coveFileNotInWhisparr: true }));
+  const client = createSetupQueryClient();
+  const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+  await user.click(await screen.findByRole("button", { name: "Link my file" }));
+  const running = `Linking your file. ${copy.WAITING_FOR_WHISPARR}`;
+  await screen.findByRole("button", { name: running });
+
+  rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
+  expect(await screen.findByRole("button", { name: "Link my file" })).toBeTruthy();
+  rerender(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+  expect(await screen.findByRole("button", { name: running })).toBeTruthy();
+
+  onRoute("GET", "scene/1", view());
+  end();
+
+  expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.queryByText(FILE_WARNING)).toBeNull();
+  });
+});
+
+test("focus moves to the heading when the next video takes the focused button away", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  const client = createSetupQueryClient();
+  const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+  await screen.findByRole("button", { name: copy.VERB_LABEL.monitor });
+  await user.tab();
+  expect(document.activeElement).toBe(control(copy.VERB_LABEL.monitor));
+
+  onRoute("GET", "scene/2", NEVER);
+  rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
+
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: /^Whisparr/ }));
+});
+
 const SETUP_NOT_FINISHED = [
   "Whisparr Sync setup is not finished",
   "The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",

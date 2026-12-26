@@ -6,13 +6,14 @@
  * content under it with no card around it.
  */
 import { useId, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Button, HueText, StatusText } from "@cove-extensions/ui-shared";
 import { navigateToUrl } from "@cove/runtime/components";
 
 import {
   whisparrSyncGetActivityOptions,
   whisparrSyncGetSetupCheckOptions,
+  type SetupCheckView,
   type WhisparrActivityView,
 } from "../wire";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
@@ -28,9 +29,6 @@ import { InAppLink } from "../common/ui/PlaceSentence";
 import {
   COULD_NOT_REACH_WHISPARR,
   SETTINGS_HREF,
-  SETUP_COULD_NOT_BE_READ_ELSEWHERE,
-  SETUP_IS_BEING_CHECKED,
-  SETUP_NEEDS_VIDEOS_VIEW,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
@@ -52,6 +50,7 @@ import {
   widgetCheckFailed,
   widgetQueueValue,
 } from "./settingsCopy";
+import { widgetStateFor, type WidgetState } from "./widgetStateLogic";
 
 // The look of the "View All" link in Cove's own Home section headers.
 const HEADER_LINK_CLASS =
@@ -60,6 +59,17 @@ const HEADER_LINK_CLASS =
 const PENDING = <span className="text-muted">{WIDGET_VALUE_PENDING}</span>;
 const NOT_READ = <HueText hue="amber">{WIDGET_NOT_READ}</HueText>;
 
+// A notice about the setup carries its own way there.
+const HEADER_LINKS_TO_SETTINGS: Record<WidgetState["kind"], boolean> = {
+  checking: true,
+  unread: true,
+  ready: true,
+  unreachable: true,
+  refused: false,
+  notConnected: false,
+  setupNotFinished: false,
+};
+
 export function WhisparrDashboardWidget() {
   const headingId = useId();
   const setupReason = useSetupReadiness(widgetCheckFailed);
@@ -67,7 +77,6 @@ export function WhisparrDashboardWidget() {
     ...whisparrSyncGetSetupCheckOptions(),
     retry: retryUnlessRefused,
   }).data;
-  const setupAgain = useSetupReadAgain();
   // An unread queue is shown only once every setup check passes, so only then is it read again.
   const reconnectPoll = useReconnectPoll<WhisparrActivityView>(
     (state) =>
@@ -78,88 +87,7 @@ export function WhisparrDashboardWidget() {
     refetchInterval: reconnectPoll,
   });
   const canOpenSettings = useCanOpenSettings();
-  const now = useNow();
-  const view = activity.data;
-
-  const checking = setupReason === SETUP_IS_BEING_CHECKED;
-  const refused = setupReason === SETUP_NEEDS_VIDEOS_VIEW;
-  // An unread setup is not known to be unfinished.
-  const unread = setupReason === SETUP_COULD_NOT_BE_READ_ELSEWHERE;
-  const failed = setupReason !== null && !checking && !refused && !unread;
-  const connection = failed
-    ? setup?.items.find((item) => item.kind === "connection" && item.state === "failed")
-    : undefined;
-  const unreachable = connection?.reason === "unreachable";
-
-  let body: ReactNode;
-  if (refused) {
-    body = <p className="text-sm text-secondary">{setupReason}</p>;
-  } else if (unreachable) {
-    body = (
-      <WidgetNotice text={noticeTextOf(COULD_NOT_REACH_WHISPARR)}>
-        <DisabledControl
-          name={TRY_AGAIN}
-          variant="ghost"
-          reason={setupAgain.pending ? WAITING_FOR_WHISPARR : null}
-          busy={setupAgain.pending}
-          onClick={() => {
-            setupAgain.readAgain(() => {
-              void activity.refetch();
-            });
-          }}
-        />
-      </WidgetNotice>
-    );
-  } else if (failed) {
-    body = (
-      <WidgetNotice
-        text={
-          connection?.reason === "notConfigured"
-            ? { title: WIDGET_NOT_CONNECTED, body: null }
-            : { title: WIDGET_SETUP_NOT_FINISHED, body: setupReason }
-        }
-      >
-        {canOpenSettings ? (
-          <Button
-            onClick={() => {
-              void navigateToUrl(SETTINGS_HREF);
-            }}
-          >
-            {WIDGET_OPEN_SETTINGS}
-          </Button>
-        ) : null}
-      </WidgetNotice>
-    );
-  } else {
-    let queue: ReactNode = PENDING;
-    let lastImport: ReactNode = PENDING;
-    // Values drawn before the setup answers could be replaced by a notice a moment later.
-    if (view !== undefined && !checking) {
-      queue = view.queueCount === null ? NOT_READ : widgetQueueValue(view.queueCount);
-      lastImport =
-        view.lastImportAtUtc === null
-          ? WIDGET_NO_IMPORT
-          : (describeInstant(view.lastImportAtUtc, now) ?? view.lastImportAtUtc);
-    } else if (activity.isError && !checking) {
-      queue = NOT_READ;
-      lastImport = NOT_READ;
-    }
-    const renaming = setupReason === null ? (setup?.renaming ?? null) : null;
-    body = (
-      <>
-        <dl className="flex flex-wrap gap-x-6 gap-y-1">
-          {unread ? <Value label={WIDGET_SETUP}>{NOT_READ}</Value> : null}
-          <Value label={WIDGET_QUEUE}>{queue}</Value>
-          <Value label={WIDGET_LAST_IMPORT}>{lastImport}</Value>
-        </dl>
-        {renamingNotice(renaming) === "renamerNames" ? (
-          <p>
-            <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
-          </p>
-        ) : null}
-      </>
-    );
-  }
+  const state = widgetStateFor(setupReason, setup);
 
   return (
     <section aria-labelledby={headingId}>
@@ -168,15 +96,128 @@ export function WhisparrDashboardWidget() {
         <h2 id={headingId} className="min-w-0 truncate text-base font-semibold text-foreground">
           {WIDGET_TITLE}
         </h2>
-        {/* A notice about the setup carries its own way there. */}
-        {canOpenSettings && !refused && (!failed || unreachable) ? (
+        {canOpenSettings && HEADER_LINKS_TO_SETTINGS[state.kind] && (
           <InAppLink href={SETTINGS_HREF} className={HEADER_LINK_CLASS}>
             {WIDGET_OPEN_SETTINGS}
           </InAppLink>
-        ) : null}
+        )}
       </div>
-      <div className="space-y-2 px-1">{body}</div>
+      <div className="space-y-2 px-1">
+        <WidgetBody
+          state={state}
+          activity={activity}
+          renaming={setup?.renaming ?? null}
+          canOpenSettings={canOpenSettings}
+        />
+      </div>
     </section>
+  );
+}
+
+function WidgetBody({
+  state,
+  activity,
+  renaming,
+  canOpenSettings,
+}: Readonly<{
+  state: WidgetState;
+  activity: UseQueryResult<WhisparrActivityView, unknown>;
+  renaming: SetupCheckView["renaming"] | null;
+  canOpenSettings: boolean;
+}>) {
+  const setupAgain = useSetupReadAgain();
+  const now = useNow();
+
+  switch (state.kind) {
+    case "refused":
+      return <p className="text-sm text-secondary">{state.reason}</p>;
+    case "unreachable":
+      return (
+        <WidgetNotice text={noticeTextOf(COULD_NOT_REACH_WHISPARR)}>
+          <DisabledControl
+            name={TRY_AGAIN}
+            variant="ghost"
+            reason={setupAgain.pending ? WAITING_FOR_WHISPARR : null}
+            busy={setupAgain.pending}
+            onClick={() => {
+              setupAgain.readAgain(() => {
+                void activity.refetch();
+              });
+            }}
+          />
+        </WidgetNotice>
+      );
+    case "notConnected":
+      return (
+        <WidgetNotice text={{ title: WIDGET_NOT_CONNECTED, body: null }}>
+          {canOpenSettings && <OpenSettings />}
+        </WidgetNotice>
+      );
+    case "setupNotFinished":
+      return (
+        <WidgetNotice text={{ title: WIDGET_SETUP_NOT_FINISHED, body: state.reason }}>
+          {canOpenSettings && <OpenSettings />}
+        </WidgetNotice>
+      );
+    // Values drawn before the setup answers could be replaced by a notice a moment later.
+    case "checking":
+      return <Values queue={PENDING} lastImport={PENDING} />;
+    case "unread":
+      return <Values setup={NOT_READ} {...valuesOf(activity, now)} />;
+    case "ready":
+      return (
+        <>
+          <Values {...valuesOf(activity, now)} />
+          {renamingNotice(renaming) === "renamerNames" && (
+            <p>
+              <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
+            </p>
+          )}
+        </>
+      );
+  }
+}
+
+function valuesOf(
+  { data: view, isError }: UseQueryResult<WhisparrActivityView, unknown>,
+  now: number,
+): { queue: ReactNode; lastImport: ReactNode } {
+  if (view === undefined) {
+    const value = isError ? NOT_READ : PENDING;
+    return { queue: value, lastImport: value };
+  }
+  return {
+    queue: view.queueCount === null ? NOT_READ : widgetQueueValue(view.queueCount),
+    lastImport:
+      view.lastImportAtUtc === null
+        ? WIDGET_NO_IMPORT
+        : (describeInstant(view.lastImportAtUtc, now) ?? view.lastImportAtUtc),
+  };
+}
+
+function OpenSettings() {
+  return (
+    <Button
+      onClick={() => {
+        void navigateToUrl(SETTINGS_HREF);
+      }}
+    >
+      {WIDGET_OPEN_SETTINGS}
+    </Button>
+  );
+}
+
+function Values({
+  setup = null,
+  queue,
+  lastImport,
+}: Readonly<{ setup?: ReactNode; queue: ReactNode; lastImport: ReactNode }>) {
+  return (
+    <dl className="flex flex-wrap gap-x-6 gap-y-1">
+      {setup !== null && <Value label={WIDGET_SETUP}>{setup}</Value>}
+      <Value label={WIDGET_QUEUE}>{queue}</Value>
+      <Value label={WIDGET_LAST_IMPORT}>{lastImport}</Value>
+    </dl>
   );
 }
 

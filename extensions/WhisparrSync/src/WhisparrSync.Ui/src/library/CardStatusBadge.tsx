@@ -13,8 +13,8 @@ import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import type { LibraryCardKind } from "../wire";
-import { badgeChipFor } from "./badgeChipLogic";
+import type { LibraryCardKind, LibraryCardReading } from "../wire";
+import { badgeChipFor, type BadgeChip } from "./badgeChipLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
 
@@ -60,9 +60,7 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
     on,
   );
 
-  const state = reading === null ? null : reading.state;
-
-  const chip = badgeChipFor({ running, settled, state, pageRefused });
+  const chip = badgeChipFor({ running, settled, state: reading?.state ?? null, pageRefused });
 
   if (chip === null && !keepsLine) {
     return null;
@@ -70,23 +68,45 @@ function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; cov
 
   return (
     <div className={BADGE_CLASS[kind]} style={LINE_STYLE}>
-      {chip === "working" ? (
-        <WorkingChip />
-      ) : chip === "notLinked" ? (
-        // Not a state the instance is in: the library carries no ID Whisparr could name this entity
-        // by, so the instance was never asked. Drawn rather than left blank, because a card with no
-        // badge among cards that have one cannot be told from one still being read.
-        <ReasonedMark reason={notLinkedReason(kind, source)}>
-          <NotLinkedChip />
-        </ReasonedMark>
-      ) : chip === null || state === null ? null : (
-        <>
-          <StateChip state={state} />
-          {reading?.inLibrary === true ? <DownloadedMark /> : null}
-        </>
-      )}
+      <Chip chip={chip} reading={reading} reason={notLinkedReason(kind, source)} />
     </div>
   );
+}
+
+function Chip({
+  chip,
+  reading,
+  reason,
+}: Readonly<{
+  chip: BadgeChip;
+  reading: LibraryCardReading | null;
+  /** Why Whisparr was not asked, which the `notLinked` chip states. */
+  reason: string;
+}>) {
+  switch (chip) {
+    case null:
+      return null;
+    case "working":
+      return <WorkingChip />;
+    // Not a state the instance is in: the library carries no ID Whisparr could name this entity by,
+    // so the instance was never asked. Drawn rather than left blank, because a card with no badge
+    // among cards that have one cannot be told from one still being read.
+    case "notLinked":
+      return (
+        <ReasonedMark reason={reason}>
+          <NotLinkedChip />
+        </ReasonedMark>
+      );
+    case "state":
+      return (
+        reading !== null && (
+          <>
+            <StateChip state={reading.state} />
+            {reading.inLibrary === true && <DownloadedMark />}
+          </>
+        )
+      );
+  }
 }
 
 /** That Whisparr has the file, or how many files it has. */

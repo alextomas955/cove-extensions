@@ -396,7 +396,7 @@ public sealed class CoveLibraryPortTests
         await using var library = await LibraryFixture.CreateAsync(
             configuredEndpoints: [ConfiguredEndpoint, "   "]);
 
-        Assert.Equal([ConfiguredEndpoint], library.Port.ConfiguredMetadataEndpoints);
+        Assert.Equal([ConfiguredEndpoint], library.Port.ReadConfiguredMetadataEndpoints());
     }
 
     [Fact]

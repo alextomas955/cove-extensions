@@ -51,6 +51,11 @@ export type ChoiceNotice =
   | { readonly kind: "box"; readonly tone: "problem" | "info"; readonly text: NoticeText }
   | { readonly kind: "line"; readonly mark: LineMark | null; readonly sentence: string };
 
+interface TryAgain {
+  readonly reason: string | null;
+  readonly onPress: () => void;
+}
+
 const ROW_CLASS =
   "flex w-full items-start gap-2 px-3 text-left text-sm text-foreground transition-colors hover:bg-card focus-visible:bg-card-hover focus:outline-none";
 
@@ -65,7 +70,7 @@ const GLYPH_CLASS = "mt-0.5 h-4 w-4 shrink-0 text-secondary";
 const RADIO_CLASS = "mt-1 h-3.5 w-3.5 shrink-0 rounded-full border";
 
 function Separator() {
-  return <div role="separator" className="my-1 border-t border-border" />;
+  return <hr className="my-1 border-t border-border" />;
 }
 
 function Row<TRow extends ChoiceRow>({
@@ -115,13 +120,49 @@ function Row<TRow extends ChoiceRow>({
       <row.icon className={GLYPH_CLASS} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{row.label}</span>
-        {detail === null ? null : (
+        {detail !== null && (
           <span id={detailId} className={HELPER_CLASS}>
             {detail}
           </span>
         )}
       </span>
     </button>
+  );
+}
+
+function PanelNotice({
+  notice,
+  tryAgain,
+  coveLinks,
+  onFollow,
+}: Readonly<{
+  notice: ChoiceNotice;
+  tryAgain: TryAgain | null;
+  coveLinks: boolean;
+  onFollow: () => void;
+}>) {
+  if (notice.kind === "line") {
+    return (
+      <MarkedLine
+        mark={notice.mark}
+        sentence={notice.sentence}
+        coveLinks={coveLinks}
+        onFollow={onFollow}
+      />
+    );
+  }
+  return (
+    <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={onFollow}>
+      {tryAgain !== null && (
+        <DisabledControl
+          name={TRY_AGAIN}
+          reason={tryAgain.reason}
+          onClick={tryAgain.onPress}
+          variant="ghost"
+          fill
+        />
+      )}
+    </Notice>
   );
 }
 
@@ -147,7 +188,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** What the panel states above its rows, or null where there is nothing to say. */
   notice: ChoiceNotice | null;
   /** The control in the box that asks again, or null where a new answer would be the same. */
-  tryAgain?: { readonly reason: string | null; readonly onPress: () => void } | null;
+  tryAgain?: TryAgain | null;
   /** Facts the panel states between its heading and its notice. */
   children?: ReactNode;
   /** False for an account Cove shows no settings page to. */
@@ -157,7 +198,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** Called with the chosen row, or null when the reader leaves without choosing. */
   onChoose: (row: TRow | null) => void;
   /**
-   * The control that opened the panel. An element is also left out of the outside presses that
+   * The control that opened the panel. One given as a ref is also left out of the outside presses that
    * close the panel, so a press on it does not close and reopen it in one gesture. Omit to centre
    * the panel.
    */
@@ -207,25 +248,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
       id={noticeId}
       className={notice === null ? undefined : "px-3 pb-2"}
     >
-      {notice === null ? null : notice.kind === "line" ? (
-        <MarkedLine
-          mark={notice.mark}
-          sentence={notice.sentence}
-          coveLinks={coveLinks}
-          onFollow={leave}
-        />
-      ) : (
-        <Notice tone={notice.tone} text={notice.text} coveLinks={coveLinks} onFollow={leave}>
-          {tryAgain === null ? null : (
-            <DisabledControl
-              name={TRY_AGAIN}
-              reason={tryAgain.reason}
-              onClick={tryAgain.onPress}
-              variant="ghost"
-              fill
-            />
-          )}
-        </Notice>
+      {notice !== null && (
+        <PanelNotice notice={notice} tryAgain={tryAgain} coveLinks={coveLinks} onFollow={leave} />
       )}
     </div>
   );
@@ -247,23 +271,23 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
     >
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <WhisparrHeading className={HEADING_CLASS} />
-        {state === null ? null : <StateChip state={state} />}
+        {state !== null && <StateChip state={state} />}
       </div>
 
-      {children == null ? null : <div className="px-3 pb-2">{children}</div>}
+      {children != null && <div className="px-3 pb-2">{children}</div>}
 
       {status}
 
-      {offersOnlyTryAgain ? null : (
+      {!offersOnlyTryAgain && (
         <div role="menu" aria-label={name} className="flex flex-col">
           {rows.map((row, index) => (
             <Fragment key={row.key}>
-              {row.startsGroup === true && index > 0 ? <Separator /> : null}
+              {row.startsGroup === true && index > 0 && <Separator />}
               <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
             </Fragment>
           ))}
 
-          {links.length === 0 ? null : <Separator />}
+          {links.length !== 0 && <Separator />}
           {links.map((link) => (
             <a
               key={link.key}
@@ -275,13 +299,13 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
               onClick={leave}
               className={ONE_LINE_ROW_CLASS}
             >
-              {radioColumn ? <span className="h-3.5 w-3.5 shrink-0" /> : null}
+              {radioColumn && <span className="h-3.5 w-3.5 shrink-0" />}
               <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
               <span className="flex-1">{link.label}</span>
             </a>
           ))}
 
-          {empty ? (
+          {empty && (
             <button
               type="button"
               role="menuitem"
@@ -292,7 +316,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
               <X className={GLYPH_CLASS} aria-hidden="true" />
               <span className="flex-1">{closeLabel}</span>
             </button>
-          ) : null}
+          )}
         </div>
       )}
     </div>,

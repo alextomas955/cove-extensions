@@ -104,7 +104,6 @@ internal static class WhisparrPayloadReader
         ArgumentNullException.ThrowIfNull(row);
         return row["itemType"] is not JsonValue typed
             || !typed.TryGetValue<string>(out var itemType)
-            || itemType is null
             || itemType.Equals(SceneItemType, StringComparison.OrdinalIgnoreCase);
     }
 

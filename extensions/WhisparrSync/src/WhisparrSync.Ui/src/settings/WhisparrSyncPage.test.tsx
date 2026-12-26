@@ -175,6 +175,20 @@ test("a changed address with the key field blank cannot be saved, and the bar sa
   );
 });
 
+const NEEDS_A_FULL_WEB_ADDRESS = "Enter the full Whisparr web address, with http:// or https://.";
+
+test("a web address a browser cannot open cannot be saved, and the bar says why once the form is closed", async () => {
+  const user = await openPage();
+
+  await user.type(screen.getByLabelText("Whisparr web address"), "not an address");
+  await user.click(screen.getByRole("button", { name: "Close Whisparr" }));
+
+  expect(screen.getByText(NEEDS_A_FULL_WEB_ADDRESS)).toBeDefined();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" }).disabled).toBe(
+    true,
+  );
+});
+
 test("Change opens the connection form at its first field, and Close keeps the stored address on the row", async () => {
   const user = await openPage();
   expect(document.activeElement).toBe(screen.getByLabelText("Whisparr address"));
@@ -476,6 +490,9 @@ test("a first run states beside Connect why it cannot be pressed yet", async () 
 
   await user.type(screen.getByLabelText("API key"), "the-key");
   expect(document.querySelector('[aria-hidden="true"] > span')).toBeNull();
+
+  await user.type(screen.getByLabelText("Whisparr web address"), "whisparr.lan");
+  expect(reasonBeside(NEEDS_A_FULL_WEB_ADDRESS)).not.toBeNull();
 });
 
 test("a Test answer in the connection step is not stated a second time by the step", async () => {
@@ -764,6 +781,20 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
       .value,
   ).toBe("http://cove:5073");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("the Import webhook row says that Whisparr reaches Cove once the address works, until another is typed", async () => {
+  const reached = "Whisparr reaches Cove at http://cove:5073.";
+  onRoute("POST", "callback/register", CALLBACK);
+  const user = await openPage();
+  await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
+  expect(screen.queryByText(reached)).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
+  expect(await screen.findByText(reached)).toBeDefined();
+
+  await user.type(screen.getByLabelText("Address Whisparr can reach Cove at"), "1");
+  expect(screen.queryByText(reached)).toBeNull();
 });
 
 test("a row that comes back holding an edit opens without taking the focus, and stays open when the edit is undone", async () => {

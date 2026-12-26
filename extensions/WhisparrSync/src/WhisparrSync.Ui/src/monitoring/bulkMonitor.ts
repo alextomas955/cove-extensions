@@ -77,11 +77,11 @@ export async function monitorSelected(
       },
       throwOnError: true,
     }));
-  } catch (refusal) {
+  } catch (error) {
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
     // reaches the host's own alert, which shows the answer's raw text. The refusal is stated in the
     // same overlay the offer path reaches when it has nothing to offer.
-    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(refusal)));
+    await stateOverSelection(count, "problem", noticeTextOf(selectionRefusalSentence(error)));
     return { cancelled: true };
   }
 

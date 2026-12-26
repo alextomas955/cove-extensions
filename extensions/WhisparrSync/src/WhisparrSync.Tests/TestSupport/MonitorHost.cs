@@ -658,7 +658,7 @@ internal sealed class MonitorHost : IAsyncDisposable
     public async Task<string> SharedMountListingAsync()
     {
         var files = new JsonArray();
-        foreach (var root in _library.LibraryRoots)
+        foreach (var root in _library.ReadLibraryRoots())
         {
             if (await _sampleFiles.ReadSampleFileAsync(root, TestCt) is { } sample)
             {

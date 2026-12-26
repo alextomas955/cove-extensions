@@ -57,6 +57,9 @@ export type MissingGridStateKind =
   | "whisparrExclusionsNotRead"
   | "readIsStale";
 
+/** What a list with no cards shows: a state of its own, or the notice above the grid. */
+type MissingGridAnswer = MissingGridStateKind | "statedByTheNotice";
+
 export interface MissingGridState {
   readonly sentence: string;
   /** A read failed, so the sentence is announced as an alert. */
@@ -267,9 +270,7 @@ export interface MissingGridSituation {
  * `statedByTheNotice` is an empty list whose reason is the notice above the grid, so the grid is not
  * drawn at all.
  */
-export function deriveGridState(
-  situation: MissingGridSituation,
-): MissingGridStateKind | "statedByTheNotice" | null {
+export function deriveGridState(situation: MissingGridSituation): MissingGridAnswer | null {
   const { read, view } = situation;
 
   if (read.failed) {
@@ -280,40 +281,32 @@ export function deriveGridState(
     return null;
   }
 
-  switch (view.refusal) {
-    case "noMetadataProviderConfigured":
-      return "noMetadataProviderConfigured";
-    case "noProviderIdForEntity":
-      return "noProviderIdForEntity";
-    case "noInstanceConnected":
-      return "noInstanceConnected";
-    case "providerUnreachable":
-      return "providerUnreachable";
-    case "entityNotInWhisparr":
-      return "entityNotInWhisparr";
-    case "whisparrCatalogueNotRead":
-      return "whisparrCatalogueNotRead";
-    case "whisparrCatalogueTooLarge":
-      return "whisparrCatalogueTooLarge";
-    case "whisparrExclusionsNotRead":
-      // Stated above the cards, so it is only the answer while there are cards.
-      if (view.cards.length > 0) {
-        return view.refusal;
-      }
-      break;
-    case "none":
-      break;
-  }
+  const refused = statedRefusal(view);
+  if (refused !== null) return refused;
 
-  if (view.cards.length > 0) {
-    return null;
-  }
   // Owned and excluded scenes are subtracted before paging, so an empty page in a list that still
   // holds scenes is a page past the end, and the tab moves to the last page. Every empty-list
-  // reason below would contradict the stated size.
-  if (view.catalogueSize > 0) {
-    return null;
+  // reason would contradict the stated size.
+  if (view.cards.length > 0 || view.catalogueSize > 0) return null;
+  return emptyListReason(view, situation);
+}
+
+function statedRefusal({ refusal, cards }: MissingPageView): MissingGridStateKind | null {
+  switch (refusal) {
+    case "none":
+      return null;
+    // Stated above the cards, so it is only the answer while there are cards.
+    case "whisparrExclusionsNotRead":
+      return cards.length > 0 ? refusal : null;
+    default:
+      return refusal;
   }
+}
+
+function emptyListReason(
+  view: MissingPageView,
+  situation: MissingGridSituation,
+): MissingGridAnswer {
   if (situation.filtersActive) {
     return "noScenesMatchTheseFilters";
   }
@@ -352,6 +345,34 @@ export function deriveGridState(
 }
 
 /**
+ * What the tab draws around the grid.
+ *
+ * `reasonAlone` is the reason with nothing around it. With nothing connected, or a caller Cove
+ * refuses the list, there is no list to search, refresh, mark or page through. A refused read after
+ * a page landed still holds that page, so the page itself is no guide.
+ * `noListYet` is an entity Whisparr does not have, or one whose first scenes are still to be added.
+ * Each says so with the control that adds them, and there is nothing to search or mark.
+ * `refreshOnly` is any other reason no read of the list can clear. Cove's list page states a count,
+ * and with no list there is none to state.
+ */
+export type MissingLayout = "reasonAlone" | "noListYet" | "refreshOnly" | "list";
+
+export function layoutFor(kind: MissingGridAnswer | null): MissingLayout {
+  switch (kind) {
+    case null:
+      return "list";
+    case "noInstanceConnected":
+    case "listNotPermitted":
+      return "reasonAlone";
+    case "entityNotInWhisparr":
+    case "statedByTheNotice":
+      return "noListYet";
+    default:
+      return STATES[kind].noAnswerIsPossible ? "refreshOnly" : "list";
+  }
+}
+
+/**
  * What `kind` states and offers.
  *
  * @param gap how far Whisparr's list falls short of the source's, which `scenesCanStillArrive` states
@@ -364,6 +385,15 @@ export function describeGridState(
   return kind !== "scenesCanStillArrive" || gap?.counted == null
     ? STATES[kind]
     : { ...STATES[kind], sentence: catalogueCanStillGrow(gap.listed, gap.counted) };
+}
+
+/**
+ * Why the list was not read, where a new read can answer and the search and the filters stay, or
+ * null.
+ */
+export function listNotReadSentence(kind: MissingGridAnswer | null): string | null {
+  if (kind === null || kind === "statedByTheNotice" || layoutFor(kind) !== "list") return null;
+  return STATES[kind].failed ? STATES[kind].sentence : null;
 }
 
 /** Fills every `{provider}` and `{entity}` placeholder of a sentence. */

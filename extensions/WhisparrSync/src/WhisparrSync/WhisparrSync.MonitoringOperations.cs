@@ -66,7 +66,9 @@ public sealed partial class WhisparrSync
     // on, so the scenes it already lists stay unmonitored until each is marked. An entity already
     // monitored at that scope answers true as well: the run that marks its scenes may have stopped
     // early, and asking again is how a person repeats it.
-    private sealed record MonitorResolution(EntityMonitoringView View, bool ListedScenesUnmarked)
+    // AlreadyInThatState is true where the entity needed no change, so nothing was sent for it.
+    private sealed record MonitorResolution(
+        EntityMonitoringView View, bool ListedScenesUnmarked, bool AlreadyInThatState = false)
     {
         public static implicit operator MonitorResolution(EntityMonitoringView view) => new(view, false);
     }
@@ -307,7 +309,8 @@ public sealed partial class WhisparrSync
                     present: true,
                     monitored: true,
                     MonitoringProjector.ScopeIn(kind, monitored: true, body)),
-                CoversTheBackCatalogue(kind, scope));
+                CoversTheBackCatalogue(kind, scope),
+                AlreadyInThatState: true);
         }
 
         var sent = await ContainedAsync(

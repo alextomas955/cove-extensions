@@ -27,13 +27,13 @@ import { PortaledConfirm } from "./PortaledConfirm";
 // the button that still holds focus is the only trace of which control opened the panel.
 const SELECTION_BAR = ".list-page-selection-anchor";
 
-/** The rectangle of the selection-bar button that was pressed, or undefined to centre the panel. */
-function pressedSelectionButton(): DOMRect | undefined {
+/** The selection-bar button that was pressed, or undefined to centre the panel. */
+function pressedSelectionButton(): HTMLElement | undefined {
   const active = document.activeElement;
   if (!(active instanceof HTMLButtonElement) || active.closest(SELECTION_BAR) === null) {
     return undefined;
   }
-  return active.getBoundingClientRect();
+  return active;
 }
 
 /** States `text` over a selection of `count`, with nothing to choose. Settles once the panel closes. */
@@ -96,7 +96,7 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
   onChoose,
 }: Readonly<{
   offer: SelectionOffer<TRow>;
-  anchor: DOMRect | undefined;
+  anchor: HTMLElement | undefined;
   onChoose: (row: TRow | null) => void;
 }>) {
   const [setup, setSetup] = useState<SelectionReadiness | null>(null);
