@@ -672,20 +672,28 @@ describe("the run the section enqueues", () => {
   });
 
   test("starting a run clears a count that failed before it", async () => {
+    const user = fakeClock();
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: null, refusal: "noInstanceConnected" });
-    await userEvent.click(countButton());
+    await user.click(countButton());
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
 
     onRoute("POST", RUN, { jobId: "run-2", refusal: "none" });
     onRoute("GET", "job-status/run-2", jobStatus("running", { id: "run-2" }));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
-    await confirmSync(userEvent.setup());
+    await confirmSync(user);
 
     await waitFor(() => {
       expect(isRunning()).toBe(true);
+    });
+
+    onRoute("GET", "job-status/run-2", jobStatus("completed", { id: "run-2" }));
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await advance(10_000);
+    await waitFor(() => {
+      expect(figures()).toEqual(HELD_FIGURES);
     });
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
