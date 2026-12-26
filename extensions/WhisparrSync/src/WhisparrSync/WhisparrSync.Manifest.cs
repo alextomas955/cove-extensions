@@ -15,8 +15,6 @@ public sealed partial class WhisparrSync
 
     private const int MissingTabOrder = 150;
 
-    private const string MissingTabIcon = "list-x";
-
     // Derived from the mapped route, so the endpoint the host calls and the endpoint this extension
     // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
     // {coveId} for the binding every entity route shares.
@@ -75,6 +73,10 @@ public sealed partial class WhisparrSync
     /// type in context and that permission. Each declares a handler and no api endpoint, because the
     /// handler asks for a verb and a scope before anything is sent.
     /// </para>
+    /// <para>
+    /// No contribution names an icon, so the host draws the <c>default</c> icon of
+    /// <c>extension.json</c> on each. A host that does not read that field draws its own fallback.
+    /// </para>
     /// </remarks>
     public override UIManifest GetUIManifest()
     {
@@ -109,10 +111,7 @@ public sealed partial class WhisparrSync
                 label: MissingTabLabel,
                 componentName: MissingTabComponentName,
                 order: MissingTabOrder,
-                countEndpoint: MissingCountEndpointFor("studio"),
-                icon: MissingTabIcon)
-            // No bulk action names an icon: the host draws its own glyph on these buttons whatever an
-            // action declares.
+                countEndpoint: MissingCountEndpointFor("studio"))
             .AddAction(
                 id: "whisparr-monitor-selected-studios",
                 label: BulkActionLabel,
@@ -147,8 +146,7 @@ public sealed partial class WhisparrSync
                     label: MissingTabLabel,
                     componentName: MissingTabComponentName,
                     order: MissingTabOrder,
-                    countEndpoint: MissingCountEndpointFor("performer"),
-                    icon: MissingTabIcon)
+                    countEndpoint: MissingCountEndpointFor("performer"))
                 .AddSlot(
                     "performers-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
                 .AddSlot(
