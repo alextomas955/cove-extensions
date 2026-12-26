@@ -244,6 +244,27 @@ public sealed class CallbackRegistrationTests
         Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
     }
 
+    // The reason is known, whether or not the list can be read after it.
+    [Fact]
+    public async Task ARefusedWriteKeepsItsReasonWhereTheListIsNotReadAfterIt()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Answering = sent => sent.ToString() switch
+        {
+            "POST notification" => WhisparrDouble.Json(
+                HttpStatusCode.InternalServerError, """{"message":"database is locked"}"""),
+            "GET notification" when host.Whisparr.Writes.Any(write => write.Route == "notification")
+                => WhisparrDouble.Lost(),
+            _ => null,
+        };
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal("the write answered 500: database is locked", view.Refusal);
+        Assert.Equal(RegistrationStatus.NotRegistered, view.Status);
+        Assert.Single(host.Log.Lines, line => line.Message.Contains("answered 500 and", StringComparison.Ordinal));
+    }
+
     // A save that moves the connection while Whisparr is asked leaves an answer about another Whisparr.
     // What the setup check found before it stays.
     [Theory]

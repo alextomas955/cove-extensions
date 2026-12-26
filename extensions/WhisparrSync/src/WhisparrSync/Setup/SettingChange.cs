@@ -33,9 +33,11 @@ internal sealed class SettingChange
             (instance, ct) => instance.SetMediaManagementAsync(setting, enabled, ct),
             async (instance, ct) =>
                 (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Read(
-                    bool? (now) => setting is SetupSetting.RenameFolders
-                        ? now.RenamesFolders == enabled
-                        : now.LinksIntoPlace == enabled));
+                    bool? (now) =>
+                    {
+                        var stated = setting is SetupSetting.RenameFolders ? now.RenamesFolders : now.LinksIntoPlace;
+                        return stated is null ? null : stated == enabled;
+                    }));
 
     /// <summary>Sends the change and reads it back. Logs one line where it did not land.</summary>
     /// <remarks>

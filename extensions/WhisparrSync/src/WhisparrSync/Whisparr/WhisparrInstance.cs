@@ -82,10 +82,10 @@ internal sealed partial class WhisparrInstance(
     /// instance's owner can still change it. A source this product does not read is an answer that
     /// could not be read.
     /// </remarks>
-    /// <param name="lost">How a read that brought no answer is logged.</param>
+    /// <param name="lost">Asked for the level only where the read brought no answer.</param>
     /// <param name="ct">Cancels the read.</param>
     public async Task<WhisparrAnswer<StatedMetadataSource>> ReadMetadataSourceAsync(
-        LogLevel lost, CancellationToken ct)
+        Func<LogLevel> lost, CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.MetadataSourceApi api) => api.GetConfigMetadatasourceAsync(ct),
                 ct,
@@ -158,7 +158,7 @@ internal sealed partial class WhisparrInstance(
                 includeMovie: true,
                 cancellationToken: ct),
             ct,
-            lost: lost,
+            lost: () => lost,
             about: "its import history").ConfigureAwait(false);
         return answered.Read(HistoryProjector.PageIn);
     }
@@ -201,23 +201,25 @@ internal sealed partial class WhisparrInstance(
     }
 
     // about says in the log what the request was about, in words that name no scene and no path.
-    private Action<string> RequestLost(LogLevel level, string about)
-        => failure => WhisparrSyncLog.NoUsableAnswer(log, level, about, binding.BaseAddress.Host, failure);
-
-    private Action<string> RequestLost(string about) => RequestLost(LogLevel.Warning, about);
+    private Action<string> RequestLost(string about, Func<LogLevel>? level = null)
+        => failure =>
+        {
+            var chosen = level?.Invoke() ?? LogLevel.Warning;
+            WhisparrSyncLog.NoUsableAnswer(log, chosen, about, binding.BaseAddress.Host, failure);
+        };
 
     private Task<WhisparrAnswer<string>> GeneratedReadAsync<TApi, TResponse>(
         Func<TApi, Task<TResponse>> call,
         CancellationToken ct,
         TimeSpan? budget = null,
-        LogLevel lost = LogLevel.Warning,
+        Func<LogLevel>? lost = null,
         string about = Entities)
         where TApi : class
         where TResponse : GeneratedClient.IApiResponse
         => ContainedAsync(
             () => WhisparrTransport.ReadAsync(() => transport.GeneratedSendAsync(
                 binding, budget ?? WhisparrTransport.RequestTimeout, call)),
-            RequestLost(lost, about),
+            RequestLost(about, lost),
             ct);
 
     // A hand-composed write, sent once for the reason GeneratedSendAsync gives.

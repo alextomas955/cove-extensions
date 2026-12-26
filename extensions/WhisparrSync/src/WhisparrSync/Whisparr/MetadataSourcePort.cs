@@ -47,13 +47,11 @@ internal sealed class MetadataSourcePort
             return new WhisparrAnswer<MetadataSource?>(WhisparrOutcome.Accepted, null, held);
         }
 
-        var repeated = string.Equals(
-            Volatile.Read(ref _unanswered), binding.Instance, StringComparison.OrdinalIgnoreCase);
-        var answered = await instance
-            .ReadMetadataSourceAsync(repeated ? LogLevel.Debug : LogLevel.Warning, ct)
-            .ConfigureAwait(false);
-        Volatile.Write(
-            ref _unanswered, answered.Outcome is WhisparrOutcome.NoAnswer ? binding.Instance : null);
+        var answered = await instance.ReadMetadataSourceAsync(LevelOfLost, ct).ConfigureAwait(false);
+        if (answered.Outcome is not WhisparrOutcome.NoAnswer)
+        {
+            Volatile.Write(ref _unanswered, null);
+        }
 
         if (answered.Value is { Locked: true } stated)
         {
@@ -61,5 +59,13 @@ internal sealed class MetadataSourcePort
         }
 
         return answered.Read(MetadataSource? (read) => read.Source);
+
+        LogLevel LevelOfLost()
+            => string.Equals(
+                Interlocked.Exchange(ref _unanswered, binding.Instance),
+                binding.Instance,
+                StringComparison.OrdinalIgnoreCase)
+                ? LogLevel.Debug
+                : LogLevel.Warning;
     }
 }

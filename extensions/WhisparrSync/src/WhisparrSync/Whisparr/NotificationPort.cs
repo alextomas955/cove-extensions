@@ -163,11 +163,6 @@ internal sealed class NotificationPort(
         // which can hold this same address beside an older secret, so the address alone settles
         // nothing.
         var readBack = await ReadAsync(instance, ct).ConfigureAwait(false);
-        if (readBack.Status is RegistrationStatus.NotCheckedYet)
-        {
-            return ListNotReturned;
-        }
-
         if (written.Taken
             && readBack.Status == RegistrationStatus.Registered
             && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal))
@@ -178,6 +173,12 @@ internal sealed class NotificationPort(
         if (written.StatusCode is { } status)
         {
             WhisparrSyncLog.CallbackRegistrationDidNotTake(log, status);
+        }
+
+        // Only a write that was refused has an answer without the list.
+        if (readBack.Status is RegistrationStatus.NotCheckedYet && (written.Taken || written.StatusCode is null))
+        {
+            return ListNotReturned;
         }
 
         return readBack with

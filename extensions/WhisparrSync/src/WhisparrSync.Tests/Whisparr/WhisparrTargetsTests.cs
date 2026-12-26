@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -64,6 +65,49 @@ public sealed class WhisparrTargetsTests
         Assert.DoesNotContain(WhisparrDouble.ApiKey, target.ToString(), StringComparison.Ordinal);
     }
 
+    // A page asks several routes at once, and each reads the source before anything else.
+    [Fact]
+    public async Task ReadsOfTheSourceAtOnceThatGetNoAnswerWarnOnce()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        using var first = host.CreateScope();
+        using var second = host.CreateScope();
+        var arrived = 0;
+        var both = new TaskCompletionSource();
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "config/metadatasource");
+        host.Whisparr.Arriving = async _ =>
+        {
+            if (Interlocked.Increment(ref arrived) == 2)
+            {
+                both.SetResult();
+            }
+
+            await both.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        };
+
+        await Task.WhenAll(new[] { first, second }.Select(
+            scope => scope.ServiceProvider.GetRequiredService<WhisparrTargets>().ResolveConnectedAsync(Ct)));
+
+        Assert.Equal([LogLevel.Debug, LogLevel.Warning], LevelsOfLostReads(host).Order());
+    }
+
+    [Fact]
+    public async Task AWhisparrThatAnsweredAndIsDownAgainIsWarnedAboutAgain()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.MetadataSource["locked"] = false;
+        using var scope = host.CreateScope();
+        var targets = scope.ServiceProvider.GetRequiredService<WhisparrTargets>();
+
+        foreach (var down in new[] { true, true, false, true })
+        {
+            host.Whisparr.Answering = _ => down ? WhisparrDouble.Lost() : null;
+            await targets.ResolveConnectedAsync(Ct);
+        }
+
+        Assert.Equal([LogLevel.Warning, LogLevel.Debug, LogLevel.Warning], LevelsOfLostReads(host));
+    }
+
     // Every page a person opens asks on load. While the held setup reading says Whisparr is unreachable,
     // each read answers the refusal its route gives an instance it could not reach, and sends nothing.
     [Theory]
@@ -86,4 +130,9 @@ public sealed class WhisparrTargetsTests
         Assert.Equal(expected, view[member]?.GetValue<string>());
         Assert.Empty(host.Whisparr.Requests);
     }
+
+    private static IEnumerable<LogLevel> LevelsOfLostReads(WhisparrSyncHost host)
+        => host.Log.Lines
+            .Where(line => line.Message.Contains("about its metadata source", StringComparison.Ordinal))
+            .Select(line => line.Level);
 }
