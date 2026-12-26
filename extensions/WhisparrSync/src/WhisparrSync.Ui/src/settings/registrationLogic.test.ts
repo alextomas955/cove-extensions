@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { callbackView } from "../common/lib/testAnswers";
+import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import type { CallbackView, RegistrationStatus } from "../wire";
 import {
   LESS_PRIVATE_FORM_NOTE,
@@ -119,6 +120,37 @@ describe("the four-way read the status renders through", () => {
     expect(registrationRead(callback({ status: "notCheckedYet" }), false).hasContent).toBe(false);
     expect(registrationRead(callback({ status: "notRegistered" }), false).hasContent).toBe(true);
     expect(registrationRead(callback({ status: "registered" }), false).hasContent).toBe(true);
+  });
+
+  it("is reading before an answer arrives and failed when the read failed", () => {
+    expect(registrationRead(null, false)).toEqual({
+      reading: true,
+      failed: false,
+      hasContent: false,
+    });
+    expect(registrationRead(null, true)).toEqual({
+      reading: false,
+      failed: true,
+      hasContent: false,
+    });
+  });
+
+  // A re-read that fails while the answer is on screen must reach the state machine as a failure,
+  // or the outage is never raised and the stale answer stands unmarked.
+  it("carries a failed re-read through when there is content to keep", () => {
+    const read = registrationRead(callback({ status: "registered" }), true);
+
+    expect(read).toEqual({ reading: false, failed: true, hasContent: true });
+    expect(deriveAsyncRegionState(read)).toEqual({ status: "content", outage: true });
+  });
+
+  // The control on the assertion above. With nothing to keep, a failed re-read must not become a
+  // failure state: the failure branch would replace the genuine zero with an error.
+  it("does not turn a failed re-read into a failure when there is nothing to keep", () => {
+    const read = registrationRead(callback({ status: "notCheckedYet" }), true);
+
+    expect(read).toEqual({ reading: false, failed: false, hasContent: false });
+    expect(deriveAsyncRegionState(read)).toEqual({ status: "empty", outage: false });
   });
 });
 

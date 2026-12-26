@@ -1,5 +1,5 @@
 import type { CallbackView } from "../wire";
-import { storedRead, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
@@ -85,8 +85,14 @@ export function shouldShowLessPrivateFormNote(view: CallbackView): boolean {
 /**
  * The read state the status renders through.
  *
- * Never-checked is the genuine zero here. It is not an answer saying the callback is absent.
+ * Never-checked is the genuine zero here. It is not an answer saying the callback is absent. A later
+ * read that failed is carried only beside another status, because with nothing to keep on screen the
+ * failure would replace the genuine zero with an error.
+ *
+ * @param view the last answer, or null until one has arrived
  */
 export function registrationRead(view: CallbackView | null, failed: boolean): AsyncRead {
-  return storedRead(view === null ? null : view.status !== "notCheckedYet", failed);
+  if (view === null) return { reading: !failed, failed, hasContent: false };
+  const hasContent = view.status !== "notCheckedYet";
+  return { reading: false, failed: hasContent && failed, hasContent };
 }
