@@ -126,6 +126,9 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     /// <summary>Who sends the next request. Null is a request that carries no principal at all.</summary>
     public CovePrincipal? Caller { get; set; } = CallerHolding("*");
 
+    /// <summary>The port Cove takes the next request on. Zero is a server with no port of its own.</summary>
+    public int LocalPort { get; set; }
+
     public HttpClient Http { get; private set; } = null!;
 
     /// <summary>What Cove hands InitializeAsync and RunAsync: no scoped service resolves from it.</summary>
@@ -311,6 +314,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
             Cove.GetRequiredService<ICurrentPrincipalAccessor>().Set(Caller);
             using var scope = CreateScope();
             context.RequestServices = scope.ServiceProvider;
+            context.Connection.LocalPort = LocalPort;
             await next(context);
         });
         ((IEndpointRouteBuilder)_app).DataSources.Add(mounted);

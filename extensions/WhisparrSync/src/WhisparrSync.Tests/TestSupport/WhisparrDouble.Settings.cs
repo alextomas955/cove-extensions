@@ -107,7 +107,8 @@ internal sealed partial class WhisparrDouble
     {
         var status = Captured("GET queue/status").AsObject();
         status["totalCount"] = Queue.Count;
-        status["count"] = Queue.Count;
+        status["count"] = Queue.Count(row => row!["movieId"] is not null);
+        status["unknownCount"] = Queue.Count(row => row!["movieId"] is null);
         return status;
     }
 }
