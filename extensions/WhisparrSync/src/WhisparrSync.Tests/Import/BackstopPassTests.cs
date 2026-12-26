@@ -465,15 +465,18 @@ public sealed class BackstopPassTests
     }
 
     // Cove stops its extensions while a provider is asked. The next start reads the record again.
-    [Fact]
-    public async Task APassThatIsStoppedInsideAnImportKeepsTheMarkAndLogsNoFailure()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APassThatIsStoppedInsideAnImportKeepsTheMarkAndLogsNoFailure(bool whileItSaves)
     {
         await using var host = await StartAsync(BeforeAll);
         Download(host, 2);
         var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var stopped = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.Metadata.Merging = _ =>
+        host.Metadata.Merging = video =>
         {
+            video.Title = "Taken from the source";
             asked.SetResult();
             return stopped.Task;
         };
@@ -482,7 +485,15 @@ public sealed class BackstopPassTests
         worker.Fire(RunningWorker.PassInterval);
         await asked.Task.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);
         var stopping = worker.StopAsync();
-        stopped.SetException(new OperationCanceledException());
+        if (whileItSaves)
+        {
+            stopped.SetResult(true);
+        }
+        else
+        {
+            stopped.SetException(new OperationCanceledException());
+        }
+
         await stopping;
 
         Assert.Single(host.Scans.Imported);
