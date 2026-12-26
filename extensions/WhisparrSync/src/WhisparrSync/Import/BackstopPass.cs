@@ -173,7 +173,7 @@ internal sealed class BackstopPass(
     // Where the last pass stopped: the newest record's date, and the highest id a pass has taken.
     private readonly record struct BackstopMark(DateTimeOffset At, long? NewestRecordId);
 
-    // Nothing held across an iteration grows with the walk: counters, instants, and one page's ids.
+    // Nothing held across an iteration grows with the walk: counters, instants, and one page.
     private async Task<BackstopPassResult> WalkAsync(
         WhisparrBinding binding,
         MetadataSource source,
@@ -183,27 +183,23 @@ internal sealed class BackstopPass(
         var instance = whisparr.Instances(binding);
         var contained = 0;
         var refused = false;
-        var page = 1;
+        var number = 1;
         long? newestRecordId = null;
         DateTimeOffset? newest = null;
-        DateTimeOffset? previousPageOldest = null;
-        DateTimeOffset? previousPageNewest = null;
 
-        // Replaced by each page, never appended to, so it holds one page's ids however far the walk
-        // reads.
-        IReadOnlyList<string>? previousPageIds = null;
+        // Replaced by each page, never appended to, so it holds one page however far the walk reads.
+        WalkedPage? previous = null;
 
         while (true)
         {
-            var read = await ReadHistoryPageAsync(instance, page, ct).ConfigureAwait(false);
+            var read = await ReadHistoryPageAsync(instance, number, ct).ConfigureAwait(false);
             if (read is not { Records: { } records, Instants: { } instants })
             {
                 return Ended(read.Refusal ?? BackstopPassOutcome.RefusedUnreadableAnswer);
             }
 
-            var ids = HistoryProjector.IdsIn(records);
-            var reading = WatermarkGuard.Read(
-                instants, mark.At, newest, previousPageOldest, previousPageNewest, ids, previousPageIds);
+            var page = new WalkedPage(instants, HistoryProjector.IdsIn(records));
+            var reading = WatermarkGuard.Read(page, mark.At, newest, previous);
             newest = reading.Newest;
             if (reading.Refused)
             {
@@ -227,10 +223,8 @@ internal sealed class BackstopPass(
                 return Ended(BackstopPassOutcome.Walked);
             }
 
-            previousPageOldest = instants[^1];
-            previousPageNewest = reading.PageNewest;
-            previousPageIds = ids;
-            page++;
+            previous = page;
+            number++;
         }
 
         BackstopPassResult Ended(BackstopPassOutcome outcome)

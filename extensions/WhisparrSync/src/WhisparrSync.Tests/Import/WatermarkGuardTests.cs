@@ -13,7 +13,7 @@ public sealed class WatermarkGuardTests
     public void TheWalkStopsAtTheMark()
     {
         // Noon, Noon-1m, Noon-2m, Noon-3m; the mark sits on the third.
-        var reading = Read(Descending(4), Noon.AddMinutes(-2), null, null);
+        var reading = Read(Descending(4), Noon.AddMinutes(-2));
 
         Assert.Equal(3, reading.Take);
         Assert.False(reading.Continue);
@@ -26,14 +26,14 @@ public sealed class WatermarkGuardTests
     {
         var atOneInstant = new[] { Noon, Noon, Noon };
 
-        Assert.Equal(3, Read(atOneInstant, Noon, null, null).Take);
+        Assert.Equal(3, Read(atOneInstant, Noon).Take);
     }
 
     [Fact]
     public void TwoRecordsSharingOneInstantAreBothTaken()
     {
         var reading = Read(
-            [Noon, Noon, Noon.AddMinutes(-5)], Noon.AddMinutes(-1), null, null);
+            [Noon, Noon, Noon.AddMinutes(-5)], Noon.AddMinutes(-1));
 
         Assert.Equal(2, reading.Take);
     }
@@ -41,7 +41,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageTakenWholeContinues()
     {
-        var reading = Read(Descending(3), Noon.AddMinutes(-30), null, null);
+        var reading = Read(Descending(3), Noon.AddMinutes(-30));
 
         Assert.Equal(3, reading.Take);
         Assert.True(reading.Continue);
@@ -50,7 +50,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void AnEmptyPageDoesNotContinue()
     {
-        var reading = Read([], Noon.AddMinutes(-30), Noon, null);
+        var reading = Read([], Noon.AddMinutes(-30), Noon);
 
         Assert.Equal(0, reading.Take);
         Assert.False(reading.Continue);
@@ -61,7 +61,7 @@ public sealed class WatermarkGuardTests
     public void AnAscendingPageIsRefused()
     {
         var reading = Read(
-            [Noon.AddMinutes(-5), Noon], Noon.AddMinutes(-30), null, null);
+            [Noon.AddMinutes(-5), Noon], Noon.AddMinutes(-30));
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -74,7 +74,7 @@ public sealed class WatermarkGuardTests
     public void APageThatDoesNotFollowTheOneBeforeItIsRefused()
     {
         var reading = Read(
-            Descending(3), Noon.AddMinutes(-30), Noon, previousPageOldest: Noon.AddMinutes(-10));
+            Descending(3), Noon.AddMinutes(-30), Noon, previous: new WalkedPage([Noon.AddMinutes(-10)], null));
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -89,7 +89,7 @@ public sealed class WatermarkGuardTests
             [Noon.AddMinutes(-10), Noon.AddMinutes(-11)],
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon.AddMinutes(-10));
+            previous: new WalkedPage([Noon.AddMinutes(-10)], null));
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Take);
@@ -108,8 +108,7 @@ public sealed class WatermarkGuardTests
             atOneInstant,
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon,
-            previousPageNewest: Noon);
+            previous: new WalkedPage([Noon, Noon], null));
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -125,8 +124,7 @@ public sealed class WatermarkGuardTests
             [Noon, Noon, Noon.AddMinutes(-30)],
             Noon.AddMinutes(-10),
             Noon,
-            previousPageOldest: Noon,
-            previousPageNewest: Noon);
+            previous: new WalkedPage([Noon, Noon], null));
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Take);
@@ -143,8 +141,7 @@ public sealed class WatermarkGuardTests
             [Noon.AddMinutes(-10), Noon.AddMinutes(-10)],
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon.AddMinutes(-10),
-            previousPageNewest: Noon);
+            previous: new WalkedPage([Noon, Noon.AddMinutes(-10)], null));
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Take);
@@ -161,10 +158,8 @@ public sealed class WatermarkGuardTests
             [Noon.AddMinutes(-1), Noon.AddMinutes(-2), Noon.AddMinutes(-3), Noon.AddMinutes(-4)],
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon.AddMinutes(-2),
-            previousPageNewest: Noon,
-            ids: ["29", "28", "27", "26"],
-            previousPageIds: ["31", "30", "29", "28"]);
+            previous: new WalkedPage([Noon, Noon.AddMinutes(-2)], ["31", "30", "29", "28"]),
+            ids: ["29", "28", "27", "26"]);
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Skip);
@@ -181,10 +176,8 @@ public sealed class WatermarkGuardTests
             Descending(3),
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon.AddMinutes(-10),
-            previousPageNewest: Noon.AddMinutes(-5),
-            ids: ["28", "27", "26"],
-            previousPageIds: ["31", "30", "29"]);
+            previous: new WalkedPage([Noon.AddMinutes(-5), Noon.AddMinutes(-10)], ["31", "30", "29"]),
+            ids: ["28", "27", "26"]);
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -201,10 +194,8 @@ public sealed class WatermarkGuardTests
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon,
-            previousPageNewest: Noon,
-            ids: sameRecords,
-            previousPageIds: sameRecords);
+            previous: new WalkedPage([Noon, Noon], sameRecords),
+            ids: sameRecords);
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -221,10 +212,8 @@ public sealed class WatermarkGuardTests
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
-            previousPageOldest: Noon,
-            previousPageNewest: Noon,
-            ids: ["28", "27", "26"],
-            previousPageIds: ["31", "30", "29"]);
+            previous: new WalkedPage([Noon, Noon], ["31", "30", "29"]),
+            ids: ["28", "27", "26"]);
 
         Assert.False(reading.Refused);
         Assert.Equal(0, reading.Skip);
@@ -233,23 +222,10 @@ public sealed class WatermarkGuardTests
     }
 
     [Fact]
-    public void ThePagesOwnNewestInstantIsReported()
-    {
-        var reading = Read(
-            [Noon.AddMinutes(-10), Noon.AddMinutes(-11)],
-            Noon.AddMinutes(-30),
-            Noon,
-            previousPageOldest: Noon.AddMinutes(-5));
-
-        Assert.Equal(Noon.AddMinutes(-10), reading.PageNewest);
-        Assert.Null(Read([], Noon, Noon, null).PageNewest);
-    }
-
-    [Fact]
     public void TheNewestInstantIsCarriedRatherThanRecomputed()
     {
         var reading = Read(
-            [Noon.AddMinutes(-10)], Noon.AddMinutes(-30), Noon, previousPageOldest: Noon.AddMinutes(-5));
+            [Noon.AddMinutes(-10)], Noon.AddMinutes(-30), Noon, previous: new WalkedPage([Noon.AddMinutes(-5)], null));
 
         Assert.Equal(Noon, reading.Newest);
     }
@@ -258,13 +234,10 @@ public sealed class WatermarkGuardTests
     private static WatermarkReading Read(
         IReadOnlyList<DateTimeOffset> instants,
         DateTimeOffset mark,
-        DateTimeOffset? newest,
-        DateTimeOffset? previousPageOldest,
-        DateTimeOffset? previousPageNewest = null,
-        IReadOnlyList<string>? ids = null,
-        IReadOnlyList<string>? previousPageIds = null)
-        => WatermarkGuard.Read(
-            instants, mark, newest, previousPageOldest, previousPageNewest, ids, previousPageIds);
+        DateTimeOffset? newest = null,
+        WalkedPage? previous = null,
+        IReadOnlyList<string>? ids = null)
+        => WatermarkGuard.Read(new WalkedPage(instants, ids), mark, newest, previous);
 
     private static DateTimeOffset[] Descending(int count)
         => [.. Enumerable.Range(0, count).Select(index => Noon.AddMinutes(-index))];
