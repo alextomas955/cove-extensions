@@ -15,7 +15,7 @@ namespace WhisparrSync.Monitoring;
 /// </remarks>
 public sealed class ListedPerformerEntity
 {
-    /// <summary>The performer's identifier in the source Whisparr reads, in lowercase. The primary key.</summary>
+    /// <summary>The performer's identifier in the source Whisparr reads, in upper case. The primary key.</summary>
     public string ForeignId { get; set; } = "";
 
     /// <summary>Which of Whisparr's entries was visible: a digest of the API key, then the entry's id.</summary>
@@ -117,9 +117,7 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
             .ConfigureAwait(false);
     }
 
-#pragma warning disable CA1308 // The stored spelling is the lowercase one Whisparr itself uses.
-    private static string KeyOf(string foreignId) => foreignId.ToLowerInvariant();
-#pragma warning restore CA1308
+    private static string KeyOf(string foreignId) => foreignId.ToUpperInvariant();
 
     private static string EntryOf(WhisparrBinding binding, WhisparrHeldCard card)
         => string.Create(
