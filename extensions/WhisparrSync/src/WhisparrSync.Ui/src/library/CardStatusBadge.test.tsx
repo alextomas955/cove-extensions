@@ -2,10 +2,17 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 
-import { MARKER_NOT_LINKED, STATE_MONITORED, STATE_STATUS_UNKNOWN } from "../common/ui/copy";
-import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
-import { libraryStatus } from "../common/lib/testAnswers";
+import {
+  MARKER_NOT_LINKED,
+  STATE_MONITORED,
+  STATE_NOT_ADDED,
+  STATE_STATUS_UNKNOWN,
+  WORKING_IN_WHISPARR,
+} from "../common/ui/copy";
+import { callsTo, hostCalls, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { jobStatus, libraryStatus } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
+import { announceWhenRunEnds } from "../common/lib/cardsChanged";
 import type { LibraryStatusView } from "../wire";
 import {
   WhisparrPerformerCardBadge,
@@ -53,7 +60,7 @@ test.each([
   ["video", (host: typeof HOST_OBJECT) => <WhisparrVideoCardBadge video={host} />],
   ["performer", (host: typeof HOST_OBJECT) => <WhisparrPerformerCardBadge performer={host} />],
 ])(
-  "a %s badge rides its kind in the address, naming the Cove id and nothing else",
+  "a %s badge rides its kind in the address, naming the Cove id and nothing else the host gave it",
   async (kind, badge) => {
     answering([]);
     showBadges();
@@ -66,23 +73,9 @@ test.each([
     expect(hostCalls).toHaveLength(1);
     // The whole body, so a member nobody thought to forbid fails here too.
     expect(hostCalls[0].body).toEqual({ coveIds: [7] });
+    expect(hostCalls[0].query.toString()).toBe("");
   },
 );
-
-test("nothing else the host object carries reaches the request at all", async () => {
-  answering([]);
-  showBadges();
-
-  render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
-
-  await waitFor(() => {
-    expect(hostCalls).toHaveLength(1);
-  });
-  const sent = JSON.stringify({ ...hostCalls[0], query: hostCalls[0].query.toString() });
-  for (const value of [HOST_OBJECT.name, HOST_OBJECT.externalId, ...HOST_OBJECT.providerIds]) {
-    expect(sent, `the request carried ${value}`).not.toContain(value);
-  }
-});
 
 test("a badge sends nothing at all until a reader asks for the badges", async () => {
   answering([]);
@@ -186,6 +179,60 @@ test.each([
 
   expect(container.childElementCount).toBe(0);
   act(release);
+});
+
+// What the instance last answered still stands: the card reports a state that was read. A card of
+// unknown status is one the page's reason is about, so it draws no mark of its own.
+test("a page Whisparr stopped answering part way through draws the states it read, and no Unknown", async () => {
+  onRoute(
+    "POST",
+    "library/video/status",
+    libraryStatus({
+      rows: [
+        { coveId: 7, reading: { state: "monitored", inLibrary: null } },
+        { coveId: 8, reading: { state: "statusUnknown", inLibrary: null } },
+      ],
+      refusal: "instanceUnreachable",
+    }),
+  );
+  showBadges();
+
+  const { container } = render(
+    <>
+      <WhisparrVideoCardBadge video={HOST_OBJECT} />
+      <WhisparrVideoCardBadge video={{ ...HOST_OBJECT, id: 8 }} />
+    </>,
+  );
+
+  expect(await screen.findByText(STATE_MONITORED)).toBeDefined();
+  expect(container.textContent).toBe(STATE_MONITORED);
+});
+
+// The state on screen describes a moment the run is in the middle of leaving.
+test("a card a run is working through says so, whether or not its status was read, until the run ends", async () => {
+  answering([{ coveId: 7, reading: { state: "notAdded", inLibrary: null } }]);
+  onRoute("GET", "job-status/job-1", jobStatus("completed"));
+  showBadges();
+  const read = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />).container;
+  expect(await screen.findByText(STATE_NOT_ADDED)).toBeDefined();
+  onRoute("POST", "library/video/status", neverAnswers);
+  const unread = render(<WhisparrVideoCardBadge video={{ ...HOST_OBJECT, id: 8 }} />).container;
+
+  let run = Promise.resolve();
+  act(() => {
+    run = announceWhenRunEnds("video", [7, 8], "job-1");
+  });
+  expect(read.textContent).toBe(WORKING_IN_WHISPARR);
+  expect(unread.textContent).toBe(WORKING_IN_WHISPARR);
+
+  answering([
+    { coveId: 7, reading: { state: "monitored", inLibrary: null } },
+    { coveId: 8, reading: { state: "monitored", inLibrary: null } },
+  ]);
+  await act(() => run);
+  expect(await screen.findAllByText(STATE_MONITORED)).toHaveLength(2);
+  expect(read.textContent).toBe(STATE_MONITORED);
+  expect(unread.textContent).toBe(STATE_MONITORED);
 });
 
 // What the server sends for a card whose batch was dropped or whose read failed: it is on the list,
