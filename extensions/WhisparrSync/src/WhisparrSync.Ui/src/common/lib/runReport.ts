@@ -1,12 +1,10 @@
 /** What a background run reports, on the page that started it and over a selection. */
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { whisparrSyncGetJobStatus, type BulkJobStatus, type LibraryCardKind } from "../../wire";
+import type { BulkJobStatus, LibraryCardKind } from "../../wire";
 import {
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
-  RUN_IS_RUNNING,
-  RUN_IS_WAITING,
   RUN_RESULT_NOT_READ,
   RUN_WAS_CANCELLED,
 } from "../ui/copy";
@@ -66,22 +64,13 @@ export function followedRun(
  * given, because the cards show that. A search changes no card, and neither does a run that found no
  * item, so both are always answered.
  *
- * Read once the wait for the run is over. The wait gives up on a run Cove did not answer for, so the
- * run can still be going.
+ * @param last the status the run stopped with, or null where Cove no longer answers for it
  */
-export async function reportOfRun(jobId: string, isSearch: boolean): Promise<RunReport | null> {
-  let run: BulkJobStatus;
-  try {
-    ({ data: run } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true }));
-  } catch {
-    return RESULT_NOT_READ;
-  }
-
-  if (run.status === "pending") return { tone: "info", line: RUN_IS_WAITING };
-  const report = endedRunReport(run);
-  if (report === null) return { tone: "info", line: RUN_IS_RUNNING };
-  const changedAll = (run.entitiesApplied ?? 0) > 0 && (run.entitiesPassedOver ?? 0) === 0;
-  return isSearch || report.tone !== "info" || !changedAll ? report : null;
+export function reportOfRun(last: BulkJobStatus | null, isSearch: boolean): RunReport | null {
+  if (last === null) return RESULT_NOT_READ;
+  const report = endedRunReport(last);
+  const changedAll = (last.entitiesApplied ?? 0) > 0 && (last.entitiesPassedOver ?? 0) === 0;
+  return isSearch || report?.tone !== "info" || !changedAll ? report : null;
 }
 
 /**
@@ -102,9 +91,7 @@ export async function reportWhenRunEnds(
   coveLinks: Promise<boolean>,
 ): Promise<void> {
   const page = window.location.href;
-  await announceWhenRunEnds(kind, coveIds, jobId);
-
-  const report = await reportOfRun(jobId, isSearch);
+  const report = reportOfRun(await announceWhenRunEnds(kind, coveIds, jobId), isSearch);
   if (report === null || window.location.href !== page) return;
   await stateOverSelection(
     coveIds.length,

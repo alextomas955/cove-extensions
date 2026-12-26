@@ -8,7 +8,7 @@
  * Not the query cache: the badges read a POST route, which has no query key, and the selection-bar
  * action handlers that announce a run execute outside React with no QueryClient to reach.
  */
-import type { LibraryCardKind } from "../../wire";
+import type { BulkJobStatus, LibraryCardKind } from "../../wire";
 import { whenRunEnds } from "./runCompletion";
 
 type Listener = (kind: LibraryCardKind, coveIds: readonly number[]) => void;
@@ -56,20 +56,20 @@ function announceCardsRunning(
  *
  * The press settles in milliseconds and the run goes on, so a surface that showed nothing between
  * the two left a reader unable to tell a slow run from a press that never registered.
+ *
+ * @returns what `whenRunEnds` answers for the run
  */
 export async function announceWhenRunEnds(
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
-): Promise<void> {
+): Promise<BulkJobStatus | null> {
   announceCardsRunning(kind, coveIds, true);
-  try {
-    await whenRunEnds(jobId);
-  } finally {
-    // Cleared whatever the wait came to. Left set, a card would say it was being worked through
-    // for as long as the page stayed open.
-    announceCardsRunning(kind, coveIds, false);
-  }
+  const last = await whenRunEnds(jobId);
+  // Cleared whatever the wait came to. Left set, a card would say it was being worked through for as
+  // long as the page stayed open.
+  announceCardsRunning(kind, coveIds, false);
 
   announceCardsChanged(kind, coveIds);
+  return last;
 }

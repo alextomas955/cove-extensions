@@ -519,9 +519,8 @@ test("a run whose scenes were all already in the asked-for state states nothing"
   await press(ADD);
   await expect(running).resolves.toEqual({});
 
-  // One read waits for the end, the second reads the result.
   await waitFor(() => {
-    expect(callsTo("GET", "job-status/job-already").length).toBeGreaterThanOrEqual(2);
+    expect(callsTo("GET", "job-status/job-already")).toHaveLength(1);
   });
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));

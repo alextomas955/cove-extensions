@@ -13,6 +13,7 @@ import {
   whisparrSyncGetJobStatus,
   whisparrSyncGetJobStatusOptions,
   type BulkJobState,
+  type BulkJobStatus,
 } from "../../wire";
 
 /** The states a run stops in. Total by type, so a state added to the wire enum fails this build. */
@@ -80,8 +81,9 @@ export function followRunOptions(
  * running is still changing what is on screen.
  *
  * @param jobId the run to wait for.
+ * @returns the status it stopped with, or null where Cove no longer answers for it.
  */
-export async function whenRunEnds(jobId: string): Promise<void> {
+export async function whenRunEnds(jobId: string): Promise<BulkJobStatus | null> {
   let asked = 0;
   let failedInARow = 0;
   while (failedInARow < FAILED_POLLS_BEFORE_GIVING_UP) {
@@ -93,10 +95,11 @@ export async function whenRunEnds(jobId: string): Promise<void> {
         path: { jobId },
         throwOnError: true,
       });
-      if (runHasStopped(status.status)) return;
+      if (runHasStopped(status.status)) return status;
       failedInARow = 0;
     } catch {
       failedInARow++;
     }
   }
+  return null;
 }

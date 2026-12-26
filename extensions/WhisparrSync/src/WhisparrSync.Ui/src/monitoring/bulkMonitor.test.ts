@@ -472,14 +472,17 @@ function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   };
 }
 
-// The status is read once by the wait for the run and once more for its result.
+// The one status read that the wait for the run makes, and what follows from its answer.
 async function runEnded(): Promise<void> {
   await waitFor(
     () => {
-      expect(callsTo("GET", jobStatusRoute()).length).toBeGreaterThanOrEqual(2);
+      expect(callsTo("GET", jobStatusRoute())).toHaveLength(1);
     },
     { timeout: 3000 },
   );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }
 
 async function monitorTwoStudios(): Promise<void> {

@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
 import { jobStatus } from "./testAnswers";
@@ -17,116 +17,93 @@ function answeringJob(jobId: string, answers: BulkJobState[]): void {
 
 beforeEach(() => {
   resetHost();
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const { announceCardsChanged, announceWhenRunEnds, onCardsChanged, onCardsRunning } =
   await import("./cardsChanged");
 
+// Everything the two kinds of announcement say, in the order they say it.
+function listen(): { heard: string[]; stop: () => void } {
+  const heard: string[] = [];
+  const stops = [
+    onCardsChanged((kind, coveIds) => heard.push(`${kind} ${coveIds.join(",")} changed`)),
+    onCardsRunning((kind, coveIds, running) =>
+      heard.push(`${kind} ${coveIds.join(",")} ${running ? "running" : "stopped"}`),
+    ),
+  ];
+  return {
+    heard,
+    stop: () => {
+      for (const stop of stops) stop();
+    },
+  };
+}
+
 test("an announcement reaches every listener and carries what changed", () => {
-  const heard: [string, readonly number[]][] = [];
-  const stop = onCardsChanged((kind, coveIds) => heard.push([kind, coveIds]));
+  const { heard, stop } = listen();
 
   announceCardsChanged("studio", [7, 8]);
   stop();
   announceCardsChanged("studio", [9]);
 
-  expect(heard).toEqual([["studio", [7, 8]]]);
+  expect(heard).toEqual(["studio 7,8 changed"]);
 });
 
-// A card read while the run is still going reports a state the next entity is about to leave.
-test("nothing is announced until the run has stopped", async () => {
-  vi.useFakeTimers();
+// The press settles in milliseconds and the run goes on. A surface told only at the end cannot tell
+// a slow run from a press that never registered, and a card read before the end reports a state the
+// next entity is about to leave.
+test("a run is announced as under way at once, and as changed only when it has stopped", async () => {
   answeringJob("job-1", ["running", "completed"]);
-  const heard: string[] = [];
-  const stop = onCardsChanged((kind) => heard.push(kind));
+  const { heard, stop } = listen();
 
-  const waiting = announceWhenRunEnds("video", [4], "job-1");
+  const waiting = announceWhenRunEnds("video", [4, 5], "job-1");
+  expect(heard).toEqual(["video 4,5 running"]);
   await vi.advanceTimersByTimeAsync(600);
-  expect(heard).toEqual([]);
+  expect(heard).toEqual(["video 4,5 running"]);
 
   await vi.advanceTimersByTimeAsync(1200);
-  await waiting;
 
-  expect(heard).toEqual(["video"]);
+  await expect(waiting).resolves.toEqual(jobStatus("completed", { id: "job-1" }));
+  expect(heard).toEqual(["video 4,5 running", "video 4,5 stopped", "video 4,5 changed"]);
   expect(callsTo("GET", "job-status/job-1")).toHaveLength(2);
   stop();
-  vi.useRealTimers();
 });
 
 // The run goes on in Cove whatever a poll from this browser came to.
 test("a failed poll part way through a run does not end the wait for it", async () => {
-  vi.useFakeTimers();
   onRoute("GET", "job-status/job-3", () => Promise.reject(new Error("the network dropped")));
-  const heard: string[] = [];
-  const stop = onCardsChanged((kind) => heard.push(kind));
+  const { heard, stop } = listen();
 
   const waiting = announceWhenRunEnds("studio", [1], "job-3");
   await vi.advanceTimersByTimeAsync(600);
   expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
   onRoute("GET", "job-status/job-3", jobStatus("running", { id: "job-3" }));
   await vi.advanceTimersByTimeAsync(60 * 60_000);
-  expect(heard).toEqual([]);
+  expect(heard).toEqual(["studio 1 running"]);
 
   onRoute("GET", "job-status/job-3", jobStatus("completed", { id: "job-3" }));
   await vi.advanceTimersByTimeAsync(4000);
   await waiting;
 
-  expect(heard).toEqual(["studio"]);
+  expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
   stop();
-  vi.useRealTimers();
 });
 
-// The run is reported in the host's own job drawer, so a job Cove no longer answers for says
-// nothing a reader needs; what is on screen is read again because the run may well have done its
-// work.
-test("polls that keep failing still announce", async () => {
-  vi.useFakeTimers();
+// What is on screen is read again because the run may well have done its work. Left as under way, a
+// card would say so for as long as the page stayed open.
+test("polls that keep failing still announce the end, with no status", async () => {
   answeringJob("job-2", []);
-  const heard: string[] = [];
-  const stop = onCardsChanged((kind) => heard.push(kind));
+  const { heard, stop } = listen();
 
   const waiting = announceWhenRunEnds("studio", [1], "job-2");
   await vi.advanceTimersByTimeAsync(12_000);
-  await waiting;
 
-  expect(heard).toEqual(["studio"]);
+  await expect(waiting).resolves.toBeNull();
+  expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
   stop();
-  vi.useRealTimers();
-});
-
-// The press settles in milliseconds and the run goes on. A surface told only at the end cannot tell
-// a slow run from a press that never registered.
-test("the run is announced as under way before it is waited on, and cleared after", async () => {
-  vi.useFakeTimers();
-  answeringJob("job-4", ["completed"]);
-  const heard: string[] = [];
-  const stop = onCardsRunning((kind, coveIds, running) =>
-    heard.push(`${kind}:${coveIds.join(",")}:${String(running)}`),
-  );
-
-  const waiting = announceWhenRunEnds("studio", [7, 8], "job-4");
-  expect(heard).toEqual(["studio:7,8:true"]);
-
-  await vi.advanceTimersByTimeAsync(600);
-  await waiting;
-
-  expect(heard).toEqual(["studio:7,8:true", "studio:7,8:false"]);
-  stop();
-  vi.useRealTimers();
-});
-
-// Left set, a card would say it was being worked through for as long as the page stayed open.
-test("a run whose wait failed still clears what it said was under way", async () => {
-  vi.useFakeTimers();
-  answeringJob("job-5", []);
-  const heard: boolean[] = [];
-  const stop = onCardsRunning((_kind, _coveIds, running) => heard.push(running));
-
-  const waiting = announceWhenRunEnds("video", [4], "job-5");
-  await vi.advanceTimersByTimeAsync(12_000);
-  await waiting;
-
-  expect(heard).toEqual([true, false]);
-  stop();
-  vi.useRealTimers();
 });
