@@ -6,7 +6,6 @@ import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } fro
 import { ConnectionControls } from "./ConnectionForms";
 import type { TestPress } from "./connectLogic";
 import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
-import type { UseSettingsDraft } from "./useSettingsDraft";
 
 export const STORED = STORED_SETTINGS.connection;
 
@@ -23,7 +22,6 @@ export function section(overrides: {
   stored?: WhisparrSyncConnectionSettingsView;
   draft?: SettingsDraft;
   testPress?: TestPress;
-  edit?: UseSettingsDraft["edit"];
 }) {
   return createElement(ConnectionControls, {
     settings: settingsWith(overrides.stored ?? STORED),
@@ -31,7 +29,7 @@ export function section(overrides: {
       draft: overrides.draft ?? NO_DRAFT,
       testPress: overrides.testPress ?? { kind: "atRest" },
       savePress: { kind: "atRest" },
-      edit: overrides.edit ?? (() => undefined),
+      edit: () => undefined,
       editAddress: () => undefined,
       editKey: () => undefined,
       clearStoredKey: () => undefined,

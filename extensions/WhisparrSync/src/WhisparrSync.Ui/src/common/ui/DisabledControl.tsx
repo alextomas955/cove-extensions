@@ -48,7 +48,7 @@ export function DisabledControl({
   /** Draw the control as a full-width bar. */
   fill?: boolean;
   /** Drawn before the name. */
-  glyph?: (props: Readonly<{ className?: string }>) => ReactNode;
+  glyph?: (props: Readonly<{ className: string }>) => ReactNode;
   /** Draw the glyph alone. The control then states its whole name as its title. */
   glyphOnly?: boolean;
   /** A spinner takes the glyph's place while the control's own request runs. */

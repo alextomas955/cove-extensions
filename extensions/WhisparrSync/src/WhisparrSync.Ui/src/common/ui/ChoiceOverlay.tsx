@@ -23,14 +23,17 @@ import { StateChip } from "./StateChip";
 import { PANEL_WIDTH, useAnchoredTo, type Anchor } from "./useAnchoredTo";
 import { WhisparrHeading } from "./WhisparrHeading";
 
-export type RowIcon = (props: Readonly<{ className?: string }>) => ReactNode;
+export type RowIcon = (props: Readonly<{ className: string }>) => ReactNode;
 
 export interface ChoiceRow {
   readonly key: string;
   readonly label: string;
   readonly icon: RowIcon;
-  /** What the row does that its name does not say. Read as its description, not its name. */
-  readonly detail?: string | null;
+  /**
+   * What the row does that its name does not say, or null where the name says it all. Read as the
+   * row's description, not its name.
+   */
+  readonly detail: string | null;
   /** Why the row cannot be chosen, or null where it can. */
   readonly reason?: string | null;
   /** The row's state where it is one of a set of exclusive options. Omitted on any other row. */
@@ -78,7 +81,7 @@ function Row<TRow extends ChoiceRow>({
 }>) {
   const detailId = useId();
   const reason = row.reason ?? null;
-  const detail = row.detail ?? null;
+  const { detail } = row;
   const named = reason === null ? undefined : nameWithReason(row.label, reason);
   const rowClass = detail === null ? ONE_LINE_ROW_CLASS : DETAILED_ROW_CLASS;
 
