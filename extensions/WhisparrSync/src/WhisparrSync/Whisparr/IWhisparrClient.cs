@@ -119,37 +119,53 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> TestNotificationAsync(JsonNode body, CancellationToken ct);
 
-    /// <summary>Reads the studio <paramref name="foreignId"/> names.</summary>
+    /// <summary>Reads the <paramref name="kind"/> entity <paramref name="foreignId"/> names.</summary>
     /// <remarks>
     /// Returns whatever the instance answered, a not-found included: whether the entity is held at
     /// all is the caller's to classify. The foreign id arrives already resolved from a stored
     /// identity row.
     /// </remarks>
-    Task<WhisparrResponse> ReadStudioAsync(string foreignId, CancellationToken ct);
+    Task<WhisparrResponse> ReadEntityAsync(
+        WhisparrEntityKind kind, string foreignId, CancellationToken ct);
 
-    /// <summary>Adds the studio <paramref name="foreignId"/> names, monitored at <paramref name="scope"/>.</summary>
+    /// <summary>
+    /// Adds the <paramref name="kind"/> entity <paramref name="foreignId"/> names, monitored at
+    /// <paramref name="scope"/>.
+    /// </summary>
     /// <remarks>
+    /// The scope applies to a studio only. This product sets no date gate on a performer, so a
+    /// monitored performer covers the whole catalogue.
+    /// <para>
     /// Sent once and never re-issued: a second attempt after an answer that did not arrive would act
     /// twice. Every flag that suppresses acquisition is composed here rather than passed in, so no
     /// caller can leave one out.
+    /// </para>
     /// </remarks>
-    Task<WhisparrResponse> AddMonitoredStudioAsync(
-        string foreignId, MonitorScope scope, AddDefaults defaults, CancellationToken ct);
+    Task<WhisparrResponse> AddMonitoredEntityAsync(
+        WhisparrEntityKind kind,
+        string foreignId,
+        MonitorScope scope,
+        AddDefaults defaults,
+        CancellationToken ct);
 
-    /// <summary>Sets the monitored flag on the studio <paramref name="entityId"/> names.</summary>
+    /// <summary>
+    /// Sets the monitored flag on the <paramref name="kind"/> entity the instance numbers
+    /// <paramref name="entityId"/>.
+    /// </summary>
     /// <remarks>
     /// Setting it true also sets whisparrMonitorNewItems true, so the instance wants what its
     /// catalogue sync brings in, and searchOnAdd false, so it searches for none of it. Every other
-    /// field the instance holds for that studio is left unset, and an unset field is not applied.
+    /// field the instance holds for that entity is left unset, and an unset field is not applied.
     /// Setting the flag false governs what a later catalogue addition does and retracts nothing
     /// already wanted.
     /// </remarks>
-    Task<WhisparrResponse> SetStudioMonitoredAsync(int entityId, bool monitored, CancellationToken ct);
+    Task<WhisparrResponse> SetEntityMonitoredAsync(
+        WhisparrEntityKind kind, int entityId, bool monitored, CancellationToken ct);
 
     /// <summary>Monitors the studio <paramref name="entityId"/> names at <paramref name="scope"/>.</summary>
     /// <remarks>
     /// One write, never <see cref="SetStudioScopeAsync"/> followed by
-    /// <see cref="SetStudioMonitoredAsync"/>: the instance can undo the second of two writes to the
+    /// <see cref="SetEntityMonitoredAsync"/>: the instance can undo the second of two writes to the
     /// same studio sent in a row, and answers both as accepted.
     /// </remarks>
     Task<WhisparrResponse> MonitorStudioAtAsync(
@@ -162,27 +178,6 @@ public interface IWhisparrClient
     /// </remarks>
     Task<WhisparrResponse> SetStudioScopeAsync(
         int entityId, MonitorScope scope, CancellationToken ct);
-
-    /// <summary>Reads the performer <paramref name="foreignId"/> names.</summary>
-    /// <inheritdoc cref="ReadStudioAsync" path="/remarks"/>
-    Task<WhisparrResponse> ReadPerformerAsync(string foreignId, CancellationToken ct);
-
-    /// <summary>Adds the performer <paramref name="foreignId"/> names, monitored.</summary>
-    /// <remarks>
-    /// Takes no scope: this product sets no date gate on a performer, so a monitored performer covers
-    /// the whole catalogue.
-    /// <para>
-    /// Sent once and never re-issued: a second attempt after an answer that did not arrive would act
-    /// twice. Every flag that suppresses acquisition is composed here rather than passed in.
-    /// </para>
-    /// </remarks>
-    Task<WhisparrResponse> AddMonitoredPerformerAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct);
-
-    /// <summary>Sets the monitored flag on the performer <paramref name="entityId"/> names.</summary>
-    /// <inheritdoc cref="SetStudioMonitoredAsync" path="/remarks"/>
-    Task<WhisparrResponse> SetPerformerMonitoredAsync(
-        int entityId, bool monitored, CancellationToken ct);
 
     /// <summary>Adds the scene <paramref name="foreignId"/> names to the instance's catalogue.</summary>
     /// <remarks>
@@ -443,7 +438,10 @@ public interface IWhisparrClient
     Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct);
 
-    /// <summary>Adds the studio <paramref name="foreignId"/> so its catalogue is tracked and wanted by nothing.</summary>
+    /// <summary>
+    /// Adds the <paramref name="kind"/> entity <paramref name="foreignId"/> names, so its catalogue
+    /// is tracked and wanted by nothing.
+    /// </summary>
     /// <remarks>
     /// The surface that reads what a reader is missing needs the instance to list the entity's scenes,
     /// and an instance lists none for an entity it has never been told about. This add is what makes
@@ -454,17 +452,12 @@ public interface IWhisparrClient
     /// selection at a time.
     /// </para>
     /// </remarks>
-    Task<WhisparrResponse> TrackStudioCatalogueAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct);
-
-    /// <summary>Adds the performer <paramref name="foreignId"/> so their catalogue is tracked and wanted by nothing.</summary>
-    /// <inheritdoc cref="TrackStudioCatalogueAsync" path="/remarks"/>
-    Task<WhisparrResponse> TrackPerformerCatalogueAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct);
+    Task<WhisparrResponse> TrackCatalogueAsync(
+        WhisparrEntityKind kind, string foreignId, AddDefaults defaults, CancellationToken ct);
 
     /// <summary>
-    /// Turns the studio <paramref name="entityId"/> names, which the instance already holds, into one
-    /// whose catalogue is tracked and wanted by nothing.
+    /// Turns the <paramref name="kind"/> entity <paramref name="entityId"/> names, which the instance
+    /// already holds, into one whose catalogue is tracked and wanted by nothing.
     /// </summary>
     /// <remarks>
     /// The instance creates a studio by itself when one of its scenes is added, and reads in no other
@@ -472,14 +465,8 @@ public interface IWhisparrClient
     /// root folder and tags are left alone, and the catalogue is read on the next refresh rather than
     /// by this write.
     /// </remarks>
-    Task<WhisparrResponse> TrackHeldStudioAsync(int entityId, CancellationToken ct);
-
-    /// <summary>
-    /// Turns the performer <paramref name="entityId"/> names, which the instance already holds, into
-    /// one whose catalogue is tracked and wanted by nothing.
-    /// </summary>
-    /// <inheritdoc cref="TrackHeldStudioAsync" path="/remarks"/>
-    Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct);
+    Task<WhisparrResponse> TrackHeldEntityAsync(
+        WhisparrEntityKind kind, int entityId, CancellationToken ct);
 
     /// <summary>Makes each performer <paramref name="performerIds"/> names visible on the instance's lists.</summary>
     /// <remarks>

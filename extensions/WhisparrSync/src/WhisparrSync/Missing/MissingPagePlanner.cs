@@ -244,10 +244,9 @@ internal sealed class MissingPagePlanner(
     private async Task<bool> ListIsIncompleteAsync(
         MissingPageContext context, ProviderCatalogueRequest entity, int listed, CancellationToken ct)
     {
-        var held = entity.Kind == WhisparrEntityKind.Studio
-            ? await context.Instance.ReadStudioAsync(entity.ProviderEntityId, ct).ConfigureAwait(false)
-            : await context.Instance.ReadPerformerAsync(entity.ProviderEntityId, ct)
-                .ConfigureAwait(false);
+        var held = await context.Instance
+            .ReadEntityAsync(entity.Kind, entity.ProviderEntityId, ct)
+            .ConfigureAwait(false);
         if (MonitoringProjector.ReadsCatalogueIn(held.Body) != false)
         {
             return false;

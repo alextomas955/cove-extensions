@@ -6,21 +6,37 @@ namespace WhisparrSync.Whisparr;
 // What this instance is asked to want, and what it answers about an entity it already holds.
 internal sealed partial class WhisparrInstance
 {
-    public Task<WhisparrResponse> ReadStudioAsync(string foreignId, CancellationToken ct)
-        => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(Named(foreignId), ct));
+    public Task<WhisparrResponse> ReadEntityAsync(
+        WhisparrEntityKind kind, string foreignId, CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().GetStudioByIdAsync(Named(foreignId), ct))
+            : GeneratedReadAsync(
+                api => api.Api<WhisparrApi.IPerformerApi>().GetPerformerByIdAsync(Named(foreignId), ct));
 
-    public Task<WhisparrResponse> AddMonitoredStudioAsync(
-        string foreignId, MonitorScope scope, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
-                WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct));
+    public Task<WhisparrResponse> AddMonitoredEntityAsync(
+        WhisparrEntityKind kind,
+        string foreignId,
+        MonitorScope scope,
+        AddDefaults defaults,
+        CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
+                    WhisparrBodyProjector.AddStudio(foreignId, scope, defaults, DateTimeOffset.UtcNow), ct))
+            : GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
+                    WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct));
 
-    public Task<WhisparrResponse> SetStudioMonitoredAsync(
-        int entityId, bool monitored, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
-                WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct));
+    public Task<WhisparrResponse> SetEntityMonitoredAsync(
+        WhisparrEntityKind kind, int entityId, bool monitored, CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+                    WhisparrBodyProjector.SetStudioMonitored(entityId, monitored), ct))
+            : GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+                    WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct));
 
     // A field-scoped patch carrying only what changes: a whole-resource replace would write back a
     // resource read a moment earlier, dropping whatever the read did not answer with.
@@ -45,20 +61,4 @@ internal sealed partial class WhisparrInstance
         => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
                 WhisparrBodyProjector.WithScope(entityId, scope, DateTimeOffset.UtcNow), ct));
-
-    public Task<WhisparrResponse> ReadPerformerAsync(string foreignId, CancellationToken ct)
-        => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IPerformerApi>().GetPerformerByIdAsync(Named(foreignId), ct));
-
-    public Task<WhisparrResponse> AddMonitoredPerformerAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
-                WhisparrBodyProjector.AddPerformer(foreignId, defaults), ct));
-
-    public Task<WhisparrResponse> SetPerformerMonitoredAsync(
-        int entityId, bool monitored, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
-                WhisparrBodyProjector.SetPerformerMonitored(entityId, monitored), ct));
 }

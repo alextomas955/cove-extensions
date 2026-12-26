@@ -152,8 +152,6 @@ public sealed partial class WhisparrSync
         // connection rather than through a second one.
         var scope = request.Scope ?? target.DefaultMonitorScope;
 
-        // No scope reaches the performer arm: the field a future-only scope is expressed through
-        // exists on the studio resource and on no other.
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(entityKind, coveId),
             target,
@@ -233,7 +231,7 @@ public sealed partial class WhisparrSync
         return new MonitorResolution(view, ListedScenesUnmarked: false, alreadyUnmonitored);
 
         async Task<EntityMonitoringView> Unmonitoring(
-            HeldActing acting, int entityId, bool monitored, CancellationToken changeCt)
+            int entityId, bool monitored, CancellationToken changeCt)
         {
             // Present in both arms: this runs only where the read above classified the entity as
             // held.
@@ -244,7 +242,11 @@ public sealed partial class WhisparrSync
             }
 
             var flipped = await ContainedAsync(
-                () => acting.SetMonitored(entityId, false, changeCt), target, log, changeCt)
+                () => target.Instance.SetEntityMonitoredAsync(
+                    kind, entityId, monitored: false, changeCt),
+                target,
+                log,
+                changeCt)
                 .ConfigureAwait(false);
 
             if (flipped is null)
@@ -259,12 +261,10 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // The only route that spends the reader's bandwidth and disk, and the only place
-    // IWhisparrSearchGrabbing is obtained. It takes no body, so no field can bind to a permissive
+    // Spends the reader's bandwidth and disk. It takes no body, so no field can bind to a permissive
     // default; the entity comes from the route segment and the instance's id from the stored
-    // identity row. It has its own path rather than the delegate seam the monitor verbs use, which
-    // can express no grabbing verb. The entity is read first, so one the instance does not hold
-    // refuses instead of sending.
+    // identity row. The entity is read first, so one the instance does not hold refuses instead of
+    // sending.
     internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         SearchAllMonitoredEntityAsync(
             EntityRoute route,
@@ -392,16 +392,11 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(view);
 
         async Task<EntityMonitoringView> Scoping(
-            HeldActing acting, int entityId, bool monitored, CancellationToken changeCt)
+            int entityId, bool monitored, CancellationToken changeCt)
         {
-            if (acting.SetScope is not { } setScope)
-            {
-                throw new InvalidOperationException(
-                    $"A {entityKind} expresses no monitor scope, so this route must not reach it.");
-            }
-
             var applied = await ContainedAsync(
-                () => setScope(entityId, scope, changeCt), target, log, changeCt).ConfigureAwait(false);
+                () => target.Instance.SetStudioScopeAsync(entityId, scope, changeCt), target, log, changeCt)
+                .ConfigureAwait(false);
 
             // The scope just applied, not one read back. An entity nothing monitors has no scope in
             // force whatever was written, so that answers none.

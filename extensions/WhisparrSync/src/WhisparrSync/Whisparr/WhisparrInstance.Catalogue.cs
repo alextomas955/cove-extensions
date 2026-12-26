@@ -14,29 +14,25 @@ internal sealed partial class WhisparrInstance
     // would still admit millions of projected scenes.
     internal const int MaxCatalogueScenes = 100_000;
 
-    // Adds the entity so the instance tracks its catalogue and wants none of it: the add carries the
-    // flag governing whether an arrival is wanted, set so that nothing is.
-    public Task<WhisparrResponse> TrackStudioCatalogueAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
-                WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct));
+    public Task<WhisparrResponse> TrackCatalogueAsync(
+        WhisparrEntityKind kind, string foreignId, AddDefaults defaults, CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
+                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct))
+            : GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
+                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
 
-    public Task<WhisparrResponse> TrackPerformerCatalogueAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
-                WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
-
-    public Task<WhisparrResponse> TrackHeldStudioAsync(int entityId, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
-                WhisparrBodyProjector.TrackHeldStudio(entityId), ct));
-
-    public Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
-                WhisparrBodyProjector.TrackHeldPerformer(entityId), ct));
+    public Task<WhisparrResponse> TrackHeldEntityAsync(
+        WhisparrEntityKind kind, int entityId, CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+                    WhisparrBodyProjector.TrackHeldStudio(entityId), ct))
+            : GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+                    WhisparrBodyProjector.TrackHeldPerformer(entityId), ct));
 
     // Sent under the library budget: the instance recounts each performer's scenes before it answers.
     public Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
