@@ -11,14 +11,11 @@ namespace WhisparrSync.Addressing;
 internal static class OutboundRefusalProjector
 {
     // A root's entry is replaced, never added to: the reason and the paths are what the last run
-    // established, and an accumulated entry would report a reason that no longer holds. The result
-    // equals current where the fold changes nothing, which lets a caller skip the write.
+    // established, and an accumulated entry would report a reason that no longer holds.
     internal static List<OutboundRootRefusal> Fold(
-        IReadOnlyList<OutboundRootRefusal> current,
-        IReadOnlyList<FolderAddressRefusal>? refused,
-        IReadOnlyList<string>? addressed)
+        IReadOnlyList<OutboundRootRefusal> current, IReadOnlyList<FolderAddressRefusal> refused)
     {
-        var replacing = (refused ?? [])
+        var replacing = refused
             .Select(refusal => new OutboundRootRefusal
             {
                 Root = refusal.CoveRoot,
@@ -27,32 +24,20 @@ internal static class OutboundRefusalProjector
             })
             .ToList();
 
-        var settled = new HashSet<string>(
-            replacing
-                .Select(entry => entry.Root)
-                .Concat((addressed ?? []).Select(ImportRootRefusals.NormaliseRoot)),
-            StringComparer.Ordinal);
-
-        return [.. current.Where(entry => !settled.Contains(entry.Root)), .. replacing];
+        return [.. current.ExceptBy(replacing.Select(entry => entry.Root), entry => entry.Root), .. replacing];
     }
 
-    internal static Task RecordAsync(
-        OptionsWriter options,
-        IReadOnlyList<FolderAddressRefusal>? refused,
-        IReadOnlyList<string>? addressed,
-        CancellationToken ct)
-        => options.MutateAsync(
-            stored => stored with
-            {
-                InstanceSettings = stored.InstanceSettings with
-                {
-                    OutboundRefusals = Fold(
-                        stored.InstanceSettings.OutboundRefusals, refused, addressed),
-                },
-            },
-            ct);
+    // refused is every library path that a root folder of the instance needs. One recorded before and
+    // not among them is needed by nothing now. A run that still needs it records it again.
+    internal static Task ReplaceAsync(
+        OptionsWriter options, IReadOnlyList<FolderAddressRefusal> refused, CancellationToken ct)
+        => options.MutateAsync(stored => WithRefusals(stored, Fold([], refused)), ct);
 
-    // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
+    internal static WhisparrSyncOptions WithRefusals(
+        WhisparrSyncOptions stored, List<OutboundRootRefusal> refusals)
+        => stored with { InstanceSettings = stored.InstanceSettings with { OutboundRefusals = refusals } };
+
+    // Adds refusals only: what is no longer needed is cleared by the next setup reading. Written outside
     // the run's own cancellation and in a scope of its own, because what a run established about a root
     // holds whether or not the run finished.
     internal static async Task RecordAsync(
@@ -65,10 +50,8 @@ internal static class OutboundRefusalProjector
 
         using var scope = scopes.CreateScope();
 
-        await RecordAsync(
-            scope.ServiceProvider.GetRequiredService<OptionsWriter>(),
-            refused,
-            addressed: null,
+        await scope.ServiceProvider.GetRequiredService<OptionsWriter>().MutateAsync(
+            stored => WithRefusals(stored, Fold(stored.InstanceSettings.OutboundRefusals, refused)),
             CancellationToken.None).ConfigureAwait(false);
     }
 

@@ -121,10 +121,8 @@ internal static class FolderMappingEndpoints
                             mapping),
                         OutboundRefusals = mapping is null
                             ? stored.InstanceSettings.OutboundRefusals
-                            : OutboundRefusalProjector.Fold(
-                                stored.InstanceSettings.OutboundRefusals,
-                                refused: null,
-                                [root]),
+                            : [.. stored.InstanceSettings.OutboundRefusals
+                                .Where(refusal => !SameRoot(refusal.Root, root))],
                     },
                 },
                 ct);

@@ -36,17 +36,16 @@ internal sealed class SyncLibraryAiming(
 
         var target = linking.At(whisparr, source);
 
-        var reachable = new List<string>();
-        var outOfReach = new List<string>();
-        foreach (var root in target.CoveRoots)
-        {
-            var addressed = await addressing.AgreedRootAsync(whisparr.Instance, root, ct).ConfigureAwait(false);
-            (addressed.InstancePath is null ? outOfReach : reachable).Add(root);
-        }
+        var roots = await addressing
+            .AgreedRootsAsync(whisparr.Instance, target.CoveRoots, ct).ConfigureAwait(false);
 
         var (adding, _) = await AddDefaultsResolver.ReadRunWideAsync(whisparr, ct).ConfigureAwait(false);
         return adding.Value is { } runWide
-            ? new SyncLibraryAim(target, runWide, alsoMonitor, [.. reachable, .. outOfReach])
+            ? new SyncLibraryAim(
+                target,
+                runWide,
+                alsoMonitor,
+                [.. roots.OrderBy(root => root.InstancePath is null).Select(root => root.CoveRoot)])
             : throw RunReport.NothingAdded(adding.Refusal, progress);
     }
 }

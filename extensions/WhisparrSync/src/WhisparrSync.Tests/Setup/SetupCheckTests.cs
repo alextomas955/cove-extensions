@@ -200,6 +200,55 @@ public sealed class SetupCheckTests
         Assert.Empty((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals);
     }
 
+    // The library path agrees with nothing in each case. Where the root folders could not be read, nothing
+    // says that it is not needed.
+    [Theory]
+    [InlineData("removed", LibraryPathState.NoScannedVideo)]
+    [InlineData("only another", LibraryPathState.NoScannedVideo)]
+    [InlineData("unread", LibraryPathState.NeedsScannedVideo)]
+    public async Task ALibraryPathNoRootFolderNeedsAnyMoreIsNoLongerAskedFor(
+        string roots, LibraryPathState expected)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var needed = host.AddLibraryFolder("/unseen");
+        await ReadAsync(host);
+        Assert.Equal(LibraryPathState.NeedsScannedVideo, await StateAsync());
+        switch (roots)
+        {
+            case "removed":
+                host.Whisparr.RootFolders.Clear();
+                break;
+            case "only another":
+                await host.AddFileAsync(host.AddLibraryFolder() + "/held/scene.mp4");
+                break;
+            default:
+                AnswerWith(host, "rootfolder", HttpStatusCode.InternalServerError, "");
+                break;
+        }
+
+        await CheckAgainAsync(host);
+
+        Assert.Equal(expected, await StateAsync());
+
+        async Task<LibraryPathState> StateAsync()
+            => (await host.GetAsync<FolderAgreementView>("addressing/folder-mappings"))
+                .Roots.Single(line => line.Root == needed).State;
+    }
+
+    // Each further library path would wait out the same time.
+    [Fact]
+    public async Task AWhisparrThatStopsAnsweringIsAskedAboutOneLibraryPath()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.AddFileAsync(host.AddLibraryFolder() + "/a/scene.mp4");
+        await host.AddFileAsync(host.AddLibraryFolder("/other") + "/b/scene.mp4");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "filesystem");
+
+        await ReadAsync(host);
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/a/"], host.Whisparr.FoldersListed.Distinct());
+    }
+
     // Moving the last file off a library path leaves nothing to establish the agreement with again,
     // and a run that would take back the name the file left behind must still be able to start.
     [Fact]
