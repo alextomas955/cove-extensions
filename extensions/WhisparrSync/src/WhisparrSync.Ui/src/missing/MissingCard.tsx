@@ -361,8 +361,8 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
   );
 }
 
-// Cove's own `CardSelectionToggle` is not exported to extensions, and it is revealed on hover alone.
-// Focus reveals this one too, for a reader who never hovers.
+// In place of Cove's own `CardSelectionToggle`, which hover alone reveals. Focus reveals this one too,
+// for a reader who never hovers.
 function SelectionToggle({
   title,
   selected,

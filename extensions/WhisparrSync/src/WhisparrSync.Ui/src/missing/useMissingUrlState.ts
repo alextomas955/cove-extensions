@@ -2,8 +2,8 @@
  * The catalogue tab's view, kept in the page URL. The tab shell mounts this hook once and hands
  * the view to the controls under it.
  *
- * Cove's own `useListUrlState` does not fit. Cove does not export it to extensions, and it writes
- * plain keys such as `q` and `page`, which Cove deletes from the address on every change of tab.
+ * Cove's own `useListUrlState` does not fit. It keeps the view under plain keys such as `q` and
+ * `page`, which Cove deletes from the address on every change of tab.
  */
 import { useCallback, useEffect, useState } from "react";
 
@@ -34,7 +34,7 @@ function followAddress(listener: () => void): () => void {
  *
  * The address is rewritten by replacement rather than pushed, so the back button leaves the tab
  * rather than stepping through half-typed searches. The host router reads none of these keys, so
- * no location event is dispatched: re-parsing the route would remount the tab for nothing.
+ * no location event is dispatched.
  *
  * @returns the current view and a writer that rewrites the address and the view together
  */
