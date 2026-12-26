@@ -240,7 +240,8 @@ export function Select<T extends string>({
 }: {
   value: T;
   onChange: (value: T) => void;
-  options: readonly { value: T; label: string }[];
+  /** A disabled option can stay selected, and cannot be chosen. */
+  options: readonly { value: T; label: string; disabled?: boolean }[];
   disabled?: boolean;
   // A native <select> has no visible label of its own; a caller with no adjacent label names it here.
   ariaLabel?: string;
@@ -260,7 +261,7 @@ export function Select<T extends string>({
       className={`${INPUT_CLASS} disabled:opacity-60`}
     >
       {options.map((o) => (
-        <option key={o.value} value={o.value}>
+        <option key={o.value} value={o.value} disabled={o.disabled}>
           {o.label}
         </option>
       ))}
