@@ -101,9 +101,6 @@ public sealed partial class WhisparrSync
             // One component, registered once per page type. The host passes a tab component only the
             // entity id and a navigate callback, so the component reads its own kind from its route.
             //
-            // A tag names no entity either metadata source publishes a catalogue for, so the tab
-            // had nothing to list under one and is registered on no tag page.
-            //
             // Each countEndpoint bakes its own kind: the host substitutes the literal {entityId} and
             // nothing else, so the kind cannot travel as a second placeholder.
             .AddTab(

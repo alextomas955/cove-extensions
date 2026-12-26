@@ -44,8 +44,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     // The scene query's scope keys are the provider's own field spellings.
     private const string PerformerScopeKey = "performers";
 
-    private const string TagScopeKey = "tags";
-
     private const string StudioScopeKey = "studios";
 
     // One page of a performer name search, which the exact match is then picked from.
@@ -60,14 +58,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     private const string StudioByNameQuery = """
         query FindStudioByName($name: String!) {
           findStudio(name: $name) { id name }
-        }
-        """;
-
-    // findTag answers null for a word that is an alias of a canonical tag, and reporting no
-    // catalogue for a very common tag would be a false negative.
-    private const string TagByNameQuery = """
-        query FindTagOrAliasByName($name: String!) {
-          findTagOrAlias(name: $name) { id name }
         }
         """;
 
@@ -102,9 +92,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             : null;
     }
 
-    // A studio and a tag are found exactly by the provider itself. A performer has no exact
-    // find-by-name, so its search result is filtered here and several exact matches answer as
-    // ambiguity rather than as whichever the provider returned first.
+    // A studio is found exactly by the provider itself. A performer has no exact find-by-name, so
+    // its search result is filtered here and several exact matches answer as ambiguity rather than
+    // as whichever the provider returned first.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
@@ -113,13 +103,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return await ProviderLookup.FirstDecidedAsync(
             name,
             aliases,
-            candidate => kind switch
-            {
-                WhisparrEntityKind.Performer => PerformerByNameAsync(candidate, ct),
-                WhisparrEntityKind.Tag => FoundByNameAsync(
-                    TagByNameQuery, "findTagOrAlias", candidate, ct),
-                _ => FoundByNameAsync(StudioByNameQuery, "findStudio", candidate, ct),
-            }).ConfigureAwait(false);
+            candidate => kind == WhisparrEntityKind.Performer
+                ? PerformerByNameAsync(candidate, ct)
+                : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
     }
 
     // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
@@ -141,24 +127,18 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         => new() { ["value"] = new JsonArray(value), ["modifier"] = "INCLUDES" };
 
     private static string ScopeKeyFor(WhisparrEntityKind kind)
-        => kind switch
-        {
-            WhisparrEntityKind.Performer => PerformerScopeKey,
-            WhisparrEntityKind.Tag => TagScopeKey,
-            _ => StudioScopeKey,
-        };
+        => kind == WhisparrEntityKind.Performer ? PerformerScopeKey : StudioScopeKey;
 
-    private async Task<ProviderIdentityLookup> FoundByNameAsync(
-        string query, string member, string name, CancellationToken ct)
+    private async Task<ProviderIdentityLookup> StudioByNameAsync(string name, CancellationToken ct)
     {
-        var answered = await AskAsync(query, new JsonObject { ["name"] = name }, ct)
+        var answered = await AskAsync(StudioByNameQuery, new JsonObject { ["name"] = name }, ct)
             .ConfigureAwait(false);
         if (answered is null)
         {
             return ProviderIdentityLookup.NotReached;
         }
 
-        return answered.Value.TryGetProperty(member, out var found)
+        return answered.Value.TryGetProperty("findStudio", out var found)
             && found.ValueKind == JsonValueKind.Object
             && ProviderLookup.Text(found, "id") is { Length: > 0 } id
                 ? ProviderIdentityLookup.Matched(id)

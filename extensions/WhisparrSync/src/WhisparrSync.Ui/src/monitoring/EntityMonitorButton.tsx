@@ -39,7 +39,7 @@ import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { useAnchoredTo } from "../common/ui/useAnchoredTo";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
-import type { EntityMonitoringView } from "../wire";
+import type { EntityMonitoringView, WhisparrEntityKind } from "../wire";
 import {
   cannotBeUndone,
   controlNotice,
@@ -54,7 +54,6 @@ import {
   type MonitorMenu,
   type MonitorMenuItem,
   type MonitorMenuItemKey,
-  type SelectableKind,
 } from "./monitorMenuLogic";
 import { useMonitoring } from "./useMonitoring";
 
@@ -254,7 +253,7 @@ function Trigger({
 function EntityMonitorControl({
   kind,
   coveId,
-}: Readonly<{ kind: SelectableKind; coveId: number }>) {
+}: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
   const setup = useSetup().state;
   const { canChange, canOpenSettings: coveLinks } = useAccess();
@@ -282,7 +281,7 @@ function EntityMonitorControl({
   // A failed read still opens, so the reason is stated on screen rather than only in a hover title
   // that a touch reader never sees.
   let menu: MonitorMenu | null = null;
-  if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setup, canChange);
+  if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
   else if (region.status === "failed") menu = readFailedMenu(kind, monitoring.readRefused);
 
   const latest = controlNotice(monitoring.press, {

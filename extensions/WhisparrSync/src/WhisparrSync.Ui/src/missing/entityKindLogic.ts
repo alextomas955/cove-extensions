@@ -1,7 +1,7 @@
 /**
  * Which kind of entity page the tab is mounted on.
  *
- * One component is registered for all three page types, and the host passes it the entity id and a
+ * One component is registered for both page types, and the host passes it the entity id and a
  * navigate callback and nothing else, so the kind is read from the address.
  */
 import type { WhisparrEntityKind } from "../wire";
@@ -12,8 +12,6 @@ const SEGMENTS: Record<string, WhisparrEntityKind | undefined> = {
   studio: "studio",
   performers: "performer",
   performer: "performer",
-  tags: "tag",
-  tag: "tag",
 };
 
 /**

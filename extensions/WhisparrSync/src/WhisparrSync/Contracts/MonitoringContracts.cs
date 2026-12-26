@@ -27,7 +27,6 @@ public enum WhisparrEntityKind
 {
     Studio,
     Performer,
-    Tag,
 }
 
 /// <summary>What a caller may say when it asks for an entity to be monitored.</summary>

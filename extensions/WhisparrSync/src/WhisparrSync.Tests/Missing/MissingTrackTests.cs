@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -78,26 +77,11 @@ public sealed class MissingTrackTests
         Assert.Single(host.Jobs.Enqueued);
     }
 
-    // Whisparr has no tags to add.
-    [Fact]
-    public async Task ATagIsRefusedAndNothingIsSent()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: false);
-        await host.GetAsync<SetupCheckView>("setup");
-        host.Whisparr.Forget();
-
-        using var answered = await host.PostRawAsync("entity/tag/1/missing/track", new { mode = "trackOnly" });
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Whisparr.Requests);
-    }
-
     // A press the route would refuse is not offered.
     [Theory]
     [InlineData("studio", true,
         MissingEntryMode.TrackOnly, MissingEntryMode.MonitorNewReleases, MissingEntryMode.MonitorAllScenes)]
     [InlineData("performer", true, MissingEntryMode.TrackOnly, MissingEntryMode.MonitorAllScenes)]
-    [InlineData("tag", true)]
     [InlineData("studio", false)]
     public async Task TheTabOffersTheWaysThatWhisparrHas(string kind, bool connected, params MissingEntryMode[] offered)
     {

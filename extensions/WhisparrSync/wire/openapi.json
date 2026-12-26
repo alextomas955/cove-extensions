@@ -5631,8 +5631,7 @@
       "WhisparrEntityKind": {
         "enum": [
           "studio",
-          "performer",
-          "tag"
+          "performer"
         ]
       },
       "WhisparrEntityState": {

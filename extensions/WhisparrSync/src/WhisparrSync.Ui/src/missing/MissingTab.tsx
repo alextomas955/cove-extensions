@@ -256,7 +256,6 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       onUnmonitorAll={() => {
         markAll("unmonitor");
       }}
-      kind={kind}
       catalogue={page ?? undefined}
       pageIsOutgoing={state.pageIsOutgoing}
       provider={provider}

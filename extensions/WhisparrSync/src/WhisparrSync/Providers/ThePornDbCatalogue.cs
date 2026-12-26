@@ -31,14 +31,10 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // relevance-ordered, so an exact match not found within these pages is not found by reading on.
     internal const int MaxLookupPages = 5;
 
-    // The provider's own parameter spelling.
-    private const string TagScopeKey = "tags";
-
     internal const string NewestFirst = "recently_released";
 
     private const string ScenesRoute = "scenes";
     private const string SitesRoute = "sites";
-    private const string TagsRoute = "tags";
     private const string PerformersRoute = "performers";
 
     private readonly ProviderExchange _exchange;
@@ -144,8 +140,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     }
 
     // Each search route matches on a substring and orders by relevance, so the exact filter is this
-    // product's own. A tag answers the provider's numeric identifier, which the scene route
-    // accepts; a site and a performer answer the identifier Cove stores.
+    // product's own. A site and a performer answer the identifier Cove stores.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
@@ -219,39 +214,18 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             : Query(("page", "1"), ("per_page", "1"), ("orderBy", NewestFirst), scoped.Value);
     }
 
-    // The provider reads the identifier out of the key and ignores the value, so the identifier is
-    // sent as both rather than a name being carried for a field nothing reads.
-    private static (string Key, string Value) TagPair(string tagId)
-        => ($"{TagScopeKey}[{tagId}]", tagId);
-
     private async Task<(string Key, string Value)?> ScopeEntryAsync(
         ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
     {
         var id = request.ProviderEntityId;
-        switch (request.Kind)
-        {
-            case WhisparrEntityKind.Tag:
-                // The tag routes carry no identifier segment, so a tag reaches this product only
-                // through the exact-name lookup, which answers the numeric identifier.
-                return IsNumeric(id) ? TagPair(id) : null;
+        var (collection, property, key) = request.Kind == WhisparrEntityKind.Performer
+            ? (PerformersRoute, "_id", "performer_id")
+            : (SitesRoute, "id", "site_id");
 
-            case WhisparrEntityKind.Performer:
-                {
-                    var numeric = IsNumeric(id)
-                        ? id
-                        : await NumericIdAsync(resolved, PerformersRoute, id, "_id", ct)
-                            .ConfigureAwait(false);
-                    return numeric is null ? null : ("performer_id", numeric);
-                }
-
-            default:
-                {
-                    var numeric = IsNumeric(id)
-                        ? id
-                        : await NumericIdAsync(resolved, SitesRoute, id, "id", ct).ConfigureAwait(false);
-                    return numeric is null ? null : ("site_id", numeric);
-                }
-        }
+        var numeric = IsNumeric(id)
+            ? id
+            : await NumericIdAsync(resolved, collection, id, property, ct).ConfigureAwait(false);
+        return numeric is null ? null : (key, numeric);
     }
 
     // The scene route refuses the identifier Cove stores, so one read converts it. Nothing is held
@@ -289,12 +263,9 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     private async Task<ProviderIdentityLookup> SearchExactAsync(
         ResolvedProvider resolved, WhisparrEntityKind kind, string term, CancellationToken ct)
     {
-        var (collection, property) = kind switch
-        {
-            WhisparrEntityKind.Tag => (TagsRoute, "id"),
-            WhisparrEntityKind.Performer => (PerformersRoute, "id"),
-            _ => (SitesRoute, "uuid"),
-        };
+        var (collection, property) = kind == WhisparrEntityKind.Performer
+            ? (PerformersRoute, "id")
+            : (SitesRoute, "uuid");
 
         for (var page = 1; page <= MaxLookupPages; page++)
         {

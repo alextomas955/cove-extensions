@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { EntityMonitoringView, MonitorRefusalKind, MonitorScope } from "../wire";
+import type {
+  EntityMonitoringView,
+  MonitorRefusalKind,
+  MonitorScope,
+  WhisparrEntityKind,
+} from "../wire";
 import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
 import { monitoringView, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
@@ -22,7 +27,6 @@ import {
   type MonitorMenuItem,
   type MonitorPress,
   type SecondaryAction,
-  type SelectableKind,
 } from "./monitorMenuLogic";
 import type { FollowedRun } from "../common/lib/runReport";
 
@@ -32,8 +36,8 @@ const WEBHOOK_FAILS = setupStateOf(
   null,
 );
 
-// The kinds the menu is opened from. A tag has no Whisparr entry.
-const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
+// The kinds the menu is opened from.
+const ENTITY_KINDS: readonly WhisparrEntityKind[] = ["studio", "performer"];
 
 // What each kind states about a studio whose answer named no source, after an action, transcribed
 // by hand from the copy table. Importing the constants would make this table agree with the record
@@ -90,7 +94,7 @@ function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlN
 function noticeAfter(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
-  about: { run?: FollowedRun; kind?: SelectableKind } = {},
+  about: { run?: FollowedRun; kind?: WhisparrEntityKind } = {},
 ) {
   return noticeOf(
     { kind: "answered", sent: { verb, scope: null, alreadyShown: false }, answer },
@@ -100,8 +104,8 @@ function noticeAfter(
 
 // An entity Whisparr monitors is one it holds, so a monitored view is held unless a test says not.
 function view(
-  over: Partial<EntityMonitoringView> & { kind: SelectableKind },
-): EntityMonitoringView & { kind: SelectableKind } {
+  over: Partial<EntityMonitoringView> & { kind: WhisparrEntityKind },
+): EntityMonitoringView {
   return { ...monitoringView({ present: over.monitored === true }), ...over };
 }
 

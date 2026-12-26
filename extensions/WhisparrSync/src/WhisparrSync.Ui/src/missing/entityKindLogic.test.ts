@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import { readEntityKind } from "./entityKindLogic";
 
 describe("readEntityKind", () => {
-  it("names the kind on each of the three host page types", () => {
+  it("names the kind on both host page types", () => {
     expect(readEntityKind("/studios/42")).toBe("studio");
     expect(readEntityKind("/performers/42")).toBe("performer");
-    expect(readEntityKind("/tags/42")).toBe("tag");
   });
 
   it("reads the kind whatever follows the entity's own id", () => {

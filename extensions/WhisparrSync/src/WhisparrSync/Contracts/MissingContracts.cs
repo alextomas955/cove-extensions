@@ -117,8 +117,7 @@ public sealed record MissingEntryRequest(MissingEntryMode Mode = MissingEntryMod
 /// <summary>Which ways the connected instance can be asked to add one entity.</summary>
 /// <remarks>
 /// A mode the connection cannot carry out for this entity's kind is absent from <c>Modes</c> rather
-/// than present and refused on press. An empty list is nothing connected, or a kind Whisparr keeps
-/// no record of, which is a tag.
+/// than present and refused on press. An empty list is nothing connected.
 /// </remarks>
 public sealed record MissingEntryOffer(IReadOnlyList<MissingEntryMode> Modes)
 {

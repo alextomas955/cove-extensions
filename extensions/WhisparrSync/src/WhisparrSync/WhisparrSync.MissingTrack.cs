@@ -66,20 +66,12 @@ public sealed partial class WhisparrSync
                 : new MissingEntryOffer(EntryModesOn(entityKind)));
     }
 
-    // The offer and the act both read MonitorsKind, so the control cannot go on offering a mode the
-    // route refuses. The narrower scope is a studio fact: the field it is expressed through exists
-    // on the studio resource alone, so every other kind is offered the one monitor mode.
+    // The narrower scope is a studio fact: the field it is expressed through exists on the studio
+    // resource alone, so a performer is offered the one monitor mode.
     private static List<MissingEntryMode> EntryModesOn(WhisparrEntityKind kind)
-    {
-        if (!MonitorsKind(kind))
-        {
-            return [];
-        }
-
-        return ExpressesAScope(kind)
+        => ExpressesAScope(kind)
             ? [MissingEntryMode.TrackOnly, MissingEntryMode.MonitorNewReleases, MissingEntryMode.MonitorAllScenes]
             : [MissingEntryMode.TrackOnly, MissingEntryMode.MonitorAllScenes];
-    }
 
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
@@ -102,7 +94,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind) || !MonitorsKind(entityKind))
+        if (!TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }

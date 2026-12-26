@@ -372,7 +372,6 @@ public sealed class MonitorPathTests
     // Only a studio has the date a scope is kept in.
     [Theory]
     [InlineData("performer", "futureScenes")]
-    [InlineData("tag", "futureScenes")]
     [InlineData("studio", null)]
     public async Task AScopeThatCannotBeSetIsABadRequestAndSendsNothing(string kind, string? scope)
     {

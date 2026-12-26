@@ -28,7 +28,6 @@ public sealed class LibraryStatusRouteTests
     [InlineData("studio")]
     [InlineData("studio", 0)]
     [InlineData("studio", -1)]
-    [InlineData("tag", 1)]
     [InlineData("7", 1)]
     [InlineData("studios", 1)]
     public async Task ARequestThisRouteCannotReadIsRefusedAndWhisparrIsNotAsked(string kind, params int[] coveIds)
