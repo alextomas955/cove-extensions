@@ -252,7 +252,7 @@ describe("a completion while a second run is still going", () => {
 
 // The end of a run reads the page again, and every landed read puts the selection back at rest.
 describe("what an ended run reported", () => {
-  const REPORT: RunReport = { tone: "problem", line: "1 scene monitored, 2 failed." };
+  const REPORT: RunReport = { tone: "problem", line: "1 scene monitored, 2 refused by Whisparr." };
 
   it("outlasts the read the run's end sets off", () => {
     const store = createMissingStore();

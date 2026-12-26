@@ -307,9 +307,9 @@ internal static class SyncLibraryPlanner
     internal static string LineFor(int offered, int total)
         => string.Create(CultureInfo.InvariantCulture, $"Scene {offered:N0} of {total:N0}");
 
-    // Counts, not a list of scenes. Added, already in Whisparr, moved and failed are stated apart as
-    // different facts. Monitoring is named only where it was asked for, so a run with the choice
-    // off says nothing about a flag it never set.
+    // Counts, not a list of scenes. Added, already in Whisparr, moved, refused and not confirmed are
+    // stated apart as different facts. Monitoring is named only where it was asked for, so a run with
+    // the choice off says nothing about a flag it never set.
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
     {
         ArgumentNullException.ThrowIfNull(run);

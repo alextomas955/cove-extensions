@@ -36,7 +36,10 @@ const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
 
 /** How a sync this page started ended. */
 export interface SyncRunResult {
-  /** An error is a sync that failed. A warning is one with refused scenes or no known result. */
+  /**
+   * An error is a sync that failed. A warning is one that was cancelled, that left something undone or
+   * whose result is not known.
+   */
   readonly kind: "success" | "warning" | "error";
   readonly line: string;
 }
