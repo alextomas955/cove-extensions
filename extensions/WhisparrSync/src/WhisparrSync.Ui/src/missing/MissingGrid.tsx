@@ -1,209 +1,59 @@
-/**
- * The card grid, or the reason that stands in its place. Every read after the first keeps the
- * previous page on screen, so the grid never blanks between pages.
- *
- * A reason the grid states is rendered once rather than on every card, so `RefusalNotice` takes a
- * count of the controls it covers instead of being mounted per card.
- */
-import {
-  ADDING_TO_WHISPARR,
-  ADD_TO_WHISPARR_CHOOSE,
-  MISSING_CLEAR_FILTERS,
-  MISSING_CLEAR_SEARCH,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
-import { DisabledControl } from "../common/ui/DisabledControl";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
-import { PlaceSentence } from "../common/ui/PlaceSentence";
-import { RefusalNotice } from "../common/ui/RefusalNotice";
-import type { MissingPageView } from "../wire";
-import { EntityCardGrid, type MultiSelectToggleHandler } from "@cove/runtime/components";
+/** The cards of one page. */
+import { EntityCardGrid } from "@cove/runtime/components";
+
+import type { MissingCard as MissingCardView } from "../wire";
 import { MissingCard } from "./MissingCard";
-import type { CatalogueGap } from "./missingIngestLogic";
+import type { CardPress } from "./missingCardLogic";
 import { runCovers, type MissingRun, type RunNarrowing } from "./missingRunLogic";
-import type { CardActionState } from "./missingCardLogic";
-import {
-  describeGridState,
-  fillNames,
-  type MissingGridState,
-  type MissingGridStateKind,
-} from "./missingStatesLogic";
-
-interface MissingGridAdd {
-  /**
-   * Opens the panel of ways to add the entity beside the control `anchor`, or null where no add
-   * is offered.
-   */
-  readonly onAdd: ((anchor: HTMLElement) => void) | null;
-  readonly inFlight: boolean;
-  /** Why no add can be sent while a setup check fails, or null once every check passed. */
-  readonly setupReason: string | null;
-  /** What the last add answered, or null while it has answered nothing. */
-  readonly refusal: string | null;
-}
-
-interface MissingGridSurroundings {
-  readonly provider: string;
-  readonly entityName: string;
-  /** Null while no facet is picked. */
-  readonly onClearFilters: (() => void) | null;
-  /** Null while no title search is in force. */
-  readonly onClearSearch: (() => void) | null;
-  readonly add: MissingGridAdd;
-  /** False for an account Cove shows no settings page to. */
-  readonly coveLinks: boolean;
-}
-
-interface MissingGridCards {
-  readonly selected: ReadonlySet<string>;
-  /** A selection is in progress, so every card shows its control rather than only the hovered one. */
-  readonly selecting: boolean;
-  readonly onToggleSelect: MultiSelectToggleHandler<string>;
-  /** Keyed as the provider issued the scene identifier. */
-  readonly actions: Readonly<Record<string, CardActionState>>;
-  /** The run this browser started and is still waiting on, or null where none is. */
-  readonly running: MissingRun | null;
-  /** The search and the facets in force. */
-  readonly narrowing: RunNarrowing;
-  readonly onMonitor: (providerSceneId: string) => void;
-  readonly onUnmonitor: (providerSceneId: string) => void;
-  readonly onSearch: (providerSceneId: string) => void;
-  /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
-  readonly setupReason: string | null;
-}
-
-// Inline because the host's Tailwind JIT never scans this bundle. A centred sentence wider than
-// this is hard to follow across a line.
-const SENTENCE_WIDTH = { maxWidth: "40rem" };
-
-// The panel Cove draws in place of an empty Videos tab on a studio's page.
-const PANEL_CLASS =
-  "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-4 py-12 text-center text-muted";
+import type { PressCard } from "./useCardPresses";
+import type { Ticks } from "./useTicks";
 
 export function MissingGrid({
-  view,
-  kind,
-  gap,
-  surroundings,
-  cards: wiring,
+  cards,
+  provider,
+  ticks,
+  presses,
+  running,
+  narrowing,
+  onPress,
+  setupReason,
+  coveLinks,
 }: Readonly<{
-  view: MissingPageView | null;
-  /** The reason the grid states, or null where the cards themselves are the answer. */
-  kind: MissingGridStateKind | null;
-  /** How far Whisparr's list falls short of the source's, or null where it does not. */
-  gap: CatalogueGap | null;
-  surroundings: MissingGridSurroundings;
-  cards: MissingGridCards;
+  cards: readonly MissingCardView[];
+  provider: string;
+  ticks: Ticks;
+  /** The last press on each card, by the scene's identifier at the provider. */
+  presses: ReadonlyMap<string, CardPress>;
+  /** The run this browser started and is still waiting on, or null where none is. */
+  running: MissingRun | null;
+  /** The search and the filters in force. */
+  narrowing: RunNarrowing;
+  onPress: PressCard;
+  /** Why no card verb can be sent while a setup check fails, or null once every check passed. */
+  setupReason: string | null;
+  /** False for an account Cove shows no settings page to. */
+  coveLinks: boolean;
 }>) {
-  const cards = view?.cards ?? [];
-  const state = kind === null ? null : describeGridState(kind, gap);
-
-  const stated =
-    state === null ? null : (
-      <StatedReason
-        state={state}
-        sentence={fillNames(state.sentence, surroundings.provider, surroundings.entityName)}
-        // Drawn as the library row and the entity menu draw the same refusal.
-        refusal={kind === "noInstanceConnected"}
-        surroundings={surroundings}
-      />
-    );
-
-  if (state?.replacesTheGrid === true) return stated;
-
   return (
-    <>
-      {stated === null ? null : <div className="mb-3">{stated}</div>}
-      {/* The narrowest a card is drawn is the card size of Cove's list page around it. */}
-      <EntityCardGrid gapClassName="gap-4">
-        {cards.map((card) => (
-          <MissingCard
-            key={card.providerSceneId}
-            card={card}
-            provider={surroundings.provider}
-            selected={wiring.selected.has(card.providerSceneId)}
-            selecting={wiring.selecting}
-            onToggleSelect={(options) => {
-              wiring.onToggleSelect(card.providerSceneId, options);
-            }}
-            action={wiring.actions[card.providerSceneId]}
-            inARun={runCovers(wiring.running, card.providerSceneId, wiring.narrowing)}
-            onMonitor={wiring.onMonitor}
-            onUnmonitor={wiring.onUnmonitor}
-            onSearch={wiring.onSearch}
-            setupReason={wiring.setupReason}
-            coveLinks={surroundings.coveLinks}
-          />
-        ))}
-      </EntityCardGrid>
-    </>
-  );
-}
-
-// The sentence the grid states when it cannot show cards, and the one it states above them.
-function StatedReason({
-  state,
-  sentence,
-  refusal,
-  surroundings,
-}: Readonly<{
-  state: MissingGridState;
-  /** The state's own sentence with the provider and entity names filled in. */
-  sentence: string;
-  /** The sentence is a refusal, drawn with the warning mark in the panel. */
-  refusal: boolean;
-  surroundings: MissingGridSurroundings;
-}>) {
-  const { add, onClearFilters, onClearSearch, coveLinks } = surroundings;
-  if (!state.replacesTheGrid) {
-    return <RefusalNotice reason={sentence} coveLinks={coveLinks} />;
-  }
-
-  const { onAdd } = add;
-  return (
-    <div className={PANEL_CLASS}>
-      {refusal ? (
-        <div className="text-sm" style={SENTENCE_WIDTH}>
-          <RefusalNotice reason={sentence} coveLinks={coveLinks} />
-        </div>
-      ) : (
-        <p
-          role={state.failed ? "alert" : undefined}
-          className="text-sm text-secondary"
-          style={SENTENCE_WIDTH}
-        >
-          <PlaceSentence sentence={sentence} coveLinks={coveLinks} />
-        </p>
-      )}
-      {state.addIsOffered ? (
-        <OutcomeLine kind="error" sentence={add.refusal} coveLinks={coveLinks} />
-      ) : null}
-      <div className="flex items-center gap-2">
-        {state.clearFiltersIsOffered && onClearFilters !== null ? (
-          <DisabledControl
-            name={MISSING_CLEAR_FILTERS}
-            variant="ghost"
-            reason={null}
-            onClick={onClearFilters}
-          />
-        ) : null}
-        {state.clearSearchIsOffered && onClearSearch !== null ? (
-          <DisabledControl
-            name={MISSING_CLEAR_SEARCH}
-            variant="ghost"
-            reason={null}
-            onClick={onClearSearch}
-          />
-        ) : null}
-        {state.addIsOffered && onAdd !== null ? (
-          <DisabledControl
-            name={add.inFlight ? ADDING_TO_WHISPARR : ADD_TO_WHISPARR_CHOOSE}
-            busy={add.inFlight}
-            reason={add.setupReason ?? (add.inFlight ? WAITING_FOR_WHISPARR : null)}
-            onClick={onAdd}
-          />
-        ) : null}
-      </div>
-    </div>
+    // The narrowest a card is drawn is the card size of Cove's list page around it.
+    <EntityCardGrid gapClassName="gap-4">
+      {cards.map((card) => (
+        <MissingCard
+          key={card.providerSceneId}
+          card={card}
+          provider={provider}
+          selected={ticks.selectedIds.has(card.providerSceneId)}
+          selecting={ticks.selectedIds.size > 0}
+          onToggleSelect={(options) => {
+            ticks.toggle(card.providerSceneId, options);
+          }}
+          lastPress={presses.get(card.providerSceneId)}
+          inARun={runCovers(running, card.providerSceneId, narrowing)}
+          onPress={onPress}
+          setupReason={setupReason}
+          coveLinks={coveLinks}
+        />
+      ))}
+    </EntityCardGrid>
   );
 }

@@ -36,7 +36,7 @@ export function SetupSteps({
   steps: SetupProgress;
   details?: Partial<Record<StepKey, ReactNode>>;
   leads?: Partial<Record<StepKey, ReactNode>>;
-  connect?: ReactNode;
+  connect: ReactNode;
   webhook?: ReactNode;
   checks?: ReactNode;
 }>) {

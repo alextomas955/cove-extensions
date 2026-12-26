@@ -272,7 +272,26 @@ public sealed class WhisparrClientTransportTests
 
         var answered = await PostAsync(shipped, server.Address, WhisparrTransport.RequestTimeout);
 
-        Assert.Equal((301, MonitorRefusalKind.InstanceRefused), (answered.StatusCode, answered.Outcome()));
+        Assert.Equal((301, WhisparrOutcome.Refused), (answered.StatusCode, answered.Outcome));
+    }
+
+    // Behind a reverse proxy Whisparr is served below a path, which a person types with or without the
+    // last slash. The generated client puts its addresses together itself.
+    [Theory]
+    [InlineData("http://proxy/whisparr")]
+    [InlineData("http://proxy/whisparr/")]
+    public async Task EachRequestGoesBelowTheUrlBaseOfWhisparr(string address)
+    {
+        using var whisparr = new WhisparrDouble { Answering = _ => WhisparrDouble.Json(HttpStatusCode.OK, "{}") };
+        await using var shipped = Shipped(() => whisparr);
+
+        await shipped.GetRequiredService<WhisparrTransport>()
+            .ReadStatusAsync(new WhisparrBinding(new Uri(address), WhisparrDouble.ApiKey), Ct);
+        await PostAsync(shipped, new Uri(address), WhisparrTransport.RequestTimeout);
+
+        Assert.Equal(
+            ["/whisparr/api/v5/system/status", "/whisparr/api/v5/notification"],
+            whisparr.Requests.Select(sent => sent.Address.AbsolutePath));
     }
 
     [Fact]
@@ -361,7 +380,7 @@ public sealed class WhisparrClientTransportTests
         return services.BuildServiceProvider();
     }
 
-    private static Task<WhisparrResponse> PostAsync(IServiceProvider shipped, Uri address, TimeSpan budget)
+    private static Task<WhisparrAnswer<string>> PostAsync(IServiceProvider shipped, Uri address, TimeSpan budget)
         => shipped.GetRequiredService<WhisparrTransport>().SendAsync(
             new WhisparrBinding(address, WhisparrDouble.ApiKey),
             HttpMethod.Post,

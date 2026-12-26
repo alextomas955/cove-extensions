@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
-using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -33,8 +33,7 @@ internal sealed class WhisparrTransport(
     internal const int ReadAttempts = 2;
 
     // How much of one answer is held in memory before it is refused. Exceeding it answers
-    // MonitorRefusalKind.AnswerTooLargeToRead with an empty body, never a short body that would
-    // parse as a valid page.
+    // WhisparrOutcome.TooLarge with no body, never a short body that would parse as a valid page.
     internal const long MaxResponseBytes = 8L * 1024 * 1024;
 
     // How much of one entity's works answer is read as it streams. A recorded v5 row with a
@@ -54,11 +53,8 @@ internal sealed class WhisparrTransport(
     // Checked before any request, so a file: or ftp: address is refused rather than handed to a
     // handler that would act on it.
     internal static bool IsAddressable(Uri address)
-    {
-        ArgumentNullException.ThrowIfNull(address);
-        return address.IsAbsoluteUri
+        => address.IsAbsoluteUri
             && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
-    }
 
     // One handler for each of the two clients, however many addresses are asked: the address, the key
     // and the time limit are a setting a person edits, so each request brings its own.
@@ -96,9 +92,13 @@ internal sealed class WhisparrTransport(
 
     // The read a connection test takes, whose binding names no stored connection. Returns whatever the
     // instance answered, a non-success status included: classifying the answer belongs to the caller.
-    internal Task<WhisparrResponse> ReadStatusAsync(WhisparrBinding binding, CancellationToken ct)
+    internal Task<WhisparrAnswer<StatusBody>> ReadStatusAsync(WhisparrBinding binding, CancellationToken ct)
         => ReadAsync(() => GeneratedSendAsync(
-            binding, RequestTimeout, (Whisparr5.Net.Api.SystemApi api) => api.GetSystemStatusAsync(ct)));
+            binding,
+            RequestTimeout,
+            (Whisparr5.Net.Api.SystemApi api) => api.GetSystemStatusAsync(ct),
+            answered => new StatusBody(
+                answered.ContentHeaders?.ContentType?.ToString(), answered.RawContent ?? string.Empty)));
 
     // Every read that is asked again where no whole answer arrived. Asking again creates nothing, and
     // the failure of the last attempt is the caller's.
@@ -122,18 +122,34 @@ internal sealed class WhisparrTransport(
 
     // Sent once: a request whose answer did not arrive is not the same as one that says nothing
     // happened. ReadAsync is the one caller that re-issues it.
-    internal Task<WhisparrResponse> GeneratedSendAsync<TApi, TResponse>(
+    internal Task<WhisparrAnswer<string>> GeneratedSendAsync<TApi, TResponse>(
         WhisparrBinding binding, TimeSpan budget, Func<TApi, Task<TResponse>> call)
         where TApi : class
         where TResponse : IApiResponse
-        => WithinTheBoundAsync(binding, budget, async client => Answered(await call(
-            // It logs each request and each failure itself, and what contains a failure logs it here.
-            ActivatorUtilities.CreateInstance<TApi>(
-                services, NullLogger<TApi>.Instance, client, new KeyProvider(binding.ApiKey)))
-            .ConfigureAwait(false)));
+        => GeneratedSendAsync(binding, budget, call, answered => answered.RawContent ?? string.Empty);
 
-    private async Task<WhisparrResponse> WithinTheBoundAsync(
-        WhisparrBinding binding, TimeSpan budget, Func<HttpClient, Task<WhisparrResponse>> send)
+    // Status and body are taken as received. The generated accessor deserialises on exactly one
+    // status and answers null on every other, which would lose the difference between a refusal and
+    // an empty answer.
+    private Task<WhisparrAnswer<TBody>> GeneratedSendAsync<TApi, TResponse, TBody>(
+        WhisparrBinding binding,
+        TimeSpan budget,
+        Func<TApi, Task<TResponse>> call,
+        Func<IApiResponse, TBody> body)
+        where TApi : class
+        where TResponse : IApiResponse
+        => WithinTheBoundAsync(binding, budget, async client =>
+        {
+            var answered = await call(
+                // It logs each request and each failure itself, and what contains a failure logs it here.
+                ActivatorUtilities.CreateInstance<TApi>(
+                    services, NullLogger<TApi>.Instance, client, new KeyProvider(binding.ApiKey)))
+                .ConfigureAwait(false);
+            return Answered((int)answered.StatusCode, body(answered));
+        });
+
+    private async Task<WhisparrAnswer<TBody>> WithinTheBoundAsync<TBody>(
+        WhisparrBinding binding, TimeSpan budget, Func<HttpClient, Task<WhisparrAnswer<TBody>>> send)
     {
         using var client = ClientFor(BoundedClient, binding, budget);
         try
@@ -142,13 +158,10 @@ internal sealed class WhisparrTransport(
         }
         catch (AnswerTooLargeException beyond)
         {
-            // The status the instance answered with, carried on the failure, and an empty body:
-            // the body a short read produced would parse as a valid answer.
+            // The status the instance answered with, carried on the failure, and no body: the body a
+            // short read produced would parse as a valid answer.
             WhisparrSyncLog.ResponseBeyondReadBound(log, binding.BaseAddress.Host, MaxResponseBytes);
-            return new WhisparrResponse(beyond.StatusCode, null, string.Empty)
-            {
-                Refusal = MonitorRefusalKind.AnswerTooLargeToRead,
-            };
+            return new WhisparrAnswer<TBody>(WhisparrOutcome.TooLarge, beyond.StatusCode, default);
         }
     }
 
@@ -162,14 +175,8 @@ internal sealed class WhisparrTransport(
         return client;
     }
 
-    // Status and body are taken as received. The generated accessor deserialises on exactly one
-    // status and answers null on every other, which would lose the difference between a refusal and
-    // an empty answer.
-    private static WhisparrResponse Answered(IApiResponse answered)
-        => new(
-            (int)answered.StatusCode,
-            answered.ContentHeaders?.ContentType?.ToString(),
-            answered.RawContent ?? string.Empty);
+    private static WhisparrAnswer<TBody> Answered<TBody>(int statusCode, TBody body)
+        => new(WhisparrAnswer.OutcomeOf(statusCode), statusCode, body);
 
     // For a read whose rows are consumed as they arrive. The bounded send buffers a whole answer
     // within the read bound, which a list whose length grows with the library cannot be held in.
@@ -193,7 +200,7 @@ internal sealed class WhisparrTransport(
     }
 
     // Sent once, for the reason GeneratedSendAsync gives.
-    internal Task<WhisparrResponse> SendAsync(
+    internal Task<WhisparrAnswer<string>> SendAsync(
         WhisparrBinding binding,
         HttpMethod method,
         string path,
@@ -204,9 +211,8 @@ internal sealed class WhisparrTransport(
         {
             using var request = Compose(method, binding, path, body);
             using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
-            return new WhisparrResponse(
+            return Answered(
                 (int)response.StatusCode,
-                ContentType: null,
                 await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
         });
 
@@ -235,3 +241,7 @@ internal sealed class WhisparrTransport(
             => new(_key);
     }
 }
+
+/// <summary>The body of a status answer, and the content type header as it arrived.</summary>
+/// <remarks>A rejected key answers with no content type.</remarks>
+internal sealed record StatusBody(string? ContentType, string Body);

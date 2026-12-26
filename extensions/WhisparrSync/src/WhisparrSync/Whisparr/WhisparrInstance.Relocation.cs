@@ -1,5 +1,4 @@
 using System.Globalization;
-using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -13,8 +12,7 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     /// <remarks>
     /// A null <paramref name="entityFolderPath"/> keeps the entity's own folder name and moves it
-    /// under the new root, which is where an entity registered before this product built folders
-    /// for entities sits.
+    /// under the new root.
     /// <para>
     /// No file is moved or copied: only where the instance records the entity changes. The request
     /// carries no transfer parameter at all, so adding that parameter is the edit that could move
@@ -36,7 +34,7 @@ internal sealed partial class WhisparrInstance
     // Composed here rather than by the generated client, for the reason the scope change is: the
     // replacement is the answer itself with two members changed, and the generated resource's fixed
     // member set would drop everything it does not declare.
-    public async Task<WhisparrResponse> MoveEntityFolderAsync(
+    public async Task<WhisparrAnswer<RegisteredScene>> MoveEntityFolderAsync(
         int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -44,37 +42,30 @@ internal sealed partial class WhisparrInstance
 
         var held = await GeneratedReadAsync(
                 (WhisparrApi.MovieApi api) => api.GetMovieByIdAsync(
-                    entityId.ToString(CultureInfo.InvariantCulture), ct))
+                    entityId.ToString(CultureInfo.InvariantCulture), ct),
+                ct)
             .ConfigureAwait(false);
-        if (held.Outcome() is not MonitorRefusalKind.None)
+        if (held.Outcome is not WhisparrOutcome.Accepted)
         {
-            return held;
+            return held.Read(RegisteredScene.In);
         }
 
-        // The status is read before the body because a refusal carries one too, and the
-        // instance's is a JSON object. Composed from it, the update would write a member set
-        // named by whatever the instance refused with.
-        if (WhisparrPayloadReader.ObjectIn(held.Body) is not { } scene
-            || WhisparrBodyProjector.MovedSceneFolder(scene, rootFolderPath, entityFolderPath)
-                is not { } body)
+        if (WhisparrPayloadReader.ObjectIn(held.Value) is not { } scene
+            || MovedEntityFolder.SceneAt(scene, rootFolderPath, entityFolderPath) is not { } body)
         {
-            // A success carrying nothing the move could be composed from arrives here. Handed back
-            // unchanged it would report a move that happened while the scene is still registered
-            // where none of its files sit.
-            return held with { Refusal = MonitorRefusalKind.InstanceRefused };
+            // Handed back as it is, this answer would report a move that happened while the scene is
+            // still registered where none of its files sit.
+            return new WhisparrAnswer<RegisteredScene>(WhisparrOutcome.Refused, held.StatusCode, null);
         }
 
         var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
-        var moved = await ActAsync(HttpMethod.Put, path, body, ct).ConfigureAwait(false);
-        if (moved.Outcome() is not MonitorRefusalKind.None)
-        {
-            return moved;
-        }
+        var moved = (await ActAsync(HttpMethod.Put, path, body, Entities, ct).ConfigureAwait(false))
+            .Read(RegisteredScene.In);
 
         // An entry with no file has no record for the update to rewrite. A re-read would import the
         // second name already in the new folder, and the attach that follows every move would
         // import it again, leaving two file records for one file.
-        if (WhisparrPayloadReader.Flag(scene, "hasFile") is false)
+        if (!moved.Taken || WhisparrPayloadReader.Flag(scene, "hasFile") is false)
         {
             return moved;
         }
@@ -82,6 +73,6 @@ internal sealed partial class WhisparrInstance
         var read = await GeneratedCommandAsync(WhisparrBodyProjector.RescanScene(entityId), ct)
             .ConfigureAwait(false);
 
-        return read.Outcome() is not MonitorRefusalKind.None ? read : moved;
+        return read.Taken ? moved : new WhisparrAnswer<RegisteredScene>(read.Outcome, read.StatusCode, null);
     }
 }

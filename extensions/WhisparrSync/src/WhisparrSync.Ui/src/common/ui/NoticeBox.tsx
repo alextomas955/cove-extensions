@@ -15,7 +15,7 @@ export function NoticeBox({
   /** The id of the heading in `text`, which names the box. */
   titleId: string;
   text: ReactNode;
-  children?: ReactNode;
+  children: ReactNode;
 }>) {
   return (
     <section

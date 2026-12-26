@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -17,7 +19,7 @@ namespace WhisparrSync.Whisparr;
 /// When no test passed, nothing was written and the status is what the list read found.
 /// </para>
 /// </remarks>
-public sealed record CallbackRegistrationOutcome(
+internal sealed record CallbackRegistrationOutcome(
     RegistrationStatus Status,
     string? StoredAddress,
     bool Created,
@@ -28,15 +30,15 @@ public sealed record CallbackRegistrationOutcome(
 
 /// <summary>The instance's test of one callback address.</summary>
 /// <remarks><c>Reason</c> is null when the address took the test event.</remarks>
-public sealed record AddressTest(string CallbackAddress, string? Reason);
+internal sealed record AddressTest(string CallbackAddress, string? Reason);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
 /// <remarks>
-/// <c>callbackRoute</c> is this extension's own callback route relative to the host root. A webhook
-/// whose address ends in it is this extension's, whatever it is named.
+/// A webhook whose address ends in this extension's own callback route is this extension's, whatever
+/// it is named.
 /// </remarks>
 internal sealed class NotificationPort(
-    WhisparrClientSource instances, string callbackRoute, ILogger<NotificationPort> log)
+    ExtensionIdentity extension, ILogger<NotificationPort> log)
 {
     // The custom header the registration asks the instance to send the secret under, which is what
     // this product's own callbacks are recognised by.
@@ -45,27 +47,29 @@ internal sealed class NotificationPort(
     // The registration is found again by this name first, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
     // under this name when the address matches, so its callers register one at a time.
-    internal const string RegistrationName = "Cove Whisparr Sync";
+    private const string RegistrationName = "Cove Whisparr Sync";
 
     private const string FieldsMember = "fields";
 
-    internal const string UrlField = "url";
+    private const string ValueMember = "value";
 
-    internal const string MethodField = "method";
+    private const string UrlField = "url";
+
+    private const string MethodField = "method";
 
     // The Webhook connection's list-of-headers field, which carries the secret as a custom request
     // header.
-    internal const string HeadersField = "headers";
+    private const string HeadersField = "headers";
 
     // The schema's select value for POST.
-    internal const int PostMethod = 1;
+    private const int PostMethod = 1;
 
-    internal const string WebhookImplementation = "Webhook";
+    private const string WebhookImplementation = "Webhook";
 
     // The property name and error code a duplicate-name refusal reports.
-    internal const string DuplicateNameProperty = "Name";
+    private const string DuplicateNameProperty = "Name";
 
-    internal const string DuplicateNameErrorCode = "PredicateValidator";
+    private const string DuplicateNameErrorCode = "PredicateValidator";
 
     // A trigger the instance raises on its own schedule says nothing about its library, so those are
     // left off. Everything else the instance's own schema declares is subscribed.
@@ -79,9 +83,9 @@ internal sealed class NotificationPort(
 
     // What a test that got no answer within the transport's bound reports, and a connection the
     // instance found nothing at.
-    internal const string NoAnswer = "no answer";
+    private const string NoAnswer = "no answer";
 
-    internal const string ConnectionRefused = "the connection was refused";
+    private const string ConnectionRefused = "the connection was refused";
 
     // The prefixes the instance puts before the failure a webhook test met. They name the test, not
     // the failure.
@@ -96,33 +100,31 @@ internal sealed class NotificationPort(
     // because an address the instance cannot reach takes it longer than the transport's bound to give
     // up on, so the whole call stays within one attempt bound beside the reads and the write.
     //
-    // The secret travels in a request header the registration sets, never in the address. The
-    // binding is a parameter rather than held state: the connection is a stored setting, so an
-    // instance obtained ahead of the call would be one bound before that setting was read.
+    // The secret travels in a request header the registration sets, never in the address.
     public async Task<CallbackRegistrationOutcome> RegisterAsync(
-        WhisparrBinding binding, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
+        WhisparrInstance instance, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(binding);
-        ArgumentNullException.ThrowIfNull(callbackAddresses);
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
-        var instance = instances(binding);
-        var schema = await ReadWebhookSchemaAsync(instance, ct).ConfigureAwait(false);
-        if (schema is null)
+        var offered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
+        if (offered.Outcome is WhisparrOutcome.NoAnswer)
+        {
+            return ListNotReturned;
+        }
+
+        if ((Parsed(offered) as JsonArray)?.OfType<JsonObject>().FirstOrDefault(IsWebhook) is not { } schema)
         {
             return new CallbackRegistrationOutcome(
                 RegistrationStatus.NotCheckedYet, null, false, "the instance declared no Webhook connection");
         }
 
         // Without the list, an entry already there would be missed and a second one created.
-        if (Parsed(await instance.ListNotificationsAsync(ct).ConfigureAwait(false)) is not JsonArray list)
+        if (await ListAsync(instance, ct).ConfigureAwait(false) is not { } list)
         {
-            return new CallbackRegistrationOutcome(
-                RegistrationStatus.NotCheckedYet, null, false, "the instance did not return its list of connections");
+            return ListNotReturned;
         }
 
         var listed = RegistrationIn(list);
-        var created = listed is null;
         JsonObject BodyFor(string address)
             => listed is null
                 ? CreateBody(schema, address, secret)
@@ -141,53 +143,68 @@ internal sealed class NotificationPort(
             { Tests = tests };
         }
 
-        var callbackAddress = callbackAddresses[reached];
+        var registered = await WriteAsync(
+            instance, listed, BodyFor(callbackAddresses[reached]), callbackAddresses[reached], secret, ct)
+            .ConfigureAwait(false);
+        return registered with { Tests = tests[..(reached + 1)] };
+    }
+
+    private async Task<CallbackRegistrationOutcome> WriteAsync(
+        WhisparrInstance instance,
+        JsonObject? listed,
+        JsonObject body,
+        string callbackAddress,
+        string secret,
+        CancellationToken ct)
+    {
         var written = listed is null
-            ? await instance.CreateNotificationAsync(BodyFor(callbackAddress), ct).ConfigureAwait(false)
-            : await instance.UpdateNotificationAsync(
-                IdOf(listed), BodyFor(callbackAddress), ct).ConfigureAwait(false);
+            ? await instance.CreateNotificationAsync(body, ct).ConfigureAwait(false)
+            : await instance.UpdateNotificationAsync(IdOf(listed), body, ct).ConfigureAwait(false);
 
         // An accepted write is confirmed by the read-back. A refused update leaves the earlier entry,
         // which can hold this same address beside an older secret, so the address alone settles
         // nothing.
-        var readBack = await ReadAsync(binding, ct).ConfigureAwait(false);
-        var refusal = written.StatusCode is >= 200 and < 300
+        var readBack = await ReadAsync(instance, ct).ConfigureAwait(false);
+        if (written.Taken
             && readBack.Status == RegistrationStatus.Registered
-            && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal)
-                ? null
-                : RefusalOf(written, secret, readBack.StoredAddress, callbackAddress);
-
-        if (refusal is not null)
+            && string.Equals(readBack.StoredAddress, callbackAddress, StringComparison.Ordinal))
         {
-            WhisparrSyncLog.CallbackRegistrationDidNotTake(log, written.StatusCode);
+            return readBack with { Created = listed is null };
+        }
+
+        if (written.StatusCode is { } status)
+        {
+            WhisparrSyncLog.CallbackRegistrationDidNotTake(log, status);
+        }
+
+        // Only a write that was refused has an answer without the list.
+        if (readBack.Status is RegistrationStatus.NotCheckedYet && (written.Taken || written.StatusCode is null))
+        {
+            return ListNotReturned;
         }
 
         return readBack with
         {
-            Created = created,
-            Refusal = refusal,
-            Status = refusal is null ? RegistrationStatus.Registered : RegistrationStatus.NotRegistered,
-            Tests = tests[..(reached + 1)],
+            Created = listed is null,
+            Refusal = RefusalOf(written, secret, readBack.StoredAddress, callbackAddress),
+            Status = RegistrationStatus.NotRegistered,
         };
     }
 
-    // A test that got no answer is contained here and logged, because the next address may be the
-    // one the instance reaches. Any other failure reaches the caller: it is the instance itself not
-    // answering, which no address changes.
     private async Task<AddressTest> TestAsync(
-        WhisparrInstance instance, string callbackAddress, JsonObject body, string secret, CancellationToken ct)
+        WhisparrInstance instance,
+        string callbackAddress,
+        JsonObject body,
+        string secret,
+        CancellationToken ct)
     {
-        string? reason;
-        try
+        var answered = await instance.TestNotificationAsync(body, ct).ConfigureAwait(false);
+        var reason = answered switch
         {
-            var answered = await instance.TestNotificationAsync(body, ct).ConfigureAwait(false);
-            reason = answered.StatusCode is >= 200 and < 300 ? null : TestFailureOf(answered, secret);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            reason = NoAnswer;
-        }
-
+            { Outcome: WhisparrOutcome.NoAnswer } => NoAnswer,
+            { Taken: true } => null,
+            _ => TestFailureOf(answered, secret),
+        };
         if (reason is not null)
         {
             WhisparrSyncLog.CallbackAddressNotReached(log, callbackAddress, reason);
@@ -198,7 +215,7 @@ internal sealed class NotificationPort(
 
     // A failed connection answers 500 with the socket's message. An address that answered with an
     // error status answers 400 with the validation failure the test raised.
-    private string TestFailureOf(WhisparrResponse answered, string secret)
+    private string TestFailureOf(WhisparrAnswer<string> answered, string secret)
     {
         var body = Parsed(answered);
         var said = body switch
@@ -241,16 +258,13 @@ internal sealed class NotificationPort(
 
     // Whether the instance holds this extension's registration, as it answers now.
     public async Task<CallbackRegistrationOutcome> ReadAsync(
-        WhisparrBinding binding, CancellationToken ct)
+        WhisparrInstance instance, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(binding);
-
         // An answer that is not a list settles nothing and is not an absent registration. A caller
         // recording this reading would otherwise write "not registered" whenever the key was turned
         // down or the route answered an error, which is the reading a registered instance least
         // deserves.
-        var answered = await instances(binding).ListNotificationsAsync(ct).ConfigureAwait(false);
-        if (Parsed(answered) is not JsonArray list)
+        if (await ListAsync(instance, ct).ConfigureAwait(false) is not { } list)
         {
             return new CallbackRegistrationOutcome(RegistrationStatus.NotCheckedYet, null, false, null);
         }
@@ -261,14 +275,11 @@ internal sealed class NotificationPort(
                 RegistrationStatus.Registered, FieldValue(listed, UrlField)?.ToString(), false, null);
     }
 
-    private async Task<JsonObject?> ReadWebhookSchemaAsync(
-        WhisparrInstance instance, CancellationToken ct)
-    {
-        var answered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
-        return (Parsed(answered) as JsonArray)?
-            .OfType<JsonObject>()
-            .FirstOrDefault(IsWebhook);
-    }
+    private static CallbackRegistrationOutcome ListNotReturned { get; } = new(
+        RegistrationStatus.NotCheckedYet, null, false, "the instance did not return its list of connections");
+
+    private async Task<JsonArray?> ListAsync(WhisparrInstance instance, CancellationToken ct)
+        => Parsed(await instance.ListNotificationsAsync(ct).ConfigureAwait(false)) as JsonArray;
 
     private static bool IsWebhook(JsonObject entry)
         => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation;
@@ -285,7 +296,8 @@ internal sealed class NotificationPort(
             && FieldValue(entry, UrlField) is JsonValue url
             && url.TryGetValue<string>(out var text)
             && Uri.TryCreate(text, UriKind.Absolute, out var parsed)
-            && parsed.AbsolutePath.TrimEnd('/').EndsWith(callbackRoute, StringComparison.OrdinalIgnoreCase);
+            && parsed.AbsolutePath.TrimEnd('/').EndsWith(
+                CallbackAddress.RouteFor(extension.Id), StringComparison.OrdinalIgnoreCase);
 
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
     // instance returned, never written as literals.
@@ -321,7 +333,7 @@ internal sealed class NotificationPort(
             .OfType<JsonObject>()
             .ToDictionary(field => WhisparrPayloadReader.Text(field, "name")!, field => field, StringComparer.Ordinal);
 
-        if (FieldValue(listed, HeadersField) is JsonArray held && replacing[HeadersField]["value"] is JsonArray sent)
+        if (FieldValue(listed, HeadersField) is JsonArray held && replacing[HeadersField][ValueMember] is JsonArray sent)
         {
             foreach (var header in held.OfType<JsonObject>().Where(IsNotTheSecret))
             {
@@ -364,17 +376,17 @@ internal sealed class NotificationPort(
     private static JsonArray FieldsFor(string callbackAddress, string secret)
         =>
         [
-            new JsonObject { ["name"] = UrlField, ["value"] = callbackAddress },
-            new JsonObject { ["name"] = MethodField, ["value"] = PostMethod },
+            new JsonObject { ["name"] = UrlField, [ValueMember] = callbackAddress },
+            new JsonObject { ["name"] = MethodField, [ValueMember] = PostMethod },
             new JsonObject
             {
                 ["name"] = HeadersField,
-                ["value"] = new JsonArray
+                [ValueMember] = new JsonArray
                 {
                     new JsonObject
                     {
                         ["key"] = SecretHeaderName,
-                        ["value"] = secret,
+                        [ValueMember] = secret,
                     },
                 },
             },
@@ -390,12 +402,17 @@ internal sealed class NotificationPort(
 
     // The write's answer is read once, for the validation refusal and the error message alike.
     private string RefusalOf(
-        WhisparrResponse written, string secret, string? storedAddress, string callbackAddress)
+        WhisparrAnswer<string> written, string secret, string? storedAddress, string callbackAddress)
     {
+        if (written.StatusCode is not { } status)
+        {
+            return StillHolding(NoAnswer, storedAddress)!;
+        }
+
         var body = Parsed(written);
         return RefusalIn(body)
-            ?? StillHolding(ErrorMessageIn(written.StatusCode, body, secret), storedAddress)
-            ?? DescribeMismatch(written.StatusCode, storedAddress, callbackAddress);
+            ?? StillHolding(ErrorMessageIn(status, body, secret), storedAddress)
+            ?? DescribeMismatch(status, storedAddress, callbackAddress);
     }
 
     // Keyed on the named property and the error code and on nothing else.
@@ -461,21 +478,21 @@ internal sealed class NotificationPort(
     private static JsonNode? FieldValue(JsonObject entry, string name)
         => (entry[FieldsMember] as JsonArray)?
             .OfType<JsonObject>()
-            .FirstOrDefault(field => WhisparrPayloadReader.Text(field, "name") == name)?["value"];
+            .FirstOrDefault(field => WhisparrPayloadReader.Text(field, "name") == name)?[ValueMember];
 
     // Read off the shape rather than the status: a list route and a validation refusal both answer
     // an array. Each answer is parsed once, so one that is not JSON is logged once. An empty body is
     // no answer rather than an unreadable one.
-    private JsonNode? Parsed(WhisparrResponse answered)
+    private JsonNode? Parsed(WhisparrAnswer<string> answered)
     {
-        if (string.IsNullOrWhiteSpace(answered.Body))
+        if (string.IsNullOrWhiteSpace(answered.Value))
         {
             return null;
         }
 
         try
         {
-            return JsonNode.Parse(answered.Body);
+            return JsonNode.Parse(answered.Value);
         }
         catch (JsonException)
         {

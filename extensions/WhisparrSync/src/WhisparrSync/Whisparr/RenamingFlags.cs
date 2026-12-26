@@ -6,7 +6,7 @@ namespace WhisparrSync.Whisparr;
 /// <remarks>
 /// The jav member is neither read nor written: this product handles no jav item.
 /// </remarks>
-public readonly record struct RenamingFlags(bool Movies, bool Scenes)
+internal readonly record struct RenamingFlags(bool Movies, bool Scenes)
 {
     private const string MoviesMember = "renameMovies";
 
@@ -16,7 +16,7 @@ public readonly record struct RenamingFlags(bool Movies, bool Scenes)
 
     // Null unless both members answer: a body answering neither is not an instance that renames
     // nothing.
-    internal static RenamingFlags? In(string? naming)
+    internal static RenamingFlags? In(string naming)
         => WhisparrPayloadReader.ObjectIn(naming) is { } settings ? In(settings) : null;
 
     internal static RenamingFlags? In(JsonObject naming)

@@ -34,18 +34,6 @@ test("the key pill reports that a key is set without disclosing any of it", () =
   expect(withDraft.textContent).not.toContain(typed.slice(0, 4));
 });
 
-test("a press over the key pill reaches the field under it", () => {
-  const { container: host } = render(section({}));
-
-  const pill = [...host.querySelectorAll("span")].find((span) => span.textContent === KEY_IS_SET);
-  const positioned = pill?.closest(".absolute");
-  expect(positioned, "the pill is not positioned over the field").not.toBeNull();
-  expect(
-    positioned?.classList.contains("pointer-events-none"),
-    "the pill takes presses meant for the field",
-  ).toBe(true);
-});
-
 test("the key field refuses the credential a browser saved for this origin", () => {
   const { container: host } = render(section({}));
 

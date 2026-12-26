@@ -1,6 +1,8 @@
 // @ts-check
 // What the settings page takes from Cove: the bundle Cove loads, and the stylesheet it serves. No
 // Whisparr is started.
+import { expect } from "@cove-extensions/e2e";
+
 import {
   healthWarning,
   SETUP_READY,
@@ -8,9 +10,9 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import { visit } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
-import { visit } from "../../lib/steps.mjs";
-import { expect, test } from "../../lib/whisparr-sync-fixtures.mjs";
+import { test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const WARNING = "No download client is available";
 

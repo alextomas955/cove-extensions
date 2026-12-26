@@ -12,7 +12,6 @@ import {
   resetHost,
 } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { permissionDenial, setupFailing } from "../common/lib/testAnswers";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
@@ -271,7 +270,7 @@ test("focus moves to the scene's new state when the pressed button goes away", a
 
 test("focus is left alone when the reader moved away before the button went", async () => {
   const user = userEvent.setup();
-  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/add", () => settled.promise);
   await mount(view({ state: "notAdded" }));
   await user.click(control(sceneCopy.SCENE_ADD));

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -70,7 +71,6 @@ internal sealed class TreeReconcileStep
     /// <exception cref="ArgumentException">
     /// <paramref name="coveRoot"/> or <paramref name="remoteId"/> is blank.
     /// </exception>
-    /// <exception cref="ArgumentNullException"><paramref name="libraryFiles"/> is null.</exception>
     internal async Task<TreeBuild> BuildAsync(
         string coveRoot,
         string remoteId,
@@ -79,7 +79,6 @@ internal sealed class TreeReconcileStep
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
-        ArgumentNullException.ThrowIfNull(libraryFiles);
 
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } entityFolder)
@@ -136,9 +135,12 @@ internal sealed class TreeReconcileStep
                     case LinkOutcome.OnAnotherDevice:
                         onAnotherDevice++;
                         break;
-                    default:
+                    case LinkOutcome.SourceNotThere:
+                    case LinkOutcome.Refused:
                         refused++;
                         break;
+                    default:
+                        throw new UnreachableException();
                 }
             }
         }

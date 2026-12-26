@@ -24,14 +24,16 @@ internal sealed partial class WhisparrInstance
     //
     // Sent under the library budget: the instance opens the file and reads it, which on a large one
     // runs past the ordinary budget.
-    public Task<WhisparrResponse> ReadFileAsync(string path, CancellationToken ct)
+    public async Task<WhisparrAnswer<FileReading>> ReadFileAsync(string path, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        return GeneratedReadAsync(
-            (WhisparrApi.ManualImportApi api) => api.GetManualimportAsync(
-                folder: path, filterExistingFiles: false, cancellationToken: ct),
-            WhisparrTransport.LibraryReadTimeout);
+        return (await GeneratedReadAsync(
+                (WhisparrApi.ManualImportApi api) => api.GetManualimportAsync(
+                    folder: path, filterExistingFiles: false, cancellationToken: ct),
+                ct,
+                WhisparrTransport.LibraryReadTimeout).ConfigureAwait(false))
+            .Read(FileReading.In);
     }
 
     /// <summary>Every file the instance records under its scene <paramref name="entityId"/>.</summary>
@@ -39,10 +41,17 @@ internal sealed partial class WhisparrInstance
     /// The scene's own row names one file. An instance that imported a second file beside one still
     /// on disk records both, and the scene's row goes on naming the first.
     /// </remarks>
-    public Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
-        => GeneratedReadAsync(
-            (WhisparrApi.MovieFileApi api) => api.GetMoviefileAsync(
-                movieId: new List<int> { entityId }, cancellationToken: ct));
+    public async Task<WhisparrAnswer<IReadOnlySet<string>>> ReadRecordedFilesAsync(
+        int entityId, CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.MovieFileApi api) => api.GetMoviefileAsync(
+                    movieId: new List<int> { entityId }, cancellationToken: ct),
+                ct).ConfigureAwait(false))
+            .Read<IReadOnlySet<string>>(body => WhisparrPayloadReader.ArrayIn(body)
+                ?.OfType<JsonObject>()
+                .Select(row => WhisparrPayloadReader.Text(row, "relativePath"))
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal));
 
     /// <summary>Attaches the files <paramref name="files"/> describes to what the instance holds.</summary>
     /// <remarks>
@@ -50,8 +59,9 @@ internal sealed partial class WhisparrInstance
     /// <see cref="ReadFileAsync"/> answered for that file, never composed: the instance refuses a row
     /// missing either. Sent once, like every acting request.
     /// </remarks>
-    public Task<WhisparrResponse> AttachOwnedFilesAsync(JsonNode files, CancellationToken ct)
-        => GeneratedCommandAsync(WhisparrBodyProjector.AttachFiles(files), ct);
+    public async Task<WhisparrAnswer> AttachOwnedFilesAsync(
+        IReadOnlyList<FileToAttach> files, CancellationToken ct)
+        => await GeneratedCommandAsync(WhisparrBodyProjector.AttachFiles(files), ct).ConfigureAwait(false);
 
     /// <summary>What the instance reports at <paramref name="directory"/>, files included.</summary>
     /// <remarks>
@@ -65,18 +75,23 @@ internal sealed partial class WhisparrInstance
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="directory"/> is blank.</exception>
-    public Task<WhisparrResponse> ReadInstanceFolderAsync(string directory, CancellationToken ct)
+    public async Task<WhisparrAnswer<IReadOnlyList<InstanceFile>>> ReadInstanceFolderAsync(string directory, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
 
         var asDirectory = WithTrailingSeparator(directory);
 
-        return GeneratedReadAsync(
-            (WhisparrApi.FileSystemApi api) => api.GetFilesystemAsync(
-                path: asDirectory,
-                includeFiles: true,
-                allowFoldersWithoutTrailingSlashes: true,
-                cancellationToken: ct));
+        return (await GeneratedReadAsync(
+                (WhisparrApi.FileSystemApi api) => api.GetFilesystemAsync(
+                    path: asDirectory,
+                    includeFiles: true,
+                    allowFoldersWithoutTrailingSlashes: true,
+                    cancellationToken: ct),
+                ct,
+                about: "a folder of the library").ConfigureAwait(false))
+            .Read<IReadOnlyList<InstanceFile>>(body => WhisparrPayloadReader.ObjectIn(body)?["files"] is JsonArray files
+                ? [.. files.OfType<JsonObject>().Select(InstanceFile.In).OfType<InstanceFile>()]
+                : null);
     }
 
     // Without a trailing separator the instance reads the spelling as a partial name and answers

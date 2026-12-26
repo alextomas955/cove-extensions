@@ -6,16 +6,12 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
-  bannerOf,
   FULL_ACCESS,
-  HEALTHY,
-  NOTHING_COUNTED,
   permissionDenial,
   setupFailing,
   setupRenaming,
-  STORED_SETTINGS,
 } from "../common/lib/testAnswers";
-import { answerSetup } from "../common/lib/testSetup";
+import { answerSettingsPage, answerSetup } from "../common/lib/testSetup";
 import type { RenamingActionOutcome, SetupCheckView, WhisparrRenamingView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -24,13 +20,8 @@ const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
 
 beforeEach(() => {
   resetHost();
+  answerSettingsPage();
   onRoute("GET", "access", FULL_ACCESS);
-  onRoute("GET", "settings", STORED_SETTINGS);
-  onRoute("GET", "callback/status", errorAnswer(500));
-  onRoute("GET", "whisparr-health", HEALTHY);
-  onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "import/banner", bannerOf());
-  onRoute("GET", "sync/preview", NOTHING_COUNTED);
 });
 
 afterEach(cleanup);

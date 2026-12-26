@@ -1,29 +1,26 @@
 // The bulk button on Cove's studios and performers selection bars, and one run over two studios of a
 // real Whisparr. The host matches an action's declared entity types by exact string against its own
 // plural, and draws no button and no error where they differ.
+import { expect } from "@cove-extensions/e2e";
+
 import { SCOPE_FUTURE_SCENES } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import {
-  expect,
-  seedCovePerformer,
-  seedCoveStudio,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
 import {
   cardToggles,
   chooserPanel,
   confirmAction,
-  followJob,
   selectFirstCards,
   visit,
-} from "../../lib/steps.mjs";
+} from "../../lib/page-steps.mjs";
 import {
   searching,
   whisparrAcquisitionSurface,
   whisparrActivity,
   whisparrEntity,
 } from "../../lib/whisparr-instance.mjs";
+import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const BULK_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
@@ -74,7 +71,7 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   const chooser = chooserPanel(page, studioForeignIds.length);
   await expect(chooser).toBeVisible();
   const pressed = await bulkButton(page).boundingBox();
-  const panel = await chooser.locator("xpath=..").boundingBox();
+  const panel = await chooser.locator("xpath=ancestor::*[parent::body]").boundingBox();
   expect(
     {
       rightEdge: Math.round(panel.x + panel.width - (pressed.x + pressed.width)),

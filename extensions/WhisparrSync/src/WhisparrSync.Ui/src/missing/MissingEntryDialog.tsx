@@ -7,11 +7,11 @@
  */
 import { useState } from "react";
 
-import { ADD_TO_WHISPARR } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
+import { ADD_TO_WHISPARR } from "./missingCopy";
 import { ENTRY_CONFIRMATION, missingEntryRows, type MissingEntryRow } from "./missingEntryLogic";
 
 // The verb each row carries, so a mode keeps the shape it has in the entity menu.

@@ -488,7 +488,7 @@ public sealed class BackstopPassTests
 
         Assert.Empty(await host.FilesAsync());
         Assert.Equal(Noon, await MarkAsync(host));
-        Assert.Single(LevelsOf(host, "RefusedUnreadablePayload"));
+        Assert.Single(LevelsOf(host, "named no path that could be read"));
     }
 
     [Theory]
@@ -529,7 +529,7 @@ public sealed class BackstopPassTests
         await worker.PassAsync();
 
         Assert.Equal([LogLevel.Warning, LogLevel.Debug, LogLevel.Warning], LevelsOf(host, "RefusedUnreachable"));
-        Assert.Equal([LogLevel.Warning, LogLevel.Debug], LevelsOf(host, "the metadata source read from Whisparr"));
+        Assert.Equal([LogLevel.Warning, LogLevel.Debug], LevelsOf(host, "about its metadata source"));
         Assert.Single(LevelsOf(host, "read its history again"));
     }
 

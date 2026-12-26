@@ -5,7 +5,6 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { errorAnswer, neverAnswers, onRoute, resetHost } from "./testHost";
 import { permissionDenial, SETUP_READY } from "./testAnswers";
 import { createTestQueryClient, withQueryClient } from "./testQueryClient";
-import type { Sent } from "./testRoutes";
 import { whisparrSyncGetSetupCheckQueryKey, type SetupCheckView } from "../../wire";
 
 vi.mock("@cove/runtime/api", () => import("./testHost"));
@@ -37,7 +36,7 @@ test.each([
       expect(setup.current.state.kind).toBe(kind);
     });
     const failed = setup.current.state;
-    const answer = Promise.withResolvers<Sent<SetupCheckView>>();
+    const answer = Promise.withResolvers<SetupCheckView>();
     onRoute("GET", "setup", () => answer.promise);
 
     act(() => {

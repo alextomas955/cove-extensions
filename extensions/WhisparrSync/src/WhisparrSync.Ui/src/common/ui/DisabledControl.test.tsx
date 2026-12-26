@@ -30,6 +30,13 @@ test("an unavailable control is named and titled with its name then its reason, 
   expect(button.textContent).toBe(NAME);
 });
 
+test("a name that ends in an ellipsis takes no full stop before the reason", () => {
+  render(<DisabledControl name="Adding…" reason={REASON} onClick={() => undefined} />);
+
+  const button = screen.getByRole("button", { name: `Adding… ${REASON}` });
+  expect(button.getAttribute("title")).toBe(`Adding… ${REASON}`);
+});
+
 test("an unavailable control keeps focus and ignores the press", async () => {
   const user = userEvent.setup();
   const onClick = vi.fn();

@@ -1,10 +1,10 @@
-using Cove.Extensions.Shared;
-using Cove.Plugins;
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Paths;
@@ -25,9 +25,8 @@ internal sealed record TreeAiming(
 internal sealed record AddressedTree(
     string CoveRoot, string EntityFolder, string OnInstance, bool HoldsALink);
 
-// A null Addressed is a scene registered the way it was before this product built folders. The
-// placement still carries a root, so nothing about that path changes. Unread is a scene with no
-// folder because the instance's answer about its path could not be read.
+// A null Addressed is a scene no folder was built for. The placement can still carry a root. Unread
+// is a scene with no folder because the instance's answer about its path could not be read.
 internal sealed record SceneInTree(
     EntityPlacement Placement, AddressedTree? Addressed, bool Unread = false)
 {
@@ -58,7 +57,7 @@ internal sealed record SyncLibraryAiming(
     Func<string, SyncRegistration, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
     Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
         Task<IReadOnlyDictionary<string, RegisteredScene>>> IdentifyFiles,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> ReadFile);
+    Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> ReadFile);
 
 /// <summary>The figures a run's linking half gathers, carried across the whole walk.</summary>
 /// <remarks>
@@ -72,72 +71,57 @@ internal sealed class LinkTally
     internal void Add(ReflectOwnedRun part) => Total = Total.Plus(part);
 }
 
-/// <summary>The library run's id and the elevation the streamed scene loop runs inside.</summary>
-public static class SyncLibraryJob
+/// <summary>The library run's id and its streamed scene loop.</summary>
+internal static class SyncLibraryJob
 {
     public const string JobId = "sync-library";
 
-    // Runs as System: the job carries no principal, and Cove's filters answer an anonymous reader
-    // zero rows and no error, so the library would read as empty. The identifier stream is a
-    // factory, never a collection: the planner walks it twice and libraries reach millions of
-    // files. The host's batching helper materializes its unit sequence before the first request, so
-    // it is not used.
-    internal static Task<SyncLibraryRun> RunAsync(
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<SyncLibraryAiming>> aiming,
+    // The identifier stream is a factory, never a collection: the planner walks it twice and libraries
+    // reach millions of files. The host's batching helper materializes its unit sequence before the
+    // first request, so it is not used.
+    internal static async Task<SyncLibraryRun> RunAsync(
+        IServiceProvider services,
+        SyncLibraryAiming aimed,
         IJobProgress progress,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
-        ArgumentNullException.ThrowIfNull(progress);
+        var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
 
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        // A folder is linked as the walk leaves it, so files attach from the first folder
+        // rather than after the whole library is offered, and a stop keeps what it linked.
+        var linking = await LinkingThrough(services, aimed, ct).ConfigureAwait(false);
+
+        // Reachable roots are walked first, so a library whose other half is out of reach still
+        // links something within the first folder rather than the last. Empty where nothing
+        // links and no root needed probing: the walk then takes every folder in path order.
+        var registered = await RegisterAsync(
+                aimed, identities, linking, aimed.RootOrder, progress, ct)
+            .ConfigureAwait(false);
+
+        // Last, and apart from the pass that registers: a name is taken back on the strength
+        // of no library file answering to it, which only a walk that reached the end of the
+        // library establishes.
+        aimed.Tally.Add(ReportedSweep(aimed.Sweep.Over(
+            services.GetRequiredService<LibraryRoots>().Read(),
+            registered.Ending is RunEnding.Reached,
+            ct)));
+
+        if (!registered.NothingToRegister
+            && (aimed.Tally.Total.LeftFilesUnlinked || registered.MonitorRefused > 0))
         {
-            var aimed = await aiming(services, ct).ConfigureAwait(false);
-            var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
+            RunReport.ReportUnfinished(progress);
+        }
 
-            // A folder is linked as the walk leaves it, so files attach from the first folder
-            // rather than after the whole library is offered, and a stop keeps what it linked.
-            var linking = await LinkingThrough(services, aimed, ct).ConfigureAwait(false);
+        progress.SetSummary(SummaryOf(registered, aimed.Monitor is not null, aimed.Tally));
 
-            // Reachable roots are walked first, so a library whose other half is out of reach still
-            // links something within the first folder rather than the last. Empty where nothing
-            // links and no root needed probing: the walk then takes every folder in path order.
-            var registered = await RegisterAsync(
-                    aimed, identities, linking, aimed.RootOrder, progress, ct)
-                .ConfigureAwait(false);
-
-            // Last, and apart from the pass that registers: a name is taken back on the strength
-            // of no library file answering to it, which only a walk that reached the end of the
-            // library establishes.
-            aimed.Tally.Add(ReportedSweep(aimed.Sweep.Over(
-                services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
-                registered.Outcome
-                    is not (SyncLibraryRunOutcome.Cancelled or SyncLibraryRunOutcome.StoppedAnswering),
-                ct)));
-
-            if (registered.Outcome is not SyncLibraryRunOutcome.NothingToRegister
-                && (aimed.Tally.Total.LeftFilesUnlinked || registered.MonitorRefused > 0))
-            {
-                ReflectOwnedJob.ReportUnfinished(progress);
-            }
-
-            progress.SetSummary(SummaryOf(registered, aimed.Monitor is not null, aimed.Tally));
-
-            return registered;
-        });
+        return registered;
     }
 
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring, LinkTally linked)
-    {
-        ArgumentNullException.ThrowIfNull(linked);
-
-        return string.Join(
+        => string.Join(
             ' ',
             SyncLibraryPlanner.SummaryOf(run, monitoring),
             ReflectOwnedJob.SummaryOf(linked.Total));
-    }
 
     // A declared-root list that could not be read gives one carrying that fact and attaching
     // nothing, an import made without the comparison copying the bytes rather than linking. The
@@ -182,8 +166,6 @@ public static class SyncLibraryJob
         // no id and is not held, so a file of that scene is left to the instance's own reading.
         internal void Registered(string remoteId, SyncRegistration answered)
         {
-            ArgumentNullException.ThrowIfNull(answered);
-
             if (EntryToAttachTo(answered) is { } entry)
             {
                 _registeredHere[remoteId] = entry;
@@ -223,7 +205,7 @@ public static class SyncLibraryJob
             if (addressed.InstancePath is not { } onInstance)
             {
                 return new ReflectOwnedRun(
-                    ReflectOwnedRunOutcome.Completed,
+                    RunEnding.Reached,
                     0,
                     0,
                     FoldersNotAddressed: 1,
@@ -243,16 +225,12 @@ public static class SyncLibraryJob
     // not move has no answer naming its entry. Its row names it, and is used only where the row
     // records no file.
     private static RegisteredScene? EntryToAttachTo(SyncRegistration answered)
-    {
-        if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
+        => answered switch
         {
-            return new RegisteredScene(entityId, MonitoringProjector.PathIn(answered.Answer?.Body));
-        }
-
-        return answered.Held is { HasFile: false, InstanceId: { } heldId } held
-            ? new RegisteredScene(heldId, held.Path)
-            : null;
-    }
+            { Entry: { } entry } => entry,
+            { Held: { HasFile: false, InstanceId: { } heldId } held } => new RegisteredScene(heldId, held.Path),
+            _ => null,
+        };
 
     /// <summary>What one entity's build did, as the run's own tally carries it.</summary>
     /// <remarks>
@@ -260,12 +238,8 @@ public static class SyncLibraryJob
     /// written inside meets the same refusal, so a line per entity would say the same thing as many
     /// times as the library has entities.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="built"/> is null.</exception>
     internal static ReflectOwnedRun ReportedBuild(TreeBuild built, string coveRoot)
-    {
-        ArgumentNullException.ThrowIfNull(built);
-
-        return ReflectOwnedJob.Untaken with
+        => ReflectOwnedJob.Untaken with
         {
             EntitiesGivenAFolder = built.Created ? 1 : 0,
             LinksMade = built.Linked,
@@ -274,7 +248,6 @@ public static class SyncLibraryJob
             LinksRefused = built.Refused,
             RootsWithNoTree = built.EntityFolder is null ? [coveRoot] : null,
         };
-    }
 
     // A relocation nothing was sent for leaves the registration as the offer classified it. A
     // declined one is a failure a reader acts on: that entity is recorded where none of its files
@@ -285,16 +258,17 @@ public static class SyncLibraryJob
             RelocationAct.Moved => answered with
             {
                 Registration = SceneRegistration.Moved,
-                Answer = relocated.Answer,
+                Entry = relocated.Answer?.Value,
             },
             RelocationAct.Declined => answered with
             {
-                Registration = relocated.Answer?.Outcome() is MonitorRefusalKind.InstanceRefused
-                    ? SceneRegistration.Refused
-                    : SceneRegistration.Unanswered,
-                Answer = relocated.Answer,
+                Registration = relocated.Answer?.Outcome is WhisparrOutcome.NoAnswer or WhisparrOutcome.TooLarge
+                    ? SceneRegistration.Unanswered
+                    : SceneRegistration.Refused,
+                Entry = null,
             },
-            _ => answered,
+            RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered,
+            _ => throw new UnreachableException(),
         };
 
     // The figures of the pass a reader can act on. What was left still named elsewhere is every
@@ -318,20 +292,18 @@ public static class SyncLibraryJob
         => await SyncLibraryPlanner.RunAsync(
             new SyncLibrarySource(
                 runCt => identities.SceneIdentitiesByFolder(aimed.Source, rootOrder, null, runCt),
-                row => row.RemoteId ?? string.Empty,
+                row => row.RemoteId,
                 Registering(aimed, linking),
                 Monitoring(aimed)),
             new SyncLibraryWalk(
-                Offers: row => row.RemoteId is not null,
                 FolderOf: row => row.Folder,
                 LinkFolder: linking.LinkAsync),
             progress,
             ct).ConfigureAwait(false);
 
-    // The run acts on the identifier inside the row the folder walk yields; a row carrying
-    // none is skipped as a folder rather than a scene. The instance's own id for what it just
-    // registered is kept against the identity the offer named, so a folder's files attach to the
-    // entries Cove identified rather than to whatever the instance parsed out of their names.
+    // The instance's own id for what it just registered is kept against the identity the offer named,
+    // so a folder's files attach to the entries Cove identified rather than to whatever the instance
+    // parsed out of their names.
     private static Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Registering(
         SyncLibraryAiming aimed, FolderLinking linking)
     {
@@ -339,7 +311,7 @@ public static class SyncLibraryJob
 
         return async (row, ct) =>
         {
-            var remoteId = Identifier(row);
+            var remoteId = row.RemoteId;
 
             // The entry is registered on the root that reaches this scene's own files, at a folder
             // holding links to them where one could be built. A library spread over several volumes
@@ -399,11 +371,6 @@ public static class SyncLibraryJob
     private static Func<LibrarySceneInFolder, SyncRegistration, CancellationToken,
         Task<SceneMonitorTally>>? Monitoring(SyncLibraryAiming aimed)
         => aimed.Monitor is { } monitor
-            ? (row, answered, ct) => monitor(Identifier(row), answered, ct)
+            ? (row, answered, ct) => monitor(row.RemoteId, answered, ct)
             : null;
-
-    private static string Identifier(LibrarySceneInFolder row)
-        => row.RemoteId
-            ?? throw new InvalidOperationException(
-                "A row naming a folder and no scene reached the offer.");
 }

@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -52,7 +53,7 @@ public sealed class ReflectOwnedSummaryTests
             + "different root folder from the files. Nothing was copied. The job was cancelled."]
             = Refused(FolderAgreementRefusal.NothingResolved) with
             {
-                Outcome = ReflectOwnedRunOutcome.Cancelled,
+                Ending = RunEnding.Cancelled,
                 EntriesLeftUnderAnotherRoot = 2,
             },
         ["Nothing under /data was linked: Cove cannot write inside that library path. Nothing under /data2 was "

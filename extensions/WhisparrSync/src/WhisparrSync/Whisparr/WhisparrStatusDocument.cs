@@ -10,7 +10,7 @@ namespace WhisparrSync.Whisparr;
 /// codebase and all declare it. A version string absent from the body reads as null.
 /// </para>
 /// </remarks>
-public sealed record WhisparrStatusDocument(
+internal sealed record WhisparrStatusDocument(
     string? Version,
     string? AppName)
 {

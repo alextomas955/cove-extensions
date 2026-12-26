@@ -63,16 +63,7 @@ test("a field with no path in force shows what a path looks like and offers no r
   expect(page.removeFor("/media")).toBeNull();
 });
 
-test("each row's controls name the folder they act on", async () => {
-  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
-
-  await mount();
-
-  expect(screen.getByRole("button", { name: "Save /media. Enter a path first." })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Save /archive. Enter a path first." })).toBeDefined();
-});
-
-test("a folder nothing resolved for and one whose path works show a field each", async () => {
+test("one folder's save holds the other folder's until it has ended", async () => {
   answerReads(viewOf(lineFor("/archive"), settledLineFor("/media", "/data/media")));
   const save = Promise.withResolvers<FolderMappingSaveResult>();
   answerSaves({ "/archive": save.promise });
@@ -119,7 +110,7 @@ test("pressing that withdrawal sends no path, whatever is left typed under the f
   });
 });
 
-test("saving sends the folder it is under and the path that was typed, and nothing else", async () => {
+test("a refused save sent its own folder and the typed path alone, and leaves that path in the field", async () => {
   answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
   answerSaves({
     "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] },
@@ -138,6 +129,7 @@ test("saving sends the folder it is under and the path that was typed, and nothi
     coveRoot: "/media",
     instancePath: "/data/media",
   });
+  expect(page.inputFor("/media")?.value).toBe("/data/media");
 });
 
 test("a saved path stays in its field when the folders could not be read again", async () => {
@@ -157,22 +149,6 @@ test("a saved path stays in its field when the folders could not be read again",
     expect(page.client.isFetching()).toBe(0);
   });
   expect(page.inputFor("/media")?.value).toBe("/new");
-});
-
-test("a save that was refused leaves the typed path in the field to be corrected", async () => {
-  answerReads(viewOf(lineFor("/media")));
-  answerSaves({
-    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/wrong/media"] },
-  });
-
-  const page = await mount();
-  await typeInto(page, "/media", "/wrong/media");
-  await press(page.user, page.saveFor("/media"));
-
-  await waitFor(() => {
-    expect(page.client.isMutating()).toBe(0);
-  });
-  expect(page.inputFor("/media")?.value).toBe("/wrong/media");
 });
 
 test("the field and the control cannot act while that folder's save is in flight", async () => {

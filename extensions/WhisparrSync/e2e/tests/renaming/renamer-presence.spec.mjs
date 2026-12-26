@@ -1,8 +1,9 @@
 // What the Renamer beside Whisparr Sync does to Whisparr's own rename settings, one of which fails the
 // setup check without it.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, SPEC_BUDGET_MS, switchRenamer, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, switchRenamer, test } from "../../lib/connected-fixture.mjs";
 import { SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
 import {
   changeMediaManagement,

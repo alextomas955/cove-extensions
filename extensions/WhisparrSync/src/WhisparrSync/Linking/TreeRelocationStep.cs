@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
@@ -26,7 +25,7 @@ internal enum RelocationAct
     Declined,
 }
 
-internal sealed record TreeRelocation(RelocationAct Act, WhisparrResponse? Answer)
+internal sealed record TreeRelocation(RelocationAct Act, WhisparrAnswer<RegisteredScene>? Answer)
 {
     internal static TreeRelocation NothingToCompare { get; } =
         new(RelocationAct.NothingToCompare, null);
@@ -48,8 +47,7 @@ internal sealed record TreeRelocation(RelocationAct Act, WhisparrResponse? Answe
 /// </para>
 /// <para>
 /// The folder is sent only where the caller built one. Where none was built the entity is moved onto
-/// the root reaching its files, which is where an entity registered before this product built
-/// folders sits.
+/// the root reaching its files.
 /// </para>
 /// </remarks>
 internal static class TreeRelocationStep
@@ -57,12 +55,9 @@ internal static class TreeRelocationStep
     internal static async Task<TreeRelocation> RelocateAsync(
         string? registeredAt,
         EntityPlacement intended,
-        Func<string, string?, CancellationToken, Task<WhisparrResponse?>> relocate,
+        Func<string, string?, CancellationToken, Task<WhisparrAnswer<RegisteredScene>>> relocate,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(intended);
-        ArgumentNullException.ThrowIfNull(relocate);
-
         if (registeredAt is not { } heldAt || intended.RootFolderPath is not { } root)
         {
             return TreeRelocation.NothingToCompare;
@@ -75,10 +70,7 @@ internal static class TreeRelocationStep
 
         var moved = await relocate(root, intended.EntityFolderPath, ct).ConfigureAwait(false);
 
-        return moved is not null
-            && moved.Outcome() is MonitorRefusalKind.None
-                ? new TreeRelocation(RelocationAct.Moved, moved)
-                : new TreeRelocation(RelocationAct.Declined, moved);
+        return new TreeRelocation(moved.Taken ? RelocationAct.Moved : RelocationAct.Declined, moved);
     }
 
     // The intended path is built on the agreed root, which reaches here through the addressing

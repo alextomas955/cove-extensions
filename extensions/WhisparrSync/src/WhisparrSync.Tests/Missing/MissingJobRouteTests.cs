@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using WhisparrSync.Contracts;
@@ -64,7 +65,22 @@ public sealed class MissingJobRouteTests
         var ids = Enumerable.Range(0, ticked).Select(at => id ?? new string('a', length) + (length == 1 ? $"{at}" : ""));
 
         var answered = await host.PostRawAsync(
-            $"entity/{kind}/1/missing/{MissingJobs.Ticked}", new { providerSceneIds = ids });
+            $"entity/{kind}/1/missing/{MissingJobs.Ticked}", new { providerSceneIds = ids, verb = "monitor" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    // A number is bound whether or not it is one of the verbs.
+    [Theory]
+    [InlineData("""{"providerSceneIds":["a0"]}""")]
+    [InlineData("""{"providerSceneIds":["a0"],"verb":99}""")]
+    public async Task ASelectionThatNamesNoVerbIsRefusedAndNoJobIsQueued(string body)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+
+        var answered = await host.PostRawAsync(
+            $"entity/studio/1/missing/{MissingJobs.Ticked}", JsonNode.Parse(body));
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Jobs.Enqueued);

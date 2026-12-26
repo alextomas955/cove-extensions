@@ -38,12 +38,22 @@ public sealed class ReportedRootTests
         Assert.Equal(2, Asked(host).Count);
     }
 
-    // Each request that finds nobody waits out its time limit while Whisparr waits for an answer.
-    [Fact]
-    public async Task ARootFolderReadThatFailsIsNotRepeatedForHalfAMinute()
+    // Each request that finds nobody waits out its time limit while Whisparr waits for an answer. A
+    // Whisparr that answers with an error is not asked for each file either.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARootFolderReadThatFailsIsNotRepeatedForHalfAMinute(bool answers)
     {
         await using var host = await StartAsync();
         host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "rootfolder");
+        if (answers)
+        {
+            host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "rootfolder")
+                ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}")
+                : null;
+        }
+
 
         await DeliverAsync(host, 1);
         var once = Asked(host).Count;

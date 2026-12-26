@@ -1,34 +1,17 @@
 using System.Runtime.CompilerServices;
-using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
+using WhisparrSync.Jobs;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
-
-/// <summary>One entry the run registered: the instance's own id for it, and the path it gave it.</summary>
-/// <remarks>
-/// The path is carried so a file can be compared against where its entry will be written before
-/// anything is sent. A null path is one the instance answered without one.
-/// </remarks>
-internal sealed record RegisteredScene(int EntityId, string? Path);
-
-internal enum ReflectOwnedRunOutcome
-{
-    Completed,
-
-    // Cancelled part-way. What was attached before the stop stays attached.
-    Cancelled,
-    // Whisparr stopped answering part way, so the scenes after it were not handed over.
-    StoppedAnswering,
-}
 
 // FoldersNotAddressed and EntriesLeftUnderAnotherRoot sit apart
 // from FoldersRefused because the instance declined nothing and was never asked. AddressRefusals is
 // one line per library root, not per folder, which would grow with the entity and record paths
 // nothing needs. RootsCouldNotBeRead leaves every other count zero: no folder was reached.
 internal sealed record ReflectOwnedRun(
-    ReflectOwnedRunOutcome Outcome,
+    RunEnding Ending,
     int FoldersAttached,
     int FoldersRefused,
     int FoldersNotAddressed = 0,
@@ -108,10 +91,8 @@ internal sealed record ReflectOwnedRun(
     // so neither grows with the library. A folder that stopped makes the whole total stopped.
     internal ReflectOwnedRun Plus(ReflectOwnedRun other)
     {
-        ArgumentNullException.ThrowIfNull(other);
-
         return new ReflectOwnedRun(
-            other.Outcome is ReflectOwnedRunOutcome.Completed ? Outcome : other.Outcome,
+            other.Ending is RunEnding.Reached ? Ending : other.Ending,
             FoldersAttached + other.FoldersAttached,
             FoldersRefused + other.FoldersRefused,
             FoldersNotAddressed + other.FoldersNotAddressed,
@@ -166,7 +147,7 @@ internal sealed record ReflectOwnedRun(
 // whose every file was left out. Unread is a file whose read got no answer, which a later try may
 // get.
 internal sealed record PlannedFiles(
-    JsonArray? Entries, int LeftUnderAnotherRoot, int NotRead = 0, bool Unread = false);
+    IReadOnlyList<FileToAttach>? Entries, int LeftUnderAnotherRoot, int NotRead = 0, bool Unread = false);
 
 // The hard-link and folder rename settings are read by the setup check before a run starts, and a
 // run whose check is not ready never reaches this planner.
@@ -192,13 +173,10 @@ internal static class ReflectOwnedPlanner
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
+        Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> readFile,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
-        ArgumentNullException.ThrowIfNull(identified);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-        ArgumentNullException.ThrowIfNull(readFile);
 
         return ComposingAsync(instanceFolder, identified, instanceRoots, readFile, ct);
     }
@@ -207,7 +185,7 @@ internal static class ReflectOwnedPlanner
         string instanceFolder,
         IReadOnlyDictionary<string, RegisteredScene> identified,
         IReadOnlyList<string> instanceRoots,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
+        Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> readFile,
         [EnumeratorCancellation] CancellationToken ct)
     {
         if (identified.Count == 0)
@@ -216,8 +194,7 @@ internal static class ReflectOwnedPlanner
         }
 
         var folderName = PathText.LeafOf(instanceFolder);
-        var files = new JsonArray();
-        var attached = 0;
+        var files = new List<FileToAttach>();
         var leftUnderAnotherRoot = 0;
         var notRead = 0;
         var unread = false;
@@ -238,59 +215,31 @@ internal static class ReflectOwnedPlanner
             }
 
             var read = await readFile(path, ct).ConfigureAwait(false);
-            if (ReadingOf(read?.Body) is not { } stated)
+            if (read.Value is not { } stated)
             {
                 notRead++;
-                unread |= WhisparrResponse.NotAnswered(read);
+                unread |= read.NotAnswered;
                 continue;
             }
 
-            // The instance addresses a scene by its own movie id and needs nothing else, so the entry
-            // the library identified is complete without anything the instance matched.
-            files.Add(new JsonObject
-            {
-                ["path"] = path,
-                ["folderName"] = folderName,
-                ["quality"] = stated.Quality.DeepClone(),
-                ["languages"] = stated.Languages.DeepClone(),
-                ["releaseGroup"] = string.Empty,
-                ["indexerFlags"] = 0,
-                ["movieId"] = scene.EntityId,
-            });
-            attached++;
-
-            if (attached < FilesAttachedAtOnce)
+            files.Add(new FileToAttach(path, folderName, scene.EntityId, stated));
+            if (files.Count < FilesAttachedAtOnce)
             {
                 continue;
             }
 
             yield return new PlannedFiles(files, leftUnderAnotherRoot, notRead, unread);
             files = [];
-            attached = 0;
             leftUnderAnotherRoot = 0;
             notRead = 0;
             unread = false;
         }
 
-        if (attached > 0 || leftUnderAnotherRoot > 0 || notRead > 0)
+        if (files.Count > 0 || leftUnderAnotherRoot > 0 || notRead > 0)
         {
             yield return new PlannedFiles(
-                attached == 0 ? null : files, leftUnderAnotherRoot, notRead, unread);
+                files.Count == 0 ? null : files, leftUnderAnotherRoot, notRead, unread);
         }
-    }
-
-    // What the instance read for the file it was asked about, or null where it read no quality.
-    private static (JsonObject Quality, JsonArray Languages)? ReadingOf(string? body)
-    {
-        if (WhisparrPayloadReader.ArrayIn(body) is not { } rows
-            || rows.OfType<JsonObject>().FirstOrDefault() is not { } row
-            || row["quality"] is not JsonObject quality
-            || !WhisparrBodyProjector.StatesAQuality(quality))
-        {
-            return null;
-        }
-
-        return (quality, row["languages"] as JsonArray ?? []);
     }
 
     // The linking import mode copies the whole file whenever source and destination are not on one

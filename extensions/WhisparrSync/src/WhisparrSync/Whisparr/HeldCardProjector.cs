@@ -27,8 +27,6 @@ internal static class HeldCardProjector
     internal static IReadOnlyDictionary<string, WhisparrHeldCard>? ByForeignId(
         string? body, IReadOnlyCollection<string> asked)
     {
-        ArgumentNullException.ThrowIfNull(asked);
-
         if (ArrayIn(body) is not { } rows)
         {
             return null;

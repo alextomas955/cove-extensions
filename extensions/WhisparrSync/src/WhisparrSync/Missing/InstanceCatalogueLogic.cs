@@ -41,12 +41,7 @@ internal static class InstanceCatalogueLogic
         string? sort,
         string? titleSearch,
         IReadOnlyDictionary<string, string> filters)
-    {
-        ArgumentNullException.ThrowIfNull(scenes);
-        ArgumentNullException.ThrowIfNull(filters);
-
-        return Ordered(Narrowed(scenes, titleSearch, filters), sort);
-    }
+        => Ordered(Narrowed(scenes, titleSearch, filters), sort);
 
     /// <summary>One page of the catalogue, after narrowing and ordering.</summary>
     internal static InstanceCataloguePage PageOf(
@@ -85,8 +80,6 @@ internal static class InstanceCatalogueLogic
     internal static IReadOnlyList<MissingFacetMenu> FacetsOf(
         IReadOnlyList<WhisparrCatalogueScene> scenes)
     {
-        ArgumentNullException.ThrowIfNull(scenes);
-
         var performers = new Dictionary<string, string>(StringComparer.Ordinal);
         var tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         var monitored = 0;

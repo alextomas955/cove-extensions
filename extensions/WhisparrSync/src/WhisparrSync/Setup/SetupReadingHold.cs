@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
@@ -18,7 +19,7 @@ namespace WhisparrSync.Setup;
 /// it until it expires.
 /// </para>
 /// </remarks>
-internal sealed class SetupReadingHold(TimeProvider clock)
+internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
@@ -28,14 +29,14 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     private int _generation;
 
     /// <summary>The held reading for the stored address, or a fresh one where none is held.</summary>
-    public Task<SetupReading> ReadAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
-        => ReadingAsync(scopes, fresh: false, ct);
+    public Task<SetupReading> ReadAsync(CancellationToken ct)
+        => ReadingAsync(fresh: false, ct);
 
     /// <summary>A fresh reading, which replaces the held one.</summary>
-    public Task<SetupReading> FreshAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> FreshAsync(CancellationToken ct)
     {
         Drop();
-        return ReadingAsync(scopes, fresh: true, ct);
+        return ReadingAsync(fresh: true, ct);
     }
 
     /// <summary>
@@ -52,7 +53,7 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     /// still finds the instance unreachable rather than sending a request of its own.
     /// </para>
     /// </remarks>
-    public Task<SetupReading> ReadAgainAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
+    public Task<SetupReading> ReadAgainAsync(CancellationToken ct)
     {
         var held = Volatile.Read(ref _held);
         var claimed = held is { ReadAgainSpent: false }
@@ -60,8 +61,8 @@ internal sealed class SetupReadingHold(TimeProvider clock)
             && UnreachableIn(held.Reading.View)
             && Interlocked.CompareExchange(ref _held, held with { ReadAgainSpent = true }, held) == held;
         return claimed
-            ? ReadingAsync(scopes, fresh: true, ct, readAgainSpent: true)
-            : ReadAsync(scopes, ct);
+            ? ReadingAsync(fresh: true, ct, readAgainSpent: true)
+            : ReadAsync(ct);
     }
 
     /// <summary>
@@ -71,7 +72,7 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     public bool UnreachableAt(string address)
         => Volatile.Read(ref _held) is { } held
             && IsLive(held)
-            && ConnectionTester.IsSameAddress(held.Reading.Address, address)
+            && WhisparrBinding.IsSameAddress(held.Reading.Address, address)
             && UnreachableIn(held.Reading.View);
 
     /// <summary>Whether the held reading says the setup is not ready.</summary>
@@ -88,25 +89,25 @@ internal sealed class SetupReadingHold(TimeProvider clock)
         Volatile.Write(ref _held, null);
     }
 
-    private Task<SetupReading> ReadingAsync(
-        IExtensionServiceScopeFactory scopes, bool fresh, CancellationToken ct, bool readAgainSpent = false)
+    private Task<SetupReading> ReadingAsync(bool fresh, CancellationToken ct, bool readAgainSpent = false)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (!fresh && Volatile.Read(ref _held) is { } held && IsLive(held))
+            // Read before the connection: a reading of a connection that a save has replaced since is
+            // not held.
+            var generation = Volatile.Read(ref _generation);
+            var stored = await services.GetRequiredService<CredentialPort>()
+                .ResolveAsync(ct)
+                .ConfigureAwait(false);
+            if (!fresh
+                && Volatile.Read(ref _held) is { } held
+                && IsLive(held)
+                && WhisparrBinding.IsSameAddress(held.Reading.Address, stored.Address?.ToString()))
             {
-                var stored = await OutboundPair
-                    .ResolveAsync(services.GetRequiredService<CredentialPort>(), ct)
-                    .ConfigureAwait(false);
-                if (ConnectionTester.IsSameAddress(
-                        held.Reading.Address, stored.Address?.ToString()))
-                {
-                    return held.Reading;
-                }
+                return held.Reading;
             }
 
-            var generation = Volatile.Read(ref _generation);
             var reading = await services.GetRequiredService<SetupCheck>()
-                .RunAsync(services.GetRequiredService<RenamerPresence>().IsActive(), ct)
+                .RunAsync(stored, services.GetRequiredService<RenamerPresence>().IsActive(), ct)
                 .ConfigureAwait(false);
             if (generation == Volatile.Read(ref _generation))
             {

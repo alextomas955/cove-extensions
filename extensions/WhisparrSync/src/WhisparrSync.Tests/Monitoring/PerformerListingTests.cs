@@ -165,7 +165,7 @@ public sealed class PerformerListingTests
         => host.Whisparr.HoldsPerformer(Performer(number), monitored: false)["visibility"] = "hidden";
 
     private static string Performer(int number)
-        => "22222222-2222-4222-8222-22222222222" + number.ToString(CultureInfo.InvariantCulture);
+        => "abcdefab-cdef-4abc-8def-abcdefabcde" + number.ToString(CultureInfo.InvariantCulture);
 
     private static string Named(JsonObject performer) => performer["foreignId"]!.GetValue<string>()[^1..];
 

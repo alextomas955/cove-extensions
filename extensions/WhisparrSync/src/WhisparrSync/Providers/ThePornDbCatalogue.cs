@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Providers;
@@ -66,8 +67,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
@@ -138,8 +137,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(aliases);
-
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return ProviderIdentityLookup.NotReached;
@@ -164,12 +161,12 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return null;
         }
 
-        return value.ValueKind switch
+        if (value.ValueKind is JsonValueKind.Number)
         {
-            JsonValueKind.String => value.GetString(),
-            JsonValueKind.Number => value.GetInt32().ToString(CultureInfo.InvariantCulture),
-            _ => null,
-        };
+            return value.GetInt32().ToString(CultureInfo.InvariantCulture);
+        }
+
+        return value.ValueKind is JsonValueKind.String ? value.GetString() : null;
     }
 
     private static bool IsNumeric(string value)

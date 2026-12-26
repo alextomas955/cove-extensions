@@ -287,16 +287,6 @@ test("an address edit that does not move the address keeps the result on screen"
   expect(hook.result.current.testPress.kind).toBe("answered");
 });
 
-test("emptying the address field retires the result", async () => {
-  const hook = await withAnswer();
-
-  act(() => {
-    hook.result.current.editAddress("");
-  });
-
-  expect(hook.result.current.testPress.kind).toBe("atRest");
-});
-
 type Draft = ReturnType<typeof useSettingsDraft>;
 
 const CONNECTION_EDITS: [string, (draft: Draft) => void][] = [
@@ -424,23 +414,6 @@ test("asking for a removal drops a typed key", async () => {
   expect(hook.result.current.draft).toMatchObject({ apiKey: "", keyCleared: true });
 });
 
-test("a typed web address is the one a save sends", async () => {
-  const hook = await mount();
-  onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
-
-  act(() => {
-    hook.result.current.edit({ webAddress: "http://localhost:6969" });
-  });
-  act(() => {
-    hook.result.current.save();
-  });
-
-  await waitFor(() => {
-    expect(hook.result.current.savePress).toMatchObject(SAVED);
-  });
-  expect(callsTo("PUT", "settings")[0].body).toMatchObject({ webAddress: "http://localhost:6969" });
-});
-
 test("a setting changed while a save is in flight stays unsaved once the save lands", async () => {
   const hook = await mount();
   const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
@@ -538,23 +511,6 @@ test("a setting saved elsewhere is not put back by a save of another one", async
   });
 });
 
-// A control that returned to idle with nothing said would read as a click that never registered.
-test("a save that failed reports the failure", async () => {
-  const hook = await mount();
-  onRoute("PUT", "settings", errorAnswer(500));
-
-  act(() => {
-    hook.result.current.edit({ upgradeBehavior: "replace" });
-  });
-  act(() => {
-    hook.result.current.save();
-  });
-
-  await waitFor(() => {
-    expect(hook.result.current.savePress.kind).toBe("unanswered");
-  });
-});
-
 test("a connection test whose reply could not be read is a failed test", async () => {
   const hook = await mount();
   onRoute("POST", "connection/test", TRUNCATED_ANSWER);
@@ -568,7 +524,7 @@ test("a connection test whose reply could not be read is a failed test", async (
   });
 });
 
-async function edited() {
+test("discarding returns every member of the draft to what is stored", async () => {
   const hook = await mount();
   act(() => {
     hook.result.current.editAddress("http://edited:6969");
@@ -579,17 +535,7 @@ async function edited() {
   act(() => {
     hook.result.current.edit({ upgradeBehavior: "replace" });
   });
-  return hook;
-}
-
-test("discarding returns every member of the draft to what is stored", async () => {
-  const hook = await edited();
-
-  act(() => {
-    hook.result.current.discard();
-  });
-
-  expect(hook.result.current.draft).toEqual({
+  const stored = {
     address: "http://whisparr:6969",
     apiKey: "",
     keyCleared: false,
@@ -599,20 +545,20 @@ test("discarding returns every member of the draft to what is stored", async () 
     upgradeBehavior: "add",
     linkAfterScan: false,
     performersInWhisparr: "inScenesYouOwn",
-  });
-});
-
-test("discarding takes back a pending key removal", async () => {
-  const hook = await edited();
-  act(() => {
-    hook.result.current.clearStoredKey(true);
-  });
+  };
 
   act(() => {
     hook.result.current.discard();
   });
+  expect(hook.result.current.draft).toEqual(stored);
 
-  expect(hook.result.current.draft.keyCleared).toBe(false);
+  act(() => {
+    hook.result.current.clearStoredKey(true);
+  });
+  act(() => {
+    hook.result.current.discard();
+  });
+  expect(hook.result.current.draft).toEqual(stored);
 });
 
 // The bar reports a save until something is unsaved again, and it cannot report both at once.

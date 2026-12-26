@@ -1,4 +1,3 @@
-import type { WhisparrEntityKind } from "../wire";
 /**
  * The Whisparr control in a detail page's own action row, and the menu it opens.
  *
@@ -12,6 +11,7 @@ import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import type { WhisparrEntityKind } from "../wire";
 import {
   cannotBeUndone,
   monitorConfirmation,

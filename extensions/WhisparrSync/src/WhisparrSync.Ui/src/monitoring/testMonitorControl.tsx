@@ -6,7 +6,6 @@ import { expect } from "vitest";
 import { hostCalls, onRoute, resetHost, type RouteAnswer } from "../common/lib/testHost";
 import { monitoringView } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AddAllMissingEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
@@ -38,13 +37,13 @@ const ENTITIES_MOUNTED = [
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
 const JOBS = ["reflect-owned", "add-all-missing"] as const;
 
-export const STARTED: Sent<AddAllMissingEnqueued> = {
+export const STARTED: AddAllMissingEnqueued = {
   jobId: "job-1",
   refusal: "none",
   goneQualityProfile: null,
   libraryPath: null,
 };
-export const DECLINED: Sent<AddAllMissingEnqueued> = {
+export const DECLINED: AddAllMissingEnqueued = {
   jobId: null,
   refusal: "instanceRefused",
   goneQualityProfile: null,

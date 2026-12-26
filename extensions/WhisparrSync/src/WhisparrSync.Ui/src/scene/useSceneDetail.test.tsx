@@ -7,7 +7,6 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { jobStatus } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
@@ -145,7 +144,7 @@ test("the scene is read again after an Exclude with no answer, which can have un
 // Cove keeps the tab across a navigation between two video pages.
 test("a press on one video states nothing on another, and its answer has the first one read again", async () => {
   const user = userEvent.setup();
-  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/exclude", () => settled.promise);
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));
   onRoute("GET", "scene/2", view({ state: "unmonitored" }));

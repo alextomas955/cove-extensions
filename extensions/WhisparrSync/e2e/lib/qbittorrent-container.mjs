@@ -21,18 +21,18 @@ const CATEGORY = "whisparr";
 function configFileContent(downloadDir) {
   return [
     "[BitTorrent]",
-    "Session\\DefaultSavePath=" + downloadDir,
-    "Session\\TempPathEnabled=false",
+    String.raw`Session\DefaultSavePath=${downloadDir}`,
+    String.raw`Session\TempPathEnabled=false`,
     "",
     "[Preferences]",
-    "WebUI\\Address=*",
-    "WebUI\\Port=" + PORT,
-    "WebUI\\LocalHostAuth=false",
-    "WebUI\\AuthSubnetWhitelistEnabled=true",
-    "WebUI\\AuthSubnetWhitelist=0.0.0.0/0",
-    "WebUI\\CSRFProtection=false",
-    "WebUI\\HostHeaderValidation=false",
-    "Downloads\\SavePath=" + downloadDir,
+    String.raw`WebUI\Address=*`,
+    String.raw`WebUI\Port=${PORT}`,
+    String.raw`WebUI\LocalHostAuth=false`,
+    String.raw`WebUI\AuthSubnetWhitelistEnabled=true`,
+    String.raw`WebUI\AuthSubnetWhitelist=0.0.0.0/0`,
+    String.raw`WebUI\CSRFProtection=false`,
+    String.raw`WebUI\HostHeaderValidation=false`,
+    String.raw`Downloads\SavePath=${downloadDir}`,
     "",
   ].join("\n");
 }

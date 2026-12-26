@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -10,7 +12,7 @@ namespace WhisparrSync.Connection;
 /// No API key passes through here. The outward projection is told only whether one exists, and the
 /// inward mapping hands the submitted field straight to the port's own rule.
 /// </remarks>
-public static class SettingsProjector
+internal static class SettingsProjector
 {
     /// <summary>The settings page's view of <paramref name="options"/>.</summary>
     /// <remarks>
@@ -19,10 +21,7 @@ public static class SettingsProjector
     /// </remarks>
     public static WhisparrSyncSettingsView ToView(
         WhisparrSyncOptions options, WhisparrStoredConnection? stored)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return new WhisparrSyncSettingsView(
+        => new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
             options.WhisparrWebAddress,
@@ -31,7 +30,6 @@ public static class SettingsProjector
             ChosenAt(options.Connection, stored?.Address) is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
                 : null);
-    }
 
     /// <summary>
     /// The quality profile the reader chose in the Whisparr at <paramref name="address"/>.
@@ -41,7 +39,7 @@ public static class SettingsProjector
     /// </remarks>
     internal static ChosenQualityProfile? ChosenAt(WhisparrSyncConnection? connection, string? address)
         => connection?.ChosenQualityProfile is { } chosen
-            && ConnectionTester.IsSameAddress(chosen.Address, address)
+            && WhisparrBinding.IsSameAddress(chosen.Address, address)
                 ? chosen
                 : null;
 
@@ -52,7 +50,7 @@ public static class SettingsProjector
     internal static bool ChoosesFromAnotherWhisparr(
         WhisparrSyncSettingsSaveRequest request, string? addressBefore)
         => request.QualityProfile is not null
-            && !ConnectionTester.IsSameAddress(
+            && !WhisparrBinding.IsSameAddress(
                 request.QualityProfileAddress, AddressFor(request.Connection, addressBefore));
 
     /// <summary>
@@ -72,16 +70,12 @@ public static class SettingsProjector
         WhisparrSyncSettingsSaveRequest request,
         string? addressBefore,
         DateTimeOffset now)
-    {
-        ArgumentNullException.ThrowIfNull(stored);
-        ArgumentNullException.ThrowIfNull(request);
-
-        return stored with
+        => stored with
         {
             Connection = ApplyToConnection(stored.Connection, request, addressBefore, now),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
             WhisparrWebAddress = request.WebAddress is { } web
-                ? ConnectionTester.NormaliseAddress(web)
+                ? WhisparrBinding.NormaliseAddress(web)
                 : stored.WhisparrWebAddress,
             LinkAfterScan = request.LinkAfterScan switch
             {
@@ -91,7 +85,6 @@ public static class SettingsProjector
             },
             PerformersInWhisparr = request.PerformersInWhisparr ?? stored.PerformersInWhisparr,
         };
-    }
 
     /// <summary>The address this save leaves stored, normalised as the row holds it.</summary>
     /// <remarks>
@@ -102,7 +95,7 @@ public static class SettingsProjector
         WhisparrSyncConnectionSaveRequest? save, string? storedAddress)
         => save is null
             ? storedAddress ?? ""
-            : ConnectionTester.NormaliseAddress(save.Address);
+            : WhisparrBinding.NormaliseAddress(save.Address);
 
     /// <summary>The key write <paramref name="save"/> asks for.</summary>
     /// <remarks>
@@ -121,11 +114,12 @@ public static class SettingsProjector
         {
             KeyWriteSignal.Replace => CredentialWrite.FromSubmitted(save.ApiKey),
             KeyWriteSignal.Clear => CredentialWrite.Clear,
-            _ => CredentialWrite.Keep,
+            KeyWriteSignal.Keep or null => CredentialWrite.Keep,
+            _ => throw new UnreachableException(),
         };
 
         return write == CredentialWrite.Keep
-            && !ConnectionTester.IsSameAddress(storedAddress, AddressFor(save, storedAddress))
+            && !WhisparrBinding.IsSameAddress(storedAddress, AddressFor(save, storedAddress))
                 ? CredentialWrite.Clear
                 : write;
     }
@@ -157,7 +151,7 @@ public static class SettingsProjector
         // connected. Imports Cove held in between are taken in from there rather than skipped.
         var connected = new WhisparrSyncConnection { BackstopWatermarkUtc = now };
         var address = AddressFor(request.Connection, addressBefore);
-        var kept = ConnectionTester.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
+        var kept = WhisparrBinding.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
         return kept with
         {
             ChosenQualityProfile = ApplyToChosen(ChosenAt(kept, address), request, addressBefore),

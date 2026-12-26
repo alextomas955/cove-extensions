@@ -1,19 +1,4 @@
-using System.Text.Json.Serialization;
-using Cove.Extensions.Shared;
-
 namespace WhisparrSync.Identity;
-
-/// <summary>A metadata source a scene's identity can be read from.</summary>
-/// <remarks>
-/// A connected instance reads its scenes from exactly one of these, and every identifier it holds was
-/// issued by that one. An identifier from the other source names nothing on it.
-/// </remarks>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum MetadataSource
-{
-    StashDb,
-    ThePornDb,
-}
 
 // Which endpoint spelling an identity row is written under. The host dedupes those rows by exact
 // string while resolving an endpoint to a source on the registrable domain, so a stamp under a
@@ -29,8 +14,6 @@ internal static class IdentityEndpoint
 
     internal static string Resolve(MetadataSource source, IReadOnlyList<string> configured)
     {
-        ArgumentNullException.ThrowIfNull(configured);
-
         var standard = StandardFor(source);
         return configured.FirstOrDefault(spelling => EndpointMatchGuard.SameSource(spelling, standard))
             ?? standard;

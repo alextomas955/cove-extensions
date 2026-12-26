@@ -39,7 +39,7 @@ public sealed class OwnedSceneTests
     }
 
     // A studio and a performer have their videos through different tables. A video that has an
-    // identifier from the other provider alone cannot be matched either.
+    // identifier from the other provider alone, or a blank one, cannot be matched either.
     [Theory]
     [InlineData("studio")]
     [InlineData("performer")]
@@ -49,10 +49,11 @@ public sealed class OwnedSceneTests
         await host.Library.SceneAsync("a", 1, 1, "https://stashdb.org/graphql/");
         await host.Library.SceneAsync("b", 1, 1);
         await host.Library.SceneAsync("c", 1, 1, ThePornDb);
+        await host.Library.SceneAsync(" ", 1, 1);
         await host.Library.SceneAsync(null, 1, 1);
-        await host.Library.SceneAsync();
+        await host.Library.SceneAsync("of another");
 
-        Assert.Equal(new MissingUnmatchedVideos(2, 4, "stashdb.org"), (await host.MissingPageAsync(kind)).UnmatchedVideos);
+        Assert.Equal(new MissingUnmatchedVideos(3, 5, "stashdb.org"), (await host.MissingPageAsync(kind)).UnmatchedVideos);
     }
 
     [Fact]

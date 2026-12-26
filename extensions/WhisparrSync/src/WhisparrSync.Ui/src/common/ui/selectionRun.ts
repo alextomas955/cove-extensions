@@ -9,12 +9,11 @@
 import type { HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
-import { reportOfRun } from "../lib/runReport";
+import { failedPressOf } from "../lib/pressLogic";
+import { problemIn, runOf, startFailure, unshownResult } from "../lib/run";
 import { setupStateOf, type SetupState } from "../lib/setupLogic";
-import { isSetupRefusal } from "../lib/wireErrors";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import type { ChoiceRow } from "./ChoiceOverlay";
-import { RUN_WAS_NOT_STARTED, SETUP_INCOMPLETE_REFUSED } from "./copy";
 import { noticeTextOf } from "./Notice";
 import { chooseOverSelection, confirmOverSelection, stateOverSelection } from "./selectionPanel";
 
@@ -41,17 +40,6 @@ async function readCoveLinks(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * The sentence stating why a selection route refused to start its run.
- *
- * Chosen on the code the answer names, never on its text: a refusal body can carry a full stack
- * trace. A setup refusal names which check failed only in its text, so its sentence names none. A
- * selection over a limit is never sent, because the panel offers no row that would send it.
- */
-export function selectionRefusalSentence(refusal: unknown): string {
-  return isSetupRefusal(refusal) ? SETUP_INCOMPLETE_REFUSED : RUN_WAS_NOT_STARTED;
 }
 
 /** One row over a selection, and what a press on it does. */
@@ -95,8 +83,9 @@ export async function runOverSelection(
     } = await row.start());
   } catch (error) {
     // Nothing is rethrown. A HandlerResult carries no error member, so anything escaping here
-    // reaches the host's own alert, which shows the answer's raw text.
-    const text = noticeTextOf(selectionRefusalSentence(error));
+    // reaches the host's own alert, which shows the answer's raw text. That text can be a full stack
+    // trace, so only the status and the code of the answer choose the sentence.
+    const text = noticeTextOf(startFailure(failedPressOf(null, error)).sentence);
     await stateOverSelection(count, "problem", text, coveLinks);
     return CANCELLED;
   }
@@ -121,12 +110,13 @@ async function reportWhenRunEnds(
   coveLinks: Promise<boolean>,
 ): Promise<void> {
   const page = window.location.href;
-  const report = reportOfRun(await announceWhenRunEnds(kind, coveIds, jobId), isSearch);
-  if (report === null || window.location.href !== page) return;
+  const last = await announceWhenRunEnds(kind, coveIds, jobId);
+  const result = unshownResult(runOf(last), isSearch);
+  if (result === null || window.location.href !== page) return;
   await stateOverSelection(
     coveIds.length,
-    report.tone === "info" ? "info" : "problem",
-    { title, body: report.line },
+    problemIn(result) === null ? "info" : "problem",
+    { title, body: result.line },
     coveLinks,
   );
 }

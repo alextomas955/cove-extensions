@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -12,14 +13,15 @@ internal sealed partial class WhisparrInstance
     /// it does not hold.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="entityIds"/> is empty.</exception>
-    public Task<WhisparrResponse> SearchMonitoredAsync(
+    public async Task<WhisparrAnswer<int?>> SearchMonitoredAsync(
         WhisparrEntityKind kind, IReadOnlyList<int> entityIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(entityIds);
         ArgumentOutOfRangeException.ThrowIfZero(entityIds.Count);
         WhisparrSyncLog.SearchIssued(log, kind);
 
-        return GeneratedCommandAsync(WhisparrBodyProjector.SearchAllMonitored(kind, entityIds), ct);
+        return (await GeneratedCommandAsync(WhisparrBodyProjector.SearchAllMonitored(kind, entityIds), ct)
+                .ConfigureAwait(false))
+            .Read(CommandIdIn);
     }
 
     /// <summary>Asks the instance to look for each scene <paramref name="sceneIds"/> names.</summary>
@@ -31,12 +33,13 @@ internal sealed partial class WhisparrInstance
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="sceneIds"/> is empty.</exception>
     // The log line takes no arguments: the scene, the instance and the key are caller-supplied or
     // credentials, and a log sink is durable and readable.
-    public Task<WhisparrResponse> SearchScenesAsync(IReadOnlyList<int> sceneIds, CancellationToken ct)
+    public async Task<WhisparrAnswer<int?>> SearchScenesAsync(IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(sceneIds);
         ArgumentOutOfRangeException.ThrowIfZero(sceneIds.Count);
         WhisparrSyncLog.SceneSearchIssued(log);
 
-        return GeneratedCommandAsync(WhisparrBodyProjector.SearchScenes(sceneIds), ct);
+        return (await GeneratedCommandAsync(WhisparrBodyProjector.SearchScenes(sceneIds), ct)
+                .ConfigureAwait(false))
+            .Read(CommandIdIn);
     }
 }

@@ -5,17 +5,15 @@
 // reach, so it refuses both scenes it does not hold. The monitor choice is therefore seen only on
 // the scene the instance already held. Scenes are added unmonitored, and the choice is applied
 // afterwards. A search requested as part of an add would not show here either.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import {
-  EXTENSION_ID,
-  extensionRoute,
-  SETTINGS_PAGE_PATH,
-  STASHDB_ENDPOINT,
-} from "../../lib/contract.mjs";
-import { hostJobs, visit } from "../../lib/steps.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
+import { visit } from "../../lib/page-steps.mjs";
 import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const COUNT = "Count what would sync";
@@ -25,8 +23,6 @@ const ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 const NOT_YET_THERE = "Not yet in Whisparr";
 const ALREADY_THERE = "Already in Whisparr";
 const SKIPPED = "Skipped, no StashDB ID";
-
-const SYNC_JOB_TYPE = `ext:${EXTENSION_ID}:sync-library`;
 
 // One of the scenes with no identifier is the sample file the connected fixture seeds for the setup
 // check.
@@ -59,42 +55,20 @@ async function countAndRead(page, name) {
   };
 }
 
-/**
- * Confirms the dialog the sync control raises, waits for the run, and answers its own tallies.
- * `alreadyFinished` holds the ids of earlier runs and gains this one's.
- */
-async function syncAndWait(page, api, alreadyFinished) {
+/** Confirms the dialog the sync control raises, waits for the run, and answers its own tallies. */
+async function syncAndWait(page, api) {
   await page.getByRole("button", { name: SYNC_LIBRARY, exact: true }).first().click();
   const confirm = page.getByRole("dialog", { name: SYNC_LIBRARY });
   await expect(confirm, "the sync control asked for no confirmation").toBeVisible({
     timeout: PAGE_BUDGET_MS,
   });
+  const enqueued = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === extensionRoute("sync/run"),
+    { timeout: PAGE_BUDGET_MS },
+  );
   await confirm.getByRole("button", { name: SYNC_LIBRARY, exact: true }).click();
-
-  const ended = (
-    await pollUntil(
-      async () => {
-        return (await hostJobs(api)).filter(
-          (job) =>
-            job?.type === SYNC_JOB_TYPE &&
-            !alreadyFinished.has(job.id) &&
-            /completed|failed|cancelled/i.test(String(job.status)),
-        );
-      },
-      (jobs) => jobs.length > 0,
-      { timeoutMs: RUN_BUDGET_MS, intervalMs: 2000, label: "a library run to finish" },
-    )
-  )[0];
-  alreadyFinished.add(ended.id);
-
-  expect(
-    String(ended.status).toLowerCase(),
-    `the run did not complete: ${JSON.stringify(ended)}`,
-  ).toBe("completed");
-
-  const reported = (await api.get(extensionRoute(`job-status/${String(ended.id)}`))).json;
-  expect(reported?.error ?? null, `the run faulted: ${String(reported?.error)}`).toBeNull();
-  return reported;
+  const { jobId } = await (await enqueued).json();
+  return await followJob(api, jobId, "the library run", { timeoutMs: RUN_BUDGET_MS });
 }
 
 const rowsFor = async (instance, foreignId) =>
@@ -145,18 +119,17 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     skipped: String(UNIDENTIFIED_SCENES),
   });
 
-  const finished = new Set();
-  const firstRun = await syncAndWait(page, api, finished);
+  const firstRun = await syncAndWait(page, api);
 
-  expect(firstRun?.entitiesTotal, "the run did not reach every identified scene").toBe(
+  expect(firstRun.entitiesTotal, "the run did not reach every identified scene").toBe(
     IDENTIFIED_SCENES,
   );
   expect(
-    firstRun?.entitiesPassedOver,
+    firstRun.entitiesPassedOver,
     "the run did not recognise the scene the instance already holds",
   ).toBe(ALREADY_HELD_SCENES);
   expect(
-    { applied: firstRun?.entitiesApplied, refused: firstRun?.entitiesRefused },
+    { applied: firstRun.entitiesApplied, refused: firstRun.entitiesRefused },
     "the instance no longer refuses exactly the two scenes it cannot resolve",
   ).toEqual({ applied: 0, refused: UNRESOLVABLE_SCENES });
 
@@ -176,8 +149,8 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   ).toEqual(counted);
 
   await page.getByRole("switch", { name: ALSO_MONITOR, exact: true }).click();
-  const secondRun = await syncAndWait(page, api, finished);
-  expect(secondRun?.entitiesTotal, "the second run reached a different library").toBe(
+  const secondRun = await syncAndWait(page, api);
+  expect(secondRun.entitiesTotal, "the second run reached a different library").toBe(
     IDENTIFIED_SCENES,
   );
 

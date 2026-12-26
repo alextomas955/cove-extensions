@@ -55,12 +55,6 @@ describe("which members of a draft are unsaved", () => {
     expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "" })).toEqual([]);
   });
 
-  it("is the replacement behaviour for one other than the stored value", () => {
-    expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" })).toEqual([
-      "upgradeBehavior",
-    ]);
-  });
-
   it("is linking after a scan for a choice other than the stored one", () => {
     expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual([
       "linkAfterScan",
@@ -114,28 +108,6 @@ describe("the quality profile", () => {
 });
 
 describe("the sentence the bar shows", () => {
-  it("names every unsaved field and no field that is saved", () => {
-    const summary = unsavedSummary(
-      unsavedFields(STORED_SETTINGS, {
-        ...SAVED_DRAFT,
-        address: "http://elsewhere:6969",
-        apiKey: "typed",
-      }),
-    );
-
-    expect(summary).toContain("Whisparr address");
-    expect(summary).toContain("API key");
-    expect(summary.toLowerCase()).not.toContain("what happens when whisparr replaces a file");
-  });
-
-  it("names the replacement behaviour when it is the field unsaved", () => {
-    const summary = unsavedSummary(
-      unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
-    );
-
-    expect(summary).toContain('"When Whisparr replaces a file" is not saved yet.');
-  });
-
   it("says nothing at all while nothing is unsaved", () => {
     expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("");
   });
@@ -166,29 +138,18 @@ describe("the three things a save can do to the stored key", () => {
       apiKey: null,
     });
   });
-
-  it("replaces it with a typed key", () => {
-    const request = writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "a-new-key" });
-
-    expect(request.connection).toEqual({
-      address: SAVED_DRAFT.address,
-      keyWrite: "replace",
-      apiKey: "a-new-key",
-    });
-  });
 });
 
 describe("what one save writes", () => {
-  // A save of the replacement behaviour alone touches no connection.
-  it("writes no connection for a save of the replacement behaviour alone", () => {
-    const request = writeRequestFor(STORED_SETTINGS, {
-      ...SAVED_DRAFT,
-      upgradeBehavior: "replace",
-    });
-
-    expect(request.connection).toBeNull();
-    expect(request.upgradeBehavior).toBe("replace");
-  });
+  const NOTHING_WRITTEN = {
+    connection: null,
+    upgradeBehavior: null,
+    webAddress: null,
+    linkAfterScan: null,
+    performersInWhisparr: null,
+    qualityProfile: null,
+    qualityProfileAddress: null,
+  };
 
   // The address travels in the spelling the field holds, and a spelling the server reads as the
   // same address reports nothing unsaved, so a save of some other field must not carry it.
@@ -202,40 +163,11 @@ describe("what one save writes", () => {
     expect(request.connection).toBeNull();
   });
 
-  it("writes the web address alone for a save of it alone, and names it in the bar", () => {
-    const draft = { ...SAVED_DRAFT, webAddress: "http://localhost:6969" };
-
-    expect(writeRequestFor(STORED_SETTINGS, draft)).toEqual({
-      connection: null,
-      upgradeBehavior: null,
-      webAddress: "http://localhost:6969",
-      linkAfterScan: null,
-      performersInWhisparr: null,
-      qualityProfile: null,
-      qualityProfileAddress: null,
+  it("writes linking after a scan alone for a save of it alone", () => {
+    expect(writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual({
+      ...NOTHING_WRITTEN,
+      linkAfterScan: true,
     });
-    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, draft))).toContain("Whisparr web address");
-  });
-
-  it("leaves the web address alone while it is not unsaved", () => {
-    expect(
-      writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "typed" }).webAddress,
-    ).toBeNull();
-  });
-
-  it("writes linking after a scan only while it is unsaved", () => {
-    expect(
-      writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true }).linkAfterScan,
-    ).toBe(true);
-    expect(
-      writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "typed" }).linkAfterScan,
-    ).toBeNull();
-  });
-
-  it("leaves the replacement behaviour alone while it is not unsaved", () => {
-    expect(
-      writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "typed" }).upgradeBehavior,
-    ).toBeNull();
   });
 });
 

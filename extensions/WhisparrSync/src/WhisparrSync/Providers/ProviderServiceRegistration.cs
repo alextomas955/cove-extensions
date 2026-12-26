@@ -1,4 +1,3 @@
-using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Identity;
@@ -12,8 +11,7 @@ internal static class ProviderServiceRegistration
     {
         // Scoped: the host configuration is read per request, so a source the host is reconfigured
         // to is picked up without the container being rebuilt.
-        services.AddScoped(
-            provider => new ProviderEndpointPort(provider.GetService<CoveConfiguration>()));
+        services.AddScoped<ProviderEndpointPort>();
 
         // Singleton: pacing has to hold across concurrent requests.
         services.AddSingleton<ProviderPacer>();

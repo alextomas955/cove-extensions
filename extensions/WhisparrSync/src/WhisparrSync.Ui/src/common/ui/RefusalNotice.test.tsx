@@ -20,7 +20,9 @@ test.each([
 ])(
   "draws the settings path as a link only for an account that can open settings (%s)",
   (coveLinks, links) => {
-    render(<RefusalNotice reason={setupIncompleteReason("connection")} coveLinks={coveLinks} />);
+    render(
+      <RefusalNotice reason={setupIncompleteReason("connection", null)} coveLinks={coveLinks} />,
+    );
 
     expect(
       screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),

@@ -1,16 +1,22 @@
 // @ts-check
-// The colours the scene tab takes from the theme Cove injects at runtime. The tab's own reads are
+// What the scene tab takes from the Cove page around it: the colours of the theme Cove injects at
+// runtime, and the queue that puts another video under the open tab. The tab's own requests are
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
+
+import { expect } from "@cove-extensions/e2e";
 
 import {
   sceneDetail,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
-import { whisparrTab } from "../../lib/page-steps.mjs";
+import {
+  VERB_LABEL,
+  WAITING_FOR_WHISPARR,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { hostDetailTabs, visit, whisparrTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
-import { hostDetailTabs, visit } from "../../lib/steps.mjs";
-import { expect, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
+import { seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Cove's built-in theme ids, and the key Cove reads the chosen one from before any account setting.
 const THEMES = ["default", "light"];
@@ -88,3 +94,59 @@ for (const theme of THEMES) {
     expect(ratio).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST);
   });
 }
+
+// Cove keeps the tab open and gives it another video, so nothing of the page is built again.
+test("a press still in flight is not shown on the next video, and the first video is read again once it is answered", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const run = randomUUID().slice(0, 8);
+  const first = await seedCoveVideo(api, { title: `First ${run}` });
+  const second = await seedCoveVideo(api, { title: `Second ${run}` });
+  /** @type {PromiseWithResolvers<void>} */
+  const answerIsDue = Promise.withResolvers();
+  let answered = false;
+
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `scene/${String(first.id)}`, () =>
+    sceneDetail({ state: answered ? "monitored" : "unmonitored" }),
+  );
+  await answerRoute(page, "GET", `scene/${String(second.id)}`, () =>
+    sceneDetail({ state: "unmonitored" }),
+  );
+  await answerRoute(page, "POST", `scene/${String(first.id)}/monitor`, async () => {
+    await answerIsDue.promise;
+    answered = true;
+    return {
+      refusal: /** @type {const} */ ("none"),
+      searchIsWithWhisparr: false,
+      goneQualityProfile: null,
+      libraryPath: null,
+    };
+  });
+
+  // A video opened from the list gets a queue of the videos listed with it.
+  const card = page.getByRole("link", { name: `Open video ${first.title}`, exact: true });
+  await visit(page, baseUrl, `/videos?q=${run}`, card.first(), "the videos page");
+  await card.first().click();
+  await whisparrTab(page).click();
+  const monitor = page.getByRole("button", { name: VERB_LABEL.monitor, exact: true });
+  const waiting = page.getByText(WAITING_FOR_WHISPARR, { exact: true });
+  await monitor.click();
+  await expect(waiting).toBeVisible();
+
+  await page.getByTitle("Show selected queue", { exact: true }).click();
+  await page.getByRole("button", { name: second.title }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/video/${String(second.id)}`);
+  await expect(monitor).toBeEnabled();
+  await expect(waiting).toHaveCount(0);
+
+  const answer = page.waitForResponse((response) => response.url().endsWith("/monitor"));
+  answerIsDue.resolve();
+  await answer;
+
+  await page.getByRole("button", { name: first.title }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/video/${String(first.id)}`);
+  await expect(page.getByText("Monitored", { exact: true })).toBeVisible();
+});

@@ -123,10 +123,22 @@ function decoded(raw: string): string | null {
 }
 
 /**
+ * The search and the filters as the routes take them. The page read and a run over the whole list
+ * send the same ones, so the set the server works out is the one the list shows.
+ */
+export function narrowingQuery({ q, filters }: Pick<MissingView, "q" | "filters">): {
+  readonly q?: string;
+  readonly filters?: string;
+} {
+  const encoded = encodeFilters(filters);
+  return { ...(q === "" ? {} : { q }), ...(encoded === "" ? {} : { filters: encoded }) };
+}
+
+/**
  * `filters` as the one string the address and the page route both carry, or an empty string for
  * none. Sorted, so one selection encodes the same however the object was built.
  */
-export function encodeFilters(filters: Readonly<Record<string, string>>): string {
+function encodeFilters(filters: Readonly<Record<string, string>>): string {
   return Object.entries(filters)
     .filter(([key, value]) => key !== "" && value !== "")
     .sort(([left], [right]) => (left < right ? -1 : 1))

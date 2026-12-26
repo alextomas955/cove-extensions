@@ -202,6 +202,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     {
         var progress = new RecordingJobProgress();
         await Jobs.RunQueuedAsync(progress, stopping?.Token ?? Ct);
+        Assert.False(progress.SummaryWasOverwritten, "A unit started after the summary of the job.");
         return progress;
     }
 

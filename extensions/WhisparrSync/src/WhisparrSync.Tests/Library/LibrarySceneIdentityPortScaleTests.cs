@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
 
@@ -23,9 +24,10 @@ public sealed class LibrarySceneIdentityPortScaleTests
     [Fact]
     public async Task TheFolderWalkOverTwiceTheLibraryDoesAboutTwiceTheDatabaseWork()
     {
-        var (db, connection) = await CoveContextFactory.CreateSqliteContextAsync();
-        await using var _ = db;
-        await using var __ = connection;
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await using var db = host.NewContext();
+        await db.Database.OpenConnectionAsync(TestCt);
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
         var port = new LibrarySceneIdentityPort(db);
 
         await SeedAsync(db, from: 0, count: Scenes);

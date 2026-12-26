@@ -6,6 +6,11 @@ namespace WhisparrSync.Whisparr;
 
 internal static class QueueProjector
 {
+    internal static int? CountIn(string body)
+        => ObjectIn(body)?["totalCount"] is JsonValue value && value.TryGetValue<int>(out var count) && count >= 0
+            ? count
+            : null;
+
     // A scene with several queue rows takes the first row the answer lists for it, which is the
     // order the queue answered in. A row naming a scene not asked about is dropped, so the result
     // is bounded by the scenes asked about.

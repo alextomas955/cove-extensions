@@ -1,6 +1,7 @@
+using System.Diagnostics;
 using System.Globalization;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Missing;
@@ -48,10 +49,7 @@ internal sealed record MissingBulkSearchRun(
 internal static class MissingBulkSearch
 {
     internal static string SummaryOf(MissingBulkSearchRun run)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-
-        return run.Outcome switch
+        => run.Outcome switch
         {
             MissingBulkSearchOutcome.Searching => SummaryCounts.SearchStarted(
                 CountedNoun.Scene.Counted(run.Searched.Count), RunEnding.Reached) + Skipped(run),
@@ -70,9 +68,10 @@ internal static class MissingBulkSearch
                 => "Nothing was searched. " + RunRefusal.SentenceFor(run.Refusal),
             MissingBulkSearchOutcome.NotReached
                 => "Nothing was searched. " + RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr),
-            _ => "Nothing was searched. Whisparr refused the search. " + RunRefusal.ReasonIsInItsLog,
+            MissingBulkSearchOutcome.Declined
+                => "Nothing was searched. Whisparr refused the search. " + RunRefusal.ReasonIsInItsLog,
+            _ => throw new UnreachableException(),
         };
-    }
 
     private static string Skipped(MissingBulkSearchRun run)
         => WithoutAnEntry(run.WithoutAnEntry) + Excluded(run.Excluded);

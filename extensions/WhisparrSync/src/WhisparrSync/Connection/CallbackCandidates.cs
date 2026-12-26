@@ -26,7 +26,6 @@ internal static class CallbackCandidates
         string first, string scheme, int localPort, IEnumerable<IPAddress> machineAddresses)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(first);
-        ArgumentNullException.ThrowIfNull(machineAddresses);
 
         var candidates = new List<string> { first };
         // A host that serves requests from memory, as a test host does, has no local port.

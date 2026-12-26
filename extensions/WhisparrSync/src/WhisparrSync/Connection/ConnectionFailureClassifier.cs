@@ -13,7 +13,7 @@ namespace WhisparrSync.Connection;
 /// no space after the semicolon, so matching the header string would fail on a body that is JSON.
 /// </para>
 /// </remarks>
-public sealed record ConnectionObservation(
+internal sealed record ConnectionObservation(
     bool NoResponse,
     int? StatusCode,
     string? ContentType,
@@ -25,7 +25,7 @@ public sealed record ConnectionObservation(
 
     /// <summary>A request was made and something answered it.</summary>
     public static ConnectionObservation Answered(
-        int statusCode,
+        int? statusCode,
         string? contentType,
         WhisparrStatusDocument? document)
         => new(false, statusCode, contentType, document);
@@ -39,22 +39,20 @@ public sealed record ConnectionObservation(
 /// status test runs before the content-type test. A wrong address answers 200 as
 /// a web page, so no step branches on a success status alone.
 /// </remarks>
-public static class ConnectionFailureClassifier
+internal static class ConnectionFailureClassifier
 {
     // The value appName carries on Whisparr.
     private const string WhisparrAppName = "Whisparr";
 
     public static ConnectionFailureKind Classify(ConnectionObservation observation)
     {
-        ArgumentNullException.ThrowIfNull(observation);
-
         if (observation.NoResponse)
         {
             return ConnectionFailureKind.Unreachable;
         }
 
         // Runs before the content-type test.
-        if (WhisparrResponse.KeyRejectedBy(observation.StatusCode))
+        if (observation.StatusCode is { } status && WhisparrAnswer.OutcomeOf(status) is WhisparrOutcome.KeyRejected)
         {
             return ConnectionFailureKind.KeyRejected;
         }

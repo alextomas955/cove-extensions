@@ -175,6 +175,96 @@ public sealed class CallbackRegistrationTests
         Assert.Empty(host.Whisparr.Requests);
     }
 
+    [Theory]
+    [InlineData("notification/schema")]
+    [InlineData("notification")]
+    public async Task ALostConnectionBeforeTheTestsIsRefusedAndNothingIsRegistered(string route)
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, route);
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal("the instance did not return its list of connections", view.Refusal);
+        Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal("", await StoredHostAsync(host));
+    }
+
+    [Fact]
+    public async Task ATestWhoseConnectionIsLostNamesTheAddressWithNoAnswer()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "notification/test");
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal([new(ThirdOfMachine, "no answer")], view.Unreached);
+        Assert.Empty(host.Whisparr.Notifications);
+    }
+
+    // The write can have been taken before the connection was lost, so the list is read again and the
+    // answer says what it holds.
+    [Theory]
+    [InlineData(false, "no answer")]
+    [InlineData(true, "no answer; the instance still holds 'http://192.168.1.20:5073CALLBACK' under this name")]
+    public async Task AWriteWhoseConnectionIsLostIsRefusedWithWhatTheListHolds(bool taken, string refusal)
+    {
+        await using var host = await StartAsync();
+        Func<SentRequest, HttpResponseMessage?> lose =
+            sent => sent.Is(HttpMethod.Post, "notification") ? WhisparrDouble.Lost() : null;
+        if (taken)
+        {
+            host.Whisparr.AnsweringAfter = lose;
+        }
+        else
+        {
+            host.Whisparr.Answering = lose;
+        }
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal(refusal.Replace("CALLBACK", host.Route("callback"), StringComparison.Ordinal), view.Refusal);
+        Assert.Equal(taken ? 1 : 0, host.Whisparr.Notifications.Count);
+        Assert.Equal("", await StoredHostAsync(host));
+    }
+
+    [Fact]
+    public async Task ALostReadAfterTheWriteDoesNotSayWhatTheListHolds()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "notification")
+            && host.Whisparr.Writes.Any(write => write.Route == "notification")
+                ? WhisparrDouble.Lost()
+                : null;
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal("the instance did not return its list of connections", view.Refusal);
+        Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
+    }
+
+    // The reason is known, whether or not the list can be read after it.
+    [Fact]
+    public async Task ARefusedWriteKeepsItsReasonWhereTheListIsNotReadAfterIt()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Answering = sent => sent.ToString() switch
+        {
+            "POST notification" => WhisparrDouble.Json(
+                HttpStatusCode.InternalServerError, """{"message":"database is locked"}"""),
+            "GET notification" when host.Whisparr.Writes.Any(write => write.Route == "notification")
+                => WhisparrDouble.Lost(),
+            _ => null,
+        };
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal("the write answered 500: database is locked", view.Refusal);
+        Assert.Equal(RegistrationStatus.NotRegistered, view.Status);
+        Assert.Single(host.Log.Lines, line => line.Message.Contains("answered 500 and", StringComparison.Ordinal));
+    }
+
     // A save that moves the connection while Whisparr is asked leaves an answer about another Whisparr.
     // What the setup check found before it stays.
     [Theory]

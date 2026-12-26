@@ -9,7 +9,6 @@ import type {
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
-  LIBRARY_PATHS_CARD,
   SETUP_CHECK_NAME,
   SOURCE_NAME,
   counted,
@@ -46,8 +45,6 @@ export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and could not import
 /** The import ran again and was held: Cove has no metadata server for Whisparr's source. */
 export const IMPORT_TRIED_AGAIN_HELD =
   "Cove needs a metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers.";
-
-export const IMPORT_NOT_FINISHED = "Cove could not finish this. Try again.";
 
 export const IMPORT_CANNOT_TRY_AGAIN = "Cove cannot try this file again.";
 
@@ -155,8 +152,6 @@ export const FOLDER_AGREEMENT_TITLE = "Library paths that need a path in Whispar
 export const FOLDER_AGREEMENT_READING = "Cove is reading the library paths.";
 
 export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read the library paths.";
-
-export const LIBRARY_PATHS_TITLE = LIBRARY_PATHS_CARD;
 
 export const LIBRARY_PATHS_SHOW = "Show";
 
@@ -354,22 +349,14 @@ export const WEBHOOK_CONNECTING = "Connecting";
 
 export const WEBHOOK_TRYING = "Whisparr is trying the addresses this computer has.";
 
-/**
- * The webhook is registered at this address.
- *
- * @param address the address Whisparr was given for Cove, without the webhook's path
- */
+/** @param address the address Whisparr was given for Cove, without the webhook's path */
 export function webhookReachedSentence(address: string): string {
   return `Whisparr reaches Cove at ${address}.`;
 }
 
 export const WEBHOOK_UNREACHED = "Whisparr could not reach Cove at these addresses:";
 
-/**
- * One address Whisparr could not reach.
- *
- * @param reason "the connection was refused", "no answer", or Whisparr's own words
- */
+/** @param reason "the connection was refused", "no answer", or Whisparr's own words */
 export function unreachedLine(address: string, reason: string): string {
   return `${address} - ${reason}`;
 }
@@ -416,13 +403,7 @@ export const WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED =
 /** The registration request did not get through, which says nothing about what the instance holds. */
 export const WEBHOOK_REGISTRATION_FAILED = "Cove could not register the webhook. Try again.";
 
-/**
- * The instance answered and declined.
- *
- * Carries Whisparr's own words, so the refusal reports what it said rather than a guess.
- *
- * @param refusal what the instance said, in its own spelling
- */
+/** @param refusal what the instance said, in its own spelling */
 export function webhookRefusedSentence(refusal: string): string {
   return `Whisparr refused the webhook. Whisparr said: ${refusal}`;
 }
@@ -440,8 +421,7 @@ export const CALLBACK_NOT_REGISTERED = "Whisparr does not have Cove's import web
 export const CALLBACK_REGISTERED_WITH_NO_EVENTS = "No import yet.";
 
 /**
- * Registered, and when the last import arrived through it. Whisparr's own test of the address is
- * not an import and does not count.
+ * Whisparr's own test of the address is not an import and does not count.
  *
  * @param when how long ago it arrived, as the page words an age
  */
@@ -467,11 +447,7 @@ export const NOTHING_TO_REGISTER = "Enter an address first.";
 
 export const NOTHING_TO_COPY = "Enter the webhook URL first.";
 
-/**
- * The standing note, shown while deliveries still carry the webhook secret in the URL.
- *
- * There is no dismiss control. The note goes when the fact goes.
- */
+/** Shown, with no control to dismiss it, while deliveries still carry the webhook secret in the URL. */
 export const LESS_PRIVATE_FORM_NOTE =
   "The webhook secret is in the URL, where proxies can log it. To move it to a header, select Try this address in Connection → Import webhook.";
 
@@ -515,10 +491,13 @@ export function connectVersionNotManagedSentence(
   version: string | null,
   otherApplication: string | null,
 ): string {
-  const found = version ?? "an unnamed version";
-  return otherApplication === null
-    ? `That address is Whisparr ${found}. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.`
-    : `That address is ${otherApplication} ${found}. Enter the Whisparr v5 address.`;
+  if (otherApplication !== null) {
+    const found = version === null ? otherApplication : `${otherApplication} ${version}`;
+    return `That address is ${found}. Enter the Whisparr v5 address.`;
+  }
+  return version === null
+    ? "That address is not Whisparr v5. Enter the Whisparr v5 address."
+    : `That address is Whisparr ${version}. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.`;
 }
 
 export const TEST_IS_STILL_RUNNING = "The test is running.";
@@ -558,7 +537,7 @@ export const CONNECT_WEB_ADDRESS = "Whisparr web address";
 export const CONNECT_WEB_ADDRESS_HELPER =
   "Links from Cove to Whisparr's pages open this address. Enter it with http:// or https://. Leave blank to use the Whisparr address.";
 
-/** The control that drops the stored key at the next save. */
+/** The key goes at the next save. */
 export const CONNECT_CLEAR_STORED_KEY = "Clear stored key";
 
 export const CONNECT_KEEP_STORED_KEY = "Keep stored key";
@@ -577,12 +556,10 @@ export function connectTestingSentence(address: string): string {
 export const CONNECT_TEST_DID_NOT_RUN = "Cove could not run the test. Try again.";
 
 /**
- * Heads the status card.
- *
  * The version is the instance's own string, unformatted. Reformatting it would report a version no
  * instance runs.
  *
- * @param version the version the instance reported, or null where it reported none
+ * @param version null where the instance reported none
  */
 export function connectedTitle(version: string | null): string {
   return version === null ? "Connected to Whisparr" : `Connected to Whisparr ${version}`;
@@ -598,19 +575,13 @@ export const CONNECT_SAVE_FAILED =
 /** That a key is held, which says nothing about whether it is valid. Never any part of the key. */
 export const KEY_IS_SET = "Key stored";
 
-/**
- * Which instance Cove works with, beside the finished connection step.
- *
- * @param version the instance's own version string, or null where no test has read one
- * @param address where Cove reaches it
- */
+/** @param version the instance's own version string, or null where no test has read one */
 export function connectedInstanceSentence(version: string | null, address: string): string {
   return version === null ? `Whisparr at ${address}.` : `Whisparr ${version} at ${address}.`;
 }
 
 /**
- * When the instance last answered a connection test of the stored address. Other requests to
- * Whisparr do not move it, so the sentence names the test.
+ * Other requests to Whisparr do not move this time, so the sentence names the test.
  *
  * @param when how long ago it answered, as the page words an age
  */
@@ -797,7 +768,6 @@ export const SYNC_MONITORED_MAY_UPGRADE = "Whisparr may then download better cop
 
 export const JUST_NOW = "just now";
 
-/** An age in minutes, which reads "min" whatever the count. */
 export function minutesAgo(count: number): string {
   return `${String(count)} min ago`;
 }
@@ -807,20 +777,12 @@ export function hoursAgo(count: number): string {
 }
 
 /**
- * The month names the date form draws on.
- *
  * A table rather than the platform locale formatter: a locale-dependent rendering shows the same
  * instant differently in two places and gives a test nothing fixed to assert.
  */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/**
- * An instant too old to read as an age.
- *
- * @param day the day of the month
- * @param monthIndex the month, counted from zero as the platform counts it
- * @param year the full year
- */
+/** @param monthIndex counted from zero, as the platform counts it */
 export function dateSentence(day: number, monthIndex: number, year: number): string {
   return `${String(day)} ${MONTHS[monthIndex]} ${String(year)}`;
 }
@@ -921,10 +883,9 @@ export const SETTING_FIX: Record<
   },
 };
 
-/** The dashboard widget's heading, and the name it is offered under. */
 export const WIDGET_TITLE = "Whisparr Sync";
 
-/** The widget's value labels. The setup has one only where Cove could not read it. */
+/** The widget shows this label only where Cove could not read the setup. */
 export const WIDGET_SETUP = "Setup";
 
 export const WIDGET_QUEUE = "Queue";
@@ -952,11 +913,7 @@ export function widgetCheckFailed(kind: SetupCheckKind | undefined): string {
     : `The ${SETUP_CHECK_NAME[kind]} check failed.`;
 }
 
-/**
- * The queue's value, in Whisparr's own count of its queue.
- *
- * @param count the number Whisparr's own queue badge shows by default
- */
+/** @param count the number Whisparr's own queue badge shows by default */
 export function widgetQueueValue(count: number): string {
   if (count === 0) return "Empty";
   if (count === 1) return "1 item";
@@ -969,16 +926,12 @@ export const WIDGET_NO_IMPORT = "None yet";
 
 export const WIDGET_OPEN_SETTINGS = "Open settings";
 
-/** The name of the Wiki link beside one Whisparr health message, unique per message. */
+/** Unique per message, because a page can show several of these links. */
 export function wikiLinkName(message: string): string {
   return `Wiki: ${message} ${OPENS_IN_A_NEW_TAB}`;
 }
 
-/**
- * An address field holds no scheme Cove can send a request over.
- *
- * @param field the field's own label
- */
+/** @param field the field's own label */
 export function fullAddressNeeded(field: string): string {
   return `Enter the full ${field}, with http:// or https://.`;
 }
@@ -986,9 +939,8 @@ export function fullAddressNeeded(field: string): string {
 const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
 
 /**
- * A connection failure, worded the same for the connection test and for the stored setup check.
+ * Worded the same for the connection test and for the stored setup check.
  *
- * @param reason why the connection failed
  * @param address the address Cove tried, or null where the surface does not hold it
  */
 export function connectionFailure(

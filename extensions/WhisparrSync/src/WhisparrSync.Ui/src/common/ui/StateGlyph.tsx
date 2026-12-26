@@ -28,8 +28,7 @@ const GLYPH = {
   circleQuestion: CircleHelp,
   hardDrive: HardDrive,
   unlink: Unlink,
-  // The settings page's own three: something is settled, something needs an answer, and something
-  // holds nothing to answer for.
+  // The settings page's own two: something is settled, and something needs an answer.
   check: Check,
   circleAlert: CircleAlert,
 } satisfies Record<string, typeof Bookmark>;

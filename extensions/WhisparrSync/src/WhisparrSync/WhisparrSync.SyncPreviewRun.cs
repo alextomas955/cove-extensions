@@ -1,7 +1,9 @@
-using Cove.Plugins;
-using WhisparrSync.Connection;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -9,27 +11,31 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // What the count compares against is resolved at run start: the connected instance is a setting
-    // a person can change while a run is queued. The summary is the last progress call, the host
-    // writing its own unit line over JobInfo.Summary for a run declaring units.
-    private static async Task RunSyncPreviewAsync(
-        IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+    // a person can change while a run is queued.
+    private sealed class CountWhatWouldSyncJob(IServiceProvider services)
     {
-        var counted = await SyncPreviewJob.RunAsync(scopes, AimSyncPreviewAsync, ct)
-            .ConfigureAwait(false);
-        if (counted is null)
+        internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
         {
-            return;
+            if (await CountWhatWouldSyncAsync(services, ct).ConfigureAwait(false) is { } counted)
+            {
+                new RunReport(SyncPreviewJob.SummaryOf(counted)).End(progress, ct);
+            }
         }
-
-        progress.SetSummary(SyncPreviewJob.SummaryOf(counted));
-        ct.ThrowIfCancellationRequested();
     }
+
+    // Null where no instance is connected any more.
+    private static async Task<SyncPreviewView?> CountWhatWouldSyncAsync(
+        IServiceProvider services, CancellationToken ct)
+        => await AimSyncPreviewAsync(services, ct).ConfigureAwait(false) is { } aimed
+            ? await SyncPreviewJob.RunAsync(services, aimed, ct).ConfigureAwait(false)
+            : null;
 
     private static async Task<SyncPreviewAiming?> AimSyncPreviewAsync(
         IServiceProvider services, CancellationToken ct)
     {
-        var whisparr = WhisparrAccess.ForRun(services);
-        var target = await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false);
+        var target = await services.GetRequiredService<WhisparrTargets>()
+            .ResolveConnectedAsync(ct)
+            .ConfigureAwait(false);
 
         if (target is null)
         {

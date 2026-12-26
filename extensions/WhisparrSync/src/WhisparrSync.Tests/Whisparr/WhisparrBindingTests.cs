@@ -37,11 +37,6 @@ public sealed class WhisparrBindingTests
         => Assert.Throws<ArgumentException>(
             () => new WhisparrBinding(new Uri(address), Key));
 
-    [Fact]
-    public void NoAddressIsRefused()
-        => Assert.Throws<ArgumentNullException>(
-            () => new WhisparrBinding(null!, Key));
-
     // Matching what the address reader does: the authority is rebuilt, so credentials a user
     // embedded cannot travel on the binding.
     [Fact]

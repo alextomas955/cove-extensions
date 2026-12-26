@@ -13,9 +13,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
@@ -30,31 +31,28 @@ public sealed partial class WhisparrSync
         // The one route of this extension that answers a caller holding no Cove permission, declared
         // with the SDK's own convention. An endpoint declaring no convention also admits an anonymous
         // caller, but silently and with a host warning.
-        endpoints.MapPost(CallbackRoute,
+        endpoints.MapPost(CallbackAddress.Route,
             (HttpContext http, IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => CallbackAsync(http, scopes, _log, ct))
             .WithName("WhisparrSyncImportCallback")
-            .WithTags(WireTag)
             .AllowCoveAnonymous();
 
-        endpoints.MapPost(CallbackRegisterRoute,
+        endpoints.MapPost(CallbackAddress.Route + "/register",
             (RegisterCallbackRequest request, HttpContext http, ICurrentPrincipalAccessor principal,
              CallbackAddressing addressing, CallbackRegistering registering, CancellationToken ct)
                 => RegisterCallbackAsync(
                     request, http, principal, Id, addressing, registering, ct))
             .WithName("WhisparrSyncRegisterCallback")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresConnection()
             .DropsSetupReading();
 
-        endpoints.MapGet(CallbackStatusRoute,
+        endpoints.MapGet(CallbackAddress.Route + "/status",
             (HttpContext http, ICurrentPrincipalAccessor principal,
              CallbackAddressing addressing, CancellationToken ct)
                 => ReadCallbackStatusAsync(http, principal, Id, addressing, ct))
             .WithName("WhisparrSyncGetCallbackStatus")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }
 
     // Authenticated by a secret this product minted, the caller being another application rather
@@ -110,8 +108,7 @@ public sealed partial class WhisparrSync
         var outcome = await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             await RecordDeliveryAsync(
-                services.GetRequiredService<OptionsStore>(),
-                services.GetRequiredService<OptionsWriteGate>(),
+                services.GetRequiredService<OptionsWriter>(),
                 position,
                 classified.Outcome == WebhookProjectionOutcome.Ignored
                     ? null
@@ -124,19 +121,20 @@ public sealed partial class WhisparrSync
                 return ImportEventOutcome.Ignored;
             }
 
+            // The delivery names the scene under the member of the source the instance reads. Null where
+            // no connection is configured or the instance did not answer, and the file is then imported
+            // without an identifier.
             var reading = WebhookProjector.Read(
-                await DeliverySourceAsync(services.GetRequiredService<WhisparrAccess>(), ct)
-                    .ConfigureAwait(false),
+                (await services.GetRequiredService<WhisparrTargets>()
+                    .ResolveConnectedAsync(ct)
+                    .ConfigureAwait(false))?.Source,
                 body);
 
             // Recorded as a refusal rather than an ignore: this product handles the event and could
             // not read the body, which is a different fact from not handling the event.
             if (reading.Candidate is not { } candidate)
             {
-                WhisparrSyncLog.ImportRefused(
-                    log,
-                    ImportOutcome.RefusedUnreadablePayload,
-                    ImportRefusalProjector.NoReportedRoot);
+                WhisparrSyncLog.ImportUnreadable(log);
                 return ImportEventOutcome.Accepted;
             }
 
@@ -148,17 +146,6 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(new ImportAcknowledgement(outcome));
     }
-
-    // The delivery names the scene under the member of the source the instance reads, so the source
-    // is read before the body is. Null where no connection is configured or the instance did not
-    // answer, and the file is then imported without an identifier.
-    private static async Task<MetadataSource?> DeliverySourceAsync(
-        WhisparrAccess whisparr, CancellationToken ct)
-        => await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
-            is { } binding
-                ? (await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
-                    .ConfigureAwait(false)).Source
-                : null;
 
     // Read into a buffer one byte longer than the cap, so a body past the cap is detected without
     // being materialised. A declared length over the cap is refused before the stream is touched.
@@ -249,7 +236,7 @@ public sealed partial class WhisparrSync
         CallbackRegistering registering,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -269,9 +256,7 @@ public sealed partial class WhisparrSync
         // product's secret into the instance a save is moving away from. Refused here rather than by
         // handing an empty pair to the port, so an unconfigured connection reaches nothing that
         // could make a request.
-        var resolution = await OutboundPair
-            .ResolveAsync(registering.Credentials, ct).ConfigureAwait(false);
-        if (resolution.Binding is not { } binding)
+        if (await registering.Targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return TypedResults.Ok(
                 ProjectCallback(
@@ -304,7 +289,7 @@ public sealed partial class WhisparrSync
                 host, http.Request.Scheme, http.Connection.LocalPort, registering.MachineAddresses());
 
         var (outcome, reached, persisted) = await registering
-            .RegisterAsync(options, binding, candidates, extensionId, secret, ct).ConfigureAwait(false);
+            .RegisterAsync(instance, candidates, extensionId, secret, ct).ConfigureAwait(false);
         IReadOnlyList<UnreachedAddress> unreached = reached is null
             ? [.. candidates.Zip(outcome.Tests, (candidate, test) => new UnreachedAddress(candidate, test.Reason!))]
             : [];
@@ -334,7 +319,7 @@ public sealed partial class WhisparrSync
         CallbackAddressing addressing,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -407,14 +392,12 @@ public sealed partial class WhisparrSync
     // Written only onto a connection record that exists: the reading is the page's evidence that an
     // instance is registered and delivering. A null importedAt keeps the last import time.
     internal static Task RecordDeliveryAsync(
-        OptionsStore options,
-        OptionsWriteGate gate,
+        OptionsWriter options,
         CallbackSecretPosition position,
         DateTimeOffset? importedAt,
         CancellationToken ct)
     {
-        return gate.MutateAsync(
-            options,
+        return options.MutateAsync(
             stored => stored.Connection is { } connection
                 ? stored with
                 {

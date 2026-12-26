@@ -1,11 +1,14 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Cove.Core.Common;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
+using WhisparrSync.Paths;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Import;
 
@@ -33,12 +36,6 @@ internal sealed class CoveLibraryPort(
     CoveConfiguration config,
     ILogger<CoveLibraryPort> log)
 {
-    /// <summary>The host's configured library paths, blank entries dropped.</summary>
-    public IReadOnlyList<string> ReadLibraryRoots()
-        => [.. config.CovePaths
-            .Select(path => path.Path)
-            .Where(path => !string.IsNullOrWhiteSpace(path))];
-
     /// <summary>The endpoints of the metadata sources the host is configured with.</summary>
     /// <remarks>
     /// The host's own merge writes an identity row under the configured spelling and dedupes those
@@ -163,8 +160,6 @@ internal sealed class CoveLibraryPort(
     public async Task<int> DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(superseded);
-
         // Tracked, because these rows are about to be written. The set is one item's files.
         var held = await db.Set<VideoFile>()
             .Where(file => file.VideoId == videoId)
@@ -211,8 +206,6 @@ internal sealed class CoveLibraryPort(
     /// </remarks>
     public async Task StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(fileIds);
-
         var paths = await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(file => fileIds.Contains(file.Id))
@@ -252,13 +245,6 @@ internal sealed class CoveLibraryPort(
     //
     // The database's upper() can leave letters outside ASCII as they are, where .NET changes them. So
     // the path is also folded by the database, which makes a stored path always match itself.
-    // EF.Parameter keeps EF from folding it in .NET.
-    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
-        Justification = "Translated to the provider's upper(), never run by the CLR.")]
-    [SuppressMessage("Globalization", "CA1311:Specify a culture",
-        Justification = "Translated to the provider's upper(), never run by the CLR.")]
-    [SuppressMessage("Performance", "CA1862:Use the 'StringComparison' method overloads",
-        Justification = "No provider translates the StringComparison overloads.")]
     private static Expression<Func<VideoFile, bool>> IsAt(string path)
     {
         if (FilesystemPaths.PathComparison == StringComparison.Ordinal)
@@ -267,8 +253,8 @@ internal sealed class CoveLibraryPort(
         }
 
         var folded = path.ToUpperInvariant();
-        return file => file.Path.ToUpper() == folded
-            || file.Path.ToUpper() == EF.Parameter(path).ToUpper();
+        return file => StoredPath.Upper(file.Path) == folded
+            || StoredPath.Upper(file.Path) == StoredPath.Upper(path);
     }
 
     /// <summary>The files <paramref name="videoId"/> holds.</summary>
@@ -297,7 +283,7 @@ internal sealed class CoveLibraryPort(
     /// row stored under another spelling of the same source is found. Two videos carrying it is
     /// answered as such and never as the first of them.
     /// </remarks>
-    public async Task<IdentityResolution> ResolveByRemoteIdAsync(
+    public async Task<Resolved<int?>> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
@@ -320,9 +306,9 @@ internal sealed class CoveLibraryPort(
 
         return videoIds.Count switch
         {
-            0 => IdentityResolution.Unmatched,
-            1 => IdentityResolution.At(videoIds[0]),
-            _ => IdentityResolution.TooMany,
+            0 => MonitorRefusalKind.NoIdentityInThisNamespace,
+            1 => videoIds[0],
+            _ => MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
         };
     }
 

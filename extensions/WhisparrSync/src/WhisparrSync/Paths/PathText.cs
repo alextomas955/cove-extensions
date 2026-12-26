@@ -9,7 +9,7 @@ internal static class PathText
 {
     // Not the platform's separator. These paths are a Linux container's whichever machine this code
     // runs on, so taking it from the running process would answer differently in a test.
-    private const string Separator = "/";
+    internal const string Separator = "/";
 
     /// <summary>Whether <paramref name="path"/> is the root itself or sits under it.</summary>
     /// <remarks>
@@ -83,6 +83,14 @@ internal static class PathText
         var normalized = Normalize(path);
         var cut = normalized.LastIndexOf('/');
         return cut < 0 ? normalized : normalized[(cut + 1)..];
+    }
+
+    /// <summary>The folder <paramref name="path"/> is in, or null where no folder is above it.</summary>
+    internal static string? FolderOf(string path)
+    {
+        var normalized = Normalize(path);
+        var cut = normalized.LastIndexOf('/');
+        return cut <= 0 ? null : normalized[..cut];
     }
 
     // One spelling of a path: forward slashes, no trailing separator beyond a bare root.

@@ -6,18 +6,12 @@
  */
 import type * as Wire from "../../wire/types.gen";
 
-/**
- * A success body as the server sends it: every member is there at every depth, and one with no value
- * is null. The wire types mark a member optional where its C# parameter has a default value.
- */
-export type Sent<Body> = { [Member in keyof Body]-?: Sent<Body[Member]> };
-
 interface On<Method extends string, Data extends { url: string }, Responses> {
   readonly method: Method;
   readonly url: Data["url"] extends `/api/extensions/com.alextomas955.whisparrsync/${infer Route}`
     ? Route
     : never;
-  readonly answer: Sent<Responses[keyof Responses]>;
+  readonly answer: Responses[keyof Responses];
 }
 
 type Operation =

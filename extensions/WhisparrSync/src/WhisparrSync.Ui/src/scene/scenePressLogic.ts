@@ -19,7 +19,7 @@ import {
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
-import type { FollowedRun } from "../common/lib/runReport";
+import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { SCENE_LINK_MY_FILE, SCENE_LINKING } from "./sceneCopy";
 import { verbRefusal } from "./sceneRefusalLogic";
@@ -96,23 +96,19 @@ export interface LinkUnderWay {
 }
 
 /** What a Link my file run is doing, or null where none is under way. */
-export function linkUnderWay(run: FollowedRun | null): LinkUnderWay | null {
-  switch (run?.state) {
-    case "pending":
-      return {
+export function linkUnderWay(run: Run | null): LinkUnderWay | null {
+  if (run?.kind !== "underWay") return null;
+  return run.queued
+    ? {
         sentence: RUN_IS_WAITING,
         controlName: SCENE_LINK_MY_FILE,
         reason: JOB_WAITS_FOR_OTHERS,
-      };
-    case "running":
-      return {
+      }
+    : {
         sentence: RUN_IS_RUNNING,
         controlName: SCENE_LINKING,
         reason: WAITING_FOR_WHISPARR,
       };
-    default:
-      return null;
-  }
 }
 
 /**
@@ -122,14 +118,14 @@ export function linkUnderWay(run: FollowedRun | null): LinkUnderWay | null {
  */
 export function fileLinkLine(
   press: LinkFilePress,
-  run: FollowedRun | null,
+  run: Run | null,
   source: MetadataSource | null,
 ): Outcome | null {
   if (press.kind === "unanswered") return NOT_FINISHED;
   if (press.kind !== "answered") return null;
   const refused = verbRefusal(press.answer.refusal, source);
   if (refused !== null) return { sentence: refused, mark: "problem" };
-  return run?.state === "ended"
-    ? { sentence: run.line, mark: run.tone === "info" ? "done" : "problem" }
-    : null;
+  return run === null || run.kind === "underWay"
+    ? null
+    : { sentence: run.line, mark: problemIn(run) === null ? "done" : "problem" };
 }

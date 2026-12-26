@@ -8,7 +8,7 @@ namespace WhisparrSync.Connection;
 /// A storage type, not a domain model: nothing outside <c>CredentialPort</c> and the model
 /// configuration should name it.
 /// </remarks>
-public sealed class WhisparrCredentialEntity
+internal sealed class WhisparrCredentialEntity
 {
     /// <summary>
     /// The row's name, always <see cref="WhisparrCredentialSchema.ConnectionName"/>. The primary
@@ -44,7 +44,7 @@ public sealed class WhisparrCredentialEntity
 /// The host, not this extension, executes this SQL and receipts it by name. A failure is a host log
 /// line and the load continues, so the extension can be enabled with no table behind it.
 /// </remarks>
-public static class WhisparrCredentialSchema
+internal static class WhisparrCredentialSchema
 {
     /// <summary>The table this extension owns. Nothing namespaces extension tables in the shared context.</summary>
     public const string TableName = "whisparrsync_connection";

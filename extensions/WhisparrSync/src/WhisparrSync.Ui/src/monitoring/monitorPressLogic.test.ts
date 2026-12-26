@@ -5,7 +5,7 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { monitoringView } from "../common/lib/testAnswers";
 import type { MonitorActionRoute } from "./monitorMenuLogic";
 import { controlNotice, type MonitorActionAnswer, type MonitorPress } from "./monitorPressLogic";
-import type { FollowedRun } from "../common/lib/runReport";
+import type { Run } from "../common/lib/run";
 
 /** What the control states of `press`, by default for a studio with no read behind it. */
 function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlNotice>[1]> = {}) {
@@ -22,7 +22,7 @@ function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlN
 function noticeAfter(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
-  about: { run?: FollowedRun; kind?: WhisparrEntityKind } = {},
+  about: { run?: Run; kind?: WhisparrEntityKind } = {},
 ) {
   return noticeOf(
     { kind: "answered", sent: { verb, scope: null, alreadyShown: false }, answer },
@@ -115,7 +115,7 @@ describe("what a press that brought no answer states", () => {
 describe("what the control says about a run the last action started", () => {
   it.each([
     [
-      { state: "pending" } as const,
+      { kind: "underWay", queued: true } as const,
       {
         mark: "busy",
         sentence:
@@ -123,22 +123,22 @@ describe("what the control says about a run the last action started", () => {
       },
     ],
     [
-      { state: "running" } as const,
+      { kind: "underWay", queued: false } as const,
       {
         mark: "busy",
         sentence: "The job is running. Its result will be in Settings → Operations → Jobs.",
       },
     ],
     [
-      { state: "ended", tone: "info", line: "3 files linked." } as const,
+      { kind: "done", line: "3 files linked." } as const,
       { mark: "info", sentence: "3 files linked." },
     ],
     [
-      { state: "ended", tone: "problem", line: "3 files linked, 1 not imported." } as const,
+      { kind: "partly", failed: true, line: "3 files linked, 1 not imported." } as const,
       { mark: "problem", sentence: "3 files linked, 1 not imported." },
     ],
     [
-      { state: "ended", tone: "failed", line: "No files were linked." } as const,
+      { kind: "stopped", cancelled: false, line: "No files were linked." } as const,
       { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) => {
@@ -151,17 +151,20 @@ describe("what the control says about a change that started a run", () => {
   const changed = { refusal: "none", monitored: true, scope: "allScenes" } as const;
 
   it.each([
-    [{ state: "running" } as const, { mark: "done", sentence: "Monitored: all scenes." }],
     [
-      { state: "ended", tone: "info", line: "2 files linked." } as const,
+      { kind: "underWay", queued: false } as const,
       { mark: "done", sentence: "Monitored: all scenes." },
     ],
     [
-      { state: "ended", tone: "problem", line: "No files were linked." } as const,
+      { kind: "done", line: "2 files linked." } as const,
+      { mark: "done", sentence: "Monitored: all scenes." },
+    ],
+    [
+      { kind: "partly", failed: true, line: "No files were linked." } as const,
       { mark: "problem", sentence: "No files were linked." },
     ],
     [
-      { state: "ended", tone: "failed", line: "Whisparr stopped answering." } as const,
+      { kind: "stopped", cancelled: false, line: "Whisparr stopped answering." } as const,
       { mark: "problem", sentence: "Whisparr stopped answering." },
     ],
   ])("over the run %o", (run, expected) => {

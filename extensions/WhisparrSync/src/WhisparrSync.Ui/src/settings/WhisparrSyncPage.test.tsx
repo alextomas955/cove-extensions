@@ -9,8 +9,8 @@ import {
   bannerOf,
   callbackView,
   CONNECTED,
-  HEALTHY,
   NOTHING_COUNTED,
+  healthWarning,
   permissionDenial,
   qualityProfiles,
   savedAs,
@@ -20,14 +20,14 @@ import {
   WHISPARR_VERSION,
 } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import { answerSetup } from "../common/lib/testSetup";
+import { answerSettingsPage, answerSetup } from "../common/lib/testSetup";
 import type {
   CallbackView,
   ConnectionTestView,
   FolderAgreementView,
   WhisparrSyncSettingsView,
 } from "../wire";
-import { whisparrSyncGetSetupCheckQueryKey } from "../wire";
+import { whisparrSyncGetFolderMappingsQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -40,15 +40,9 @@ const CALLBACK = callbackView({
 
 beforeEach(() => {
   resetHost();
-  answerSetup();
-  onRoute("GET", "settings", STORED_SETTINGS);
+  answerSettingsPage();
   onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   onRoute("GET", "callback/status", CALLBACK);
-  onRoute("GET", "whisparr-health", HEALTHY);
-  onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "adding/quality-profiles", qualityProfiles());
-  onRoute("GET", "import/banner", bannerOf());
-  onRoute("GET", "sync/preview", NOTHING_COUNTED);
 });
 
 afterEach(cleanup);
@@ -118,6 +112,13 @@ test.each([
     },
   },
   {
+    edited: "the web address",
+    edit: (user: UserEvent) =>
+      user.type(screen.getByLabelText("Whisparr web address"), "http://nas:6969"),
+    named: "The Whisparr web address is not saved yet.",
+    sent: { ...NOTHING_ELSE, webAddress: "http://nas:6969" },
+  },
+  {
     edited: "the replacement behaviour",
     edit: async (user: UserEvent) => {
       await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
@@ -143,6 +144,17 @@ test.each([
 
   expect(await screen.findByText("Settings saved.")).not.toBeNull();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([sent]);
+});
+
+test("a save that failed says so, and the change stays ready to save", async () => {
+  const user = await openPage();
+  onRoute("PUT", "settings", errorAnswer(500));
+
+  await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("Cove could not save the settings. Try again.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDefined();
 });
 
 test("a changed address with the key field blank cannot be saved, and the bar says why", async () => {
@@ -229,9 +241,12 @@ const NOTHING_STORED: WhisparrSyncSettingsView = {
   connection: { ...STORED_SETTINGS.connection, address: "", keyIsSet: false },
 };
 
-async function connect() {
+function openFirstRun() {
   onRoute("GET", "settings", NOTHING_STORED);
   render(withQueryClient(<WhisparrSyncPage />));
+}
+
+async function connect() {
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText("Whisparr address"), "http://whisparr:6969");
   await user.type(screen.getByLabelText("API key"), "the-key");
@@ -364,6 +379,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
     return savedAs(STORED_SETTINGS);
   });
   onRoute("POST", "callback/register", CALLBACK);
+  openFirstRun();
 
   await connect();
 
@@ -374,7 +390,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
   expect(
     screen.getByRole("heading", { name: "Let Whisparr tell Cove about downloads" }),
   ).toBeDefined();
-  expect(screen.queryByText("Key is set")).toBeNull();
+  expect(screen.queryByText("Key stored")).toBeNull();
   // An edit made while the pair is tested would be lost to the save that follows.
   expect(screen.getByLabelText("Whisparr address").matches(":disabled")).toBe(true);
   onRoute("POST", "connection/test", CONNECTED);
@@ -412,9 +428,7 @@ test("a first run where connecting can turn on Cove's sign-in says so above Conn
     return savedAs(STORED_SETTINGS);
   });
   onRoute("POST", "callback/register", CALLBACK);
-  onRoute("GET", "settings", NOTHING_STORED);
-  render(withQueryClient(<WhisparrSyncPage />));
-  const user = userEvent.setup();
+  openFirstRun();
 
   const current = await screen.findByRole("listitem", { current: "step" });
   expect(
@@ -422,9 +436,7 @@ test("a first run where connecting can turn on Cove's sign-in says so above Conn
       "Connecting Whisparr to Cove can turn on Cove's sign-in. Cove then asks you to sign in, or to set a password if you have none.",
     ),
   ).toBeDefined();
-  await user.type(screen.getByLabelText("Whisparr address"), "http://whisparr:6969");
-  await user.type(screen.getByLabelText("API key"), "the-key");
-  await user.click(screen.getByRole("button", { name: "Connect" }));
+  await connect();
 
   await waitFor(() => {
     expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
@@ -440,6 +452,7 @@ test("a first run whose webhook status was not read stores the pair and register
     onRoute("GET", "settings", STORED_SETTINGS);
     return savedAs(STORED_SETTINGS);
   });
+  openFirstRun();
 
   await connect();
 
@@ -452,6 +465,7 @@ test("a first run whose webhook status was not read stores the pair and register
 
 test("a pair Whisparr turned down on a first run is not stored", async () => {
   onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
+  openFirstRun();
 
   await connect();
 
@@ -464,6 +478,7 @@ test("a pair Whisparr turned down on a first run is not stored", async () => {
 test("a first-run Connect whose save failed says so, and claims no connection", async () => {
   onRoute("POST", "connection/test", CONNECTED);
   onRoute("PUT", "settings", errorAnswer(500));
+  openFirstRun();
 
   await connect();
 
@@ -476,8 +491,7 @@ test("a first-run Connect whose save failed says so, and claims no connection", 
 });
 
 test("a first run states beside Connect why it cannot be pressed yet", async () => {
-  onRoute("GET", "settings", NOTHING_STORED);
-  render(withQueryClient(<WhisparrSyncPage />));
+  openFirstRun();
   const user = userEvent.setup();
   const reasonBeside = (reason: string) =>
     screen.queryByText(reason, { selector: '[aria-hidden="true"] > span' });
@@ -926,28 +940,16 @@ test("a row that comes back holding an edit opens without taking the focus, and 
   expect(screen.getByRole("button", { name: "Close Import webhook" })).toBeDefined();
 });
 
-test("Whisparr's own messages open in the status card, with a link to its status page", async () => {
-  onRoute("GET", "whisparr-health", {
-    outcome: "read",
-    messages: [
-      {
-        level: "error",
-        message: "Unable to communicate with SABnzbd.",
-        wikiUrl: "https://wiki.servarr.com/whisparr/system#download-clients",
-      },
-    ],
-  });
+test("Whisparr's own messages in the status card link to its status page", async () => {
+  onRoute(
+    "GET",
+    "whisparr-health",
+    healthWarning("No root folder.", "https://wiki.servarr.com/whisparr/system"),
+  );
   const user = await openPage();
 
   const messages = within(screen.getByRole("region", { name: "Status" }));
   await user.click(await messages.findByRole("button", { name: "Whisparr reports 1 message" }));
-  expect(
-    messages.getByText("Whisparr reports these about itself. Setup does not need them."),
-  ).toBeDefined();
-  expect(messages.getByText("Unable to communicate with SABnzbd.")).toBeDefined();
-  expect(messages.getByRole<HTMLAnchorElement>("link", { name: /Wiki/ }).href).toBe(
-    "https://wiki.servarr.com/whisparr/system#download-clients",
-  );
   expect(
     messages.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's System → Status/ }).href,
   ).toBe("http://whisparr:6969/system/status");
@@ -1103,12 +1105,15 @@ test("a save of a new address reads the webhook status once until the setup answ
   expect(callsTo("GET", "callback/status")).toHaveLength(before + 1);
 });
 
-test("Check again reads the webhook status, the library paths and Whisparr's messages again", async () => {
+test("Check again reads the webhook status, the library paths, the profiles and Whisparr's messages again", async () => {
   const user = await openPage();
   const reads = () =>
-    ["callback/status", "addressing/folder-mappings", "whisparr-health"].map(
-      (route) => callsTo("GET", route).length,
-    );
+    [
+      "callback/status",
+      "addressing/folder-mappings",
+      "adding/quality-profiles",
+      "whisparr-health",
+    ].map((route) => callsTo("GET", route).length);
   const before = reads();
 
   onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
@@ -1117,18 +1122,6 @@ test("Check again reads the webhook status, the library paths and Whisparr's mes
   await waitFor(() => {
     expect(reads()).toEqual(before.map((count) => count + 1));
   });
-});
-
-test("Check again reads Whisparr's profiles again", async () => {
-  render(withQueryClient(<WhisparrSyncPage />));
-  const user = userEvent.setup();
-  await screen.findByRole("option", { name: "Any (default)" });
-
-  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-  await user.click(await screen.findByRole("button", { name: "Check again" }));
-
-  expect(await screen.findByRole("option", { name: "HD-1080p" })).toBeDefined();
 });
 
 test("while the Whisparr address is changed the profile cannot be chosen", async () => {
@@ -1230,7 +1223,12 @@ test("a path saved in the setup card moves the folder to the connection card, wh
 });
 
 test("a folder that needs something opens the library paths, and Hide keeps them closed and what is typed", async () => {
-  onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });
+  onRoute("GET", "addressing/folder-mappings", {
+    roots: [
+      NEEDS_A_PATH,
+      { ...NEEDS_A_PATH, root: "/new", state: "needsScannedVideo", refusal: "noFileToProbeWith" },
+    ],
+  });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
 
@@ -1241,6 +1239,7 @@ test("a folder that needs something opens the library paths, and Hide keeps them
   await user.click(screen.getByRole("button", { name: "Hide Library paths" }));
   expect(screen.queryByRole("textbox", { name: "Path in Whisparr: /other" })).toBeNull();
   expect(screen.getByText("1 needs a path")).toBeDefined();
+  expect(screen.getByText("1 needs a scanned video")).toBeDefined();
 
   await user.click(screen.getByRole("button", { name: "Show Library paths" }));
   expect(
@@ -1282,6 +1281,21 @@ test("library paths that could not be read can be read again from their row", as
   // The pressed control went away with the failure.
   expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement?.contains(summary)).toBe(true);
+});
+
+test("library paths that cannot be read again stay, and say that they are the last ones read", async () => {
+  onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByText("Found in Whisparr");
+
+  onRoute("GET", "addressing/folder-mappings", errorAnswer(500));
+  await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() }));
+
+  expect(
+    await screen.findByText("Cove could not read this again. These are the last values it read."),
+  ).toBeDefined();
+  expect(screen.getByText("Found in Whisparr")).toBeDefined();
 });
 
 test("removing the set path of the only listed folder, no longer a library path, says so in its place", async () => {

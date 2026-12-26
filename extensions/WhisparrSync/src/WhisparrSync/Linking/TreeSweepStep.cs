@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -16,16 +17,11 @@ internal sealed record TreeSweep(
     internal static TreeSweep Nothing { get; } = new(0, 0, 0);
 
     /// <summary>Folds one folder's pass into the total a pass over the tree carries.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="other"/> is null.</exception>
     internal TreeSweep Plus(TreeSweep other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-
-        return new TreeSweep(
+        => new TreeSweep(
             Removed + other.Removed,
             WaitingToSettle + other.WaitingToSettle,
             NotComposedHere + other.NotComposedHere);
-    }
 }
 
 /// <summary>
@@ -61,14 +57,11 @@ internal sealed class TreeSweepStep(TimeProvider clock)
     /// tree is made of.
     /// </para>
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="coveRoots"/> is null.</exception>
     internal TreeSweep Over(
         IReadOnlyList<string> coveRoots,
         bool libraryReadToTheEnd,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(coveRoots);
-
         if (!libraryReadToTheEnd)
         {
             return TreeSweep.Nothing;
@@ -155,10 +148,14 @@ internal sealed class TreeSweepStep(TimeProvider clock)
                 case TreeNameKept.WaitingToSettle:
                     waitingToSettle++;
                     continue;
-                case { }:
+                case TreeNameKept.StillNamedElsewhere:
+                case TreeNameKept.OutsideTheEntityFolder:
+                case TreeNameKept.IdentityCouldNotBeRead:
                     continue;
-                default:
+                case null:
                     break;
+                default:
+                    throw new UnreachableException();
             }
 
             // A name nothing holds by the time the removal is issued is not counted with what this

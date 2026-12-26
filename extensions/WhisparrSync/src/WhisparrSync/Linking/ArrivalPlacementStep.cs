@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -49,7 +50,6 @@ internal static class ArrivalPlacementStep
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="arrivalPath"/> is blank.</exception>
-    /// <exception cref="ArgumentNullException">Any other argument is null.</exception>
     internal static async Task<string?> PlaceAsync(
         string arrivalPath,
         IReadOnlyList<string> coveRoots,
@@ -57,8 +57,6 @@ internal static class ArrivalPlacementStep
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(arrivalPath);
-        ArgumentNullException.ThrowIfNull(coveRoots);
-        ArgumentNullException.ThrowIfNull(heldByTheItem);
 
         if (TreePathGuard.RootOfTreeHolding(arrivalPath, coveRoots) is not { } coveRoot)
         {
@@ -87,7 +85,7 @@ internal static class ArrivalPlacementStep
             // The arrival's own identity, not the held file's, so a second delivery of the arrival
             // composes the name the first one placed it under.
             if (TreeLinkPort.Identify(arrivalPath) is not { } arrival
-                || FolderOf(destination) is not { } folder
+                || PathText.FolderOf(destination) is not { } folder
                 || PathText.CandidateUnder(
                         folder, TreePathGuard.NameBesideAnother(name, arrival.Identity))
                     is not { } distinct)
@@ -103,6 +101,10 @@ internal static class ArrivalPlacementStep
                     // A file of the reader's holds the name composed for these bytes, and no
                     // further name would be less of a guess.
                     return null;
+                case Placement.NotHere:
+                    break;
+                default:
+                    throw new UnreachableException();
             }
         }
 
@@ -124,7 +126,8 @@ internal static class ArrivalPlacementStep
             LinkOutcome.NameAlreadyThere => HoldsTheSameFile(arrivalPath, destination)
                 ? Placement.Placed
                 : Placement.HeldByAnother,
-            _ => Placement.NotHere,
+            LinkOutcome.SourceNotThere or LinkOutcome.OnAnotherDevice or LinkOutcome.Refused => Placement.NotHere,
+            _ => throw new UnreachableException(),
         };
 
     // The item's own folder first, then the top of the root the tree sits under. Distinct, so a
@@ -146,7 +149,7 @@ internal static class ArrivalPlacementStep
         var held = await heldByTheItem(ct).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(held)
             || TreePathGuard.IsInsideATree(held, coveRoots)
-            || FolderOf(held) is not { } folder
+            || PathText.FolderOf(held) is not { } folder
                 ? null
                 : PathText.CandidateUnder(folder, name);
     }
@@ -155,12 +158,4 @@ internal static class ArrivalPlacementStep
         => TreeLinkPort.Identify(arrivalPath) is { } arrival
             && TreeLinkPort.Identify(destination) is { } there
             && arrival == there;
-
-    // Null for a path with no folder above it to speak of, which is the root itself.
-    private static string? FolderOf(string path)
-    {
-        var normalized = PathText.Normalize(path);
-        var cut = normalized.LastIndexOf('/');
-        return cut <= 0 ? null : normalized[..cut];
-    }
 }

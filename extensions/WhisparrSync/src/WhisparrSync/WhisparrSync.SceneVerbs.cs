@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using WhisparrSync.Connection;
+using WhisparrSync.Adding;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Whisparr;
@@ -18,12 +20,12 @@ public sealed partial class WhisparrSync
         AddSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             IExtensionServiceScopeFactory scopes,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -33,9 +35,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await AddSceneResolvedAsync(
-                coveId, known: null, selection: null, whisparr, sceneCards, scopes, ct)
+                coveId, connected, selection: null, sceneCards, scopes, ct)
                 .ConfigureAwait(false));
     }
 
@@ -44,23 +47,20 @@ public sealed partial class WhisparrSync
     // exclusion list is read again, so a selection costs one read of each rather than one per scene.
     private static async Task<SceneActionResult> AddSceneResolvedAsync(
         int coveId,
-        MonitoringTarget? known,
-        SceneExclusionReading? selection,
-        WhisparrAccess whisparr,
+        WhisparrTarget? connected,
+        WhisparrAnswer<IReadOnlySet<string>>? selection,
         LibraryCardIdentityPort sceneCards,
         IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         var (ground, refusal) = await GroundSceneVerbAsync(
-            coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
+            coveId, connected, sceneCards, ct).ConfigureAwait(false);
         if (ground is null)
         {
             return ActionRefused(refusal);
         }
 
-        if (await ExclusionRefusalAsync(ground.Resolved, selection, log, ct).ConfigureAwait(false)
+        if (await ExclusionRefusalAsync(ground.Resolved, selection, ct).ConfigureAwait(false)
             is var excluded and not SceneRefusalKind.None)
         {
             return ActionRefused(excluded);
@@ -76,25 +76,17 @@ public sealed partial class WhisparrSync
         // The indexer list is not read and no verb is refused for it: an absent indexer is the
         // instance's own business.
         //
-        // The root is counted over this scene's own files rather than its studio's, and as System: a
-        // per-principal filter would report a video that holds a file as holding none, and the add
-        // would go to the wrong root with no error.
-        var defaults = await ReadAddDefaultsAsync(
-            target, log, EntityRootThrough(scopes, target, FilesOfVideo(coveId)), ct)
+        // The root is counted over this scene's own files rather than its studio's.
+        var defaults = await AddDefaultsResolver.ForVideoInRequestAsync(scopes, target, coveId, ct)
             .ConfigureAwait(false);
-        if (defaults.Defaults is not { } composeWith)
+        if (defaults.Value is not { } composeWith)
         {
             return ActionRefused(defaults.Refusal);
         }
 
-        var added = await ContainedAsync(
-            () => AddPastDateGateAsync(
-                target.Instance, ground.Resolved.RemoteId, monitored: false, composeWith, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-
-        return Classified(added);
+        return Classified(await new SceneRegistrar(target)
+            .AddAsync(ground.Resolved.RemoteId, monitored: false, composeWith, folder: null, ct)
+            .ConfigureAwait(false));
     }
 
     // Sets the monitored flag and nothing else. The instance is asked to look for nothing now.
@@ -102,11 +94,11 @@ public sealed partial class WhisparrSync
         MonitorSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -116,9 +108,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await SetSceneMonitoringResolvedAsync(
-                monitored: true, coveId, known: null, selection: null, whisparr, sceneCards, ct)
+                monitored: true, coveId, connected, selection: null, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
@@ -127,11 +120,11 @@ public sealed partial class WhisparrSync
         UnmonitorSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -141,9 +134,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await SetSceneMonitoringResolvedAsync(
-                monitored: false, coveId, known: null, selection: null, whisparr, sceneCards, ct)
+                monitored: false, coveId, connected, selection: null, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
@@ -155,11 +149,11 @@ public sealed partial class WhisparrSync
         ExcludeSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -169,9 +163,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await ExcludeSceneResolvedAsync(
-                coveId, known: null, selection: null, whisparr, sceneCards, ct)
+                coveId, connected, selection: null, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
@@ -179,16 +174,13 @@ public sealed partial class WhisparrSync
     // read of it rather than one per scene.
     private static async Task<SceneActionResult> ExcludeSceneResolvedAsync(
         int coveId,
-        MonitoringTarget? known,
+        WhisparrTarget? connected,
         IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
-        WhisparrAccess whisparr,
         LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         var (ground, refusal) = await GroundExclusionVerbAsync(
-            coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
+            coveId, connected, sceneCards, ct).ConfigureAwait(false);
         if (ground is null)
         {
             return ActionRefused(refusal);
@@ -196,20 +188,20 @@ public sealed partial class WhisparrSync
 
         var target = ground.Resolved.Target;
         var remoteId = ground.Resolved.RemoteId;
-        if ((selection ?? await ReadHeldScenesAsync([remoteId], target, log, ct).ConfigureAwait(false))
+        if ((selection ?? await ReadHeldScenesAsync([remoteId], target, ct).ConfigureAwait(false))
             is not { } held)
         {
             return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
         }
 
-        var excludedByAPerson = ground.Held is { ExclusionId: not null, ByDateGate: false };
+        var excludedByAPerson = ground.Held.ByAPerson;
 
         // Unmonitored first: a failure after it leaves a scene that downloads nothing by itself and
         // still offers Exclude, where an excluded scene offers no way to unmonitor it.
         if (held.TryGetValue(remoteId, out var card) && card.Monitored is not false)
         {
             var unmonitored = await SetHeldSceneMonitoredAsync(
-                card.InstanceId, monitored: false, target, log, ct).ConfigureAwait(false);
+                card.InstanceId, monitored: false, target, ct).ConfigureAwait(false);
             if (excludedByAPerson || unmonitored.Refusal is not SceneRefusalKind.None)
             {
                 return unmonitored;
@@ -222,13 +214,10 @@ public sealed partial class WhisparrSync
 
         var title = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false);
 
-        var excluded = await ContainedAsync(
-            () => ground.Held.ExclusionId is { } exclusionId
+        var excluded = target.Counted(
+            await (ground.Held.ExclusionId is { } exclusionId
                 ? target.Instance.TakeOverSceneExclusionAsync(exclusionId, remoteId, title, ct)
-                : target.Instance.AddSceneExclusionAsync(remoteId, title, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
+                : target.Instance.AddSceneExclusionAsync(remoteId, title, ct)).ConfigureAwait(false));
 
         return Classified(excluded);
     }
@@ -239,11 +228,11 @@ public sealed partial class WhisparrSync
         RemoveSceneExclusionAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -253,23 +242,21 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await RemoveSceneExclusionResolvedAsync(
-                coveId, known: null, whisparr, sceneCards, ct)
+                coveId, connected, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
     private static async Task<SceneActionResult> RemoveSceneExclusionResolvedAsync(
         int coveId,
-        MonitoringTarget? known,
-        WhisparrAccess whisparr,
+        WhisparrTarget? connected,
         LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         var (ground, refusal) = await GroundExclusionVerbAsync(
-            coveId, known, whisparr, sceneCards, ct)
+            coveId, connected, sceneCards, ct)
             .ConfigureAwait(false);
         if (ground is null)
         {
@@ -281,13 +268,9 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.SceneIsNotExcluded);
         }
 
-        var removed = await ContainedAsync(
-            () => ground.Resolved.Target.Instance.RemoveSceneExclusionAsync(
-                exclusionId,
-                ct),
-            ground.Resolved.Target,
-            log,
-            ct).ConfigureAwait(false);
+        var removed = ground.Resolved.Target.Counted(
+            await ground.Resolved.Target.Instance.RemoveSceneExclusionAsync(exclusionId, ct)
+                .ConfigureAwait(false));
 
         return Classified(removed);
     }
@@ -299,11 +282,11 @@ public sealed partial class WhisparrSync
         SearchSceneNowAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -313,9 +296,10 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await SearchSceneResolvedAsync(
-                coveId, known: null, selection: null, monitoredOnly: false, whisparr, sceneCards, ct)
+                coveId, connected, selection: null, monitoredOnly: false, sceneCards, ct)
                 .ConfigureAwait(false));
     }
 
@@ -325,23 +309,20 @@ public sealed partial class WhisparrSync
     // runs a search posted through its API either way.
     private static async Task<SceneActionResult> SearchSceneResolvedAsync(
         int coveId,
-        MonitoringTarget? known,
-        SceneExclusionReading? selection,
+        WhisparrTarget? connected,
+        WhisparrAnswer<IReadOnlySet<string>>? selection,
         bool monitoredOnly,
-        WhisparrAccess whisparr,
         LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         var (ground, refusal) = await GroundSceneVerbAsync(
-            coveId, known, whisparr, sceneCards, ct).ConfigureAwait(false);
+            coveId, connected, sceneCards, ct).ConfigureAwait(false);
         if (ground is null)
         {
             return ActionRefused(refusal);
         }
 
-        if (await ExclusionRefusalAsync(ground.Resolved, selection, log, ct).ConfigureAwait(false)
+        if (await ExclusionRefusalAsync(ground.Resolved, selection, ct).ConfigureAwait(false)
             is var excluded and not SceneRefusalKind.None)
         {
             return ActionRefused(excluded);
@@ -352,7 +333,7 @@ public sealed partial class WhisparrSync
             return ActionRefused(SceneRefusalKind.WhisparrIsNotMonitoringThisScene);
         }
 
-        return await SearchRowAsync(ground.Row, ground.Resolved.Target, log, ct)
+        return await SearchRowAsync(ground.Row, ground.Resolved.Target, ct)
                 .ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed
@@ -362,7 +343,8 @@ public sealed partial class WhisparrSync
             SceneSearchOutcome.NoEntry
                 => ActionRefused(SceneRefusalKind.WhisparrHasNoEntryForScene),
             SceneSearchOutcome.DidNotReach => ActionRefused(SceneRefusalKind.DidNotReachWhisparr),
-            _ => ActionRefused(SceneRefusalKind.InstanceRefused),
+            SceneSearchOutcome.Declined => ActionRefused(SceneRefusalKind.InstanceRefused),
+            _ => throw new UnreachableException(),
         };
     }
 }

@@ -78,11 +78,12 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 /// The library path, as the instance sees it, that has no root folder of the instance in it. Null
 /// beside every other refusal.
 /// </param>
+// JsonRequired says in the wire document that an answer always carries the member.
 public sealed record AddAllMissingEnqueued(
     string? JobId,
     MonitorRefusalKind Refusal,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null);
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null);
 
 /// <summary>Which verb one bulk gesture carries.</summary>
 /// <remarks>
@@ -128,55 +129,6 @@ public enum MonitorBulkVerb
 /// </remarks>
 public sealed record MonitorBulkRequest(
     string? EntityType, MonitorBulkVerb? Verb, MonitorScope? Scope, int[]? EntityIds);
-
-/// <summary>What one selected entity's turn in a batch produced.</summary>
-public sealed record MonitorBulkOutcome(int CoveId, MonitorRefusalKind Refusal);
-
-/// <summary>How one batch ended.</summary>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum MonitorBulkOutcomeKind
-{
-    /// <summary>Every selected entity had its turn.</summary>
-    Completed,
-
-    /// <summary>The batch was stopped part way, and what it had already done stands.</summary>
-    Cancelled,
-
-    /// <summary>There was nothing selected to act on, so nothing was done.</summary>
-    NothingSelected,
-
-    /// <summary>Whisparr stopped answering part way, so the entities after it had no turn.</summary>
-    StoppedAnswering,
-}
-
-/// <summary>One batch's per-entity outcomes, in the order the ids were supplied.</summary>
-/// <remarks>
-/// The order is the supplied one and is never grouped or sorted: a reader matches this list against
-/// the selection they made, and a list ordered by outcome cannot be matched against anything.
-/// <para>
-/// It carries one entry per distinct id, so its length is bounded by the selection, which the route
-/// caps before any of this runs.
-/// </para>
-/// </remarks>
-public sealed record MonitorBulkRun(
-    MonitorBulkOutcomeKind Outcome, IReadOnlyList<MonitorBulkOutcome> Outcomes)
-{
-    /// <summary>A batch that had nothing to act on.</summary>
-    public static MonitorBulkRun NothingSelected { get; } =
-        new(MonitorBulkOutcomeKind.NothingSelected, []);
-
-    /// <summary>A batch every selected entity had its turn in.</summary>
-    public static MonitorBulkRun Completed(IReadOnlyList<MonitorBulkOutcome> outcomes)
-        => new(MonitorBulkOutcomeKind.Completed, outcomes);
-
-    /// <summary>A batch stopped part way, keeping what it had already recorded.</summary>
-    public static MonitorBulkRun Cancelled(IReadOnlyList<MonitorBulkOutcome> outcomes)
-        => new(MonitorBulkOutcomeKind.Cancelled, outcomes);
-
-    /// <summary>A batch Whisparr stopped answering part way, keeping what it had already recorded.</summary>
-    public static MonitorBulkRun StoppedAnswering(IReadOnlyList<MonitorBulkOutcome> outcomes)
-        => new(MonitorBulkOutcomeKind.StoppedAnswering, outcomes);
-}
 
 /// <summary>Why a monitor could not be applied, or that it was.</summary>
 /// <remarks>
@@ -352,11 +304,11 @@ public sealed record EntityMonitoringView(
     MonitorRefusalKind Refusal,
     MonitorScope? Scope,
     MetadataSource? Source,
-    string? WhisparrUrl = null,
-    bool? ReadsCatalogue = null,
-    string? JobId = null,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null)
+    [property: JsonRequired] string? WhisparrUrl = null,
+    [property: JsonRequired] bool? ReadsCatalogue = null,
+    [property: JsonRequired] string? JobId = null,
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)

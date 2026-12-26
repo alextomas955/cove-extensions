@@ -1,22 +1,23 @@
+import { expect } from "@cove-extensions/e2e";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { randomUUID } from "node:crypto";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOT,
   IMPORT_BANNER_ROUTE,
   SETTINGS_PAGE_PATH,
   WHISPARR_ROOT,
 } from "../../lib/contract.mjs";
+import { videoPathsIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
   deliveryNaming,
   sizeOnDisk,
-  videoPathsIn,
-  visit,
   whisparrCaller,
-} from "../../lib/steps.mjs";
+} from "../../lib/delivery-steps.mjs";
+import { visit } from "../../lib/page-steps.mjs";
 
 const BANNER_HEADING = "Cove did not import these files from Whisparr";
 

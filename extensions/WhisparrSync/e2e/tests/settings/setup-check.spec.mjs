@@ -1,6 +1,8 @@
 // The setup check against a live instance whose own settings are changed under it. The fixture
 // starts from an instance that passes every check, and each step breaks one setting, so the check
 // that reads it is the only one that fails.
+import { expect } from "@cove-extensions/e2e";
+
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
@@ -14,11 +16,16 @@ import {
   SETUP_STEP_CHECKS,
   STATUS_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
-import { checkSetupAgain, hostDetailTabs, visit } from "../../lib/steps.mjs";
-import { monitorStudio, whisparrTab } from "../../lib/page-steps.mjs";
-import { mediaManagement, setHardLinks, setRenameFolders } from "../../lib/whisparr-instance.mjs";
+import {
+  checkSetupAgain,
+  hostDetailTabs,
+  monitorStudio,
+  visit,
+  whisparrTab,
+} from "../../lib/page-steps.mjs";
+import { changeMediaManagement, mediaManagement } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
@@ -63,7 +70,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   const { api, instance, studio, studioMonitored } = connected;
 
   // Renaming goes first because its sentence is the longer one, which the viewport check needs.
-  await setRenameFolders(instance, true);
+  await changeMediaManagement(instance, { autoRenameFolders: true });
   await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
   const blockSentence = setupIncompleteReason("renaming");
 
@@ -93,7 +100,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   // The host clips its entity hero, where the control sits. The panel around the menu is what must
   // be on screen: on a short window it scrolls the rows inside it. A ratio of one misses on a
   // fractional pixel.
-  await expect(menu.locator("xpath=..")).toBeInViewport({ ratio: 0.99 });
+  await expect(menu.locator("xpath=ancestor::*[parent::body]")).toBeInViewport({ ratio: 0.99 });
   // The box states the first sentence as its heading, apart from the rest.
   const whatToDo = blockSentence.slice(blockSentence.indexOf(". ") + 2);
   await expect(page.getByRole("status").filter({ hasText: whatToDo })).toBeInViewport({
@@ -104,13 +111,13 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await fixIt(page, SETTING_FIX.renameFolders);
 
   const linking = await mediaManagement(instance);
-  await setHardLinks(instance, false);
+  await changeMediaManagement(instance, { copyUsingHardlinks: false });
   await expectOnlyFailing(page, baseUrl, "hardLinks", SETTING_FIX.hardLinks);
   await fixIt(page, SETTING_FIX.hardLinks);
   expect(
     await mediaManagement(instance),
     "the button changed another media management setting",
-  ).toEqual({ ...linking, enableMediaInfo: false });
+  ).toEqual(linking);
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 });

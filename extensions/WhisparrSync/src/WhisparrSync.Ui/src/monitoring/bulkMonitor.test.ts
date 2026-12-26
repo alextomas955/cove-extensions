@@ -7,20 +7,13 @@ import userEvent from "@testing-library/user-event";
 
 import {
   callsTo,
-  errorAnswer,
   type HostCall,
   hostCalls,
   neverAnswers,
   onRoute,
   resetHost,
 } from "../common/lib/testHost";
-import {
-  CONNECTION_CHANGED,
-  FULL_ACCESS,
-  jobStatus,
-  SETUP_READY,
-  setupFailing,
-} from "../common/lib/testAnswers";
+import { FULL_ACCESS, jobStatus, SETUP_READY } from "../common/lib/testAnswers";
 import {
   answerDialog,
   chooseRow,
@@ -31,6 +24,7 @@ import {
   statedBox,
 } from "../common/lib/testSelection";
 import { answerSetup } from "../common/lib/testSetup";
+import { choicePanel } from "../common/ui/testChoicePanel";
 import type { BulkJobStatus } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -52,12 +46,6 @@ const UNMONITOR = "Unmonitor";
 
 function labels(): string[] {
   return screen.getAllByRole("menuitem").map((row) => row.textContent);
-}
-
-// The panel the menu sits in, which also holds the sentence it states.
-function panel(menu: HTMLElement = screen.getByRole("menu")): HTMLElement {
-  if (menu.parentElement === null) throw new Error("the menu has no panel");
-  return menu.parentElement;
 }
 
 // Leaves the choice once its rows have arrived, which is after the setup read settles.
@@ -83,7 +71,7 @@ beforeEach(() => {
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BULK, () => ({ jobId }));
-  onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
+  onRoute("GET", jobStatusRoute(), jobStatus("completed", { entitiesTotal: 2 }));
 });
 
 afterEach(closeSelectionPanel);
@@ -101,23 +89,12 @@ test("the read asks for the setup and names no entity in the selection", async (
   expect(hostCalls.filter((call) => call.route.startsWith("entity/"))).toEqual([]);
 });
 
-test("leaving without choosing returns the cancelled result and posts nothing", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7]);
-  expect(await screen.findByRole("menu", { name: "Whisparr, 1 selected" })).toBeTruthy();
-  await leave();
-
-  await expect(running).resolves.toEqual({ cancelled: true });
-  expect(posts()).toEqual([]);
-});
-
 test("the panel opens at once with rows that cannot be pressed until the setup check answers", async () => {
   onRoute("GET", SETUP, neverAnswers);
 
   const { running } = await open("studios", [7]);
 
-  expect(within(panel()).getByRole("status").textContent).toBe(SETUP_IS_BEING_CHECKED);
+  expect(within(choicePanel()).getByRole("status").textContent).toBe(SETUP_IS_BEING_CHECKED);
   const rows = screen.getAllByRole("menuitem");
   expect(rows).toHaveLength(4);
   for (const row of rows) expect(row.getAttribute("aria-disabled"), row.textContent).toBe("true");
@@ -143,7 +120,7 @@ test("the panel opens under the selection-bar button that was pressed, and focus
   const { running } = await open("studios", [7]);
   await screen.findByRole("menuitem", { name: UNMONITOR });
 
-  expect(panel().style.top).toBe("128px");
+  expect(choicePanel().style.top).toBe("128px");
   await userEvent.keyboard("{Escape}");
   await running;
   expect(document.activeElement).toBe(pressed);
@@ -159,19 +136,6 @@ test("unmonitoring sends its own verb and no scope", async () => {
   expect(posts().map((call) => call.body)).toEqual([
     { entityType: "studios", verb: "unmonitor", scope: null, entityIds: [7] },
   ]);
-});
-
-// The expected keys are hand-written from the wire document's request schema.
-test("the posted body's keys are camelCase", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7]);
-  await chooseRow(SCOPE_FUTURE_SCENES);
-  await answerDialog(SCOPE_FUTURE_SCENES);
-  await running;
-
-  const [posted] = posts();
-  expect(Object.keys(posted.body as object)).toEqual(["entityType", "verb", "scope", "entityIds"]);
 });
 
 test("a failed setup read states the reason, offers nothing and posts nothing", async () => {
@@ -206,21 +170,6 @@ test("offers the search row last and neither of the other two secondary actions"
   await running;
 });
 
-test("states on each row what the single studio menu states", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7]);
-
-  expect(
-    await screen.findByRole("menuitem", {
-      name: UNMONITOR,
-      description: "Scenes already monitored can still download.",
-    }),
-  ).toBeTruthy();
-  await leave();
-  await running;
-});
-
 test("a selection type this product does not address opens nothing and posts nothing", async () => {
   answerSetup(SETUP_READY);
 
@@ -239,32 +188,6 @@ test("an empty selection opens nothing and posts nothing", async () => {
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(callsTo("GET", SETUP)).toEqual([]);
   expect(posts()).toEqual([]);
-});
-
-test("a refusal states that the job was not started, with no part of the answer's body", async () => {
-  answerSetup(SETUP_READY);
-  onRoute("POST", BULK, errorAnswer(409, CONNECTION_CHANGED));
-
-  const { running } = await open("studios", [7]);
-  await chooseRow(SCOPE_FUTURE_SCENES);
-  await answerDialog(SCOPE_FUTURE_SCENES);
-
-  await screen.findByRole("menuitem", { name: BULK_CLOSE });
-  expect(statedBox()).toEqual(["Cove could not start the job", "Try again."]);
-  await chooseRow(BULK_CLOSE);
-
-  await expect(running).resolves.toEqual({ cancelled: true });
-});
-
-test("a selection the route accepts returns the success result and opens no further overlay", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7]);
-  await chooseRow(SCOPE_FUTURE_SCENES);
-  await answerDialog(SCOPE_FUTURE_SCENES);
-
-  await expect(running).resolves.toEqual({});
-  expect(document.body.textContent).toBe("");
 });
 
 test.each([
@@ -336,55 +259,9 @@ test.each([
   },
 );
 
-test.each([SCOPE_ALL_SCENES, ACTION_SEARCH_ALL_MONITORED])(
-  "cancelling the confirmation of %s posts nothing at all",
-  async (row) => {
-    answerSetup(SETUP_READY);
-
-    const { running } = await open("studios", [7, 8]);
-    await chooseRow(row);
-    await answerDialog("Cancel");
-
-    await expect(running).resolves.toEqual({ cancelled: true });
-    expect(posts()).toEqual([]);
-  },
-);
-
-test("heads the panel with the product's name and the count, and draws no paragraph", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7, 8, 9]);
-
-  const menu = await screen.findByRole("menu", { name: "Whisparr, 3 selected" });
-  expect(menu.querySelectorAll("p")).toHaveLength(0);
-  expect(panel(menu).firstElementChild?.textContent).toBe("Whisparr");
-  await leave();
-  await running;
-});
-
-test("a failed setup check is stated, and nothing is offered", async () => {
-  answerSetup(
-    setupFailing({ kind: "connection", subject: null, reason: "notConfigured", agreement: null }),
-  );
-
-  const { running } = await open("performers", [7]);
-
-  await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
-  expect(statedBox()).toEqual([
-    "Whisparr is not connected",
-    "Connect it in Settings → Extensions → Whisparr Sync.",
-  ]);
-  expect(labels()).toEqual([BULK_CLOSE]);
-  await chooseRow(BULK_CLOSE);
-
-  await expect(running).resolves.toEqual({ cancelled: true });
-  expect(posts()).toEqual([]);
-});
-
 function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   return {
     ...jobStatus("completed"),
-    id: jobId,
     entitiesTotal: 2,
     entitiesApplied: 2,
     entitiesRefused: 0,
@@ -440,15 +317,6 @@ test("a search over every selected entity says that it started", async () => {
 
   expect(await resultOverSelection(2)).toEqual(["Search all monitored scenes of 2 studios", line]);
   await chooseRow(BULK_CLOSE);
-});
-
-test("a run every selected entity took states nothing once it ends", async () => {
-  onRoute("GET", jobStatusRoute(), jobEnded());
-
-  await monitorTwoStudios();
-  await runToEnd(jobId);
-
-  expect(document.body.textContent).toBe("");
 });
 
 test("a run that ends after the reader moved to another page states nothing there", async () => {

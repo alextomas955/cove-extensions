@@ -94,8 +94,8 @@ public sealed class EntityCatalogueReadTests
     }
 
     private static string ListNotRead(string failure)
-        => $"[WhisparrSync] the scene list of a studio or performer was not read from Whisparr ({failure}); none "
-            + "of its scenes is known";
+        => $"[WhisparrSync] Whisparr at whisparr gave no usable answer about the scenes of a studio or "
+            + $"performer ({failure})";
 
     private static IEnumerable<string> LinesOf(WhisparrSyncHost host)
         => host.Log.Lines.Where(line => line.Level >= LogLevel.Warning).Select(line => line.Message);

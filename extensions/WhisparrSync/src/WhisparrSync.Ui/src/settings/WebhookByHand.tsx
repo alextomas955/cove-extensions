@@ -1,4 +1,10 @@
-/** The steps to add the import webhook by hand: its URL and its secret, each with a control that copies it. */
+/**
+ * The steps to add the import webhook by hand: its URL and its secret, each with a control that
+ * copies it.
+ *
+ * Neither the URL shown nor the one copied carries the secret. A webhook added by hand carries it
+ * in a header, as a registration does.
+ */
 import { useState } from "react";
 import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 

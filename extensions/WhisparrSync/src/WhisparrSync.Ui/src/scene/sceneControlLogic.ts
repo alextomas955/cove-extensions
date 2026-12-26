@@ -116,7 +116,7 @@ function heldControls(
   state: "monitored" | "unmonitored",
   monitoring: SceneControl,
 ): Pick<SceneControls, "controls" | "caption"> {
-  if (view.download != null && !downloadHasFailed(view.download)) {
+  if (view.download !== null && !downloadHasFailed(view.download)) {
     return { controls: [monitoring], caption: null };
   }
   return { controls: [monitoring, control("search")], caption: downloadCaption(view, state) };

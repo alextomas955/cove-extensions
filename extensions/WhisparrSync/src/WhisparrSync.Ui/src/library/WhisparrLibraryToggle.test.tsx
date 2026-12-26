@@ -110,7 +110,10 @@ test("the reason comes back with a second press, while the blank card is still o
 
 // The host reports cards on the page while none registered: a display mode with no card slot. A
 // filter that matched nothing registers no card either, and there Grid is already showing.
-test("a page with no cards gets no display-mode sentence", async () => {
+test.each([
+  ["with no cards", { totalCount: 0 }],
+  ["on its way", { isLoading: true }],
+])("a page %s gets no display-mode sentence", async (_named, page) => {
   act(() => {
     toggleLibraryStatus();
   });
@@ -118,12 +121,9 @@ test("a page with no cards gets no display-mode sentence", async () => {
   // Found by the display-mode sentence first, so the case cannot pass before the control settled.
   const button = await screen.findByRole("button", { name: NO_PLACE_FOR_A_BADGE });
 
-  rerender(<WhisparrLibraryToggle {...STUDIOS_PAGE} totalCount={0} />);
+  rerender(<WhisparrLibraryToggle {...STUDIOS_PAGE} {...page} />);
 
-  expect(
-    button.getAttribute("aria-label"),
-    "the control told the reader to switch to Grid on a page with no cards",
-  ).toBe(HIDE_WHISPARR_STATUS);
+  expect(button.getAttribute("aria-label")).toBe(HIDE_WHISPARR_STATUS);
 });
 
 // The reason of a kind is held until its cards are read again, so a page on its way could state it.

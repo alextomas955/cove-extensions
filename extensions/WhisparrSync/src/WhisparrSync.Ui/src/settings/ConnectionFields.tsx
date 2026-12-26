@@ -1,6 +1,5 @@
 /**
- * The connection's own fields and what the last test of them answered, drawn by the first-run step
- * and by the connection controls.
+ * The connection's own fields, drawn by the first-run step and by the connection controls.
  *
  * The API key travels in only. No prop can carry a stored key, so the pill reports presence and
  * never a value.

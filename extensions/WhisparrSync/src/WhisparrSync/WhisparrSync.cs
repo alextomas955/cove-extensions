@@ -8,10 +8,12 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
@@ -24,6 +26,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
     // Identity and metadata come from extension.json, which the host applies to this instance
     // (IManifestAware.ApplyManifest) before it reads any of them. The host reads each value straight
     // off the property, so an override declared here overrides the manifest silently.
+
+    private ExtensionIdentity Identity => new(Id, Name);
 
     // Null until InitializeAsync, which the host calls before it dispatches any event.
     private IExtensionServiceScopeFactory? _scopes;
@@ -40,45 +44,30 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // The host stands the AddHttpClient stack up before this call.
         WhisparrTransport.Register(services);
 
-        // The address and key are a stored setting read per request, so an instance registered here
-        // would predate the connection it describes.
-        services.AddTransient<WhisparrClientSource>(services =>
-        {
-            var transport = services.GetRequiredService<WhisparrTransport>();
-            var log = services.GetRequiredService<ILogger<WhisparrInstance>>();
-            return binding => new WhisparrInstance(binding, transport, log);
-        });
-
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(_ => Identity);
 
-        services.AddScoped(services => new WhisparrAccess(
-            services.GetRequiredService<OptionsStore>(),
-            services.GetRequiredService<CredentialPort>(),
-            services.GetRequiredService<WhisparrClientSource>(),
-            services.GetRequiredService<MetadataSourcePort>(),
-            services.GetRequiredService<SetupReadingHold>(),
-            _log));
-        services.AddScoped<BackgroundWork>();
-        services.AddScoped<OptionsWriting>();
+        services.AddScoped<WhisparrTargets>();
+        services.AddScoped<AddDefaultsResolver>();
+        services.AddSingleton<JobQueue>();
+        services.AddScoped<EntityJobs>();
+        services.AddScoped<SetupRecheck>();
+        services.AddScoped<SelectionRun>();
+        AddJobs(services);
+        services.AddScoped<OptionsWriter>();
         services.AddScoped<CallbackAddressing>();
         services.AddScoped<CallbackRegistering>();
-        services.AddScoped(services => new CallbackRepair(
-            services.GetRequiredService<CallbackAddressing>(),
-            services.GetRequiredService<CallbackRegistering>(),
-            Id));
+        services.AddScoped<CallbackRepair>();
         services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<CredentialPort>();
         services.AddScoped<CallbackSecretPort>();
-        services.AddScoped(services => new NotificationPort(
-            services.GetRequiredService<WhisparrClientSource>(),
-            CallbackRoute,
-            services.GetRequiredService<ILogger<NotificationPort>>()));
+        services.AddScoped<NotificationPort>();
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<EntityIdentityPort>();
         services.AddScoped<EntityFolderPort>();
-        services.AddScoped<EntitySceneIdentityPort>();
+        services.AddScoped<EntityRoot>();
 
         // Singletons because each holds state spanning more than one request. Per scope a gate would
         // hold back no other request, a locked metadata source would be asked for again on every
@@ -93,7 +82,9 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<ReportedRootPort>();
 
+        services.AddScoped<LibraryRoots>();
         services.AddScoped<CoveLibraryPort>();
+        services.AddScoped<ArrivedFiles>();
         // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
         // batch held per scope would be a batch per delivery.
         services.AddSingleton<FollowUpScanCoalescer>();
@@ -110,9 +101,9 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<BackstopPass>();
         services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
-            services.GetRequiredService<ReportedRootPort>(),
+            services.GetRequiredService<ArrivedFiles>(),
             services.GetRequiredService<CoveLibraryPort>(),
-            services.GetRequiredService<OptionsWriting>(),
+            services.GetRequiredService<OptionsWriter>(),
             services.GetRequiredService<ImportFollowUp>(),
             services.GetRequiredService<ProviderEndpointPort>(),
             services.GetRequiredService<SerialGate<ImportCore>>(),
@@ -142,6 +133,25 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         services.AddMissingProviders();
         services.AddMissingDerivation();
+    }
+
+    // A job is made in the scope it runs in. Each one reaches the log and the settable limits through
+    // this instance.
+    private void AddJobs(IServiceCollection services)
+    {
+        services.AddSingleton(this);
+        services.AddScoped<MonitorSelectionJob>();
+        services.AddScoped<SceneSelectionJob>();
+        services.AddScoped<MissingSelectionJob>();
+        services.AddScoped<MissingListJob>();
+        services.AddScoped<AddMyScenesJob>();
+        services.AddScoped<LinkEntityFilesJob>();
+        services.AddScoped<LinkSceneFileJob>();
+        services.AddScoped<SceneLinking>();
+        services.AddScoped<LinkAddedFilesJob>();
+        services.AddScoped<LinkDownloadsJob>();
+        services.AddScoped<SyncLibraryToWhisparrJob>();
+        services.AddScoped<CountWhatWouldSyncJob>();
     }
 
     public override async Task InitializeAsync(

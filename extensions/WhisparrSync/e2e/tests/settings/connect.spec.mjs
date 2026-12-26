@@ -1,14 +1,15 @@
 // Connect on the settings page, against a running Whisparr that nothing has connected yet.
+import { expect } from "@cove-extensions/e2e";
 import { startWhisparr } from "@cove-extensions/e2e/whisparr";
 
-import { expect, SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_STATUS_ROUTE,
   EXTENSION_ID,
   SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
 } from "../../lib/contract.mjs";
-import { visit } from "../../lib/steps.mjs";
+import { visit } from "../../lib/page-steps.mjs";
 
 const STATUS_PATH = "/api/v5/system/status";
 

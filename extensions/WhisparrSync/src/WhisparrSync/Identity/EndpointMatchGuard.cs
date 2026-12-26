@@ -13,7 +13,7 @@ namespace WhisparrSync.Identity;
 /// with the host on exactly the inputs the simplification covers.
 /// </para>
 /// </remarks>
-public static class EndpointMatchGuard
+internal static class EndpointMatchGuard
 {
     /// <summary>Whether <paramref name="a"/> and <paramref name="b"/> name the same source.</summary>
     public static bool SameSource(string? a, string? b)

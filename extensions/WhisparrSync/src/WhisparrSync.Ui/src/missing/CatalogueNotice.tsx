@@ -7,6 +7,11 @@
 import { useId } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
+import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { DisabledControl } from "../common/ui/DisabledControl";
+import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
+import { OutcomeLine } from "../common/ui/OutcomeLine";
+import type { OpenGap } from "./catalogueGapLogic";
 import {
   ADD_ALL_SCENES_TO_WHISPARR,
   ADD_THEM_ALL,
@@ -15,31 +20,22 @@ import {
   catalogueAddProgress,
   catalogueShortfall,
   LIST_CAN_BE_INCOMPLETE,
-  LIST_EVERY_SCENE_DID_NOT_TAKE,
   LIST_IS_INCOMPLETE,
-  WAITING_FOR_WHISPARR,
-  WHISPARR_DOES_NOT_ADD_EVERY_SCENE,
   WHISPARR_IS_ADDING_SCENES,
-} from "../common/ui/copy";
-import { DisabledControl } from "../common/ui/DisabledControl";
-import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
-import type { CatalogueGap } from "./missingIngestLogic";
-import { fillNames } from "./missingStatesLogic";
-import type { TrackState } from "./useMissing";
+  whisparrDoesNotAddEveryScene,
+} from "./missingCopy";
 
 export function CatalogueNotice({
   gap,
-  provider,
   entityName,
   canChange,
   setupReason,
   coveLinks,
-  track,
+  inFlight,
+  failure,
   onAdd,
 }: Readonly<{
-  gap: CatalogueGap;
-  provider: string;
+  gap: OpenGap;
   entityName: string;
   /** False for an account that cannot change Whisparr, which is offered no control. */
   canChange: boolean;
@@ -47,14 +43,16 @@ export function CatalogueNotice({
   setupReason: string | null;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
-  track: TrackState;
+  /** Whether an add waits for its answer. */
+  inFlight: boolean;
+  /** Why the last add did not take, or null. */
+  failure: string | null;
   onAdd: () => void;
 }>) {
   const titleId = useId();
   const adding = gap.cause === "adding";
   const offersAdd = !adding && canChange;
-  const inFlight = track.kind === "inFlight";
-  const { title, body } = wordsFor(gap);
+  const { title, body } = wordsFor(gap, entityName);
 
   return (
     <div className="mb-3">
@@ -67,15 +65,11 @@ export function CatalogueNotice({
                 {adding ? <Spinner className="h-4 w-4 text-accent" /> : null}
                 {title}
               </h2>
-              <p>{fillNames(offersAdd ? `${body} ${ADD_THEM_ALL}` : body, provider, entityName)}</p>
+              <p>{offersAdd ? `${body} ${ADD_THEM_ALL}` : body}</p>
             </div>
             {offersAdd ? <p>{ADDING_SCENES_DOWNLOADS_NOTHING}</p> : null}
             {offersAdd ? (
-              <OutcomeLine
-                kind="error"
-                sentence={track.kind === "refused" ? LIST_EVERY_SCENE_DID_NOT_TAKE : null}
-                coveLinks={coveLinks}
-              />
+              <OutcomeLine kind="error" sentence={failure} coveLinks={coveLinks} />
             ) : null}
           </>
         }
@@ -94,11 +88,17 @@ export function CatalogueNotice({
   );
 }
 
-function wordsFor({ cause, listed, counted }: CatalogueGap): { title: string; body: string } {
+function wordsFor(
+  { cause, listed, counted }: OpenGap,
+  entityName: string,
+): { title: string; body: string } {
   if (cause === "adding") {
-    return { title: WHISPARR_IS_ADDING_SCENES, body: catalogueAddProgress(listed, counted) };
+    return {
+      title: WHISPARR_IS_ADDING_SCENES,
+      body: catalogueAddProgress(listed, counted, entityName),
+    };
   }
   return counted === null
-    ? { title: LIST_CAN_BE_INCOMPLETE, body: WHISPARR_DOES_NOT_ADD_EVERY_SCENE }
-    : { title: LIST_IS_INCOMPLETE, body: catalogueShortfall(listed, counted) };
+    ? { title: LIST_CAN_BE_INCOMPLETE, body: whisparrDoesNotAddEveryScene(entityName) }
+    : { title: LIST_IS_INCOMPLETE, body: catalogueShortfall({ listed, counted }, entityName) };
 }

@@ -22,12 +22,7 @@ import {
   WHISPARR_ROOT,
 } from "./contract.mjs";
 import { sharedBetweenBothProducts } from "./tree-steps.mjs";
-import {
-  changeNaming,
-  setHardLinks,
-  setRenameFolders,
-  whisparrEntity,
-} from "./whisparr-instance.mjs";
+import { changeMediaManagement, changeNaming, whisparrEntity } from "./whisparr-instance.mjs";
 import {
   connectWhisparr,
   seedCoveStudio,
@@ -157,11 +152,8 @@ function mediaFor({ ownedMedia, instanceMount }, isolatedCove) {
   return { rootFolder: `${dataMount}/media`, dataVolume, dataMount };
 }
 
-/**
- * Registers the import webhook, then takes a fresh setup reading and refuses one that is not ready.
- * Cove refuses every request that changes Whisparr until the reading it holds is ready.
- */
-export async function setUpForSync(api, isolatedCove) {
+/** Registers the import webhook with the connected instance. */
+export async function registerWebhook(api, isolatedCove) {
   // The address is given because the default is derived from the request that registers, and
   // localhost inside the Whisparr container is Whisparr.
   const registered = await api.post(CALLBACK_REGISTER_ROUTE, {
@@ -169,9 +161,17 @@ export async function setUpForSync(api, isolatedCove) {
   });
   if (registered.json?.status !== "registered") {
     throw new Error(
-      `setUpForSync: the import webhook did not register: ${String(registered.status)} ${String(registered.text).slice(0, 300)}`,
+      `registerWebhook: the import webhook did not register: ${String(registered.status)} ${String(registered.text).slice(0, 300)}`,
     );
   }
+}
+
+/**
+ * Registers the import webhook, then takes a fresh setup reading and refuses one that is not ready.
+ * Cove refuses every request that changes Whisparr until the reading it holds is ready.
+ */
+export async function setUpForSync(api, isolatedCove) {
+  await registerWebhook(api, isolatedCove);
 
   const checked = await api.post(SETUP_CHECK_ROUTE, {});
   if (checked.json?.ready !== true) {
@@ -283,8 +283,12 @@ const connectedTest = base.extend({
         renameScenes: false,
         ...whisparrNaming,
       });
-      await setRenameFolders(instance, false);
-      await setHardLinks(instance, true);
+      // With no media info stored, Whisparr does not hold a short fixture file back as a sample.
+      await changeMediaManagement(instance, {
+        autoRenameFolders: false,
+        copyUsingHardlinks: true,
+        enableMediaInfo: false,
+      });
 
       await connectWhisparr(api, whisparr);
 
@@ -335,11 +339,3 @@ export const test = connectedTest.extend({
     await use(isolatedCove);
   },
 });
-
-export {
-  connectWhisparr,
-  expect,
-  seedCovePerformer,
-  seedCoveStudio,
-  seedCoveVideo,
-} from "./whisparr-sync-fixtures.mjs";

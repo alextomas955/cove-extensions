@@ -28,7 +28,7 @@ namespace WhisparrSync.Import;
 /// other line, so a file whose cause moves it to another line is not listed or counted twice.
 /// </para>
 /// </remarks>
-public static class ImportRefusalProjector
+internal static class ImportRefusalProjector
 {
     /// <summary>
     /// The key a refusal is counted under when no root contained the reported path, or when its
@@ -46,7 +46,6 @@ public static class ImportRefusalProjector
     /// which lets a caller skip a write on a delivery that added no information. Where
     /// <paramref name="onlyIfListed"/> is true, a path no line lists is neither listed nor counted.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="current"/> is null.</exception>
     public static List<ImportRootRefusals> Refuse(
         IReadOnlyList<ImportRootRefusals> current,
         string? root,
@@ -55,8 +54,6 @@ public static class ImportRefusalProjector
         ImportRefusalDelivery? delivery = null,
         bool onlyIfListed = false)
     {
-        ArgumentNullException.ThrowIfNull(current);
-
         var key = CountsAgainstItsRoot(cause) ? ImportRootRefusals.NormaliseRoot(root) : NoReportedRoot;
 
         // Built before anything is compared, so both sides carry the entry's own length bound. A
@@ -113,12 +110,9 @@ public static class ImportRefusalProjector
     /// with an aggregate equal to <paramref name="current"/> when neither is listed, so a working
     /// setup never writes the blob to say nothing changed.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="current"/> is null.</exception>
     public static List<ImportRootRefusals> Succeed(
         IReadOnlyList<ImportRootRefusals> current, string? root, string? path, bool clearsItsRoot = true)
     {
-        ArgumentNullException.ThrowIfNull(current);
-
         var key = clearsItsRoot ? ImportRootRefusals.NormaliseRoot(root) : null;
 
         // Built so the path carries the stored entry's length bound, as in the refusal fold.
@@ -131,13 +125,9 @@ public static class ImportRefusalProjector
     /// A listed path goes only where its cause is still the one shown. A line keeps the refusals
     /// counted since it was shown, and goes when none are left.
     /// </remarks>
-    /// <exception cref="ArgumentNullException">Either argument is null.</exception>
     public static List<ImportRootRefusals> Dismiss(
         IReadOnlyList<ImportRootRefusals> current, IReadOnlyList<ImportBannerRootLine> shown)
     {
-        ArgumentNullException.ThrowIfNull(current);
-        ArgumentNullException.ThrowIfNull(shown);
-
         List<ImportRootRefusals> kept = [];
         foreach (var entry in current)
         {

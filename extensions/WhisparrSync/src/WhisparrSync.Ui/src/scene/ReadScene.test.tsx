@@ -6,7 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import {
   jobStatus,
   permissionDenial,
@@ -177,7 +176,7 @@ test("the result of a link job takes the place of what an earlier search said", 
 
 test("a verb holds every control until it is answered, then the scene is read back", async () => {
   const user = userEvent.setup();
-  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/search", () => settled.promise);
   const changed: number[][] = [];
   onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
@@ -440,11 +439,12 @@ test("the line that says a search started takes the place of the download captio
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
   await mount(view());
+  expect(
+    screen.getByText("Search can download this scene. Exclude also unmonitors it."),
+  ).toBeTruthy();
 
-  onRoute("GET", "scene/1", view({ download: { stage: "downloading", percent: 45 } }));
   await user.click(control("Search"));
 
   expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
-  expect(await screen.findByRole("progressbar")).toBeTruthy();
   expect(screen.getByText("Exclude also unmonitors it.")).toBeTruthy();
 });

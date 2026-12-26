@@ -183,8 +183,9 @@ function changedSince(
   sent: Partial<SettingsDraft>,
   held: Partial<SettingsDraft>,
 ): Partial<SettingsDraft> {
+  const before: Readonly<Record<string, unknown>> = sent;
   const changed: Partial<SettingsDraft> = Object.fromEntries(
-    Object.entries(held).filter(([member, value]) => sent[member as keyof SettingsDraft] !== value),
+    Object.entries(held).filter(([member, value]) => before[member] !== value),
   );
   return "qualityProfile" in changed
     ? { ...changed, qualityProfileAddress: held.qualityProfileAddress }

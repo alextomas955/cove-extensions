@@ -58,6 +58,9 @@ internal static class WhisparrPayloadReader
     internal static string? Text(JsonObject row, string field)
         => row[field] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
+    internal static string? NonBlankText(JsonObject? row, string field)
+        => row is not null && Text(row, field) is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
     // Null where the member is absent or blank. A JSON number renders as its invariant text, so a
     // body spelling one as a number and another as a string reaches the caller in one form.
     internal static string? RenderedText(JsonObject? parent, string member)
@@ -124,12 +127,9 @@ internal static class WhisparrPayloadReader
 
     // A row naming no item type is kept: a studio or performer row carries none.
     internal static bool IsSceneOrUntyped(JsonObject row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        return row["itemType"] is not JsonValue typed
+        => row["itemType"] is not JsonValue typed
             || !typed.TryGetValue<string>(out var itemType)
             || itemType.Equals(SceneItemType, StringComparison.OrdinalIgnoreCase);
-    }
 
     // The scene identifier an import names under member, read the same way from the webhook and
     // from history. An identifier rendered as the number zero is unset. Taken as an identifier it

@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Refusals;
 
@@ -9,4 +11,21 @@ internal readonly record struct Refusal(
     MonitorRefusalKind Kind, string? GoneQualityProfile = null, string? LibraryPath = null)
 {
     public static implicit operator Refusal(MonitorRefusalKind kind) => new(kind);
+
+    // Why a read gave nothing to act on. None where a whole answer arrived, also one that could not be
+    // read: what is missing from it is for the reader of it to say.
+    internal static MonitorRefusalKind OfRead(WhisparrAnswer answer)
+        => answer.Outcome switch
+        {
+            WhisparrOutcome.Accepted or WhisparrOutcome.Unreadable => MonitorRefusalKind.None,
+            WhisparrOutcome.TooLarge => MonitorRefusalKind.AnswerTooLargeToRead,
+            WhisparrOutcome.NoAnswer => MonitorRefusalKind.DidNotReachWhisparr,
+            WhisparrOutcome.Refused or WhisparrOutcome.KeyRejected or WhisparrOutcome.Failed
+                => MonitorRefusalKind.InstanceRefused,
+            _ => throw new UnreachableException(),
+        };
+
+    // Why a write changed nothing, or None where the instance took it.
+    internal static MonitorRefusalKind OfWrite(WhisparrAnswer answer)
+        => answer.Taken ? MonitorRefusalKind.None : OfRead(answer);
 }

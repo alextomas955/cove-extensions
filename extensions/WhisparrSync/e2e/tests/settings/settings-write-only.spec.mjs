@@ -4,9 +4,11 @@
 //
 // The address and the key live in a table this extension owns, so reading them back also shows that
 // the host applied the extension's migrations.
-import { expect, test } from "../../lib/connected-fixture.mjs";
+import { expect } from "@cove-extensions/e2e";
+
+import { test } from "../../lib/connected-fixture.mjs";
 import { DATA_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
-import { callbackSecret } from "../../lib/steps.mjs";
+import { callbackSecret } from "../../lib/delivery-steps.mjs";
 
 const SAVED_KEY = "e2ewriteonly7c41b9a6d2f80e35a1c4";
 const SAVED_ADDRESS = "http://whisparr-not-started:6969";

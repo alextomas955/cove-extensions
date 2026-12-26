@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Options;
 
@@ -21,7 +22,7 @@ namespace WhisparrSync.Options;
 /// </para>
 /// </para>
 /// </remarks>
-public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDisposable
+internal sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ILogger _log = logger;
@@ -41,9 +42,6 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDispos
     /// upgrade behaviour with them. Such a call answers the loaded defaults and does not throw.
     /// </para>
     /// </remarks>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="options"/> or <paramref name="fold"/> is null.
-    /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled.</exception>
     public Task<WhisparrSyncOptions> MutateAsync(
         OptionsStore options,
@@ -78,9 +76,6 @@ public sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDispos
         CancellationToken ct,
         bool replaceUnreadable = false)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(fold);
-
         // Outside the try, so a cancelled wait releases nothing it never took.
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try

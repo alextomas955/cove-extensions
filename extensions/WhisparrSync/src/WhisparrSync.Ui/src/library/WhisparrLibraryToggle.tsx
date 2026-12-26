@@ -5,6 +5,7 @@
  * is never disabled: an unreachable instance changes what it says, not whether it works, and
  * pressing it again re-issues the batch.
  */
+import { nameWithReason } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { LibraryCardKind } from "../wire";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
@@ -45,7 +46,7 @@ export function WhisparrLibraryToggle({ pageKey, totalCount, isLoading, listKey 
   } else if (on && settled) {
     reason = noCardSlotSentence({ totalCount, isLoading, listKey });
   }
-  const spoken = reason === null ? name : `${name}. ${reason}`;
+  const spoken = reason === null ? name : nameWithReason(name, reason);
 
   return (
     <button

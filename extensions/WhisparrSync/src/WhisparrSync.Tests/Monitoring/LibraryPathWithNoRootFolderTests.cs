@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Tests.TestSupport;
 
@@ -46,8 +47,10 @@ public sealed class LibraryPathWithNoRootFolderTests
             ending);
     }
 
-    [Fact]
-    public async Task ASyncWhoseLookupsGetNoAnswerInSuchALibraryFolderStops()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASyncWhoseLookupsGetNoListInSuchALibraryFolderStops(bool lost)
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var folder = host.AddLibraryFolder("/data2");
@@ -58,7 +61,16 @@ public sealed class LibraryPathWithNoRootFolderTests
         }
 
         await StatePathAsync(host, folder, "/data2");
-        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
+        if (lost)
+        {
+            host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
+        }
+        else
+        {
+            host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list")
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : null;
+        }
 
         var ending = (await host.SyncLibraryAsync()).Summaries[^1];
 
@@ -83,6 +95,25 @@ public sealed class LibraryPathWithNoRootFolderTests
             Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
                 .GetValue<string>());
         Assert.StartsWith("/config/clips/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
+    }
+
+    // The file is in neither root folder. Whisparr takes an add for one it cannot reach, and can then
+    // import nothing.
+    [Fact]
+    public async Task ASyncAddsAFileInNoRootFolderToTheOneWhisparrCanReach()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.RootFolders.Clear();
+        host.Whisparr.HoldsRootFolder("/mnt/data/films", accessible: false);
+        host.Whisparr.HoldsRootFolder("/mnt/data/series");
+        await AddSceneAsync(host, "/mnt/data", ExampleLibrary.OwnedScene);
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal(
+            "/mnt/data/series",
+            Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
+                .GetValue<string>());
     }
 
     private static async Task AddSceneAsync(WhisparrSyncHost host, string instancePath, string foreignId)

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import * as copy from "./common/ui/copy";
 import * as libraryCopy from "./library/libraryCopy";
+import * as missingCopy from "./missing/missingCopy";
 import * as monitoringCopy from "./monitoring/monitoringCopy";
 import * as sceneCopy from "./scene/sceneCopy";
 import * as settingsCopy from "./settings/settingsCopy";
@@ -24,11 +25,18 @@ const FORBIDDEN_ANYWHERE = [
   "older version",
 ];
 
-// Every string constant each copy module exports. The sentence-building functions are skipped. A
-// new copy module is spread in here, or none of these checks reads it.
+const NAMES = { provider: "the source", entity: "the entity" };
+
+// Every string constant each copy module exports, and the reasons of the Missing tab's grid with
+// their names filled in. The other sentence-building functions are skipped. A new copy module is
+// spread in here, or none of these checks reads it.
 const CONSTANTS: [string, string][] = Object.entries({
   ...copy,
   ...libraryCopy,
+  ...missingCopy,
+  ...Object.fromEntries(
+    Object.entries(missingCopy.GRID_SENTENCE).map(([kind, sentence]) => [kind, sentence(NAMES)]),
+  ),
   ...monitoringCopy,
   ...sceneCopy,
   ...settingsCopy,

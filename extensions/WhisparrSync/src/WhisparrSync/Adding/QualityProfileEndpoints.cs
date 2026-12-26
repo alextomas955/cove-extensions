@@ -5,23 +5,23 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Adding;
 
 internal static class QualityProfileEndpoints
 {
-    internal static void Map(IEndpointRouteBuilder endpoints, string routeBase)
-        => endpoints.MapGet(routeBase + "/adding/quality-profiles",
+    internal static void Map(IEndpointRouteBuilder endpoints)
+        => endpoints.MapGet("/adding/quality-profiles",
             (ICurrentPrincipalAccessor principal, QualityProfileReader profiles, CancellationToken ct)
                 => ReadAsync(principal, profiles, ct))
             .WithName("WhisparrSyncGetQualityProfiles")
-            .WithTags(WhisparrSync.WireTag)
-            .RequireCovePermission(PermissionMode.Any, WhisparrSync.ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
     private static async Task<Results<Ok<QualityProfilesView>, ForbiddenProblem>> ReadAsync(
         ICurrentPrincipalAccessor principal, QualityProfileReader profiles, CancellationToken ct)
-        => WhisparrSync.HasConfigurePermission(principal)
+        => RoutePermissions.MayConfigure(principal)
             ? TypedResults.Ok(await profiles.ReadAsync(ct).ConfigureAwait(false))
             : new ForbiddenProblem();
 }

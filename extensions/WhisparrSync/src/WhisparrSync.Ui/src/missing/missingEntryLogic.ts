@@ -1,18 +1,31 @@
 /**
- * Pure rules for the panel that adds an entity: which rows exist, what each one is called and
- * says, and which of them asks for confirmation.
+ * Pure rules for adding an entity: which rows the panel has, what each one is called and says, which
+ * of them asks for confirmation, and why an add did not take.
  */
+import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
+import type { Press } from "../common/lib/pressLogic";
 import {
   allScenesConfirmation,
-  ADD_TO_WHISPARR_WITHOUT_MONITORING,
-  ADD_TO_WHISPARR_TRACKS_ONLY,
   ALL_SCENES_DETAIL,
+  CHANGE_DID_NOT_FINISH,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   newReleasesConfirmation,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
 } from "../common/ui/copy";
-import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
+import type {
+  MetadataSource,
+  MissingEntryMode,
+  MissingTrackResult,
+  WhisparrEntityKind,
+} from "../wire";
+import {
+  ADD_TO_WHISPARR_NOT_CONFIRMED,
+  ADD_TO_WHISPARR_WITHOUT_MONITORING,
+  addsWithoutMonitoring,
+  GRID_SENTENCE,
+  type ListNames,
+} from "./missingCopy";
 
 /** What each mode is called. */
 const ENTRY_LABEL: Record<MissingEntryMode, string> = {
@@ -22,10 +35,10 @@ const ENTRY_LABEL: Record<MissingEntryMode, string> = {
 };
 
 /** What a row does that its name does not say. */
-const ENTRY_DETAIL: Record<MissingEntryMode, string> = {
-  trackOnly: ADD_TO_WHISPARR_TRACKS_ONLY,
-  monitorNewReleases: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
-  monitorAllScenes: ALL_SCENES_DETAIL,
+const ENTRY_DETAIL: Record<MissingEntryMode, (kind: WhisparrEntityKind) => string> = {
+  trackOnly: (kind) => addsWithoutMonitoring(`this ${kind}`),
+  monitorNewReleases: () => NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
+  monitorAllScenes: () => ALL_SCENES_DETAIL,
 };
 
 // Every row here covers the one entity whose page the tab is open on.
@@ -66,6 +79,47 @@ export function missingEntryRows(kind: WhisparrEntityKind): readonly MissingEntr
   return ENTRY_MODES[kind].map((mode) => ({
     mode,
     label: ENTRY_LABEL[mode],
-    detail: ENTRY_DETAIL[mode].replace("{entity}", `this ${kind}`),
+    detail: ENTRY_DETAIL[mode](kind),
   }));
+}
+
+export type AddPress = Press<MissingEntryMode, MissingTrackResult>;
+
+/** What an add that did not take is told against. */
+export interface AddAbout {
+  readonly kind: WhisparrEntityKind;
+  /** The source Whisparr identifies the entity by, or null where its last read named none. */
+  readonly source: MetadataSource | null;
+  readonly names: ListNames;
+  /** The tab says why nothing can be sent to Whisparr, which is why Cove did not take the add. */
+  readonly refusalIsStated: boolean;
+}
+
+/** Why the last add did not take, or null where it did, has not answered or the tab says why. */
+export function addFailure(press: AddPress, about: AddAbout): string | null {
+  switch (press.kind) {
+    case "atRest":
+    case "inFlight":
+      return null;
+    case "refused":
+      return about.refusalIsStated ? null : CHANGE_DID_NOT_FINISH;
+    case "unanswered":
+      return CHANGE_DID_NOT_FINISH;
+    case "answered":
+      return answeredFailure(press.answer, about);
+  }
+}
+
+function answeredFailure(answer: MissingTrackResult, about: AddAbout): string | null {
+  switch (answer.refusal) {
+    // As the grid says it.
+    case "noIdentityInThisNamespace":
+      return GRID_SENTENCE.noProviderIdForEntity(about.names);
+    case "didNotReachWhisparr":
+      return CHANGE_DID_NOT_FINISH;
+    case "instanceDidNotReportTheChange":
+      return ADD_TO_WHISPARR_NOT_CONFIRMED;
+    default:
+      return describeMonitorRefusal(answer, about, "action");
+  }
 }

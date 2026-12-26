@@ -33,7 +33,6 @@ import type {
   WhisparrSyncSettingsSaveResult,
   WhisparrSyncSettingsView,
 } from "../../wire";
-import type { Sent } from "./testRoutes";
 
 export const WHISPARR_VERSION = "5.0.0.320";
 
@@ -186,8 +185,8 @@ export function bannerOf(...roots: ImportBannerRootLine[]): ImportBannerView {
  * monitoring read carries `readsCatalogue` and `whisparrUrl`.
  */
 export function monitoringView(
-  overrides: Partial<Sent<EntityMonitoringView>> = {},
-): Sent<EntityMonitoringView> {
+  overrides: Partial<EntityMonitoringView> = {},
+): EntityMonitoringView {
   return {
     kind: "studio",
     present: true,
@@ -208,12 +207,12 @@ export function monitoringView(
 export function monitoringRefused(
   refusal: Exclude<MonitorRefusalKind, "none">,
   source: MetadataSource | null = null,
-): Sent<EntityMonitoringView> {
+): EntityMonitoringView {
   return monitoringView({ present: null, refusal, source });
 }
 
 /** A scene Whisparr holds and does not monitor. */
-export function sceneDetail(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
+export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailView {
   return {
     refusal: "none",
     state: "unmonitored",
@@ -235,9 +234,7 @@ export function jobStatus(
   overrides: Partial<Omit<BulkJobStatus, "status">> = {},
 ): BulkJobStatus {
   return {
-    id: "job-1",
     status,
-    progress: status === "completed" ? 1 : 0,
     error: null,
     summary: null,
     entitiesTotal: null,
@@ -249,9 +246,7 @@ export function jobStatus(
 }
 
 /** The status of the cards one library page asked about. */
-export function libraryStatus(
-  overrides: Partial<Sent<LibraryStatusView>> = {},
-): Sent<LibraryStatusView> {
+export function libraryStatus(overrides: Partial<LibraryStatusView>): LibraryStatusView {
   return {
     kind: "video",
     rows: [],
@@ -263,7 +258,7 @@ export function libraryStatus(
 }
 
 /** A scene the metadata source lists and Whisparr does not hold. */
-export function missingCard(overrides: Partial<Sent<MissingCard>> = {}): Sent<MissingCard> {
+export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
   return {
     providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
     title: "A scene the library does not hold",
@@ -281,7 +276,7 @@ export function missingCard(overrides: Partial<Sent<MissingCard>> = {}): Sent<Mi
 }
 
 /** A Missing tab page that was read and lists nothing. */
-export function missingPage(overrides: Partial<Sent<MissingPageView>> = {}): Sent<MissingPageView> {
+export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPageView {
   return {
     cards: [],
     catalogueSize: 0,

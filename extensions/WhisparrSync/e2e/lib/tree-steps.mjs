@@ -3,6 +3,7 @@
 //
 // Files are compared by identity rather than by name: a second name for one file and a second copy of
 // it look alike in a listing.
+import { COVE_SHARED, OTHER_DRIVE } from "./contract.mjs";
 
 /**
  * What the folder at the top of a library root holding this extension's tree is called. Transcribed,
@@ -34,6 +35,20 @@ async function shell(container, line) {
  */
 export async function sharedBetweenBothProducts(container, root) {
   await shell(container, `chmod -R a+rwX '${root}'`);
+}
+
+/**
+ * Lets Cove write the library root on its other drive, which a restart of Cove leaves to root, and
+ * refuses a drive that is the same filesystem as the shared root.
+ */
+export async function openOtherDrive(container) {
+  await sharedBetweenBothProducts(container, OTHER_DRIVE);
+  const { device } = await identityOf(container, OTHER_DRIVE);
+  if (device === (await identityOf(container, COVE_SHARED)).device) {
+    throw new Error(
+      `tree-steps: ${COVE_SHARED} and ${OTHER_DRIVE} are one filesystem, device ${device}`,
+    );
+  }
 }
 
 /** Renames `path` to `to`, as a reader or the Renamer does within one drive. */
@@ -106,7 +121,7 @@ export async function ignoreFileIn(container, treeRoot) {
 export async function distinctMediaUnder(container, root) {
   const counted = await shell(
     container,
-    `find '${root}' -type f -name '*.mp4' -printf '%i\\n' 2>/dev/null | sort -u | wc -l`,
+    String.raw`find '${root}' -type f -name '*.mp4' -printf '%i\n' 2>/dev/null | sort -u | wc -l`,
   );
   return Number(counted.trim());
 }

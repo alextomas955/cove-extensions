@@ -91,7 +91,8 @@ public enum WhisparrEntityState
 /// the studio and performer path: a file is a fact about one scene, and no answer on that path
 /// carries one.
 /// </param>
-public sealed record LibraryCardReading(WhisparrEntityState State, bool? InLibrary = null);
+// JsonRequired says in the wire document that an answer always carries the member.
+public sealed record LibraryCardReading(WhisparrEntityState State, [property: JsonRequired] bool? InLibrary = null);
 
 /// <summary>One requested card's answer.</summary>
 /// <remarks>
@@ -120,5 +121,5 @@ public sealed record LibraryStatusView(
     LibraryCardKind Kind,
     IReadOnlyList<LibraryStatusRow> Rows,
     LibraryStatusRefusalKind Refusal,
-    bool MoreNotAnswered = false,
-    MetadataSource? Source = null);
+    [property: JsonRequired] bool MoreNotAnswered = false,
+    [property: JsonRequired] MetadataSource? Source = null);

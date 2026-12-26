@@ -5,7 +5,7 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Import;
 
 /// <summary>How a delivery was classified before anything acted on it.</summary>
-public enum WebhookProjectionOutcome
+internal enum WebhookProjectionOutcome
 {
     /// <summary>The body named an act-list event and a readable path, and produced a candidate.</summary>
     Projected,

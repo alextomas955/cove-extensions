@@ -20,13 +20,13 @@ internal sealed record CallbackAddressing(
 
 /// <summary>What registering additionally needs to write the notification into an instance.</summary>
 /// <remarks>
-/// The gate serialises the options write against every other writer, and the registration gate
+/// The options are written after every other writer of them, and the registration gate
 /// closes the window spanning the write and the read-back that follows it. The machine's addresses
 /// are where Cove looks for itself when nobody entered an address.
 /// </remarks>
 internal sealed record CallbackRegistering(
-    OptionsWriteGate Gate,
-    CredentialPort Credentials,
+    OptionsWriter Options,
+    WhisparrTargets Targets,
     NotificationPort Notifications,
     SerialGate<NotificationPort> Registrations,
     MachineAddressSource MachineAddresses,
@@ -37,8 +37,7 @@ internal sealed record CallbackRegistering(
     /// callback host.
     /// </summary>
     public async Task<CallbackRegistration> RegisterAsync(
-        OptionsStore options,
-        WhisparrBinding binding,
+        WhisparrInstance instance,
         IReadOnlyList<string> candidates,
         string extensionId,
         string secret,
@@ -51,7 +50,7 @@ internal sealed record CallbackRegistering(
         var outcome = await Registrations.RunAsync(
             Notifications,
             (notifications, token) => notifications.RegisterAsync(
-                binding,
+                instance,
                 [.. candidates.Select(candidate => CallbackAddress.WithoutSecret(candidate, extensionId))],
                 secret,
                 token),
@@ -71,11 +70,8 @@ internal sealed record CallbackRegistering(
         // address. A refused one is not stored, so the page goes on naming the address Whisparr
         // delivers to.
         var keptHost = outcome.Refusal is null ? reached : null;
-        var persisted = await ConnectionTester.FoldCheckingAddressAsync(
-            Gate,
-            options,
-            Credentials,
-            binding.BaseAddress.ToString(),
+        var persisted = await Options.MutateCheckingAddressAsync(
+            instance.Binding.BaseAddress.ToString(),
             (fresh, stillThere) => fresh with
             {
                 CallbackHost = keptHost ?? fresh.CallbackHost,

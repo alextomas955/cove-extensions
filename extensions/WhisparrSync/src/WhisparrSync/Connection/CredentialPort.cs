@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -8,7 +9,7 @@ namespace WhisparrSync.Connection;
 /// Three signals, not two. A form that submits no key and a form that asks for the key to be removed
 /// are different requests.
 /// </remarks>
-public sealed record CredentialWrite
+internal sealed record CredentialWrite
 {
     private CredentialWrite(KeyWriteSignal kind, string? apiKey)
     {
@@ -43,7 +44,11 @@ public sealed record CredentialWrite
 }
 
 /// <summary>The stored outbound target, as one value.</summary>
-public sealed record WhisparrStoredConnection(string Address, string ApiKey);
+internal sealed record WhisparrStoredConnection(string Address, string ApiKey);
+
+// What one resolution established. Address is the rebuilt form and is present on a refusal the key
+// caused, so that refusal can echo the instance it would have reached.
+internal readonly record struct OutboundResolution(WhisparrBinding? Binding, Uri? Address);
 
 /// <summary>Reads and writes the address and API key this extension holds for the Whisparr instance.</summary>
 /// <remarks>
@@ -79,6 +84,22 @@ internal sealed class CredentialPort(DbContext db)
         return row is null ? null : new WhisparrStoredConnection(row.Address, row.ApiKey);
     }
 
+    /// <summary>
+    /// The binding every outbound request is built from, or null where the address or the key is missing.
+    /// </summary>
+    public async Task<WhisparrBinding?> BindingAsync(CancellationToken ct)
+        => (await ResolveAsync(ct).ConfigureAwait(false)).Binding;
+
+    public async Task<OutboundResolution> ResolveAsync(CancellationToken ct)
+    {
+        var held = await ReadConnectionAsync(ct).ConfigureAwait(false);
+        var apiKey = held?.ApiKey;
+
+        return WhisparrBinding.TryReadConnection(held?.Address, apiKey, out var baseAddress)
+            ? new OutboundResolution(new WhisparrBinding(baseAddress, apiKey), baseAddress)
+            : new OutboundResolution(null, baseAddress);
+    }
+
     /// <summary>Applies <paramref name="write"/> and <paramref name="address"/> as one commit.</summary>
     /// <remarks>
     /// The address is written whatever the write does to the key: the two are one outbound value, and
@@ -91,8 +112,6 @@ internal sealed class CredentialPort(DbContext db)
     public async Task ApplyAsync(
         CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(write);
-
         var rows = db.Set<WhisparrCredentialEntity>();
         var stored = await rows
             .FirstOrDefaultAsync(credential => credential.Name == Key, ct)

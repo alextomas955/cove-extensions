@@ -1,9 +1,12 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
+using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -17,76 +20,73 @@ public sealed partial class WhisparrSync
 
     // Everything the run acts through is resolved when the run starts, because the hard-link
     // setting is the instance's to change between the route's read and the run.
-    private async Task RunReflectOwnedAsync(
-        WhisparrEntityKind kind,
-        int coveId,
-        bool markListed,
-        IExtensionServiceScopeFactory scopes,
-        CoreJobProgress progress,
-        CancellationToken ct)
+    private sealed class LinkEntityFilesJob(
+        WhisparrSync owner, IServiceProvider services, SetupRecheck setup)
     {
-        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
-        if (refused is not null)
+        internal async Task RunAsync(
+            WhisparrEntityKind kind,
+            int coveId,
+            bool markListed,
+            CoreJobProgress progress,
+            CancellationToken ct)
         {
-            // A monitor can have started the run, so the line names only what the run left undone.
-            throw NothingDone(NothingLinkedSentence(markListed) + " " + refused, progress);
-        }
-
-        var run = await ReflectOwnedJob.RunAsync(
-                kind,
-                coveId,
-                scopes,
-                LinkAimAt(checkedAddress, NothingLinkedSentence(markListed)),
-                progress,
-                ct)
-            .ConfigureAwait(false);
-
-        await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
-
-        WhisparrSyncLog.ReflectOwnedEnded(
-            _log,
-            kind,
-            run.LinksMade + run.LinksAlreadyThere,
-            run.FilesAttached,
-            run.FilesRefused,
-            run.ScenesWithoutAnEntry);
-
-        // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
-        // and the reader still sees what it managed to link.
-        var summary = ReflectOwnedJob.SummaryOf(run);
-        var stoppedAnswering = run.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
-        var leftWorkUndone = run.LeftFilesUnlinked;
-        if (markListed && run.Outcome == ReflectOwnedRunOutcome.Completed)
-        {
-            var marked = await MarkListedScenesAsync(
-                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
-                    checkedAddress,
-                    scopes,
-                    progress: null,
-                    ct)
-                .ConfigureAwait(false);
-            if (marked.Outcome != MissingBulkRunOutcome.NothingToMark)
+            var nothingLinked = NothingLinkedSentence(markListed);
+            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+            if (refused is not null)
             {
-                summary += " " + MissingBulkJob.SummaryAfterItsEntities(marked);
+                // A monitor can have started the run, so the line names only what the run left undone.
+                throw RunReport.NothingDone(nothingLinked + " " + refused, progress);
             }
 
-            stoppedAnswering |= marked.Outcome == MissingBulkRunOutcome.StoppedAnswering;
-            leftWorkUndone |= marked is
-            { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
-                or { Failed: > 0 };
-        }
+            var run = await ReflectOwnedJob.RunAsync(
+                    services,
+                    await owner.LinkAimAtAsync(services, checkedAddress, nothingLinked, ct).ConfigureAwait(false),
+                    kind,
+                    coveId,
+                    progress,
+                    ct)
+                .ConfigureAwait(false);
 
-        if (leftWorkUndone)
-        {
-            ReflectOwnedJob.ReportUnfinished(progress);
-        }
+            await OutboundRefusalProjector.RecordAsync(
+                    services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
+                .ConfigureAwait(false);
 
-        progress.SetSummary(summary);
-        ct.ThrowIfCancellationRequested();
+            WhisparrSyncLog.ReflectOwnedEnded(
+                owner._log,
+                kind,
+                run.LinksMade + run.LinksAlreadyThere,
+                run.FilesAttached,
+                run.FilesRefused,
+                run.ScenesWithoutAnEntry);
 
-        if (stoppedAnswering)
-        {
-            throw new WhisparrStoppedAnsweringException();
+            var report = new RunReport(ReflectOwnedJob.SummaryOf(run), run.Ending)
+            {
+                Unfinished = run.LeftFilesUnlinked,
+            };
+            if (markListed && run.Ending is RunEnding.Reached)
+            {
+                var marked = await owner.MarkListedScenesAsync(
+                        new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
+                        checkedAddress,
+                        services,
+                        progress: null,
+                        ct)
+                    .ConfigureAwait(false);
+                if (marked.Outcome != MissingBulkRunOutcome.NothingToMark)
+                {
+                    report = report with
+                    {
+                        Summary = report.Summary + " " + MissingBulkJob.SummaryAfterItsEntities(marked),
+                        Ending = marked.Ending,
+                        Unfinished = report.Unfinished
+                            || marked is
+                        { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
+                                or { Failed: > 0 },
+                    };
+                }
+            }
+
+            report.End(progress, ct);
         }
     }
 
@@ -97,116 +97,118 @@ public sealed partial class WhisparrSync
             ? "No files were linked and the older scenes were not monitored."
             : NothingLinked;
 
-    // One scene a reader asked to link. A setup check that failed is this run's whole result, so it
+    // One scene a reader asked to link. A setup check that failed is this job's whole result, so it
     // fails with that reason rather than ending as a link that worked.
-    private async Task RunSceneLinkAsync(
-        SceneToLink scene, IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+    private sealed class LinkSceneFileJob(SceneLinking linking)
     {
-        if (await RunSceneLinksAsync([scene], scopes, (_, _) => { }, progress, ct).ConfigureAwait(false)
-            is { } notReady)
+        internal async Task RunAsync(SceneToLink scene, CoreJobProgress progress, CancellationToken ct)
         {
-            throw new InvalidOperationException(notReady);
+            if (await linking.RunAsync([scene], (_, _) => { }, progress, ct).ConfigureAwait(false)
+                is { } notReady)
+            {
+                throw new InvalidOperationException(notReady);
+            }
         }
     }
 
     // Each scene through the same hand-over an entity's run gives its own, so the scene gets the same
-    // folder, the same names and the same entry. Answers why where a setup check failed and nothing was
-    // sent, and null otherwise.
-    private async Task<string?> RunSceneLinksAsync(
-        IReadOnlyList<SceneToLink> scenes,
-        IExtensionServiceScopeFactory scopes,
-        Action<SceneToLink, bool> answered,
-        CoreJobProgress progress,
-        CancellationToken ct)
+    // folder, the same names and the same entry.
+    private sealed class SceneLinking(WhisparrSync owner, IServiceProvider services, SetupRecheck setup)
     {
-        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
-        if (refused is not null)
+        // Answers why where a setup check failed and nothing was sent, and null otherwise.
+        internal async Task<string?> RunAsync(
+            IReadOnlyList<SceneToLink> scenes,
+            Action<SceneToLink, bool> answered,
+            CoreJobProgress progress,
+            CancellationToken ct)
         {
-            var notReady = SetupGate.NothingChangedSentence + " " + refused;
-            ReflectOwnedJob.ReportUnfinished(progress);
-            progress.SetSummary(notReady);
-            return notReady;
-        }
+            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+            if (refused is not null)
+            {
+                var notReady = SetupGate.NothingChangedSentence + " " + refused;
+                RunReport.ReportUnfinished(progress);
+                progress.SetSummary(notReady);
+                return notReady;
+            }
 
-        var run = await ReflectOwnedJob.RunScenesAsync(
-                scenes, scopes, LinkAimAt(checkedAddress), answered, ct)
-            .ConfigureAwait(false);
-
-        await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
-
-        // The reader named these scenes, so one Whisparr has no entry for is work left undone. An
-        // entity's run passes over such scenes, because its scope can leave them out on purpose.
-        if (run.LeftFilesUnlinked || run.ScenesWithoutAnEntry > 0)
-        {
-            ReflectOwnedJob.ReportUnfinished(progress);
-        }
-
-        progress.SetSummary(ReflectOwnedJob.SummaryOf(run));
-        ct.ThrowIfCancellationRequested();
-
-        if (run.Outcome == ReflectOwnedRunOutcome.StoppedAnswering)
-        {
-            throw new WhisparrStoppedAnsweringException();
-        }
-
-        return null;
-    }
-
-    private async Task RunAddedFilesLinkAsync(
-        IExtensionServiceScopeFactory scopes,
-        CoreJobProgress progress,
-        CancellationToken ct)
-    {
-        var afterScan = Interlocked.Exchange(ref _addedFilesLinkAfterScan, false);
-        var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            ReflectOwnedJob.ReportUnfinished(progress);
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
-            return;
-        }
-
-        ReflectOwnedRun run;
-        AddedFilesLeft? left;
-        try
-        {
-            (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
-                    scopes,
-                    LinkAimAt(checkedAddress),
-                    AddedFilesPageSize,
-                    afterScan,
-                    row => _addedFilesLinkReadsThrough = row,
+            var run = await ReflectOwnedJob.RunScenesAsync(
+                    scenes,
+                    services,
+                    await owner.LinkAimAtAsync(services, checkedAddress, NothingLinked, ct).ConfigureAwait(false),
+                    answered,
                     ct)
                 .ConfigureAwait(false);
-        }
-        finally
-        {
-            _addedFilesLinkReadsThrough = 0;
-        }
 
-        await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
+            await OutboundRefusalProjector.RecordAsync(
+                    services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
+                .ConfigureAwait(false);
 
-        if (run.LeftFilesUnlinked || left is AddedFilesLeft.UnreadAnswer)
-        {
-            ReflectOwnedJob.ReportUnfinished(progress);
+            // The reader named these scenes, so one Whisparr has no entry for is work left undone. An
+            // entity's run passes over such scenes, because its scope can leave them out on purpose.
+            new RunReport(ReflectOwnedJob.SummaryOf(run), run.Ending)
+            {
+                Unfinished = run.LeftFilesUnlinked || run.ScenesWithoutAnEntry > 0,
+            }.End(progress, ct);
+
+            return null;
         }
-
-        progress.SetSummary(ReflectOwnedJob.SummaryOf(run, left));
-        ct.ThrowIfCancellationRequested();
     }
 
-    private Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> LinkAimAt(
-        string? checkedAddress, string nothingLinked = NothingLinked)
-        => async (services, ct) => await ResolveTargetAsync(
-                WhisparrAccess.ForRun(services, checkedAddress),
-                ct).ConfigureAwait(false) is { } target
+    private sealed class LinkAddedFilesJob(
+        WhisparrSync owner, IServiceProvider services, SetupRecheck setup)
+    {
+        internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
+        {
+            var afterScan = Interlocked.Exchange(ref owner._addedFilesLinkAfterScan, false);
+            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+            if (refused is not null)
+            {
+                // Nobody pressed this job, and the next one takes the same files, so it does not fail.
+                RunReport.ReportUnfinished(progress);
+                progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+                return;
+            }
+
+            ReflectOwnedRun run;
+            AddedFilesLeft? left;
+            try
+            {
+                (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
+                        services,
+                        aimCt => owner.LinkAimAtAsync(services, checkedAddress, NothingLinked, aimCt),
+                        owner.AddedFilesPageSize,
+                        afterScan,
+                        row => owner._addedFilesLinkReadsThrough = row,
+                        ct)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                owner._addedFilesLinkReadsThrough = 0;
+            }
+
+            await OutboundRefusalProjector.RecordAsync(
+                    services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
+                .ConfigureAwait(false);
+
+            new RunReport(ReflectOwnedJob.SummaryOf(run, left))
+            {
+                Unfinished = run.LeftFilesUnlinked || left is AddedFilesLeft.UnreadAnswer,
+            }.End(progress, ct);
+        }
+    }
+
+    private async Task<EntityLinkAiming?> LinkAimAtAsync(
+        IServiceProvider services, string? checkedAddress, string nothingLinked, CancellationToken ct)
+        => await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is { } target
             ? LinkAimingFor(target, services, nothingLinked)
             : null;
 
     // The one statement of an entity's run, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.
     private EntityLinkAiming LinkAimingFor(
-        MonitoringTarget target, IServiceProvider services, string nothingLinked)
+        WhisparrTarget target, IServiceProvider services, string nothingLinked)
     {
         if (target.Source is not { } source)
         {
@@ -233,9 +235,9 @@ public sealed partial class WhisparrSync
     // that read ends finds no entry for the scenes it has not reached yet. This only reads the
     // command list: it never starts a read, so an entity the instance already holds costs nothing
     // but the one list read. A list that cannot be read ends the wait rather than holding the run.
-    private async Task WaitForCatalogueReadAsync(
+    private static async Task WaitForCatalogueReadAsync(
         MonitoredEntity entity,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CoreJobProgress? progress,
         CancellationToken ct)
@@ -245,16 +247,15 @@ public sealed partial class WhisparrSync
             entity.CoveId,
             target,
             services.GetRequiredService<EntityIdentityPort>(),
-            _log,
             ct).ConfigureAwait(false);
-        if (reading.Held is not { } held)
+        if (reading.Value is not { } held)
         {
             return;
         }
 
         var clock = services.GetRequiredService<TimeProvider>();
-        while (await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
-                   .ConfigureAwait(false) is true)
+        while ((await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
+                   .ConfigureAwait(false)).Value.GetValueOrDefault())
         {
             progress?.Report(0d, WaitingForCatalogueSentence(entity.Kind));
             await Task.Delay(CatalogueReadPoll, clock, ct).ConfigureAwait(false);

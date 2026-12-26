@@ -1,17 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
 import type {
   FolderAgreementRefusal,
   FolderAgreementRootLine,
   FolderMappingSaveResult,
 } from "../wire";
-import {
-  FOLDER_MORE_THAN_ONE_RESOLVED,
-  FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
-  FOLDER_SAVE_NOT_CONFIGURED,
-  FOLDER_SAVE_REMOVED,
-  FOLDER_SAVE_STORED,
-} from "./settingsCopy";
 import {
   opensItsField,
   pathSaveRefusal,
@@ -188,82 +181,60 @@ describe("the closed row", () => {
   });
 });
 
-describe("what one save came to", () => {
-  it("reads as settled where the path was stored", () => {
-    const answer = answered({ outcome: "stored", refusal: null, tried: ["/data/media"] });
+const TRIED = ["/wrong/media/scene/clip.mp4"];
 
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "success",
-      sentence: FOLDER_SAVE_STORED,
-    });
-    expect(saveSettled(answer)).toBe(true);
-  });
-
-  it("reads as settled where a blank path removed the stored one", () => {
-    const answer = answered({ outcome: "removed", refusal: null, tried: [] });
-
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "success",
-      sentence: FOLDER_SAVE_REMOVED,
-    });
-    expect(saveSettled(answer)).toBe(true);
-  });
-
-  it("names the path that was typed where Whisparr does not have the files there", () => {
-    const answer = answered({
-      outcome: "refused",
-      refusal: "nothingResolved",
-      tried: ["/wrong/media/scene/clip.mp4"],
-    });
-
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "error",
-      sentence:
-        "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
-    });
-    expect(saveSettled(answer)).toBe(false);
-  });
-
-  it("states any other refusal alone, without repeating the paths tried", () => {
-    const answer = answered({
-      outcome: "refused",
-      refusal: "moreThanOneResolved",
-      tried: ["/a/scene/clip.mp4", "/b/scene/clip.mp4"],
-    });
-
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "error",
-      sentence: FOLDER_MORE_THAN_ONE_RESOLVED,
-    });
-  });
-
-  it("has its own sentence for a path that is none of Cove's folders", () => {
-    const answer = answered({ outcome: "notALibraryRoot", refusal: null, tried: [] });
-
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "error",
-      sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
-    });
-    expect(saveSettled(answer)).toBe(false);
-  });
-
-  it("has its own sentence where no instance was connected to ask", () => {
-    const answer = answered({ outcome: "notConfigured", refusal: null, tried: [] });
-
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "error",
-      sentence: FOLDER_SAVE_NOT_CONFIGURED,
-    });
-    expect(saveSettled(answer)).toBe(false);
-  });
-
-  it("has its own sentence where the save never reached Cove", () => {
-    const answer: FolderPress = { kind: "unanswered", sent: SENT };
-
-    expect(folderSaveOutcome(answer, true)).toEqual({
-      kind: "error",
-      sentence: "Cove could not save that path. Try again.",
-    });
-    expect(saveSettled(answer)).toBe(false);
-  });
+test.each<{ comes: string; press: FolderPress; kind: string; sentence: string; settled: boolean }>([
+  {
+    comes: "stored",
+    press: answered({ outcome: "stored", refusal: null, tried: TRIED }),
+    kind: "success",
+    sentence: "Path saved. To use it for scenes already in Whisparr, run Library sync below.",
+    settled: true,
+  },
+  {
+    comes: "removed",
+    press: answered({ outcome: "removed", refusal: null, tried: [] }),
+    kind: "success",
+    sentence: "Path removed.",
+    settled: true,
+  },
+  {
+    comes: "refused, with the typed path and not the files tried under it",
+    press: answered({ outcome: "refused", refusal: "nothingResolved", tried: TRIED }),
+    kind: "error",
+    sentence:
+      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
+    settled: false,
+  },
+  {
+    comes: "refused for more than one path, without the paths",
+    press: answered({ outcome: "refused", refusal: "moreThanOneResolved", tried: TRIED }),
+    kind: "error",
+    sentence: "Cove found this folder at more than one path in Whisparr. Enter the right one.",
+    settled: false,
+  },
+  {
+    comes: "a path that is none of Cove's folders",
+    press: answered({ outcome: "notALibraryRoot", refusal: null, tried: [] }),
+    kind: "error",
+    sentence: "That folder is not a Cove library path. Nothing was saved.",
+    settled: false,
+  },
+  {
+    comes: "no Whisparr to ask",
+    press: answered({ outcome: "notConfigured", refusal: null, tried: [] }),
+    kind: "error",
+    sentence: "Whisparr is not connected. Cove could not check the path.",
+    settled: false,
+  },
+  {
+    comes: "no answer",
+    press: { kind: "unanswered", sent: SENT },
+    kind: "error",
+    sentence: "Cove could not save that path. Try again.",
+    settled: false,
+  },
+])("a save that came to $comes says so", ({ press, kind, sentence, settled }) => {
+  expect(folderSaveOutcome(press, true)).toEqual({ kind, sentence });
+  expect(saveSettled(press)).toBe(settled);
 });

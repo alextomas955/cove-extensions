@@ -3,11 +3,12 @@
 // fails.
 import { randomUUID } from "node:crypto";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { whisparrTab } from "../../lib/page-steps.mjs";
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { hostDetailTabs, visit, whisparrTab } from "../../lib/page-steps.mjs";
 import { fileRowsAfter, searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
-import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const MONITORED = "Monitored";
@@ -102,8 +103,10 @@ async function seedLongNamedProfile(api) {
 
 /** The member paths at which two resources differ. */
 function differingPaths(before, after, path = "") {
-  const shape = (value) =>
-    value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  const shape = (value) => {
+    if (value === null) return "null";
+    return Array.isArray(value) ? "array" : typeof value;
+  };
   if (shape(before) !== shape(after)) return [path];
   if (shape(before) === "object" || shape(before) === "array") {
     const members = [...new Set([...Object.keys(before), ...Object.keys(after)])];

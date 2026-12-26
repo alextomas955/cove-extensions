@@ -11,7 +11,7 @@ namespace WhisparrSync.Options;
 /// <see cref="Connection.SettingsProjector.ChosenAt"/>, which compares the address.
 /// </para>
 /// </remarks>
-public sealed record ChosenQualityProfile
+internal sealed record ChosenQualityProfile
 {
     /// <summary>The longest name this keeps.</summary>
     public const int NameMaxLength = 128;

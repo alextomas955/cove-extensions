@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
@@ -11,8 +12,7 @@ namespace WhisparrSync.Whisparr;
 // A folder this product built is sent as it is rather than recomposed: its last segment names the
 // entity, and the entity's own held path names wherever the instance put it, so carrying that
 // segment across would move the entity to a folder no entity owns. With no folder built, the held
-// path's last segment is carried under the new root, which is where an entity registered before
-// this product built folders sits.
+// path's last segment is carried under the new root.
 internal static class MovedEntityFolder
 {
     internal static (string Path, string Root) Composed(
@@ -27,6 +27,26 @@ internal static class MovedEntityFolder
         return (
             entityFolderPath is { } folder ? Respelled(folder, separator) : Under(root, heldPath, separator),
             root);
+    }
+
+    // The resource the instance answered, changed in place. Rebuilding through the generated model
+    // would name a fixed member set and drop the tags, the flags and whatever a later instance build
+    // adds. Nothing here instructs a transfer: whether files move is a parameter of the request, not of
+    // this body.
+    //
+    // Null where the answer names no path as text, which leaves the caller sending nothing.
+    internal static JsonObject? SceneAt(JsonObject held, string instanceRoot, string? entityFolderPath)
+    {
+        if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
+        {
+            return null;
+        }
+
+        var (path, root) = Composed(heldPath, instanceRoot, entityFolderPath);
+        var body = (JsonObject)held.DeepClone();
+        body["path"] = path;
+        body["rootFolderPath"] = root;
+        return body;
     }
 
     private static string Under(string root, string path, char separator)

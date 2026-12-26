@@ -71,23 +71,6 @@ test("an action the server answered and refused states the reason, until the nex
   });
 });
 
-test.each([
-  ["pending", "The job waits for other jobs. Its result will be in Settings → Operations → Jobs."],
-  ["running", "The job is running. Its result will be in Settings → Operations → Jobs."],
-] as const)("a %s job the action started is stated while it goes on", async (state, sentence) => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", jobStatus(state));
-  render(studio(1));
-
-  await pressReflectOwned(user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
-});
-
 // Monitoring a scope changes the entity directly and starts no run, so the press states what it
 // left.
 test("a scope change that started no run states the scope it left", async () => {
@@ -158,6 +141,22 @@ test.each([
   expect(notices()).toEqual([]);
 });
 
+test("a press on the notice keeps it, so the link in it can be followed", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  render(studio(1));
+  await pressReflectOwned(user);
+  const sentence = "The job is running. Its result will be in Settings → Operations → Jobs.";
+  await waitFor(() => {
+    expect(notices()).toEqual([sentence]);
+  });
+
+  await user.click(noticeRegion());
+
+  expect(notices()).toEqual([sentence]);
+});
+
 test("a dismissed notice stands again when a later press comes to the same sentence", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
@@ -203,12 +202,13 @@ test("a job that stops after its running notice was dismissed still says so", as
   );
 });
 
-test("nothing pressed at all leaves no notice anywhere in the document", async () => {
+// A screen reader announces a change to a region it already knows.
+test("before any press the notice's region is there and states nothing", async () => {
   answers.read = () => monitoringView({ monitored: true });
   render(studio(1));
   await answered();
 
-  expect(notices()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toBe("");
 });
 
 // The page can move the control with no scroll and no resize, such as when an image above it loads.

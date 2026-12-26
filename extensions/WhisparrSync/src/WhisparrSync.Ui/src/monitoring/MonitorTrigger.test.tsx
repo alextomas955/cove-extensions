@@ -41,6 +41,8 @@ test("the first frame shows a spinner and says what it waits for, and cannot be 
 
   await user.click(control());
   expect(screen.queryByRole("menu")).toBeNull();
+  // Else the menu would open by itself once the read answers.
+  expect(control().getAttribute("aria-expanded")).toBe("false");
 });
 
 test("a read answering not-monitored paints the mark and no tick", async () => {
@@ -62,6 +64,7 @@ test("the monitored state is a border and a tick, and no accent fill on the cont
   // The state lives on the border plus the tick, never on the mark.
   expect(glyphs()).toBe(2);
   expect(hasClass(button, "border-accent")).toBe(true);
+  expect(button.title).toBe(WHISPARR_MONITORED);
 
   // The tint that lifts the border is a layer behind the mark.
   expect(hasClass(button, "bg-accent")).toBe(false);

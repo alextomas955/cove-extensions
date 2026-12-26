@@ -160,6 +160,19 @@ public sealed class RenamingRouteTests
         Assert.Equal($$"""{"outcome":"{{outcome}}"}""", await ChangeAsync(host, "renameFolders"));
     }
 
+    // The write was accepted. An answer that does not name the setting does not say that it was kept.
+    [Theory]
+    [InlineData("renameFolders", """{"copyUsingHardlinks":true}""")]
+    [InlineData("hardLinks", """{"autoRenameFolders":false}""")]
+    public async Task AnAcceptedChangeThatTheReadBackDoesNotNameIsDone(string setting, string readBack)
+    {
+        await using var host = await StartAsync(folders: true);
+        host.Whisparr.AnswersAfterAWrite(
+            "config/mediamanagement", () => WhisparrDouble.Json(HttpStatusCode.OK, readBack));
+
+        Assert.Equal("""{"outcome":"done"}""", await ChangeAsync(host, setting));
+    }
+
     // Whisparr takes these settings as one whole. A change that read them before the other was written
     // would send the other's old value back.
     [Fact]

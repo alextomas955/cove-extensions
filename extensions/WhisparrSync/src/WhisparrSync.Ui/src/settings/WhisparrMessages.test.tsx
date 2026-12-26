@@ -39,6 +39,9 @@ test("the line counts what Whisparr reports, and opens to each message with its 
   expect(screen.queryByRole("listitem")).toBeNull();
   await userEvent.click(line);
 
+  expect(
+    screen.getByText("Whisparr reports these about itself. Setup does not need them."),
+  ).toBeDefined();
   const items = screen.getAllByRole("listitem");
   expect(items.map((item) => item.textContent)).toEqual([
     "Indexers unavailable due to failures: Example Wiki",

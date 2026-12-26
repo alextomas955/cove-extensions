@@ -3424,7 +3424,9 @@
       "AddAllMissingEnqueued": {
         "required": [
           "jobId",
-          "refusal"
+          "refusal",
+          "goneQualityProfile",
+          "libraryPath"
         ],
         "type": "object",
         "properties": {
@@ -3462,9 +3464,7 @@
       },
       "BulkJobStatus": {
         "required": [
-          "id",
           "status",
-          "progress",
           "error",
           "summary",
           "entitiesTotal",
@@ -3474,15 +3474,8 @@
         ],
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "status": {
             "$ref": "#/components/schemas/BulkJobState"
-          },
-          "progress": {
-            "type": "number",
-            "format": "double"
           },
           "error": {
             "type": [
@@ -3697,7 +3690,12 @@
           "monitored",
           "refusal",
           "scope",
-          "source"
+          "source",
+          "whisparrUrl",
+          "readsCatalogue",
+          "jobId",
+          "goneQualityProfile",
+          "libraryPath"
         ],
         "type": "object",
         "properties": {
@@ -4111,7 +4109,8 @@
       },
       "LibraryCardReading": {
         "required": [
-          "state"
+          "state",
+          "inLibrary"
         ],
         "type": "object",
         "properties": {
@@ -4188,7 +4187,9 @@
         "required": [
           "kind",
           "rows",
-          "refusal"
+          "refusal",
+          "moreNotAnswered",
+          "source"
         ],
         "type": "object",
         "properties": {
@@ -4247,7 +4248,8 @@
       },
       "MissingBulkRequest": {
         "required": [
-          "providerSceneIds"
+          "providerSceneIds",
+          "verb"
         ],
         "type": "object",
         "properties": {
@@ -4267,8 +4269,7 @@
           "monitor",
           "unmonitor",
           "search"
-        ],
-        "default": "monitor"
+        ]
       },
       "MissingCard": {
         "required": [
@@ -4280,7 +4281,9 @@
           "studioName",
           "description",
           "performers",
-          "state"
+          "state",
+          "download",
+          "whisparrUrl"
         ],
         "type": "object",
         "properties": {
@@ -4515,7 +4518,9 @@
         "required": [
           "state",
           "refusal",
-          "searchIsWithWhisparr"
+          "searchIsWithWhisparr",
+          "goneQualityProfile",
+          "libraryPath"
         ],
         "type": "object",
         "properties": {
@@ -4560,7 +4565,9 @@
       "MissingTrackResult": {
         "required": [
           "outcome",
-          "refusal"
+          "refusal",
+          "goneQualityProfile",
+          "libraryPath"
         ],
         "type": "object",
         "properties": {
@@ -4844,7 +4851,9 @@
       "SceneActionResult": {
         "required": [
           "refusal",
-          "searchIsWithWhisparr"
+          "searchIsWithWhisparr",
+          "goneQualityProfile",
+          "libraryPath"
         ],
         "type": "object",
         "properties": {
@@ -4924,7 +4933,9 @@
           "cutoffName",
           "profileReadDidNotComplete",
           "source",
-          "coveFileNotInWhisparr"
+          "coveFileNotInWhisparr",
+          "download",
+          "whisparrUrl"
         ],
         "type": "object",
         "properties": {

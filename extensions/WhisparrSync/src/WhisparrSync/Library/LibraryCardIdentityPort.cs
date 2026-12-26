@@ -68,8 +68,6 @@ internal sealed class LibraryCardIdentityPort(DbContext db)
     public async Task<IReadOnlyList<LibraryCardIdentity>> ResolveAsync(
         IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(coveIds);
-
         var wanted = coveIds.Where(coveId => coveId >= 1).Distinct().ToArray();
         if (wanted.Length == 0)
         {
@@ -160,8 +158,6 @@ internal sealed class LibraryCardIdentityPort(DbContext db)
     public async Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
         LinkAfterScanMark after, int take, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(after);
-
         var since = after.AddedAtUtc.UtcDateTime;
         var afterId = after.FileId;
         var added = await db.Set<VideoFile>()
@@ -196,28 +192,20 @@ internal sealed class LibraryCardIdentityPort(DbContext db)
     /// </remarks>
     public async Task<IReadOnlyList<IdentifierRow>> IdentifierRowsAfterAsync(
         LinkAfterScanMark mark, int throughRow, int take, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(mark);
-
-        return await IdentifiedAfter(mark)
+        => await IdentifiedAfter(mark)
             .Where(row => row.Id <= throughRow)
             .OrderBy(row => row.Id)
             .Take(take)
             .Select(row => new IdentifierRow(row.Id, row.VideoId))
             .ToListAsync(ct)
             .ConfigureAwait(false);
-    }
 
     /// <summary>
     /// Whether one of those rows after <paramref name="mark"/>'s row names the video
     /// <paramref name="coveId"/>.
     /// </summary>
     public Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(mark);
-
-        return IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
-    }
+        => IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
 
     private IQueryable<VideoRemoteId> IdentifiedAfter(LinkAfterScanMark mark)
     {
