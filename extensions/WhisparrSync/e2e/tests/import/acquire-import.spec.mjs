@@ -55,9 +55,10 @@ async function printWhereItStopped({ api, cove, indexer, instance, target, whisp
       const direct = await fetch(`${indexer.urlFromHost}/api?t=search&q=test`);
       return `${String(direct.status)} ${await direct.text()}`;
     },
-    "indexer as Whisparr holds and reaches it": async () => {
+    "indexer, as Whisparr reaches and holds it": async () => {
       const [held] = (await instance.get("/api/v5/indexer")).json;
-      return `${JSON.stringify(held)} ${(await instance.post("/api/v5/indexer/test", held)).text}`;
+      const tested = await instance.post("/api/v5/indexer/test", held);
+      return `${String(tested.status)} ${tested.text} ${JSON.stringify(held)}`;
     },
     queue: async () => (await instance.get("/api/v5/queue?pageSize=20")).text,
     "entry in Whisparr": async () => await entryPath(instance, target.id),
@@ -72,10 +73,15 @@ async function printWhereItStopped({ api, cove, indexer, instance, target, whisp
     videos: async () => (await api.get("/api/videos?perPage=100")).text,
     "Whisparr's log": () =>
       inWhisparr(
-        "grep -hiE 'Nullable|NotificationService|Cove Whisparr Sync|OnDownload|webhook' /config/logs/*.txt | tail -n 20",
+        "grep -hiE 'Nullable|NotificationService|Cove Whisparr Sync|OnDownload|webhook' /config/logs/*.txt | grep -v Migration | sort -u | tail -n 12",
       ),
     // The extension logs a contained failure and logs nothing for a delivery it ignored.
-    "Cove's log": () => tailContainerLog(cove, { lines: 40 }),
+    "Cove's log": async () =>
+      (await tailContainerLog(cove, { lines: 400 }))
+        .split("\n")
+        .filter((line) => /WhisparrSync\.| ERR\]| WRN\]/.test(line))
+        .join("\n")
+        .slice(-2000),
   };
   for (const [what, read] of Object.entries(readings)) {
     const said = await read().catch((cause) => `not read: ${String(cause)}`);
