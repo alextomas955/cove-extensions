@@ -27,6 +27,7 @@ public sealed class MissingSceneActionTests
         var row = host.Whisparr.SceneRow(Scene);
         Assert.Equal($"PATCH movie/{row["id"]}", Assert.Single(host.Whisparr.Writes).ToString());
         Assert.Equal(verb == "monitor", row["monitored"]!.GetValue<bool>());
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Route.EndsWith("/works", StringComparison.Ordinal));
     }
 
     // Whisparr turns down an add of a scene it has, so a press decided from the list the tab was drawn
@@ -45,16 +46,10 @@ public sealed class MissingSceneActionTests
         Assert.True(host.Whisparr.SceneRow(Scene)["monitored"]!.GetValue<bool>());
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ASceneWhisparrDoesNotHaveIsAddedOnceAndIsNotSearchedFor(bool holdsTheStudio)
+    [Fact]
+    public async Task ASceneWhisparrDoesNotHaveIsAddedOnceAndIsNotSearchedFor()
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
-        if (holdsTheStudio)
-        {
-            host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
-        }
 
         var result = await ActAsync(host, "monitor");
 
@@ -109,21 +104,6 @@ public sealed class MissingSceneActionTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    [Theory]
-    [InlineData("monitor")]
-    [InlineData("unmonitor")]
-    public async Task ASceneOfAStudioFoundByItsNameIsChangedInItsRow(string verb)
-    {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: verb == "unmonitor");
-        var unidentified = await host.Library.StudioAsync();
-        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Studio 4", ExampleLibrary.Studio);
-
-        await ActAsync(host, verb, id: unidentified);
-
-        Assert.Equal(
-            $"PATCH movie/{host.Whisparr.SceneRow(Scene)["id"]}", Assert.Single(host.Whisparr.Writes).ToString());
-    }
-
     // Whisparr would take the change or the search, and download a scene a person excluded.
     [Theory]
     [InlineData("monitor")]
@@ -141,12 +121,12 @@ public sealed class MissingSceneActionTests
 
     // Neither list says anything about the scene when it was not read.
     [Theory]
-    [InlineData("monitor", "studio/" + ExampleLibrary.Studio + "/works", Failure.Lost)]
-    [InlineData("monitor", "studio/" + ExampleLibrary.Studio + "/works", Failure.TooLate)]
-    [InlineData("monitor", "studio/" + ExampleLibrary.Studio + "/works", Failure.Error)]
-    [InlineData("monitor", "studio/" + ExampleLibrary.Studio + "/works", Failure.CutShort)]
+    [InlineData("monitor", "movie", Failure.Lost)]
+    [InlineData("monitor", "movie", Failure.TooLate)]
+    [InlineData("monitor", "movie", Failure.Error)]
+    [InlineData("monitor", "movie", Failure.CutShort)]
     [InlineData("monitor", "exclusions", Failure.Error)]
-    [InlineData("unmonitor", "studio/" + ExampleLibrary.Studio + "/works", Failure.Lost)]
+    [InlineData("unmonitor", "movie", Failure.Lost)]
     [InlineData("search", "movie", Failure.Lost)]
     [InlineData("search", "movie", Failure.Error)]
     [InlineData("search", "exclusions", Failure.Error)]

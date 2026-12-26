@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -10,7 +11,6 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
@@ -27,8 +27,8 @@ internal static class MissingCardEndpoints
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrTargets targets,
-             MissingEntryAccess entry, CancellationToken ct)
-                => MonitorMissingSceneAsync(scene, principal, authz, targets, entry, ct))
+             IExtensionServiceScopeFactory scopes, [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
+                => MonitorMissingSceneAsync(scene, principal, authz, targets, scopes, cache, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -36,8 +36,8 @@ internal static class MissingCardEndpoints
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrTargets targets,
-             MissingEntryAccess entry, CancellationToken ct)
-                => UnmonitorMissingSceneAsync(scene, principal, authz, targets, entry, ct))
+             [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
+                => UnmonitorMissingSceneAsync(scene, principal, authz, targets, cache, ct))
             .WithName("WhisparrSyncUnmonitorMissingScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -60,12 +60,12 @@ internal static class MissingCardEndpoints
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
             WhisparrTargets targets,
-            MissingEntryAccess entry,
+            IExtensionServiceScopeFactory scopes,
+            InstanceCatalogueCache cache,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
-        var cache = entry.Cache;
 
         if (!RoutePermissions.MayConfigure(principal))
         {
@@ -82,14 +82,14 @@ internal static class MissingCardEndpoints
             return new ForbiddenProblem();
         }
 
-        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { Source: { } source } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { Source: not null } target)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
-        if (await new SceneVerbTarget(target, providerSceneId)
-                .ExclusionRefusalAsync(selection: null, ct)
-                .ConfigureAwait(false) is var excluded and not SceneRefusalKind.None)
+        var resolved = new SceneVerbTarget(target, providerSceneId);
+        if (await resolved.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
+            is var excluded and not SceneRefusalKind.None)
         {
             return TypedResults.Ok(CardRefused(excluded));
         }
@@ -98,16 +98,13 @@ internal static class MissingCardEndpoints
         // is normally one the instance already holds a row for, and marking it is a flip of that
         // row. Composing an add for it would ask the instance to create what it has, which it turns
         // down.
-        if (await MarkHeldSceneRowAsync(
-                new OwnedSceneAddress(owning, coveId, providerSceneId), monitored: true,
-                target, source, entry, ct).ConfigureAwait(false) is { } marked)
+        if (await MarkHeldRowAsync(resolved, monitored: true, cache, ct).ConfigureAwait(false) is { } marked)
         {
             return TypedResults.Ok(marked);
         }
 
-        // The catalogue named no row for this scene, which is what the add registers.
         var defaults = await AddDefaultsResolver
-            .ForEntityInRequestAsync(entry.Scopes, target, new MonitoredEntity(owning, coveId), ct)
+            .ForEntityInRequestAsync(scopes, target, new MonitoredEntity(owning, coveId), ct)
             .ConfigureAwait(false);
         if (defaults.Value is not { } composeWith)
         {
@@ -136,7 +133,7 @@ internal static class MissingCardEndpoints
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
             WhisparrTargets targets,
-            MissingEntryAccess entry,
+            InstanceCatalogueCache cache,
             CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = scene;
@@ -157,72 +154,40 @@ internal static class MissingCardEndpoints
             return new ForbiddenProblem();
         }
 
-        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { Source: { } source } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { Source: not null } target)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         return TypedResults.Ok(
-            await MarkHeldSceneRowAsync(
-                    new OwnedSceneAddress(owning, coveId, providerSceneId), monitored: false,
-                    target, source, entry, ct).ConfigureAwait(false)
+            await MarkHeldRowAsync(
+                    new SceneVerbTarget(target, providerSceneId), monitored: false, cache, ct)
+                    .ConfigureAwait(false)
                 ?? new MissingSceneActionResult(
                     MissingSceneState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false));
     }
 
-    // Marks the row the instance already holds for this scene. The mark writes, so the row's id is
-    // read from the instance as it stands now and not from the copy the tab was drawn from. That
-    // copy can predate a row the instance gained since, and an add for that scene is turned down.
+    // The mark writes, so the row is read from the instance as it stands now and not from the copy the
+    // tab was drawn from. That copy can predate a row the instance gained since, and an add for that
+    // scene is turned down.
     //
-    // Null answers one thing only: the catalogue arrived and named no row with a usable instance id
-    // for this scene. Every other answer, a read that did not arrive included, is a result, so a
-    // caller cannot read a failure as an absent row.
-    private static async Task<MissingSceneActionResult?>
-        MarkHeldSceneRowAsync(
-            OwnedSceneAddress scene,
-            bool monitored,
-            WhisparrTarget target,
-            MetadataSource source,
-            MissingEntryAccess entry,
-            CancellationToken ct)
+    // Null answers one thing only: the instance names no row with a usable id for this scene. A read
+    // that did not arrive is a result, so a caller cannot read a failure as an absent row.
+    private static async Task<MissingSceneActionResult?> MarkHeldRowAsync(
+        SceneVerbTarget scene, bool monitored, InstanceCatalogueCache cache, CancellationToken ct)
     {
-        var (owning, coveId, providerSceneId) = scene;
-        var (_, _, _, cache, resolver) = entry;
-
-        // Resolved as the tab resolves it, by name where the library stores no identifier. An entity
-        // neither way identified has no catalogue to hold a row in, so the add is what registers the
-        // scene.
-        var identity = await resolver.ResolveAsync(owning, coveId, source, ct)
-            .ConfigureAwait(false);
-        if (identity.ProviderEntityId is not { Length: > 0 } foreignId)
+        if (await scene.ReadRowAsync(ct).ConfigureAwait(false) is not { } row)
         {
-            return identity.WasReached
-                ? null
-                : CardRefused(SceneRefusalKind.DidNotReachWhisparr);
+            return CardRefused(SceneRefusalKind.DidNotReachWhisparr);
         }
 
-        // Past the held copy, which can predate a row the instance gained since.
-        var answered = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, ct)
-            .ConfigureAwait(false);
-        if (answered.Value is not { } scenes)
-        {
-            // An instance holding no entry for the entity holds no row for a scene under it, which
-            // is the caller's to answer rather than this one's.
-            return answered.NotFound
-                ? null
-                : CardRefused(SceneRefusalKind.DidNotReachWhisparr);
-        }
-
-        var row = scenes.FirstOrDefault(
-            scene => string.Equals(
-                scene.ProviderSceneId, providerSceneId, StringComparison.Ordinal));
-        if (row?.InstanceSceneId is not { } sceneId)
+        if (row.InstanceId is not { } sceneId)
         {
             return null;
         }
 
-        var marked = target.Counted(
-            await target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false));
+        var marked = scene.Target.Counted(
+            await scene.Target.Instance.SetSceneMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false));
 
         // The flip is a write, and one whose answer did not arrive may still have landed, so what the
         // instance now holds is its own to state on the next read.
