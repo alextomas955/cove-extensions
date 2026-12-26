@@ -14,7 +14,7 @@ import type {
 import { watchArrival, watchFromAsk, type ArrivalWatch } from "./missingIngestLogic";
 import type { MissingRun } from "./missingRunLogic";
 import { CARD_ACTION_AT_REST, type CardActionState, type CardVerb } from "./missingCardLogic";
-import type { RunReport } from "../common/lib/runReport";
+import type { EndedRun } from "../common/lib/run";
 import { SELECTION_AT_REST, type SelectionOutcome } from "./missingSelectionLogic";
 
 export interface MissingEntity {
@@ -45,7 +45,7 @@ export interface MissingPresses {
    * is not known, or null where it changed every scene or none has ended. Kept over the reads that
    * land after it, which put `bulk` back at rest.
    */
-  readonly runReport: RunReport | null;
+  readonly runReport: EndedRun | null;
   /** How Whisparr's count of the entity's scenes moved over the reads that landed, or null before one. */
   readonly arrival: ArrivalWatch | null;
 }
@@ -91,7 +91,7 @@ export interface MissingStore {
    * naming any other job is ignored: with overlapping presses the first run's end would otherwise
    * clear a second that is still going.
    */
-  runEnded: (entity: MissingEntity, jobId: string, report: RunReport | null) => void;
+  runEnded: (entity: MissingEntity, jobId: string, report: EndedRun | null) => void;
   /** The route answered. A refusal keeps whatever is ticked, so the reader can press again. */
   bulkSettled: (entity: MissingEntity, outcome: SelectionOutcome) => void;
 }

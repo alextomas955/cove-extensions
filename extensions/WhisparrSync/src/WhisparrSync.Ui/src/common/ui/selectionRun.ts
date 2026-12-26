@@ -9,7 +9,7 @@
 import type { HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
-import { reportOfRun } from "../lib/runReport";
+import { problemIn, runOf, unshownResult } from "../lib/run";
 import { setupStateOf, type SetupState } from "../lib/setupLogic";
 import { isSetupRefusal } from "../lib/wireErrors";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
@@ -121,12 +121,12 @@ async function reportWhenRunEnds(
   coveLinks: Promise<boolean>,
 ): Promise<void> {
   const page = window.location.href;
-  const report = reportOfRun(await announceWhenRunEnds(kind, coveIds, jobId), isSearch);
-  if (report === null || window.location.href !== page) return;
+  const result = unshownResult(runOf(await announceWhenRunEnds(kind, coveIds, jobId)), isSearch);
+  if (result === null || window.location.href !== page) return;
   await stateOverSelection(
     coveIds.length,
-    report.tone === "info" ? "info" : "problem",
-    { title, body: report.line },
+    problemIn(result) === null ? "info" : "problem",
+    { title, body: result.line },
     coveLinks,
   );
 }

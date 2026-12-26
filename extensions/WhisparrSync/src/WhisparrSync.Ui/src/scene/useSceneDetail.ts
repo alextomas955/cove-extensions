@@ -17,8 +17,8 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
+import { followedRun, type Run } from "../common/lib/run";
 import { followRunOptions } from "../common/lib/runCompletion";
-import { followedRun, type FollowedRun } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -41,7 +41,7 @@ export interface SceneDetail {
   /** The last press on Link my file. */
   readonly linkPress: LinkFilePress;
   /** The run the last Link my file press started, or null where none was started. */
-  readonly linkRun: FollowedRun | null;
+  readonly linkRun: Run | null;
   /** Starts the run that gives Whisparr the file Cove holds for this scene. */
   readonly linkFile: () => void;
 }
@@ -93,7 +93,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     onSuccess: ({ jobId: started }) => {
       if (started === null) return;
       const stop = new QueryObserver(queryClient, followRunOptions(started)).subscribe((read) => {
-        if (followedRun(started, read)?.state !== "ended") return;
+        if (followedRun(started, read)?.kind === "underWay") return;
         stop();
         markStale();
       });
@@ -106,7 +106,9 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linkRun = followedRun(jobId, status);
 
   const linkEndedAt =
-    linkRun?.state === "ended" ? Math.max(status.dataUpdatedAt, status.errorUpdatedAt) : null;
+    linkRun === null || linkRun.kind === "underWay"
+      ? null
+      : Math.max(status.dataUpdatedAt, status.errorUpdatedAt);
 
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),

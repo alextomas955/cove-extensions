@@ -6,7 +6,6 @@
  * and would leak onto every host page.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { StatusKind } from "@cove-extensions/ui-shared";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
@@ -38,7 +37,6 @@ import type {
   MonitorRefusalKind,
   WhisparrEntityKind,
 } from "../wire";
-import type { RunReport } from "../common/lib/runReport";
 import { ListPage, useMultiSelect, type FindFilter } from "@cove/runtime/components";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
@@ -83,13 +81,6 @@ const TRACK_REFUSAL: Record<MonitorRefusalKind, string> = {
   metadataSourceNotRead: ADD_TO_WHISPARR_DID_NOT_TAKE,
   instanceHoldsNoSuchEntity: ADD_TO_WHISPARR_DID_NOT_TAKE,
   instanceDidNotReportTheChange: ADD_TO_WHISPARR_NOT_CONFIRMED,
-};
-
-// Red is for a refused press or a failed run only.
-const REPORT_KIND: Record<RunReport["tone"], StatusKind> = {
-  failed: "error",
-  problem: "warning",
-  info: "muted",
 };
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
@@ -198,8 +189,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
   // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
   const report = selectionReport(state.bulk, state.runReport, provider, entityName);
-  const reportKind = report === null ? "muted" : REPORT_KIND[report.tone];
-  const reportLine = report?.line ?? null;
+  const reportKind = report?.kind ?? "muted";
+  const reportLine = report?.sentence ?? null;
   const lineAboveCards = selectedIds.size === 0 ? reportLine : null;
 
   const refreshButton = useRefreshFocus(showsList);

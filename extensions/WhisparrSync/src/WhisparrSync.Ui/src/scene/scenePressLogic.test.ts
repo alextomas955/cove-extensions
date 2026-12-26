@@ -7,7 +7,7 @@ import type {
   SceneRefusalKind,
   WhisparrEntityState,
 } from "../wire";
-import type { FollowedRun } from "../common/lib/runReport";
+import type { Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { sceneDetail } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
@@ -114,7 +114,7 @@ describe("the line after Link my file", () => {
     answer: { jobId: null, refusal },
   });
 
-  it.each<[string, LinkFilePress, FollowedRun | null, Outcome["mark"] | null, string | null]>([
+  it.each<[string, LinkFilePress, Run | null, Outcome["mark"] | null, string | null]>([
     ["no press", { kind: "atRest" }, null, null, null],
     [
       "a press with no answer",
@@ -125,25 +125,25 @@ describe("the line after Link my file", () => {
     ],
     ["a refused press", linked("noInstanceConnected"), null, "problem", NO_INSTANCE_CONNECTED],
     // The notice over the control says it.
-    ["a run still going", linked(), { state: "running" }, null, null],
+    ["a run still going", linked(), { kind: "underWay", queued: false }, null, null],
     [
       "a run that linked the file",
       linked(),
-      { state: "ended", tone: "info", line: "1 file linked." },
+      { kind: "done", line: "1 file linked." },
       "done",
       "1 file linked.",
     ],
     [
       "a run that left the file unlinked",
       linked(),
-      { state: "ended", tone: "problem", line: "No files were linked." },
+      { kind: "partly", failed: true, line: "No files were linked." },
       "problem",
       "No files were linked.",
     ],
     [
       "a run that failed",
       linked(),
-      { state: "ended", tone: "failed", line: "No files were linked." },
+      { kind: "stopped", cancelled: false, line: "No files were linked." },
       "problem",
       "No files were linked.",
     ],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunReport } from "../common/lib/runReport";
+import type { EndedRun } from "../common/lib/run";
 import { missingCard, missingPage } from "../common/lib/testAnswers";
 import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
@@ -262,7 +262,11 @@ describe("a completion while a second run is still going", () => {
 
 // The end of a run reads the page again, and every landed read puts the selection back at rest.
 describe("what an ended run reported", () => {
-  const REPORT: RunReport = { tone: "problem", line: "1 scene monitored, 2 refused by Whisparr." };
+  const REPORT: EndedRun = {
+    kind: "partly",
+    failed: true,
+    line: "1 scene monitored, 2 refused by Whisparr.",
+  };
 
   it("outlasts the read the run's end sets off", () => {
     const store = createMissingStore();

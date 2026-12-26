@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { RunReport } from "../common/lib/runReport";
+import type { EndedRun } from "../common/lib/run";
 import { PROVIDER_UNREACHABLE, RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
   selectionOutcomeIn,
@@ -9,7 +9,7 @@ import {
 } from "./missingSelectionLogic";
 
 describe("selectionReport", () => {
-  const report = (outcome: SelectionOutcome, runReport: RunReport | null) =>
+  const report = (outcome: SelectionOutcome, runReport: EndedRun | null) =>
     selectionReport(outcome, runReport, "StashDB", "this studio");
 
   it("states nothing until a press has been refused or a run has left a scene unchanged", () => {
@@ -26,18 +26,19 @@ describe("selectionReport", () => {
   it("states a refusal with the source and the entity named", () => {
     expect(
       report({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
-    ).toEqual({ tone: "failed", line: "StashDB lists no scenes for this studio." });
+    ).toEqual({ kind: "error", sentence: "StashDB lists no scenes for this studio." });
   });
 
   it("states what the last run reported, until a press is refused", () => {
-    const skipped: RunReport = {
-      tone: "info",
+    const skipped: EndedRun = {
+      kind: "partly",
+      failed: false,
       line: "0 scenes monitored, 2 excluded in Whisparr.",
     };
-    expect(report({ kind: "atRest" }, skipped)).toEqual(skipped);
+    expect(report({ kind: "atRest" }, skipped)).toEqual({ kind: "muted", sentence: skipped.line });
     expect(report({ kind: "refused", sentence: RUN_WAS_NOT_STARTED }, skipped)).toEqual({
-      tone: "failed",
-      line: RUN_WAS_NOT_STARTED,
+      kind: "error",
+      sentence: RUN_WAS_NOT_STARTED,
     });
   });
 });

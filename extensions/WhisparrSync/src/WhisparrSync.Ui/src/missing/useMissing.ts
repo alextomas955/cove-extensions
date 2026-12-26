@@ -24,7 +24,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
-import { reportOfRun } from "../common/lib/runReport";
+import { runOf, unshownResult } from "../common/lib/run";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -322,7 +322,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // are being worked through.
     void whenRunEnds(jobId).then((last) => {
       void invalidateEntity(entity);
-      store.runEnded(entity, jobId, reportOfRun(last, verb === "search"));
+      store.runEnded(entity, jobId, unshownResult(runOf(last), verb === "search"));
     });
   };
 

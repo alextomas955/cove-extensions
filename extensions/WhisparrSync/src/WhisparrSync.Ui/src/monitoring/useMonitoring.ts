@@ -23,8 +23,8 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
+import { followedRun, type Run } from "../common/lib/run";
 import { followRunOptions } from "../common/lib/runCompletion";
-import { followedRun, type FollowedRun } from "../common/lib/runReport";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
@@ -50,7 +50,7 @@ export interface Monitoring {
    */
   readonly press: MonitorPress;
   /** The background run the last action started, or null where it started none. */
-  readonly run: FollowedRun | null;
+  readonly run: Run | null;
   /**
    * Carries out one verb for this entity and then reads the state back.
    *
@@ -114,7 +114,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
 
   // The run changes what the entity's read and its Missing tab answer, and it ends long after the
   // answer that started it. A follow that failed says nothing about the run, which can have ended.
-  const runEnded = run?.state === "ended";
+  const runEnded = run !== null && run.kind !== "underWay";
   useEffect(() => {
     if (runEnded) markStale();
   }, [runEnded, markStale]);
