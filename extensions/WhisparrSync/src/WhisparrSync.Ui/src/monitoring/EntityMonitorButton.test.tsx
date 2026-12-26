@@ -25,15 +25,17 @@ import {
 import type { Sent } from "../common/lib/testRoutes";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
-  ACTION_ADD_ALL_MISSING,
-  ACTION_REFLECT_OWNED,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   TRY_AGAIN,
+} from "../common/ui/copy";
+import {
+  ACTION_ADD_ALL_MISSING,
+  ACTION_REFLECT_OWNED,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
-} from "../common/ui/copy";
+} from "./monitoringCopy";
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,

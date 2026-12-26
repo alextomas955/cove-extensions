@@ -1,6 +1,6 @@
 // Whether a real Whisparr takes the search this product asks for. The evidence is the instance's
 // own command roster, because the route answers whether or not a command was started.
-import { ACTION_SEARCH_ALL_MONITORED } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { ACTION_SEARCH_ALL_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   expect,
   searching,

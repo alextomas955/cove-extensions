@@ -8,12 +8,12 @@
 import { expect } from "@cove-extensions/e2e";
 import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
 
+import { SCOPE_FUTURE_SCENES } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   ACTION_REFLECT_OWNED,
-  SCOPE_FUTURE_SCENES,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
-} from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+} from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import { confirmAction, monitoredMenu, visit } from "./steps.mjs";
 import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
 

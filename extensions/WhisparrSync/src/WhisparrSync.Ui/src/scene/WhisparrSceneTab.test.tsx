@@ -30,6 +30,7 @@ import {
   type SceneActionResult,
   type SceneDetailView,
 } from "../wire";
+import * as sceneCopy from "./sceneCopy";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -135,9 +136,9 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
   );
 
   expect(labels()).toEqual([
-    copy.SCENE_FACT_QUALITY,
-    copy.SCENE_FACT_PROFILE,
-    copy.SCENE_FACT_UPGRADES,
+    sceneCopy.SCENE_FACT_QUALITY,
+    sceneCopy.SCENE_FACT_PROFILE,
+    sceneCopy.SCENE_FACT_UPGRADES,
   ]);
   expect(values()).toEqual([
     "WEBDL-1080p",
@@ -190,7 +191,7 @@ test("a profile read that established nothing keeps the named fact and says so",
 
   expect(notices()).toEqual([["Cove could not read the quality profile from Whisparr", null]]);
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-  expect(labels()).toEqual([copy.SCENE_FACT_QUALITY]);
+  expect(labels()).toEqual([sceneCopy.SCENE_FACT_QUALITY]);
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
 
@@ -626,7 +627,7 @@ test.each([
       createSetupQueryClient(undefined, { canChangeWhisparr: true, canOpenSettings }),
     );
 
-    await user.click(control(copy.SCENE_ADD));
+    await user.click(control(sceneCopy.SCENE_ADD));
 
     const sentence =
       'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.';
@@ -870,7 +871,7 @@ test("focus moves to the scene's new state when the pressed button goes away", a
   expect(document.activeElement).toBe(document.body);
 
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));
-  await user.click(control(copy.SCENE_ADD));
+  await user.click(control(sceneCopy.SCENE_ADD));
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.monitor })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Unmonitored" }));
@@ -909,7 +910,7 @@ test("focus is left alone when the reader moved away before the button went", as
   const settled = Promise.withResolvers<Sent<SceneActionResult>>();
   onRoute("POST", "scene/1/add", () => settled.promise);
   await mount(view({ state: "notAdded" }));
-  await user.click(control(copy.SCENE_ADD));
+  await user.click(control(sceneCopy.SCENE_ADD));
   await user.click(document.body);
 
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));

@@ -9,8 +9,8 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import {
   selectionPanelName,
   SETUP_CHECK_AGAIN,
-  WHISPARR_MONITORED,
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   BACKSTOP_INTERVAL_FLOOR_SECONDS,
   CALLBACK_ROUTE,

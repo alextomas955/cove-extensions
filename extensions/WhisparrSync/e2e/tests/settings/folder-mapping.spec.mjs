@@ -5,7 +5,7 @@
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
-import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,

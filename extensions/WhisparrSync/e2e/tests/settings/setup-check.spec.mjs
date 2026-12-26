@@ -7,8 +7,8 @@ import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
   setupIncompleteReason,
-  WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { WHISPARR_IN_WHISPARR_NOT_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   QUALITY_PROFILE_TITLE,
   SETTING_FIX,

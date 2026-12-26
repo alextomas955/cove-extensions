@@ -20,9 +20,7 @@ import {
   CHANGE_DID_NOT_FINISH,
   CHOSEN_QUALITY_PROFILE_GONE,
   COULD_NOT_REACH_WHISPARR,
-  DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
-  DOWNLOAD_REASON_IS_IN_WHISPARR,
-  downloadStage,
+  DOWNLOAD_STAGE,
   fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -35,6 +33,16 @@ import {
   NO_INSTANCE_CONNECTED,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
+  SCENE_SEARCH_NOT_CONFIRMED,
+  severalLinksFromTheInstanceSource,
+  VERB_LABEL,
+  WAITING_FOR_WHISPARR,
+  WHISPARR_REFUSED_THE_READ,
+} from "../common/ui/copy";
+import {
+  DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
+  DOWNLOAD_REASON_IS_IN_WHISPARR,
   SCENE_ADD,
   SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
@@ -46,13 +54,7 @@ import {
   SCENE_LINK_MY_FILE,
   SCENE_LINKING,
   SCENE_NOT_ADDED,
-  SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NOT_CONFIRMED,
-  severalLinksFromTheInstanceSource,
-  VERB_LABEL,
-  WAITING_FOR_WHISPARR,
-  WHISPARR_REFUSED_THE_READ,
-} from "../common/ui/copy";
+} from "./sceneCopy";
 import type { Press } from "../common/lib/pressLogic";
 import type { FollowedRun } from "../common/lib/runReport";
 import type { NoticeText } from "../common/ui/Notice";
@@ -183,10 +185,10 @@ const downloadHasFailed = (download: SceneDownload): boolean =>
 /** The notice for a download that needs the reader, or null for one that goes on by itself. */
 export function downloadNotice(download: SceneDownload): NoticeText | null {
   if (download.stage === "importBlocked") {
-    return { title: downloadStage(download.stage), body: DOWNLOAD_NEEDS_A_MANUAL_IMPORT };
+    return { title: DOWNLOAD_STAGE[download.stage], body: DOWNLOAD_NEEDS_A_MANUAL_IMPORT };
   }
   return downloadHasFailed(download) || download.stage === "warning"
-    ? { title: downloadStage(download.stage), body: DOWNLOAD_REASON_IS_IN_WHISPARR }
+    ? { title: DOWNLOAD_STAGE[download.stage], body: DOWNLOAD_REASON_IS_IN_WHISPARR }
     : null;
 }
 

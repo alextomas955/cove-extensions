@@ -42,13 +42,9 @@ function posts(): HostCall[] {
 }
 
 const { monitorSelected } = await import("./bulkMonitor");
-const {
-  ACTION_SEARCH_ALL_MONITORED,
-  BULK_CLOSE,
-  SCOPE_ALL_SCENES,
-  SCOPE_FUTURE_SCENES,
-  SETUP_IS_BEING_CHECKED,
-} = await import("../common/ui/copy");
+const { ACTION_SEARCH_ALL_MONITORED } = await import("./monitoringCopy");
+const { BULK_CLOSE, SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, SETUP_IS_BEING_CHECKED } =
+  await import("../common/ui/copy");
 
 const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";

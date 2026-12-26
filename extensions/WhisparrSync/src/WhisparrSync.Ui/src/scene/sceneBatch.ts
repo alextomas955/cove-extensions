@@ -2,6 +2,7 @@
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
+import { VERB_LABEL } from "../common/ui/copy";
 import {
   SCENE_BATCH_DETAIL,
   sceneBatchMonitorConfirmation,
@@ -9,8 +10,7 @@ import {
   sceneExcludeConfirmation,
   sceneSearchConfirmation,
   searchLimitReason,
-  VERB_LABEL,
-} from "../common/ui/copy";
+} from "./sceneCopy";
 import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 

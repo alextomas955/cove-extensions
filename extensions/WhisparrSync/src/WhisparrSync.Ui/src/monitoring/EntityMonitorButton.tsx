@@ -19,12 +19,10 @@ import {
   type ChoiceRow,
   type RowIcon,
 } from "../common/ui/ChoiceOverlay";
+import { nameWithReason, OPEN_IN_WHISPARR, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import {
   MONITOR_SCOPE_FACT,
   MONITOR_SCOPE_VALUE,
-  nameWithReason,
-  OPEN_IN_WHISPARR,
-  WAITING_FOR_WHISPARR,
   whisparrMonitoredName,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
@@ -33,7 +31,7 @@ import {
   WHISPARR_NOT_MONITORED,
   WHISPARR_STATUS_UNKNOWN,
   WHISPARR_UNREAD,
-} from "../common/ui/copy";
+} from "./monitoringCopy";
 import { MarkedLine } from "../common/ui/MarkedLine";
 import { noticeTextOf } from "../common/ui/Notice";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";

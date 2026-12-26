@@ -27,14 +27,9 @@ import {
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
-  downloadStage,
+  DOWNLOAD_STAGE,
   OPEN_IN_WHISPARR,
   READ_IS_STALE,
-  SCENE_FACT_PROFILE,
-  SCENE_FACT_QUALITY,
-  SCENE_FACT_UPGRADES,
-  SCENE_LINK_MY_FILE,
-  SCENE_PROFILE_NOT_READ,
   STATUS_NEEDS_VIDEOS_VIEW,
   statusNotRead,
   TRY_AGAIN,
@@ -42,6 +37,13 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_LOGO_NAME,
 } from "../common/ui/copy";
+import {
+  SCENE_FACT_PROFILE,
+  SCENE_FACT_QUALITY,
+  SCENE_FACT_UPGRADES,
+  SCENE_LINK_MY_FILE,
+  SCENE_PROFILE_NOT_READ,
+} from "./sceneCopy";
 import {
   actionLine,
   downloadNotice,
@@ -397,7 +399,7 @@ function Download({
 }
 
 function DownloadProgress({ download }: Readonly<{ download: SceneDownload }>) {
-  const stage = downloadStage(download.stage);
+  const stage = DOWNLOAD_STAGE[download.stage];
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 text-sm text-foreground">
