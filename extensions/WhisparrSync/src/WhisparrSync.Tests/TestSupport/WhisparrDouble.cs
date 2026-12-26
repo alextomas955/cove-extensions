@@ -169,6 +169,8 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
             await held.ReleasedAsync(cancellationToken);
         }
 
+        // A connection gives no answer to a caller that has stopped, whatever was done for it.
+        cancellationToken.ThrowIfCancellationRequested();
         return answer;
     }
 

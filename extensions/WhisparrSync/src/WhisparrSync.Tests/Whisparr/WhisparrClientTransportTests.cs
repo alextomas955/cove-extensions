@@ -182,6 +182,40 @@ public sealed class WhisparrClientTransportTests
         };
     }
 
+    // The framework throws where such an answer is read as text.
+    [Theory]
+    [InlineData("movie")]
+    [InlineData("queue")]
+    public async Task AnAnswerInAnUnknownCharacterSetSaysNothingAndIsLogged(string route)
+    {
+        await using var host = await StartAsync(held: true);
+        AnswerWith(host, route, () => WhisparrDouble.InAnUnknownCharacterSet());
+
+        var view = await host.GetAsync<SceneDetailView>("scene/1");
+
+        Assert.Equal(
+            route == "movie" ? SceneRefusalKind.DidNotReachWhisparr : SceneRefusalKind.None, view.Refusal);
+        Assert.Contains(
+            host.Log.Lines,
+            line => line.Message.Contains("character set", StringComparison.Ordinal)
+                && line.Message.Contains("whisparr", StringComparison.Ordinal));
+    }
+
+    // Whisparr took the add, whatever can be read of what it said about it.
+    [Fact]
+    public async Task AWriteAnsweredInAnUnknownCharacterSetIsStillAWriteThatWasTaken()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.AnsweringAfter = sent => sent.Is(HttpMethod.Post, "movie")
+            ? WhisparrDouble.InAnUnknownCharacterSet(HttpStatusCode.Created)
+            : null;
+
+        var said = await host.PostAsync<JsonNode>("scene/1/add");
+
+        Assert.Equal("none", said["refusal"]!.GetValue<string>());
+        Assert.Single(host.Whisparr.Scenes);
+    }
+
     // Every request goes through the same few clients of the container. An address or a key one of them
     // held on to would send the next request to the wrong Whisparr.
     [Fact]
@@ -237,8 +271,6 @@ public sealed class WhisparrClientTransportTests
         Assert.Equal((301, MonitorRefusalKind.InstanceRefused), (answered.StatusCode, answered.Outcome()));
     }
 
-    // The framework reports a body that ended early as a kind of IOException and not as an
-    // HttpRequestException. What contains a failed request looks for both.
     [Fact]
     public async Task ABodyThatEndsBeforeItsDeclaredLengthIsAFailureThatIsContained()
     {
@@ -246,10 +278,10 @@ public sealed class WhisparrClientTransportTests
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n[{\"id\":1}]");
         await using var shipped = Shipped();
 
-        var failure = await Assert.ThrowsAnyAsync<Exception>(() => shipped.GetRequiredService<WhisparrTransport>()
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() => shipped.GetRequiredService<WhisparrTransport>()
             .ReadStatusAsync(new WhisparrBinding(server.Address, WhisparrDouble.ApiKey), Ct));
 
-        Assert.IsAssignableFrom<IOException>(failure);
+        Assert.IsAssignableFrom<IOException>(failure.InnerException);
         Assert.True(OutboundFailure.Contained(failure, Ct));
     }
 

@@ -175,6 +175,12 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] an answer from {Host} was larger than the {Bound} bytes this extension reads at once and was refused")]
     internal static partial void ResponseBeyondReadBound(ILogger logger, string host, long bound);
 
+    // The name of the set is not said, because whoever answered chose it.
+    [LoggerMessage(
+        EventId = 2126, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] an answer from {Host} is in a character set this extension does not know; its body was not read")]
+    internal static partial void CharacterSetUnknown(ILogger logger, string host);
+
     [LoggerMessage(
         EventId = 2152, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a studio or performer scene list from {Host} passed {Bound} bytes or {Scenes} scenes and was refused")]

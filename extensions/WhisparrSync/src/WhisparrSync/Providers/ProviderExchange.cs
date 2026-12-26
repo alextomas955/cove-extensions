@@ -53,18 +53,22 @@ internal sealed class ProviderExchange(
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token)
                 .ConfigureAwait(false);
 
-            var answered = await BoundedBody.ReadTextAsync(response.Content, attempt.Token)
+            await response.Content.LoadIntoBufferAsync(WhisparrTransport.MaxResponseBytes, attempt.Token)
                 .ConfigureAwait(false);
-            if (answered is null)
-            {
-                WhisparrSyncLog.ProviderAnswerBeyondReadBound(
-                    log, providerName, WhisparrTransport.MaxResponseBytes);
-                return ProviderSend.Nothing;
-            }
-
-            return read(response, answered);
+            return read(
+                response, await response.Content.ReadAsStringAsync(attempt.Token).ConfigureAwait(false));
         }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
+        catch (HttpRequestException beyond)
+            when (beyond.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
+            WhisparrSyncLog.ProviderAnswerBeyondReadBound(
+                log, providerName, WhisparrTransport.MaxResponseBytes);
+            return ProviderSend.Nothing;
+        }
+        catch (Exception failure)
+            // The second is an answer in a character set the framework does not know.
+            when (OutboundFailure.Contained(failure, ct)
+                || failure is InvalidOperationException { InnerException: ArgumentException })
         {
             WhisparrSyncLog.ProviderReadContained(
                 log, providerName, WhisparrSyncLog.Classify(failure));

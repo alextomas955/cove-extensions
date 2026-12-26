@@ -133,11 +133,11 @@ public sealed class MissingTrackTests
     // Whisparr can go off, send its headers and then no more, or send nothing in time.
     [Theory]
     [InlineData("POST studio", "lost", nameof(HttpRequestException))]
-    [InlineData("POST studio", "cut short", nameof(IOException))]
+    [InlineData("POST studio", "cut short", "HttpRequestException caused by IOException")]
     [InlineData("POST studio", "too late", nameof(TaskCanceledException))]
-    [InlineData("GET qualityprofile", "cut short", nameof(IOException))]
+    [InlineData("GET qualityprofile", "cut short", "HttpRequestException caused by IOException")]
     [InlineData("GET qualityprofile", "too late", nameof(TaskCanceledException))]
-    [InlineData("GET rootfolder", "cut short", nameof(IOException))]
+    [InlineData("GET rootfolder", "cut short", "HttpRequestException caused by IOException")]
     public async Task AnAddThatGetsNoWholeAnswerIsNotStartedAndIsLoggedOnce(
         string request, string failure, string logged)
     {

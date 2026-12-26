@@ -244,7 +244,7 @@ public sealed class LibraryStatusRouteTests
         Assert.EndsWith(
             timedOut
                 ? "Whisparr at whisparr produced no response (TaskCanceledException)"
-                : "Whisparr at whisparr produced no response (IOException)",
+                : "Whisparr at whisparr produced no response (HttpRequestException caused by IOException)",
             Assert.Single(Log(host)),
             StringComparison.Ordinal);
     }

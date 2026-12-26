@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace WhisparrSync.Whisparr;
 
 /// <summary>Raised when an answer was longer than this extension will hold in memory.</summary>
@@ -17,40 +19,36 @@ public sealed class AnswerTooLargeException : Exception
     public int StatusCode { get; }
 }
 
-// The generated client buffers a whole body into a string with no bound of its own, so the read
-// bound is applied here, before it sees the content. A refused add answers with a full stack trace,
-// so a body past the bound is discarded rather than returned.
-internal sealed class BoundedResponseHandler(long maxBytes) : DelegatingHandler
+// The generated client reads a whole body as text with no bound of its own, so the read bound is
+// applied here, before it sees the content. A refused add answers with a full stack trace, so a body
+// past the bound is discarded rather than returned.
+internal sealed class BoundedResponseHandler(long maxBytes, ILogger log) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-
-        using var buffered = await BoundedBody.ReadAsync(response.Content, maxBytes, cancellationToken)
-            .ConfigureAwait(false);
-        if (buffered is not null)
+        try
         {
-            return WithBufferedContent(response, buffered);
+            await response.Content.LoadIntoBufferAsync(maxBytes, cancellationToken).ConfigureAwait(false);
+            _ = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException failure)
+            when (failure.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
+            var answered = (int)response.StatusCode;
+            response.Dispose();
+            throw new AnswerTooLargeException(answered);
+        }
+        catch (InvalidOperationException)
+        {
+            // The answer names a character set the framework does not know. The status still says
+            // whether the request was taken, so only the body is dropped.
+            WhisparrSyncLog.CharacterSetUnknown(log, request.RequestUri!.Host);
+            response.Content.Dispose();
+            response.Content = new ByteArrayContent([]);
         }
 
-        var answered = (int)response.StatusCode;
-        response.Dispose();
-        throw new AnswerTooLargeException(answered);
-    }
-
-    // Content headers are carried across unchanged: the charset named there drives the decode.
-    private static HttpResponseMessage WithBufferedContent(
-        HttpResponseMessage response, MemoryStream buffered)
-    {
-        var replacement = new ByteArrayContent(buffered.ToArray());
-        foreach (var header in response.Content.Headers)
-        {
-            replacement.Headers.TryAddWithoutValidation(header.Key, header.Value);
-        }
-
-        response.Content.Dispose();
-        response.Content = replacement;
         return response;
     }
 }

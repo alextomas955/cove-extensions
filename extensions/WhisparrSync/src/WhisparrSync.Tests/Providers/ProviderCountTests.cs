@@ -106,6 +106,7 @@ public sealed class ProviderCountTests
         [
             () => WhisparrDouble.Json(HttpStatusCode.OK, "not json"),
             () => WhisparrDouble.TooLong(),
+            () => WhisparrDouble.InAnUnknownCharacterSet(),
             WhisparrDouble.CutShort,
             WhisparrDouble.Lost,
         ];

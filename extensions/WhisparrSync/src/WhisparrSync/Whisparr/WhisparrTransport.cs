@@ -74,7 +74,8 @@ internal sealed class WhisparrTransport(
         services.AddHttpClient(StreamingClient).ConfigurePrimaryHttpMessageHandler(CreateHandler);
         services.AddHttpClient(BoundedClient)
             .ConfigurePrimaryHttpMessageHandler(CreateHandler)
-            .AddHttpMessageHandler(static () => new BoundedResponseHandler(MaxResponseBytes));
+            .AddHttpMessageHandler(static provider => new BoundedResponseHandler(
+                MaxResponseBytes, provider.GetRequiredService<ILogger<BoundedResponseHandler>>()));
         services.AddSingleton<WhisparrTransport>();
     }
 
