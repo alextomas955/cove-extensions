@@ -32,13 +32,13 @@ public static class ListedPerformerSchema
     public const string TableName = "whisparrsync_listed_performers";
 
     /// <summary>The migration's name, which is frozen, as is its SQL.</summary>
-    public const string Migration004Name = "004_create_whisparrsync_listed_performers";
+    public const string Migration003Name = "003_create_whisparrsync_listed_performers";
 
     /// <remarks>
     /// Nothing here is provider-specific, because the same string runs on the database production
     /// uses and on the one the tests use.
     /// </remarks>
-    public const string Migration004UpSql =
+    public const string Migration003UpSql =
         """
         CREATE TABLE IF NOT EXISTS whisparrsync_listed_performers (
             foreign_id TEXT NOT NULL,

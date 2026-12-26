@@ -28,7 +28,7 @@ internal sealed class ExtensionTables : IDisposable
         using var context = NewContext();
         context.Database.ExecuteSqlRaw(WhisparrCredentialSchema.Migration001UpSql);
         context.Database.ExecuteSqlRaw(WhisparrSecretSchema.Migration002UpSql);
-        context.Database.ExecuteSqlRaw(ListedPerformerSchema.Migration004UpSql);
+        context.Database.ExecuteSqlRaw(ListedPerformerSchema.Migration003UpSql);
     }
 
     // A port over a context of its own, for a consumer that may be reached alongside another.

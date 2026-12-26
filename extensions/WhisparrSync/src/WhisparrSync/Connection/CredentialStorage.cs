@@ -79,17 +79,4 @@ public static class WhisparrCredentialSchema
             PRIMARY KEY (name)
         );
         """;
-
-    /// <summary>The name of the migration that removes the retired credential table. Frozen.</summary>
-    public const string Migration003Name = "003_drop_whisparrsync_credentials";
-
-    /// <summary>
-    /// Removes <c>whisparrsync_credentials</c>, which held a key and address per Whisparr generation
-    /// before this table replaced it. Nothing reads it, and its rows name Whisparr versions this
-    /// extension no longer supports, so they are dropped rather than copied.
-    /// </summary>
-    public const string Migration003UpSql =
-        """
-        DROP TABLE IF EXISTS whisparrsync_credentials;
-        """;
 }
