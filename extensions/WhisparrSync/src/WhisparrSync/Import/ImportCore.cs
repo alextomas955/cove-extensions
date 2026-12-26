@@ -55,7 +55,7 @@ internal sealed class ImportCore(
                 candidate,
                 reading,
                 declared is null ? ImportOutcome.RefusedReportedRootsUnread : OutcomeOf(refusal),
-                RecordedCauseOf(refusal),
+                RecordedCauseOf(refusal, rootsRead: declared is not null),
                 ct).ConfigureAwait(false);
         }
 
@@ -451,10 +451,12 @@ internal sealed class ImportCore(
 
     // Null for a delivery that named no path, which leaves no file to list. Both channels refuse
     // that shape before it reaches the ingest.
-    private static ImportRefusalCause? RecordedCauseOf(PathCandidateRefusal refusal)
+    private static ImportRefusalCause? RecordedCauseOf(PathCandidateRefusal refusal, bool rootsRead)
         => refusal switch
         {
-            PathCandidateRefusal.NoReportedRoots => ImportRefusalCause.NoWhisparrRootFolders,
+            PathCandidateRefusal.NoReportedRoots => rootsRead
+                ? ImportRefusalCause.NoWhisparrRootFolders
+                : ImportRefusalCause.WhisparrRootFoldersNotRead,
             PathCandidateRefusal.PathOutsideEveryReportedRoot
                 => ImportRefusalCause.OutsideWhisparrRootFolders,
             PathCandidateRefusal.NoLibraryRoots => ImportRefusalCause.NoLibraryFolders,

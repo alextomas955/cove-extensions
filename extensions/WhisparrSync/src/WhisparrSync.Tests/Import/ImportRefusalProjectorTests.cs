@@ -161,6 +161,7 @@ public sealed class ImportRefusalProjectorTests
     [InlineData(ImportRefusalCause.NotPlacedInLibrary, Root)]
     [InlineData(ImportRefusalCause.OutsideWhisparrRootFolders, "")]
     [InlineData(ImportRefusalCause.NoWhisparrRootFolders, "")]
+    [InlineData(ImportRefusalCause.WhisparrRootFoldersNotRead, "")]
     [InlineData(ImportRefusalCause.NoLibraryFolders, "")]
     [InlineData(ImportRefusalCause.AmbiguousIdentity, "")]
     [InlineData(ImportRefusalCause.HeldWithoutScene, "")]

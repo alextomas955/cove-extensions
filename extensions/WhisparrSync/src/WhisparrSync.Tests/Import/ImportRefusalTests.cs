@@ -111,6 +111,7 @@ public sealed class ImportRefusalTests
     public enum Fault
     {
         NoRootFolderInWhisparr,
+        RootFoldersNotRead,
         OutsideEveryRootFolder,
         NoLibraryFolderInCove,
     }
@@ -118,6 +119,7 @@ public sealed class ImportRefusalTests
     // None of these is the fault of one of Whisparr's root folders, so the line names none.
     [Theory]
     [InlineData(Fault.NoRootFolderInWhisparr, ImportRefusalCause.NoWhisparrRootFolders)]
+    [InlineData(Fault.RootFoldersNotRead, ImportRefusalCause.WhisparrRootFoldersNotRead)]
     [InlineData(Fault.OutsideEveryRootFolder, ImportRefusalCause.OutsideWhisparrRootFolders)]
     [InlineData(Fault.NoLibraryFolderInCove, ImportRefusalCause.NoLibraryFolders)]
     public async Task AFaultInTheSetupIsListedUnderNoRootFolder(Fault fault, ImportRefusalCause cause)
@@ -130,6 +132,11 @@ public sealed class ImportRefusalTests
         if (fault is Fault.NoRootFolderInWhisparr)
         {
             host.Whisparr.RootFolders.Clear();
+        }
+
+        if (fault is Fault.RootFoldersNotRead)
+        {
+            host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "rootfolder");
         }
 
         if (fault is Fault.NoLibraryFolderInCove)

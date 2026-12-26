@@ -95,6 +95,10 @@ export const IMPORT_REASONS: Record<ImportRefusalCause | "noSceneId", ImportReas
     heading: "Whisparr gave Cove no root folder",
     nextStep: "Check that there is one in Whisparr's Settings → Media Management.",
   },
+  whisparrRootFoldersNotRead: {
+    heading: "Cove could not read Whisparr's root folders",
+    nextStep: "Check that Whisparr is running.",
+  },
   noLibraryFolders: {
     heading: "Cove had no library path",
     nextStep: "Add one in Settings → Library → Paths & Storage.",

@@ -59,8 +59,11 @@ public enum ImportRefusalCause
     /// <summary>The reported path lies under none of the root folders the instance declares.</summary>
     OutsideWhisparrRootFolders,
 
-    /// <summary>The instance could not be asked for its root folders, or declares none.</summary>
+    /// <summary>The instance declares no root folder.</summary>
     NoWhisparrRootFolders,
+
+    /// <summary>The instance's root folders could not be read, so nothing is known about them.</summary>
+    WhisparrRootFoldersNotRead,
 
     /// <summary>Cove declares no library folder to look under.</summary>
     NoLibraryFolders,

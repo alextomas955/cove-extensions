@@ -4126,6 +4126,7 @@
           "notPlacedInLibrary",
           "outsideWhisparrRootFolders",
           "noWhisparrRootFolders",
+          "whisparrRootFoldersNotRead",
           "noLibraryFolders",
           "ambiguousIdentity",
           "heldWithoutScene",
