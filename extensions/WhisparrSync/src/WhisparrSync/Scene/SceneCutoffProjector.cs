@@ -40,34 +40,11 @@ internal static class SceneCutoffProjector
     }
 
     // Only a group carries an id of its own, so a group is matched on the item's id and a single
-    // quality on its quality's. A group's leaves are walked too, because a group's members are
-    // where the qualities under it are declared.
+    // quality on its quality's. Whisparr takes no quality inside a group as a cutoff.
     private static string? NameOf(JsonObject profile, long cutoff)
-    {
-        foreach (var item in ItemsOf(profile))
-        {
-            if (WholeNumber(item, "id") == cutoff)
-            {
-                return RenderedText(item, "name");
-            }
-
-            var named = ItemsOf(item).Prepend(item)
-                .Select(quality => QualityNameIn(quality, cutoff))
-                .FirstOrDefault(name => name is not null);
-            if (named is not null)
-            {
-                return named;
-            }
-        }
-
-        return null;
-    }
-
-    private static IEnumerable<JsonObject> ItemsOf(JsonObject holder)
-        => (holder["items"] as JsonArray)?.OfType<JsonObject>() ?? [];
-
-    private static string? QualityNameIn(JsonObject item, long cutoff)
-        => item["quality"] is JsonObject quality && WholeNumber(quality, "id") == cutoff
-            ? RenderedText(quality, "name")
-            : null;
+        => (profile["items"] as JsonArray)?.OfType<JsonObject>()
+            .Select(item => item["quality"] as JsonObject ?? item)
+            .Where(named => WholeNumber(named, "id") == cutoff)
+            .Select(named => RenderedText(named, "name"))
+            .FirstOrDefault();
 }
