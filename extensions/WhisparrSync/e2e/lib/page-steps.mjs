@@ -12,6 +12,14 @@ import { confirmAction, monitoredMenu, visit } from "./steps.mjs";
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
+/**
+ * The scene tab on Cove's video page, by the label the manifest advertises it under.
+ *
+ * @param {import("@cove-extensions/e2e").Page} page
+ */
+export const whisparrTab = (page) =>
+  page.getByRole("tab", { name: "Whisparr", exact: true }).first();
+
 /** Monitors the seeded studio from its own page, and waits for the instance's row to say so. */
 export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const control = page

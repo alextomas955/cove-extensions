@@ -15,6 +15,7 @@ import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { linkMyFiles, videoDetail, videosIn } from "../../lib/steps.mjs";
 import { identityOf, libraryMediaUnder, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { commandsNamed, fileRowsAfter, namingSettings } from "../../lib/whisparr-instance.mjs";
+import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const COVE_SHARED = "/shared";
 const IMPORT_BUDGET_MS = 120_000;
@@ -80,7 +81,7 @@ test("with Whisparr's renaming on, linking keeps the library's names, and a down
     await download(instance, owned.id);
     const upgradePath = `${COVE_SHARED}/mine/Tushy Raw 2025-02-02 Owned Scene ${run}.mp4`;
     await pollUntil(
-      async () => (await videoDetail(api, video.id)).files.map((file) => file.path).toSorted(),
+      async () => pathsOf(await videoDetail(api, video.id)),
       (paths) => JSON.stringify(paths) === JSON.stringify([upgradePath, ownPath].toSorted()),
       { timeoutMs: IMPORT_BUDGET_MS, label: "the video holds the upgrade beside the earlier file" },
     );

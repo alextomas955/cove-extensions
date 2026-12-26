@@ -3,6 +3,8 @@
 //
 // This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
 // caller's own module URL.
+import { randomUUID } from "node:crypto";
+
 import { isolatedHarnessFixture, test as baseTest } from "@cove-extensions/e2e";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
 
@@ -110,6 +112,30 @@ export async function seedCoveVideo(api, { title, remoteIds = [], studioId }) {
     "POST /api/videos",
   );
 }
+
+/**
+ * Creates one Cove video with a StashDB identifier of its own, and answers with its id, its title and
+ * that identifier. The title is `label` with the start of the identifier.
+ *
+ * Given `whisparr`, that instance holds the scene too, with `entry` on its row. The row is written into
+ * the instance's own datastore, because an add through its API resolves the identifier against the
+ * vendor's metadata service.
+ */
+export async function seedScene(api, label, { whisparr, ...entry } = {}) {
+  const remoteId = randomUUID();
+  const title = `${label} ${remoteId.slice(0, 8)}`;
+  if (whisparr !== undefined) {
+    await whisparr.seedEntity({ kind: "scene", foreignId: remoteId, title, ...entry });
+  }
+  const { id } = await seedCoveVideo(api, {
+    title,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
+  });
+  return { id, title, remoteId };
+}
+
+/** The file paths of one video as Cove answers it, in one order. */
+export const pathsOf = (video) => video.files.map((file) => file.path).toSorted();
 
 function created(response, what) {
   if (response.status >= 300) {

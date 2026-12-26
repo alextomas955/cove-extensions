@@ -13,6 +13,7 @@ import {
 } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { visit } from "../../lib/steps.mjs";
+import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped sentences, typed by hand because their wording is asserted here.
 const SHOW_STATUS = "Show Whisparr status";
@@ -100,14 +101,6 @@ async function connectNothing(api) {
   expect(saved.status, `PUT settings answered: ${saved.text}`).toBe(200);
 }
 
-/** Seeds one Cove video carrying an identifier, and answers with its title and that identifier. */
-async function seedScene(api, label) {
-  const remoteId = randomUUID();
-  const title = `${label} ${remoteId.slice(0, 8)}`;
-  await seedCoveVideo(api, { title, remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }] });
-  return { title, remoteId };
-}
-
 // Nothing here sends what the setup check gates, and the row counts only the cards seeded below.
 test.use({ setupReady: false });
 
@@ -119,13 +112,7 @@ test.describe("library status", () => {
   }) => {
     const { api, studioName, whisparr } = connected;
 
-    const monitored = await seedScene(api, "Held scene");
-    await whisparr.seedEntity({
-      kind: "scene",
-      foreignId: monitored.remoteId,
-      title: monitored.title,
-      monitored: true,
-    });
+    const monitored = await seedScene(api, "Held scene", { whisparr, monitored: true });
     const unheld = await seedScene(api, "Unheld scene");
     const excluded = await seedScene(api, "Barred scene");
     const exclusion = await whisparr.api.post("/api/v5/exclusions", {

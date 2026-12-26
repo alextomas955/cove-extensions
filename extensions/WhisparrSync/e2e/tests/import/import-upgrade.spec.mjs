@@ -16,6 +16,7 @@ import {
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
+import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -47,8 +48,6 @@ test("a later delivery for a held scene keeps the user's item and title, and rem
     return await videoDetail(api, videos[0].id);
   }
 
-  const pathsOf = (video) => video.files.map((file) => file.path).sort();
-
   expect(await videosIn(api), "Cove already held a video").toEqual([]);
 
   const first = await placeForDelivery(isolatedCove);
@@ -70,7 +69,7 @@ test("a later delivery for a held scene keeps the user's item and title, and rem
   const second = await placeForDelivery(isolatedCove);
   const added = await videoAfterDelivering(second, "an upgrade that adds");
   expect(added).toMatchObject(kept);
-  expect(pathsOf(added)).toEqual([first.covePath, second.covePath].sort());
+  expect(pathsOf(added)).toEqual([first.covePath, second.covePath].toSorted());
 
   expect(await chooseUpgradeBehavior(api, "replace")).toBe("replace");
 

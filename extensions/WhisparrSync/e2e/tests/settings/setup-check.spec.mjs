@@ -1,8 +1,6 @@
 // The setup check against a live instance whose own settings are changed under it. The fixture
 // starts from an instance that passes every check, and each step breaks one setting, so the check
 // that reads it is the only one that fails.
-import { randomUUID } from "node:crypto";
-
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
@@ -16,11 +14,12 @@ import {
   SETUP_STEP_CHECKS,
   STATUS_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { checkSetupAgain, hostDetailTabs, visit } from "../../lib/steps.mjs";
-import { monitorStudio } from "../../lib/page-steps.mjs";
+import { monitorStudio, whisparrTab } from "../../lib/page-steps.mjs";
 import { mediaManagement, setHardLinks, setRenameFolders } from "../../lib/whisparr-instance.mjs";
+import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
 
@@ -126,7 +125,7 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
   baseUrl,
   connected,
 }) => {
-  const { api, instance, run } = connected;
+  const { api, instance } = connected;
   const { id: _, ...template } = (await instance.get("/api/v5/qualityprofile")).json[0];
   const created = await instance.post("/api/v5/qualityprofile", {
     ...template,
@@ -152,13 +151,10 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
 
   await test.step("an add asks for it", async () => {
     expect((await instance.delete(`/api/v5/qualityprofile/${profileId}`)).ok).toBe(true);
-    const absent = await seedCoveVideo(api, {
-      title: `Absent ${run}`,
-      remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: randomUUID() }],
-    });
+    const absent = await seedScene(api, "Absent");
     const tabs = hostDetailTabs(page);
     await visit(page, baseUrl, `/video/${String(absent.id)}`, tabs, "the video page");
-    await page.getByRole("tab", { name: "Whisparr", exact: true }).first().click();
+    await whisparrTab(page).click();
     await page
       .getByTestId("media-detail-layout-sidebar")
       .getByRole("button", { name: "Add to Whisparr", exact: true })
