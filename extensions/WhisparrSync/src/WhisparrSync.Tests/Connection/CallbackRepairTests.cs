@@ -15,7 +15,6 @@ public sealed class CallbackRepairTests
 
     private const string After = "http://172.18.0.4:5073";
 
-    // Each pass reads Whisparr's history, and the webhook is seen to before it.
     private const int Passes = 3;
 
     private const string WebhookTest = "POST notification/test";
@@ -55,7 +54,7 @@ public sealed class CallbackRepairTests
 
         Assert.Equal(Before, await StoredHostAsync(host));
         Assert.All(host.Whisparr.Writes, sent => Assert.Equal(WebhookTest, sent.ToString()));
-        Assert.True(TestsAskedOf(host) >= 2 * Passes, $"{TestsAskedOf(host)} addresses were tried");
+        Assert.Equal(2 * Passes, TestsAskedOf(host));
     }
 
     [Theory]
@@ -95,7 +94,7 @@ public sealed class CallbackRepairTests
     private static async Task<WhisparrSyncHost> StartAsync(string registeredAt, string[] reached)
     {
         var host = await WhisparrSyncHost.StartAsync(
-            clock: new AnHourAtEachWake(),
+            clock: new MovableClock(DateTimeOffset.UnixEpoch),
             alsoReplacing: services => services.Replace(
                 ServiceDescriptor.Singleton<MachineAddressSource>(() => [IPAddress.Parse("172.18.0.4")])));
         await host.PostAsync<CallbackView>(
@@ -110,8 +109,11 @@ public sealed class CallbackRepairTests
 
     private static async Task RunPassesAsync(WhisparrSyncHost host)
     {
-        var asked = 0;
-        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history") && ++asked == Passes);
+        await using var worker = RunningWorker.Start(host);
+        for (var pass = 0; pass < Passes; pass++)
+        {
+            await worker.PassAsync();
+        }
     }
 
     private static async Task<string> StoredHostAsync(WhisparrSyncHost host)
@@ -122,22 +124,4 @@ public sealed class CallbackRepairTests
 
     private static int TestsAskedOf(WhisparrSyncHost host)
         => host.Whisparr.Requests.Count(sent => sent.ToString() == WebhookTest);
-
-    // The worker waits between its wakes, and between its passes for longer than that.
-    private sealed class AnHourAtEachWake : TimeProvider
-    {
-        private long _hours;
-
-        public override DateTimeOffset GetUtcNow()
-            => DateTimeOffset.UnixEpoch.AddHours(Interlocked.Read(ref _hours));
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-            => System.CreateTimer(
-                woken =>
-                {
-                    Interlocked.Increment(ref _hours);
-                    callback(woken);
-                },
-                state, TimeSpan.Zero, TimeSpan.FromMilliseconds(1));
-    }
 }

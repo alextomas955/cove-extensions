@@ -98,6 +98,22 @@ internal sealed class LibrarySeed(Func<DbContext> newContext)
         return file.Id;
     }
 
+    /// <summary>Removes the row of the file at <paramref name="path"/>. The file on the disk stays.</summary>
+    public async Task ForgetFileAsync(string path)
+    {
+        await using var db = newContext();
+        Assert.Equal(1, await db.Set<VideoFile>().Where(file => file.Path == path).ExecuteDeleteAsync(Ct));
+    }
+
+    /// <summary>Adds a studio, performer or scene, by the kind as the routes spell it.</summary>
+    public Task<int> AddAsync(string kind, string? remoteId, string endpoint = StashDb)
+        => kind switch
+        {
+            "studio" => StudioAsync(remoteId, endpoint),
+            "performer" => PerformerAsync(remoteId, endpoint),
+            _ => SceneAsync(remoteId, endpoint: endpoint),
+        };
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private string Named(string kind)

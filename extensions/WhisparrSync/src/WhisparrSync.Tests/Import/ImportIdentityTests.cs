@@ -86,7 +86,7 @@ public sealed class ImportIdentityTests
     public async Task AFileCoveFoundItselfIsNotAddedAgainAndItsSceneIsIdentified(string stored, bool sameSpelling)
     {
         await using var host = await StartAsync();
-        var folder = host.Configuration.CovePaths.Single().Path;
+        var folder = host.LibraryFolder;
         var delivery = host.Whisparr.Downloads(Scene, Root + "/Café/scene.mp4", Now);
         var found = await host.Library.SceneAsync("a scene of ThePornDB", endpoint: IdentityEndpoint.ThePornDb);
         await host.Library.FileAsync(folder + stored, found);
@@ -118,7 +118,7 @@ public sealed class ImportIdentityTests
     public async Task AFileCoveHasOnAnotherSceneIsListedAndTheIdentifierStaysOnOne()
     {
         await using var host = await StartAsync();
-        var folder = host.Configuration.CovePaths.Single().Path;
+        var folder = host.LibraryFolder;
         await host.Library.SceneAsync(Scene);
         var found = await host.Library.UntitledSceneAsync();
         var delivery = Download(host);

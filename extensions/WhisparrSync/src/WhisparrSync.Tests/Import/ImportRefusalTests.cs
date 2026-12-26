@@ -75,7 +75,7 @@ public sealed class ImportRefusalTests
     public async Task AFileFoundInTwoLibraryFoldersIsListedAndNoneOfThemIsTaken()
     {
         await using var host = await StartAsync();
-        var first = host.Configuration.CovePaths.Single().Path;
+        var first = host.LibraryFolder;
         var delivery = host.Whisparr.Downloads(Scene, Reported, Now);
         var second = host.AddLibraryFolder("/another");
         Directory.CreateDirectory(second + "/arrived");
@@ -101,7 +101,7 @@ public sealed class ImportRefusalTests
         if (foundByAScan)
         {
             await host.Library.FileAsync(
-                host.Configuration.CovePaths.Single().Path + "/arrived/scene.mp4", await host.Library.SceneAsync());
+                host.LibraryFolder + "/arrived/scene.mp4", await host.Library.SceneAsync());
         }
 
         await host.DeliverTakenAsync(delivery);

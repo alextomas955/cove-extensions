@@ -82,7 +82,7 @@ public sealed class LibraryPathAgreementTests
         var line = await ReadAsync(host);
 
         Assert.Equal(FolderAgreementRefusal.NoFileToProbeWith, line.Refusal);
-        Assert.Empty(Asked(host));
+        Assert.Empty(host.Whisparr.FoldersListed);
     }
 
     // An answer that could not be read says nothing about where the files are.
@@ -135,7 +135,7 @@ public sealed class LibraryPathAgreementTests
 
         await ReadAsync(host);
 
-        Assert.Equal($"{WhisparrDouble.RootFolder}/{expected}/", Asked(host)[0]);
+        Assert.Equal($"{WhisparrDouble.RootFolder}/{expected}/", host.Whisparr.FoldersListed[0]);
     }
 
     [Theory]
@@ -198,7 +198,7 @@ public sealed class LibraryPathAgreementTests
     public async Task AFileInsideTwoLibraryPathsIsReachedThroughTheInnerOne()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         host.Configuration.CovePaths.Add(new CovePath { Path = library + "/owned" });
         host.Whisparr.HoldsRootFolder("/data/owned");
         host.Whisparr.Mount("/data/owned", library + "/owned");
@@ -213,7 +213,7 @@ public sealed class LibraryPathAgreementTests
     public async Task AFileDirectlyInTheLibraryFolderIsLinkedToo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await host.AddFileAsync(
             library + "/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
 
@@ -228,7 +228,7 @@ public sealed class LibraryPathAgreementTests
     public async Task AFileInNoLibraryPathIsNotLinkedAndTheRunSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         var outside = library + "-outside";
         await host.AddFileAsync(
             outside + "/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
@@ -266,19 +266,13 @@ public sealed class LibraryPathAgreementTests
         await host.RunJobsAsync();
 
         Assert.Equal(4, host.Whisparr.SceneFiles.Count);
-        Assert.Equal(2, Asked(host).Count);
+        Assert.Equal(2, host.Whisparr.FoldersListed.Count);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<FolderAgreementRootLine> ReadAsync(WhisparrSyncHost host)
         => Assert.Single((await host.GetAsync<FolderAgreementView>("addressing/folder-mappings")).Roots);
-
-    // Every folder Whisparr was asked to list, in order.
-    private static List<string?> Asked(WhisparrSyncHost host)
-        => [.. host.Whisparr.Requests
-            .Where(sent => sent.Is(HttpMethod.Get, "filesystem"))
-            .Select(sent => sent.Query("path"))];
 
     private static async Task<string> LinkAsync(WhisparrSyncHost host)
     {

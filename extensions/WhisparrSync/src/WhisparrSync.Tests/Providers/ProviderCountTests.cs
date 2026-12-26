@@ -43,8 +43,8 @@ public sealed class ProviderCountTests
         host.TakeScenesFromThePornDb();
         host.Whisparr.ProvidersKnow(kind, "Example", Id);
         host.Whisparr.ProviderSceneCount = 272;
-        await AddAsync(host, kind, Id, "theporndb.net/graphql");
-        Hold(host, kind, Id);
+        await host.Library.AddAsync(Route(kind), Id, "theporndb.net/graphql");
+        host.Whisparr.Holds(Route(kind), Id);
 
         var page = await ReadAsync(host, kind);
 
@@ -167,9 +167,9 @@ public sealed class ProviderCountTests
         }
 
         host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example", Id);
-        await AddAsync(
-            host, WhisparrEntityKind.Studio, Id, fromThePornDb ? "theporndb.net/graphql" : LibrarySeed.StashDb);
-        Hold(host, WhisparrEntityKind.Studio, Id);
+        await host.Library.StudioAsync(
+            Id, fromThePornDb ? "theporndb.net/graphql" : LibrarySeed.StashDb);
+        host.Whisparr.HoldsStudio(Id);
         return host;
     }
 
@@ -189,16 +189,8 @@ public sealed class ProviderCountTests
     private static bool AsksForACount(SentRequest sent)
         => sent.Address.Host == "stashdb.org" || sent.Is(HttpMethod.Get, "/scenes");
 
-    private static Task<int> AddAsync(WhisparrSyncHost host, WhisparrEntityKind kind, string id, string endpoint)
-        => kind == WhisparrEntityKind.Studio
-            ? host.Library.StudioAsync(id, endpoint)
-            : host.Library.PerformerAsync(id, endpoint);
-
-    private static void Hold(WhisparrSyncHost host, WhisparrEntityKind kind, string id)
-        => _ = kind == WhisparrEntityKind.Studio
-            ? host.Whisparr.HoldsStudio(id)
-            : host.Whisparr.HoldsPerformer(id);
-
     private static Task<MissingPageView> ReadAsync(WhisparrSyncHost host, WhisparrEntityKind kind)
-        => host.GetAsync<MissingPageView>($"entity/{kind.ToString().ToLowerInvariant()}/1/missing");
+        => host.GetAsync<MissingPageView>($"entity/{Route(kind)}/1/missing");
+
+    private static string Route(WhisparrEntityKind kind) => kind.ToString().ToLowerInvariant();
 }

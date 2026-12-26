@@ -66,7 +66,7 @@ public sealed class SearchRuleTests
     [Trait(SafetyInvariant.Trait, SafetyInvariant.OnlyAnExplicitSearchGrabs)]
     public async Task WhatRunsWithoutAReaderSendsNoSearch()
     {
-        await using var host = await WhisparrSyncHost.StartAsync(clock: new WakesAtOnce());
+        await using var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));
         var folder = await host.FinishSetupAsync();
         host.Renamer.Install();
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
@@ -80,9 +80,10 @@ public sealed class SearchRuleTests
         host.Whisparr.Holds(host.Whisparr.Knows(
             ExampleLibrary.OtherScene, ExampleLibrary.Studio, [ExampleLibrary.Performer]));
 
-        await DeliverAsync(host, folder);
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(
+            ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", host.Clock.GetUtcNow()));
         await host.EndLibraryScanAsync();
-        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
+        await RunningWorker.RunOnePassAsync(host);
         await host.RunJobsAsync();
 
         // Both jobs ran to the end and handed Whisparr their file.
@@ -92,7 +93,7 @@ public sealed class SearchRuleTests
                 .Where(job => job.Status == JobStatus.Completed)
                 .Select(job => job.Type.Split(':')[^1])
                 .Order());
-        Assert.Equal(2, host.Whisparr.Scenes.Count(scene => scene["hasFile"]!.GetValue<bool>()));
+        Assert.Equal(2, host.Whisparr.Writes.Count(write => CommandOf(write) == "ManualImport"));
 
         // The worker reports a step that failed and goes on to the next.
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);
@@ -112,19 +113,6 @@ public sealed class SearchRuleTests
            from route in MountedRoutes.Cases
            from kind in route.Kinds
            select (holding.Held, holding.Monitored, route, kind);
-
-    private static async Task DeliverAsync(WhisparrSyncHost host, string folder)
-    {
-        Directory.CreateDirectory(folder + "/arrived");
-        await File.WriteAllTextAsync(folder + "/arrived/scene.mp4", "an invented download", Ct);
-        using var answered = await host.DeliverAsync(new
-        {
-            eventType = "Download",
-            movie = new { stashId = ExampleLibrary.OtherScene, itemType = "Scene" },
-            movieFile = new { path = WhisparrDouble.RootFolder + "/arrived/scene.mp4", size = 20 },
-        });
-        answered.EnsureSuccessStatusCode();
-    }
 
     private static bool IsSearch(SentRequest write)
         => CommandOf(write)?.EndsWith("Search", StringComparison.Ordinal) is true;

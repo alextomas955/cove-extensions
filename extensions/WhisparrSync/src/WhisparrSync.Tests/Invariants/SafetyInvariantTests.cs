@@ -345,7 +345,7 @@ public sealed class SafetyInvariantTests
 
         foreach (var excluded in scenes.Skip(10).Take(7))
         {
-            host.Whisparr.Exclusions.Add(new JsonObject { ["foreignId"] = excluded, ["reason"] = "manual" });
+            host.Whisparr.Excludes(excluded);
         }
 
         // The checks of the setup are read once and held, so they are no cost of the page.

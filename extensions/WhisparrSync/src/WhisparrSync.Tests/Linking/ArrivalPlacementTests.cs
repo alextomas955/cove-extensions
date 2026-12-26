@@ -1,8 +1,6 @@
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
-using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
@@ -17,7 +15,7 @@ public sealed class ArrivalPlacementTests
     public async Task ADownloadOfASceneCoveHoldsGetsANameBesideTheFileOfThatScene()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var download = await DownloadAsync(host, ExampleLibrary.OwnedScene);
 
         await DeliverAsync(host, ExampleLibrary.OwnedScene, download);
@@ -30,7 +28,7 @@ public sealed class ArrivalPlacementTests
     public async Task ADownloadOfASceneCoveDoesNotHoldGetsANameAtTheTopOfTheLibraryFolder()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var download = await DownloadAsync(host, ExampleLibrary.OtherScene);
 
         await DeliverAsync(host, ExampleLibrary.OtherScene, download);
@@ -46,7 +44,7 @@ public sealed class ArrivalPlacementTests
     public async Task WhereTheFolderOfTheSceneIsGoneTheDownloadGoesToTheTopOfTheLibraryFolder(bool nameIsTaken)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var download = await DownloadAsync(host, ExampleLibrary.OwnedScene);
         Directory.Delete(library + "/owned", recursive: true);
         if (nameIsTaken)
@@ -64,7 +62,7 @@ public sealed class ArrivalPlacementTests
     public async Task WhereTheFolderOfTheSceneIsOnAnotherDeviceTheDownloadIsNotCopiedThere()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         host.PutOnAnotherDevice(library + "/drive");
         var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
         await host.AddFileAsync(library + "/drive/scene.mp4", scene);
@@ -81,7 +79,7 @@ public sealed class ArrivalPlacementTests
     public async Task WhereTheOnlyFileOfTheSceneIsInTheFolderForLinksTheDownloadGoesToTheTopOfTheLibraryFolder()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
         await host.AddFileAsync($"{library}/.wsync/{ExampleLibrary.OtherScene}/Earlier.mp4", scene);
         var download = await DownloadAsync(host, ExampleLibrary.OtherScene);
@@ -97,10 +95,10 @@ public sealed class ArrivalPlacementTests
     public async Task ADownloadThatHasItsNameAlreadyGetsNoSecondOne()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var download = await DownloadAsync(host, ExampleLibrary.OwnedScene);
         await DeliverAsync(host, ExampleLibrary.OwnedScene, download);
-        await ForgetFileAsync(host, library + "/owned/" + Name);
+        await host.Library.ForgetFileAsync(library + "/owned/" + Name);
         var files = FilesIn(library);
 
         await DeliverAsync(host, ExampleLibrary.OwnedScene, download);
@@ -114,7 +112,7 @@ public sealed class ArrivalPlacementTests
     public async Task WhereAnotherFileHasTheNameTheDownloadGetsItsOwnInTheSameFolderAndKeepsItOnASecondDelivery()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         await File.WriteAllTextAsync(library + "/owned/" + Name, "the earlier download", Ct);
         var download = await DownloadAsync(host, ExampleLibrary.OwnedScene);
 
@@ -125,7 +123,7 @@ public sealed class ArrivalPlacementTests
         Assert.True(WhisparrSyncHost.IsOneFile(download, placed));
         Assert.Equal("the earlier download", await File.ReadAllTextAsync(library + "/owned/" + Name, Ct));
 
-        await ForgetFileAsync(host, placed);
+        await host.Library.ForgetFileAsync(placed);
         var files = FilesIn(library);
         await DeliverAsync(host, ExampleLibrary.OwnedScene, download);
 
@@ -137,12 +135,12 @@ public sealed class ArrivalPlacementTests
     public async Task WhereOtherFilesHaveBothNamesNothingIsImportedOrOverwrittenAndTheDownloadStays()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         await File.WriteAllTextAsync(library + "/owned/" + Name, "the earlier download", Ct);
         var download = await DownloadAsync(host, ExampleLibrary.OwnedScene);
         await DeliverAsync(host, ExampleLibrary.OwnedScene, download);
         var ownName = Assert.Single(host.Scans.Imported).Path;
-        await ForgetFileAsync(host, ownName);
+        await host.Library.ForgetFileAsync(ownName);
         File.Delete(ownName);
         await File.WriteAllTextAsync(ownName, "a file of the reader", Ct);
         var files = FilesIn(library);
@@ -154,7 +152,7 @@ public sealed class ArrivalPlacementTests
         Assert.Equal("a file of the reader", await File.ReadAllTextAsync(ownName, Ct));
         Assert.Equal(
             ImportRefusalCause.NotPlacedInLibrary,
-            Assert.Single(Assert.Single(await RefusalsAsync(host)).NewestPaths).Cause);
+            Assert.Single(await host.RefusedAsync()).Cause);
     }
 
     // Whisparr imports the link it was given and reports it like a download. Cove holds that file under
@@ -165,7 +163,7 @@ public sealed class ArrivalPlacementTests
     public async Task ALinkCoveMadeIsNeitherImportedNorNamedAgainNorRefused(string scene)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var link = await LinkAsync(host);
         var files = FilesIn(library);
 
@@ -173,14 +171,14 @@ public sealed class ArrivalPlacementTests
 
         Assert.Empty(host.Scans.Imported);
         Assert.Equal(files, FilesIn(library));
-        Assert.Empty(await RefusalsAsync(host));
+        Assert.Empty(await host.RefusedAsync());
     }
 
     [Fact]
     public async Task AFileThatHasTheLinkNameOfAnotherFileIsADownload()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var name = Path.GetFileName(await LinkAsync(host));
         var download = await DownloadAsync(host, ExampleLibrary.OtherScene, name);
 
@@ -194,7 +192,7 @@ public sealed class ArrivalPlacementTests
     public async Task AFileOutsideTheFolderForLinksIsImportedWhereItIsWhateverItsName()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = LibraryOf(host);
+        var library = host.LibraryFolder;
         var name = Path.GetFileName(await LinkAsync(host));
         var moved = library + "/named/" + name;
         Directory.CreateDirectory(library + "/named");
@@ -209,42 +207,28 @@ public sealed class ArrivalPlacementTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string LibraryOf(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
-
     private static async Task<string> DownloadAsync(WhisparrSyncHost host, string scene, string name = Name)
     {
-        var folder = $"{LibraryOf(host)}/{TreePathGuard.TreeFolder}/{scene}";
+        var folder = $"{host.LibraryFolder}/{TreePathGuard.TreeFolder}/{scene}";
         Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(folder + "/" + name, "an invented download", Ct);
         return folder + "/" + name;
     }
 
-    private static async Task DeliverAsync(WhisparrSyncHost host, string scene, string file)
-    {
-        var delivery = JsonNode.Parse(ProbeFixtures.Read("whisparr-v5-5.0.0.320-download-delivery.json"))!;
-        delivery["movie"]!["stashId"] = scene;
-        delivery["movieFile"]!["path"] = WhisparrDouble.RootFolder + file[LibraryOf(host).Length..];
-        delivery["movieFile"]!["size"] = new FileInfo(file).Length;
-        using var answered = await host.DeliverAsync(delivery);
-        answered.EnsureSuccessStatusCode();
-    }
+    private static Task DeliverAsync(WhisparrSyncHost host, string scene, string file)
+        => host.DeliverTakenAsync(host.Whisparr.Reports(
+            scene,
+            WhisparrDouble.RootFolder + file[host.LibraryFolder.Length..],
+            new FileInfo(file).Length,
+            DateTimeOffset.UtcNow));
 
     private static async Task<string> LinkAsync(WhisparrSyncHost host)
     {
         await host.PostAsync<ReflectOwnedEnqueued>("entity/studio/1/reflect-owned");
         await host.RunJobsAsync();
-        return Assert.Single(WhisparrSyncHost.LinksIn(LibraryOf(host)));
-    }
-
-    private static async Task ForgetFileAsync(WhisparrSyncHost host, string path)
-    {
-        await using var db = host.NewContext();
-        Assert.Equal(1, await db.VideoFiles.Where(file => file.Path == path).ExecuteDeleteAsync(Ct));
+        return Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     private static List<string> FilesIn(string folder)
         => [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
-
-    private static async Task<IReadOnlyList<ImportRootRefusals>> RefusalsAsync(WhisparrSyncHost host)
-        => [.. (await host.StoredOptionsAsync()).InstanceSettings.ImportRefusals];
 }

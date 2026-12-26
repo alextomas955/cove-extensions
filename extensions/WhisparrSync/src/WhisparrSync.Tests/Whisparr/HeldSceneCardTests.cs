@@ -49,7 +49,7 @@ public sealed class HeldSceneCardTests
         const string Lower = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a83";
         await using var host = await ExampleLibrary.StartAsync(held: false);
         await host.Library.SceneAsync(Lower.ToUpperInvariant());
-        host.Whisparr.Exclusions.Add(new() { ["id"] = 7, ["foreignId"] = Lower, ["reason"] = "manual" });
+        host.Whisparr.Excludes(Lower);
 
         Assert.Equal(WhisparrEntityState.Excluded, (await ReadAsync(host, 2))[0]!.State);
     }

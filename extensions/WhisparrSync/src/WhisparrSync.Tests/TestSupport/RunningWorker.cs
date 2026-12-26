@@ -37,6 +37,21 @@ internal sealed class RunningWorker : IAsyncDisposable
     /// <summary>Starts it for a host whose clock is a <see cref="MovableClock"/>.</summary>
     public static RunningWorker Start(WhisparrSyncHost host) => new(host);
 
+    /// <summary>Starts it and runs the pass that its first wake always runs.</summary>
+    /// <remarks>That pass marks where the history ends and scans whatever batch is waiting.</remarks>
+    public static async Task<RunningWorker> StartWithAPassAsync(WhisparrSyncHost host)
+    {
+        var worker = Start(host);
+        await worker.PassAsync();
+        return worker;
+    }
+
+    /// <summary>Runs one pass of a worker that is started for it and then stopped.</summary>
+    public static async Task RunOnePassAsync(WhisparrSyncHost host)
+    {
+        await using var worker = await StartWithAPassAsync(host);
+    }
+
     /// <summary>Wakes the worker and answers once that wake is over.</summary>
     /// <remarks>
     /// The body takes no wake before the last one is over, so a second one says so. No time passes

@@ -33,7 +33,7 @@ public sealed class BackstopPassTests
         await using var host = await StartAsync(mark: null);
         Download(host, 3);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Empty(await host.FilesAsync());
         Assert.Equal(Noon, await MarkAsync(host));
@@ -45,7 +45,7 @@ public sealed class BackstopPassTests
     {
         await using var host = await StartAsync(mark: null);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(Now + RunningWorker.PassInterval, await MarkAsync(host));
     }
@@ -54,10 +54,10 @@ public sealed class BackstopPassTests
     public async Task APassImportsWhatCameAfterTheMarkAndMovesTheMarkToTheNewestOfIt()
     {
         await using var host = await StartAsync(mark: Noon.AddMinutes(-2));
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         Download(host, 4);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal([.. Enumerable.Range(0, 3).Select(n => folder + Below(n))], await PathsAsync(host));
         var newest = (await host.FilesAsync())[0].VideoId!.Value;
@@ -78,10 +78,10 @@ public sealed class BackstopPassTests
         await using var host = await StartAsync(mark: Noon.AddMinutes(-60));
         Report(host, (2 * BackstopPass.PageSize) + 1, there: [0, 60, 61]);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(["1", "2"], PagesRead(host));
-        Assert.Equal([Folder(host) + Below(0), Folder(host) + Below(60)], await PathsAsync(host));
+        Assert.Equal([host.LibraryFolder + Below(0), host.LibraryFolder + Below(60)], await PathsAsync(host));
     }
 
     // A save that connects an address sets the mark to the time of the save, so what is older predates
@@ -94,7 +94,7 @@ public sealed class BackstopPassTests
         await using var host = await StartAsync(mark: Noon.AddMinutes(30));
         Download(host, older);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Empty(await host.FilesAsync());
         Assert.Empty(host.Scans.Started);
@@ -118,7 +118,7 @@ public sealed class BackstopPassTests
             }
         };
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(UpgradeBehavior.Replace, (await host.StoredOptionsAsync()).UpgradeBehavior);
         Assert.Equal(moved ? Now + RunningWorker.PassInterval : Noon, await MarkAsync(host));
@@ -131,7 +131,7 @@ public sealed class BackstopPassTests
         await using var host = await StartAsync(BeforeAll);
         host.Renamer.Install();
         await host.Library.SceneAsync(SceneId(0));
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         host.Whisparr.Downloads(SceneId(0), $"{Root}/.wsync/{SceneId(0)}/download.mp4", Noon);
 
         await using var worker = RunningWorker.Start(host);
@@ -237,9 +237,9 @@ public sealed class BackstopPassTests
 
         Download(host, records, from: records - 1);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
-        Assert.Contains(Folder(host) + Below(records - 1), await PathsAsync(host));
+        Assert.Contains(host.LibraryFolder + Below(records - 1), await PathsAsync(host));
         Assert.Equal(
             [Root + Below(0), Root + Below(1)], (await host.RefusedAsync()).Select(refused => refused.Path));
     }
@@ -296,7 +296,7 @@ public sealed class BackstopPassTests
         Download(host, 1);
         host.Configuration.Scraping.MetadataServers.Clear();
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(Noon, await MarkAsync(host));
     }
@@ -311,7 +311,7 @@ public sealed class BackstopPassTests
         host.Whisparr.History.RemoveAt(0);
         host.Whisparr.History.Add(newest);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Empty(await host.FilesAsync());
         Assert.Equal(BeforeAll, await MarkAsync(host));
@@ -335,7 +335,7 @@ public sealed class BackstopPassTests
             return sent.Is(HttpMethod.Get, "history") ? WhisparrDouble.Json(HttpStatusCode.OK, page) : null;
         };
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(["1", "2"], PagesRead(host));
         Assert.Equal(BeforeAll, await MarkAsync(host));
@@ -359,10 +359,10 @@ public sealed class BackstopPassTests
             return Task.CompletedTask;
         };
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(
-            [.. new[] { 0, 49, 50, 55 }.Select(n => Folder(host) + Below(n))], await PathsAsync(host));
+            [.. new[] { 0, 49, 50, 55 }.Select(n => host.LibraryFolder + Below(n))], await PathsAsync(host));
         Assert.Equal(Noon, await MarkAsync(host));
     }
 
@@ -372,7 +372,7 @@ public sealed class BackstopPassTests
         await using var host = await StartAsync(BeforeAll);
         Report(host, BackstopPass.PageSize + 1, there: [0, BackstopPass.PageSize], apart: TimeSpan.Zero);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(["1", "2"], PagesRead(host));
         Assert.Equal(2, (await host.FilesAsync()).Count);
@@ -388,7 +388,7 @@ public sealed class BackstopPassTests
         host.Whisparr.Answering = sent =>
             sent.Is(HttpMethod.Get, "history") ? WhisparrDouble.Json(HttpStatusCode.OK, body) : null;
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(BeforeAll, await MarkAsync(host));
         Assert.Equal([LogLevel.Warning], LevelsOf(host, "RefusedUnreadableAnswer"));
@@ -400,7 +400,7 @@ public sealed class BackstopPassTests
     public async Task AFileWhoseImportBreaksIsCountedOnceAndThePassGoesOn()
     {
         await using var host = await StartAsync(BeforeAll);
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         host.Scans.Refusing = path => path == folder + Below(1) ? null : new IOException("the disk went away");
         Download(host, 3);
         await using var worker = RunningWorker.Start(host);
@@ -440,7 +440,7 @@ public sealed class BackstopPassTests
             return true;
         };
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(2, (await host.FilesAsync()).Count);
         Assert.Null((await host.VideoAsync(host.Metadata.Merged[0].VideoId)).Title);
@@ -459,7 +459,7 @@ public sealed class BackstopPassTests
             scope => new HeldScenes(scope.GetRequiredService<DbContext>(), held)));
         Download(host, 5);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal([1, 1, 1, 1, 1], held);
     }
@@ -499,7 +499,7 @@ public sealed class BackstopPassTests
         Download(host, 1);
         host.Whisparr.History[0]!["data"]!.AsObject().Remove("importedPath");
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Empty(await host.FilesAsync());
         Assert.Equal(Noon, await MarkAsync(host));
@@ -516,7 +516,7 @@ public sealed class BackstopPassTests
         host.Whisparr.Answering = sent =>
             sent.Is(HttpMethod.Get, route) ? new HttpResponseMessage(HttpStatusCode.Unauthorized) : null;
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(BeforeAll, await MarkAsync(host));
         Assert.Equal([LogLevel.Warning], LevelsOf(host, "RefusedKeyRejected"));
@@ -582,14 +582,6 @@ public sealed class BackstopPassTests
         });
         return host;
     }
-
-    private static async Task PassAsync(WhisparrSyncHost host)
-    {
-        await using var worker = RunningWorker.Start(host);
-        await worker.PassAsync();
-    }
-
-    private static string Folder(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
 
     // One file for each minute before noon, the first at noon.
     private static void Download(WhisparrSyncHost host, int until, int from = 0)

@@ -22,7 +22,7 @@ public sealed class UpgradePathTests
     public async Task ByDefaultOnlyAFileGoneFromTheFolderOfTheUpgradeLeavesTheScene()
     {
         await using var host = await StartAsync(UpgradeBehavior.Add);
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var scene = await host.Library.SceneAsync(Scene);
         await host.Library.FileAsync(folder + "/scene/deleted.mp4", scene);
         await host.AddFileAsync(folder + "/scene/kept.mp4", scene);
@@ -49,7 +49,7 @@ public sealed class UpgradePathTests
     public async Task WithReplaceTheUpgradeIsTheOneFileOfTheSceneAndTheOneCovePlays(string? renamedTo)
     {
         await using var host = await StartAsync(UpgradeBehavior.Replace);
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var scene = await host.Library.SceneAsync(Scene);
         var earlier = await host.AddFileAsync(folder + "/first/earlier.mp4", scene);
         if (renamedTo is not null)
@@ -87,7 +87,7 @@ public sealed class UpgradePathTests
     public async Task AFileTakenOffItsSceneGoesBackOnItOrIsListedWhereNoSceneIsKnown(bool known)
     {
         await using var host = await StartAsync(UpgradeBehavior.Replace);
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var delivery = host.Whisparr.Downloads(Scene, Root + "/first/scene.mp4", Now);
         await host.Library.FileAsync(folder + "/first/scene.mp4");
         var scene = known ? await host.Library.SceneAsync(Scene) : (int?)null;
@@ -108,11 +108,9 @@ public sealed class UpgradePathTests
         return host;
     }
 
-    private static string Folder(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
-
     // Without the file every finished setup starts with.
     private static async Task<IEnumerable<LibraryFile>> FilesAsync(WhisparrSyncHost host)
-        => (await host.FilesAsync()).Where(file => file.Path != Folder(host) + "/held/scene.mp4");
+        => (await host.FilesAsync()).Where(file => file.Path != host.LibraryFolder + "/held/scene.mp4");
 
     private static async Task<string> PlayedAsync(WhisparrSyncHost host, int scene)
     {

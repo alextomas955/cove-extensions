@@ -214,9 +214,9 @@ public sealed class WhisparrInstanceRequestTests
     [Fact]
     public async Task TheHistoryIsAskedForNewestFirstAndWithItsScenes()
     {
-        await using var host = await StartAsync(held: true, clock: new WakesAtOnce());
+        await using var host = await StartAsync(held: true, clock: new MovableClock(DateTimeOffset.UtcNow));
 
-        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(
             "/api/v5/history?page=1&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true",
@@ -268,4 +268,12 @@ public sealed class WhisparrInstanceRequestTests
 
     private static string Naming(string body, JsonObject row)
         => body.Replace("ID", row["id"]!.ToJsonString(), StringComparison.Ordinal);
+
+    // A clock whose every wait is over as soon as it begins.
+    private sealed class WakesAtOnce : TimeProvider
+    {
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => System.CreateTimer(callback, state, TimeSpan.Zero, period);
+    }
 }

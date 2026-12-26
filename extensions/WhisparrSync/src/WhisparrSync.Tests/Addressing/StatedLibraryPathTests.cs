@@ -24,7 +24,7 @@ public sealed class StatedLibraryPathTests
 
         Assert.Equal(FolderMappingSaveOutcome.Stored, saved.Outcome);
         Assert.Equal((Stated, Stated), (line.Mapping, line.InstancePath));
-        Assert.Equal([Stated + "/held/"], Asked(host));
+        Assert.Equal([Stated + "/held/"], host.Whisparr.FoldersListed);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "rootfolder"));
     }
 
@@ -55,7 +55,7 @@ public sealed class StatedLibraryPathTests
         var clock = new MovableClock(DateTimeOffset.UtcNow);
         await using var host = await StartAsync(clock);
         await SaveAsync(host, Stated);
-        var elsewhere = LibraryOf(host) + "/elsewhere";
+        var elsewhere = host.LibraryFolder + "/elsewhere";
         Directory.CreateDirectory(elsewhere + "/held");
         if (anotherFileIsThere)
         {
@@ -84,18 +84,10 @@ public sealed class StatedLibraryPathTests
         return host;
     }
 
-    private static string LibraryOf(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
-
     private static Task<FolderMappingSaveResult> SaveAsync(WhisparrSyncHost host, string instancePath)
         => host.PutAsync<FolderMappingSaveResult>(
-            "addressing/folder-mappings", new FolderMappingSaveRequest(LibraryOf(host), instancePath));
+            "addressing/folder-mappings", new FolderMappingSaveRequest(host.LibraryFolder, instancePath));
 
     private static async Task<FolderAgreementRootLine> ReadAsync(WhisparrSyncHost host)
         => Assert.Single((await host.GetAsync<FolderAgreementView>("addressing/folder-mappings")).Roots);
-
-    // Every folder Whisparr was asked to list, in order.
-    private static List<string?> Asked(WhisparrSyncHost host)
-        => [.. host.Whisparr.Requests
-            .Where(sent => sent.Is(HttpMethod.Get, "filesystem"))
-            .Select(sent => sent.Query("path"))];
 }

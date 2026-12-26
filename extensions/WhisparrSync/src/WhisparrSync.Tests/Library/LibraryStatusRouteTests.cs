@@ -64,13 +64,13 @@ public sealed class LibraryStatusRouteTests
     public async Task APageOfStudiosOrPerformersIsOneRequest(string kind, LibraryCardKind answeredAs)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        var monitored = await AddAsync(host, kind, First);
-        var unmonitored = await AddAsync(host, kind, Second);
-        var absent = await AddAsync(host, kind, Third);
-        var unnamed = await AddAsync(host, kind, null);
-        Hold(host, kind, First, monitored: true);
-        Hold(host, kind, Second, monitored: false);
-        Hold(host, kind, Fourth, monitored: true);
+        var monitored = await host.Library.AddAsync(kind, First);
+        var unmonitored = await host.Library.AddAsync(kind, Second);
+        var absent = await host.Library.AddAsync(kind, Third);
+        var unnamed = await host.Library.AddAsync(kind, null);
+        host.Whisparr.Holds(kind, First, monitored: true);
+        host.Whisparr.Holds(kind, Second, monitored: false);
+        host.Whisparr.Holds(kind, Fourth, monitored: true);
 
         var view = await ReadAsync(host, kind, unnamed, absent, unmonitored, monitored);
 
@@ -101,7 +101,7 @@ public sealed class LibraryStatusRouteTests
         var held = host.Whisparr.Holds(host.Whisparr.Knows(First), monitored: true);
         host.Whisparr.HoldsFile(held, "/config/library/scene.mp4", 1);
         host.Whisparr.Holds(host.Whisparr.Knows(Second), monitored: false);
-        Exclude(host, Fourth);
+        host.Whisparr.Excludes(Fourth);
 
         var view = await ReadAsync(host, "video", excluded, absent, withoutFile, withFile);
 
@@ -169,7 +169,7 @@ public sealed class LibraryStatusRouteTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
 
-        var view = await ReadAsync(host, kind, await AddAsync(host, kind, null));
+        var view = await ReadAsync(host, kind, await host.Library.AddAsync(kind, null));
 
         Assert.Null(Assert.Single(view.Rows).Reading);
         Assert.Equal(LibraryStatusRefusalKind.None, view.Refusal);
@@ -181,7 +181,7 @@ public sealed class LibraryStatusRouteTests
     {
         await using var host = await WhisparrSyncHost.StartAsync(connected: false);
 
-        var view = await ReadAsync(host, "studio", await AddAsync(host, "studio", First));
+        var view = await ReadAsync(host, "studio", await host.Library.AddAsync("studio", First));
 
         Assert.Empty(view.Rows);
         Assert.Equal(LibraryStatusRefusalKind.NoInstanceConnected, view.Refusal);
@@ -202,7 +202,7 @@ public sealed class LibraryStatusRouteTests
         string kind, int status, LibraryStatusRefusalKind expected)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        var card = await AddAsync(host, kind, First);
+        var card = await host.Library.AddAsync(kind, First);
         host.Whisparr.Answering = sent => IsCards(sent)
             ? WhisparrDouble.Json((HttpStatusCode)status, """{"message":"not a list"}""")
             : null;
@@ -225,8 +225,8 @@ public sealed class LibraryStatusRouteTests
         string kind, bool timedOut)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        var first = await AddAsync(host, kind, First);
-        var second = await AddAsync(host, kind, Second);
+        var first = await host.Library.AddAsync(kind, First);
+        var second = await host.Library.AddAsync(kind, Second);
         host.Whisparr.Answering = sent => (IsCards(sent), timedOut) switch
         {
             (false, _) => null,
@@ -256,7 +256,7 @@ public sealed class LibraryStatusRouteTests
     public async Task ARequestTheReaderGaveUpOnEndsAndIsNotReportedAsWhisparrsFailure(string kind)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        var card = await AddAsync(host, kind, First);
+        var card = await host.Library.AddAsync(kind, First);
         using var left = new CancellationTokenSource();
         host.Whisparr.Arriving = async sent =>
         {
@@ -280,7 +280,7 @@ public sealed class LibraryStatusRouteTests
         int status, LibraryStatusRefusalKind expected)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        var studio = await AddAsync(host, "studio", First);
+        var studio = await host.Library.AddAsync("studio", First);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource")
             ? WhisparrDouble.Json((HttpStatusCode)status, "")
             : null;
@@ -330,7 +330,7 @@ public sealed class LibraryStatusRouteTests
         await using var host = await WhisparrSyncHost.StartAsync();
         var excluded = await host.Library.SceneAsync(First);
         var other = await host.Library.SceneAsync(Second);
-        Exclude(host, First);
+        host.Whisparr.Excludes(First);
         host.Whisparr.Answering = sent => IsCards(sent) ? WhisparrDouble.CutShort() : null;
 
         var view = await ReadAsync(host, "video", excluded, other);
@@ -365,36 +365,6 @@ public sealed class LibraryStatusRouteTests
             .Single(route => route.RoutePattern.RawText!.EndsWith("library/{kind}/status", StringComparison.Ordinal))
             .RequestDelegate!(context);
     }
-
-    private static Task<int> AddAsync(WhisparrSyncHost host, string kind, string? remoteId)
-        => kind switch
-        {
-            "studio" => host.Library.StudioAsync(remoteId),
-            "performer" => host.Library.PerformerAsync(remoteId),
-            _ => host.Library.SceneAsync(remoteId),
-        };
-
-    private static void Hold(WhisparrSyncHost host, string kind, string remoteId, bool monitored)
-    {
-        if (kind == "studio")
-        {
-            host.Whisparr.HoldsStudio(remoteId, monitored);
-        }
-        else
-        {
-            host.Whisparr.HoldsPerformer(remoteId, monitored);
-        }
-    }
-
-    private static void Exclude(WhisparrSyncHost host, string remoteId)
-        => host.Whisparr.Exclusions.Add(new()
-        {
-            ["id"] = 1,
-            ["foreignId"] = remoteId,
-            ["movieTitle"] = "Example Scene",
-            ["type"] = "scene",
-            ["reason"] = "manual",
-        });
 
     private static async Task AddIdentifierAsync(
         WhisparrSyncHost host, int videoId, string endpoint, string remoteId)

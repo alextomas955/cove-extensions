@@ -9,18 +9,17 @@ namespace WhisparrSync.Tests.Whisparr;
 // by one identifier at most. An action on one scene asks for that scene.
 public sealed class SceneExclusionTests
 {
-    private static readonly string RecordedRow = RecordedRows()[0].ToJsonString();
-
     [Fact]
     public async Task OneSceneIsAskedForByItsStashIdAndTheRowsOwnIdIsRemoved()
     {
         await using var host = await StartAsync(ExampleLibrary.OwnedScene, "manual");
+        var row = host.Whisparr.Exclusions[0]["id"]!.GetValue<int>();
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/remove-exclusion");
 
         Assert.Equal(SceneRefusalKind.None, said.Refusal);
         Assert.Equal(
-            ["GET /api/v5/exclusions?stashId=" + ExampleLibrary.OwnedScene, "DELETE /api/v5/exclusions/7"],
+            ["GET /api/v5/exclusions?stashId=" + ExampleLibrary.OwnedScene, $"DELETE /api/v5/exclusions/{row}"],
             host.Whisparr.Requests.Where(sent => sent.Route.StartsWith("exclusions", StringComparison.Ordinal))
                 .Select(sent => $"{sent.Method} {sent.Address.PathAndQuery}"));
     }
@@ -68,7 +67,11 @@ public sealed class SceneExclusionTests
         await using var host = await StartAsync();
         var recorded = RecordedRows();
         host.Whisparr.Exclusions.AddRange(recorded);
-        host.Whisparr.Exclusions.AddRange(Enumerable.Range(0, 5_000).Select(at => Excluded($"padding-{at}", "manual")));
+        for (var at = 0; at < 5_000; at++)
+        {
+            host.Whisparr.Excludes($"padding-{at}");
+        }
+
         foreach (var row in recorded.TakeLast(40))
         {
             host.Whisparr.Holds(host.Whisparr.Knows(row["foreignId"]!.GetValue<string>(), ExampleLibrary.Studio));
@@ -97,7 +100,7 @@ public sealed class SceneExclusionTests
     {
         await using var host = await StartAsync();
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
-        var whole = Excluded(ExampleLibrary.OwnedScene, "manual").ToJsonString();
+        var whole = host.Whisparr.Excludes(ExampleLibrary.OwnedScene).ToJsonString();
         AnswerWith(host, () => WhisparrDouble.Json(status, answer ?? $"[{whole},{whole[..20]}"));
 
         var page = await ReadPageAsync(host);
@@ -111,20 +114,11 @@ public sealed class SceneExclusionTests
         var host = await ExampleLibrary.StartAsync(held: false);
         if (excluded is not null)
         {
-            host.Whisparr.Exclusions.Add(Excluded(excluded, reason));
+            host.Whisparr.Excludes(excluded, reason);
         }
 
         host.Whisparr.Forget();
         return host;
-    }
-
-    private static JsonObject Excluded(string foreignId, string reason)
-    {
-        var row = JsonNode.Parse(RecordedRow)!.AsObject();
-        row["id"] = 7;
-        row["foreignId"] = foreignId;
-        row["reason"] = reason;
-        return row;
     }
 
     private static List<JsonObject> RecordedRows()

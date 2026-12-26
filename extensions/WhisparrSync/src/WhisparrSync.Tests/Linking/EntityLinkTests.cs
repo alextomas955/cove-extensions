@@ -16,7 +16,7 @@ public sealed class EntityLinkTests
     public async Task TheFileOfASceneGetsASecondNameThatWhisparrImportsAndNoCopyIsMade(string kind)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
 
         await LinkAsync(host, kind);
 
@@ -31,7 +31,7 @@ public sealed class EntityLinkTests
     public async Task ASecondRunMakesNoSecondLinkAndImportsNothing()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await LinkAsync(host, "studio");
         var links = WhisparrSyncHost.LinksIn(library);
         host.Whisparr.Forget();
@@ -47,7 +47,7 @@ public sealed class EntityLinkTests
     public async Task EveryFileOfASceneGetsItsOwnNameInOneFolder()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await host.AddFileAsync(library + "/elsewhere/scene.mp4", videoId: 1);
 
         var said = await LinkAsync(host, "studio");
@@ -64,7 +64,7 @@ public sealed class EntityLinkTests
     public async Task AFileRenamedSinceTheLastRunKeepsItsOneLink()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await LinkAsync(host, "studio");
         var links = WhisparrSyncHost.LinksIn(library);
         File.Move(library + "/owned/scene.mp4", library + "/owned/renamed.mp4");
@@ -85,7 +85,7 @@ public sealed class EntityLinkTests
     public async Task AFileOnAVolumeThatChangedItsNumberKeepsItsOneLink()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await LinkAsync(host, "studio");
         var link = Assert.Single(WhisparrSyncHost.LinksIn(library));
         var earlier = Path.GetDirectoryName(link)!.Replace('\\', '/') + "/1" + Path.GetFileName(link);
@@ -100,7 +100,7 @@ public sealed class EntityLinkTests
     public async Task AFileThatIsGoneFromTheDiskIsPassedOverAndTheRunSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         File.Delete(await host.AddFileAsync(library + "/elsewhere/scene.mp4", videoId: 1));
 
         var said = await LinkAsync(host, "studio");
@@ -118,7 +118,7 @@ public sealed class EntityLinkTests
     public async Task OneFileAboveEveryLinkKeepsCovesScanOut()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
 
         await LinkAsync(host, "studio");
 
@@ -138,7 +138,7 @@ public sealed class EntityLinkTests
     public async Task WhereNoFolderForLinksCanBeMadeNothingIsLinkedOrImportedAndTheRunSaysWhy(string blocked)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         var answer = host.Whisparr.HoldBack(HttpMethod.Get, "studio/" + ExampleLibrary.Studio);
 
         var running = LinkAsync(host, "studio");
@@ -177,7 +177,7 @@ public sealed class EntityLinkTests
     public async Task ALibraryFolderThatIsNotThereIsNotMade()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         var absent = library + "/drive";
         host.Configuration.CovePaths.Add(new CovePath { Path = absent });
         await host.Library.FileAsync(
@@ -194,7 +194,7 @@ public sealed class EntityLinkTests
     public async Task ARunThatIsStoppedKeepsTheLinksItMade()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         await host.AddFileAsync(
             library + "/zlast/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
         using var stopping = new CancellationTokenSource();
@@ -215,7 +215,7 @@ public sealed class EntityLinkTests
     public async Task AFileOnAnotherDeviceIsNotCopiedAndTheRunSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.Configuration.CovePaths.Single().Path;
+        var library = host.LibraryFolder;
         host.PutOnAnotherDevice(library + "/drive");
         await host.AddFileAsync(
             library + "/drive/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));

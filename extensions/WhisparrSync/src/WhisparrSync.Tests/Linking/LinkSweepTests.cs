@@ -22,7 +22,7 @@ public sealed class LinkSweepTests
         await using var host = await StartAsync();
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        await DeleteAsync(host, LibraryOf(host) + "/a/scene.mp4");
+        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
         if (withTheLastScene)
         {
             await using var db = host.NewContext();
@@ -31,7 +31,7 @@ public sealed class LinkSweepTests
 
         var said = await SyncAsync(host);
 
-        Assert.Empty(WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.EndsWith("1 link removed.", said, StringComparison.Ordinal);
     }
 
@@ -41,12 +41,12 @@ public sealed class LinkSweepTests
         await using var host = await StartAsync();
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        var links = WhisparrSyncHost.LinksIn(LibraryOf(host));
-        File.Move(LibraryOf(host) + "/a/scene.mp4", LibraryOf(host) + "/renamed.mp4");
+        var links = WhisparrSyncHost.LinksIn(host.LibraryFolder);
+        File.Move(host.LibraryFolder + "/a/scene.mp4", host.LibraryFolder + "/renamed.mp4");
 
         await SyncAsync(host);
 
-        Assert.Equal(links, WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Equal(links, WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     // Whisparr downloads into these folders and makes folders of its own there. Such a file has no
@@ -59,15 +59,15 @@ public sealed class LinkSweepTests
         await using var host = await StartAsync();
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        await DeleteAsync(host, LibraryOf(host) + "/a/scene.mp4");
-        var download = $"{LibraryOf(host)}/{TreePathGuard.TreeFolder}/{folder}/Studio.Name.2025.mp4";
+        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
+        var download = $"{host.LibraryFolder}/{TreePathGuard.TreeFolder}/{folder}/Studio.Name.2025.mp4";
         Directory.CreateDirectory(Path.GetDirectoryName(download)!);
         await File.WriteAllTextAsync(download, "an invented download", Ct);
         File.SetLastWriteTimeUtc(download, DateTime.UtcNow.AddYears(-1));
 
         var said = await SyncAsync(host);
 
-        Assert.Equal([download], WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Equal([download], WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.EndsWith("1 link removed. " + LeftAlone, said, StringComparison.Ordinal);
     }
 
@@ -79,19 +79,19 @@ public sealed class LinkSweepTests
         await using var host = await StartAsync(clock);
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        await DeleteAsync(host, LibraryOf(host) + "/a/scene.mp4");
-        var link = Assert.Single(WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
         File.SetLastWriteTimeUtc(link, clock.GetUtcNow().UtcDateTime.AddMinutes(-59));
 
         var said = await SyncAsync(host);
 
-        Assert.Equal([link], WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Equal([link], WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.EndsWith("1 waiting for a later job.", said, StringComparison.Ordinal);
 
         clock.Advance(TimeSpan.FromMinutes(1));
         await SyncAsync(host);
 
-        Assert.Empty(WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     // It has not seen the whole library, so it cannot say that a file is gone from it.
@@ -103,8 +103,8 @@ public sealed class LinkSweepTests
         await using var host = await StartAsync();
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        var link = Assert.Single(WhisparrSyncHost.LinksIn(LibraryOf(host)));
-        await DeleteAsync(host, LibraryOf(host) + "/a/scene.mp4");
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
         foreach (var scene in new[] { "b", "c", "d", "e" })
         {
             await AddSceneAsync(host, scene);
@@ -129,7 +129,7 @@ public sealed class LinkSweepTests
 
         Assert.Equal(
             whisparrStopped ? JobStatus.Failed : JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
-        Assert.Contains(link, WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Contains(link, WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     [Fact]
@@ -138,8 +138,8 @@ public sealed class LinkSweepTests
         await using var host = await StartAsync();
         await AddSceneAsync(host, "a");
         await SyncAsync(host);
-        await DeleteAsync(host, LibraryOf(host) + "/a/scene.mp4");
-        var link = Assert.Single(WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        await DeleteAsync(host, host.LibraryFolder + "/a/scene.mp4");
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
 
         string said;
         using (KeptFromRemoval(link))
@@ -147,7 +147,7 @@ public sealed class LinkSweepTests
             said = await SyncAsync(host);
         }
 
-        Assert.Equal([link], WhisparrSyncHost.LinksIn(LibraryOf(host)));
+        Assert.Equal([link], WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.DoesNotContain("removed", said, StringComparison.Ordinal);
 
         Assert.EndsWith("1 link removed.", await SyncAsync(host), StringComparison.Ordinal);
@@ -162,7 +162,7 @@ public sealed class LinkSweepTests
         await AddSceneAsync(host, "a");
         await AddSceneAsync(host, "b", second);
         await SyncAsync(host);
-        var library = host.Configuration.CovePaths[0].Path;
+        var library = host.LibraryFolder;
         Assert.Single(WhisparrSyncHost.LinksIn(library));
         Assert.Single(WhisparrSyncHost.LinksIn(second));
         await DeleteAsync(host, library + "/a/scene.mp4");
@@ -186,20 +186,17 @@ public sealed class LinkSweepTests
         return host;
     }
 
-    private static string LibraryOf(WhisparrSyncHost host) => host.Configuration.CovePaths[0].Path;
-
     private static async Task AddSceneAsync(WhisparrSyncHost host, string remoteId, string? library = null)
     {
         host.Whisparr.Knows(remoteId);
         await host.AddFileAsync(
-            $"{library ?? LibraryOf(host)}/{remoteId}/scene.mp4", await host.Library.SceneAsync(remoteId));
+            $"{library ?? host.LibraryFolder}/{remoteId}/scene.mp4", await host.Library.SceneAsync(remoteId));
     }
 
     private static async Task DeleteAsync(WhisparrSyncHost host, string path)
     {
         File.Delete(path);
-        await using var db = host.NewContext();
-        Assert.Equal(1, await db.VideoFiles.Where(file => file.Path == path).ExecuteDeleteAsync(Ct));
+        await host.Library.ForgetFileAsync(path);
     }
 
     // The summary the run leaves on the job.

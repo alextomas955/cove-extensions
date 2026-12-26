@@ -25,7 +25,7 @@ public sealed class ImportArrivalTests
     public async Task ADownloadInTheTreeGetsItsOwnNameInTheLibraryAndKeepsTheOneWhisparrGaveIt(string rootFolder)
     {
         await using var host = await StartAsync(rootFolder);
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
 
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, Now));
 
@@ -40,7 +40,7 @@ public sealed class ImportArrivalTests
     public async Task AnUpgradeWithTheNameOfTheEarlierFileIsPutBesideItOnTheSameScene()
     {
         await using var host = await StartAsync();
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, Now, "the first file"));
         File.Delete(folder + InTheTree);
 
@@ -74,14 +74,14 @@ public sealed class ImportArrivalTests
     public async Task ADownloadTheLibraryAlreadyHasIsNotImportedAgainByEitherChannel(Since since, int minutesAhead)
     {
         await using var host = await StartAsync();
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now.AddMinutes(minutesAhead));
         await host.DeliverTakenAsync(delivery);
         await ChangeAsync(host, since);
         var files = await host.FilesAsync();
 
         await host.DeliverTakenAsync(delivery);
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(files, await host.FilesAsync());
         Assert.Single(host.Scans.Imported);
@@ -104,7 +104,7 @@ public sealed class ImportArrivalTests
         {
             if (other is null)
             {
-                other = PassAsync(host);
+                other = RunningWorker.RunOnePassAsync(host);
                 await ChangeAsync(host, Since.CopiedToAnotherDrive);
             }
 
@@ -125,7 +125,7 @@ public sealed class ImportArrivalTests
     public async Task ANewDownloadForASceneThatHasAFileIsImportedBesideIt(int daysLater, string content)
     {
         await using var host = await StartAsync();
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var scene = await host.Library.SceneAsync(Scene);
         Directory.CreateDirectory(folder + "/archive");
         await File.WriteAllTextAsync(folder + "/archive/earlier.mp4", "a file of one size", Ct);
@@ -144,11 +144,11 @@ public sealed class ImportArrivalTests
     public async Task ARenamedDownloadIsListedAsMissingOnlyWhereItsSceneHasNoFileOfThatSize(bool sameSize)
     {
         await using var host = await StartAsync();
-        var held = await host.AddFileAsync(Folder(host) + "/owned/A Title.mp4", await host.Library.SceneAsync(Scene));
+        var held = await host.AddFileAsync(host.LibraryFolder + "/owned/A Title.mp4", await host.Library.SceneAsync(Scene));
         var size = new FileInfo(held).Length + (sameSize ? 0 : 1);
         host.Whisparr.Reports(Scene, Root + "/owned/Scene.2026.mp4", size, Now);
 
-        await PassAsync(host);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Empty(host.Scans.Imported);
         Assert.Equal(
@@ -165,7 +165,7 @@ public sealed class ImportArrivalTests
     public async Task ALinkMadeForWhisparrIsNeitherImportedNorListedWhenItIsReportedBack(string rootFolder)
     {
         await using var host = await StartAsync();
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
         await host.AddFileAsync(
             folder + "/held/A Title.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene, studio));
@@ -203,7 +203,7 @@ public sealed class ImportArrivalTests
         string reported, ImportRefusalCause cause)
     {
         await using var host = await StartAsync(Root + "/per-studio");
-        await File.WriteAllTextAsync(Folder(host) + "/Scene.2026.mp4", "a file of the reader", Ct);
+        await File.WriteAllTextAsync(host.LibraryFolder + "/Scene.2026.mp4", "a file of the reader", Ct);
 
         await host.DeliverTakenAsync(host.Whisparr.Reports(Scene, reported, 20, Now));
 
@@ -216,7 +216,7 @@ public sealed class ImportArrivalTests
     public async Task ADownloadWhoseNamesAreBothTakenIsListedAndLeftWhereItIs()
     {
         await using var host = await StartAsync();
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         await File.WriteAllTextAsync(folder + "/Scene.2026.mp4", "a file of the reader", Ct);
         var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now);
         await host.DeliverTakenAsync(delivery);
@@ -262,7 +262,7 @@ public sealed class ImportArrivalTests
     // What happens to the library's own name for the download. The name in the tree stays.
     private static async Task ChangeAsync(WhisparrSyncHost host, Since since)
     {
-        var folder = Folder(host);
+        var folder = host.LibraryFolder;
         var row = await host.Library.FileAtAsync(folder + "/Scene.2026.mp4");
         switch (since)
         {
@@ -285,14 +285,6 @@ public sealed class ImportArrivalTests
                 break;
         }
     }
-
-    private static async Task PassAsync(WhisparrSyncHost host)
-    {
-        await using var worker = RunningWorker.Start(host);
-        await worker.PassAsync();
-    }
-
-    private static string Folder(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
 
     // Without the file every finished setup starts with.
     private static async Task<IEnumerable<string>> PathsAsync(WhisparrSyncHost host)

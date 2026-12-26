@@ -25,7 +25,7 @@ public sealed class ImportRenamerTests
     public async Task ADownloadOutsideTheTreeIsLeftToAJobThatLinksItAndNotScanned()
     {
         await using var host = await StartAsync(RenamerState.Active);
-        await using var worker = await StartWorkerAsync(host);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
 
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + OutsideTheTree, At(host)));
         await worker.WakeAsync();
@@ -41,12 +41,12 @@ public sealed class ImportRenamerTests
     public async Task WithRenamerNotActiveADownloadIsOnlyScanned(RenamerState state)
     {
         await using var host = await StartAsync(state);
-        await using var worker = await StartWorkerAsync(host);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
 
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + OutsideTheTree, At(host)));
         await worker.WakeAsync();
 
-        Assert.Equal([Folder(host) + OutsideTheTree], Assert.Single(host.Scans.Started)!.Paths);
+        Assert.Equal([host.LibraryFolder + OutsideTheTree], Assert.Single(host.Scans.Started)!.Paths);
         Assert.Empty(Queued(host));
         Assert.Empty(host.Renamer.Events);
     }
@@ -58,8 +58,8 @@ public sealed class ImportRenamerTests
     public async Task ANewSceneThatArrivesInTheTreeIsRenamedOnceAndScannedUnderItsNewName()
     {
         await using var host = await StartAsync(RenamerState.Active);
-        var folder = Folder(host);
-        await using var worker = await StartWorkerAsync(host);
+        var folder = host.LibraryFolder;
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
         var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, At(host));
         var renaming = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Renamer.Handling = async () =>
@@ -95,7 +95,7 @@ public sealed class ImportRenamerTests
     {
         await using var host = await StartAsync(RenamerState.Active);
         await host.Library.SceneAsync(Scene);
-        await using var worker = await StartWorkerAsync(host);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
 
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, At(host)));
         await UntilScannedAsync(host, worker, scans: 1);
@@ -109,7 +109,7 @@ public sealed class ImportRenamerTests
     public async Task ASceneGivenItsDetailsByALaterPassIsRenamedThenAndOnlyOnce()
     {
         await using var host = await StartAsync(RenamerState.Active);
-        await using var worker = await StartWorkerAsync(host);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
         var merging = host.Metadata.Merging;
         host.Metadata.Merging = _ => Task.FromResult(false);
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, At(host)));
@@ -135,11 +135,11 @@ public sealed class ImportRenamerTests
     public async Task ALinkedDownloadIsLinkedAgainByThePassThatFirstReadsItsRecordAndByNoLaterOne()
     {
         await using var host = await StartAsync(RenamerState.Active);
-        await using var worker = await StartWorkerAsync(host);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + OutsideTheTree, At(host)));
         await worker.WakeAsync();
         await host.RunJobsAsync();
-        Assert.Single(WhisparrSyncHost.LinksIn(Folder(host)));
+        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
 
         await worker.PassAsync();
         await worker.WakeAsync();
@@ -168,14 +168,6 @@ public sealed class ImportRenamerTests
         return host;
     }
 
-    // The first pass only marks where the history ends.
-    private static async Task<RunningWorker> StartWorkerAsync(WhisparrSyncHost host)
-    {
-        var worker = RunningWorker.Start(host);
-        await worker.PassAsync();
-        return worker;
-    }
-
     // Renamer is told away from the delivery and the pass, so neither says when the file is left to the scan.
     private static async Task UntilScannedAsync(WhisparrSyncHost host, RunningWorker worker, int scans)
     {
@@ -190,6 +182,4 @@ public sealed class ImportRenamerTests
     private static DateTimeOffset At(WhisparrSyncHost host) => host.Clock.GetUtcNow();
 
     private static IEnumerable<string> Queued(WhisparrSyncHost host) => host.Jobs.Enqueued.Select(job => job.Description);
-
-    private static string Folder(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
 }
