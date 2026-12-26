@@ -47,7 +47,7 @@ export function ImportBanner({
   /** Where a browser opens Whisparr, so a Whisparr page a next step names is a link. */
   whisparrBase: string;
 }>) {
-  const { read, view, reread, dismissPress, dismiss, retryPress, retry } = useImportBanner();
+  const { read, view, readAgain, dismissPress, dismiss, retryPress, retry } = useImportBanner();
   const [confirming, setConfirming] = useState(false);
   const state = deriveAsyncRegionState(read);
   const groups = importGroups(view);
@@ -73,7 +73,7 @@ export function ImportBanner({
             coveLinks
             heading="h3"
           >
-            <Button variant="ghost" onClick={reread}>
+            <Button variant="ghost" onClick={readAgain}>
               {TRY_AGAIN}
             </Button>
           </Notice>
@@ -110,7 +110,7 @@ export function ImportBanner({
         <div className="space-y-4">
           {state.outage && (
             <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)} coveLinks>
-              <Button variant="ghost" onClick={reread}>
+              <Button variant="ghost" onClick={readAgain}>
                 {TRY_AGAIN}
               </Button>
             </Notice>

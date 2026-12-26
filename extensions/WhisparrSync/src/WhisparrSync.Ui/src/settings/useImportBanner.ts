@@ -35,7 +35,7 @@ export function useImportBanner() {
     read: asyncReadOf(query),
     /** Null before any read has answered, so "nothing has answered yet" is not "nothing is wrong". */
     view: query.data ?? null,
-    reread: () => {
+    readAgain: () => {
       void query.refetch();
     },
     dismissPress: pressOf(clearing),

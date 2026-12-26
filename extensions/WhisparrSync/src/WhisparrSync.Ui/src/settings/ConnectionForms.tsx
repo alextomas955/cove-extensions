@@ -28,7 +28,7 @@ interface ConnectFormProps extends ConnectionFieldsProps {
 
 export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<ConnectFormProps>) {
   const resultId = useId();
-  const connecting = form.test.kind === "inFlight" || form.save.kind === "inFlight";
+  const connecting = form.testPress.kind === "inFlight" || form.savePress.kind === "inFlight";
   // Connect also saves the web address.
   const reason =
     testUnavailability({
@@ -57,7 +57,7 @@ export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<
         <TestResult
           form={form}
           id={resultId}
-          failure={hasFailed(form.save) ? CONNECT_SAVE_FAILED : null}
+          failure={hasFailed(form.savePress) ? CONNECT_SAVE_FAILED : null}
         />
       </div>
     </>
@@ -67,7 +67,7 @@ export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<
 export function ConnectionControls({ settings, form }: Readonly<ConnectionFieldsProps>) {
   const { draft } = form;
   const resultId = useId();
-  const testing = form.test.kind === "inFlight";
+  const testing = form.testPress.kind === "inFlight";
   const testReason = testUnavailability({
     running: testing,
     address: draft.address,
@@ -85,7 +85,7 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
           variant="ghost"
           reason={testReason}
           busy={testing}
-          onClick={form.runTest}
+          onClick={form.test}
         />
         <TestResult form={form} id={resultId} />
       </div>

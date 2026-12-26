@@ -34,22 +34,22 @@ const SENT = { body: { address: null, apiKey: null } };
 function section(overrides: {
   stored?: WhisparrSyncConnectionSettingsView;
   draft?: SettingsDraft;
-  test?: TestPress;
+  testPress?: TestPress;
   edit?: UseSettingsDraft["edit"];
 }) {
   return createElement(ConnectionControls, {
     settings: settingsWith(overrides.stored ?? STORED),
     form: {
       draft: overrides.draft ?? NO_DRAFT,
-      test: overrides.test ?? { kind: "atRest" },
-      save: { kind: "atRest" },
+      testPress: overrides.testPress ?? { kind: "atRest" },
+      savePress: { kind: "atRest" },
       edit: overrides.edit ?? (() => undefined),
       editAddress: () => undefined,
       editKey: () => undefined,
       clearStoredKey: () => undefined,
       discard: () => undefined,
-      runTest: () => undefined,
-      saveDraft: () => undefined,
+      test: () => undefined,
+      save: () => undefined,
       connect: () => undefined,
     },
   });
@@ -117,7 +117,7 @@ test("a web address with no scheme is marked and described by what it needs", ()
 test("a connected test names the version Whisparr reported, and nothing else", () => {
   const { container: host } = render(
     section({
-      test: {
+      testPress: {
         kind: "answered",
         sent: SENT,
         answer: { ...CONNECTED, branch: "develop" },
@@ -149,7 +149,7 @@ test.each([
   ({ kind, blamed, other, answer }) => {
     const { container: host } = render(
       section({
-        test: {
+        testPress: {
           kind: "answered",
           sent: SENT,
           answer: { ...CONNECTED, kind, version: null },
@@ -170,7 +170,7 @@ test.each([
 test("after a refused key the key field says where the key is, and draws no stored-key pill", () => {
   const { container: host } = render(
     section({
-      test: {
+      testPress: {
         kind: "answered",
         sent: SENT,
         answer: { ...CONNECTED, kind: "keyRejected", version: null },
@@ -201,7 +201,7 @@ test("an edited address asks for the key again, and draws no stored-key pill", (
 });
 
 test("a pressed control reads as busy and cannot be pressed again", () => {
-  const { container: host } = render(section({ test: { kind: "inFlight", sent: SENT } }));
+  const { container: host } = render(section({ testPress: { kind: "inFlight", sent: SENT } }));
 
   const busy = host.querySelector('[aria-busy="true"]');
   expect(

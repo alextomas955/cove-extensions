@@ -240,7 +240,7 @@ function Connected({
         now={now}
         registration={registration}
         connectionControls={connecting ? connectionControls : null}
-        testAnswered={form.test.kind === "answered"}
+        testAnswered={form.testPress.kind === "answered"}
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
           asked.length === 0 ? null : (
@@ -294,7 +294,7 @@ function Connected({
 
       <SaveBar
         dirty={unsaved.length > 0}
-        saving={form.save.kind === "inFlight"}
+        saving={form.savePress.kind === "inFlight"}
         canSave={saveReason === null}
         summary={
           <>
@@ -302,15 +302,15 @@ function Connected({
             <div className={`mt-0.5 ${HELPER_CLASS}`}>{saveReason ?? unsavedSummary(unsaved)}</div>
           </>
         }
-        outcome={saveOutcome(form.save)}
-        onSave={form.saveDraft}
+        outcome={saveOutcome(form.savePress)}
+        onSave={form.save}
         onDiscard={form.discard}
       />
     </>
   );
 }
 
-function saveOutcome(save: UseSettingsDraft["save"]): SaveOutcome {
+function saveOutcome(save: UseSettingsDraft["savePress"]): SaveOutcome {
   if (hasFailed(save)) return { kind: "failed", message: SETTINGS_SAVE_FAILED };
   if (save.kind !== "answered") return { kind: "none" };
   return save.answer.qualityProfileRefused

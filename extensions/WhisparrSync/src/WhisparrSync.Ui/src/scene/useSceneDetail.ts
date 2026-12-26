@@ -37,9 +37,9 @@ export interface SceneDetail {
   /** Carries out one verb for this scene and then reads its facts back. */
   readonly act: (verb: SceneBatchVerb) => void;
   /** Reads the scene and the setup again, after a read that did not reach Whisparr. */
-  readonly retry: () => void;
+  readonly readAgain: () => void;
   /** The last press on Link my file. */
-  readonly link: LinkFilePress;
+  readonly linkPress: LinkFilePress;
   /** The run the last Link my file press started, or null where none was started. */
   readonly linkRun: FollowedRun | null;
   /** Starts the run that gives Whisparr the file Cove holds for this scene. */
@@ -129,10 +129,10 @@ export function useSceneDetail(coveId: number): SceneDetail {
     act: (verb) => {
       mutation.mutate(verb);
     },
-    retry: () => {
+    readAgain: () => {
       setupAgain.readAgain(() => void query.refetch());
     },
-    link: pressOf(link),
+    linkPress: pressOf(link),
     linkRun,
     linkFile: () => {
       mutation.reset();

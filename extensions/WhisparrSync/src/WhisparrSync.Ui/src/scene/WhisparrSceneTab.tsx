@@ -108,7 +108,7 @@ function Scene({
     <Problem
       reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
       coveLinks={coveLinks}
-      onTryAgain={scene.readRefused ? null : scene.retry}
+      onTryAgain={scene.readRefused ? null : scene.readAgain}
     />
   );
 
@@ -206,7 +206,7 @@ function SceneSurface({
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
     : READ_IS_STALE;
   // The notice over older values already offers a new read.
-  const tryAgain = stale ? null : scene.retry;
+  const tryAgain = stale ? null : scene.readAgain;
 
   return (
     <>
@@ -214,7 +214,7 @@ function SceneSurface({
         <Problem
           reason={staleReason}
           coveLinks={coveLinks}
-          onTryAgain={scene.readRefused ? null : scene.retry}
+          onTryAgain={scene.readRefused ? null : scene.readAgain}
         />
       )}
       {refusal === null ? (
@@ -257,12 +257,14 @@ function ReadScene({
   const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
-  const acting = scene.press.kind === "inFlight" || scene.link.kind === "inFlight";
+  const acting = scene.press.kind === "inFlight" || scene.linkPress.kind === "inFlight";
   const checkingSetup = setup.kind === "checking";
   const blocked = setup.sentence ?? (acting ? WAITING_FOR_WHISPARR : null);
 
   const verbLine = scene.verbIsLatest ? actionLine(scene.press, view) : null;
-  const line = scene.verbIsLatest ? verbLine : fileLinkLine(scene.link, scene.linkRun, view.source);
+  const line = scene.verbIsLatest
+    ? verbLine
+    : fileLinkLine(scene.linkPress, scene.linkRun, view.source);
 
   // Not drawn for controls that cannot be pressed.
   const captions = setup.kind === "ready" ? captionsFor(offered, verbLine) : [];

@@ -116,8 +116,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
   return {
     draft,
     /** The last connection test. An edit of the address or the key drops it, in flight or answered. */
-    test: pressOf(testing),
-    save: pressOf(saving),
+    testPress: pressOf(testing),
+    savePress: pressOf(saving),
     edit: (next: Partial<PlainSettings>) => {
       change(next);
     },
@@ -143,11 +143,11 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
       if (!saving.isPending) saving.reset();
     },
     /** Tests the address and key the form holds. A test started while another is in flight supersedes it. */
-    runTest: () => {
+    test: () => {
       testing.mutate(testsStoredConnection(settings, draft) ? THE_STORED : typedPair());
     },
     /** Saves what is unsaved. */
-    saveDraft: () => {
+    save: () => {
       saving.mutate({ body: writeRequestFor(settings, draft) });
     },
     /**

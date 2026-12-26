@@ -52,7 +52,7 @@ export function ConnectionFields({
 >) {
   const { draft } = form;
   const { keyIsSet } = settings.connection;
-  const invalid = invalidFieldOf(form.test);
+  const invalid = invalidFieldOf(form.testPress);
   const webAddressErrorId = useId();
   const removalId = useId();
   // Read as the field is left, so the disclosure does not open and close while a name is typed.
@@ -236,7 +236,7 @@ export function TestResult({
 }: Readonly<{ form: UseSettingsDraft; id: string; failure?: string | null }>) {
   const outcome =
     failure === null
-      ? testOutcome(form.test, form.draft.address)
+      ? testOutcome(form.testPress, form.draft.address)
       : { kind: "error" as const, sentence: failure };
   return (
     <div id={id}>

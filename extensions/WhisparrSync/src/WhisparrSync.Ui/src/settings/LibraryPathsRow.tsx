@@ -84,7 +84,7 @@ export function LibraryPathsRow({
                   label={`${TRY_AGAIN}: ${LIBRARY_PATHS_TITLE}`}
                   onClick={() => {
                     setRetried(true);
-                    folders.reread();
+                    folders.readAgain();
                   }}
                 >
                   {TRY_AGAIN}

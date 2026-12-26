@@ -117,7 +117,7 @@ export function useFolderAgreement() {
     withdraw: (root: string) => {
       put(root, "");
     },
-    reread: () => {
+    readAgain: () => {
       void query.refetch();
     },
   };
