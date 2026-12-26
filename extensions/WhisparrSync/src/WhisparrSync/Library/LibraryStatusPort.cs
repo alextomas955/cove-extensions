@@ -19,13 +19,11 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         ReadEntityCardsAsync(
             WhisparrInstance reading,
             WhisparrEntityKind kind,
-            WhisparrBinding binding,
             MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(coveIds);
 
         var named = new List<(int CoveId, string? ForeignId)>(coveIds.Count);
@@ -86,12 +84,10 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
     public static async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             WhisparrInstance reading,
-            WhisparrBinding binding,
             IReadOnlyList<LibraryCardIdentity> identities,
             CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(identities);
 
         // An exclusion list that did not arrive whole drops the read: every card would otherwise

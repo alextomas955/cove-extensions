@@ -210,14 +210,6 @@ internal static partial class WhisparrSyncLog
     internal static partial void WorksReadContained(ILogger logger, string failure);
 
     [LoggerMessage(
-        EventId = 2135, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a catalogue tracking add to Whisparr at {Host} was contained ({Failure}); nothing was started")]
-    internal static partial void TrackRequestContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    [LoggerMessage(
         EventId = 2138, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the exclusion list read from Whisparr at {Host} was contained ({Failure}); no exclusion was found")]
     internal static partial void ExclusionsReadContained(

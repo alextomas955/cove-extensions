@@ -85,7 +85,8 @@ public sealed partial class WhisparrSync
 
         var added = target.Counted(
             await AddPastDateGateAsync(
-                target.Instance, ground.Resolved.RemoteId, monitored: false, composeWith, folder: null, ct).ConfigureAwait(false));
+                target.Instance, ground.Resolved.RemoteId, monitored: false, composeWith, folder: null, ct)
+                .ConfigureAwait(false));
 
         return Classified(added);
     }

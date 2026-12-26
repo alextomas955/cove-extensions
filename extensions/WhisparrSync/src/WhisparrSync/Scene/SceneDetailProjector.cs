@@ -9,9 +9,9 @@ namespace WhisparrSync.Scene;
 internal static class SceneDetailProjector
 {
     // A profile read that gave no list is reported as one that did not complete, and removes no scene
-    // fact. The excluded flag is passed in because
-    // the scene's row carries no exclusion member: that is only on the instance's exclusion list,
-    // which the caller read. An absent hasFile flag claims no missing file.
+    // fact. The excluded flag is passed in because the scene's row carries no exclusion member: that is
+    // only on the instance's exclusion list, which the caller read. An absent hasFile flag claims no
+    // missing file.
     internal static SceneDetailView Project(
         SceneOnInstance row, WhisparrAnswer<OfferedQualityProfiles> profiles, bool excluded, bool coveHoldsAFile)
     {

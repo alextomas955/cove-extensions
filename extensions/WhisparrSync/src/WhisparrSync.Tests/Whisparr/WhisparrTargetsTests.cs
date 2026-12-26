@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -62,6 +63,37 @@ public sealed class WhisparrTargetsTests
 
         Assert.Equal(WhisparrDouble.ApiKey, target!.Binding.ApiKey);
         Assert.DoesNotContain(WhisparrDouble.ApiKey, target.ToString(), StringComparison.Ordinal);
+    }
+
+    // A page asks several routes at once, and each reads the source before anything else.
+    [Fact]
+    public async Task ReadsOfTheSourceAtOnceThatGetNoAnswerWarnOnce()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        using var first = host.CreateScope();
+        using var second = host.CreateScope();
+        var arrived = 0;
+        var both = new TaskCompletionSource();
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "config/metadatasource");
+        host.Whisparr.Arriving = async _ =>
+        {
+            if (Interlocked.Increment(ref arrived) == 2)
+            {
+                both.SetResult();
+            }
+
+            await both.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        };
+
+        await Task.WhenAll(new[] { first, second }.Select(
+            scope => scope.ServiceProvider.GetRequiredService<WhisparrTargets>().ResolveConnectedAsync(Ct)));
+
+        Assert.Equal(
+            [LogLevel.Debug, LogLevel.Warning],
+            host.Log.Lines
+                .Where(line => line.Message.Contains("produced no response", StringComparison.Ordinal))
+                .Select(line => line.Level)
+                .Order());
     }
 
     // Every page a person opens asks on load. While the held setup reading says Whisparr is unreachable,

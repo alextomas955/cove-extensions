@@ -27,10 +27,10 @@ internal sealed record ReflectOwnedAiming(
 
 // One entity's run, aimed once per run or once per selection. Source is the metadata source the
 // instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
-// identifier, and answers null where nothing says whether there is one; Relocate moves that entry to the folder the run built for it. WaitForCatalogue holds
-// the run while the instance is still reading the entity's catalogue, which is where its entries
-// come from. ListPerformers is the run's last step, which lists in the instance the performers
-// credited on the entity's scenes.
+// identifier, and answers null where nothing says whether there is one. Relocate moves that entry to
+// the folder the run built for it. WaitForCatalogue holds the run while the instance is still reading
+// the entity's catalogue, which is where its entries come from. ListPerformers is the run's last
+// step, which lists in the instance the performers credited on the entity's scenes.
 internal sealed record EntityLinkAiming(
     MetadataSource Source,
     ReflectOwnedAiming Link,

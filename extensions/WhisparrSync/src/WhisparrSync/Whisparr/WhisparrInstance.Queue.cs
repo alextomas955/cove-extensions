@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -45,7 +44,7 @@ internal sealed partial class WhisparrInstance
         var answered = await ContainedAsync(
                 () => transport.SendAsync(
                     binding, HttpMethod.Get, path, body: null, WhisparrTransport.RequestTimeout, ct),
-                RequestLost(LogLevel.Warning),
+                RequestLost(),
                 ct)
             .ConfigureAwait(false);
         var downloads = answered.Read(body => QueueProjector.ByScene(body, asked));

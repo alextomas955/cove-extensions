@@ -71,10 +71,10 @@ internal sealed partial class WhisparrInstance(
     /// instance's owner can still change it. A source this product does not read is an answer that
     /// could not be read.
     /// </remarks>
-    /// <param name="lost">How a read that brought no answer is logged.</param>
+    /// <param name="lost">Asked for the level only where the read brought no answer.</param>
     /// <param name="ct">Cancels the read.</param>
     public async Task<WhisparrAnswer<StatedMetadataSource>> ReadMetadataSourceAsync(
-        LogLevel lost, CancellationToken ct)
+        Func<LogLevel> lost, CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.MetadataSourceApi api) => api.GetConfigMetadatasourceAsync(ct), ct, lost: lost)
                 .ConfigureAwait(false))
@@ -136,7 +136,7 @@ internal sealed partial class WhisparrInstance(
                 includeMovie: true,
                 cancellationToken: ct),
             ct,
-            lost: lost).ConfigureAwait(false);
+            lost: () => lost).ConfigureAwait(false);
         return answered.Read(HistoryProjector.PageIn);
     }
 
@@ -177,14 +177,18 @@ internal sealed partial class WhisparrInstance(
         }
     }
 
-    private Action<string> RequestLost(LogLevel level)
-        => failure => WhisparrSyncLog.MonitoringRequestContained(log, level, failure, binding.BaseAddress.Host);
+    private Action<string> RequestLost(Func<LogLevel>? level = null)
+        => failure =>
+        {
+            var chosen = level?.Invoke() ?? LogLevel.Warning;
+            WhisparrSyncLog.MonitoringRequestContained(log, chosen, failure, binding.BaseAddress.Host);
+        };
 
     private Task<WhisparrAnswer<string>> GeneratedReadAsync<TApi, TResponse>(
         Func<TApi, Task<TResponse>> call,
         CancellationToken ct,
         TimeSpan? budget = null,
-        LogLevel lost = LogLevel.Warning)
+        Func<LogLevel>? lost = null)
         where TApi : class
         where TResponse : GeneratedClient.IApiResponse
         => ContainedAsync(
@@ -199,7 +203,7 @@ internal sealed partial class WhisparrInstance(
         => ContainedAsync(
             () => transport.SendAsync(
                 binding, method, path, body, WhisparrTransport.RequestTimeout, ct),
-            RequestLost(LogLevel.Warning),
+            RequestLost(),
             ct);
 
     // Sent once: a second attempt after an answer that did not arrive would act twice, and a second
@@ -211,7 +215,7 @@ internal sealed partial class WhisparrInstance(
         => ContainedAsync(
             () => transport.GeneratedSendAsync(
                 binding, budget ?? WhisparrTransport.RequestTimeout, call),
-            RequestLost(LogLevel.Warning),
+            RequestLost(),
             ct);
 
     // Every instance-side action goes through the one command route. The searches reach it through

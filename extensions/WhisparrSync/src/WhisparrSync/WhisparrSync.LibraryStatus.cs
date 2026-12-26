@@ -82,7 +82,6 @@ public sealed partial class WhisparrSync
                 .ReadEntityCardsAsync(
                     target.Instance,
                     EntityKindOf(card),
-                    target.Binding,
                     source,
                     asked,
                     ct)
@@ -110,11 +109,7 @@ public sealed partial class WhisparrSync
         var identities = await sceneCards.ResolveAsync(coveIds, source, ct)
             .ConfigureAwait(false);
 
-        var answered = await LibraryStatusPort.ReadSceneCardsAsync(
-                target.Instance,
-                target.Binding,
-                identities,
-                ct)
+        var answered = await LibraryStatusPort.ReadSceneCardsAsync(target.Instance, identities, ct)
             .ConfigureAwait(false);
 
         return (
