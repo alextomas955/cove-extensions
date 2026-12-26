@@ -126,7 +126,7 @@ describe("the notice on a file Whisparr lacks", () => {
       "Link it so that Whisparr knows you have this scene. Nothing is downloaded.",
     ],
   ] as const)("says what a missing file means on a %s scene", (state, tone, body) => {
-    expect(fileNotice(view(state, { coveFileNotInWhisparr: true }), false)).toEqual({
+    expect(fileNotice(view(state, { coveFileNotInWhisparr: true }), null)).toEqual({
       tone,
       text: { title: "Whisparr does not have your file", body },
     });
@@ -134,7 +134,7 @@ describe("the notice on a file Whisparr lacks", () => {
 
   // Whisparr can keep the entry of a scene it excludes, so the read names the missing file there.
   it("is not drawn on an excluded scene", () => {
-    expect(fileNotice(view("excluded", { coveFileNotInWhisparr: true }), false)).toBeNull();
+    expect(fileNotice(view("excluded", { coveFileNotInWhisparr: true }), null)).toBeNull();
   });
 });
 
@@ -284,6 +284,12 @@ describe("the line after Link my file", () => {
     [
       "a run that left the file unlinked",
       { run: { state: "ended", tone: "problem", line: "No files were linked." } },
+      "No files were linked.",
+      true,
+    ],
+    [
+      "a run that failed",
+      { run: { state: "ended", tone: "failed", line: "No files were linked." } },
       "No files were linked.",
       true,
     ],

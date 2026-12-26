@@ -796,15 +796,21 @@ test("a run that was not started says why in the selection bar, and above the ca
   expect(screen.getByText(reason)).toBeDefined();
 });
 
-test.each<[string, BulkJobStatus, string]>([
+const RED = "var(--color-red-400)";
+const AMBER = "var(--color-amber-400)";
+/** The muted line takes its colour from a class. */
+const NEUTRAL = "";
+
+test.each<[string, BulkJobStatus, string, string]>([
   [
     "left scenes unchanged",
     jobStatus("completed", {
-      summary: "1 scene monitored, 2 failed.",
+      summary: "1 scene monitored, 2 refused by Whisparr.",
       entitiesTotal: 3,
       entitiesRefused: 2,
     }),
-    "1 scene monitored, 2 failed.",
+    "1 scene monitored, 2 refused by Whisparr.",
+    AMBER,
   ],
   [
     "failed before its first scene",
@@ -813,30 +819,35 @@ test.each<[string, BulkJobStatus, string]>([
       summary: "Nothing was changed. Whisparr is not connected.",
     }),
     "Nothing was changed. Whisparr is not connected.",
+    RED,
   ],
   [
     "failed with no summary",
     jobStatus("failed", { error: "Whisparr stopped answering." }),
     "Whisparr stopped answering.",
+    RED,
   ],
   [
     "was cancelled",
-    jobStatus("cancelled", { summary: "1 scene monitored, then stopped.", entitiesTotal: 3 }),
-    "1 scene monitored, then stopped.",
+    jobStatus("cancelled", { summary: "1 scene monitored, then cancelled.", entitiesTotal: 3 }),
+    "1 scene monitored, then cancelled.",
+    AMBER,
   ],
+  ["was cancelled before it started", jobStatus("cancelled"), "The job was cancelled.", AMBER],
   [
     "skipped scenes",
     jobStatus("completed", {
-      summary: "Nothing was unmonitored. Whisparr does not have these scenes.",
+      summary: "Nothing was unmonitored. Whisparr does not have the scene.",
       entitiesTotal: 1,
       entitiesRefused: 0,
       entitiesPassedOver: 1,
     }),
-    "Nothing was unmonitored. Whisparr does not have these scenes.",
+    "Nothing was unmonitored. Whisparr does not have the scene.",
+    NEUTRAL,
   ],
 ])(
   "a run that %s says so in the selection bar, which it keeps open",
-  async (_named, ended, line) => {
+  async (_named, ended, line, color) => {
     const user = userEvent.setup();
     tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
     onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
@@ -844,7 +855,7 @@ test.each<[string, BulkJobStatus, string]>([
 
     await monitorTheSelection(user);
 
-    expect(await screen.findByText(line)).toBeDefined();
+    expect((await screen.findByText(line)).style.color).toBe(color);
     // The list is read again after the run, and the bar outlasts that.
     await waitFor(() => {
       expect(callsTo("GET", MISSING)).toHaveLength(2);
@@ -855,16 +866,44 @@ test.each<[string, BulkJobStatus, string]>([
   },
 );
 
+test("a search for every ticked scene says that it started, and keeps the ticks", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute(
+    "GET",
+    "job-status/job-1",
+    jobStatus("completed", {
+      summary: "Whisparr is searching for 1 scene.",
+      entitiesTotal: 1,
+      entitiesRefused: 0,
+      entitiesPassedOver: 0,
+    }),
+  );
+
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
+
+  const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
+  expect(line.style.color).toBe(NEUTRAL);
+});
+
 test.each<[string, () => Promise<BulkJobStatus>, string]>([
   [
     "gives no answer about how it ended",
     () => Promise.reject(new Error("nothing answered")),
-    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+    "Cove could not read the job's result. Check Settings → Operations → Jobs.",
   ],
   [
     "is still running once Cove answers again",
     () => Promise.resolve(jobStatus("running")),
-    "The job is running. Its result is in Settings → Operations → Jobs.",
+    "The job is running. Its result will be in Settings → Operations → Jobs.",
+  ],
+  [
+    "still waits once Cove answers again",
+    () => Promise.resolve(jobStatus("pending")),
+    "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.",
   ],
 ])(
   "a job whose status could not be followed and that %s keeps the ticks and says so",

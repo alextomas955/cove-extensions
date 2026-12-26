@@ -1,25 +1,33 @@
-/** What a background run reports once it ends, on the page that started it and over a selection. */
+/** What a background run reports, on the page that started it and over a selection. */
+import type { UseQueryResult } from "@tanstack/react-query";
+
 import { whisparrSyncGetJobStatus, type BulkJobStatus, type LibraryCardKind } from "../../wire";
-import { RUN_DID_NOT_FINISH, RUN_FINISHED } from "../ui/copy";
+import {
+  RUN_DID_NOT_FINISH,
+  RUN_FINISHED,
+  RUN_IS_RUNNING,
+  RUN_IS_WAITING,
+  RUN_RESULT_NOT_READ,
+  RUN_WAS_CANCELLED,
+} from "../ui/copy";
 import { stateOverSelection } from "../ui/selectionChoice";
 import { announceWhenRunEnds } from "./cardsChanged";
 
-/** An ended run's own line, and whether it reports a problem. */
+/** A run's own line, and what kind of result it is. */
 export interface RunReport {
-  readonly tone: "problem" | "info";
+  /**
+   * Failed for a run that failed, problem for one that was cancelled, left an item undone or gave no
+   * result, and info otherwise.
+   */
+  readonly tone: "failed" | "problem" | "info";
   readonly line: string;
 }
 
-/**
- * What an ended run says, or null for a run that has not ended.
- *
- * @param noReasonGiven what to say of a run that stopped early and reported neither a summary nor
- * an error
- */
-export function endedRunReport(
-  run: BulkJobStatus | undefined,
-  noReasonGiven: string = RUN_DID_NOT_FINISH,
-): RunReport | null {
+/** A run whose status Cove no longer answers for. */
+const RESULT_NOT_READ: RunReport = { tone: "problem", line: RUN_RESULT_NOT_READ };
+
+/** What an ended run says, or null for a run that has not ended. */
+export function endedRunReport(run: BulkJobStatus | undefined): RunReport | null {
   switch (run?.status) {
     case undefined:
     case "pending":
@@ -31,23 +39,51 @@ export function endedRunReport(
         line: run.summary ?? RUN_FINISHED,
       };
     case "failed":
+      return { tone: "failed", line: run.summary ?? run.error ?? RUN_DID_NOT_FINISH };
     case "cancelled":
-      return { tone: "problem", line: run.summary ?? run.error ?? noReasonGiven };
+      return { tone: "problem", line: run.summary ?? run.error ?? RUN_WAS_CANCELLED };
   }
 }
 
-/**
- * An ended run's report where it left an item unchanged: one failed or was skipped, or the run
- * stopped. Null for a run that changed every item, and for one that has not ended.
- */
-export function unfinishedRunReport(run: BulkJobStatus): RunReport | null {
-  const report = endedRunReport(run);
-  return report?.tone === "problem" || (run.entitiesPassedOver ?? 0) > 0 ? report : null;
+/** A run a page follows: queued, still going, or ended with its report. */
+export type FollowedRun =
+  { readonly state: "pending" | "running" } | ({ readonly state: "ended" } & RunReport);
+
+/** Where a followed run has got to, or null where none was started. */
+export function followedRun(
+  jobId: string | null,
+  status: Pick<UseQueryResult<BulkJobStatus, unknown>, "data" | "isError">,
+): FollowedRun | null {
+  if (jobId === null) return null;
+  if (status.isError) return { state: "ended", ...RESULT_NOT_READ };
+  if (status.data?.status === "pending") return { state: "pending" };
+  const report = endedRunReport(status.data);
+  return report === null ? { state: "running" } : { state: "ended", ...report };
 }
 
 /**
- * Repaints the selection's cards when the run ends, then states its result over them where an item
- * failed or was skipped, or the run stopped.
+ * What to say of a run over the cards on screen, or null for one that changed every item it was
+ * given, because the cards show that. A search changes no card, so its report is always answered.
+ *
+ * Read once the wait for the run is over. The wait gives up on a run Cove did not answer for, so the
+ * run can still be going.
+ */
+export async function reportOfRun(jobId: string, isSearch: boolean): Promise<RunReport | null> {
+  let run: BulkJobStatus;
+  try {
+    ({ data: run } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true }));
+  } catch {
+    return RESULT_NOT_READ;
+  }
+
+  if (run.status === "pending") return { tone: "info", line: RUN_IS_WAITING };
+  const report = endedRunReport(run);
+  if (report === null) return { tone: "info", line: RUN_IS_RUNNING };
+  return isSearch || report.tone !== "info" || (run.entitiesPassedOver ?? 0) > 0 ? report : null;
+}
+
+/**
+ * Repaints the selection's cards when the run ends, then states over them what there is to say of it.
  *
  * It is stated there because the host's Jobs button is gone by the time a short run ends. The cards
  * say which item, so the line names none. Nothing is said once the reader has moved to another page,
@@ -60,19 +96,15 @@ export async function reportWhenRunEnds(
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
+  isSearch: boolean,
 ): Promise<void> {
   const page = window.location.href;
   await announceWhenRunEnds(kind, coveIds, jobId);
 
-  let status: BulkJobStatus;
-  try {
-    ({ data: status } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true }));
-  } catch {
-    // A failed read says nothing rather than a guess. The run is still in Settings → Operations → Jobs.
-    return;
-  }
-
-  const report = unfinishedRunReport(status);
+  const report = await reportOfRun(jobId, isSearch);
   if (report === null || window.location.href !== page) return;
-  await stateOverSelection(coveIds.length, report.tone, { title, body: report.line });
+  await stateOverSelection(coveIds.length, report.tone === "info" ? "info" : "problem", {
+    title,
+    body: report.line,
+  });
 }

@@ -758,10 +758,6 @@ export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.
 export const SYNC_ALREADY_RUNNING =
   "The sync is running. Its progress is in Settings → Operations → Jobs.";
 
-/** The last sync job failed or was cancelled, and reported no reason of its own. */
-export const SYNC_DID_NOT_FINISH =
-  "The sync did not finish. The reason is in Settings → Operations → Jobs.";
-
 /** Why nothing on the sync side can act while the enqueue itself is in flight. */
 export const SYNC_IS_STARTING = "Cove is starting the sync.";
 

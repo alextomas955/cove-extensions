@@ -102,7 +102,7 @@ describe("what is stated beneath the action row", () => {
     },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-    searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
+    searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
   };
 
   // The path holds a pattern that a replacement string would read as the text it replaces.

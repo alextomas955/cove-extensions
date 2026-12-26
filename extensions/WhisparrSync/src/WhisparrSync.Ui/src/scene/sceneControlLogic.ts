@@ -23,11 +23,14 @@ import {
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
+  JOB_WAITS_FOR_OTHERS,
   namingThePath,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_ROOT_FOLDER_FOR_THE_PATH,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
+  RUN_IS_RUNNING,
+  RUN_IS_WAITING,
   SCENE_ADD,
   SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
@@ -36,15 +39,17 @@ import {
   SCENE_FILE_NOTICE_MONITORED,
   SCENE_FILE_NOTICE_TITLE,
   SCENE_FILE_NOTICE_UNMONITORED,
-  SCENE_LINK_RUNNING,
+  SCENE_LINK_MY_FILE,
+  SCENE_LINKING,
   SCENE_NOT_ADDED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
   severalLinksFromTheInstanceSource,
   VERB_LABEL,
+  WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
-import type { RunReport } from "../common/lib/runReport";
+import type { FollowedRun } from "../common/lib/runReport";
 import type { NoticeText } from "../common/ui/Notice";
 
 export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
@@ -302,14 +307,38 @@ export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
     : null;
 }
 
-/** Where the background run a Link my file press started has got to. */
-export type SceneLinkRun =
-  { readonly state: "running" } | ({ readonly state: "ended" } & RunReport);
+/** How the tab reads while a Link my file run has not ended. */
+interface LinkUnderWay {
+  readonly sentence: string;
+  readonly controlName: string;
+  /** Why the control cannot be pressed. */
+  readonly reason: string;
+}
+
+/** What a Link my file run is doing, or null where none is under way. */
+export function linkUnderWay(run: FollowedRun | null): LinkUnderWay | null {
+  switch (run?.state) {
+    case "pending":
+      return {
+        sentence: RUN_IS_WAITING,
+        controlName: SCENE_LINK_MY_FILE,
+        reason: JOB_WAITS_FOR_OTHERS,
+      };
+    case "running":
+      return {
+        sentence: RUN_IS_RUNNING,
+        controlName: SCENE_LINKING,
+        reason: WAITING_FOR_WHISPARR,
+      };
+    default:
+      return null;
+  }
+}
 
 /** The notice on a file Cove has and Whisparr does not, or null where it does not apply. */
 export function fileNotice(
   view: SceneDetailView,
-  running: boolean,
+  underWay: LinkUnderWay | null,
 ): { readonly tone: "problem" | "info"; readonly text: NoticeText } | null {
   if (!view.coveFileNotInWhisparr || !isHeld(view.state)) return null;
   const monitored = view.state === "monitored";
@@ -317,7 +346,7 @@ export function fileNotice(
   return {
     // Only a monitored scene downloads by itself.
     tone: monitored ? "problem" : "info",
-    text: { title: SCENE_FILE_NOTICE_TITLE, body: running ? SCENE_LINK_RUNNING : body },
+    text: { title: SCENE_FILE_NOTICE_TITLE, body: underWay?.sentence ?? body },
   };
 }
 
@@ -326,7 +355,7 @@ export interface FileLinkOutcome {
   readonly failed: boolean;
   readonly refusal: SceneRefusalKind | null;
   readonly source: MetadataSource | null;
-  readonly run: SceneLinkRun | null;
+  readonly run: FollowedRun | null;
 }
 
 /** What the last Link my file press produced. Its result stays once the notice is gone. */
@@ -335,6 +364,6 @@ export function fileLinkLine(link: FileLinkOutcome): SceneStatusLine | null {
   const refused = verbRefusal(link.refusal, link.source);
   if (refused !== null) return { sentence: refused, failed: true };
   return link.run?.state === "ended"
-    ? { sentence: link.run.line, failed: link.run.tone === "problem" }
+    ? { sentence: link.run.line, failed: link.run.tone !== "info" }
     : null;
 }

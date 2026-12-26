@@ -253,7 +253,7 @@ async function linkBeforeWhisparrImports(): Promise<number> {
   return runEndedAt;
 }
 
-const LINK_RUNNING = "The link job is running. Its result is in Settings → Operations → Jobs.";
+const LINK_RUNNING = "The job is running. Its result will be in Settings → Operations → Jobs.";
 
 test("a link job that is going is stated, announced, and cannot be started twice", async () => {
   const user = userEvent.setup();
@@ -272,6 +272,23 @@ test("a link job that is going is stated, announced, and cannot be started twice
 
   await user.click(linking);
   expect(callsTo("POST", "scene/1/link-file")).toHaveLength(1);
+});
+
+test("a link job that waits for other jobs says so, and its button keeps its name", async () => {
+  const waiting =
+    "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.";
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("pending"));
+  await mount(view({ coveFileNotInWhisparr: true }));
+
+  await userEvent.setup().click(control("Link my file"));
+
+  const waits = await screen.findByRole("button", {
+    name: "Link my file. The job waits for other jobs.",
+  });
+  expect(waits.getAttribute("aria-disabled")).toBe("true");
+  expect(notices()).toEqual([["Whisparr does not have your file", waiting]]);
+  expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(waiting);
 });
 
 test("a link job that failed says why", async () => {
@@ -301,7 +318,7 @@ test("a press that works takes away the failure of the press before it", async (
   expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
 });
 
-test("the scene is read again when the run's end cannot be read", async () => {
+test("a run whose result cannot be read says so, and the scene is read again", async () => {
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute("GET", "job-status/job-1", errorAnswer(404));
   await mount(view({ coveFileNotInWhisparr: true }));
@@ -312,6 +329,9 @@ test("the scene is read again when the run's end cannot be read", async () => {
   await waitFor(() => {
     expect(screen.queryByText(FILE_WARNING)).toBeNull();
   });
+  expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(
+    "Cove could not read the job's result. Check Settings → Operations → Jobs.",
+  );
 });
 
 test("a file Whisparr lacks is warned of, linked, and read again until Whisparr records it", async () => {

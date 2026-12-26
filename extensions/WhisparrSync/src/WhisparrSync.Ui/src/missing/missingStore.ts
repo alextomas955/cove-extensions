@@ -41,9 +41,9 @@ export interface MissingPresses {
    */
   readonly running: MissingRun | null;
   /**
-   * What the last run this browser started says where it left a scene unchanged or its end is not
-   * known, or null where it changed every scene or none has ended. Kept over the reads that land
-   * after it, which put `bulk` back at rest.
+   * What the last run this browser started says where it left a scene unchanged, searched, or its end
+   * is not known, or null where it changed every scene or none has ended. Kept over the reads that
+   * land after it, which put `bulk` back at rest.
    */
   readonly runReport: RunReport | null;
   /** How Whisparr's count of the entity's scenes moved over the reads that landed, or null before one. */

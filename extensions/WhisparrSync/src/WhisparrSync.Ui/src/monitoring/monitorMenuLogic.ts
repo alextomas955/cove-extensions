@@ -61,7 +61,7 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
-import type { RunReport } from "../common/lib/runReport";
+import type { FollowedRun } from "../common/lib/runReport";
 import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
@@ -186,7 +186,8 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  // describeMonitorRefusal states this one with the path the answer carries.
+  noRootFolderInThisLibraryPath: null,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
@@ -270,10 +271,6 @@ export interface AnsweredAction {
   readonly verb: MonitorActionRoute;
   readonly answer: MonitorActionAnswer;
 }
-
-/** The background run the last action started: queued, still going, or ended with its report. */
-export type EntityRun =
-  { readonly state: "pending" | "running" } | ({ readonly state: "ended" } & RunReport);
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
@@ -441,7 +438,7 @@ export function controlNotice({
 }: {
   failed: boolean;
   answered: AnsweredAction | null;
-  run: EntityRun | null;
+  run: FollowedRun | null;
   about: Pick<EntityMonitoringView, "kind" | "source">;
 }): Outcome | null {
   if (failed) return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
@@ -462,7 +459,7 @@ export function controlNotice({
   }
 
   const result = directResult(answered, about.kind);
-  const endedInAProblem = run?.state === "ended" && run.tone === "problem";
+  const endedInAProblem = run?.state === "ended" && run.tone !== "info";
   if (result !== null && !endedInAProblem) return { mark: "done", sentence: result };
 
   switch (run?.state) {
@@ -473,7 +470,7 @@ export function controlNotice({
     case "running":
       return { mark: "busy", sentence: RUN_IS_RUNNING };
     case "ended":
-      return { mark: run.tone, sentence: run.line };
+      return { mark: run.tone === "info" ? "info" : "problem", sentence: run.line };
   }
 }
 

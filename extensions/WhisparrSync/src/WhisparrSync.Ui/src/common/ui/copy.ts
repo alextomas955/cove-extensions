@@ -157,22 +157,29 @@ export const CHANGE_DID_NOT_FINISH = "Cove could not finish the change. Try agai
 export const CHANGE_WAS_REFUSED =
   "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 
+/** Why a control whose job waits for other jobs cannot be pressed. */
+export const JOB_WAITS_FOR_OTHERS = "The job waits for other jobs.";
+
 /** A background job the last action started, while Cove runs other jobs first. */
-export const RUN_IS_WAITING =
-  "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.";
+export const RUN_IS_WAITING = `${JOB_WAITS_FOR_OTHERS} Its result will be in Settings → Operations → Jobs.`;
 
 /** The same job, once it runs. */
-export const RUN_IS_RUNNING = "The job is running. Its result is in Settings → Operations → Jobs.";
+export const RUN_IS_RUNNING =
+  "The job is running. Its result will be in Settings → Operations → Jobs.";
 
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
 
-/**
- * A job that failed or was cancelled and reported no reason of its own, or one that Cove no longer
- * answers for.
- */
+/** A job that failed and reported no reason of its own. */
 export const RUN_DID_NOT_FINISH =
   "The job stopped before it finished. The reason is in Settings → Operations → Jobs.";
+
+/** A job that was cancelled before it reported anything. */
+export const RUN_WAS_CANCELLED = "The job was cancelled.";
+
+/** A job whose status Cove no longer answers for. It can still run. */
+export const RUN_RESULT_NOT_READ =
+  "Cove could not read the job's result. Check Settings → Operations → Jobs.";
 
 /** The monitor verb at the narrower scope. */
 export const SCOPE_FUTURE_SCENES = "Monitor new releases";
@@ -489,10 +496,6 @@ export const SCENE_FILE_NOTICE_UNMONITORED =
 /** That notice's text on a scene Whisparr monitors. */
 export const SCENE_FILE_NOTICE_MONITORED =
   "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.";
-
-/** That notice's text while the job it started runs. */
-export const SCENE_LINK_RUNNING =
-  "The link job is running. Its result is in Settings → Operations → Jobs.";
 
 /** The scene tab's control that hands the file Cove has to Whisparr's entry for the scene. */
 export const SCENE_LINK_MY_FILE = "Link my file";

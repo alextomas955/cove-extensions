@@ -666,16 +666,19 @@ test("an action the server answered and refused states the reason, until the nex
   expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
 
   jobAnswer = () => STARTED;
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
   await pressReflectOwned(user);
 
   await waitFor(() => {
-    expect(notices()).toEqual([]);
+    expect(notices()).toEqual([
+      "The job is running. Its result will be in Settings → Operations → Jobs.",
+    ]);
   });
 });
 
 test.each([
   ["pending", "The job waits for other jobs. Its result will be in Settings → Operations → Jobs."],
-  ["running", "The job is running. Its result is in Settings → Operations → Jobs."],
+  ["running", "The job is running. Its result will be in Settings → Operations → Jobs."],
 ] as const)("a %s job the action started is stated while it goes on", async (state, sentence) => {
   const user = userEvent.setup();
   readAnswer = () => monitoringView({ monitored: true });
@@ -819,8 +822,8 @@ test("Monitor whose answer Whisparr lost still says so over a monitored studio",
 test.each([
   [
     "stopped",
-    jobStatus("cancelled", { summary: "2 files linked, then stopped." }),
-    "2 files linked, then stopped.",
+    jobStatus("cancelled", { summary: "2 files linked, then cancelled." }),
+    "2 files linked, then cancelled.",
   ],
   [
     "failed with no summary",
@@ -883,7 +886,7 @@ test("a run is followed to its end through a status read that got no answer", as
   });
 });
 
-test("a run whose status cannot be read any more has the entity read again", async () => {
+test("a run whose status cannot be read any more says so and has the entity read again", async () => {
   const user = userEvent.setup();
   readAnswer = () => monitoringView({ monitored: true });
   jobAnswer = () => STARTED;
@@ -896,6 +899,9 @@ test("a run whose status cannot be read any more has the entity read again", asy
     expect(reads()).toBe(3);
   });
   expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
+  expect(notices()).toEqual([
+    "Cove could not read the job's result. Check Settings → Operations → Jobs.",
+  ]);
 });
 
 test("Add my scenes names the library path that has no root folder", async () => {
@@ -997,7 +1003,7 @@ test("a job that stops after its running notice was dismissed still says so", as
   await pressReflectOwned(user);
   await waitFor(() => {
     expect(notices()).toEqual([
-      "The job is running. Its result is in Settings → Operations → Jobs.",
+      "The job is running. Its result will be in Settings → Operations → Jobs.",
     ]);
   });
 
@@ -1007,9 +1013,7 @@ test("a job that stops after its running notice was dismissed still says so", as
 
   await waitFor(
     () => {
-      expect(notices()).toEqual([
-        "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
-      ]);
+      expect(notices()).toEqual(["The job was cancelled."]);
     },
     { timeout: 5_000 },
   );

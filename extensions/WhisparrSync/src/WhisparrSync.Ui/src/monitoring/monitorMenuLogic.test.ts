@@ -20,7 +20,6 @@ import {
   readFailedMenu,
   routeFor,
   selectionTitle,
-  type EntityRun,
   type MonitorActionAnswer,
   type MonitorActionRoute,
   type MonitorMenuItem,
@@ -28,6 +27,7 @@ import {
   type SecondaryAction,
   type SelectableKind,
 } from "./monitorMenuLogic";
+import type { FollowedRun } from "../common/lib/runReport";
 
 // The kinds the menu is opened from. A tag has no Whisparr entry.
 const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
@@ -76,7 +76,7 @@ const A_STUDIO_WITH_NO_SOURCE = { kind: "studio", source: null } as const;
 function noticeAfter(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
-  over: { failed?: boolean; run?: EntityRun; kind?: SelectableKind } = {},
+  over: { failed?: boolean; run?: FollowedRun; kind?: SelectableKind } = {},
 ) {
   return controlNotice({
     failed: over.failed ?? false,
@@ -433,7 +433,7 @@ describe("what the control says about a run the last action started", () => {
       { state: "running" } as const,
       {
         mark: "busy",
-        sentence: "The job is running. Its result is in Settings → Operations → Jobs.",
+        sentence: "The job is running. Its result will be in Settings → Operations → Jobs.",
       },
     ],
     [
@@ -441,8 +441,12 @@ describe("what the control says about a run the last action started", () => {
       { mark: "info", sentence: "3 files linked." },
     ],
     [
-      { state: "ended", tone: "problem", line: "3 files linked, 1 failed." } as const,
-      { mark: "problem", sentence: "3 files linked, 1 failed." },
+      { state: "ended", tone: "problem", line: "3 files linked, 1 not imported." } as const,
+      { mark: "problem", sentence: "3 files linked, 1 not imported." },
+    ],
+    [
+      { state: "ended", tone: "failed", line: "No files were linked." } as const,
+      { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) => {
     expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);

@@ -5,7 +5,7 @@
  * reading must never paint the state it does not have yet.
  */
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddAllMissing,
   whisparrSyncGetMissingPageQueryKey,
@@ -16,7 +16,6 @@ import {
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetMonitorScope,
   whisparrSyncUnmonitor,
-  type BulkJobStatus,
   type EntityMonitoringView,
   type MonitorEntityRequest,
   type MonitorScope,
@@ -24,7 +23,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
-import { endedRunReport } from "../common/lib/runReport";
+import { followedRun, type FollowedRun } from "../common/lib/runReport";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import {
@@ -37,7 +36,6 @@ import {
   showsStateAskedFor,
   startsALinkingJob,
   type AnsweredAction,
-  type EntityRun,
   type MonitorActionAnswer,
   type MonitorActionRoute,
   type SelectableKind,
@@ -73,7 +71,7 @@ export interface Monitoring {
    */
   readonly answered: AnsweredAction | null;
   /** The background run the last action started, or null where it started none. */
-  readonly run: EntityRun | null;
+  readonly run: FollowedRun | null;
   /**
    * Carries out one verb for this entity and then reads the state back.
    *
@@ -100,17 +98,6 @@ const MONITOR_ACTIONS = {
 interface MonitoredEntity {
   readonly kind: WhisparrEntityKind;
   readonly coveId: number;
-}
-
-// A failed status read reports nothing rather than a guess: the host's own job list reports the run.
-function entityRun(
-  jobId: string | null,
-  status: UseQueryResult<BulkJobStatus, unknown>,
-): EntityRun | null {
-  if (jobId === null || status.isError) return null;
-  if (status.data?.status === "pending") return { state: "pending" };
-  const report = endedRunReport(status.data);
-  return report === null ? { state: "running" } : { state: "ended", ...report };
 }
 
 interface MonitorAction {
@@ -172,11 +159,11 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
   const jobId = answered?.answer.jobId ?? null;
 
   const status = useQuery(followRunOptions(jobId));
-  const run = entityRun(jobId, status);
+  const run = followedRun(jobId, status);
 
   // The run changes what the entity's read and its Missing tab answer, and it ends long after the
   // answer that started it. A follow that failed says nothing about the run, which can have ended.
-  const runEnded = status.isError || run?.state === "ended";
+  const runEnded = run?.state === "ended";
   useEffect(() => {
     if (!runEnded) return;
     void queryClient.invalidateQueries({

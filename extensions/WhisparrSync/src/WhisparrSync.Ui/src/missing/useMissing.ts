@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  whisparrSyncGetJobStatus,
   whisparrSyncGetMissingEntryOfferOptions,
   whisparrSyncGetMissingPage,
   whisparrSyncGetMissingPageOptions,
@@ -27,11 +26,10 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
-import { unfinishedRunReport, type RunReport } from "../common/lib/runReport";
+import { reportOfRun } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import { RUN_DID_NOT_FINISH, RUN_IS_RUNNING, RUN_IS_WAITING } from "../common/ui/copy";
 import { selectionRefusalSentence } from "../common/ui/selectionChoice";
 import {
   ARRIVAL_REREAD_MS,
@@ -322,7 +320,11 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
 
   // Only a run that started has an end to wait for. A refusal names no job, and waiting on one
   // would put the selection back at rest and wipe the reason the press just stated.
-  const settleBulk = (entity: MissingEntity, answered: MissingBulkEnqueued) => {
+  const settleBulk = (
+    entity: MissingEntity,
+    answered: MissingBulkEnqueued,
+    verb: MissingBulkVerb,
+  ) => {
     const outcome = selectionOutcomeIn(answered);
     store.bulkSettled(entity, outcome);
     if (outcome.kind !== "started") return;
@@ -332,7 +334,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
     // are being worked through.
     void whenRunEnds(jobId)
-      .then(() => runReportOf(jobId))
+      .then(() => reportOfRun(jobId, verb === "search"))
       .then((report) => {
         void invalidateEntity(entity);
         store.runEnded(entity, jobId, report);
@@ -363,8 +365,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     onMutate: ({ entity, providerSceneIds }) => {
       store.beginBulk(entity, runOver(providerSceneIds));
     },
-    onSuccess: (answered, { entity }) => {
-      settleBulk(entity, answered);
+    onSuccess: (answered, { entity, verb }) => {
+      settleBulk(entity, answered, verb);
     },
     onError: (error, { entity }) => {
       rereadSetup(error);
@@ -391,8 +393,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     onMutate: ({ entity, narrowing }) => {
       store.beginBulk(entity, runOverEverything(narrowing));
     },
-    onSuccess: (answered, { entity }) => {
-      settleBulk(entity, answered);
+    onSuccess: (answered, { entity, verb }) => {
+      settleBulk(entity, answered, verb);
     },
     onError: (error, { entity }) => {
       rereadSetup(error);
@@ -492,24 +494,6 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     trackEntity,
     track: trackOf(tracking),
   };
-}
-
-// The wait reports neither how the run ended nor that it gave up on a run Cove did not answer for, so
-// the status is read once more. Null only for a run that changed every scene.
-async function runReportOf(jobId: string): Promise<RunReport | null> {
-  try {
-    const { data } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true });
-    switch (data.status) {
-      case "pending":
-        return { tone: "info", line: RUN_IS_WAITING };
-      case "running":
-        return { tone: "info", line: RUN_IS_RUNNING };
-      default:
-        return unfinishedRunReport(data);
-    }
-  } catch {
-    return { tone: "problem", line: RUN_DID_NOT_FINISH };
-  }
 }
 
 function entryOfferOf(query: {

@@ -72,8 +72,11 @@ export const CARD_ACTION_AT_REST: CardActionState = {
 
 export interface CardLine {
   readonly sentence: string;
-  /** Success for a search Whisparr took, muted for another legitimate answer, error otherwise. */
-  readonly kind: "error" | "muted" | "success";
+  /**
+   * Success for a search Whisparr took, warning for one Cove could not confirm, muted for another
+   * legitimate answer, error otherwise.
+   */
+  readonly kind: "error" | "warning" | "muted" | "success";
 }
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
@@ -92,7 +95,7 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_FOR_THE_PATH, kind: "error" },
   whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
   sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-  searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
+  searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
 };
 
 /**
