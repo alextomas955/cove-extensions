@@ -94,7 +94,7 @@ public sealed partial class WhisparrSync
             .DropsSetupReading();
     }
 
-    internal Results<Ok<HostConfigurationView>, ForbiddenProblem> HostConfiguration(
+    private Results<Ok<HostConfigurationView>, ForbiddenProblem> HostConfiguration(
         ICurrentPrincipalAccessor principal)
         => HasReadPermission(principal)
             ? TypedResults.Ok(new HostConfigurationView(
@@ -110,7 +110,7 @@ public sealed partial class WhisparrSync
     // call allowed to record what it read: another pair may not reach the stored instance.
     // The gate is checked before the body is read, so a caller who cannot configure this extension
     // causes no outbound request and learns nothing about an address of their choosing.
-    internal static async Task<Results<Ok<ConnectionTestView>, ForbiddenProblem>> ConnectionTestAsync(
+    private static async Task<Results<Ok<ConnectionTestView>, ForbiddenProblem>> ConnectionTestAsync(
         ConnectionTestRequest request,
         ICurrentPrincipalAccessor principal,
         ConnectionTestRunner runner,
@@ -134,7 +134,7 @@ public sealed partial class WhisparrSync
 
     // The answer cannot carry an API key: the view has no member that could hold one, and only a
     // key's presence is read.
-    internal static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> ReadSettingsAsync(
+    private static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> ReadSettingsAsync(
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
         CredentialPort credentials,
@@ -146,7 +146,7 @@ public sealed partial class WhisparrSync
                     .ConfigureAwait(false))
             : new ForbiddenProblem();
 
-    internal static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
+    private static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
         WhisparrAccess whisparr,
@@ -209,7 +209,7 @@ public sealed partial class WhisparrSync
     // The configure tier, which is what Cove's own bulk extension-data route already requires to
     // read these same stored values. The answer's size is the stored aggregate's, not the
     // library's.
-    internal static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> ReadImportBannerAsync(
+    private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> ReadImportBannerAsync(
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
         CancellationToken ct)
@@ -226,7 +226,7 @@ public sealed partial class WhisparrSync
 
     // Forgets what the page showed. A refusal recorded after the page read the banner stays listed,
     // because nobody has seen it. Nothing is imported or retried.
-    internal static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
+    private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
         ImportBannerView shown,
         ICurrentPrincipalAccessor principal,
         OptionsStore options,
@@ -264,7 +264,7 @@ public sealed partial class WhisparrSync
     // Runs the stored delivery through the same ingest the callback and the catch-up use, as System
     // like they do: the caller names a listed refusal, not a library item, and the ingest's dedupe
     // has to read the whole library whatever the caller may read.
-    internal static async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RetryImportAsync(
+    private static async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RetryImportAsync(
         ImportRetryRequest request,
         ICurrentPrincipalAccessor principal,
         IServiceScopeFactory scopes,
@@ -319,7 +319,7 @@ public sealed partial class WhisparrSync
                 ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.ImportHealth));
     }
 
-    internal static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
+    private static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
         ReadFolderMappingsAsync(
             ICurrentPrincipalAccessor principal, IServiceScopeFactory scopes, CancellationToken ct)
         => HasConfigurePermission(principal)
@@ -333,7 +333,7 @@ public sealed partial class WhisparrSync
     // size the library holds. A path taken on trust would attach the wrong file to a scene with
     // nothing downstream to reveal it. A save that resolved also clears that root's stored
     // refusal, so the next run does not report a refusal that no longer holds.
-    internal static async Task<Results<Ok<FolderMappingSaveResult>, ForbiddenProblem>>
+    private static async Task<Results<Ok<FolderMappingSaveResult>, ForbiddenProblem>>
         SaveFolderMappingAsync(
             FolderMappingSaveRequest request,
             ICurrentPrincipalAccessor principal,

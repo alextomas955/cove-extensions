@@ -95,7 +95,7 @@ public sealed partial class WhisparrSync
     // The exclusion list is read as well as the scene, because the state vocabulary tests exclusion
     // first: an unread list would let an excluded scene read as monitored, so a list that answered
     // nothing refuses the whole read.
-    internal static async Task<Results<Ok<SceneDetailView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneDetailView>, BadRequest, ForbiddenProblem>>
         SceneDetailAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,

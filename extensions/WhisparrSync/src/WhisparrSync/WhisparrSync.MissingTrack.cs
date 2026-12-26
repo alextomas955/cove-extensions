@@ -43,7 +43,7 @@ public sealed partial class WhisparrSync
 
     // Answered from the stored connection alone. Nothing outbound is sent, so the choice opens at the
     // same speed whatever the instance is doing.
-    internal static async Task<Results<Ok<MissingEntryOffer>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingEntryOffer>, BadRequest, ForbiddenProblem>>
         ReadMissingEntryOfferAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
@@ -84,7 +84,7 @@ public sealed partial class WhisparrSync
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    internal async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
             MissingEntryRequest? request,

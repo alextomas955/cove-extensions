@@ -32,7 +32,7 @@ public sealed partial class WhisparrSync
     // Takes no body: the entity comes from the route and every outbound value is read from the
     // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
     // caller holds a request thread for the length of an entity's catalogue.
-    internal async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
         AddAllMissingEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,

@@ -45,7 +45,7 @@ public sealed partial class WhisparrSync
     // Studios and performers only. A tag's catalogue is the whole library's scene set rather than
     // one entity's, so the run would carry no bound. The run id is answered immediately, because a
     // catalogue is many requests to a third party.
-    internal async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
         EnqueueMissingMonitorAllAsync(
             EntityRoute route,
             MissingMarkAll marking,

@@ -32,7 +32,7 @@ public sealed partial class WhisparrSync
 
     // One row per requested identifier, in the order requested. The row count is the caller's and
     // never the library's.
-    internal static async Task<Results<Ok<LibraryStatusView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<LibraryStatusView>, BadRequest, ForbiddenProblem>>
         ReadLibraryStatusAsync(
             string kind,
             LibraryStatusRequest request,

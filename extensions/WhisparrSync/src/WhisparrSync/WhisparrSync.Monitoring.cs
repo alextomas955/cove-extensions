@@ -71,7 +71,7 @@ public sealed partial class WhisparrSync
     // table growing with the library.
     //
     // The read tier, checked before the store, so a principal without it causes no read.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         ReadEntityMonitoringAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
@@ -113,7 +113,7 @@ public sealed partial class WhisparrSync
     // holds keeps its own add defaults and reading them would invite sending them over a user's
     // values; then the defaults. An accepted monitor enqueues the reflect-owned run rather than
     // awaiting it, which would make the click as long as the entity.
-    internal async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         MonitorEntityAsync(
             EntityRoute route,
             MonitorEntityRequest request,
@@ -183,7 +183,7 @@ public sealed partial class WhisparrSync
     // Setting the flag false governs what a later catalogue addition does and retracts nothing
     // already wanted. An entity the instance does not hold is already not monitored, so that answers
     // the current state rather than a refusal and nothing is sent.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         UnmonitorEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
@@ -265,7 +265,7 @@ public sealed partial class WhisparrSync
     // identity row. It has its own path rather than the delegate seam the monitor verbs use, which
     // can express no grabbing verb. The entity is read first, so one the instance does not hold
     // refuses instead of sending.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         SearchAllMonitoredEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
@@ -340,7 +340,7 @@ public sealed partial class WhisparrSync
     //
     // A monitored studio set to its whole back catalogue starts the run a monitor at that scope
     // starts, because the instance leaves the scenes it already lists unmonitored either way.
-    internal async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         SetMonitorScopeAsync(
             EntityRoute route,
             MonitorEntityRequest request,

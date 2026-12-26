@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
 
     // The identifier is resolved here, in the caller's own scope, so a scene the caller cannot see
     // starts no run. The run itself acts as System.
-    internal async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest, ForbiddenProblem>>
         LinkSceneFileAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,

@@ -53,7 +53,7 @@ public sealed partial class WhisparrSync
 
     // Marks one catalogue scene as wanted without acquiring it: the scene add, with the
     // acquisition-suppressing flag from the constant every non-grabbing body reads.
-    internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
         MonitorMissingSceneAsync(
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
@@ -137,7 +137,7 @@ public sealed partial class WhisparrSync
 
     // Stops the instance wanting one catalogue scene. Only a row the instance holds can be
     // unmonitored, so a scene it holds no row for is answered as not added and nothing is sent.
-    internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
         UnmonitorMissingSceneAsync(
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
@@ -256,7 +256,7 @@ public sealed partial class WhisparrSync
     // The one verb on this surface that can make an instance download. The command names the
     // instance's own scene identifier and the browser holds only the provider's, so the scene is
     // read first.
-    internal static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>>
         SearchMissingSceneAsync(
             MissingSceneRoute addressed,
             ICurrentPrincipalAccessor principal,

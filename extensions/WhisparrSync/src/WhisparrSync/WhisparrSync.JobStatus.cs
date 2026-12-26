@@ -51,7 +51,7 @@ public sealed partial class WhisparrSync
 
     // This route exists because Cove gates its own job route on unrestricted read, so a scoped
     // account is refused there even for a run it started itself.
-    internal Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
+    private Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs)
     {
         if (!HasConfigurePermission(principal))

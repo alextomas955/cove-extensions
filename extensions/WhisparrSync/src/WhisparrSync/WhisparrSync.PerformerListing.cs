@@ -78,7 +78,7 @@ public sealed partial class WhisparrSync
     // The performers of the scenes whose files the library has just taken. In a scope of its own, so
     // its save commits nothing an import left unsaved. Every failure ends here, because a backstop
     // walk that raised would not store how far it read.
-    internal Task ListScenePerformersAsync(
+    private Task ListScenePerformersAsync(
         IServiceScopeFactory scopes, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
         => ContainedAsync(
             () => RunAsSystem.RunInSystemScopeAsync(

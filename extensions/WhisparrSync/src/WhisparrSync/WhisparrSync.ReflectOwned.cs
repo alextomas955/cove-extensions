@@ -31,7 +31,7 @@ public sealed partial class WhisparrSync
     // the identity from stored rows, so a caller supplies nothing the outbound request carries.
     // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
     // an entity's folder set.
-    internal async Task<Results<Ok<ReflectOwnedEnqueued>, Accepted<ReflectOwnedEnqueued>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<ReflectOwnedEnqueued>, Accepted<ReflectOwnedEnqueued>, BadRequest, ForbiddenProblem>>
         ReflectOwnedEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,

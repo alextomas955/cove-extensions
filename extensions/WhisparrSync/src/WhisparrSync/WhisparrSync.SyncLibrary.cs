@@ -55,7 +55,7 @@ public sealed partial class WhisparrSync
     // in flight: the run counts again when it ends, and a count taken part way describes a library
     // the run is still changing. The refusal carries no job id, because the running job is not a
     // count the page could wait on.
-    internal async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncPreviewAsync(
+    private async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncPreviewAsync(
         ICurrentPrincipalAccessor principal,
         BackgroundWork work,
         WhisparrAccess whisparr,
@@ -90,7 +90,7 @@ public sealed partial class WhisparrSync
 
     // Whether a run is in flight is derived from the host's own job list rather than from a stored
     // flag, so it answers false the moment the run ends.
-    internal async Task<Results<Ok<SyncPreviewRead>, ForbiddenProblem>> ReadSyncPreviewAsync(
+    private async Task<Results<Ok<SyncPreviewRead>, ForbiddenProblem>> ReadSyncPreviewAsync(
         ICurrentPrincipalAccessor principal,
         IJobService jobs,
         SyncPreviewCache counts,
@@ -129,7 +129,7 @@ public sealed partial class WhisparrSync
     //
     // The check and the enqueue are one step under the gate: two presses at once would each find no
     // run and start one.
-    internal Results<Ok<SyncEnqueued>, ForbiddenProblem> EnqueueSyncRun(
+    private Results<Ok<SyncEnqueued>, ForbiddenProblem> EnqueueSyncRun(
         SyncRunRequest? request,
         ICurrentPrincipalAccessor principal,
         BackgroundWork work,

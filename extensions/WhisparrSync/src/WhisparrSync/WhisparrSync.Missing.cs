@@ -40,7 +40,7 @@ public sealed partial class WhisparrSync
 
     // The sort, the title search and every facet selection travel to the provider unchanged, so
     // they narrow the catalogue rather than the page that happened to load.
-    internal static async Task<Results<Ok<MissingPageView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingPageView>, BadRequest, ForbiddenProblem>>
         ReadMissingPageAsync(
             EntityRoute route,
             MissingNarrowing narrowing,
@@ -99,7 +99,7 @@ public sealed partial class WhisparrSync
     }
 
     // A figure that cannot be answered is null, so the host draws no badge.
-    internal static async Task<Results<Ok<MissingCountView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingCountView>, BadRequest, ForbiddenProblem>>
         ReadMissingCountAsync(
             EntityRoute route,
             MissingCountNarrowing narrowing,
