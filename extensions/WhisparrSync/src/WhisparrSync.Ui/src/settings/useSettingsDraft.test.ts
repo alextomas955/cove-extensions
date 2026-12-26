@@ -21,7 +21,6 @@ import {
   SETUP_READY,
   STORED_SETTINGS,
 } from "../common/lib/testAnswers";
-import { createSetupQueryClient } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncGetSettingsOptions,
@@ -37,7 +36,6 @@ const { useSettingsDraft } = await import("./useSettingsDraft");
 const { useRegistration } = await import("./useRegistration");
 const { useFolderAgreement } = await import("./useFolderAgreement");
 const { useSyncLibrary } = await import("./useSyncLibrary");
-const { useSetupCheck } = await import("./useSetupCheck");
 
 // A save that stored everything it sent.
 const SAVED = { kind: "answered", answer: { qualityProfileRefused: false } };
@@ -567,65 +565,6 @@ test("a connection test whose reply could not be read is a failed test", async (
 
   await waitFor(() => {
     expect(hook.result.current.test.kind).toBe("unanswered");
-  });
-});
-
-// A setup reading records the webhook status it found, so the status is read again when a new
-// reading arrives. The reading already held when the hook mounted asks for nothing more.
-test("the webhook status is read again when Check again takes a new setup reading", async () => {
-  onRoute("GET", "callback/status", callbackView());
-  onRoute("GET", "setup", SETUP_READY);
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-  const client = createSetupQueryClient(SETUP_READY);
-  const hook = renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
-    wrapper: ({ children }) => withQueryClient(children, client),
-  });
-  await waitFor(() => {
-    expect(hook.result.current.registration.view).not.toBeNull();
-    expect(hook.result.current.setup.view).not.toBeNull();
-  });
-  expect(callsTo("GET", "callback/status")).toHaveLength(1);
-
-  act(() => {
-    hook.result.current.setup.checkAgain();
-  });
-
-  await waitFor(() => {
-    expect(callsTo("GET", "callback/status")).toHaveLength(2);
-  });
-});
-
-// Opening the page reads both at once, and the setup reading may record its finding after the
-// status was read.
-test("the webhook status is read again when the first setup reading arrives after it", async () => {
-  onRoute("GET", "callback/status", callbackView());
-  onRoute("GET", "setup", SETUP_READY);
-  const hook = renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
-
-  await waitFor(() => {
-    expect(callsTo("GET", "callback/status")).toHaveLength(2);
-  });
-  expect(hook.result.current.registration.view).not.toBeNull();
-});
-
-test("a registration whose reply could not be read is a failed registration", async () => {
-  onRoute("GET", "callback/status", callbackView());
-  onRoute("POST", "callback/register", TRUNCATED_ANSWER);
-  const hook = renderHook(() => useRegistration(), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
-  await waitFor(() => {
-    expect(hook.result.current.view).not.toBeNull();
-  });
-
-  act(() => {
-    hook.result.current.connect();
-  });
-
-  await waitFor(() => {
-    expect(hook.result.current.registerFailed).toBe(true);
   });
 });
 

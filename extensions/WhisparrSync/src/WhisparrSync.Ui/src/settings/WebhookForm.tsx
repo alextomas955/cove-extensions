@@ -16,6 +16,7 @@ import {
   VALUE_MONO_CLASS,
 } from "@cove-extensions/ui-shared";
 
+import type { CallbackView } from "../wire";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
@@ -47,8 +48,9 @@ import {
   webhookReachedSentence,
   webhookRefusedSentence,
 } from "./settingsCopy";
-import type { CopyResult, CopyTarget, UseRegistration } from "./useRegistration";
+import { hasFailed } from "./changeFailureLogic";
 import { registerRefusal } from "./registrationLogic";
+import type { UseRegistration } from "./useRegistration";
 
 export function WebhookForm({
   registration,
@@ -64,10 +66,14 @@ export function WebhookForm({
   /** Where a browser opens Whisparr, so the page the by-hand steps name is a link. */
   whisparrBase: string;
 }>) {
-  const { view, registering, connecting, registerFailed, refusal, unreached, reached } =
-    registration;
-  // The field and the by-hand steps join the setup step once an attempt did not register, and stay
-  // while the next one runs.
+  const { view, press, answer, reached } = registration;
+  const registering = press.kind === "inFlight";
+  // Whisparr is trying the addresses Cove found, rather than one typed in.
+  const connecting = registering && press.sent.body.callbackAddress === null;
+  const refusal = answer?.refusal ?? null;
+  const unreached = answer?.unreached ?? [];
+  // The field and the by-hand steps join the setup step once an attempt did not register. After a
+  // later one that did, they stay until the step is done.
   const [offered, setOffered] = useState(false);
   const failed = unreached.length > 0 || refusal !== null;
   if (failed && !offered) setOffered(true);
@@ -75,7 +81,7 @@ export function WebhookForm({
   const address = registration.address ?? (mode === "connection" ? (view?.coveAddress ?? "") : "");
 
   let registerAnswer: string | null = null;
-  if (registerFailed) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
+  if (hasFailed(press)) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
   else if (refusal !== null) registerAnswer = webhookRefusedSentence(refusal);
   else if (reached !== null) registerAnswer = webhookReachedSentence(reached);
 
@@ -154,7 +160,8 @@ export function WebhookForm({
             )}
           </Field>
           <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
-            <ByHand registration={registration} whisparrBase={whisparrBase} />
+            {/* Its own part per address, so an edit of the URL does not outlast a new address. */}
+            <ByHand key={view?.registeredAddress} view={view} whisparrBase={whisparrBase} />
           </Disclosure>
         </>
       )}
@@ -162,13 +169,32 @@ export function WebhookForm({
   );
 }
 
+/** What the last copy put on the clipboard, the webhook URL or the secret, and whether it did. */
+interface CopyResult {
+  readonly target: "url" | "secret";
+  readonly copied: boolean;
+}
+
 function ByHand({
-  registration,
+  view,
   whisparrBase,
-}: Readonly<{ registration: UseRegistration; whisparrBase: string }>) {
-  const { view, url, copyResult } = registration;
+}: Readonly<{ view: CallbackView | null; whisparrBase: string }>) {
+  const [url, setUrl] = useState(view?.registeredAddress ?? "");
+  const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
   // Without a clipboard the reader copies the value from the page, so it has to be on the page.
-  const secretShown = copyResult.status === "failed" && copyResult.target === "secret";
+  const secretShown = copyResult?.target === "secret" && !copyResult.copied;
+
+  const copy = (target: CopyResult["target"], text: string) => {
+    const ended = (copied: boolean) => () => {
+      setCopyResult({ target, copied });
+    };
+    // The DOM types declare the clipboard as always present, but a Cove reached over plain http is
+    // not a secure context, and there the browser does not expose the property at all.
+    if ("clipboard" in navigator)
+      navigator.clipboard.writeText(text).then(ended(true), ended(false));
+    else ended(false)();
+  };
+
   return (
     <div className="space-y-4">
       <p className={HELPER_CLASS}>
@@ -182,7 +208,11 @@ function ByHand({
                 id={id}
                 describedBy={describedBy}
                 value={url}
-                onChange={registration.editUrl}
+                onChange={(next) => {
+                  setUrl(next);
+                  // The outcome is about the URL that was copied.
+                  setCopyResult(null);
+                }}
                 mono
               />
             </div>
@@ -191,7 +221,9 @@ function ByHand({
               variant="ghost"
               reason={url.trim() === "" ? NOTHING_TO_COPY : null}
               showReason
-              onClick={registration.copy}
+              onClick={() => {
+                copy("url", url);
+              }}
             />
             <CopyOutcome result={copyResult} target="url" />
           </div>
@@ -207,7 +239,9 @@ function ByHand({
             name={WEBHOOK_COPY_SECRET}
             variant="ghost"
             reason={null}
-            onClick={registration.copySecret}
+            onClick={() => {
+              copy("secret", view.secret);
+            }}
           />
           <CopyOutcome result={copyResult} target="secret" />
         </div>
@@ -216,17 +250,20 @@ function ByHand({
   );
 }
 
-function CopyOutcome({ result, target }: Readonly<{ result: CopyResult; target: CopyTarget }>) {
+function CopyOutcome({
+  result,
+  target,
+}: Readonly<{ result: CopyResult | null; target: CopyResult["target"] }>) {
   let sentence: string | null = null;
-  if (result.status !== "idle" && result.target === target) {
-    if (result.status === "copied") sentence = WEBHOOK_ADDRESS_COPIED;
+  if (result?.target === target) {
+    if (result.copied) sentence = WEBHOOK_ADDRESS_COPIED;
     else
       sentence =
         target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;
   }
   return (
     <OutcomeLine
-      kind={result.status === "copied" ? "success" : "error"}
+      kind={result?.copied === true ? "success" : "error"}
       sentence={sentence}
       coveLinks
     />

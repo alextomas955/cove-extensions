@@ -707,6 +707,7 @@ test("when Whisparr reached no address, each is listed with what stopped it, and
   ).toBeDefined();
   expect(screen.getByRole("button", { name: BY_HAND, expanded: false })).toBeDefined();
 
+  onRoute("POST", "callback/register", neverAnswers);
   await user.type(field, "http://192.168.1.10:5073");
   await user.click(screen.getByRole("button", { name: "Try this address" }));
 
@@ -714,6 +715,8 @@ test("when Whisparr reached no address, each is listed with what stopped it, and
     { callbackAddress: null },
     { callbackAddress: "http://192.168.1.10:5073" },
   ]);
+  // The addresses already tried stay listed while the next one is.
+  expect(within(screen.getByRole("alert")).getAllByRole("listitem")).toHaveLength(2);
 });
 
 test("the webhook added by hand is behind its disclosure, with the URL, the header and the page in Whisparr", async () => {

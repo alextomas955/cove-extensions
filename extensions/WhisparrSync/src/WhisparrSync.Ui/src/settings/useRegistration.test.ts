@@ -1,104 +1,77 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { onRoute, resetHost } from "../common/lib/testHost";
-import { callbackView } from "../common/lib/testAnswers";
+import { callsTo, onRoute, resetHost, TRUNCATED_ANSWER } from "../common/lib/testHost";
+import { callbackView, SETUP_READY } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
+import { createSetupQueryClient } from "../common/lib/testSetup";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { useRegistration } = await import("./useRegistration");
+const { useSetupCheck } = await import("./useSetupCheck");
 
-const written: string[] = [];
-
-beforeEach(() => {
-  resetHost();
-  written.length = 0;
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: {
-      writeText: (text: string) => {
-        written.push(text);
-        return Promise.resolve();
-      },
-    },
-  });
-});
-
+beforeEach(resetHost);
 afterEach(cleanup);
 
-test("Copy URL copies the address without the secret, and the header value is the secret", async () => {
-  onRoute(
-    "GET",
-    "callback/status",
-    callbackView({
-      registeredAddress: "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
-      secret: "6d1f3a9c88b24e07",
-    }),
-  );
-  const hook = renderHook(() => useRegistration(), {
-    wrapper: ({ children }) => withQueryClient(children),
+// The webhook beside the setup reading, as the page mounts them.
+function mount(client?: QueryClient) {
+  return renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
+    wrapper: ({ children }) => withQueryClient(children, client),
   });
+}
+
+// A setup reading records the webhook status it found, so the status is read again when a new
+// reading arrives. The reading already held when the hook mounted asks for nothing more.
+test("the webhook status is read again when Check again takes a new setup reading", async () => {
+  onRoute("GET", "callback/status", callbackView());
+  onRoute("GET", "setup", SETUP_READY);
+  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  const client = createSetupQueryClient(SETUP_READY);
+  const hook = mount(client);
   await waitFor(() => {
-    expect(hook.result.current.view, "the callback status never arrived").not.toBeNull();
+    expect(hook.result.current.registration.view).not.toBeNull();
+    expect(hook.result.current.setup.view).not.toBeNull();
   });
-
-  expect(hook.result.current.url).toBe(
-    "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
-  );
+  expect(callsTo("GET", "callback/status")).toHaveLength(1);
 
   act(() => {
-    hook.result.current.copy();
-  });
-  act(() => {
-    hook.result.current.copySecret();
+    hook.result.current.setup.checkAgain();
   });
 
-  expect(written).toEqual([
-    "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
-    "6d1f3a9c88b24e07",
-  ]);
+  await waitFor(() => {
+    expect(callsTo("GET", "callback/status")).toHaveLength(2);
+  });
 });
 
-// A Cove reached over plain http on a LAN name is not a secure context, and there the browser
-// exposes no clipboard property at all.
-test("with no clipboard a copy reports failure against what was copied", async () => {
-  Reflect.deleteProperty(navigator, "clipboard");
+// Opening the page reads both at once, and the setup reading may record its finding after the
+// status was read.
+test("the webhook status is read again when the first setup reading arrives after it", async () => {
   onRoute("GET", "callback/status", callbackView());
-  const hook = renderHook(() => useRegistration(), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
+  onRoute("GET", "setup", SETUP_READY);
+  const hook = mount();
+
   await waitFor(() => {
-    expect(hook.result.current.view, "the callback status never arrived").not.toBeNull();
+    expect(callsTo("GET", "callback/status")).toHaveLength(2);
   });
-
-  act(() => {
-    hook.result.current.copy();
-  });
-
-  expect(hook.result.current.copyResult).toEqual({ status: "failed", target: "url" });
+  expect(hook.result.current.registration.view).not.toBeNull();
 });
 
-test("editing the URL clears the outcome of the last copy", async () => {
+test("a registration whose reply could not be read is a failed registration", async () => {
   onRoute("GET", "callback/status", callbackView());
-  const hook = renderHook(() => useRegistration(), {
-    wrapper: ({ children }) => withQueryClient(children),
-  });
+  onRoute("POST", "callback/register", TRUNCATED_ANSWER);
+  const hook = mount(createSetupQueryClient());
   await waitFor(() => {
-    expect(hook.result.current.view, "the callback status never arrived").not.toBeNull();
+    expect(hook.result.current.registration.view).not.toBeNull();
   });
 
   act(() => {
-    hook.result.current.copySecret();
+    hook.result.current.registration.connect();
   });
+
   await waitFor(() => {
-    expect(hook.result.current.copyResult).toEqual({ status: "copied", target: "secret" });
+    expect(hook.result.current.registration.press.kind).toBe("unanswered");
   });
-
-  act(() => {
-    hook.result.current.editUrl("http://cove.lan:5073/api/extensions/x/callback");
-  });
-
-  expect(hook.result.current.copyResult).toEqual({ status: "idle" });
 });

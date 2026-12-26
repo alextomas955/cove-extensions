@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { createElement } from "react";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { WEBHOOK_ADDRESS_COPIED, WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED } from "./settingsCopy";
+import {
+  WEBHOOK_ADDRESS_COPIED,
+  WEBHOOK_CLIPBOARD_NOT_REACHED,
+  WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
+} from "./settingsCopy";
 import { callbackView } from "../common/lib/testAnswers";
 import type { UseRegistration } from "./useRegistration";
 import { WebhookForm } from "./WebhookForm";
 
 const REGISTERED = callbackView({
+  registeredAddress: "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
   secretHeader: "X-Cove-Whisparr-Sync-Secret",
   secret: "6d1f3a9c88b24e07",
   lastEventSecretPosition: "outOfBand",
@@ -25,19 +30,11 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
       address: null,
       editAddress: () => undefined,
       discardAddress: () => undefined,
-      url: REGISTERED.registeredAddress,
-      editUrl: () => undefined,
-      registering: false,
-      connecting: false,
-      registerFailed: false,
-      refusal: null,
-      unreached: [],
+      press: { kind: "atRest" },
+      answer: null,
       reached: null,
       connect: () => undefined,
       tryAddress: () => undefined,
-      copy: () => undefined,
-      copySecret: () => undefined,
-      copyResult: { status: "idle" },
       ...overrides,
     },
     connectionReason,
@@ -45,6 +42,21 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
     whisparrBase: "http://whisparr:6969",
   });
 }
+
+const written: string[] = [];
+
+beforeEach(() => {
+  written.length = 0;
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: (text: string) => {
+        written.push(text);
+        return Promise.resolve();
+      },
+    },
+  });
+});
 
 afterEach(cleanup);
 
@@ -67,21 +79,51 @@ test("a failed connection check makes Try this address unavailable, says why bes
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Copy URL" }).disabled).toBe(false);
 });
 
-test("each copy outcome is drawn beside the control that copied", async () => {
-  const rowOf = (name: string): HTMLElement => {
-    const row = screen.getByRole("button", { name }).closest<HTMLElement>("div.flex");
-    if (row === null) throw new Error(`no row holds ${name}`);
-    return row;
-  };
+function rowOf(name: string): HTMLElement {
+  const row = screen.getByRole("button", { name }).closest<HTMLElement>("div.flex");
+  if (row === null) throw new Error(`no row holds ${name}`);
+  return row;
+}
 
-  render(form({ copyResult: { status: "copied", target: "secret" } }));
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+test("Copy URL copies the address without the secret, and the header value is the secret", async () => {
+  render(form());
   await openByHand();
+
+  await press("Copy URL");
+  await press("Copy header value");
+
+  expect(written).toEqual([
+    "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
+    "6d1f3a9c88b24e07",
+  ]);
+});
+
+test("a copy says so beside the control that copied, until the URL is edited", async () => {
+  render(form());
+  await openByHand();
+
+  await press("Copy header value");
   expect(within(rowOf("Copy header value")).getByText(WEBHOOK_ADDRESS_COPIED)).toBeDefined();
   expect(within(rowOf("Copy URL")).queryByText(WEBHOOK_ADDRESS_COPIED)).toBeNull();
-  cleanup();
 
-  render(form({ copyResult: { status: "failed", target: "secret" } }));
+  await userEvent.type(screen.getByLabelText("Webhook URL"), "x");
+  expect(screen.queryByText(WEBHOOK_ADDRESS_COPIED)).toBeNull();
+});
+
+// A Cove reached over plain http on a LAN name is not a secure context, and there the browser
+// exposes no clipboard property at all.
+test("with no clipboard a copy reports the failure beside its control, and shows the secret", async () => {
+  Reflect.deleteProperty(navigator, "clipboard");
+  render(form());
   await openByHand();
+
+  await press("Copy URL");
+  expect(within(rowOf("Copy URL")).getByText(WEBHOOK_CLIPBOARD_NOT_REACHED)).toBeDefined();
+  expect(screen.queryByText(REGISTERED.secret)).toBeNull();
+
+  await press("Copy header value");
   expect(
     within(rowOf("Copy header value")).getByText(WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED),
   ).toBeDefined();
@@ -89,11 +131,20 @@ test("each copy outcome is drawn beside the control that copied", async () => {
   expect(within(rowOf("Copy header value")).getByText(REGISTERED.secret)).toBeDefined();
 });
 
+test("an edited URL gives way to the address of a new registration", async () => {
+  const { rerender } = render(form());
+  await openByHand();
+  const url = () => screen.getByLabelText<HTMLInputElement>("Webhook URL").value;
+  await userEvent.type(screen.getByLabelText("Webhook URL"), "x");
+  expect(url()).toBe(`${REGISTERED.registeredAddress}x`);
+
+  rerender(form({ view: { ...REGISTERED, registeredAddress: "http://moved:5073/callback" } }));
+
+  expect(url()).toBe("http://moved:5073/callback");
+});
+
 test("the header a webhook added by hand needs is shown with its value masked and a control to copy it", async () => {
-  const copied: string[] = [];
-  const { container: host } = render(
-    form({ copy: () => copied.push("url"), copySecret: () => copied.push("secret") }),
-  );
+  const { container: host } = render(form());
   await openByHand();
 
   expect(host.textContent).toContain(
@@ -101,7 +152,4 @@ test("the header a webhook added by hand needs is shown with its value masked an
   );
   expect(host.textContent).toContain("X-Cove-Whisparr-Sync-Secret••••••••");
   expect(host.textContent).not.toContain("6d1f3a9c88b24e07");
-
-  await userEvent.click(within(host).getByRole("button", { name: "Copy header value" }));
-  expect(copied).toEqual(["secret"]);
 });
