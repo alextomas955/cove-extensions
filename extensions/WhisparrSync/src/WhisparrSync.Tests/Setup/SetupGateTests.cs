@@ -5,6 +5,7 @@ using System.Text;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using WhisparrSync.Contracts;
+using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Setup;
@@ -18,6 +19,28 @@ public sealed class SetupGateTests
         + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+
+    // A run has only its one line. Where Whisparr is off, no setting has to change.
+    [Theory]
+    [InlineData(
+        SetupFailureReason.Unreachable,
+        "Cove could not reach Whisparr. Check that Whisparr is running.")]
+    [InlineData(
+        SetupFailureReason.KeyRejected,
+        "Whisparr Sync setup is not finished. The Whisparr connection check failed. Finish the setup "
+            + "in Settings → Extensions → Whisparr Sync.")]
+    public void ARunSaysThatWhisparrIsOffOnlyWhereItGaveNoAnswer(
+        SetupFailureReason reason, string expected)
+        => Assert.Equal(
+            expected,
+            SetupGate.RunSentence(MonitorHost.Unreachable with
+            {
+                Items =
+                [
+                    new SetupCheckItem(
+                        SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null),
+                ],
+            }));
 
     private static SetupCheckView FailingAt(SetupCheckKind kind)
         => new(

@@ -159,7 +159,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
 
         return (
-            reading.View.Ready ? null : SetupGate.IncompleteSentence(reading.View),
+            reading.View.Ready ? null : SetupGate.RunSentence(reading.View),
             reading.Address);
     }
 }

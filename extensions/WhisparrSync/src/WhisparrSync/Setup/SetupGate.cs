@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Setup;
 
@@ -56,6 +57,16 @@ internal static class SetupGate
                 : string.Empty)
             + "Finish the setup in Settings → Extensions → Whisparr Sync.";
     }
+
+    /// <summary>Why a run did nothing, where its own reading found the setup not ready.</summary>
+    /// <remarks>
+    /// An instance that gave no answer is stated as that: no setting has to change, and the setup of
+    /// the reader is finished.
+    /// </remarks>
+    internal static string RunSentence(SetupCheckView view)
+        => SetupReadingHold.UnreachableIn(view)
+            ? RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr)
+            : IncompleteSentence(view);
 
     // The settings page makes the connection its first step and the webhook its second, so the
     // refusal names the check of the step the reader is on.
