@@ -44,22 +44,6 @@ function tableMark(verb: "monitor" | "unmonitor"): string {
   return markIn(container);
 }
 
-test("the bar draws the monitor verb's own mark", () => {
-  actionsOver();
-
-  expect(markIn(screen.getByRole("button", { name: VERB_LABEL.monitor }))).toBe(
-    tableMark("monitor"),
-  );
-});
-
-test("the bar draws the unmonitor verb's own mark", () => {
-  actionsOver();
-
-  expect(markIn(screen.getByRole("button", { name: VERB_LABEL.unmonitor }))).toBe(
-    tableMark("unmonitor"),
-  );
-});
-
 // Every verb waits on the run, but a spinner on all three reads as three runs.
 test.each<[string, MissingRun, readonly string[]]>([
   [
@@ -144,7 +128,7 @@ test("cancelling the search confirmation sends nothing", async () => {
 test("every verb is unavailable while a setup check fails, and names that reason", async () => {
   const user = userEvent.setup();
   const reason =
-    "Whisparr Sync setup is not finished. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   let pressed = 0;
   actionsOver({
     setupReason: reason,

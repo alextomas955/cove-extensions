@@ -5,7 +5,7 @@
  * A card with no reading makes no claim; the reason is stated once for the page on the row above the
  * cards.
  */
-import { useId, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import type { CSSProperties, ReactElement } from "react";
 
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
@@ -27,29 +27,6 @@ const BADGE_CLASS: Record<LibraryCardKind, string> = {
 
 // The height of a pill, so the line is as high empty as it is with a badge in it.
 const LINE_STYLE: CSSProperties = { boxSizing: "content-box", minHeight: 22 };
-
-/**
- * A mark whose reason a keyboard or touch reader can reach: it takes focus and is described by the
- * reason, which is also its hover title.
- */
-function ReasonedMark({ reason, children }: Readonly<{ reason: string; children: ReactNode }>) {
-  const reasonId = useId();
-  return (
-    <>
-      <span
-        tabIndex={0}
-        aria-describedby={reasonId}
-        title={reason}
-        className="inline-flex rounded-full"
-      >
-        {children}
-      </span>
-      <span id={reasonId} className="sr-only">
-        {reason}
-      </span>
-    </>
-  );
-}
 
 type Card = Readonly<{ kind: LibraryCardKind; coveId: number }>;
 
@@ -98,10 +75,15 @@ function chipFor(
   // Not a state the instance is in: the library carries no ID Whisparr could name this entity by,
   // so the instance was never asked. Drawn rather than left blank, because a card with no badge
   // among cards that have one cannot be told from one still being read.
+  //
+  // The reason is a hover title, as on the marks Cove draws on a card. A click on the card selects
+  // it, so the mark is no control. A keyboard or touch reader opens the help on the row's own count.
+  const reason = notLinkedReason(kind, source);
   return (
-    <ReasonedMark reason={notLinkedReason(kind, source)}>
+    <span title={reason} className="inline-flex rounded-full">
       <NotLinkedChip />
-    </ReasonedMark>
+      <span className="sr-only">{reason}</span>
+    </span>
   );
 }
 

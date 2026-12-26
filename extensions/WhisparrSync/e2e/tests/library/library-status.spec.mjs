@@ -23,8 +23,6 @@ const COULD_NOT_BE_READ_TITLE = "Cove could not reach Whisparr";
 const NO_PLACE_FOR_A_BADGE = "Select Grid to see Whisparr status on the cards.";
 const ON_THIS_PAGE = "On this page";
 const TRY_AGAIN = "Try again";
-const NOT_LINKED_SCENE_REASON =
-  'Cove has no usable StashDB ID for this scene. Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
 
 const STUDIO_STATUS_ROUTE = extensionRoute("library/studio/status");
 const SCENE_STATUS_ROUTE = extensionRoute("library/video/status");
@@ -151,14 +149,6 @@ test.describe("library status", () => {
       for (const count of [/1\s*Monitored/, /1\s*Not added/, /1\s*Excluded/, /1\s*No usable ID/]) {
         await expect(statusRow(page)).toContainText(count);
       }
-
-      // The fix is reachable without a pointer: the chip takes focus and is described by it.
-      const notLinked = badges(videoCards(page).filter({ hasText: unlinked.title })).locator(
-        "[tabindex='0']",
-      );
-      await notLinked.focus();
-      await expect(notLinked).toBeFocused();
-      await expect(notLinked).toHaveAccessibleDescription(NOT_LINKED_SCENE_REASON);
     });
 
     // The browser keeps the badges on from one page to the next, so no later page is pressed.

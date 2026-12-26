@@ -61,7 +61,7 @@ function Scene({
 }>) {
   const scene = useSceneDetail(coveId);
   const { canChange, canOpenSettings: coveLinks } = useAccess();
-  const heading = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLFieldSetElement>(null);
 
   // The browser drops focus to the top of the page when the focused button goes away. Focus goes to
   // the heading, which names the new state. Another video's button is never the focused one, even
@@ -84,20 +84,19 @@ function Scene({
 
   return (
     <>
-      <div
+      <fieldset
         ref={heading}
-        role="group"
         aria-label={
           mark === null ? WHISPARR_LOGO_NAME : `${WHISPARR_LOGO_NAME}, ${describeMark(mark).label}`
         }
         tabIndex={-1}
-        className="flex items-center justify-between focus:outline-none"
+        className="flex min-w-0 items-center justify-between focus:outline-none"
       >
         <h3>
           <WhisparrHeading className="text-sm font-semibold uppercase tracking-wide text-muted" />
         </h3>
         {mark !== null && <MarkChip mark={mark} />}
-      </div>
+      </fieldset>
       <AsyncRegion
         state={region}
         content={

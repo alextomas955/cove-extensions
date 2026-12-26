@@ -1,9 +1,8 @@
 import type { ImportBannerView, ImportRetryRequest, ImportRetryResult } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import type { Outcome } from "../common/ui/OutcomeLine";
-import { hasFailed } from "./changeFailureLogic";
+import { hasFailed, requestFailure } from "./changeFailureLogic";
 import {
-  IMPORT_NOT_FINISHED,
   IMPORT_REASONS,
   IMPORT_TRIED_AGAIN_HELD,
   IMPORT_TRIED_AGAIN_REFUSED,
@@ -69,7 +68,7 @@ export function retryOutcome(
   shown: ImportBannerView | null,
 ): RetryOutcome | null {
   if (hasFailed(press)) {
-    return { path: press.sent.body.path, mark: "problem", sentence: IMPORT_NOT_FINISHED };
+    return { path: press.sent.body.path, mark: "problem", sentence: requestFailure(press) };
   }
   if (press.kind !== "answered") return null;
   const { path } = press.sent.body;

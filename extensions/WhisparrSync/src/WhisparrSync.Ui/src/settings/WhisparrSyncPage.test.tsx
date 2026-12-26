@@ -146,6 +146,17 @@ test.each([
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([sent]);
 });
 
+test("a save that failed says so, and the change stays ready to save", async () => {
+  const user = await openPage();
+  onRoute("PUT", "settings", errorAnswer(500));
+
+  await user.click(screen.getByRole("radio", { name: "Keep only the new file" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("Cove could not save the settings. Try again.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDefined();
+});
+
 test("a changed address with the key field blank cannot be saved, and the bar says why", async () => {
   const user = await openPage();
 
@@ -379,7 +390,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
   expect(
     screen.getByRole("heading", { name: "Let Whisparr tell Cove about downloads" }),
   ).toBeDefined();
-  expect(screen.queryByText("Key is set")).toBeNull();
+  expect(screen.queryByText("Key stored")).toBeNull();
   // An edit made while the pair is tested would be lost to the save that follows.
   expect(screen.getByLabelText("Whisparr address").matches(":disabled")).toBe(true);
   onRoute("POST", "connection/test", CONNECTED);
@@ -1094,12 +1105,15 @@ test("a save of a new address reads the webhook status once until the setup answ
   expect(callsTo("GET", "callback/status")).toHaveLength(before + 1);
 });
 
-test("Check again reads the webhook status, the library paths and Whisparr's messages again", async () => {
+test("Check again reads the webhook status, the library paths, the profiles and Whisparr's messages again", async () => {
   const user = await openPage();
   const reads = () =>
-    ["callback/status", "addressing/folder-mappings", "whisparr-health"].map(
-      (route) => callsTo("GET", route).length,
-    );
+    [
+      "callback/status",
+      "addressing/folder-mappings",
+      "adding/quality-profiles",
+      "whisparr-health",
+    ].map((route) => callsTo("GET", route).length);
   const before = reads();
 
   onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
@@ -1108,18 +1122,6 @@ test("Check again reads the webhook status, the library paths and Whisparr's mes
   await waitFor(() => {
     expect(reads()).toEqual(before.map((count) => count + 1));
   });
-});
-
-test("Check again reads Whisparr's profiles again", async () => {
-  render(withQueryClient(<WhisparrSyncPage />));
-  const user = userEvent.setup();
-  await screen.findByRole("option", { name: "Any (default)" });
-
-  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
-  await user.click(await screen.findByRole("button", { name: "Check again" }));
-
-  expect(await screen.findByRole("option", { name: "HD-1080p" })).toBeDefined();
 });
 
 test("while the Whisparr address is changed the profile cannot be chosen", async () => {

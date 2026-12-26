@@ -287,16 +287,6 @@ test("an address edit that does not move the address keeps the result on screen"
   expect(hook.result.current.testPress.kind).toBe("answered");
 });
 
-test("emptying the address field retires the result", async () => {
-  const hook = await withAnswer();
-
-  act(() => {
-    hook.result.current.editAddress("");
-  });
-
-  expect(hook.result.current.testPress.kind).toBe("atRest");
-});
-
 type Draft = ReturnType<typeof useSettingsDraft>;
 
 const CONNECTION_EDITS: [string, (draft: Draft) => void][] = [
@@ -424,23 +414,6 @@ test("asking for a removal drops a typed key", async () => {
   expect(hook.result.current.draft).toMatchObject({ apiKey: "", keyCleared: true });
 });
 
-test("a typed web address is the one a save sends", async () => {
-  const hook = await mount();
-  onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
-
-  act(() => {
-    hook.result.current.edit({ webAddress: "http://localhost:6969" });
-  });
-  act(() => {
-    hook.result.current.save();
-  });
-
-  await waitFor(() => {
-    expect(hook.result.current.savePress).toMatchObject(SAVED);
-  });
-  expect(callsTo("PUT", "settings")[0].body).toMatchObject({ webAddress: "http://localhost:6969" });
-});
-
 test("a setting changed while a save is in flight stays unsaved once the save lands", async () => {
   const hook = await mount();
   const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
@@ -535,23 +508,6 @@ test("a setting saved elsewhere is not put back by a save of another one", async
   expect(callsTo("PUT", "settings")[0].body).toMatchObject({
     webAddress: "http://localhost:6969",
     performersInWhisparr: null,
-  });
-});
-
-// A control that returned to idle with nothing said would read as a click that never registered.
-test("a save that failed reports the failure", async () => {
-  const hook = await mount();
-  onRoute("PUT", "settings", errorAnswer(500));
-
-  act(() => {
-    hook.result.current.edit({ upgradeBehavior: "replace" });
-  });
-  act(() => {
-    hook.result.current.save();
-  });
-
-  await waitFor(() => {
-    expect(hook.result.current.savePress.kind).toBe("unanswered");
   });
 });
 

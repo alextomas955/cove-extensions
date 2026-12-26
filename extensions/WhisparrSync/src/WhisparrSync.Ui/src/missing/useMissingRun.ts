@@ -9,7 +9,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pressOf } from "../common/lib/pressLogic";
+import { failedPressOf } from "../common/lib/pressLogic";
 import { followedRun, type Run } from "../common/lib/run";
 import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
@@ -66,14 +66,13 @@ export function useMissingRun(
       if (answer.jobId !== null) whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
     },
     onError: (error, run) => {
-      rereadSetup(error);
-      dispatch({ type: "runPress", press: pressOf({ status: "error", variables: run, error }) });
+      void rereadSetup(error);
+      dispatch({ type: "runPress", press: failedPressOf(run, error) });
     },
   });
 
   const jobId = press.kind === "answered" ? press.answer.jobId : null;
-  const isSearch = press.kind === "answered" && press.sent.verb === "search";
-  const run = followedRun(jobId, useQuery(followRunOptions(jobId)), isSearch);
+  const run = followedRun(jobId, useQuery(followRunOptions(jobId)));
 
   return { run, send: mutate };
 }

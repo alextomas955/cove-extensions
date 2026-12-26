@@ -194,9 +194,9 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
         delivered.json?.lastEventSecretPosition ?? null,
         "no delivery ever reached the extension, so the file was registered by something else",
       ).toBe("outOfBand");
-    } catch (failure) {
+    } catch (error_) {
       await printWhereItStopped({ api, cove, indexer, instance, target, whisparr });
-      throw failure;
+      throw error_;
     }
   } finally {
     await cleanup.unwind();

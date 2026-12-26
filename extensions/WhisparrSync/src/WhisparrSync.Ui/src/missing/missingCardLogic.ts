@@ -1,5 +1,6 @@
 /** What one catalogue card draws, derived from the scene the server answered with. */
 import {
+  callerMayNotReach,
   CHANGE_DID_NOT_FINISH,
   CHOSEN_QUALITY_PROFILE_GONE,
   fillRefusal,
@@ -8,7 +9,9 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  NO_INSTANCE_CONNECTED,
   NO_ROOT_FOLDER_FOR_THE_PATH,
+  PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
 } from "../common/ui/copy";
@@ -57,14 +60,14 @@ const ASKED_FOR: Record<MissingBulkVerb, MissingSceneState | null> = {
 };
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
-// through to no line. Null is a kind that no card's verb is answered with. The muted answer reports
-// an absence, not the instance declining.
+// through to no line. Null is a kind that no card's verb is answered with, or one whose state the
+// card already shows. The muted answer reports an absence, not the instance declining.
 const LINE_FOR: Record<SceneRefusalKind, StatusOutcome | null> = {
   none: null,
-  noInstanceConnected: null,
-  callerMayNotReachThisScene: null,
-  noIdentityInThisNamespace: null,
-  severalIdentitiesInThisNamespace: null,
+  noInstanceConnected: { sentence: NO_INSTANCE_CONNECTED, kind: "error" },
+  callerMayNotReachThisScene: { sentence: callerMayNotReach("scene"), kind: "error" },
+  noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
+  severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
   didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
   instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
   answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
@@ -103,7 +106,7 @@ export function cardPressLine(
     case "unanswered":
       return ASKED_FOR[card.press.sent] === onPage ? null : LINE_FOR.didNotReachWhisparr;
     case "refused":
-      return LINE_FOR.didNotReachWhisparr;
+      return { sentence: PRESS_WAS_REFUSED[card.press.by], kind: "error" };
     case "answered":
       return answeredLine(card.press.sent, card.press.answer, onPage);
   }

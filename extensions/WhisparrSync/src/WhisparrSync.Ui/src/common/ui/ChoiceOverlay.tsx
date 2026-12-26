@@ -190,10 +190,10 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   onChoose: (row: TRow | null) => void;
   /**
    * The control that opened the panel. One given as a ref is also left out of the outside presses that
-   * close the panel, so a press on it does not close and reopen it in one gesture. Omit to centre
-   * the panel.
+   * close the panel, so a press on it does not close and reopen it in one gesture. Undefined
+   * centres the panel.
    */
-  anchor?: Anchor;
+  anchor: Anchor | undefined;
 }>) {
   const panel = useRef<HTMLDivElement>(null);
   const placement = useAnchoredTo(anchor, panel);
@@ -248,8 +248,6 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   return createPortal(
     <div
       ref={panel}
-      role={offersOnlyTryAgain ? "group" : undefined}
-      aria-label={offersOnlyTryAgain ? name : undefined}
       style={{
         position: "fixed",
         ...placement.at,
@@ -258,59 +256,66 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
         overflowY: "auto",
         zIndex: 60,
       }}
-      className="flex flex-col rounded-lg border border-border bg-surface py-1 shadow-xl"
+      className="rounded-lg border border-border bg-surface py-1 shadow-xl"
     >
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <WhisparrHeading className={HEADING_CLASS} />
-        {state !== null && <StateChip state={state} />}
-      </div>
+      {/* A group only while no menu names the panel. The element stays, so the live region in it does. */}
+      <fieldset
+        role={offersOnlyTryAgain ? undefined : "none"}
+        aria-label={offersOnlyTryAgain ? name : undefined}
+        className="flex min-w-0 flex-col"
+      >
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <WhisparrHeading className={HEADING_CLASS} />
+          {state !== null && <StateChip state={state} />}
+        </div>
 
-      {children != null && <div className="px-3 pb-2">{children}</div>}
+        {children != null && <div className="px-3 pb-2">{children}</div>}
 
-      {status}
+        {status}
 
-      {!offersOnlyTryAgain && (
-        <div role="menu" aria-label={name} className="flex flex-col">
-          {rows.map((row, index) => (
-            <Fragment key={row.key}>
-              {row.startsGroup === true && index > 0 && <Separator />}
-              <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
-            </Fragment>
-          ))}
+        {!offersOnlyTryAgain && (
+          <div role="menu" aria-label={name} className="flex flex-col">
+            {rows.map((row, index) => (
+              <Fragment key={row.key}>
+                {row.startsGroup === true && index > 0 && <Separator />}
+                <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
+              </Fragment>
+            ))}
 
-          {whisparrUrl !== null && (
-            <>
-              <Separator />
-              <a
+            {whisparrUrl !== null && (
+              <>
+                <Separator />
+                <a
+                  role="menuitem"
+                  href={whisparrUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-describedby={rows.length === 0 && notice !== null ? noticeId : undefined}
+                  onClick={leave}
+                  className={ONE_LINE_ROW_CLASS}
+                >
+                  {radioColumn && <span className="h-3.5 w-3.5 shrink-0" />}
+                  <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
+                  <span className="flex-1">{OPEN_IN_WHISPARR}</span>
+                </a>
+              </>
+            )}
+
+            {empty && (
+              <button
+                type="button"
                 role="menuitem"
-                href={whisparrUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-describedby={rows.length === 0 && notice !== null ? noticeId : undefined}
+                aria-describedby={notice === null ? undefined : noticeId}
                 onClick={leave}
                 className={ONE_LINE_ROW_CLASS}
               >
-                {radioColumn && <span className="h-3.5 w-3.5 shrink-0" />}
-                <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
-                <span className="flex-1">{OPEN_IN_WHISPARR}</span>
-              </a>
-            </>
-          )}
-
-          {empty && (
-            <button
-              type="button"
-              role="menuitem"
-              aria-describedby={notice === null ? undefined : noticeId}
-              onClick={leave}
-              className={ONE_LINE_ROW_CLASS}
-            >
-              <X className={GLYPH_CLASS} aria-hidden="true" />
-              <span className="flex-1">{BULK_CLOSE}</span>
-            </button>
-          )}
-        </div>
-      )}
+                <X className={GLYPH_CLASS} aria-hidden="true" />
+                <span className="flex-1">{BULK_CLOSE}</span>
+              </button>
+            )}
+          </div>
+        )}
+      </fieldset>
     </div>,
     document.body,
   );

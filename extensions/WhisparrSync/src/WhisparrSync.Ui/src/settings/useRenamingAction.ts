@@ -26,7 +26,9 @@ export function useRenamingAction(): {
         held === undefined ? held : { ...held, renaming },
       );
     },
-    onError: rereadSetup,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
     // The File renaming check reads the same two settings.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });

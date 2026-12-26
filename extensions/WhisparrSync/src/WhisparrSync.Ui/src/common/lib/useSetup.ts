@@ -44,15 +44,17 @@ export function useSetup() {
 /**
  * A press's error handler that reads again what the refusal names, so the control then states the
  * check that failed or the permission the account lacks rather than a failure to try again.
+ *
+ * @returns the handler, whose promise settles once that was read
  */
-export function useRereadSetupOnRefusal(): (error: unknown) => void {
+export function useRereadSetupOnRefusal(): (error: unknown) => Promise<void> {
   const queryClient = useQueryClient();
   return useCallback(
-    (error: unknown) => {
+    async (error: unknown) => {
       if (isSetupRefusal(error)) {
-        void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+        await queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
       } else if (isPermissionRefusal(error)) {
-        void queryClient.invalidateQueries({ queryKey: whisparrSyncGetAccessQueryKey() });
+        await queryClient.invalidateQueries({ queryKey: whisparrSyncGetAccessQueryKey() });
       }
     },
     [queryClient],

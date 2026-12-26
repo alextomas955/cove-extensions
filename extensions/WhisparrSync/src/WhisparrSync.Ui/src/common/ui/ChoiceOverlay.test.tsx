@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { choicePanel } from "./testChoicePanel";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
@@ -74,17 +75,7 @@ test("announces the name it is given and heads the panel with the product's name
   draw({});
 
   const menu = screen.getByRole("menu", { name: "Whisparr, 2 selected" });
-  const panel = menu.parentElement;
-  if (panel === null) throw new Error("the menu has no panel");
-  expect(panel.firstElementChild?.textContent).toBe("Whisparr");
-});
-
-test("states what Whisparr has beside the heading", () => {
-  draw({ state: "unmonitored" });
-
-  expect(screen.getByRole("menu").parentElement?.firstElementChild?.textContent).toBe(
-    "WhisparrUnmonitored",
-  );
+  expect(menu.parentElement?.firstElementChild?.textContent).toBe("Whisparr");
 });
 
 test("states a problem in a box with nothing to choose, and its way out reads Close", () => {
@@ -297,8 +288,8 @@ test.each([
   });
   draw({ anchor: controlAt(rect) });
 
-  const panel = screen.getByRole("menu").parentElement;
-  expect({ top: panel?.style.top, bottom: panel?.style.bottom }).toEqual(placed);
+  const panel = choicePanel();
+  expect({ top: panel.style.top, bottom: panel.style.bottom }).toEqual(placed);
 });
 
 test("opens below a control with room under it, even where there is more room above", () => {
@@ -308,7 +299,7 @@ test("opens below a control with room under it, even where there is more room ab
   });
   draw({ anchor: controlAt(new DOMRect(400, 500, 160, 32)) });
 
-  expect(screen.getByRole("menu").parentElement?.style.top).toBe("536px");
+  expect(choicePanel().style.top).toBe("536px");
 });
 
 test("the panel stays in the window when a resize moves its control below the fold", () => {
@@ -322,14 +313,14 @@ test("the panel stays in the window when a resize moves its control below the fo
   control.getBoundingClientRect = () => new DOMRect(400, 1100, 160, 32);
   fireEvent(window, new Event("resize"));
 
-  expect(screen.getByRole("menu").parentElement?.style.bottom).toBe("8px");
+  expect(choicePanel().style.bottom).toBe("8px");
 });
 
 test("the panel moves with the control that was pressed when the window gets narrower", () => {
   const control = controlAt(new DOMRect(800, 100, 90, 24));
   draw({ anchor: control });
-  const panel = screen.getByRole("menu").parentElement;
-  expect({ top: panel?.style.top, right: panel?.style.right }).toEqual({
+  const panel = choicePanel();
+  expect({ top: panel.style.top, right: panel.style.right }).toEqual({
     top: "128px",
     right: "134px",
   });
@@ -341,7 +332,7 @@ test("the panel moves with the control that was pressed when the window gets nar
   control.getBoundingClientRect = () => new DOMRect(200, 160, 90, 24);
   fireEvent(window, new Event("resize"));
 
-  expect({ top: panel?.style.top, right: panel?.style.right }).toEqual({
+  expect({ top: panel.style.top, right: panel.style.right }).toEqual({
     top: "188px",
     right: "94px",
   });

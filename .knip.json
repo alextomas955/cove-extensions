@@ -50,7 +50,7 @@
       "project": ["**/*.mjs"]
     },
     "extensions/WhisparrSync/e2e": {
-      "entry": ["tests/**/*.spec.mjs", "lib/**/*.mjs"],
+      "entry": ["lib/*-server.mjs"],
       "project": ["**/*.mjs"]
     }
   }

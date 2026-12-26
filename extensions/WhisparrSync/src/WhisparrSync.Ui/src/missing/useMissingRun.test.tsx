@@ -7,6 +7,7 @@ import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost
 import {
   jobStatus,
   missingPage,
+  permissionDenial,
   setupFailing,
   setupIncomplete,
   SOURCE_UNREACHABLE,
@@ -129,9 +130,13 @@ test.each<[string, BulkJobStatus, string, string]>([
   },
 );
 
-test.each<[string, BulkJobStatus, string, string]>([
-  [
-    "for every ticked scene says that it started",
+test("a search of every ticked scene says that it started, and keeps the ticks", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute(
+    "GET",
+    "job-status/job-1",
     jobStatus("completed", {
       summary: "Whisparr is searching for 1 scene.",
       entitiesTotal: 1,
@@ -139,27 +144,14 @@ test.each<[string, BulkJobStatus, string, string]>([
       entitiesRefused: 0,
       entitiesPassedOver: 0,
     }),
-    "Whisparr is searching for 1 scene.",
-    NEUTRAL,
-  ],
-  [
-    "that was cancelled says that Whisparr can still start it",
-    jobStatus("cancelled"),
-    "The job was cancelled. Whisparr can still start the search.",
-    AMBER,
-  ],
-])("a search %s, and keeps the ticks", async (_named, ended, said, color) => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", ended);
+  );
 
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
 
-  const line = await within(selectionBar()).findByText(said);
-  expect(line.style.color).toBe(color);
+  const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
+  expect(line.style.color).toBe(NEUTRAL);
 });
 
 test("a job whose status could not be followed keeps the ticks and says so", async () => {
@@ -276,6 +268,35 @@ test("a run that ends after its tab closed has the list read again on the next v
   render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
 
   expect(await screen.findByText(NEIGHBOUR.title)).toBeDefined();
+});
+
+test.each([
+  [
+    "whose start got no answer",
+    errorAnswer(500),
+    "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
+    AMBER,
+  ],
+  [
+    "the account may not start",
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+    RED,
+  ],
+])("a run %s says so in the selection bar", async (_named, answer, sentence, color) => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, answer);
+
+  await monitorTheSelection(userEvent.setup());
+
+  const line = await within(selectionBar()).findByText(
+    sentence.slice(0, sentence.indexOf(".") + 1),
+    {
+      exact: false,
+    },
+  );
+  expect(line.textContent).toBe(sentence);
+  expect(line.style.color).toBe(color);
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.

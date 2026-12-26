@@ -44,6 +44,7 @@ export function useEntryAdd(
       // An add that was not confirmed may have taken.
       if (outcome !== "notAdded") dispatch({ type: "scenesAsked", at: Date.now() });
     },
+    // Awaited, so the add stays in flight until the tab can say why Cove did not take it.
     onError: useRereadSetupOnRefusal(),
     // After a failure too: the add can reach Whisparr and its answer not reach the browser.
     onSettled: async () => {
