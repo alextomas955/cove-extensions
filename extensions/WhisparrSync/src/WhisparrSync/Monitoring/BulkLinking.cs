@@ -195,7 +195,6 @@ internal sealed class BulkLinking(
                     before.AlreadyHeld + run.AlreadyHeld,
                     before.Refused + run.Refused,
                     Unanswered: before.Unanswered + run.Unanswered,
-                    NotHeld: before.NotHeld + run.NotHeld,
                     NotAdded: before.NotAdded + run.NotAdded,
                     Refusal: ReasonFor(before, run))
                 : run;

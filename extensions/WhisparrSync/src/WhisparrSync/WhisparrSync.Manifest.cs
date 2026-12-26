@@ -69,7 +69,7 @@ public sealed partial class WhisparrSync
     /// </remarks>
     public override UIManifest GetUIManifest()
     {
-        var manifest = ManifestBuilder()
+        return ManifestBuilder()
             .AddSettingsTab(
                 key: SettingsTabKey,
                 label: "Whisparr Sync",
@@ -111,79 +111,77 @@ public sealed partial class WhisparrSync
                 // The work reports into the host's own job drawer, so its queued-success alert would
                 // say the same thing twice.
                 suppressSuccessAlert: true)
-            .WithJsBundle("index.mjs");
 
-        // The scene tab carries no countEndpoint, because the video detail page fetches no count for a
-        // contributed tab.
-        manifest
-                .AddSlot("videos-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
-                .AddSlot("video-card-content", componentName: "WhisparrVideoCardBadge", order: 100)
-                .AddSlot("videos-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
+            .AddSlot("videos-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
+            .AddSlot("video-card-content", componentName: "WhisparrVideoCardBadge", order: 100)
+            .AddSlot("videos-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
 
-                // The scene lists inside studio, performer, tag, gallery and group pages.
-                .AddSlot("videos-detail-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
-                .AddSlot("videos-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
-                .AddSlot("groupitems-detail-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
-                .AddSlot("groupitems-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
-                .AddSlot("performer-detail-actions", componentName: "WhisparrPerformerActions", order: 100)
-                .AddTab(
-                    pageType: "performer",
-                    key: MissingTabKey,
-                    label: MissingTabLabel,
-                    componentName: "WhisparrPerformerMissingTab",
-                    order: MissingTabOrder,
-                    countEndpoint: MissingCountEndpointFor("performer"))
-                .AddSlot(
-                    "performers-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
-                .AddSlot(
-                    "performer-card-footer", componentName: "WhisparrPerformerCardBadge", order: 100)
-                .AddSlot(
-                    "performers-list-row", componentName: "WhisparrPerformerLibraryRow", order: 100)
-                .AddTab(
-                    pageType: "video",
-                    key: SceneTabKey,
-                    label: SceneTabLabel,
-                    componentName: SceneTabComponentName,
-                    order: SceneTabOrder)
+            // The scene lists inside studio, performer, tag, gallery and group pages.
+            .AddSlot("videos-detail-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
+            .AddSlot("videos-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
+            .AddSlot("groupitems-detail-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
+            .AddSlot("groupitems-detail-list-row", componentName: "WhisparrVideoLibraryRow", order: 100)
+            .AddSlot("performer-detail-actions", componentName: "WhisparrPerformerActions", order: 100)
+            .AddTab(
+                pageType: "performer",
+                key: MissingTabKey,
+                label: MissingTabLabel,
+                componentName: "WhisparrPerformerMissingTab",
+                order: MissingTabOrder,
+                countEndpoint: MissingCountEndpointFor("performer"))
+            .AddSlot(
+                "performers-list-toolbar-end", componentName: LibraryToggleComponentName, order: 100)
+            .AddSlot(
+                "performer-card-footer", componentName: "WhisparrPerformerCardBadge", order: 100)
+            .AddSlot(
+                "performers-list-row", componentName: "WhisparrPerformerLibraryRow", order: 100)
 
-                .AddAction(
-                    id: "whisparr-monitor-selected-performers",
-                    label: BulkActionLabel,
-                    actionType: "bulk",
-                    entityTypes: [SelectionInput.PerformersType],
-                    icon: null,
-                    apiEndpoint: null,
-                    handlerName: BulkHandlerName,
-                    order: 100,
-                    requiredPermission: Permissions.ExtensionsConfigure,
-                    suppressSuccessAlert: true)
+            // No countEndpoint, because the video detail page fetches no count for a contributed tab.
+            .AddTab(
+                pageType: "video",
+                key: SceneTabKey,
+                label: SceneTabLabel,
+                componentName: SceneTabComponentName,
+                order: SceneTabOrder)
 
-                .AddAction(
-                    id: SceneBatchActionId,
-                    label: BulkActionLabel,
-                    actionType: "bulk",
-                    entityTypes: [SelectionInput.VideosType],
-                    icon: null,
-                    apiEndpoint: null,
-                    handlerName: SceneBatchHandlerName,
-                    order: 100,
-                    requiredPermission: Permissions.ExtensionsConfigure,
-                    suppressSuccessAlert: true)
+            .AddAction(
+                id: "whisparr-monitor-selected-performers",
+                label: BulkActionLabel,
+                actionType: "bulk",
+                entityTypes: [SelectionInput.PerformersType],
+                icon: null,
+                apiEndpoint: null,
+                handlerName: BulkHandlerName,
+                order: 100,
+                requiredPermission: Permissions.ExtensionsConfigure,
+                suppressSuccessAlert: true)
 
-                // Gated on the tier of the two routes it reads, so a person who would see only
-                // refusals is not offered it.
-                .AddDashboardWidget(
-                    new UIDashboardWidgetContribution(
-                        Id: "whisparr-status",
-                        Label: "Whisparr Sync",
-                        ExtensionId: Id,
-                        ComponentName: "WhisparrDashboardWidget",
-                        Description: "Whisparr's queue, the last import, and whether the setup is finished.",
-                        AllowMultiple: false)
-                    {
-                        RequiredPermission = Permissions.VideosRead,
-                    });
+            .AddAction(
+                id: SceneBatchActionId,
+                label: BulkActionLabel,
+                actionType: "bulk",
+                entityTypes: [SelectionInput.VideosType],
+                icon: null,
+                apiEndpoint: null,
+                handlerName: SceneBatchHandlerName,
+                order: 100,
+                requiredPermission: Permissions.ExtensionsConfigure,
+                suppressSuccessAlert: true)
 
-        return manifest.Build();
+            // Gated on the tier of the two routes it reads, so a person who would see only
+            // refusals is not offered it.
+            .AddDashboardWidget(
+                new UIDashboardWidgetContribution(
+                    Id: "whisparr-status",
+                    Label: "Whisparr Sync",
+                    ExtensionId: Id,
+                    ComponentName: "WhisparrDashboardWidget",
+                    Description: "Whisparr's queue, the last import, and whether the setup is finished.",
+                    AllowMultiple: false)
+                {
+                    RequiredPermission = Permissions.VideosRead,
+                })
+            .WithJsBundle("index.mjs")
+            .Build();
     }
 }
