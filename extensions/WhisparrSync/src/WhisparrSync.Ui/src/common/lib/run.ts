@@ -3,11 +3,24 @@ import type { UseQueryResult } from "@tanstack/react-query";
 
 import type { BulkJobStatus } from "../../wire";
 import {
+  PRESS_WAS_REFUSED,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
   RUN_RESULT_NOT_READ,
+  RUN_START_NOT_CONFIRMED,
   RUN_WAS_CANCELLED,
 } from "../ui/copy";
+import type { FailedPress } from "./pressLogic";
+
+/** What a press that starts a run says where no answer named a job. */
+export function startFailure(press: FailedPress<unknown>): {
+  readonly kind: "error" | "warning";
+  readonly sentence: string;
+} {
+  return press.kind === "refused"
+    ? { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] }
+    : { kind: "warning", sentence: RUN_START_NOT_CONFIRMED };
+}
 
 /** A run that is over. Its line is the job's own, or ours where the job wrote none. */
 export type EndedRun = { readonly line: string } & (

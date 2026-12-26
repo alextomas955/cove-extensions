@@ -94,8 +94,12 @@ export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
 /** The monitor verb at the wider scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
-/** A refusal of the whole gesture that is not for the setup. */
+/** Cove answered a press that starts a job, and the answer names no job. */
 export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Try again.";
+
+/** The same press with no answer. The job can still run. */
+export const RUN_START_NOT_CONFIRMED =
+  "Cove could not confirm that the job started. Check Settings → Operations → Jobs.";
 
 /** The overlay's way out when there is nothing to choose between. */
 export const BULK_CLOSE = "Close";
@@ -437,3 +441,9 @@ export function setupIncompleteReason(
 
 /** Why the server refused a run: a setup check failed when it was asked. In the server's order. */
 export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
+
+/** What a press that Cove did not take says, by what stopped it. */
+export const PRESS_WAS_REFUSED = {
+  setup: SETUP_INCOMPLETE_REFUSED,
+  permission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
+};

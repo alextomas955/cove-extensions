@@ -6,7 +6,14 @@ import { act, cleanup, render, renderHook, screen, waitFor, within } from "@test
 import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { callbackView, jobStatus, NOTHING_COUNTED, setupFailing } from "../common/lib/testAnswers";
+import {
+  callbackView,
+  jobStatus,
+  NOTHING_COUNTED,
+  permissionDenial,
+  setupFailing,
+  setupIncomplete,
+} from "../common/lib/testAnswers";
 import { answerSettingsPage, createSetupQueryClient } from "../common/lib/testSetup";
 
 import {
@@ -625,6 +632,39 @@ describe("the run the section enqueues", () => {
 
     expect(await screen.findByText(RUN_WAS_NOT_STARTED)).toBeDefined();
     expect(reasonsStated()).toEqual([]);
+  });
+
+  test.each([
+    [
+      "that got no answer",
+      errorAnswer(500),
+      "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
+      "amber",
+    ],
+    [
+      "the account may not make",
+      errorAnswer(403, permissionDenial("extensions.configure")),
+      "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+      "red",
+    ],
+    [
+      "refused for the setup",
+      errorAnswer(409, setupIncomplete("File renaming")),
+      "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "red",
+    ],
+  ])("a start %s says so", async (_named, answer, sentence, hue) => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+    onRoute("POST", RUN, answer);
+
+    await confirmSync(userEvent.setup());
+
+    const line = await screen.findByText(sentence.slice(0, sentence.indexOf(".") + 1), {
+      exact: false,
+    });
+    expect(line.textContent).toBe(sentence);
+    expect(line.style.color).toContain(hue);
   });
 
   test("starting a run clears a count that failed before it", async () => {

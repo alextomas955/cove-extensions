@@ -7,6 +7,7 @@ import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost
 import {
   jobStatus,
   missingPage,
+  permissionDenial,
   setupFailing,
   setupIncomplete,
   SOURCE_UNREACHABLE,
@@ -267,6 +268,35 @@ test("a run that ends after its tab closed has the list read again on the next v
   render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
 
   expect(await screen.findByText(NEIGHBOUR.title)).toBeDefined();
+});
+
+test.each([
+  [
+    "whose start got no answer",
+    errorAnswer(500),
+    "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
+    AMBER,
+  ],
+  [
+    "the account may not start",
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+    RED,
+  ],
+])("a run %s says so in the selection bar", async (_named, answer, sentence, color) => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, answer);
+
+  await monitorTheSelection(userEvent.setup());
+
+  const line = await within(selectionBar()).findByText(
+    sentence.slice(0, sentence.indexOf(".") + 1),
+    {
+      exact: false,
+    },
+  );
+  expect(line.textContent).toBe(sentence);
+  expect(line.style.color).toBe(color);
 });
 
 // The setup was ready when the tab read it, and a check failed before the press reached the server.

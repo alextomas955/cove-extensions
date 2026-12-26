@@ -1,16 +1,11 @@
 import type { SettingChangeOutcome } from "../wire";
-import type { Press } from "../common/lib/pressLogic";
+import type { FailedPress, Press } from "../common/lib/pressLogic";
 import {
   CHANGE_DID_NOT_FINISH,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   COULD_NOT_REACH_WHISPARR,
   INSTANCE_REFUSED,
 } from "../common/ui/copy";
-
-type FailedPress<TSent> = Extract<
-  Press<TSent, unknown>,
-  { readonly kind: "unanswered" | "refused" }
->;
 
 /** Whether the last press ended without an answer. */
 export function hasFailed<TSent>(press: Press<TSent, unknown>): press is FailedPress<TSent> {
