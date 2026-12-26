@@ -35,9 +35,10 @@ internal sealed record ConnectionObservation(
 /// Turns one connection observation into the kind that describes it.
 /// </summary>
 /// <remarks>
-/// The step order below is load-bearing. A rejected key answers with an empty content-type, so the
-/// status test runs before the content-type test. A wrong address answers 200 as
-/// a web page, so no step branches on a success status alone.
+/// The step order below is load-bearing. A rejected key answers with an empty content-type, and a
+/// proxy whose Whisparr is down answers with a web page, so the status test runs before the
+/// content-type test. A wrong address answers 200 as a web page, so no step branches on a success
+/// status alone.
 /// </remarks>
 internal static class ConnectionFailureClassifier
 {
@@ -52,7 +53,13 @@ internal static class ConnectionFailureClassifier
         }
 
         // Runs before the content-type test.
-        if (observation.StatusCode is { } status && WhisparrAnswer.OutcomeOf(status) is WhisparrOutcome.KeyRejected)
+        var outcome = observation.StatusCode is { } status ? WhisparrAnswer.OutcomeOf(status) : (WhisparrOutcome?)null;
+        if (outcome is WhisparrOutcome.Failed)
+        {
+            return ConnectionFailureKind.Unreachable;
+        }
+
+        if (outcome is WhisparrOutcome.KeyRejected)
         {
             return ConnectionFailureKind.KeyRejected;
         }

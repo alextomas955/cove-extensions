@@ -17,7 +17,7 @@ internal sealed class SetupRecheck(SetupReadingHold hold)
         var reading = await hold.FreshAsync(ct).ConfigureAwait(false);
 
         return (
-            reading.View.Ready ? null : SetupGate.RunSentence(reading.View),
+            reading.View.Ready ? null : SetupGate.IncompleteSentence(reading.View),
             reading.Address);
     }
 }

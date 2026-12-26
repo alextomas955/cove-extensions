@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -95,24 +96,28 @@ public sealed class SyncCountTests
 
     // The first part is counted by then. A reader would take the count of one part for the whole.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task APartWhisparrDidNotAnswerFailsTheJobAndNoCountIsShown(bool timedOut)
+    [InlineData("cut short", "Cove could not reach Whisparr. Check that Whisparr is running.")]
+    [InlineData("timed out", "Cove could not reach Whisparr. Check that Whisparr is running.")]
+    [InlineData("refused", "Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
+    [InlineData("no list", "Cove could not read the list of scenes. Try again.")]
+    public async Task APartWhisparrDidNotAnswerFailsTheJobSayingWhyAndNoCountIsShown(string part, string why)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
-        host.Whisparr.Answering = _ => (host.Whisparr.Requests.Count(IsPart) < 2, timedOut) switch
-        {
-            (true, _) => null,
-            (_, true) => throw new TaskCanceledException("The request timed out."),
-            _ => WhisparrDouble.CutShort(),
-        };
+        host.Whisparr.Answering = _ => host.Whisparr.Requests.Count(IsPart) < 2
+            ? null
+            : part switch
+            {
+                "timed out" => throw new TaskCanceledException("The request timed out."),
+                "refused" => WhisparrDouble.Json(HttpStatusCode.InternalServerError, ""),
+                "no list" => WhisparrDouble.Json(HttpStatusCode.OK, "{}"),
+                _ => WhisparrDouble.CutShort(),
+            };
 
         await CountAsync(host);
 
         var job = host.Jobs.GetAllJobs()[^1];
-        Assert.Equal(JobStatus.Failed, job.Status);
-        Assert.Equal("The count could not be finished, so no count was held.", job.Error);
+        Assert.Equal((JobStatus.Failed, "The count did not finish. " + why), (job.Status, job.Error));
         Assert.Null((await ReadAsync(host)).View);
     }
 

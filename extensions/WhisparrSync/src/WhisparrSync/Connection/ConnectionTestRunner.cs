@@ -18,7 +18,7 @@ internal sealed class ConnectionTestRunner(
         string? address, string? apiKey, CancellationToken ct)
     {
         var view = await tester.TestAsync(address, apiKey, ct).ConfigureAwait(false);
-        if (!InstanceAnswered(view.Kind))
+        if (view.Kind is not ConnectionFailureKind.Connected)
         {
             return view;
         }
@@ -55,13 +55,12 @@ internal sealed class ConnectionTestRunner(
         var view = await tester
             .TestAsync(binding.BaseAddress.ToString(), binding.ApiKey, ct)
             .ConfigureAwait(false);
-        if (!InstanceAnswered(view.Kind))
+        if (view.Kind is not ConnectionFailureKind.Connected)
         {
             return view;
         }
 
         var now = clock.GetUtcNow();
-        var connected = view.Kind == ConnectionFailureKind.Connected;
 
         // Applied to the connection the gate loads, not the one read before the probe: another writer
         // may have committed to the same record while the instance was being asked. Where that
@@ -70,22 +69,16 @@ internal sealed class ConnectionTestRunner(
         await options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => stillThere
-                ? fresh with { Connection = Recording(fresh.ConnectionOrNew(now)) }
+                ? fresh with
+                {
+                    Connection = fresh.ConnectionOrNew(now) with
+                    {
+                        LastReachableAtUtc = now,
+                        RecordedVersion = view.Version,
+                    },
+                }
                 : fresh,
             ct).ConfigureAwait(false);
         return view;
-
-        WhisparrSyncConnection Recording(WhisparrSyncConnection current)
-            => connected
-                ? current with
-                {
-                    LastReachableAtUtc = now,
-                    RecordedVersion = view.Version,
-                }
-                : current with { LastReachableAtUtc = now };
     }
-
-    // A rejected key counts as an answer: the instance was reached.
-    private static bool InstanceAnswered(ConnectionFailureKind kind)
-        => kind is not (ConnectionFailureKind.NotConfigured or ConnectionFailureKind.Unreachable);
 }

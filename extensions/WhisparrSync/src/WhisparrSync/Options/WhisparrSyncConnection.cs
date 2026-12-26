@@ -10,8 +10,8 @@ namespace WhisparrSync.Options;
 /// below describes whichever instance that row named when it was written, and a save that moves the
 /// address clears them.
 /// <para>
-/// <see cref="LastReachableAtUtc"/> is as recent as the last connection test of the stored address
-/// that the instance answered, including one that turned the key down. No other request writes it.
+/// <see cref="LastReachableAtUtc"/> is when a connection test last found a Whisparr at the stored
+/// address that took the key. No other request writes it.
 /// </para>
 /// </remarks>
 internal sealed record WhisparrSyncConnection

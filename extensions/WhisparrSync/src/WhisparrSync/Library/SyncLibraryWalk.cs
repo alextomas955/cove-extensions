@@ -160,7 +160,7 @@ internal sealed class SyncLibraryWalk(
         // A scene with no folder of its own waits for the walk to leave its library folder.
         if (placed.Addressed is not { } addressed)
         {
-            if (EntryToAttachTo(answered) is { } outside)
+            if (links && scene.Folder is not null && EntryToAttachTo(answered) is { } outside)
             {
                 walked.RegisteredHere[remoteId] = outside;
             }

@@ -35,36 +35,44 @@ internal static class SetupGate
             item => item.Kind is SetupCheckKind.Connection
                 && item.State is SetupCheckState.Failed));
 
-    /// <summary>Drops the held reading once the route has answered.</summary>
-    /// <remarks>For a route that writes a setting one of the checks reads.</remarks>
+    /// <summary>Drops the held reading once the route has ended.</summary>
+    /// <remarks>
+    /// For a route that writes a setting one of the checks reads. A request that is cancelled or fails can
+    /// have written it already.
+    /// </remarks>
     internal static RouteHandlerBuilder DropsSetupReading(this RouteHandlerBuilder route)
         => route.AddEndpointFilter(async (context, next) =>
         {
-            var answered = await next(context).ConfigureAwait(false);
-            context.HttpContext.RequestServices.GetRequiredService<SetupReadingHold>().Drop();
-            return answered;
+            try
+            {
+                return await next(context).ConfigureAwait(false);
+            }
+            finally
+            {
+                context.HttpContext.RequestServices.GetRequiredService<SetupReadingHold>().Drop();
+            }
         });
 
     internal const string NothingChangedSentence = "Nothing was changed.";
 
     /// <summary>Why a refused request or run did nothing, naming the first failing check.</summary>
-    /// <remarks>The caller states first what was not done.</remarks>
+    /// <remarks>
+    /// The caller states first what was not done. An instance that gave no answer is stated as that: no
+    /// setting has to change, and the setup of the reader is finished.
+    /// </remarks>
     internal static string IncompleteSentence(SetupCheckView view)
-        => "Whisparr Sync setup is not finished. "
+    {
+        if (SetupReadingHold.UnreachableIn(view))
+        {
+            return RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr);
+        }
+
+        return "Whisparr Sync setup is not finished. "
             + (FirstFailing(view) is { } failing
                 ? "The " + Named(failing.Kind) + " check failed. "
                 : string.Empty)
             + "Finish the setup in Settings → Extensions → Whisparr Sync.";
-
-    /// <summary>Why a run did nothing, where its own reading found the setup not ready.</summary>
-    /// <remarks>
-    /// An instance that gave no answer is stated as that: no setting has to change, and the setup of
-    /// the reader is finished.
-    /// </remarks>
-    internal static string RunSentence(SetupCheckView view)
-        => SetupReadingHold.UnreachableIn(view)
-            ? RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr)
-            : IncompleteSentence(view);
+    }
 
     // The settings page makes the connection its first step and the webhook its second, so the
     // refusal names the check of the step the reader is on.

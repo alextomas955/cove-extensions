@@ -33,6 +33,17 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(403, contentType: null, document: null)));
 
+    // What a proxy in front of Whisparr answers while Whisparr is stopped or starts.
+    [Theory]
+    [InlineData(502, "text/html")]
+    [InlineData(503, null)]
+    [InlineData(500, JsonContentType)]
+    public void AnAnswerThatWhisparrFailedIsUnreachable(int status, string? contentType)
+        => Assert.Equal(
+            ConnectionFailureKind.Unreachable,
+            ConnectionFailureClassifier.Classify(
+                ConnectionObservation.Answered(status, contentType, document: null)));
+
     // An empty content-type on a non-401 is the measured shape of a 404 under /api/v5.
     [Fact]
     public void ANotFoundWithNoContentTypeIsNotWhisparr()

@@ -7,8 +7,8 @@ namespace WhisparrSync.Contracts;
 /// <summary>The stored connection, as the settings page reads it.</summary>
 /// <remarks>
 /// <c>RecordedVersion</c> is the version string a successful test read, character for character.
-/// <c>LastReachableAtUtc</c> is when the instance last answered a connection test of the stored
-/// address, including one that turned the key down.
+/// <c>LastReachableAtUtc</c> is when a connection test last found a Whisparr at the stored address that
+/// took the key.
 /// </remarks>
 public sealed record WhisparrSyncConnectionSettingsView(
     string Address,

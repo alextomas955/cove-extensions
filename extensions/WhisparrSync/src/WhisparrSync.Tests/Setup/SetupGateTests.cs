@@ -110,7 +110,9 @@ public sealed class SetupGateTests
 
         var answered = await RegisterAsync(host);
 
-        await RefusalAsync(answered);
+        Assert.Equal(
+            "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
+            (await RefusalAsync(answered)).Detail);
         AssertNothingWasDone(host);
     }
 
