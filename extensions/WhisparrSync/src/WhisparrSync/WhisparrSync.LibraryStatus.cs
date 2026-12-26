@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -151,7 +152,7 @@ public sealed partial class WhisparrSync
         {
             LibraryCardKind.Studio => WhisparrEntityKind.Studio,
             LibraryCardKind.Performer => WhisparrEntityKind.Performer,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(card), card, "This card kind names no entity this product monitors."),
+            LibraryCardKind.Video => throw new ArgumentException("A video card names no entity.", nameof(card)),
+            _ => throw new UnreachableException(),
         };
 }

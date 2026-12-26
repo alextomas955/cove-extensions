@@ -136,10 +136,7 @@ public sealed partial class WhisparrSync
             // not read the body, which is a different fact from not handling the event.
             if (reading.Candidate is not { } candidate)
             {
-                WhisparrSyncLog.ImportRefused(
-                    log,
-                    ImportOutcome.RefusedUnreadablePayload,
-                    ImportRefusalProjector.NoReportedRoot);
+                WhisparrSyncLog.ImportUnreadable(log);
                 return ImportEventOutcome.Accepted;
             }
 

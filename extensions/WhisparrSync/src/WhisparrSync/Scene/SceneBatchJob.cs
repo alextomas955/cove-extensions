@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using WhisparrSync.Contracts;
@@ -116,9 +117,11 @@ public static class SceneBatchJob
                             case SceneBatchTally.Skipped:
                                 skipped++;
                                 break;
-                            default:
+                            case SceneBatchTally.Failed:
                                 failed++;
                                 break;
+                            default:
+                                throw new UnreachableException();
                         }
 
                         return UnitOutcomeFor(acted.Refusal);
@@ -160,7 +163,8 @@ public static class SceneBatchJob
         {
             SceneBatchRunOutcome.Cancelled => RunEnding.Cancelled,
             SceneBatchRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
+            SceneBatchRunOutcome.Completed or SceneBatchRunOutcome.NothingToDo => RunEnding.Reached,
+            _ => throw new UnreachableException(),
         };
         var skipped = (run.Skipped, "skipped");
         var failed = (run.Failed, "failed");

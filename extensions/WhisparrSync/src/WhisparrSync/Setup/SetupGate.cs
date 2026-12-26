@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Builder;
@@ -79,7 +80,14 @@ internal static class SetupGate
             {
                 SetupCheckKind.Connection => 0,
                 SetupCheckKind.Callback => 1,
-                _ => 2,
+                SetupCheckKind.MetadataSource
+                    or SetupCheckKind.MetadataServer
+                    or SetupCheckKind.RootFolders
+                    or SetupCheckKind.Renaming
+                    or SetupCheckKind.HardLinks
+                    or SetupCheckKind.LibraryWritable
+                    or SetupCheckKind.MonitorNewItems => 2,
+                _ => throw new UnreachableException(),
             })
             .FirstOrDefault();
 
@@ -125,7 +133,8 @@ internal static class SetupGate
             SetupCheckKind.HardLinks => "Hard links",
             SetupCheckKind.LibraryWritable => "Library write access",
             SetupCheckKind.Callback => "Import webhook",
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "This check has no name written down for it."),
+            SetupCheckKind.MetadataServer or SetupCheckKind.MonitorNewItems
+                => throw new ArgumentException($"{kind} warns and never fails.", nameof(kind)),
+            _ => throw new UnreachableException(),
         };
 }

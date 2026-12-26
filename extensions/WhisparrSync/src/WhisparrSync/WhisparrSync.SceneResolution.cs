@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Refusals;
@@ -40,8 +41,15 @@ public sealed partial class WhisparrSync
             MonitorRefusalKind.DidNotReachWhisparr => SceneRefusalKind.DidNotReachWhisparr,
             MonitorRefusalKind.InstanceRefused => SceneRefusalKind.InstanceRefused,
             MonitorRefusalKind.AnswerTooLargeToRead => SceneRefusalKind.AnswerTooLargeToRead,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal, "This refusal has no scene refusal written down for it."),
+            MonitorRefusalKind.NotConfigured
+                or MonitorRefusalKind.CallerMayNotReachThisEntity
+                or MonitorRefusalKind.NoIdentityInThisNamespace
+                or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
+                or MonitorRefusalKind.MetadataSourceNotRead
+                or MonitorRefusalKind.InstanceHoldsNoSuchEntity
+                or MonitorRefusalKind.InstanceDidNotReportTheChange
+                => throw new ArgumentException($"{refusal} is about a studio or performer.", nameof(refusal)),
+            _ => throw new UnreachableException(),
         };
 
     // The identity is resolved server-side off the library's own stored row, so no scene identifier

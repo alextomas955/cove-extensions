@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -185,7 +186,12 @@ public static class MissingBulkJob
         {
             MissingBulkRunOutcome.Cancelled => RunEnding.Cancelled,
             MissingBulkRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
+            MissingBulkRunOutcome.Completed
+                or MissingBulkRunOutcome.NothingToMark
+                or MissingBulkRunOutcome.EverySceneFailed
+                or MissingBulkRunOutcome.NotStarted
+                or MissingBulkRunOutcome.ScenesNotRead => RunEnding.Reached,
+            _ => throw new UnreachableException(),
         };
 
         return SummaryCounts.Outcome(

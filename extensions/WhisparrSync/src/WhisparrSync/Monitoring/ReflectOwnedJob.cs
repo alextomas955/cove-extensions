@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
@@ -838,7 +839,8 @@ public static class ReflectOwnedJob
         {
             ReflectOwnedRunOutcome.Cancelled => RunEnding.Cancelled,
             ReflectOwnedRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
+            ReflectOwnedRunOutcome.Completed => RunEnding.Reached,
+            _ => throw new UnreachableException(),
         };
 
     // One figure for a name in place, whether this run made it or found it from an earlier one.

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -103,6 +104,10 @@ internal static class ArrivalPlacementStep
                     // A file of the reader's holds the name composed for these bytes, and no
                     // further name would be less of a guess.
                     return null;
+                case Placement.NotHere:
+                    break;
+                default:
+                    throw new UnreachableException();
             }
         }
 
@@ -124,7 +129,8 @@ internal static class ArrivalPlacementStep
             LinkOutcome.NameAlreadyThere => HoldsTheSameFile(arrivalPath, destination)
                 ? Placement.Placed
                 : Placement.HeldByAnother,
-            _ => Placement.NotHere,
+            LinkOutcome.SourceNotThere or LinkOutcome.OnAnotherDevice or LinkOutcome.Refused => Placement.NotHere,
+            _ => throw new UnreachableException(),
         };
 
     // The item's own folder first, then the top of the root the tree sits under. Distinct, so a

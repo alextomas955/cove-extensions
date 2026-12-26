@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -225,7 +226,8 @@ public static class MonitoringBulkJob
         {
             MonitorBulkOutcomeKind.Cancelled => RunEnding.Cancelled,
             MonitorBulkOutcomeKind.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
+            MonitorBulkOutcomeKind.Completed or MonitorBulkOutcomeKind.NothingSelected => RunEnding.Reached,
+            _ => throw new UnreachableException(),
         };
 
         var line = verb == MonitorBulkVerb.SearchAllMonitored && changed > 0

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,14 +90,14 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (held.Value is not { } rows)
         {
-            return held.Refusal.Kind switch
+            if (held.Refusal.Kind is MonitorRefusalKind.InstanceHoldsNoSuchEntity)
             {
-                MonitorRefusalKind.InstanceHoldsNoSuchEntity => new MissingBulkSearchRun(
-                    MissingBulkSearchOutcome.NothingToSearch, [], selected.Count),
-                MonitorRefusalKind.AnswerTooLargeToRead
-                    => MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead),
-                _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []),
-            };
+                return new MissingBulkSearchRun(MissingBulkSearchOutcome.NothingToSearch, [], selected.Count);
+            }
+
+            return held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead
+                ? MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead)
+                : new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }
 
         var exclusions = await target.Instance.ReduceExclusionsAsync(selected, ct).ConfigureAwait(false);
@@ -124,7 +125,10 @@ public sealed partial class WhisparrSync
                 MissingBulkSearchOutcome.Unconfirmed, searched, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
-            _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
+            // NoEntry comes from a scene's own row, and this command names only scenes the instance holds.
+            SceneSearchOutcome.Declined or SceneSearchOutcome.NoEntry
+                => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
+            _ => throw new UnreachableException(),
         };
     }
 }

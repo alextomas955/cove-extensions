@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -173,7 +174,8 @@ internal sealed class WhisparrRenaming(
                 RenamingActionOutcome.Done,
                 await RecordAsync(instance, _ => null, ct).ConfigureAwait(false)),
             SettingChangeOutcome.Refused => Answering(RenamingActionOutcome.Refused, recorded),
-            _ => Answering(RenamingActionOutcome.NotAnswered, recorded),
+            SettingChangeOutcome.NotAnswered => Answering(RenamingActionOutcome.NotAnswered, recorded),
+            _ => throw new UnreachableException(),
         };
     }
 
@@ -205,8 +207,11 @@ internal sealed class WhisparrRenaming(
                 await RecordAsync(instance, _ => before, ct).ConfigureAwait(false);
                 return false;
 
-            default:
+            case SettingChangeOutcome.NotAnswered:
                 return false;
+
+            default:
+                throw new UnreachableException();
         }
     }
 

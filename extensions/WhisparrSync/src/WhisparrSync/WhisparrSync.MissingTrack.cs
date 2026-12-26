@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -124,21 +125,26 @@ public sealed partial class WhisparrSync
         {
             MissingEntryMode.MonitorNewReleases => MonitorScope.FutureScenes,
             MissingEntryMode.MonitorAllScenes => MonitorScope.AllScenes,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(mode), mode, "This mode names no monitor scope."),
+            MissingEntryMode.TrackOnly
+                => throw new ArgumentException("Tracking names no monitor scope.", nameof(mode)),
+            _ => throw new UnreachableException(),
         };
 
     private static MissingTrackResult TrackAnswer(Refusal refusal)
         => new(
-            refusal.Kind switch
-            {
-                MonitorRefusalKind.None => MissingTrackOutcome.Added,
-                MonitorRefusalKind.InstanceDidNotReportTheChange => MissingTrackOutcome.NotConfirmed,
-                _ => MissingTrackOutcome.NotAdded,
-            },
-            refusal.Kind,
-            refusal.GoneQualityProfile,
-            refusal.LibraryPath);
+            TrackOutcomeOf(refusal.Kind), refusal.Kind, refusal.GoneQualityProfile, refusal.LibraryPath);
+
+    private static MissingTrackOutcome TrackOutcomeOf(MonitorRefusalKind refusal)
+    {
+        if (refusal is MonitorRefusalKind.None)
+        {
+            return MissingTrackOutcome.Added;
+        }
+
+        return refusal is MonitorRefusalKind.InstanceDidNotReportTheChange
+            ? MissingTrackOutcome.NotConfirmed
+            : MissingTrackOutcome.NotAdded;
+    }
 
     // Adds the entity so the instance tracks its catalogue, wanting none of it. It is registered at
     // the root that holds most of its files, as every other add is. An entity the instance already

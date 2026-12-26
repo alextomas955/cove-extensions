@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -122,7 +123,8 @@ public static class SettingsProjector
         {
             KeyWriteSignal.Replace => CredentialWrite.FromSubmitted(save.ApiKey),
             KeyWriteSignal.Clear => CredentialWrite.Clear,
-            _ => CredentialWrite.Keep,
+            KeyWriteSignal.Keep or null => CredentialWrite.Keep,
+            _ => throw new UnreachableException(),
         };
 
         return write == CredentialWrite.Keep

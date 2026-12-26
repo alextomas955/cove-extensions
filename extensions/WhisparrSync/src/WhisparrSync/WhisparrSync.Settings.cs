@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -285,12 +286,11 @@ public sealed partial class WhisparrSync
             return Answering(
                 outcome switch
                 {
-                    ImportOutcome.Imported
-                        or ImportOutcome.AlreadyHeld
-                        or ImportOutcome.AlreadyHeldUnderTheReadersOwnName
-                        => ImportRetryOutcome.InLibrary,
+                    ImportOutcome.InLibrary => ImportRetryOutcome.InLibrary,
                     ImportOutcome.HeldForMetadataServer => ImportRetryOutcome.Held,
-                    _ => ImportRetryOutcome.Refused,
+                    ImportOutcome.RootFoldersNotRead or ImportOutcome.Refused or ImportOutcome.Failed
+                        => ImportRetryOutcome.Refused,
+                    _ => throw new UnreachableException(),
                 },
                 await options.LoadAsync(ct).ConfigureAwait(false));
         }).ConfigureAwait(false));

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
@@ -89,6 +90,10 @@ internal sealed class LibraryPathReader(
             FolderAgreementRefusal.NoFileToProbeWith => asked
                 ? LibraryPathState.NeedsScannedVideo
                 : LibraryPathState.NoScannedVideo,
-            _ => asked ? LibraryPathState.NeedsPath : LibraryPathState.NotFoundInWhisparr,
+            FolderAgreementRefusal.InstanceDeclaresNoRoot
+                or FolderAgreementRefusal.NothingResolved
+                or FolderAgreementRefusal.FolderUnderNoLibraryRoot
+                => asked ? LibraryPathState.NeedsPath : LibraryPathState.NotFoundInWhisparr,
+            _ => throw new UnreachableException(),
         };
 }

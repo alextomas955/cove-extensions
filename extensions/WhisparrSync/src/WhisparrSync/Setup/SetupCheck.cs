@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -196,7 +197,8 @@ internal sealed class SetupCheck(
             ConnectionFailureKind.Unreachable => SetupFailureReason.Unreachable,
             ConnectionFailureKind.KeyRejected => SetupFailureReason.KeyRejected,
             ConnectionFailureKind.NotWhisparr => SetupFailureReason.NotWhisparr,
-            _ => SetupFailureReason.VersionNotManaged,
+            ConnectionFailureKind.VersionNotManaged => SetupFailureReason.VersionNotManaged,
+            _ => throw new UnreachableException(),
         };
     }
 

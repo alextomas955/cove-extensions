@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -95,12 +96,12 @@ public sealed partial class WhisparrSync
             exclusive: true);
     }
 
-    // Every verb but these two runs as an unmonitor, so it is labelled as one.
     private static string VerbLabelOf(MissingBulkVerb verb)
         => verb switch
         {
             MissingBulkVerb.Monitor => "Monitor",
             MissingBulkVerb.Search => "Search",
-            _ => "Unmonitor",
+            MissingBulkVerb.Unmonitor => "Unmonitor",
+            _ => throw new UnreachableException(),
         };
 }

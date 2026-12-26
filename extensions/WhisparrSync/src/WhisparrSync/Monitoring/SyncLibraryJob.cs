@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -289,7 +290,8 @@ public static class SyncLibraryJob
                     : SceneRegistration.Refused,
                 Entry = null,
             },
-            _ => answered,
+            RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered,
+            _ => throw new UnreachableException(),
         };
 
     // The figures of the pass a reader can act on. What was left still named elsewhere is every

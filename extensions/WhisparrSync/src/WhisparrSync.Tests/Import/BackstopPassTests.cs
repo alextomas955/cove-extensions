@@ -488,7 +488,7 @@ public sealed class BackstopPassTests
 
         Assert.Empty(await host.FilesAsync());
         Assert.Equal(Noon, await MarkAsync(host));
-        Assert.Single(LevelsOf(host, "RefusedUnreadablePayload"));
+        Assert.Single(LevelsOf(host, "named no path that could be read"));
     }
 
     [Theory]

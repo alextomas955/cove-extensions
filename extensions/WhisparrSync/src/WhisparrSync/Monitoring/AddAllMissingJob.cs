@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +61,8 @@ public static class AddAllMissingJob
             {
                 AddAllMissingRunOutcome.Cancelled => RunEnding.Cancelled,
                 AddAllMissingRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-                _ => RunEnding.Reached,
+                AddAllMissingRunOutcome.Completed or AddAllMissingRunOutcome.NothingToRegister => RunEnding.Reached,
+                _ => throw new UnreachableException(),
             },
             (run.AlreadyHeld, "already in Whisparr"),
             (run.Excluded, "excluded in Whisparr"),

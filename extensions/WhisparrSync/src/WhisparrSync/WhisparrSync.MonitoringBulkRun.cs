@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -238,8 +239,9 @@ public sealed partial class WhisparrSync
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
                     batch.Kind, coveId, resolved, identities, entityCt).ConfigureAwait(false),
-                _ => throw new InvalidOperationException(
-                    $"{batch.Verb} is not a verb the bulk surface carries."),
+                MonitorBulkVerb.SearchAllMonitored
+                    => throw new InvalidOperationException("One command searches the whole selection."),
+                _ => throw new UnreachableException(),
             };
         }
     }

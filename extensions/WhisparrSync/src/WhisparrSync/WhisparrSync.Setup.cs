@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -113,7 +114,8 @@ public sealed partial class WhisparrSync
         {
             RenamingAction.TurnBackOn => renaming.TurnBackOnAsync(ct),
             RenamingAction.LeaveOff => renaming.LeaveOffAsync(ct),
-            _ => renaming.AcknowledgeAsync(ct),
+            RenamingAction.Acknowledge => renaming.AcknowledgeAsync(ct),
+            _ => throw new UnreachableException(),
         }).ConfigureAwait(false));
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
@@ -160,7 +161,12 @@ internal sealed class BackstopPass(
         {
             WhisparrOutcome.NoAnswer => BackstopPassOutcome.RefusedUnreachable,
             WhisparrOutcome.KeyRejected => BackstopPassOutcome.RefusedKeyRejected,
-            _ => BackstopPassOutcome.RefusedUnreadableAnswer,
+            WhisparrOutcome.Accepted
+                or WhisparrOutcome.Refused
+                or WhisparrOutcome.Failed
+                or WhisparrOutcome.TooLarge
+                or WhisparrOutcome.Unreadable => BackstopPassOutcome.RefusedUnreadableAnswer,
+            _ => throw new UnreachableException(),
         };
 
     private static bool IsRefusal(BackstopPassOutcome outcome)
@@ -271,10 +277,7 @@ internal sealed class BackstopPass(
             newestRecordId = Higher(newestRecordId, record.Id);
             if (record.Import is { Path: null })
             {
-                WhisparrSyncLog.ImportRefused(
-                    log,
-                    ImportOutcome.RefusedUnreadablePayload,
-                    ImportRefusalProjector.NoReportedRoot);
+                WhisparrSyncLog.ImportUnreadable(log);
             }
             else if (record.Import is { Path: { } path } import)
             {
@@ -294,19 +297,19 @@ internal sealed class BackstopPass(
                     case ImportOutcome.HeldForMetadataServer:
                         return new IngestedPage(
                             contained, refused, newestRecordId, BackstopPassOutcome.HeldForMetadataServer);
-                    case ImportOutcome.RefusedReportedRootsUnread:
+                    case ImportOutcome.RootFoldersNotRead:
                         return new IngestedPage(
                             contained, refused, newestRecordId, BackstopPassOutcome.RefusedUnreachable);
-                    case null:
+                    case ImportOutcome.Failed:
                         contained += again ? 0 : 1;
                         break;
-                    case ImportOutcome.Imported
-                        or ImportOutcome.AlreadyHeld
-                        or ImportOutcome.AlreadyHeldUnderTheReadersOwnName:
+                    case ImportOutcome.InLibrary:
                         break;
-                    default:
+                    case ImportOutcome.Refused:
                         refused = true;
                         break;
+                    default:
+                        throw new UnreachableException();
                 }
             }
         }
@@ -316,8 +319,8 @@ internal sealed class BackstopPass(
 
     // Guarded per record: one record the ingest cannot take must not stop the mark being written. A
     // walk that ends in a throw leaves the mark where it was, so every later pass reads the same
-    // page and throws again. Null where the ingest could not take the record.
-    private async Task<ImportOutcome?> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
+    // page and throws again.
+    private async Task<ImportOutcome> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
     {
         try
         {
@@ -326,7 +329,7 @@ internal sealed class BackstopPass(
         catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
             WhisparrSyncLog.BackstopRecordContained(log, WhisparrSyncLog.Classify(failure));
-            return null;
+            return ImportOutcome.Failed;
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Library;
@@ -334,7 +335,8 @@ internal static class SyncLibraryPlanner
             {
                 SyncLibraryRunOutcome.Cancelled => RunEnding.Cancelled,
                 SyncLibraryRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-                _ => RunEnding.Reached,
+                SyncLibraryRunOutcome.Completed or SyncLibraryRunOutcome.NothingToRegister => RunEnding.Reached,
+                _ => throw new UnreachableException(),
             },
             (run.AlreadyHeld, "already in Whisparr"),
             (run.Moved, "moved to another folder"),
@@ -366,6 +368,9 @@ internal static class SyncLibraryPlanner
         SceneRegistration.AlreadyHeld
             or SceneRegistration.Excluded
             or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
-        _ => JobUnitOutcome.Failed,
+        SceneRegistration.NotAdded
+            or SceneRegistration.Refused
+            or SceneRegistration.Unanswered => JobUnitOutcome.Failed,
+        _ => throw new UnreachableException(),
     };
 }

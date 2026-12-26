@@ -164,12 +164,12 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             return null;
         }
 
-        return value.ValueKind switch
+        if (value.ValueKind is JsonValueKind.Number)
         {
-            JsonValueKind.String => value.GetString(),
-            JsonValueKind.Number => value.GetInt32().ToString(CultureInfo.InvariantCulture),
-            _ => null,
-        };
+            return value.GetInt32().ToString(CultureInfo.InvariantCulture);
+        }
+
+        return value.ValueKind is JsonValueKind.String ? value.GetString() : null;
     }
 
     private static bool IsNumeric(string value)

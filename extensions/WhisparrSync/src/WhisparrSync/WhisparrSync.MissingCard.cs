@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -311,7 +312,8 @@ public sealed partial class WhisparrSync
                         SceneRefusalKind.WhisparrHasNoEntryForScene,
                         SearchIsWithWhisparr: false),
                 SceneSearchOutcome.DidNotReach => CardRefused(SceneRefusalKind.DidNotReachWhisparr),
-                _ => CardRefused(SceneRefusalKind.InstanceRefused),
+                SceneSearchOutcome.Declined => CardRefused(SceneRefusalKind.InstanceRefused),
+                _ => throw new UnreachableException(),
             });
     }
 
