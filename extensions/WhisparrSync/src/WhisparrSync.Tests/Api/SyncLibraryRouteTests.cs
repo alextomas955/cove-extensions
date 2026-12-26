@@ -124,7 +124,7 @@ public sealed class SyncLibraryRouteTests
         await using var host = await StartAsync();
         await OwnsAsync(host, First);
         await OwnsAsync(host, Second);
-        Excludes(host, Second, "manual");
+        host.Whisparr.Excludes(Second, "manual");
 
         var ran = await SyncAsync(host, alsoMonitor: true);
 
@@ -145,7 +145,7 @@ public sealed class SyncLibraryRouteTests
     {
         await using var host = await StartAsync();
         await HoldsAsync(host, First, monitored: false);
-        Excludes(host, First, reason);
+        host.Whisparr.Excludes(First, reason);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") && !listIsRead
             ? throw new HttpRequestException("Nothing answers.")
             : null;
@@ -431,16 +431,6 @@ public sealed class SyncLibraryRouteTests
         host.Whisparr.Scenes.Single(scene => IdOf(scene) == id)["monitored"] = monitored;
         host.Whisparr.Forget();
     }
-
-    private static void Excludes(WhisparrSyncHost host, string id, string reason)
-        => host.Whisparr.Exclusions.Add(new JsonObject
-        {
-            ["id"] = 57,
-            ["foreignId"] = id,
-            ["movieTitle"] = "Example Scene",
-            ["type"] = "scene",
-            ["reason"] = reason,
-        });
 
     private static Task<SyncEnqueued> PressAsync(WhisparrSyncHost host, bool alsoMonitor = false)
         => host.PostAsync<SyncEnqueued>("sync/run", new SyncRunRequest(alsoMonitor));

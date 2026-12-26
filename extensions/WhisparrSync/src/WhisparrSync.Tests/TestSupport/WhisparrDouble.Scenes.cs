@@ -145,8 +145,10 @@ internal sealed partial class WhisparrDouble
             return Json(HttpStatusCode.BadRequest, ProbeFixtures.Read(Recorded + "scene-add-unknown-identifier.json"));
         }
 
-        if (GateOver(known) is not null)
+        // A scene that is on the exclusion list is asked for on purpose, so it is taken and comes off it.
+        if (Exclusions.RemoveAll(row => Text(row, "foreignId") == foreignId) == 0 && GateOver(known) is { } gated)
         {
+            Excludes(foreignId, gated);
             return Json(HttpStatusCode.Conflict, Captured("POST movie", 409).ToJsonString());
         }
 
@@ -179,13 +181,7 @@ internal sealed partial class WhisparrDouble
             {
                 if (GateOver(scene) is { } gated)
                 {
-                    Added(Exclusions, new JsonObject
-                    {
-                        ["foreignId"] = scene.ForeignId,
-                        ["movieTitle"] = scene.Title,
-                        ["type"] = "scene",
-                        ["reason"] = gated,
-                    });
+                    Excludes(scene.ForeignId, gated);
                     continue;
                 }
 
