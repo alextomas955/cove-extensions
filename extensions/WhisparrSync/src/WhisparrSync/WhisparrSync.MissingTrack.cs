@@ -94,7 +94,10 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        var mode = request?.Mode ?? MissingEntryMode.TrackOnly;
+
+        if (!TryReadEntity(route, out var entityKind)
+            || (mode is MissingEntryMode.MonitorNewReleases && !ExpressesAScope(entityKind)))
         {
             return TypedResults.BadRequest();
         }
@@ -111,8 +114,6 @@ public sealed partial class WhisparrSync
         {
             return TypedResults.Ok(new MissingTrackResult(MissingTrackOutcome.NotStarted));
         }
-
-        var mode = request?.Mode ?? MissingEntryMode.TrackOnly;
 
         return TypedResults.Ok(
             mode is MissingEntryMode.TrackOnly

@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -53,6 +55,22 @@ public sealed class MissingTrackTests
         answered.EnsureSuccessStatusCode();
         Assert.False(Assert.Single(host.Whisparr.Studios)["whisparrMonitorNewItems"]!.GetValue<bool>());
         Assert.All(host.Whisparr.Scenes, scene => Assert.False(scene["monitored"]!.GetValue<bool>()));
+    }
+
+    // Whisparr has the choice of new releases only for a studio alone.
+    [Fact]
+    public async Task APerformerCannotBeAddedForNewReleasesOnly()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.Forget();
+
+        using var answered = await host.Http.PostAsJsonAsync(
+            host.Route("entity/performer/1/missing/track"),
+            new { mode = "monitorNewReleases" },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     // Whisparr adds a studio itself with a scene of it, and reads in none of its other scenes.
