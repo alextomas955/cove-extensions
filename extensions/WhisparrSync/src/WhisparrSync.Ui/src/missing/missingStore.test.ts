@@ -8,6 +8,9 @@ import { createMissingStore } from "./missingStore";
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
 
+const MONITORED = { refusal: "none", state: "monitored", searchIsWithWhisparr: false } as const;
+const SEARCHED = { ...MONITORED, searchIsWithWhisparr: true };
+
 // One card, named after its page so one landing can be told apart from another.
 const answerFor = (page: number) =>
   missingPage({ cards: [missingCard({ providerSceneId: `scene-on-page-${String(page)}` })] });
@@ -96,7 +99,7 @@ describe("what the selection's own verb leaves behind", () => {
     store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
-    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
+    store.cardActionSettled(STUDIO, scene, MONITORED);
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
 
     store.landed(STUDIO, answerFor(1), 0);
@@ -143,25 +146,32 @@ describe("what the selection's own verb leaves behind", () => {
     store.cardActionSettled(STUDIO, scene, {
       refusal: "whisparrHasNoEntryForScene",
       state: "notAdded",
+      searchIsWithWhisparr: false,
     });
 
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("notAdded");
   });
 
-  it("confirms a search Whisparr took until the next press on that card", () => {
-    const store = createMissingStore();
-    store.mounted(STUDIO);
-    store.landed(STUDIO, answerFor(1), 0);
+  it.each([
+    [true, "taken"],
+    [false, "notConfirmed"],
+  ])(
+    "says what became of a search until the next press on that card (%s)",
+    (searchIsWithWhisparr, said) => {
+      const store = createMissingStore();
+      store.mounted(STUDIO);
+      store.landed(STUDIO, answerFor(1), 0);
 
-    const scene = "scene-on-page-1";
-    store.beginCardAction(STUDIO, scene, "search");
-    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
-    store.landed(STUDIO, answerFor(1), 0);
-    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(true);
+      const scene = "scene-on-page-1";
+      store.beginCardAction(STUDIO, scene, "search");
+      store.cardActionSettled(STUDIO, scene, { ...SEARCHED, searchIsWithWhisparr });
+      store.landed(STUDIO, answerFor(1), 0);
+      expect(store.getSnapshot().cardActions[scene].search).toBe(said);
 
-    store.beginCardAction(STUDIO, scene, "monitor");
-    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
-  });
+      store.beginCardAction(STUDIO, scene, "monitor");
+      expect(store.getSnapshot().cardActions[scene].search).toBeNull();
+    },
+  );
 
   it("stops saying Whisparr is searching once the card has a download", () => {
     const store = createMissingStore();
@@ -170,14 +180,14 @@ describe("what the selection's own verb leaves behind", () => {
     store.landed(STUDIO, page, 0);
     const [card] = page.cards;
     store.beginCardAction(STUDIO, card.providerSceneId, "search");
-    store.cardActionSettled(STUDIO, card.providerSceneId, { refusal: "none", state: "monitored" });
+    store.cardActionSettled(STUDIO, card.providerSceneId, SEARCHED);
 
     store.landed(STUDIO, page, 1);
-    expect(store.getSnapshot().cardActions[card.providerSceneId].searchSent).toBe(true);
+    expect(store.getSnapshot().cardActions[card.providerSceneId].search).toBe("taken");
 
     const download = { stage: "importBlocked" as const, percent: null };
     store.landed(STUDIO, { ...page, cards: [{ ...card, download }] }, 2);
-    expect(store.getSnapshot().cardActions[card.providerSceneId].searchSent).toBe(false);
+    expect(store.getSnapshot().cardActions[card.providerSceneId].search).toBeNull();
   });
 
   it("confirms no search for a Monitor that took", () => {
@@ -187,9 +197,9 @@ describe("what the selection's own verb leaves behind", () => {
 
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "monitor");
-    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
+    store.cardActionSettled(STUDIO, scene, MONITORED);
 
-    expect(store.getSnapshot().cardActions[scene].searchSent).toBe(false);
+    expect(store.getSnapshot().cardActions[scene].search).toBeNull();
   });
 
   it("ignores an answer for an entity the reader has already left", () => {

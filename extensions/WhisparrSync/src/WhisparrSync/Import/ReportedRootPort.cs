@@ -26,11 +26,6 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     // request's timeout, so a burst during an outage cannot re-probe per delivery.
     internal static readonly TimeSpan NothingToReadLifetime = TimeSpan.FromSeconds(30);
 
-    // A resolution with no binding has no address to key on. Its own key, rather than one folded
-    // onto an address, so configuring an address afterwards does not find a reading made about
-    // nothing.
-    internal const string NothingConfigured = "";
-
     private readonly ConcurrentDictionary<
         string,
         (DateTimeOffset ReadAt, TimeSpan For, IReadOnlyList<string>? Roots)>
@@ -59,8 +54,6 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     // For a reader asking about the roots because they may just have changed them.
     internal void Forget(string instance) => _entries.TryRemove(instance, out _);
 
-    // One reading for both an unconfigured connection and a request that found nobody: the caller's
-    // next step is the same.
     internal void HoldNothingToRead(string instance)
         => Write(instance, NothingToReadLifetime, null);
 
@@ -114,12 +107,6 @@ internal sealed class ReportedRootPort(
             .ResolveAsync(credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
-            if (cache.TryHeld(ReportedRootCache.NothingConfigured, out var unconfigured))
-            {
-                return unconfigured;
-            }
-
-            cache.HoldNothingToRead(ReportedRootCache.NothingConfigured);
             return null;
         }
 

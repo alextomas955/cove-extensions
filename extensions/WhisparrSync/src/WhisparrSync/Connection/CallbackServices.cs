@@ -1,3 +1,4 @@
+using Cove.Core.Interfaces;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -5,13 +6,15 @@ namespace WhisparrSync.Connection;
 
 /// <summary>What both callback routes and the repair need to state the address this extension answers on.</summary>
 /// <remarks>
-/// The lockdown port decides whether an address may be shown at all, and the clock stamps what a
-/// read records. Neither route composes an address without all four.
+/// Cove's configuration says whether its sign-in is on. While it is off, Cove reads a call from
+/// outside this machine, which is what a delivery is, as an instance that anyone can reach: it turns
+/// sign-in on, keeps it on, and refuses that call. So no address is shown until sign-in is on. Cove
+/// changes the setting while it runs, so it is read for each answer and never kept.
 /// </remarks>
 internal sealed record CallbackAddressing(
     OptionsStore Options,
     CallbackSecretPort Secrets,
-    HostLockdownPort Lockdown,
+    CoveConfiguration Configuration,
     TimeProvider Clock);
 
 /// <summary>What registering additionally needs to write the notification into an instance.</summary>
@@ -25,7 +28,8 @@ internal sealed record CallbackRegistering(
     CredentialPort Credentials,
     NotificationPort Notifications,
     RegistrationGate Registrations,
-    MachineAddressSource MachineAddresses)
+    MachineAddressSource MachineAddresses,
+    TimeProvider Clock)
 {
     /// <summary>
     /// Has Whisparr test each candidate, registers the first it reached and stores that one as the
@@ -72,9 +76,7 @@ internal sealed record CallbackRegistering(
             {
                 CallbackHost = keptHost ?? fresh.CallbackHost,
                 Connection = stillThere
-                    ? (fresh.Connection ?? new WhisparrSyncConnection())
-                        with
-                    { CallbackRegistration = outcome.Status }
+                    ? fresh.ConnectionOrNew(Clock.GetUtcNow()) with { CallbackRegistration = outcome.Status }
                     : fresh.Connection,
             },
             ct).ConfigureAwait(false);

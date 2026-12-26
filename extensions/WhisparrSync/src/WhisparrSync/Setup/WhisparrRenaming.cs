@@ -15,7 +15,7 @@ namespace WhisparrSync.Setup;
 /// on by itself.
 /// </remarks>
 internal sealed class WhisparrRenaming(
-    WhisparrAccess whisparr, RenamerPresence renamer, OptionsWriteGate gate)
+    WhisparrAccess whisparr, RenamerPresence renamer, OptionsWriteGate gate, TimeProvider clock)
 {
     /// <summary>
     /// Turns off every Whisparr setting that renames files where Renamer is active, or forgets a
@@ -35,7 +35,7 @@ internal sealed class WhisparrRenaming(
             return false;
         }
 
-        var active = renamer.IsActive() is true;
+        var active = renamer.IsActive();
         var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
         if (!active && recorded is null)
         {
@@ -123,7 +123,7 @@ internal sealed class WhisparrRenaming(
         }
 
         var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
-        if (renamer.IsActive() is true)
+        if (renamer.IsActive())
         {
             return Answering(RenamingActionOutcome.RenamerActive, recorded);
         }
@@ -145,7 +145,7 @@ internal sealed class WhisparrRenaming(
         }
 
         var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
-        if (renamer.IsActive() is true)
+        if (renamer.IsActive())
         {
             return Answering(RenamingActionOutcome.RenamerActive, recorded);
         }
@@ -227,9 +227,7 @@ internal sealed class WhisparrRenaming(
                     ? stored
                     : stored with
                     {
-                        Connection = (stored.Connection ?? new WhisparrSyncConnection())
-                            with
-                        { RenamingTurnedOff = next },
+                        Connection = stored.ConnectionOrNew(clock.GetUtcNow()) with { RenamingTurnedOff = next },
                     };
             },
             ct).ConfigureAwait(false);

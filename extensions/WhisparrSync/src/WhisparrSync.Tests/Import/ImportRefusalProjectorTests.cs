@@ -161,8 +161,8 @@ public sealed class ImportRefusalProjectorTests
     [InlineData(ImportRefusalCause.NotPlacedInLibrary, Root)]
     [InlineData(ImportRefusalCause.OutsideWhisparrRootFolders, "")]
     [InlineData(ImportRefusalCause.NoWhisparrRootFolders, "")]
+    [InlineData(ImportRefusalCause.WhisparrRootFoldersNotRead, "")]
     [InlineData(ImportRefusalCause.NoLibraryFolders, "")]
-    [InlineData(ImportRefusalCause.ImportUnavailable, "")]
     [InlineData(ImportRefusalCause.AmbiguousIdentity, "")]
     [InlineData(ImportRefusalCause.HeldWithoutScene, "")]
     [InlineData(ImportRefusalCause.HeldByAnotherVideo, "")]
@@ -198,7 +198,7 @@ public sealed class ImportRefusalProjectorTests
         var before = ImportRefusalProjector.Refuse(
             ImportRefusalProjector.Refuse(
                 ImportRefusalProjector.Refuse(
-                    [], Other, "/whisparr-other/a.mp4", ImportRefusalCause.ImportUnavailable),
+                    [], Other, "/whisparr-other/a.mp4", ImportRefusalCause.NoWhisparrRootFolders),
                 Other,
                 "/whisparr-other/b.mp4",
                 ImportRefusalCause.NoLibraryFolders),

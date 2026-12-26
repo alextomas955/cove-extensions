@@ -19,6 +19,7 @@ import {
   type EntityMonitoringView,
   type MonitorEntityRequest,
   type MonitorScope,
+  type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
@@ -34,7 +35,6 @@ import {
   type MonitorActionAnswer,
   type MonitorActionRoute,
   type MonitorPress,
-  type SelectableKind,
 } from "./monitorMenuLogic";
 
 export interface Monitoring {
@@ -71,12 +71,12 @@ const MONITOR_ACTIONS = {
 } satisfies Record<
   MonitorActionRoute,
   (
-    path: { kind: SelectableKind; coveId: number },
+    path: { kind: WhisparrEntityKind; coveId: number },
     body: MonitorEntityRequest,
   ) => Promise<{ data: MonitorActionAnswer }>
 >;
 
-export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring {
+export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const reconnectPoll = useReconnectPoll<EntityMonitoringView>(
     (state) => state.data?.refusal === "didNotReachWhisparr",

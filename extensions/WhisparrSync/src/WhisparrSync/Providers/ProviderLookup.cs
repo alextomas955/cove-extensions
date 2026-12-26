@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace WhisparrSync.Providers;
 
 // What both catalogues read an answer with: the walk over the names a lookup tries, and a row's
-// text members.
+// text and number members.
 internal static class ProviderLookup
 {
     // Asks under each candidate until one decides. A candidate that did not reach the provider ends
@@ -47,5 +47,12 @@ internal static class ProviderLookup
             && row.TryGetProperty(property, out var value)
             && value.ValueKind == JsonValueKind.String
                 ? value.GetString()
+                : null;
+
+    internal static int? Number(JsonElement row, string property)
+        => row.ValueKind == JsonValueKind.Object
+            && row.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.Number
+                ? value.GetInt32()
                 : null;
 }

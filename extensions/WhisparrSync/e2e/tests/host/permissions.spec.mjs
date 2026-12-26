@@ -5,7 +5,7 @@
 // permission, and no refusal below could fail.
 import { test as base, expect, createApiClient } from "@cove-extensions/e2e";
 import { startHarness } from "@cove-extensions/e2e/harness";
-import { HOST_CONFIGURATION_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { ACCESS_ROUTE, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { WHISPARR_SYNC_EXTENSION } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const test = base.extend({
@@ -34,7 +34,7 @@ test(
   { tag: "@smoke" },
   async ({ authHarness }) => {
     const anonymous = createApiClient(() => authHarness.baseUrl);
-    expect((await anonymous.get(HOST_CONFIGURATION_ROUTE)).status).toBe(401);
+    expect((await anonymous.get(ACCESS_ROUTE)).status).toBe(401);
 
     const reader = await authHarness.createRestrictedUser({
       username: "e2e-read-tier",
@@ -43,7 +43,7 @@ test(
     });
     const asReader = createApiClient(() => authHarness.baseUrl, reader.token);
 
-    const admitted = await asReader.get(HOST_CONFIGURATION_ROUTE);
+    const admitted = await asReader.get(ACCESS_ROUTE);
     expect(admitted.status, admitted.text).toBe(200);
 
     // The handler refuses with the same status and code. Only the host names what is missing.

@@ -114,13 +114,13 @@ test("a web address with no scheme is marked and described by what it needs", ()
   ).toBe(field);
 });
 
-test("a connected test names the version Whisparr reported, and nothing else", () => {
+test("a connected test names the version Whisparr reported", () => {
   const { container: host } = render(
     section({
       testPress: {
         kind: "answered",
         sent: SENT,
-        answer: { ...CONNECTED, branch: "develop" },
+        answer: CONNECTED,
       },
     }),
   );

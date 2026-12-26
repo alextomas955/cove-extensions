@@ -60,9 +60,7 @@ internal static class MountedRoutes
         new(RouteTier.Read, "GET", "activity"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/count"),
-        new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/entry"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/monitoring"),
-        new(RouteTier.Read, "GET", "host-configuration"),
         new(RouteTier.Read, "GET", "scene/{coveId}"),
         new(RouteTier.Read, "GET", "setup"),
         new(RouteTier.Read, "GET", "whisparr-health"),
@@ -88,8 +86,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "PUT", "settings", new
         {
             qualityProfile = new { id = 4, name = "HD-1080p" },
-            rootFolder = WhisparrDouble.RootFolder,
-            addChoicesAddress = WhisparrDouble.Address,
+            qualityProfileAddress = WhisparrDouble.Address,
         }),
         new(RouteTier.Configure, "POST", "setup/check"),
         new(RouteTier.Configure, "POST", "setup/renaming", new { action = "leaveOff" }),

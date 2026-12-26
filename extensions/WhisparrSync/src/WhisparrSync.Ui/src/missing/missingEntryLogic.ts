@@ -1,9 +1,6 @@
 /**
  * Pure rules for the panel that adds an entity: which rows exist, what each one is called and
  * says, and which of them asks for confirmation.
- *
- * The offer carries the modes the connected instance can carry out for the entity, so a mode it
- * cannot is absent rather than drawn and refused on press.
  */
 import {
   allScenesConfirmation,
@@ -12,15 +9,12 @@ import {
   ALL_SCENES_DETAIL,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   newReleasesConfirmation,
-  NO_INSTANCE_CONNECTED,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
 } from "../common/ui/copy";
-import { membersOf } from "../common/lib/totalTableLogic";
-import type { MissingEntryMode, MissingEntryOffer, WhisparrEntityKind } from "../wire";
-import { fillNames } from "./missingStatesLogic";
+import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
 
-/** What each mode is called, in the order the rows render. */
+/** What each mode is called. */
 const ENTRY_LABEL: Record<MissingEntryMode, string> = {
   trackOnly: ADD_TO_WHISPARR_WITHOUT_MONITORING,
   monitorNewReleases: SCOPE_FUTURE_SCENES,
@@ -53,9 +47,12 @@ export const ENTRY_CONFIRMATION: Record<
   monitorAllScenes: (kind) => allScenesConfirmation(ONE_ENTITY, kind),
 };
 
-// The order the rows render in, which is the label table's own rather than the offer's, so the
-// cheap option does not move under the cursor when the server names the modes in another order.
-const ENTRY_MODE_ORDER: readonly MissingEntryMode[] = membersOf(ENTRY_LABEL);
+// The ways to add each kind, the one that monitors nothing first. Whisparr has the choice of new
+// releases only for a studio alone.
+const ENTRY_MODES: Record<WhisparrEntityKind, readonly MissingEntryMode[]> = {
+  studio: ["trackOnly", "monitorNewReleases", "monitorAllScenes"],
+  performer: ["trackOnly", "monitorAllScenes"],
+};
 
 /** One row the panel offers. */
 export interface MissingEntryRow {
@@ -64,34 +61,11 @@ export interface MissingEntryRow {
   readonly detail: string;
 }
 
-/** What the panel offers for one entity against one connection. */
-export interface MissingEntryChoice {
-  readonly rows: readonly MissingEntryRow[];
-  /** The one sentence saying why nothing is offered, or null when something is. */
-  readonly reason: string | null;
-}
-
-/**
- * The rows `offer` leaves to choose from.
- *
- * An offer naming no mode is nothing connected. The other empty offer is a tag's, and no tag page
- * mounts this panel.
- *
- * @param offer what the entity's own offer read answered
- * @param provider the source the page was read from, for a detail's `{provider}` slot
- * @param entityName what a detail's `{entity}` slot reads as
- */
-export function missingEntryChoice(
-  offer: MissingEntryOffer,
-  provider: string,
-  entityName: string,
-): MissingEntryChoice {
-  const named = new Set(offer.modes);
-  const rows = ENTRY_MODE_ORDER.filter((mode) => named.has(mode)).map((mode) => ({
+/** The rows the panel offers for an entity of `kind`. */
+export function missingEntryRows(kind: WhisparrEntityKind): readonly MissingEntryRow[] {
+  return ENTRY_MODES[kind].map((mode) => ({
     mode,
     label: ENTRY_LABEL[mode],
-    detail: fillNames(ENTRY_DETAIL[mode], provider, entityName),
+    detail: ENTRY_DETAIL[mode].replace("{entity}", `this ${kind}`),
   }));
-
-  return { rows, reason: rows.length > 0 ? null : NO_INSTANCE_CONNECTED };
 }

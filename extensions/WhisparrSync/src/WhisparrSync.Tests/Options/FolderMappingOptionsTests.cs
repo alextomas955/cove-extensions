@@ -61,28 +61,6 @@ public sealed class FolderMappingOptionsTests
         Assert.Empty(served.Roots);
     }
 
-    // The outer non-null restore does not descend into a collection's elements.
-    [Fact]
-    public async Task ABlobNamingOneEntrysPathsAsNullIsServedWithNone()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        var folder = host.AddLibraryFolder();
-        await host.StoreBlobAsync(
-            $$"""
-            {
-              "instanceSettings": {
-                "outboundRefusals": [
-                  { "root": "{{folder}}", "refusal": "nothingResolved", "pathsTried": null }
-                ]
-              }
-            }
-            """);
-
-        var served = await host.GetAsync<FolderAgreementView>("addressing/folder-mappings");
-
-        Assert.Empty(Assert.Single(served.Roots).PathsTried);
-    }
-
     private static WhisparrSyncOptions Populated()
         => new()
         {

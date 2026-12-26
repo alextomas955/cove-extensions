@@ -10,21 +10,6 @@ public sealed class WatermarkGuardTests
     private static readonly DateTimeOffset Noon = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void WithNoMarkNothingIsTakenAndTheNewestInstantIsReported()
-    {
-        var reading = Read(Descending(3), null, null, null);
-
-        Assert.False(reading.Refused);
-        Assert.Equal(0, reading.Take);
-        Assert.False(reading.Continue);
-        Assert.Equal(Noon, reading.Newest);
-    }
-
-    [Fact]
-    public void WithNoMarkAndNoRecordsTheNewestInstantIsNull()
-        => Assert.Null(Read([], null, null, null).Newest);
-
-    [Fact]
     public void TheWalkStopsAtTheMark()
     {
         // Noon, Noon-1m, Noon-2m, Noon-3m; the mark sits on the third.
@@ -272,7 +257,7 @@ public sealed class WatermarkGuardTests
     // A page with no predecessor and no ids leaves the arguments that describe them unset.
     private static WatermarkReading Read(
         IReadOnlyList<DateTimeOffset> instants,
-        DateTimeOffset? mark,
+        DateTimeOffset mark,
         DateTimeOffset? newest,
         DateTimeOffset? previousPageOldest,
         DateTimeOffset? previousPageNewest = null,

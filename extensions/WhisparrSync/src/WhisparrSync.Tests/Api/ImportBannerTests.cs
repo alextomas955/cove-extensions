@@ -196,7 +196,7 @@ public sealed class ImportBannerTests
         AssertListedOnce(tried.Banner, ImportRefusalCause.NotFoundUnderAnyRoot);
     }
 
-    // An entry stored before deliveries were kept has none to run again.
+    // A delivery whose path is too long to keep has nothing to run again.
     [Fact]
     public async Task AnEntryStoredWithoutItsDeliveryCannotBeTriedAgain()
     {

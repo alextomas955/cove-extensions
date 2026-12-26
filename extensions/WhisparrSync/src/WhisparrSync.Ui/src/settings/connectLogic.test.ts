@@ -15,7 +15,7 @@ const REFUSAL_KINDS: readonly ConnectionFailureKind[] = [
   "notConfigured",
   "unreachable",
   "keyRejected",
-  "notTheWhisparrApi",
+  "notWhisparr",
   "versionNotManaged",
 ];
 
@@ -84,7 +84,7 @@ describe("what each refusal names", () => {
   });
 
   it("names the address that answered as something else", () => {
-    expect(sentenceForKind("notTheWhisparrApi", NAMED)).toContain(NAMED.address);
+    expect(sentenceForKind("notWhisparr", NAMED)).toContain(NAMED.address);
   });
 
   it("names the version found on a version it does not manage", () => {

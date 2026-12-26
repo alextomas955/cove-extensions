@@ -9,11 +9,10 @@
     <!--
       A test project is not deployed, so it must keep its full runtime closure. The extension's
       Cove.Sdk reference imports Cove.Sdk.targets, whose strip target would remove Cove.Plugins.dll
-      from THIS project's output and leave xUnit unable to reflect over the assembly. The value must
-      be NON-EMPTY: those targets re-apply their default denylist when the property is empty, so a
-      sentinel matching no real assembly name is what disables the strip.
+      from THIS project's output and leave xUnit unable to reflect over the assembly.
+      Directory.Build.targets turns this into what Cove.Sdk reads.
     -->
-    <CoveHostProvidedAssemblies>;__whisparrsync_tests_no_strip__;</CoveHostProvidedAssemblies>
+    <CoveStripHostProvidedAssemblies>false</CoveStripHostProvidedAssemblies>
     <!--
       CA1716: the linked shared fakes (Testing.Cove/*.cs, LinkBase="TestSupport\Shared") declare the
       Cove.Extensions.Shared.Testing namespace, whose "Shared" segment is a VB reserved keyword. They are

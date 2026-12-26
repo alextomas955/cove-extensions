@@ -14,10 +14,10 @@ import {
 } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
-  armBackstop,
   linkMyFiles,
+  readOptions,
+  restartWorker,
   storedConnection,
-  storedOptions,
   videoDetail,
   videosIn,
 } from "../../lib/steps.mjs";
@@ -64,17 +64,18 @@ async function renameAutomatically(api, folderRoot = "") {
 }
 
 /**
- * Waits until a history pass has read the newest import again.
+ * Makes the extension read the newest import in Whisparr's history again.
  *
- * A pass starts from its mark, which is that import. The mark reaching a record written now shows
- * that a pass has read the import since.
+ * A pass starts from its mark, which is not past that import. The mark reaching a record written now
+ * shows that a pass has read the import since.
  */
 async function anotherHistoryPass({ api, instance, whisparr }) {
   const { historyRecords } = await instanceState(instance);
   await whisparr.seedHistory({ count: 1, eventTypes: [1], expectedTotal: historyRecords + 1 });
   const newest = Date.parse((await historyRows(instance))[0].date);
+  await restartWorker(api);
   await pollUntil(
-    async () => storedConnection(await storedOptions(api)).BackstopWatermarkUtc,
+    async () => storedConnection(await readOptions(api))?.BackstopWatermarkUtc,
     (mark) => Date.parse(mark) >= newest,
     { timeoutMs: PASS_BUDGET_MS, label: "a history pass after the rename" },
   );
@@ -94,7 +95,6 @@ for (const { where, folderRoot } of [
     const cove = isolatedCove.container;
     await openOtherDrive(cove);
     await renameAutomatically(api, folderRoot);
-    await armBackstop(api, await storedOptions(api));
 
     const libraryFiles = async () => [
       ...(await libraryMediaUnder(cove, COVE_SHARED)),
@@ -171,7 +171,6 @@ test("an upgrade of a linked scene that the Renamer moves to another drive is ad
     await linkMyFiles(api, studio, "the linking run");
     // After the linking run, or the Renamer has moved the file where Whisparr cannot follow.
     await renameAutomatically(api, OTHER_DRIVE);
-    await armBackstop(api, await storedOptions(api));
     await download(instance, scene.id);
 
     const held = async () => pathsOf(await videoDetail(api, video.id));

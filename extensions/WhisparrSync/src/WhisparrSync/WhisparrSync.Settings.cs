@@ -19,12 +19,6 @@ public sealed partial class WhisparrSync
 {
     private void MapSettingsEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(HostConfigurationRoute,
-            (ICurrentPrincipalAccessor principal) => HostConfiguration(principal))
-            .WithName("WhisparrSyncGetHostConfiguration")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
-
         endpoints.MapPost(ConnectionTestRoute,
             (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
              ConnectionTestRunner runner, CancellationToken ct)
@@ -93,18 +87,6 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
             .DropsSetupReading();
     }
-
-    private Results<Ok<HostConfigurationView>, ForbiddenProblem> HostConfiguration(
-        ICurrentPrincipalAccessor principal)
-        => HasReadPermission(principal)
-            ? TypedResults.Ok(new HostConfigurationView(
-                ConfigurationResolved,
-                LibraryRootCount,
-                WorkerStartedAtUtc,
-                WorkerCancelledAtUtc,
-                ScanServiceResolved,
-                MetadataServerServiceResolved))
-            : new ForbiddenProblem();
 
     // A request naming neither an address nor a key tests the stored connection, which is the one
     // call allowed to record what it read: another pair may not reach the stored instance.

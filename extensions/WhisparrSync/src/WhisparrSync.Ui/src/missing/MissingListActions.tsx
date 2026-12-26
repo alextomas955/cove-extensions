@@ -18,7 +18,7 @@ import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import type { MissingPageView, WhisparrEntityKind } from "../wire";
+import type { MissingPageView } from "../wire";
 import { fillNames } from "./missingStatesLogic";
 
 // The border and fill are their own layer, because Cove emits no class that takes a border away
@@ -33,7 +33,6 @@ export function MissingListActions({
   onRefresh,
   onMonitorAll,
   onUnmonitorAll,
-  kind,
   catalogue,
   pageIsOutgoing,
   provider,
@@ -47,7 +46,6 @@ export function MissingListActions({
   onMonitorAll: () => void;
   /** Stops Whisparr wanting everything the same narrowing covers, once the reader has confirmed. */
   onUnmonitorAll: () => void;
-  kind: WhisparrEntityKind;
   /** The last page that answered, absent before one has. */
   catalogue?: MissingPageView;
   /** The catalogue answered an earlier view, so its figures are not the current list's. */
@@ -79,29 +77,22 @@ export function MissingListActions({
         reason={read.reading ? MISSING_LIST_IS_BEING_READ : null}
         onPress={onRefresh}
       />
-      {/* A studio's and a performer's catalogue is bounded by the entity, so the server can walk
-          it. A tag's spans the library and is unbounded, so the controls are absent rather than
-          disabled: nothing the reader can do would make them available. */}
-      {kind !== "tag" && (
-        <>
-          <ListAction
-            name={MISSING_MONITOR_ALL}
-            glyph={VERB_GLYPH.monitor}
-            reason={monitorAllReason}
-            onPress={() => {
-              setConfirming("monitor");
-            }}
-          />
-          <ListAction
-            name={MISSING_UNMONITOR_ALL}
-            glyph={VERB_GLYPH.unmonitor}
-            reason={monitorAllReason}
-            onPress={() => {
-              setConfirming("unmonitor");
-            }}
-          />
-        </>
-      )}
+      <ListAction
+        name={MISSING_MONITOR_ALL}
+        glyph={VERB_GLYPH.monitor}
+        reason={monitorAllReason}
+        onPress={() => {
+          setConfirming("monitor");
+        }}
+      />
+      <ListAction
+        name={MISSING_UNMONITOR_ALL}
+        glyph={VERB_GLYPH.unmonitor}
+        reason={monitorAllReason}
+        onPress={() => {
+          setConfirming("unmonitor");
+        }}
+      />
 
       {confirming !== null && catalogue !== undefined && (
         <PortaledConfirm

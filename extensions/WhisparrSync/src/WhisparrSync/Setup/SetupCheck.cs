@@ -47,8 +47,7 @@ internal sealed class SetupCheck(
         SetupCheckKind.MonitorNewItems,
     ];
 
-    /// <summary>Takes the reading. <paramref name="renamerActive"/> is null where Cove cannot say.</summary>
-    public async Task<SetupReading> RunAsync(bool? renamerActive, CancellationToken ct)
+    public async Task<SetupReading> RunAsync(bool renamerActive, CancellationToken ct)
     {
         var items = new List<SetupCheckItem>();
         var resolution = await OutboundPair.ResolveAsync(whisparr.Credentials, ct)
@@ -74,9 +73,7 @@ internal sealed class SetupCheck(
         items.Add(Item(
             SetupCheckKind.MetadataSource, source is null ? SetupFailureReason.SourceUnread : null));
         items.Add(source is { } read
-            ? Warned(
-                SetupCheckKind.MetadataServer,
-                await MetadataServerReasonAsync(read, ct).ConfigureAwait(false))
+            ? Warned(SetupCheckKind.MetadataServer, MetadataServerReason(read))
             : NotRun(SetupCheckKind.MetadataServer));
 
         var roots = await libraryPaths.RootFolderItemsAsync(connected, instance, items, ct)
@@ -206,15 +203,15 @@ internal sealed class SetupCheck(
     /// files. The instance's naming is turned off while Renamer is active, so a flag still on here is
     /// one that was not turned off.
     /// </remarks>
-    internal static SetupFailureReason? RenamingReason(bool? renamerActive, string? naming)
-        => renamerActive is not true
-            ? null
-            : RenamingFlags.In(naming) switch
+    internal static SetupFailureReason? RenamingReason(bool renamerActive, string? naming)
+        => renamerActive
+            ? RenamingFlags.In(naming) switch
             {
                 null => SetupFailureReason.RenamingUnreadable,
                 { Any: true } => SetupFailureReason.RenamingOn,
                 _ => null,
-            };
+            }
+            : null;
 
     private async Task<SetupFailureReason?> ConnectionReasonAsync(
         WhisparrBinding binding, CancellationToken ct)
@@ -229,21 +226,15 @@ internal sealed class SetupCheck(
             ConnectionFailureKind.NotConfigured => SetupFailureReason.NotConfigured,
             ConnectionFailureKind.Unreachable => SetupFailureReason.Unreachable,
             ConnectionFailureKind.KeyRejected => SetupFailureReason.KeyRejected,
-            ConnectionFailureKind.NotTheWhisparrApi => SetupFailureReason.NotWhisparr,
+            ConnectionFailureKind.NotWhisparr => SetupFailureReason.NotWhisparr,
             _ => SetupFailureReason.VersionNotManaged,
         };
     }
 
     // Without a server and its key, an import reaches Cove with no metadata merged into it, and no
     // provider catalogue can be read.
-    private async Task<SetupFailureReason?> MetadataServerReasonAsync(
-        MetadataSource source, CancellationToken ct)
-    {
-        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
-        return providers.Resolve(source, stored.MetadataProviderEndpoints) is null
-            ? SetupFailureReason.NoMetadataServer
-            : null;
-    }
+    private SetupFailureReason? MetadataServerReason(MetadataSource source)
+        => providers.Resolve(source) is null ? SetupFailureReason.NoMetadataServer : null;
 
     private async Task<SetupFailureReason?> CallbackReasonAsync(
         WhisparrBinding binding, CancellationToken ct)
@@ -275,9 +266,7 @@ internal sealed class SetupCheck(
             (stored, stillThere) => stillThere
                 ? stored with
                 {
-                    Connection = (stored.Connection ?? new WhisparrSyncConnection())
-                        with
-                    { CallbackRegistration = status },
+                    Connection = stored.ConnectionOrNew(clock.GetUtcNow()) with { CallbackRegistration = status },
                 }
                 : stored,
             ct).ConfigureAwait(false);

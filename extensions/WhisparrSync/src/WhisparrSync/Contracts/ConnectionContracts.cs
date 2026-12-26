@@ -33,21 +33,13 @@ public enum ConnectionFailureKind
     KeyRejected,
 
     /// <summary>Something answered, but not as the Whisparr API.</summary>
-    NotTheWhisparrApi,
+    NotWhisparr,
 
     /// <summary>
     /// The Whisparr API answered, on a version this product does not manage. Only a version whose
     /// major is 5 is managed.
     /// </summary>
     VersionNotManaged,
-}
-
-/// <summary>A setting a connection cannot be attempted without.</summary>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum ConnectionSetting
-{
-    Address,
-    ApiKey,
 }
 
 /// <summary>The result of one connection test, as the settings page reads it.</summary>
@@ -57,23 +49,18 @@ public enum ConnectionSetting
 /// an internal address learns which kind applied, never what answered.
 /// <para>
 /// <c>Version</c> is the instance's own version string, character for character as it sent it, and
-/// is present on a success and on a refusal that names the version found. <c>Branch</c> is the
-/// release branch the instance reports, echoed as information. <c>OtherApplication</c>
+/// is present on a success and on a refusal that names the version found. <c>OtherApplication</c>
 /// is the <c>appName</c> received when it was not this product's, so the refusal names what actually
-/// answered. <c>Address</c> has any credentials in it removed. <c>MissingSetting</c> is null on any
-/// kind other than <see cref="ConnectionFailureKind.NotConfigured"/>, and names the address when
-/// both are empty, so two runs of the same refusal read the same.
+/// answered. <c>Address</c> has any credentials in it removed.
 /// </para>
 /// </remarks>
 public sealed record ConnectionTestView(
     ConnectionFailureKind Kind,
     string? Version,
-    string? Branch,
     string? OtherApplication,
-    string? Address,
-    ConnectionSetting? MissingSetting)
+    string? Address)
 {
-    /// <summary>A refusal taken before any request was made, naming the setting that is empty.</summary>
-    public static ConnectionTestView NotConfigured(ConnectionSetting missing, string? address)
-        => new(ConnectionFailureKind.NotConfigured, null, null, null, address, missing);
+    /// <summary>A refusal taken before any request was made.</summary>
+    public static ConnectionTestView NotConfigured(string? address)
+        => new(ConnectionFailureKind.NotConfigured, null, null, address);
 }

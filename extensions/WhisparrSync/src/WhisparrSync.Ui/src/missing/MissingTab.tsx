@@ -1,8 +1,6 @@
 /**
- * The catalogue tab, registered once and mounted on all three entity page types.
- *
- * The host passes an entity id and a navigate callback and nothing else, so the kind is read from
- * the address. A route this tab does not recognise states that rather than guessing a kind.
+ * The catalogue tab of a studio's page and of a performer's page. The host passes a tab only the
+ * entity id and a navigate callback, so each page type has a component of its own.
  *
  * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
  * and would leak onto every host page.
@@ -17,9 +15,7 @@ import {
   catalogueStoppedShort,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHOSEN_QUALITY_PROFILE_GONE,
-  ENTRY_OFFER_NOT_READ,
   fillRefusal,
-  MISSING_PAGE_KIND_UNKNOWN,
   MISSING_SEARCH,
   MISSING_TITLE,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
@@ -34,17 +30,15 @@ import {
 } from "../common/ui/copy";
 import { catalogueGap, type CatalogueGap, type EntityCatalogueReading } from "./missingIngestLogic";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
 import { deriveGridState, fillNames, layoutFor, listNotReadSentence } from "./missingStatesLogic";
 import { selectionReport } from "./missingSelectionLogic";
 import type {
   MissingPageView,
-  MissingTrackOutcome,
   MissingUnmatchedVideos,
+  MonitorRefusalKind,
   WhisparrEntityKind,
 } from "../wire";
 import type { RunReport } from "../common/lib/runReport";
-import { readEntityKind } from "./entityKindLogic";
 import { ListPage, useMultiSelect, type FindFilter } from "@cove/runtime/components";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
@@ -63,32 +57,32 @@ import {
 import { MissingGrid } from "./MissingGrid";
 import { MissingListActions } from "./MissingListActions";
 import { MissingSelectionActions } from "./MissingSelectionActions";
-import { useMissing, type EntryOfferState, type MissingState, type TrackState } from "./useMissing";
+import { useMissing, type MissingState, type TrackState } from "./useMissing";
 import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 
 // Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
 const CARD_SIZE_ENTITY = "videos";
 
-// What the panel offers when the read of the offer did not arrive: nothing, and why. The read is
-// Cove's own route, so the sentence blames no other party.
-const OFFER_NOT_READ: MissingEntryChoice = {
-  rows: [],
-  reason: ENTRY_OFFER_NOT_READ,
-};
-
-// What each answer to the add that tracks the entity's catalogue says, with its name slots still to
-// fill. Total by type, so an outcome added to the wire enum fails this build.
-const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
-  added: "",
-  noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
-  noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
+// What each refusal of the add that tracks the entity's catalogue says, with its name slots still to
+// fill. Total by type, so a kind added to the wire enum fails this build.
+const TRACK_REFUSAL: Record<MonitorRefusalKind, string> = {
+  none: "",
+  notConfigured: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  callerMayNotReachThisEntity: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  noIdentityInThisNamespace: NO_PROVIDER_ID_FOR_ENTITY,
+  severalIdentitiesInThisNamespace: NO_PROVIDER_ID_FOR_ENTITY,
+  noQualityProfile: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
+  noRootFolder: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
-  refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
-  notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
-  notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
+  didNotReachWhisparr: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  instanceRefused: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  answerTooLargeToRead: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  metadataSourceNotRead: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  instanceHoldsNoSuchEntity: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  instanceDidNotReportTheChange: ADD_TO_WHISPARR_NOT_CONFIRMED,
 };
 
 // Red is for a refused press or a failed run only.
@@ -98,27 +92,9 @@ const REPORT_KIND: Record<RunReport["tone"], StatusKind> = {
   info: "muted",
 };
 
-// Null until the read of the offer has answered, so the panel's rows are never a guess. A read that
-// did not arrive opens the panel on the reason instead of leaving the press with no result.
-function entryChoiceOf(
-  offer: EntryOfferState,
-  provider: string,
-  entityName: string,
-): MissingEntryChoice | null {
-  switch (offer.kind) {
-    case "unread":
-    case "reading":
-      return null;
-    case "read":
-      return missingEntryChoice(offer.offer, provider, entityName);
-    case "failed":
-      return OFFER_NOT_READ;
-  }
-}
-
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
-    ? fillRefusal(fillNames(TRACK_REFUSAL[track.outcome], provider, entityName), track)
+    ? fillRefusal(fillNames(TRACK_REFUSAL[track.refusal], provider, entityName), track)
     : null;
 }
 
@@ -165,34 +141,19 @@ function unmatchedVideosAddress({ sourceDomain }: MissingUnmatchedVideos): strin
   return `${window.location.pathname}?${query.toString()}`;
 }
 
-export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>) {
-  const kind = readEntityKind(window.location.pathname);
-
-  if (kind === null) {
-    return (
-      <p className="rounded-xl border border-dashed border-border p-4 text-sm text-secondary">
-        {MISSING_PAGE_KIND_UNKNOWN}
-      </p>
-    );
-  }
-
-  return <MissingTabFor kind={kind} coveId={entityId} />;
+export function WhisparrStudioMissingTab({ entityId }: Readonly<{ entityId: number }>) {
+  return <MissingTab kind="studio" coveId={entityId} />;
 }
 
-function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
+export function WhisparrPerformerMissingTab({ entityId }: Readonly<{ entityId: number }>) {
+  return <MissingTab kind="performer" coveId={entityId} />;
+}
+
+function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, changeView] = useMissingUrlState();
 
-  const {
-    state,
-    refresh,
-    pressCard,
-    pressSelection,
-    markAll,
-    readEntryOffer,
-    entryOffer,
-    trackEntity,
-    track,
-  } = useMissing(kind, coveId, view);
+  const { state, refresh, pressCard, pressSelection, markAll, clearTrack, trackEntity, track } =
+    useMissing(kind, coveId, view);
   // Where the add control that opened the panel sits, or null while the panel is closed.
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
   const setup = useSetup().state;
@@ -256,7 +217,6 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       onUnmonitorAll={() => {
         markAll("unmonitor");
       }}
-      kind={kind}
       catalogue={page ?? undefined}
       pageIsOutgoing={state.pageIsOutgoing}
       provider={provider}
@@ -286,10 +246,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           add: {
             onAdd: (anchor) => {
               setChoosingAt(anchor);
-              readEntryOffer();
+              clearTrack();
             },
             inFlight: track.kind === "inFlight",
-            offerReading: entryOffer.kind === "reading",
             setupReason,
             refusal: addRefusal(track, provider, entityName),
           },
@@ -317,16 +276,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       />
     );
 
-  const entryChoice = entryChoiceOf(entryOffer, provider, entityName);
-  const entryPanel = choosingAt !== null && entryChoice !== null && (
+  const entryPanel = choosingAt !== null && (
     <MissingEntryDialog
       // The layouts draw this at different places among their children. The key keeps an open
       // confirmation when a read changes the layout.
       key="entryPanel"
       kind={kind}
       anchor={choosingAt}
-      coveLinks={coveLinks}
-      choice={entryChoice}
       onChoose={(mode) => {
         setChoosingAt(null);
         if (mode !== null) trackEntity(mode);

@@ -228,7 +228,7 @@ public sealed partial class WhisparrSync
                     resolved,
                     identities,
                     owner._log,
-                    batch.Scope ?? resolved.DefaultMonitorScope,
+                    batch.Scope ?? MonitorScope.FutureScenes,
                     EntityRootIn(services, resolved, FilesOfEntity(batch.Kind, coveId)),
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(

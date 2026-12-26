@@ -12,51 +12,6 @@
     }
   ],
   "paths": {
-    "/api/extensions/com.alextomas955.whisparrsync/host-configuration": {
-      "get": {
-        "tags": [
-          "WhisparrSync"
-        ],
-        "operationId": "WhisparrSyncGetHostConfiguration",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HostConfigurationView"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/extensions/com.alextomas955.whisparrsync/connection/test": {
       "post": {
         "tags": [
@@ -1782,20 +1737,6 @@
               "type": "integer",
               "format": "int32"
             }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "filters",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1930,73 +1871,6 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/missing/entry": {
-      "get": {
-        "tags": [
-          "WhisparrSync"
-        ],
-        "operationId": "WhisparrSyncGetMissingEntryOffer",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "coveId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MissingEntryOffer"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request"
-          },
-          "403": {
-            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/missing/track": {
       "post": {
         "tags": [
@@ -2026,17 +1900,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/MissingEntryRequest"
-                  }
-                ]
+                "$ref": "#/components/schemas/MissingEntryRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -3597,7 +3465,6 @@
           "id",
           "status",
           "progress",
-          "subTask",
           "error",
           "summary",
           "entitiesTotal",
@@ -3616,12 +3483,6 @@
           "progress": {
             "type": "number",
             "format": "double"
-          },
-          "subTask": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "error": {
             "type": [
@@ -3668,7 +3529,8 @@
       "CallbackSecretPosition": {
         "enum": [
           "address",
-          "outOfBand"
+          "outOfBand",
+          null
         ]
       },
       "CallbackView": {
@@ -3741,15 +3603,8 @@
           "notConfigured",
           "unreachable",
           "keyRejected",
-          "notTheWhisparrApi",
+          "notWhisparr",
           "versionNotManaged"
-        ]
-      },
-      "ConnectionSetting": {
-        "enum": [
-          "address",
-          "apiKey",
-          null
         ]
       },
       "ConnectionTestRequest": {
@@ -3777,10 +3632,8 @@
         "required": [
           "kind",
           "version",
-          "branch",
           "otherApplication",
-          "address",
-          "missingSetting"
+          "address"
         ],
         "type": "object",
         "properties": {
@@ -3788,12 +3641,6 @@
             "$ref": "#/components/schemas/ConnectionFailureKind"
           },
           "version": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "branch": {
             "type": [
               "null",
               "string"
@@ -3809,16 +3656,6 @@
             "type": [
               "null",
               "string"
-            ]
-          },
-          "missingSetting": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ConnectionSetting"
-              }
             ]
           }
         }
@@ -4112,56 +3949,12 @@
           "didNotReachWhisparr"
         ]
       },
-      "HostConfigurationView": {
-        "required": [
-          "configurationResolved",
-          "libraryRootCount",
-          "workerStartedAtUtc",
-          "workerCancelledAtUtc",
-          "scanServiceResolved",
-          "metadataServerServiceResolved"
-        ],
-        "type": "object",
-        "properties": {
-          "configurationResolved": {
-            "type": "boolean"
-          },
-          "libraryRootCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "workerStartedAtUtc": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "workerCancelledAtUtc": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "scanServiceResolved": {
-            "type": "boolean"
-          },
-          "metadataServerServiceResolved": {
-            "type": "boolean"
-          }
-        }
-      },
       "ImportAcknowledgement": {
         "required": [
-          "secretPosition",
           "outcome"
         ],
         "type": "object",
         "properties": {
-          "secretPosition": {
-            "$ref": "#/components/schemas/CallbackSecretPosition"
-          },
           "outcome": {
             "$ref": "#/components/schemas/ImportEventOutcome"
           }
@@ -4246,8 +4039,8 @@
           "notPlacedInLibrary",
           "outsideWhisparrRootFolders",
           "noWhisparrRootFolders",
+          "whisparrRootFoldersNotRead",
           "noLibraryFolders",
-          "importUnavailable",
           "ambiguousIdentity",
           "heldWithoutScene",
           "heldByAnotherVideo"
@@ -4487,7 +4280,6 @@
           "studioName",
           "description",
           "performers",
-          "tags",
           "state"
         ],
         "type": "object",
@@ -4534,12 +4326,6 @@
               "$ref": "#/components/schemas/MissingPerformerChip"
             }
           },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "state": {
             "$ref": "#/components/schemas/MissingSceneState"
           },
@@ -4583,21 +4369,10 @@
           "monitorAllScenes"
         ]
       },
-      "MissingEntryOffer": {
-        "required": [
-          "modes"
-        ],
-        "type": "object",
-        "properties": {
-          "modes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MissingEntryMode"
-            }
-          }
-        }
-      },
       "MissingEntryRequest": {
+        "required": [
+          "mode"
+        ],
         "type": "object",
         "properties": {
           "mode": {
@@ -4609,8 +4384,7 @@
         "required": [
           "key",
           "label",
-          "values",
-          "reportedValueCount"
+          "values"
         ],
         "type": "object",
         "properties": {
@@ -4625,10 +4399,6 @@
             "items": {
               "$ref": "#/components/schemas/MissingFacetValue"
             }
-          },
-          "reportedValueCount": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },
@@ -4741,26 +4511,11 @@
           "whisparrExclusionsNotRead"
         ]
       },
-      "MissingSceneActionRefusal": {
-        "enum": [
-          "none",
-          "didNotReachWhisparr",
-          "instanceRefused",
-          "answerTooLargeToRead",
-          "instanceOffersNoQualityProfile",
-          "instanceOffersNoRootFolder",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "whisparrHasNoEntryForScene",
-          "sceneIsExcluded",
-          "searchNotConfirmed"
-        ]
-      },
       "MissingSceneActionResult": {
         "required": [
           "state",
-          "refusal"
+          "refusal",
+          "searchIsWithWhisparr"
         ],
         "type": "object",
         "properties": {
@@ -4768,7 +4523,10 @@
             "$ref": "#/components/schemas/MissingSceneState"
           },
           "refusal": {
-            "$ref": "#/components/schemas/MissingSceneActionRefusal"
+            "$ref": "#/components/schemas/SceneRefusalKind"
+          },
+          "searchIsWithWhisparr": {
+            "type": "boolean"
           },
           "goneQualityProfile": {
             "type": [
@@ -4795,24 +4553,22 @@
       "MissingTrackOutcome": {
         "enum": [
           "added",
-          "noIdentifier",
-          "noAddDefaults",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "refused",
-          "notStarted",
+          "notAdded",
           "notConfirmed"
         ]
       },
       "MissingTrackResult": {
         "required": [
-          "outcome"
+          "outcome",
+          "refusal"
         ],
         "type": "object",
         "properties": {
           "outcome": {
             "$ref": "#/components/schemas/MissingTrackOutcome"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/MonitorRefusalKind"
           },
           "goneQualityProfile": {
             "type": [
@@ -5631,8 +5387,7 @@
       "WhisparrEntityKind": {
         "enum": [
           "studio",
-          "performer",
-          "tag"
+          "performer"
         ]
       },
       "WhisparrEntityState": {
@@ -5702,10 +5457,7 @@
         "type": "object",
         "properties": {
           "renamerActive": {
-            "type": [
-              "null",
-              "boolean"
-            ]
+            "type": "boolean"
           },
           "renameMoviesTurnedOff": {
             "type": "boolean"

@@ -43,7 +43,6 @@ public sealed partial class WhisparrSync
     {
         Migration(WhisparrCredentialSchema.Migration001Name, WhisparrCredentialSchema.Migration001UpSql);
         Migration(WhisparrSecretSchema.Migration002Name, WhisparrSecretSchema.Migration002UpSql);
-        Migration(WhisparrCredentialSchema.Migration003Name, WhisparrCredentialSchema.Migration003UpSql);
-        Migration(ListedPerformerSchema.Migration004Name, ListedPerformerSchema.Migration004UpSql);
+        Migration(ListedPerformerSchema.Migration003Name, ListedPerformerSchema.Migration003UpSql);
     }
 }

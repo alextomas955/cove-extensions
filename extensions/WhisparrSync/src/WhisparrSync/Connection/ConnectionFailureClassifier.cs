@@ -61,13 +61,13 @@ public static class ConnectionFailureClassifier
 
         if (!IsJsonMediaType(observation.ContentType))
         {
-            return ConnectionFailureKind.NotTheWhisparrApi;
+            return ConnectionFailureKind.NotWhisparr;
         }
 
         // A problem+json body reaches here, parses, and fails on the absent version.
         if (observation.Document is not { } document || string.IsNullOrWhiteSpace(document.Version))
         {
-            return ConnectionFailureKind.NotTheWhisparrApi;
+            return ConnectionFailureKind.NotWhisparr;
         }
 
         // A negative test, so it cannot mis-refuse a real Whisparr, whose appName is measured.
@@ -76,9 +76,8 @@ public static class ConnectionFailureClassifier
             return ConnectionFailureKind.VersionNotManaged;
         }
 
-        // The detector owns the version-major reading, so the refusal and the success are decided
-        // from one place.
-        return VersionDetector.Read(document).Managed
+        // The version's major decides, and nothing else the document says.
+        return document.Version.StartsWith("5.", StringComparison.Ordinal)
             ? ConnectionFailureKind.Connected
             : ConnectionFailureKind.VersionNotManaged;
     }

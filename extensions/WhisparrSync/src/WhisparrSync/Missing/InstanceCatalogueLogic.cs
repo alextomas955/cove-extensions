@@ -117,8 +117,7 @@ internal static class InstanceCatalogueLogic
                 [
                     new MissingFacetValue(MonitoredStatus, "Monitored"),
                     new MissingFacetValue(UnmonitoredStatus, "Unmonitored"),
-                ],
-                2));
+                ]));
         }
 
         if (performers.Count > 0)
@@ -127,13 +126,13 @@ internal static class InstanceCatalogueLogic
                 .OrderBy(entry => entry.Value, StringComparer.OrdinalIgnoreCase)
                 .Select(entry => new MissingFacetValue(entry.Key, entry.Value))
                 .ToArray();
-            menus.Add(new MissingFacetMenu(PerformerFacet, "Performer", values, values.Length));
+            menus.Add(new MissingFacetMenu(PerformerFacet, "Performer", values));
         }
 
         if (tags.Count > 0)
         {
             var values = tags.Select(tag => new MissingFacetValue(tag, tag)).ToArray();
-            menus.Add(new MissingFacetMenu(TagFacet, "Tag", values, values.Length));
+            menus.Add(new MissingFacetMenu(TagFacet, "Tag", values));
         }
 
         return menus;

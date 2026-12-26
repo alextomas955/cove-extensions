@@ -39,13 +39,6 @@ internal sealed class EntityNamePort(DbContext db)
                     row.Name, row.Aliases.Select(alias => alias.Alias).ToList()))
                 .FirstOrDefaultAsync(ct)
                 .ConfigureAwait(false),
-            WhisparrEntityKind.Tag => await db.Set<Tag>()
-                .AsNoTracking()
-                .Where(row => row.Id == coveId)
-                .Select(row => new EntityName(
-                    row.Name, row.Aliases.Select(alias => alias.Alias).ToList()))
-                .FirstOrDefaultAsync(ct)
-                .ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
 }

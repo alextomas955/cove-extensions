@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 
@@ -33,7 +32,6 @@ public sealed class ProviderRequestLimitTests
             => new StashDbCatalogue(
                 new HttpClient(stashDb),
                 new ProviderEndpointPort(config),
-                new OptionsStore(new FakeStore(), NullLogger.Instance),
                 pacer,
                 NullLogger.Instance)
                 .ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "a-studio"), ct);

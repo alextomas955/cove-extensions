@@ -1,7 +1,5 @@
-using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Cove.Sdk;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,7 +15,6 @@ using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
-using CoveConfiguration = Cove.Core.Interfaces.CoveConfiguration;
 
 namespace WhisparrSync;
 
@@ -27,22 +24,12 @@ public sealed partial class WhisparrSync : FullExtensionBase
     // (IManifestAware.ApplyManifest) before it reads any of them. The host reads each value straight
     // off the property, so an override declared here overrides the manifest silently.
 
-    private CoveConfiguration? _coveConfig;
-
     // Null until InitializeAsync, which the host calls before it dispatches any event.
     private IServiceScopeFactory? _scopes;
 
     // Defaults to a no-op logger so the generated [LoggerMessage] methods never dereference null.
     // The generator binds to this field by its ILogger type.
     private ILogger _log = NullLogger.Instance;
-
-    private bool ConfigurationResolved => _coveConfig is not null;
-
-    private bool ScanServiceResolved { get; set; }
-
-    private bool MetadataServerServiceResolved { get; set; }
-
-    private int LibraryRootCount => CoveLibraryPort.ReadLibraryRoots(_coveConfig).Count;
 
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
@@ -87,7 +74,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<CredentialPort>();
-        services.AddScoped(services => new HostLockdownPort(services.GetService<CoveConfiguration>()));
         services.AddScoped<CallbackSecretPort>();
         services.AddScoped(services => new NotificationPort(
             services.GetRequiredService<WhisparrClientSource>(),
@@ -109,14 +95,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<ReportedRootPort>();
 
-        // Both host services are optional: a container that cannot produce one still builds the
-        // port, and the ingest reports the refusal instead of failing to resolve.
-        services.AddScoped(services => new CoveLibraryPort(
-            services.GetRequiredService<DbContext>(),
-            services.GetService<IScanService>(),
-            services.GetService<IMetadataServerService>(),
-            _coveConfig,
-            _log));
+        services.AddScoped<CoveLibraryPort>();
         // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
         // batch held per scope would be a batch per delivery.
         services.AddSingleton<FollowUpScanCoalescer>();
@@ -169,52 +148,12 @@ public sealed partial class WhisparrSync : FullExtensionBase
     public override async Task InitializeAsync(
         IServiceProvider services, CancellationToken ct = default)
     {
-        // Both are taken with GetService: a host that forwards neither must still load the
-        // extension, and what is missing is reported rather than thrown on.
-        _log = services.GetService<ILogger<WhisparrSync>>() ?? _log;
-        _coveConfig = services.GetService<CoveConfiguration>();
+        _log = services.GetRequiredService<ILogger<WhisparrSync>>();
         _scopes = services.GetRequiredService<IServiceScopeFactory>();
-        if (_coveConfig is null)
-        {
-            LogNoCoveConfiguration();
-        }
-
-        ScanServiceResolved = CanObtain<IScanService>(services);
-        if (!ScanServiceResolved)
-        {
-            LogNoScanService();
-        }
-
-        MetadataServerServiceResolved = CanObtain<IMetadataServerService>(services);
-        if (!MetadataServerServiceResolved)
-        {
-            LogNoMetadataServerService();
-        }
-
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 
     // A factory over this instance: the host hands an extension its store through
     // IStatefulExtension.SetStore and registers it in no container.
     internal OptionsStore NewOptionsStore() => new(Store, _log);
-
-    // The host copies its own scoped registrations into the extension container and builds it
-    // with scope validation on, so resolving one from the provider handed to InitializeAsync throws
-    // and the throw disables the extension. The instance is discarded: a scoped one kept in a field
-    // outlives its scope.
-    private static bool CanObtain<T>(IServiceProvider services)
-        where T : class
-    {
-        try
-        {
-            using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateScope();
-            return scope.ServiceProvider.GetService<T>() is not null;
-        }
-#pragma warning disable CA1031 // Load-time probe: an unobtainable service is the answer, not a fault.
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            return false;
-        }
-    }
 }

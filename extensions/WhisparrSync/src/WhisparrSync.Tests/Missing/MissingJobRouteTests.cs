@@ -70,20 +70,6 @@ public sealed class MissingJobRouteTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    // The list of a tag is a part of the whole library, so nothing limits how many scenes it has.
-    [Theory]
-    [InlineData(MissingJobs.MonitorAll)]
-    [InlineData(MissingJobs.UnmonitorAll)]
-    public async Task EveryListedSceneOfATagIsRefusedAndNoJobIsQueued(string route)
-    {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
-
-        var answered = await host.PostRawAsync("entity/tag/1/missing/" + route);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
     private static object Body(string verb, int ticked)
         => new { providerSceneIds = Enumerable.Range(0, ticked).Select(at => $"a{at}"), verb };
 }

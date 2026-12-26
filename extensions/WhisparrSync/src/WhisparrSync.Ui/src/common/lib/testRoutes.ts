@@ -66,11 +66,6 @@ type Operation =
       Wire.WhisparrSyncMonitorMissingSelectionData,
       Wire.WhisparrSyncMonitorMissingSelectionResponses
     >
-  | On<
-      "GET",
-      Wire.WhisparrSyncGetMissingEntryOfferData,
-      Wire.WhisparrSyncGetMissingEntryOfferResponses
-    >
   | On<"POST", Wire.WhisparrSyncTrackMissingEntryData, Wire.WhisparrSyncTrackMissingEntryResponses>
   | On<"POST", Wire.WhisparrSyncMonitorAllMissingData, Wire.WhisparrSyncMonitorAllMissingResponses>
   | On<

@@ -244,7 +244,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     public Task StoreOptionsAsync(WhisparrSyncOptions options)
         => Extension.NewOptionsStore().SaveAsync(options, Ct);
 
-    /// <summary>Stores a settings blob as an earlier version, or an edit by hand, left it.</summary>
+    /// <summary>Stores a settings blob as an edit by hand left it.</summary>
     public Task StoreBlobAsync(string blob) => Store.SetAsync(OptionsStore.Key, blob, Ct);
 
     /// <summary>The settings as Cove keeps them, or null where none are kept.</summary>
@@ -300,7 +300,13 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     private async Task ConnectAsync()
     {
-        await StoreOptionsAsync(new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() });
+        await StoreOptionsAsync(new WhisparrSyncOptions
+        {
+            Connection = new WhisparrSyncConnection
+            {
+                BackstopWatermarkUtc = Services.GetRequiredService<TimeProvider>().GetUtcNow(),
+            },
+        });
         await using var db = NewContext();
         db.Add(new WhisparrCredentialEntity
         {

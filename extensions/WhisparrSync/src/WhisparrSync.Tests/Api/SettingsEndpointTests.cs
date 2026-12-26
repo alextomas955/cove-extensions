@@ -173,7 +173,7 @@ public sealed class SettingsEndpointTests
     [InlineData(false)]
     public async Task ASaveReplacesStoredSettingsThatCannotBeRead(bool linkAfterScan)
     {
-        const string unreadable = """{"backstopIntervalSeconds":"every so often"}""";
+        const string unreadable = """{"upgradeBehavior":"every so often"}""";
         await using var host = await WhisparrSyncHost.StartAsync();
         await host.StoreBlobAsync(unreadable);
 
@@ -211,7 +211,12 @@ public sealed class SettingsEndpointTests
         var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
         await host.StoreOptionsAsync(new WhisparrSyncOptions
         {
-            Connection = new WhisparrSyncConnection { RecordedVersion = Version, LastReachableAtUtc = Reached },
+            Connection = new WhisparrSyncConnection
+            {
+                BackstopWatermarkUtc = Now,
+                RecordedVersion = Version,
+                LastReachableAtUtc = Reached,
+            },
         });
         return host;
     }

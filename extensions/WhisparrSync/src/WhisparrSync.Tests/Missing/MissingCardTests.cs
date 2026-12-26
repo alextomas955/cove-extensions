@@ -16,7 +16,6 @@ public sealed class MissingCardTests
         await using var host = await StartAsync();
         var scene = Hold(host, "a", date: "2024-06-01");
         scene["images"] = new JsonArray(new JsonObject { ["url"] = "/MediaCover/1/poster.jpg", ["remoteUrl"] = Picture + "a" });
-        scene["genres"] = new JsonArray("Drama");
         scene["performerForeignIds"] = new JsonArray("p-1");
         scene["performerNames"] = new JsonArray("Ada Byron");
         Hold(host, "b", date: "2020-01-01")["monitored"] = false;
@@ -40,7 +39,6 @@ public sealed class MissingCardTests
                 "Example Studio",
                 "An invented scene.",
                 [new MissingPerformerChip("p-1", "Ada Byron")],
-                ["Drama"],
                 MissingSceneState.Monitored,
                 new SceneDownload(SceneDownloadStage.Downloading, 45),
                 "http://whisparr:6969/movie/a"),

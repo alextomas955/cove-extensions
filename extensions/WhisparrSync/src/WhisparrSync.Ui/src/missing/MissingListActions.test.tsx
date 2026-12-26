@@ -24,7 +24,6 @@ const NOT_YET_READ: AsyncRead = { reading: true, failed: false, hasContent: fals
 afterEach(cleanup);
 
 interface Over {
-  kind?: "studio" | "performer" | "tag";
   catalogueSize?: number;
   view?: Partial<MissingPageView>;
   runUnderWay?: boolean;
@@ -51,7 +50,6 @@ function actions(
       onUnmonitorAll={onUnmonitorAll}
       setupReason={setupReason}
       runUnderWay={over.runUnderWay ?? false}
-      kind={over.kind ?? "studio"}
       read={over.read ?? READ}
       pageIsOutgoing={over.pageIsOutgoing ?? false}
       provider="StashDB"
@@ -147,23 +145,6 @@ test("cancelling the confirmation sends nothing", async () => {
 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(started).toEqual([]);
-});
-
-test("a tag page draws no whole-catalogue control at all", () => {
-  const { container } = mountActions({ kind: "tag" });
-
-  expect(screen.queryByRole("button", { name: MISSING_MONITOR_ALL })).toBeNull();
-  expect(screen.queryByRole("button", { name: MISSING_UNMONITOR_ALL })).toBeNull();
-  expect(container.textContent).not.toContain(MISSING_MONITOR_ALL);
-  expect(container.textContent).not.toContain(MISSING_UNMONITOR_ALL);
-});
-
-test("a performer page offers an enabled whole-catalogue control", () => {
-  mountActions({ kind: "performer", catalogueSize: 12 });
-
-  expect(
-    screen.getByRole("button", { name: MISSING_MONITOR_ALL }).getAttribute("aria-disabled"),
-  ).toBeNull();
 });
 
 // A refused read answers size 0 as well, so the size alone would call an unread list empty.

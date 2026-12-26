@@ -187,9 +187,7 @@ public sealed partial class WhisparrSync
             (stored, stillThere) => stillThere
                 ? stored with
                 {
-                    Connection = (stored.Connection ?? new WhisparrSyncConnection())
-                        with
-                    { LastLibrarySyncAtUtc = now },
+                    Connection = stored.ConnectionOrNew(now) with { LastLibrarySyncAtUtc = now },
                 }
                 : stored,
             ct).ConfigureAwait(false);

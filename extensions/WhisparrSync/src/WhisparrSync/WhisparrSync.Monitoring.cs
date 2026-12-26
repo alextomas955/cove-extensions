@@ -88,8 +88,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind)
-            || !MonitorsKind(entityKind))
+        if (!TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -136,8 +135,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryReadEntity(route, out var entityKind)
-            || !MonitorsKind(entityKind))
+        if (!TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -148,16 +146,12 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        // The stored default rather than the instance's own, read off the load that resolved the
-        // connection rather than through a second one.
-        var scope = request.Scope ?? target.DefaultMonitorScope;
-
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(entityKind, coveId),
             target,
             identities,
             log,
-            scope,
+            request.Scope ?? MonitorScope.FutureScenes,
             EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)),
             ct).ConfigureAwait(false);
 
@@ -198,8 +192,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind)
-            || !MonitorsKind(entityKind))
+        if (!TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -282,8 +275,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind)
-            || !MonitorsKind(entityKind))
+        if (!TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }

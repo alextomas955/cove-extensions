@@ -9,20 +9,6 @@ namespace WhisparrSync.Tests.Options;
 public sealed class AdvancedOptionDefaultsTests
 {
     [Fact]
-    public void TheDefaultMonitorScopeIsFutureScenes()
-        => Assert.Equal(MonitorScope.FutureScenes, new WhisparrSyncOptions().DefaultMonitorScope);
-
-    // A blank endpoint means the provider's standard address.
-    [Fact]
-    public void BothMetadataProviderEndpointsAreBlankByDefault()
-    {
-        var endpoints = new WhisparrSyncOptions().MetadataProviderEndpoints;
-
-        Assert.Equal("", endpoints.StashDb);
-        Assert.Equal("", endpoints.ThePornDb);
-    }
-
-    [Fact]
     public void TheCallbackHostIsBlankByDefault()
         => Assert.Equal("", new WhisparrSyncOptions().CallbackHost);
 
@@ -34,13 +20,6 @@ public sealed class AdvancedOptionDefaultsTests
     [Fact]
     public void ThePerformersInWhisparrDefaultToThoseInScenesYouOwn()
         => Assert.Equal(PerformersInWhisparr.InScenesYouOwn, new WhisparrSyncOptions().PerformersInWhisparr);
-
-    [Fact]
-    public void TheBackstopIntervalDefaultsToFifteenMinutes()
-    {
-        Assert.Equal(900, new WhisparrSyncOptions().BackstopIntervalSeconds);
-        Assert.Equal(TimeSpan.FromMinutes(15), new WhisparrSyncOptions().BackstopInterval);
-    }
 
     [Fact]
     public void ThereAreNoRefusalsByDefault()
@@ -67,12 +46,9 @@ public sealed class AdvancedOptionDefaultsTests
         await using var host = await WhisparrSyncHost.StartAsync();
         var configured = (await host.StoredOptionsAsync()) with
         {
-            DefaultMonitorScope = MonitorScope.AllScenes,
-            MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
             PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
-            BackstopIntervalSeconds = 60,
             ImportHealth = new ImportHealthAggregate { RecordsContained = 2 },
             InstanceSettings = new()
             {

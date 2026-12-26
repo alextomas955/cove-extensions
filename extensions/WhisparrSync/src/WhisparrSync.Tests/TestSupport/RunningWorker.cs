@@ -1,6 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Options;
-
 namespace WhisparrSync.Tests.TestSupport;
 
 /// <summary>The extension's worker, running as Cove runs it and woken when a case says so.</summary>
@@ -10,22 +7,20 @@ namespace WhisparrSync.Tests.TestSupport;
 /// </remarks>
 internal sealed class RunningWorker : IAsyncDisposable
 {
-    public static readonly TimeSpan Period = TimeSpan.FromSeconds(WhisparrSyncOptions.BackstopIntervalFloorSeconds);
+    public static readonly TimeSpan Period = TimeSpan.FromSeconds(30);
 
-    public static readonly TimeSpan PassInterval =
-        TimeSpan.FromSeconds(WhisparrSyncOptions.DefaultBackstopIntervalSeconds);
+    public static readonly TimeSpan PassInterval = TimeSpan.FromMinutes(15);
 
     private readonly CancellationTokenSource _stopping = new();
     private readonly SemaphoreSlim _taken = new(0);
     private readonly MovableClock _clock;
     private readonly HandTimer _timer;
-    private bool _readTheInterval;
 
     private RunningWorker(WhisparrSyncHost host)
     {
         _clock = host.Clock;
         _timer = new HandTimer(this);
-        Body = host.Extension.RunAsync(new Watched(host.Services, this), _stopping.Token);
+        Body = host.Extension.RunAsync(new WithItsOwnClock(host.Services, this), _stopping.Token);
     }
 
     /// <summary>What Cove holds while the worker runs.</summary>
@@ -62,7 +57,7 @@ internal sealed class RunningWorker : IAsyncDisposable
         await TakenAsync();
     }
 
-    /// <summary>Wakes it once the default interval has gone by, so the wake runs a pass.</summary>
+    /// <summary>Wakes it once the time between two passes has gone by, so the wake runs a pass.</summary>
     public Task PassAsync() => WakeAsync(PassInterval);
 
     /// <summary>Fires the timer and waits for nothing.</summary>
@@ -99,62 +94,24 @@ internal sealed class RunningWorker : IAsyncDisposable
         _taken.Dispose();
     }
 
-    // The body reads the time once on each wake just after it has read the interval.
-    private void TimeRead()
-    {
-        if (_readTheInterval)
-        {
-            _readTheInterval = false;
-            _taken.Release();
-        }
-    }
-
-    // Answers the worker's own clock, and sees which service the body itself takes from a scope.
-    private sealed class Watched(IServiceProvider inner, RunningWorker worker) : IServiceProvider
+    private sealed class WithItsOwnClock(IServiceProvider inner, RunningWorker worker) : IServiceProvider
     {
         public object? GetService(Type serviceType)
-        {
-            if (serviceType == typeof(TimeProvider))
-            {
-                return new WorkerClock(worker);
-            }
-
-            if (serviceType == typeof(OptionsStore))
-            {
-                worker._readTheInterval = true;
-            }
-
-            return inner.GetService(serviceType) is IServiceScopeFactory scopes
-                ? new WatchedScopes(scopes, worker)
-                : inner.GetService(serviceType);
-        }
+            => serviceType == typeof(TimeProvider) ? new WorkerClock(worker) : inner.GetService(serviceType);
     }
 
-    private sealed class WatchedScopes(IServiceScopeFactory inner, RunningWorker worker) : IServiceScopeFactory
-    {
-        public IServiceScope CreateScope() => new WatchedScope(inner.CreateAsyncScope(), worker);
-    }
-
-    private sealed class WatchedScope(AsyncServiceScope inner, RunningWorker worker)
-        : IServiceScope, IAsyncDisposable
-    {
-        public IServiceProvider ServiceProvider { get; } = new Watched(inner.ServiceProvider, worker);
-
-        public void Dispose() => inner.Dispose();
-
-        public ValueTask DisposeAsync() => inner.DisposeAsync();
-    }
-
+    // The body reads its clock once on each wake, after what each wake does and before a pass.
     private sealed class WorkerClock(RunningWorker worker) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow()
         {
-            worker.TimeRead();
+            worker._taken.Release();
             return worker._clock.GetUtcNow();
         }
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
+            Assert.Equal((Period, Period), (dueTime, period));
             worker._timer.Fires = () => callback(state);
             return worker._timer;
         }

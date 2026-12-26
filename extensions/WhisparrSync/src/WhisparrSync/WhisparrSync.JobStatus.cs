@@ -40,7 +40,6 @@ public sealed partial class WhisparrSync
         {
             WhisparrEntityKind.Studio => "one studio",
             WhisparrEntityKind.Performer => "one performer",
-            WhisparrEntityKind.Tag => "one tag",
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }

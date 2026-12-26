@@ -13,7 +13,6 @@ public sealed partial class WhisparrSync
     {
         WhisparrEntityKind.Studio => Permissions.StudiosRead,
         WhisparrEntityKind.Performer => Permissions.PerformersRead,
-        WhisparrEntityKind.Tag => Permissions.TagsRead,
         _ => throw new ArgumentOutOfRangeException(
             nameof(kind), kind, "This is not an entity kind this product expresses."),
     };
@@ -22,7 +21,6 @@ public sealed partial class WhisparrSync
     {
         WhisparrEntityKind.Studio => EntityKinds.Studio,
         WhisparrEntityKind.Performer => EntityKinds.Performer,
-        WhisparrEntityKind.Tag => EntityKinds.Tag,
         _ => throw new ArgumentOutOfRangeException(
             nameof(kind), kind, "This is not an entity kind this product expresses."),
     };

@@ -67,8 +67,8 @@ public enum SceneRefusalKind
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceOffersNoRootFolder"/>, which is the instance offering no
-    /// root at all. Here what is unsettled is which of those roots holds this scene's files, which
-    /// is a folder mapping rather than a Whisparr setting.
+    /// root at all. Here the instance offers one, and what is not known is where the instance sees
+    /// the library folder. A person states that in the settings of this extension, not in Whisparr.
     /// </remarks>
     NoAgreedRootForThisEntity,
 

@@ -53,8 +53,7 @@ internal sealed class ConnectionTestRunner(
         var resolution = await OutboundPair.ResolveAsync(credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
-            return ConnectionTestView.NotConfigured(
-                resolution.Missing!.Value, resolution.Address?.ToString());
+            return ConnectionTestView.NotConfigured(resolution.Address?.ToString());
         }
 
         var view = await tester
@@ -78,7 +77,7 @@ internal sealed class ConnectionTestRunner(
             credentials,
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => stillThere
-                ? fresh with { Connection = Recording(fresh.Connection ?? new WhisparrSyncConnection()) }
+                ? fresh with { Connection = Recording(fresh.ConnectionOrNew(now)) }
                 : fresh,
             ct).ConfigureAwait(false);
         return view;

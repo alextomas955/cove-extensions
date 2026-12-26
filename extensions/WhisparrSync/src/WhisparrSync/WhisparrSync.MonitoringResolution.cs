@@ -24,7 +24,6 @@ public sealed partial class WhisparrSync
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
         WhisparrInstance Instance,
-        MonitorScope DefaultMonitorScope,
         MetadataSource? Source,
         bool SourceAnswered,
         Uri PageAddress)
@@ -47,11 +46,6 @@ public sealed partial class WhisparrSync
                 _ => MonitorRefusalKind.MetadataSourceNotRead,
             };
     }
-
-    // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any
-    // of the verbs below can be reached for one.
-    private static bool MonitorsKind(WhisparrEntityKind kind)
-        => kind is WhisparrEntityKind.Studio or WhisparrEntityKind.Performer;
 
     // The identity a verb names the entity by, in the target's source. A target whose source was not
     // read answers why, which every verb already reports.
@@ -111,7 +105,6 @@ public sealed partial class WhisparrSync
         return new MonitoringTarget(
             binding,
             instances(binding),
-            stored.DefaultMonitorScope,
             source.Source,
             source.Answered,
             WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding))

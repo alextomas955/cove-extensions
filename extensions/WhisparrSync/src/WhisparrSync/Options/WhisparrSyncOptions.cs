@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
@@ -113,9 +112,8 @@ public sealed record WhisparrSyncConnection
 
     /// <summary>The date of the newest history record the last backstop pass saw.</summary>
     /// <remarks>
-    /// A save that connects an address sets it to the time of the save. A pass that finds it null,
-    /// on a record written before saves set it, writes a fresh mark at the current position and
-    /// imports nothing.
+    /// A new record carries the time it was made, so the first pass reads back to the moment Cove
+    /// connected and imports nothing older.
     /// <para>
     /// Rotating the API key does not reset it: the key lives in a table this record knows nothing
     /// about, and a save that leaves the address where it points keeps this whole connection. A save
@@ -123,7 +121,7 @@ public sealed record WhisparrSyncConnection
     /// a different address is a different instance with its own history.
     /// </para>
     /// </remarks>
-    public DateTimeOffset? BackstopWatermarkUtc { get; init; }
+    public required DateTimeOffset BackstopWatermarkUtc { get; init; }
 
     /// <summary>The highest history record id a backstop pass has handed to the import.</summary>
     /// <remarks>
@@ -142,38 +140,20 @@ public sealed record WhisparrSyncConnection
     public ChosenQualityProfile? ChosenQualityProfile { get; init; }
 }
 
-/// <summary>What the connected instance answered about the folders it holds.</summary>
-/// <remarks>
-/// Every member here is keyed on a path the connected instance declares. Held in a nullable slot:
-/// null means the instance has never answered, which is a different state from one whose folders
-/// all resolved and left nothing outstanding.
-/// </remarks>
+/// <summary>
+/// How the paths of Cove and of the connected instance pair up: what an operator stated, and what is
+/// still outstanding.
+/// </summary>
 public sealed record WhisparrSyncInstanceSettings
 {
-    private readonly List<OutboundRootMapping> _outboundMappings = [];
-    private readonly List<OutboundRootRefusal> _outboundRefusals = [];
-    private readonly List<ImportRootRefusals> _importRefusals = [];
-
     /// <summary>The paths an operator stated for the instance, one per Cove library root.</summary>
-    public List<OutboundRootMapping> OutboundMappings
-    {
-        get => _outboundMappings;
-        init => _outboundMappings = value ?? [];
-    }
+    public List<OutboundRootMapping> OutboundMappings { get; init; } = [];
 
     /// <summary>The Cove library roots the instance established no path for.</summary>
-    public List<OutboundRootRefusal> OutboundRefusals
-    {
-        get => _outboundRefusals;
-        init => _outboundRefusals = value ?? [];
-    }
+    public List<OutboundRootRefusal> OutboundRefusals { get; init; } = [];
 
     /// <summary>The instance roots whose imports Cove could not open.</summary>
-    public List<ImportRootRefusals> ImportRefusals
-    {
-        get => _importRefusals;
-        init => _importRefusals = value ?? [];
-    }
+    public List<ImportRootRefusals> ImportRefusals { get; init; } = [];
 }
 
 /// <summary>The rename settings of one instance that were on until Cove turned them off.</summary>
@@ -208,18 +188,6 @@ public sealed record RenamingTurnedOff
         };
         return left.Flags.Any || left.Folders ? left : null;
     }
-}
-
-/// <summary>The address of each metadata source configured in Cove, where it is not the standard one.</summary>
-/// <remarks>
-/// A blank slot means the source's standard address. Only a Cove whose provider sits at a
-/// non-standard address needs one filled in.
-/// </remarks>
-public sealed record MetadataProviderEndpoints
-{
-    public string StashDb { get; init; } = "";
-
-    public string ThePornDb { get; init; } = "";
 }
 
 /// <summary>What the backstop pass could not take, as state rather than as a journal.</summary>
@@ -260,8 +228,8 @@ public sealed record ImportRefusalEntry
 
     /// <summary>What the refused delivery handed the import, so the import can run again.</summary>
     /// <remarks>
-    /// Null for an entry stored before deliveries were kept, and for a delivery whose path or
-    /// identifier did not fit its bound. Such an entry cannot be run again.
+    /// Null for a delivery whose path or identifier did not fit its bound. Such an entry cannot be run
+    /// again.
     /// </remarks>
     public ImportRefusalDelivery? Delivery { get; init; }
 }
@@ -310,16 +278,11 @@ public sealed record ImportRootRefusals
     public int CountSinceLastSuccess { get; init; }
 
     /// <summary>The newest offending paths, newest first.</summary>
-    /// <remarks>
-    /// Emptied and bounded here rather than by an initialiser, which runs only for an absent key: a
-    /// stored blob naming this member as null binds it as null, and the load path's non-null restore
-    /// does not descend into a collection's elements to replace it.
-    /// </remarks>
     public List<ImportRefusalEntry> NewestPaths
     {
         get => _newestPaths;
-        init => _newestPaths = value is null || value.Count <= NewestPathsKept
-            ? value ?? []
+        init => _newestPaths = value.Count <= NewestPathsKept
+            ? value
             : [.. value.Take(NewestPathsKept)];
     }
 
@@ -373,16 +336,11 @@ public sealed record OutboundRootRefusal
     public FolderAgreementRefusal Refusal { get; init; }
 
     /// <summary>The paths the instance was asked about, in the order they were formed.</summary>
-    /// <remarks>
-    /// Emptied and bounded here rather than by an initialiser, which runs only for an absent key: a
-    /// stored blob naming this member as null binds it as null, and the load path's non-null restore
-    /// does not descend into a collection's elements to replace it.
-    /// </remarks>
     public List<string> PathsTried
     {
         get => _pathsTried;
-        init => _pathsTried = value is null || value.Count <= PathsTriedKept
-            ? value ?? []
+        init => _pathsTried = value.Count <= PathsTriedKept
+            ? value
             : [.. value.Take(PathsTriedKept)];
     }
 
@@ -432,68 +390,24 @@ public sealed record OutboundRootMapping
 /// </remarks>
 public sealed record WhisparrSyncOptions
 {
-    public const int DefaultBackstopIntervalSeconds = 900;
-
-    /// <summary>The shortest interval a stored value is honoured at.</summary>
-    /// <remarks>
-    /// A pass cannot run more often than the worker wakes, and the worker builds its wake period from
-    /// this.
-    /// <para>
-    /// Thirty seconds, unless <c>WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS</c> names fewer. That variable is
-    /// for the containerized end-to-end suite, which drives the whole backstop path in a real
-    /// container against a real clock and otherwise spends a wake period waiting on each pass. It is
-    /// read once, and only downward: a larger value, an unparsable one, or none at all leaves the
-    /// thirty standing, so nothing an operator sets can make a deployment sweep less often than it
-    /// does today.
-    /// </para>
-    /// </remarks>
-    public static int BackstopIntervalFloorSeconds { get; } =
-        ShortenedFloorSeconds(Environment.GetEnvironmentVariable(BackstopFloorVariable));
-
-    internal const string BackstopFloorVariable = "WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS";
-
-    internal const int StandardBackstopIntervalFloorSeconds = 30;
-
-    private readonly WhisparrSyncInstanceSettings _instanceSettings = new();
-
-    /// <summary>The floor <paramref name="named"/> asks for, where it asks for a shorter one.</summary>
-    /// <remarks>
-    /// Takes the value rather than reading the variable, because the floor is read once into a static
-    /// and a test that set the variable would be testing whichever test ran first.
-    /// </remarks>
-    internal static int ShortenedFloorSeconds(string? named)
-        => int.TryParse(named, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
-            && seconds >= 1
-            && seconds < StandardBackstopIntervalFloorSeconds
-                ? seconds
-                : StandardBackstopIntervalFloorSeconds;
-
     /// <summary>The connection, or null when none has ever been configured.</summary>
     public WhisparrSyncConnection? Connection { get; init; }
 
-    /// <summary>The monitor scope used when a caller does not specify one.</summary>
-    /// <remarks>
-    /// The default leaves the existing back catalogue unarmed. Both scopes stay non-grabbing whatever
-    /// this is set to.
-    /// </remarks>
-    public MonitorScope DefaultMonitorScope { get; init; } = MonitorScope.FutureScenes;
+    // The address is stored beside this blob, so there can be an address and no record for it.
+    internal WhisparrSyncConnection ConnectionOrNew(DateTimeOffset now)
+        => Connection ?? new WhisparrSyncConnection { BackstopWatermarkUtc = now };
 
-    /// <summary>Where each metadata source is configured in Cove.</summary>
-    /// <remarks>Both slots blank by default, meaning each source's standard address.</remarks>
-    public MetadataProviderEndpoints MetadataProviderEndpoints { get; init; } = new();
-
-    /// <summary>The host the callback address is built on before a registration exists.</summary>
+    /// <summary>The host in the callback address that Whisparr last accepted.</summary>
     /// <remarks>
-    /// Never typed directly: it is stored from the address the user edited, once Whisparr accepted a
-    /// registration of it, which is what makes that edit survive a refresh. Blank means the host is
-    /// derived from the request.
+    /// Stored once Whisparr has reached Cove there and holds the registration, whether a person typed
+    /// the address or Cove found it. Blank while Whisparr has accepted none, and the host is then the
+    /// one the request arrived on.
     /// </remarks>
     public string CallbackHost { get; init; } = "";
 
     public UpgradeBehavior UpgradeBehavior { get; init; } = UpgradeBehavior.Add;
 
     /// <summary>Which performers Cove lists in Whisparr.</summary>
-    /// <remarks>A stored blob without this member reads as the default.</remarks>
     public PerformersInWhisparr PerformersInWhisparr { get; init; } = PerformersInWhisparr.InScenesYouOwn;
 
     /// <summary>Where a browser opens Whisparr's web interface, as the person typed it.</summary>
@@ -503,43 +417,19 @@ public sealed record WhisparrSyncOptions
     /// </remarks>
     public string WhisparrWebAddress { get; init; } = "";
 
-    /// <summary>How long a backstop pass waits before the next one, in seconds.</summary>
-    /// <remarks>
-    /// Settable so the containerized end-to-end suite can drive the whole backstop path in a real
-    /// container rather than against a fake clock. Read through <see cref="BackstopInterval"/>, which
-    /// applies the floor.
-    /// </remarks>
-    public int BackstopIntervalSeconds { get; init; } = DefaultBackstopIntervalSeconds;
-
-    /// <summary>The interval a backstop pass is actually gated on.</summary>
-    /// <remarks>
-    /// The floor is applied on the read rather than by refusing a save, so a value that never passed
-    /// through a save is still floored.
-    /// </remarks>
-    [JsonIgnore]
-    public TimeSpan BackstopInterval
-        => TimeSpan.FromSeconds(Math.Max(BackstopIntervalSeconds, BackstopIntervalFloorSeconds));
-
     public ImportHealthAggregate ImportHealth { get; init; } = new();
 
     /// <summary>Files Cove adds after this mark are linked to Whisparr after each library scan.</summary>
     /// <remarks>
-    /// Null while that setting is off, which is the default, so a stored blob without this member
-    /// reads as off. The save that turns the setting on stamps the instant of the save, so files
-    /// already in the library are left to the library sync. Each page of a run moves it to the
-    /// newest file the page reached, so a cancelled run leaves it at the last page it finished. A
-    /// run that stops because Whisparr's answer about a file's scene could not be read leaves it
-    /// just before that file.
+    /// Null while that setting is off, which is the default. The save that turns the setting on
+    /// stamps the instant of the save, so files already in the library are left to the library sync.
+    /// Each page of a run moves it to the newest file the page reached, so a cancelled run leaves it
+    /// at the last page it finished. A run that stops because Whisparr's answer about a file's scene
+    /// could not be read leaves it just before that file.
     /// </remarks>
     public LinkAfterScanMark? LinkAfterScan { get; init; }
 
-    /// <summary>What the instance answered about its folders, empty where it never has.</summary>
-    /// <remarks>A stored blob carrying a null here reads as empty.</remarks>
-    public WhisparrSyncInstanceSettings InstanceSettings
-    {
-        get => _instanceSettings;
-        init => _instanceSettings = value ?? new();
-    }
+    public WhisparrSyncInstanceSettings InstanceSettings { get; init; } = new();
 
     /// <summary>
     /// Shared serializer settings used by both save and load, so the round-trip is symmetric.

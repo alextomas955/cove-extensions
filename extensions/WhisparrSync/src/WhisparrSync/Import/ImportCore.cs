@@ -41,7 +41,7 @@ internal sealed class ImportCore(
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
         // Before anything is read or recorded.
-        if (await HasNoMetadataServerAsync(candidate.Source, ct).ConfigureAwait(false))
+        if (HasNoMetadataServer(candidate.Source))
         {
             return ImportOutcome.HeldForMetadataServer;
         }
@@ -55,7 +55,7 @@ internal sealed class ImportCore(
                 candidate,
                 reading,
                 declared is null ? ImportOutcome.RefusedReportedRootsUnread : OutcomeOf(refusal),
-                RecordedCauseOf(refusal),
+                RecordedCauseOf(refusal, rootsRead: declared is not null),
                 ct).ConfigureAwait(false);
         }
 
@@ -137,12 +137,15 @@ internal sealed class ImportCore(
         // Before the import. The host announces it, and Renamer can then be moving the item's other
         // files, which are at neither path for a moment.
         var deleted = await DeletedBesideAsync(libraryPath, repointedTo, ct).ConfigureAwait(false);
-        var imported = await library.ImportVideoAsync(libraryPath, repointedTo, ct)
-            .ConfigureAwait(false);
-        if (await HostRefusedAsync(candidate, reading, imported, ct).ConfigureAwait(false)
-            is { } declined)
+        if (await library.ImportVideoAsync(libraryPath, repointedTo, ct).ConfigureAwait(false)
+            is not { } imported)
         {
-            return declined;
+            return await RefusedAsync(
+                candidate,
+                reading,
+                ImportOutcome.RefusedHostRefusedFile,
+                ImportRefusalCause.Unreadable,
+                ct).ConfigureAwait(false);
         }
 
         await SettleAsync(reading, imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
@@ -249,14 +252,13 @@ internal sealed class ImportCore(
         }
 
         var detailsSaved = identity is { } named
-            && imported.VideoId is { } item
-            && await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
+            && await StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
 
-        if (imported is { VideoId: { } holder, FileId: { } added })
+        if (imported.FileId is { } added)
         {
             await FollowUpAsync(
                     reading,
-                    new TakenFile(holder, added, repointedTo is null, detailsSaved),
+                    new TakenFile(imported.VideoId, added, repointedTo is null, detailsSaved),
                     identity,
                     ct)
                 .ConfigureAwait(false);
@@ -303,11 +305,8 @@ internal sealed class ImportCore(
 
     // A scene imported while this is so would get no details, and only the next delivery of its file
     // could add them. A delivery naming no source carries no identifier to stamp.
-    private async Task<bool> HasNoMetadataServerAsync(MetadataSource? source, CancellationToken ct)
-        => source is { } named
-            && providers.Resolve(
-                named, (await writing.Store.LoadAsync(ct).ConfigureAwait(false)).MetadataProviderEndpoints)
-                is null;
+    private bool HasNoMetadataServer(MetadataSource? source)
+        => source is { } named && providers.Resolve(named) is null;
 
     // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
     // inside that one. A file in the tree is then under no root the instance declares, and the folder
@@ -370,11 +369,7 @@ internal sealed class ImportCore(
             return null;
         }
 
-        var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);
-        var endpoint = IdentityEndpoint.Resolve(
-            source,
-            stored.MetadataProviderEndpoints,
-            library.ReadConfiguredMetadataEndpoints());
+        var endpoint = IdentityEndpoint.Resolve(source, library.ReadConfiguredMetadataEndpoints());
 
         return new DeliveredIdentity(
             endpoint,
@@ -449,10 +444,12 @@ internal sealed class ImportCore(
 
     // Null for a delivery that named no path, which leaves no file to list. Both channels refuse
     // that shape before it reaches the ingest.
-    private static ImportRefusalCause? RecordedCauseOf(PathCandidateRefusal refusal)
+    private static ImportRefusalCause? RecordedCauseOf(PathCandidateRefusal refusal, bool rootsRead)
         => refusal switch
         {
-            PathCandidateRefusal.NoReportedRoots => ImportRefusalCause.NoWhisparrRootFolders,
+            PathCandidateRefusal.NoReportedRoots => rootsRead
+                ? ImportRefusalCause.NoWhisparrRootFolders
+                : ImportRefusalCause.WhisparrRootFoldersNotRead,
             PathCandidateRefusal.PathOutsideEveryReportedRoot
                 => ImportRefusalCause.OutsideWhisparrRootFolders,
             PathCandidateRefusal.NoLibraryRoots => ImportRefusalCause.NoLibraryFolders,
@@ -526,30 +523,6 @@ internal sealed class ImportCore(
                 .ConfigureAwait(false)
             : null;
     }
-
-    private async Task<ImportOutcome?> HostRefusedAsync(
-        ImportCandidate candidate,
-        PathCandidateReading reading,
-        LibraryImport imported,
-        CancellationToken ct)
-        => imported.Outcome switch
-        {
-            LibraryImportOutcome.ServiceUnavailable => await RefusedAsync(
-                    candidate,
-                    reading,
-                    ImportOutcome.RefusedHostImportUnavailable,
-                    ImportRefusalCause.ImportUnavailable,
-                    ct)
-                .ConfigureAwait(false),
-            LibraryImportOutcome.HostRefused => await RefusedAsync(
-                    candidate,
-                    reading,
-                    ImportOutcome.RefusedHostRefusedFile,
-                    ImportRefusalCause.Unreadable,
-                    ct)
-                .ConfigureAwait(false),
-            _ => null,
-        };
 
     // Logged where the outcome is decided rather than at each return, so every refusal is reported
     // once. The root is logged and not the offending path, which is a caller-supplied string.

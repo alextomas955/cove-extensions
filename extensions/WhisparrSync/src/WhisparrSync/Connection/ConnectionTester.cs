@@ -12,15 +12,15 @@ namespace WhisparrSync.Connection;
 /// </remarks>
 internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<ConnectionTester> logger)
 {
-    // How much of a name the answering instance chose is echoed back. The version is bounded by the
+    // How much of the name the answering application gives itself is echoed back. The version is bounded by the
     // stored reading's ceiling instead, so the echoed and the recorded version cannot differ.
     private const int ReportedNameMaxLength = 64;
 
     public async Task<ConnectionTestView> TestAsync(string? address, string? apiKey, CancellationToken ct)
     {
-        if (!TryReadConnection(address, apiKey, out var baseAddress, out var missing))
+        if (!TryReadConnection(address, apiKey, out var baseAddress))
         {
-            return ConnectionTestView.NotConfigured(missing, baseAddress?.ToString());
+            return ConnectionTestView.NotConfigured(baseAddress?.ToString());
         }
 
         ConnectionObservation observation;
@@ -44,24 +44,13 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
         return Describe(observation, baseAddress);
     }
 
-    // Names the setting that is empty when the pair cannot be read. The address is examined first, so
-    // a call supplying neither names the address. baseAddress is still set on a refusal the key
-    // caused, so that refusal can echo the address it would have used.
+    // baseAddress is still set on a refusal the key caused, so that refusal can echo the address it
+    // would have used.
     internal static bool TryReadConnection(
         string? address,
         [NotNullWhen(true)] string? apiKey,
-        [NotNullWhen(true)] out Uri? baseAddress,
-        out ConnectionSetting missing)
-    {
-        if (!WhisparrBinding.TryReadAddress(address, out baseAddress))
-        {
-            missing = ConnectionSetting.Address;
-            return false;
-        }
-
-        missing = ConnectionSetting.ApiKey;
-        return !string.IsNullOrWhiteSpace(apiKey);
-    }
+        [NotNullWhen(true)] out Uri? baseAddress)
+        => WhisparrBinding.TryReadAddress(address, out baseAddress) && !string.IsNullOrWhiteSpace(apiKey);
 
     // Strips surrounding space and trailing separators only. Nothing is added: an address with no
     // scheme is left without one, so it is refused rather than guessed at.
@@ -105,17 +94,14 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
     private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
     {
         var kind = ConnectionFailureClassifier.Classify(observation);
-        var reading = VersionDetector.Read(observation.Document);
         var otherApplication = ConnectionFailureClassifier.OtherApplication(observation.Document);
 
         // Nothing between the response buffer's ceiling and this projection bounds what the answering
         // instance sent, so every echoed string is shortened here.
         return new ConnectionTestView(
             kind,
-            BoundedText.Shorten(reading.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
-            BoundedText.Shorten(reading.Branch, ReportedNameMaxLength),
+            BoundedText.Shorten(observation.Document?.Version, WhisparrSyncConnection.RecordedVersionMaxLength),
             BoundedText.Shorten(otherApplication, ReportedNameMaxLength),
-            baseAddress.ToString(),
-            null);
+            baseAddress.ToString());
     }
 }

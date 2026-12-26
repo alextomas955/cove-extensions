@@ -1,5 +1,6 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
@@ -9,7 +10,7 @@ public sealed class ConnectionFailureClassifierTests
     private const string JsonContentType = "application/json; charset=utf-8";
 
     [Fact]
-    public void Step1_ATransportFailure_IsUnreachable()
+    public void ATransportFailureIsUnreachable()
         => Assert.Equal(
             ConnectionFailureKind.Unreachable,
             ConnectionFailureClassifier.Classify(ConnectionObservation.TransportFailed()));
@@ -19,14 +20,14 @@ public sealed class ConnectionFailureClassifierTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void Step2_UnauthorizedWithNoContentType_IsKeyRejected_NotAWebPage(string? contentType)
+    public void UnauthorizedWithNoContentTypeIsARejectedKey(string? contentType)
         => Assert.Equal(
             ConnectionFailureKind.KeyRejected,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(401, contentType, document: null)));
 
     [Fact]
-    public void Step2_Forbidden_FoldsIntoKeyRejected()
+    public void ForbiddenIsARejectedKey()
         => Assert.Equal(
             ConnectionFailureKind.KeyRejected,
             ConnectionFailureClassifier.Classify(
@@ -34,16 +35,16 @@ public sealed class ConnectionFailureClassifierTests
 
     // An empty content-type on a non-401 is the measured shape of a 404 under /api/v5.
     [Fact]
-    public void Step3_ANotFoundWithNoContentType_IsNotTheWhisparrApi()
+    public void ANotFoundWithNoContentTypeIsNotWhisparr()
         => Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(404, "", document: null)));
 
     [Fact]
-    public void Step4_JsonThatDidNotParse_IsNotTheWhisparrApi()
+    public void JsonThatDidNotParseIsNotWhisparr()
         => Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(
                     200,
@@ -55,16 +56,16 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("   ")]
     [InlineData("{}")]
     [InlineData("[1,2,3]")]
-    public void Step4_JsonCarryingNoVersion_IsNotTheWhisparrApi(string body)
+    public void JsonWithNoVersionIsNotWhisparr(string body)
         => Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(200, JsonContentType, WhisparrStatusDocument.Parse(body))));
 
     // A problem document is valid JSON, so it passes the media type and parse steps and is refused
     // only for the version it does not carry.
     [Fact]
-    public void Step4_AProblemDocument_ParsesAndThenFailsOnTheAbsentVersion()
+    public void AProblemDocumentIsNotWhisparr()
     {
         var document = WhisparrStatusDocument.Parse(
             """{"type":"about:blank","title":"Not Found","status":404}""");
@@ -72,7 +73,7 @@ public sealed class ConnectionFailureClassifierTests
         Assert.NotNull(document);
         Assert.Null(document.Version);
         Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(404, "application/problem+json; charset=utf-8", document)));
     }
@@ -81,20 +82,20 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("Radarr")]
     [InlineData("Sonarr")]
     [InlineData("Lidarr")]
-    public void Step5_AnotherApplication_IsVersionNotManaged(string appName)
+    public void AnotherApplicationIsAVersionNotManaged(string appName)
         => Assert.Equal(
             ConnectionFailureKind.VersionNotManaged,
-            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.1", "master", appName))));
+            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.1", appName))));
 
     // Case-insensitive, so the comparison does not turn on a spelling this code never measured.
     [Theory]
     [InlineData("Whisparr")]
     [InlineData("whisparr")]
     [InlineData("WHISPARR")]
-    public void Step5_ThisProductsOwnName_PassesThrough(string appName)
+    public void WhisparrIsKnownByItsNameInAnyCase(string appName)
         => Assert.Equal(
             ConnectionFailureKind.Connected,
-            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.320", "develop", appName))));
+            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.320", appName))));
 
     [Theory]
     [InlineData("1.0.0.1")]
@@ -102,20 +103,20 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("3.3.8.1097")]
     [InlineData("4.0.0.1")]
     [InlineData("6.0.0.1")]
+    [InlineData("50.0.0.1")]
     [InlineData("not-a-version")]
-    public void Step6_AMajorThisProductDoesNotManage_IsVersionNotManaged(string version)
+    public void AnotherMajorIsAVersionNotManaged(string version)
         => Assert.Equal(
             ConnectionFailureKind.VersionNotManaged,
-            ConnectionFailureClassifier.Classify(Answered(Document(version, "develop", "Whisparr"))));
+            ConnectionFailureClassifier.Classify(Answered(Document(version, "Whisparr"))));
 
-    // The classifier reads the version major and nothing else, so a branch is not a reason to refuse.
-    [Theory]
-    [InlineData("5.0.0.320", "develop")]
-    [InlineData("5.0.0.320", "main")]
-    public void Step7_AManagedMajor_IsConnected(string version, string branch)
+    // The document a real Whisparr sent.
+    [Fact]
+    public void WhatWhisparrItselfAnsweredIsConnected()
         => Assert.Equal(
             ConnectionFailureKind.Connected,
-            ConnectionFailureClassifier.Classify(Answered(Document(version, branch, "Whisparr"))));
+            ConnectionFailureClassifier.Classify(Answered(WhisparrStatusDocument.Parse(
+                ProbeFixtures.Read("whisparr-v5-5.0.0.320-system-status.json"))!)));
 
     // The measured content types, including the form with no space after the semicolon, which a
     // comparison against the raw header string would miss. A wrong address, and an unknown path at
@@ -127,22 +128,22 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("APPLICATION/JSON", ConnectionFailureKind.Connected)]
     [InlineData("application/problem+json; charset=utf-8", ConnectionFailureKind.Connected)]
     [InlineData("text/json", ConnectionFailureKind.Connected)]
-    [InlineData("text/html", ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData("text/html; charset=utf-8", ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData("", ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData(null, ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData("not a media type at all", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData("text/html", ConnectionFailureKind.NotWhisparr)]
+    [InlineData("text/html; charset=utf-8", ConnectionFailureKind.NotWhisparr)]
+    [InlineData("", ConnectionFailureKind.NotWhisparr)]
+    [InlineData(null, ConnectionFailureKind.NotWhisparr)]
+    [InlineData("not a media type at all", ConnectionFailureKind.NotWhisparr)]
     public void AMediaTypeIsJudgedOnItsMediaTypeAlone(
         string? contentType, ConnectionFailureKind expected)
         => Assert.Equal(
             expected,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(
-                    200, contentType, Document("5.0.0.320", "develop", "Whisparr"))));
+                    200, contentType, Document("5.0.0.320", "Whisparr"))));
 
     private static ConnectionObservation Answered(WhisparrStatusDocument document)
         => ConnectionObservation.Answered(200, JsonContentType, document);
 
-    private static WhisparrStatusDocument Document(string version, string branch, string appName)
-        => new(version, branch, appName);
+    private static WhisparrStatusDocument Document(string version, string appName)
+        => new(version, appName);
 }

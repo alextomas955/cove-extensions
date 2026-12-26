@@ -15,7 +15,7 @@ export const DATA_ROUTE = extensionRoute("data");
 export const CALLBACK_ROUTE = extensionRoute("callback");
 export const CALLBACK_STATUS_ROUTE = extensionRoute("callback/status");
 export const CALLBACK_REGISTER_ROUTE = extensionRoute("callback/register");
-export const HOST_CONFIGURATION_ROUTE = extensionRoute("host-configuration");
+export const ACCESS_ROUTE = extensionRoute("access");
 export const IMPORT_BANNER_ROUTE = extensionRoute("import/banner");
 export const SETUP_CHECK_ROUTE = extensionRoute("setup/check");
 
@@ -47,14 +47,10 @@ export const USER_AGENT = "Whisparr/5.0.0.320 (alpine 3.23.8)";
  */
 export const STASHDB_ENDPOINT = "https://stashdb.org/graphql";
 
-/**
- * The shortest backstop interval the extension takes from BACKSTOP_FLOOR_VARIABLE, transcribed from
- * `WhisparrSyncOptions.ShortenedFloorSeconds`. A pass follows a restart after one interval. The
- * variable is honoured downward only, so a number above the shipped floor changes nothing.
- */
-export const BACKSTOP_INTERVAL_FLOOR_SECONDS = 2;
+/** How often the extension's worker wakes under test, and the variable that says so to Cove. */
+export const WORKER_PERIOD_SECONDS = 2;
 
-export const BACKSTOP_FLOOR_VARIABLE = "WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS";
+export const WORKER_PERIOD_VARIABLE = "WHISPARRSYNC_WORKER_PERIOD_SECONDS";
 
 /**
  * The root a seeded Whisparr entity is registered under, where a spec names no other mount. The

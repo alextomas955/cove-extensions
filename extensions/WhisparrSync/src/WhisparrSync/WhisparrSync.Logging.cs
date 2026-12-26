@@ -4,27 +4,6 @@ using WhisparrSync.Import;
 
 namespace WhisparrSync;
 
-public sealed partial class WhisparrSync
-{
-    [LoggerMessage(
-        EventId = 2000, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the host supplied no Cove configuration; nothing measured from it can be resolved")]
-    private partial void LogNoCoveConfiguration();
-
-    // Information rather than Warning: the extension loads either way and reports the reading in its
-    // own probe response.
-    [LoggerMessage(
-        EventId = 2001, Level = LogLevel.Information,
-        Message = "[WhisparrSync] IScanService could not be obtained from this extension's container")]
-    private partial void LogNoScanService();
-
-    [LoggerMessage(
-        EventId = 2002, Level = LogLevel.Information,
-        Message = "[WhisparrSync] IMetadataServerService could not be obtained from this extension's container")]
-    private partial void LogNoMetadataServerService();
-
-}
-
 // No template here takes an API key or an address: an address may carry credentials in its
 // user-info, and a log sink is durable and readable. A host name carries none and is enough to
 // diagnose an outbound failure.
@@ -120,21 +99,11 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] what an import left to do could not be started; the next wake tries again")]
     internal static partial void FollowUpFaulted(ILogger logger, Exception failure);
 
-    [LoggerMessage(
-        EventId = 2114, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the stored backstop interval could not be read; this wake worked to the default")]
-    internal static partial void BackstopIntervalUnreadable(ILogger logger, Exception failure);
-
     // The count only: a path list grows with the batch.
     [LoggerMessage(
         EventId = 2109, Level = LogLevel.Information,
         Message = "[WhisparrSync] a follow-up scan over {Count} imported files was dropped at shutdown")]
     internal static partial void FollowUpBatchDropped(ILogger logger, int count);
-
-    [LoggerMessage(
-        EventId = 2110, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] no follow-up scan could be started over {Count} imported files")]
-    internal static partial void FollowUpScanUnavailable(ILogger logger, int count);
 
     // The source's registrable domain, never its address: a domain carries no credential.
     [LoggerMessage(

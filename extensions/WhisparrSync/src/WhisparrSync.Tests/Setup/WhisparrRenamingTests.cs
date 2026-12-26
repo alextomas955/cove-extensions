@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -78,27 +77,15 @@ public sealed class WhisparrRenamingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WithRenamerNotActiveWhisparrIsNotAsked(bool installed)
+    public async Task WithRenamerNotActiveWhisparrIsNotAsked(bool installedAndOff)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        SetNaming(host, movies: true, scenes: true);
-        if (installed)
+        if (installedAndOff)
         {
             host.Renamer.Install();
             await host.Renamer.DisableAsync();
         }
 
-        await SettleAsync(host);
-
-        Assert.Empty(host.Whisparr.Requests);
-        Assert.Null(await RecordedAsync(host));
-    }
-
-    [Fact]
-    public async Task WithACoveThatCannotSayWhetherRenamerIsActiveWhisparrIsNotAsked()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(alsoReplacing: services => services.Replace(
-            ServiceDescriptor.Singleton(new RenamerPresence(new ServiceCollection().BuildServiceProvider()))));
         SetNaming(host, movies: true, scenes: true);
 
         await SettleAsync(host);

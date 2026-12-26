@@ -1,7 +1,7 @@
 {
   "recordedOn": "2026-09-06",
   "recordedAgainst": "https://stashdb.org/graphql",
-  "note": "The answers the exact-name lookup is built on. findTag returns null for a word findTagOrAlias resolves to a canonical tag, and a common performer name really does return several exact matches.",
+  "note": "The answers the exact-name lookup is built on. A common performer name really does return several exact matches.",
   "cases": {
     "findStudioExact": {
       "query": "query FindStudio($name: String!) { findStudio(name: $name) { id name } }",
@@ -25,46 +25,6 @@
       "response": {
         "data": {
           "findStudio": null
-        }
-      }
-    },
-    "findTagPlain": {
-      "query": "query FindTag($name: String!) { findTag(name: $name) { id name } }",
-      "variables": {
-        "name": "Anal"
-      },
-      "response": {
-        "data": {
-          "findTag": null
-        }
-      }
-    },
-    "findTagOrAlias": {
-      "query": "query FindTagOrAlias($name: String!) { findTagOrAlias(name: $name) { id name aliases } }",
-      "variables": {
-        "name": "Anal"
-      },
-      "response": {
-        "data": {
-          "findTagOrAlias": {
-            "id": "b70c78b7-a25a-4c82-9929-591a5795b54d",
-            "name": "Anal Sex",
-            "aliases": [
-              "Anal",
-              "Anal Slut",
-              "Anal-Sex",
-              "AnalSex",
-              "Ask For Anal",
-              "Ass Fuck",
-              "Ass Fucking",
-              "Ass Is in Session",
-              "BG Anal",
-              "Brutal Anal",
-              "hardcore anal sex",
-              "アナルセックス",
-              "肛门"
-            ]
-          }
         }
       }
     },

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -73,8 +74,8 @@ public sealed class WhisparrClientTransportTests
             ? WhisparrDouble.Lost()
             : null;
 
-        using var answered = await host.Http.PostAsync(
-            host.Route(below), new StringContent("{}", Encoding.UTF8, "application/json"), Ct);
+        // The add of a studio or performer needs the way. The other routes do not read it.
+        using var answered = await host.Http.PostAsJsonAsync(host.Route(below), new { mode = "trackOnly" }, Ct);
 
         Assert.Single(host.Whisparr.Requests, sent => sent.ToString() == write);
     }

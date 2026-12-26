@@ -29,10 +29,10 @@ public sealed class ManifestSurfaceTests
     // The whole tuple, so a count route or a glyph added to the registration is reported here.
     private static readonly string[] Tabs =
     [
-        "performer|whisparr-missing|Missing|WhisparrMissingTab|150|"
+        "performer|whisparr-missing|Missing|WhisparrPerformerMissingTab|150|"
             + "/api/extensions/com.alextomas955.whisparrsync/entity/performer/{entityId}/missing/count"
             + "|no glyph",
-        "studio|whisparr-missing|Missing|WhisparrMissingTab|150|"
+        "studio|whisparr-missing|Missing|WhisparrStudioMissingTab|150|"
             + "/api/extensions/com.alextomas955.whisparrsync/entity/studio/{entityId}/missing/count"
             + "|no glyph",
         "video|whisparr-scene|Whisparr|WhisparrSceneTab|150|no count route|no glyph",

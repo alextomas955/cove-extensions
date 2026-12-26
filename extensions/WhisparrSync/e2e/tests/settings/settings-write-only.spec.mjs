@@ -19,7 +19,7 @@ const test = base.extend({
   isolatedHarness: isolatedCoveFixture(),
 });
 
-// `@smoke` - part of the selection host-configuration.spec.mjs explains.
+// `@smoke` - part of the selection permissions.spec.mjs explains.
 test(
   "a saved key reaches neither the settings response nor the host's bulk data route, and the callback secret does not reach that route",
   { tag: "@smoke" },

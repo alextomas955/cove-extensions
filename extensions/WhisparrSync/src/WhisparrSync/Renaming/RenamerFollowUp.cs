@@ -37,8 +37,7 @@ internal sealed class RenamerFollowUp(
     private readonly OrderedDictionary<int, DownloadToLink> _toLink = [];
     private bool _waitsForSetup;
 
-    // An unread answer counts as absent, so nothing changes for a reader who may not have Renamer.
-    public bool IsActive => renamer.IsActive() is true;
+    public bool IsActive => renamer.IsActive();
 
     // Raises Cove's own event for a saved video, which Renamer's automatic rename listens to. Completes
     // once that rename has.

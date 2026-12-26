@@ -11,7 +11,7 @@ internal enum TreeNameKept
     /// <summary>The file still answers to another name, so the library has not let go of it.</summary>
     StillNamedElsewhere,
 
-    /// <summary>The file changed more recently than the settle window.</summary>
+    /// <summary>The file was written more recently than the settle window.</summary>
     WaitingToSettle,
 
     /// <summary>The name is not directly inside the entity's own folder.</summary>
@@ -52,17 +52,15 @@ internal enum TreeNameKept
 /// </remarks>
 internal static class TreeLinkRemovalGuard
 {
-    /// <summary>How long after a file last changed its name in the tree is left alone.</summary>
+    /// <summary>How long after a file's content was last written its name in the tree is left alone.</summary>
     /// <remarks>
-    /// It reduces churn where a file leaves the library and comes back: a rebuilt library row, a
-    /// root remounted mid-scan, a file restored from a bin. Within the window the pass reports the
-    /// name as waiting and removes nothing, so the next run decides with both readings behind it.
+    /// It keeps the name of a file that was written a moment ago, whose library row may not be there
+    /// yet. A library name that was deleted does not start the wait again, because a delete writes
+    /// nothing to the file.
     /// <para>
-    /// It is not what protects a file the instance has just downloaded, and it could not be. How
-    /// long a delivery takes to arrive and be placed is a reader-editable setting
-    /// (<see cref="Options.WhisparrSyncOptions.BackstopIntervalSeconds"/>), and a restart or a
-    /// backed-up queue puts one outside any interval a constant could name. A download is safe
-    /// because its name is not one this extension composed, which is true at every age.
+    /// It is not what protects a file the instance has just downloaded, and it could not be. A restart
+    /// or a backed-up queue delays a delivery for longer than any time a constant could name. A download
+    /// is safe because its name is not one this extension composed, which is true at every age.
     /// </para>
     /// </remarks>
     private static readonly TimeSpan SettleWindow = TimeSpan.FromHours(1);

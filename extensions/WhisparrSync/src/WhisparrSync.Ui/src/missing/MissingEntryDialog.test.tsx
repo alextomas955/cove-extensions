@@ -5,32 +5,19 @@ import userEvent from "@testing-library/user-event";
 
 import type { MissingEntryMode } from "../wire";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-import { missingEntryChoice } from "./missingEntryLogic";
 
 afterEach(cleanup);
-
-const EVERY_MODE: MissingEntryMode[] = ["trackOnly", "monitorNewReleases", "monitorAllScenes"];
-
-// What the server offers a performer: Whisparr expresses no future-only option for one.
-const PERFORMER_MODES: MissingEntryMode[] = ["trackOnly", "monitorAllScenes"];
 
 function open(
   chosen: (mode: MissingEntryMode | null) => void,
   kind: "studio" | "performer" = "studio",
-  modes: MissingEntryMode[] = EVERY_MODE,
 ) {
   render(
-    <MissingEntryDialog
-      kind={kind}
-      choice={missingEntryChoice({ modes }, "StashDB", `this ${kind}`)}
-      anchor={document.createElement("button")}
-      coveLinks
-      onChoose={chosen}
-    />,
+    <MissingEntryDialog kind={kind} anchor={document.createElement("button")} onChoose={chosen} />,
   );
 }
 
-test("offers one row per mode the instance named", () => {
+test("offers a studio its three ways, the one that monitors nothing first", () => {
   open(() => undefined);
 
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
@@ -38,6 +25,18 @@ test("offers one row per mode the instance named", () => {
       "and Cove links the files you already have. " +
       "Nothing is monitored or downloaded.",
     "Monitor new releasesNew scenes can download. Older scenes go on Whisparr's exclusion list.",
+    "Monitor all scenesNew and older scenes can download.",
+  ]);
+});
+
+// Whisparr has the choice of new releases only for a studio alone.
+test("offers a performer no way for new releases only", () => {
+  open(() => undefined, "performer");
+
+  expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual([
+    "Add without monitoringWhisparr adds this performer and its scenes, " +
+      "and Cove links the files you already have. " +
+      "Nothing is monitored or downloaded.",
     "Monitor all scenesNew and older scenes can download.",
   ]);
 });
@@ -74,14 +73,14 @@ test("answers the new-releases row only once the confirmation is accepted", asyn
 // Only a studio is offered a narrower scope, so only its confirmation says going back to it does
 // not undo this one.
 test.each([
-  { kind: "studio" as const, modes: EVERY_MODE, namesTheScope: true },
-  { kind: "performer" as const, modes: PERFORMER_MODES, namesTheScope: false },
+  { kind: "studio" as const, namesTheScope: true },
+  { kind: "performer" as const, namesTheScope: false },
 ])(
   "answers a $kind's back-catalogue row only once the confirmation is accepted",
-  async ({ kind, modes, namesTheScope }) => {
+  async ({ kind, namesTheScope }) => {
     const user = userEvent.setup();
     const answers: (MissingEntryMode | null)[] = [];
-    open((mode) => answers.push(mode), kind, modes);
+    open((mode) => answers.push(mode), kind);
 
     await user.click(screen.getByRole("menuitem", { name: /^Monitor all scenes/ }));
 

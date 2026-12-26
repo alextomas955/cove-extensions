@@ -21,8 +21,6 @@ namespace WhisparrSync.Import;
 /// extension's can disagree with the library.
 /// </para>
 /// </remarks>
-// The scan and metadata services are optional: a container that cannot produce one must still load
-// the extension rather than fail every request behind an unresolved dependency.
 // It binds to the base DbContext, not the host's own context type, which this extension does not
 // compile against. The host registers its context resolvable as the base type, so its overridden
 // save still runs at runtime.
@@ -30,13 +28,16 @@ namespace WhisparrSync.Import;
 // navigation property, which would depend on what else the scope had loaded.
 internal sealed class CoveLibraryPort(
     DbContext db,
-    IScanService? scan,
-    IMetadataServerService? metadata,
-    CoveConfiguration? config,
-    ILogger log)
+    IScanService scan,
+    IMetadataServerService metadata,
+    CoveConfiguration config,
+    ILogger<CoveLibraryPort> log)
 {
     /// <summary>The host's configured library paths, blank entries dropped.</summary>
-    public IReadOnlyList<string> ReadLibraryRoots() => ReadLibraryRoots(config);
+    public IReadOnlyList<string> ReadLibraryRoots()
+        => [.. config.CovePaths
+            .Select(path => path.Path)
+            .Where(path => !string.IsNullOrWhiteSpace(path))];
 
     /// <summary>The endpoints of the metadata sources the host is configured with.</summary>
     /// <remarks>
@@ -46,11 +47,9 @@ internal sealed class CoveLibraryPort(
     /// next merge, with nothing at the database level to prevent it.
     /// </remarks>
     public IReadOnlyList<string> ReadConfiguredMetadataEndpoints()
-        => config is null
-            ? []
-            : [.. config.Scraping.MetadataServers
-                .Select(server => server.Endpoint)
-                .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint))];
+        => [.. config.Scraping.MetadataServers
+            .Select(server => server.Endpoint)
+            .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint))];
 
     /// <summary>Registers the file at <paramref name="path"/> as a video.</summary>
     /// <remarks>
@@ -64,14 +63,10 @@ internal sealed class CoveLibraryPort(
     /// puts the blank back.
     /// </para>
     /// </remarks>
-    public async Task<LibraryImport> ImportVideoAsync(string path, int? videoId, CancellationToken ct)
+    /// <returns>Null where the host would not take the file.</returns>
+    public async Task<LibraryImport?> ImportVideoAsync(string path, int? videoId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        if (scan is null)
-        {
-            return new LibraryImport(LibraryImportOutcome.ServiceUnavailable, null);
-        }
 
         IReadOnlyList<int> heldBefore = videoId is null
             ? []
@@ -101,7 +96,7 @@ internal sealed class CoveLibraryPort(
                 await RestoreTitleAsync(imported, earlierTitle, ct).ConfigureAwait(false);
             }
 
-            return new LibraryImport(LibraryImportOutcome.Registered, imported)
+            return new LibraryImport(imported)
             {
                 FileId = await db.Set<VideoFile>()
                     .AsNoTracking()
@@ -118,7 +113,7 @@ internal sealed class CoveLibraryPort(
         catch (Exception refused) when (refused is FileNotFoundException or InvalidOperationException)
         {
             WhisparrSyncLog.HostImportContained(log, WhisparrSyncLog.Classify(refused));
-            return new LibraryImport(LibraryImportOutcome.HostRefused, null);
+            return null;
         }
     }
 
@@ -214,15 +209,9 @@ internal sealed class CoveLibraryPort(
     /// to do.
     /// </para>
     /// </remarks>
-    /// <returns>Whether the host's scan service could be reached at all.</returns>
-    public async Task<bool> StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
+    public async Task StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(fileIds);
-
-        if (scan is null)
-        {
-            return false;
-        }
 
         var paths = await db.Set<VideoFile>()
             .AsNoTracking()
@@ -239,8 +228,6 @@ internal sealed class CoveLibraryPort(
                 IncludeUnchangedFilesInAssetGeneration = true,
             });
         }
-
-        return true;
     }
 
     /// <summary>The file row the library holds at <paramref name="path"/>.</summary>
@@ -396,7 +383,7 @@ internal sealed class CoveLibraryPort(
     /// passed, and no configuration at that call would make a second application safe. A caller
     /// must never repeat this call for a scene that has details.
     /// </remarks>
-    /// <returns>Whether the host could be reached and applied a record.</returns>
+    /// <returns>Whether the source applied a record.</returns>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="endpoint"/> matches no metadata source the host is configured with. A caller
     /// that cannot guarantee one must treat this as best-effort and catch it.
@@ -407,11 +394,6 @@ internal sealed class CoveLibraryPort(
     public async Task<bool> EnrichAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
-        if (metadata is null)
-        {
-            return false;
-        }
-
         // Tracked, with the identity rows loaded: the host's merge mutates the entity it is handed
         // and reads that collection before adding a row of its own. It saves nothing, so the save
         // below commits both.
@@ -459,13 +441,4 @@ internal sealed class CoveLibraryPort(
         return true;
     }
 
-    // The one reading of the host's configured library paths: blank entries dropped, absent
-    // configuration an empty list. Static so callers outside the port share it rather than
-    // projecting a second time and disagreeing about a blank entry.
-    internal static IReadOnlyList<string> ReadLibraryRoots(CoveConfiguration? config)
-        => config is null
-            ? []
-            : [.. config.CovePaths
-                .Select(path => path.Path)
-                .Where(path => !string.IsNullOrWhiteSpace(path))];
 }

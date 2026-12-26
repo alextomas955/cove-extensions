@@ -18,7 +18,7 @@ public sealed partial class WhisparrSync
     private void MapMissingMonitorAllEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(MissingMonitorAllRoute,
-            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
+            ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
 
         endpoints.MapPost(MissingUnmonitorAllRoute,
-            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
+            ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
@@ -42,9 +42,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
     }
 
-    // Studios and performers only. A tag's catalogue is the whole library's scene set rather than
-    // one entity's, so the run would carry no bound. The run id is answered immediately, because a
-    // catalogue is many requests to a third party.
+    // The run id is answered immediately, because a catalogue is many requests to a third party.
     private async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
         EnqueueMissingMonitorAllAsync(
             EntityRoute route,
@@ -63,8 +61,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind)
-            || entityKind == WhisparrEntityKind.Tag)
+        if (!TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }

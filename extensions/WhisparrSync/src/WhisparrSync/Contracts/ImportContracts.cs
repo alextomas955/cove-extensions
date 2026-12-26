@@ -24,12 +24,8 @@ public enum ImportEventOutcome
 }
 
 /// <summary>What the inbound callback answers a delivery it authenticated with.</summary>
-/// <remarks>
-/// Neither member varies with the contents of the filesystem.
-/// </remarks>
-public sealed record ImportAcknowledgement(
-    CallbackSecretPosition SecretPosition,
-    ImportEventOutcome Outcome);
+/// <remarks>The answer does not vary with the contents of the filesystem.</remarks>
+public sealed record ImportAcknowledgement(ImportEventOutcome Outcome);
 
 /// <summary>Why a reported file was not imported.</summary>
 /// <remarks>
@@ -63,14 +59,14 @@ public enum ImportRefusalCause
     /// <summary>The reported path lies under none of the root folders the instance declares.</summary>
     OutsideWhisparrRootFolders,
 
-    /// <summary>The instance could not be asked for its root folders, or declares none.</summary>
+    /// <summary>The instance declares no root folder.</summary>
     NoWhisparrRootFolders,
+
+    /// <summary>The instance's root folders could not be read, so nothing is known about them.</summary>
+    WhisparrRootFoldersNotRead,
 
     /// <summary>Cove declares no library folder to look under.</summary>
     NoLibraryFolders,
-
-    /// <summary>Cove's own import could not be reached from this extension.</summary>
-    ImportUnavailable,
 
     /// <summary>More than one library item carries the identifier the delivery named.</summary>
     AmbiguousIdentity,
@@ -91,9 +87,9 @@ public enum ImportRefusalCause
 /// <summary>One offending path, and why it was not imported.</summary>
 /// <remarks>
 /// The cause is named per path rather than per root, so a misconfigured root and one unreadable
-/// file do not read identically. Whether the import can run again is false for a path recorded
-/// before its delivery was kept. The scene ID is the one the kept delivery named, so it is false for
-/// such a path too.
+/// file do not read identically. The import can run again only for a delivery that was kept, and one
+/// with a path or an identifier that is too long is not kept. The scene ID is the one the kept
+/// delivery named, so it is false for such a path too.
 /// </remarks>
 public sealed record ImportBannerPathLine(
     string Path, ImportRefusalCause Cause, bool CanRetry, bool HasSceneId);

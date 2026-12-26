@@ -145,7 +145,7 @@ public sealed partial class WhisparrSync
             return ImportEventOutcome.Accepted;
         }).ConfigureAwait(false);
 
-        return TypedResults.Ok(new ImportAcknowledgement(position, outcome));
+        return TypedResults.Ok(new ImportAcknowledgement(outcome));
     }
 
     // The delivery names the scene under the member of the source the instance reads, so the source
@@ -253,7 +253,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        var (options, secrets, lockdown, clock) = addressing;
+        var (options, secrets, configuration, clock) = addressing;
 
         ArgumentNullException.ThrowIfNull(request);
 
@@ -279,7 +279,7 @@ public sealed partial class WhisparrSync
                     secret,
                     host,
                     null,
-                    !lockdown.WouldLockDown()));
+                    configuration.Auth.Enabled));
         }
 
         // The found addresses are not tried in place of what was typed: the answer would report on
@@ -293,7 +293,7 @@ public sealed partial class WhisparrSync
                     secret,
                     host,
                     null,
-                    !lockdown.WouldLockDown(),
+                    configuration.Auth.Enabled,
                     [new UnreachedAddress(request.CallbackAddress.Trim(), NotAFullAddress)]));
         }
 
@@ -315,7 +315,7 @@ public sealed partial class WhisparrSync
                 secret,
                 CallbackAddress.ResolveHost(persisted.CallbackHost, RequestHostOf(http)),
                 outcome.Refusal,
-                !lockdown.WouldLockDown(),
+                configuration.Auth.Enabled,
                 unreached));
     }
 
@@ -338,7 +338,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        var (options, secrets, lockdown, clock) = addressing;
+        var (options, secrets, configuration, clock) = addressing;
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var secret = await secrets.EnsureAsync(clock.GetUtcNow(), ct).ConfigureAwait(false);
@@ -350,7 +350,7 @@ public sealed partial class WhisparrSync
                 secret,
                 CallbackAddress.ResolveHost(stored.CallbackHost, RequestHostOf(http)),
                 null,
-                !lockdown.WouldLockDown()));
+                configuration.Auth.Enabled));
     }
 
     private static CallbackView ProjectCallback(

@@ -32,7 +32,7 @@ function sentenceForKind(
       return connectionFailure("unreachable", values.address);
     case "keyRejected":
       return KEY_REFUSED;
-    case "notTheWhisparrApi":
+    case "notWhisparr":
       return connectionFailure("notWhisparr", values.address);
     case "versionNotManaged":
       return connectVersionNotManagedSentence(values.version, values.otherApplication);
@@ -77,7 +77,7 @@ export function invalidFieldOf(test: TestPress): "address" | "key" | null {
     case "keyRejected":
       return "key";
     case "unreachable":
-    case "notTheWhisparrApi":
+    case "notWhisparr":
     case "versionNotManaged":
       return "address";
     case "connected":

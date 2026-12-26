@@ -134,7 +134,7 @@ export interface MonitorMenu {
  * @param refused whether Cove refused the read for want of permission, which a new read would meet
  * again, so nothing reads it again
  */
-export function readFailedMenu(kind: SelectableKind, refused: boolean): MonitorMenu {
+export function readFailedMenu(kind: WhisparrEntityKind, refused: boolean): MonitorMenu {
   return {
     reason: refused
       ? { kind: "permission", sentence: STATUS_NEEDS_VIDEOS_VIEW }
@@ -199,18 +199,12 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
 };
 
 /**
- * The kinds Whisparr can monitor. It holds no entry for a tag, so no tag page mounts the menu and a
- * selection of tags is offered nothing.
- */
-export type SelectableKind = Exclude<WhisparrEntityKind, "tag">;
-
-/**
  * Which kinds express a narrower scope, and so are offered the pair rather than one plain toggle.
  *
  * Total by type. A performer expresses no date gate, so monitoring one is All-Scenes behaviour and
  * a pair would offer a choice that does not exist.
  */
-const OFFERS_A_SCOPE_PAIR: Record<SelectableKind, boolean> = {
+const OFFERS_A_SCOPE_PAIR: Record<WhisparrEntityKind, boolean> = {
   studio: true,
   performer: false,
 };
@@ -338,7 +332,7 @@ function addsTheBackCatalogue(item: MenuRow): boolean {
 export function monitorConfirmation(
   item: MenuRow,
   count: number,
-  kind: SelectableKind,
+  kind: WhisparrEntityKind,
 ): string | null {
   if (addsTheBackCatalogue(item)) return allScenesConfirmation(count, kind);
   if (item.item === "scope") return newReleasesConfirmation(count);
@@ -392,7 +386,7 @@ function tookFullEffect(
 function directResult(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
-  kind: SelectableKind,
+  kind: WhisparrEntityKind,
 ): string | null {
   switch (verb) {
     case "monitor":
@@ -427,7 +421,7 @@ export function controlNotice(
     menuReason,
     run,
   }: {
-    readonly kind: SelectableKind;
+    readonly kind: WhisparrEntityKind;
     readonly view: EntityMonitoringView | null;
     readonly menuReason: MenuReason | null;
     readonly run: FollowedRun | null;
@@ -462,7 +456,7 @@ export function controlNotice(
 function answeredNotice(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
-  about: { readonly kind: SelectableKind; readonly source: EntityMonitoringView["source"] },
+  about: { readonly kind: WhisparrEntityKind; readonly source: EntityMonitoringView["source"] },
   run: FollowedRun | null,
 ): Outcome | null {
   const refused = describeMonitorRefusal(answer, about, "action");
@@ -524,7 +518,7 @@ function refusedMenu(
  * @param canChange false for an account that cannot change Whisparr, which is offered no item
  */
 export function monitorMenu(
-  view: EntityMonitoringView & { kind: SelectableKind },
+  view: EntityMonitoringView,
   inFlight: boolean,
   setup: SetupState,
   canChange: boolean,
@@ -653,7 +647,7 @@ const SECONDARY_BULK_VERB: Record<SecondaryAction, MonitorBulkVerb | null> = {
 };
 
 /** `row` and the selection it covers, heading its confirmation and its result. */
-export function selectionTitle(row: MenuRow, count: number, kind: SelectableKind): string {
+export function selectionTitle(row: MenuRow, count: number, kind: WhisparrEntityKind): string {
   switch (row.item) {
     case "scope":
       return monitorSelectionTitle(
@@ -677,7 +671,7 @@ export function selectionTitle(row: MenuRow, count: number, kind: SelectableKind
  *
  * @param kind the entity kind of the selection
  */
-export function bulkMonitorActions(kind: SelectableKind): readonly BulkMonitorAction[] {
+export function bulkMonitorActions(kind: WhisparrEntityKind): readonly BulkMonitorAction[] {
   // The key comes from the row, through the same rules the menu uses.
   const action = (
     row: MenuRow,

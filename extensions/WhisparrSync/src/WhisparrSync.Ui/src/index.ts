@@ -17,7 +17,7 @@ import "./common/lib/wireErrors";
 import { WhisparrSyncPage } from "./settings/WhisparrSyncPage";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./monitoring/EntityMonitorButton";
 import { monitorSelected } from "./monitoring/bulkMonitor";
-import { WhisparrMissingTab } from "./missing/MissingTab";
+import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./missing/MissingTab";
 import { WhisparrLibraryToggle } from "./library/WhisparrLibraryToggle";
 import {
   WhisparrPerformerCardBadge,
@@ -49,7 +49,8 @@ export default {
     WhisparrSyncPage,
     WhisparrStudioActions,
     WhisparrPerformerActions,
-    WhisparrMissingTab,
+    WhisparrStudioMissingTab,
+    WhisparrPerformerMissingTab,
     WhisparrLibraryToggle,
     WhisparrStudioCardBadge,
     WhisparrPerformerCardBadge,

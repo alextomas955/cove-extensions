@@ -17,8 +17,8 @@ import {
 import type {
   MissingCard,
   MissingPerformerChip,
-  MissingSceneActionRefusal,
   MissingSceneState,
+  SceneRefusalKind,
 } from "../wire";
 
 /** Performers beyond this become a count. */
@@ -53,15 +53,15 @@ export interface CardActionState {
    * an unsettled press claims or what the instance answered it.
    */
   readonly optimistic: MissingSceneState | null;
-  readonly refusal: MissingSceneActionRefusal | null;
+  readonly refusal: SceneRefusalKind | null;
   /** The stored quality profile the refusal names, or null where it names none. */
   readonly goneQualityProfile: string | null;
   /** The library path the refusal names, or null where it names none. */
   readonly libraryPath: string | null;
   /** The last press produced no answer at all. */
   readonly failed: boolean;
-  /** The last press was a search Whisparr took. */
-  readonly searchSent: boolean;
+  /** What became of the search the last press sent, or null where it sent none. */
+  readonly search: "taken" | "notConfirmed" | null;
 }
 
 export const CARD_ACTION_AT_REST: CardActionState = {
@@ -71,7 +71,7 @@ export const CARD_ACTION_AT_REST: CardActionState = {
   goneQualityProfile: null,
   libraryPath: null,
   failed: false,
-  searchSent: false,
+  search: null,
 };
 
 export interface CardLine {
@@ -84,9 +84,14 @@ export interface CardLine {
 }
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
-// through to no line. The muted answer reports an absence, not the instance declining.
-const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
+// through to no line. Null is a kind that no card's verb is answered with. The muted answer reports
+// an absence, not the instance declining.
+const LINE_FOR: Record<SceneRefusalKind, CardLine | null> = {
   none: null,
+  noInstanceConnected: null,
+  callerMayNotReachThisScene: null,
+  noIdentityInThisNamespace: null,
+  severalIdentitiesInThisNamespace: null,
   didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
   instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
   answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
@@ -99,8 +104,17 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_FOR_THE_PATH, kind: "error" },
   chosenQualityProfileGone: { sentence: CHOSEN_QUALITY_PROFILE_GONE, kind: "error" },
   whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
+  whisparrAlreadyHoldsThisScene: null,
+  whisparrIsNotMonitoringThisScene: null,
   sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-  searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
+  sceneIsNotExcluded: null,
+  sceneIsAlreadyExcluded: null,
+  sceneIsAlreadyInThatState: null,
+};
+
+const LINE_FOR_A_SEARCH: Record<"taken" | "notConfirmed", CardLine> = {
+  taken: { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" },
+  notConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
 };
 
 /**
@@ -115,7 +129,7 @@ export function cardActionLine(action: CardActionState): CardLine | null {
     const line = LINE_FOR[action.refusal];
     return line === null ? null : { ...line, sentence: fillRefusal(line.sentence, action) };
   }
-  return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" } : null;
+  return action.search === null ? null : LINE_FOR_A_SEARCH[action.search];
 }
 
 /**

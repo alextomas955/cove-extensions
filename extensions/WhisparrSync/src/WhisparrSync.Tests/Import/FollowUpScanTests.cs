@@ -1,6 +1,5 @@
 using System.Globalization;
 using Cove.Core.Entities;
-using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Import;
@@ -101,26 +100,6 @@ public sealed class FollowUpScanTests
         await worker.WakeAsync();
         Assert.Single(host.Scans.Started);
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);
-    }
-
-    // Cove without an importer refuses the file itself. This is a file the library already had.
-    [Fact]
-    public async Task AScanCoveCannotStartIsLoggedOnce()
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync(
-            clock: new MovableClock(Now), alsoReplacing: services => services.AddScoped<IScanService>(_ => null!));
-        await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        await HoldAsync(host, 1);
-
-        await DeliverAsync(host, 0);
-        await worker.WakeAsync();
-        await worker.WakeAsync();
-
-        Assert.Equal(
-            [LogLevel.Warning],
-            host.Log.Lines
-                .Where(line => line.Message.Contains("no follow-up scan could be started over 1", StringComparison.Ordinal))
-                .Select(line => line.Level));
     }
 
     private static Task<WhisparrSyncHost> StartAsync()
