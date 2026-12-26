@@ -171,6 +171,25 @@ public sealed class EntityLinkTests
         Assert.True(File.Exists(library + "/owned/scene.mp4"));
     }
 
+    // A drive that is not mounted, for example. A folder made in its place would look to Cove like a
+    // library path that has lost all of its files.
+    [Fact]
+    public async Task ALibraryFolderThatIsNotThereIsNotMade()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.Configuration.CovePaths.Single().Path;
+        var absent = library + "/drive";
+        host.Configuration.CovePaths.Add(new CovePath { Path = absent });
+        await host.Library.FileAsync(
+            absent + "/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
+
+        await LinkAsync(host, "studio");
+
+        Assert.False(Directory.Exists(absent));
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
+    }
+
     [Fact]
     public async Task ARunThatIsStoppedKeepsTheLinksItMade()
     {
