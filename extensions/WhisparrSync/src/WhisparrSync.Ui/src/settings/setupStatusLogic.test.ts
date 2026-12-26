@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { SetupCheckItem, SetupCheckKind, SetupCheckState, SetupFailureReason } from "../wire";
 import {
   isBareName,
+  needsAStatedPath,
   sentenceFor,
   setupSteps,
   webAddressRefusal,
@@ -131,6 +132,20 @@ test.each([
 ])("the current step is marked failed for $reading: $failed", ({ items, failed }) => {
   expect(setupSteps(items).currentFailed).toBe(failed);
 });
+
+test.each([
+  { agreement: "nothingResolved", asked: true },
+  { agreement: "moreThanOneResolved", asked: true },
+  { agreement: "noFileToProbeWith", asked: false },
+  { agreement: "probeCouldNotBeRead", asked: false },
+] as const)(
+  "a root folder refused with $agreement asks for a path: $asked",
+  ({ agreement, asked }) => {
+    expect(
+      needsAStatedPath([{ ...check("rootFolders", "failed", "rootNotInCoveLibrary"), agreement }]),
+    ).toBe(asked);
+  },
+);
 
 test("a connection that fails names the stored address, as the connection test does", () => {
   expect(

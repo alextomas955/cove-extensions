@@ -13,7 +13,7 @@ import {
   SETUP_ROOT_NEEDS_A_STATED_PATH,
 } from "../common/ui/copy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { CONNECT_WEB_ADDRESS } from "./settingsCopy";
+import { CONNECT_WEB_ADDRESS, FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 
@@ -105,17 +105,21 @@ export function sentenceFor(item: SetupCheckItem, address: string): string | nul
     return connectionFailure(item.reason, address);
   }
   if (item.agreement === null) return SETUP_FAILURE[item.reason];
+  if (item.agreement === "noFileToProbeWith") return SETUP_ROOT_AWAITS_A_SCANNED_VIDEO;
+  // No path is asked for until Whisparr's answer can be read, which Check again asks for.
+  if (item.agreement === "probeCouldNotBeRead") return FOLDER_PROBE_COULD_NOT_BE_READ;
   // The folder prompt under the checks states why Cove could not work the path out.
-  return item.agreement === "noFileToProbeWith"
-    ? SETUP_ROOT_AWAITS_A_SCANNED_VIDEO
-    : SETUP_ROOT_NEEDS_A_STATED_PATH;
+  return SETUP_ROOT_NEEDS_A_STATED_PATH;
 }
 
 /** Whether a failed root folder check is settled by stating where Whisparr holds a library folder. */
 export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
   return items.some(
     (item) =>
-      item.state === "failed" && item.agreement !== null && item.agreement !== "noFileToProbeWith",
+      item.state === "failed" &&
+      item.agreement !== null &&
+      item.agreement !== "noFileToProbeWith" &&
+      item.agreement !== "probeCouldNotBeRead",
   );
 }
 

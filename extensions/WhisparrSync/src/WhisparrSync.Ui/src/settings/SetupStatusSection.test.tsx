@@ -393,6 +393,11 @@ test.each([
     marks: { step: "3", check: "" },
   },
   {
+    agreement: "probeCouldNotBeRead" as const,
+    sentence: "Cove could not read Whisparr's answer about this folder.",
+    marks: { step: "3Failed", check: "Failed" },
+  },
+  {
     agreement: null,
     sentence:
       "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
