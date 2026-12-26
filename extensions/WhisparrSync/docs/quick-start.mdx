@@ -76,16 +76,20 @@ fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
 ## 5. Add your library to Whisparr
 
-This tells Whisparr which scenes you already own, so it does not treat them as missing. It
-downloads nothing.
+This tells Whisparr which scenes you already own, so it does not treat them as missing. It downloads
+nothing.
+
+Cove adds the scenes with the first quality profile in Whisparr. To use another one, first choose it
+under **Settings**, in **Quality profile**, then select **Save changes**.
 
 1. Under **Library sync**, select **Count what would sync**.
 2. Leave **Also monitor your scenes in Whisparr** off.
 3. Select **Sync library to Whisparr**.
 4. In the confirmation, select **Sync library to Whisparr**.
 
-The sync runs in the background. Its progress is in **Settings → Operations → Jobs**. A video with no
-ID from the source Whisparr uses is skipped. See [Library sync](./settings#library-sync).
+The sync runs in the background. Its progress is in **Settings → Operations → Jobs**. A video with
+no ID from the source Whisparr uses is skipped. A scene whose files are outside every Whisparr root
+folder is not added. See [What the sync result says](./settings#what-the-sync-result-says).
 
 ## 6. Monitor a studio
 

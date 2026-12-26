@@ -37,7 +37,7 @@ steps:
    Cove**. See [Import webhook](#import-webhook).
 3. **Check folders and Whisparr settings**: the step lists each check that fails or warns, with what
    to change, and **Check again** under the list. Where a check asks for the path Whisparr uses for
-   a library path, the [path field](#folder-paths-in-whisparr) is in the step too.
+   a library path, the [path field](#library-paths) is in the step too.
 
 A finished step shows a tick and one line. The first step names the Whisparr version and address.
 The second step says _Whisparr reaches Cove at_ and the address. The current step holds its
@@ -79,9 +79,10 @@ tab when your Cove account can open Cove's settings. These stay available:
 - Imports that Whisparr delivers to Cove through the import webhook.
 
 Cove keeps a result for up to one minute. **Check again** checks everything now. When that check
-cannot run, the card says _Cove could not run the checks again. This is the last result._ above
-the last result. Cove also checks again after you save changes, save or remove a folder path,
-select **Connect Whisparr to Cove**, select **Try this address** or select **Test connection**.
+cannot run, the card says _Cove could not run the checks again. This is the last result._ above the
+last result. Cove also checks again after you save changes, save or remove a path under **Library
+paths**, select **Connect Whisparr to Cove**, select **Try this address** or select **Test
+connection**.
 
 ### Status
 
@@ -107,7 +108,8 @@ before it sends anything.
 Whisparr runs health checks of its own, and reports for example an indexer that keeps failing or a
 download client it cannot reach. The **Status** card counts these messages, such as **Whisparr
 reports 1 message**. Select the line to read them. They are the same messages Whisparr shows under
-**System → Status**. **Whisparr's System → Status** under the list opens that page in a new tab.
+**System → Status**. **Open Whisparr's System → Status** under the list opens that page in a new
+tab.
 
 Setup does not need these messages, and they block no action. Fix one in Whisparr when it stops
 Whisparr from finding or downloading scenes. One that names **Cove Whisparr Sync** is about the
@@ -169,6 +171,9 @@ not change them. Once you turn Renamer off, the notice reads _Renamer is off_ an
   turned them off. It is unavailable while Cove cannot reach Whisparr.
 - **Leave it off** changes nothing in Whisparr, and Cove does not ask again.
 
+If you already chose in another browser window, the notice says _This was already decided in another
+window, so nothing was changed._
+
 The notice can take up to a minute to follow a change to Renamer. When you save a different Whisparr
 address, Cove forgets what it turned off, so turn the two settings on in Whisparr yourself if you
 want them. See [Who names a new download](./linking#who-names-a-new-download).
@@ -227,10 +232,12 @@ file again, with what Whisparr reported when the file arrived.
 
 - If Cove imports the file, only that file leaves the card, and the page names the file and says that
   it _is in your Cove library._
-- If Cove still cannot import the file, the file stays listed under the reason Cove found this
-  time. Under the file, the page shows _Cove tried again and could not import this file._
-  The sentence shows until you leave or reload the page, or select **Try again** on another file.
-  The file stays listed after that.
+- If the file is no longer on the list, for example because it was dismissed in another window, the
+  page says _Cove did not try \<file\> again. It is no longer listed here._ Nothing was imported.
+- If Cove still cannot import the file, the file stays listed under the reason Cove found this time.
+  Under the file, the page shows _Cove tried again and could not import this file._ The sentence
+  shows until you leave or reload the page, or select **Try again** on another file. The file stays
+  listed after that.
 - If Cove has no metadata server yet, the file is on hold. Under the file, the page shows _Cove needs a
   metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers._
   Add the server, then select **Try again** on the file.
@@ -250,6 +257,28 @@ Import such a file yourself, then select **Dismiss all**.
 
 These settings are always on the page. A change is stored when you select **Save changes** in the
 bar at the foot of the page. **Discard** beside it returns every field to what is stored.
+
+### Quality profile
+
+The Whisparr quality profile that Cove gives to each studio, performer and scene it adds. The
+profile decides which files Whisparr accepts, and when it replaces a file with a better one. You
+edit the profiles in Whisparr, under **Settings → Profiles**.
+
+| Setting         | What it does                                                          | Default                                                              | Valid values                    |
+| --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------- |
+| Quality profile | Sets the profile of every studio, performer and scene that Cove adds. | The first profile in Whisparr, which the list marks with _(default)_ | Any quality profile in Whisparr |
+
+A change applies to what Cove adds from then on. What is already in Whisparr keeps its profile. To
+change that, edit it in Whisparr.
+
+- If you delete the chosen profile in Whisparr, the list shows its name with _no longer in
+  Whisparr_, and Cove adds nothing until you choose another profile.
+- If Whisparr has no quality profile, the list shows _None_. Add a profile in Whisparr first.
+- While you change the Whisparr address, the list is unavailable. Save the new address first, then
+  choose a profile of that Whisparr.
+
+There is no setting for the root folder. Cove uses the Whisparr root folder that holds your files.
+See [Which root folder an add uses](#which-root-folder-an-add-uses).
 
 ### When Whisparr replaces a file
 
@@ -289,8 +318,9 @@ after you save the setting are linked. See
 
 Whisparr keeps each performer credited on a scene it has, but hides that performer from its
 **Performers** page. This choice sets which of those performers Cove lists there. Cove lists them at
-the end of each **Link my files** run, and soon after Whisparr reports a file it imported. See
-[Performers in the linked scenes](./linking#performers-in-the-linked-scenes).
+the end of each **Link my files** run for a studio or a performer, and soon after Whisparr reports a
+file it imported. A library sync lists none. See [Performers in the linked
+scenes](./linking#performers-in-the-linked-scenes).
 
 - **Performers in scenes you have**, the default: Whisparr lists the performers in the studio's or
   performer's scenes that you have in Cove.
@@ -310,15 +340,17 @@ Each row shows what is stored. **Change** at its right opens the form in the row
 closes it. The card is not shown while the connection check fails. The address and the API key are
 then in the first setup step.
 
-- **Whisparr** shows the stored address. **Save changes** in the bar at the foot of the page stores
-  a change to it. Until then, the bar names what you changed, also when the row is closed.
+- **Whisparr address and API key** shows the stored address. **Save changes** in the bar at the foot
+  of the page stores a change to it. Until then, the bar names what you changed, also when the row
+  is closed.
 - **Import webhook** shows the address Whisparr reaches Cove at. While the webhook is missing, its
   controls are in the second setup step instead.
-- **Folder** and a library path, one row for each folder listed under
-  [Folder paths in Whisparr](#folder-paths-in-whisparr).
+- **[Library paths](#library-paths)** shows whether Cove found each of its library paths in
+  Whisparr. Its button reads **Show** and **Hide**.
 
-A webhook address and a folder path take effect at once, without **Save changes**. While one of
-these rows holds an address or a path you did not store, its button reads **Cancel** and drops it.
+A webhook address and a path in Whisparr take effect at once, without **Save changes**. While you
+have typed an address or a path that is not stored, the button beside it reads **Cancel** and drops
+it.
 
 Whisparr Sync works with Whisparr v5 only. Whisparr v5 has no release channel yet, so use a develop
 build.
@@ -329,7 +361,7 @@ build.
 | -------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Whisparr address     | The address Cove itself reaches Whisparr on.                                                      | Empty                                  | An absolute `http` or `https` URL, including the port, for example `http://whisparr:6969`. No scheme is added for you: an address without one counts as no address, and the page asks you to enter one. |
 | API key              | The key Cove authenticates to that instance with. Read it from Whisparr's own Settings → General. | None stored                            | Whisparr's API key, as that instance shows it. Leave the field blank to keep the key already stored. A different address needs its key typed again.                                                     |
-| Whisparr web address | Where your browser opens Whisparr. The **Open in Whisparr** links use it.                         | Empty, which uses the Whisparr address | An absolute `http` or `https` URL, including the port, for example `http://localhost:6969`. A value without a scheme counts as empty.                                                                   |
+| Whisparr web address | Where your browser opens Whisparr. The **Open in Whisparr** links use it.                         | Empty, which uses the Whisparr address | An absolute `http` or `https` URL, including the port, for example `http://localhost:6969`.                                                                                                             |
 
 The address is the one **Cove** reaches Whisparr on, which is not always the one your browser uses.
 If Cove runs in a container, that is usually the container name and port rather than `localhost`.
@@ -337,8 +369,8 @@ Fill in **Whisparr web address** when your browser reaches Whisparr somewhere el
 Whisparr** links and the links to Whisparr's settings pages use it, and use the Whisparr address
 while it is blank. The field is behind **My browser opens Whisparr at a different address**, which
 is open when a web address is stored or the Whisparr address is a name with no dot in it, such as
-`whisparr`. An address without `http://` or `https://` shows _Enter the full Whisparr web address,
-with http:// or https://._ under the field.
+`whisparr`. An address without `http://` or `https://` cannot be saved. The page then says _Enter
+the full Whisparr web address, with http:// or https://._
 
 Inside the API key field, **Key stored** says a key is stored. It says nothing about whether the key
 is valid. The page never shows the key itself. After Whisparr refuses a key, the pill is hidden and
@@ -356,8 +388,9 @@ the field says _Enter the API key from Whisparr's Settings → General._
 Editing the address or the key clears a test result, because the result described what was in the
 fields when it ran. A trailing slash does not count as an edit, and neither does letter case in the
 host name. Letter case in the path does. With the address edited and the key field blank, **Test
-connection** is unavailable and says _Enter the Whisparr API key to test this address._ **Save changes**
-is unavailable too, because Cove never sends a stored key to an address it was not entered for.
+connection** is unavailable and says _Enter the Whisparr API key to test this address._ **Save
+changes** is unavailable too, and says _Enter the API key for the new Whisparr address, then save._
+Cove never sends a stored key to an address it was not entered for.
 
 A failed test gives one of five answers. [Test connection fails](./troubleshooting#test-connection-fails)
 says what each one means.
@@ -444,36 +477,57 @@ A standing note appears while deliveries carry the secret in the URL. It has no 
 See
 [The page says the webhook secret is in the URL](./troubleshooting#the-page-says-the-webhook-secret-is-in-the-url).
 
-### Folder paths in Whisparr
+### Library paths
 
-Whisparr reaches your files at its own paths. The **Connection** card has a **Folder** row for each
-Cove library path whose Whisparr path Cove could not work out, and for each one you set yourself.
-When there is no such folder, it has no **Folder** row. While a **Root folder** check asks for a
-path, the folders that need one are in the third setup step instead, under **Folder paths in
-Whisparr**.
+The same folder can have a different path in Cove and in Whisparr, for example when each runs in its
+own container. Cove finds the path in Whisparr by itself when it can. Change a path here only when
+Cove asks for one, or when the path it found is wrong. A change here moves no files.
 
-A folder with a path that works shows the path, such as _/data/media in Whisparr_, and **Change**. A
-folder with something to do shows it at once, with one of two labels. **Needs a path** means Cove
-could not work the path out and a path you type would settle it. **Needs a scanned video** means
-Cove has scanned no video in the folder yet, so it has nothing to check a path with, and no path you
-type would change that. Add one video to the folder and scan the library. Then select **Check
-again**.
+The **Library paths** row is always in the **Connection** card. Closed, it says how many of your Cove
+library paths Cove found in Whisparr, such as _All found in Whisparr_ or _1 needs a path_. It opens by
+itself when a path needs something from you.
 
-| Control          | What it does                                                                                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Path in Whisparr | The path Whisparr reaches this library path at. When a path is in force, the field holds it and reads _Leave blank to let Cove find the path again._ Saving it blank does that. |
-| Save             | Checks the path with Whisparr and stores it. It is stored at once, not by **Save changes**.                                                                                     |
-| Change           | Opens the path field of a folder whose path works. **Close** closes it. After you edit the path, the button reads **Cancel** and drops the edit.                                |
-| Remove this path | Removes the path in force, where no new path can be typed.                                                                                                                      |
+To set a path:
 
-After a save, the row says _Path saved._ or _Path removed. Cove finds the path itself again._ When
-Whisparr has no file of the right size at the path, the row names the paths Cove asked about, for
-example _Whisparr has no file of the right size under /data/videos. Check the path and save again._
+1. Under **Connection**, select **Show** beside **Library paths**.
+2. Beside the library path, select **Change**. A library path that needs a path shows the field
+   already.
+3. In **Path in Whisparr**, enter the path at which Whisparr has this folder, such as `/videos`.
+4. Select **Save**. Cove checks the path with Whisparr and stores it at once.
+5. To use the path for scenes that are already in Whisparr, run a [library sync](#library-sync).
 
-Until a folder has a path, adding a studio, performer or scene whose files are in it is refused
-with _Cove does not know this folder's path in Whisparr. Enter it under "Connection"
-in Settings → Extensions → Whisparr Sync._ The path in that message is a link to this tab. See
-[Link the files you already own](./linking) for what Cove builds inside those folders.
+To let Cove find the path itself again, select **Change**, then **Remove this path**.
+
+The list has one line for each Cove library path, with **Path in Cove** and **Path in Whisparr**:
+
+| The line says                    | What it means                                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A path                           | Whisparr has your files at this path. **Set by you** marks a path you entered.                                                                                           |
+| Not found, no path needed        | Cove did not find this folder in Whisparr, and no root folder in Whisparr needs it. Set a path only if Whisparr uses this folder.                                        |
+| No scanned video, no path needed | Cove has scanned no video in this folder yet, and nothing needs it.                                                                                                      |
+| **Needs a path**                 | Cove found this folder at no path in Whisparr, or at more than one. Enter the right path. **Paths Cove tried** lists what Cove asked Whisparr about.                     |
+| **Needs a scanned video**        | Cove has no scanned video in this folder to look for in Whisparr. Add one video to it and scan the library, then select **Check again**. A path you type would not help. |
+| Cove could not read this path.   | Whisparr did not answer. Check that Whisparr is running, then select **Check again**.                                                                                    |
+| No longer a Cove library path    | You set a path for a folder that is not a library path in Cove any more. Select **Remove this path**.                                                                    |
+
+If Whisparr does not have your files at the path you enter, nothing is stored and the line says, for
+example, _Whisparr does not have this folder's files at /videos. Check the path and save again._
+
+While a **Root folder** check fails because a path is missing, the setup steps are on screen. Step 3
+then holds the same fields, under **Library paths that need a path in Whisparr**.
+
+### Which root folder an add uses
+
+When you add a studio, a performer or a scene, Cove looks at where its files are. It uses the Whisparr
+root folder that holds most of them. A studio or performer with no files goes to the first root folder
+that Whisparr can open.
+
+Cove adds nothing, and says why, in two cases:
+
+- **Cove does not know the path of that library path in Whisparr.** Enter it under
+  [Library paths](#library-paths).
+- **Whisparr has no root folder for that library path.** The message names the path, such as _Whisparr
+  has no root folder for /videos. Add one in Whisparr's Settings → Media Management._
 
 ## Library sync
 
@@ -489,19 +543,19 @@ webhook check passes._
 | Control                              | What it does                                                                                                                                                                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Count what would sync                | Counts your scenes as **Not yet in Whisparr**, **Already in Whisparr** and **Skipped, no StashDB ID** (or ThePornDB). Under **Already in Whisparr**, it says how many have no file recorded. Once a count exists it reads **Count again**. Unavailable while Cove checks the setup or cannot check it. |
-| Also monitor your scenes in Whisparr | Shown once setup is finished and a count found identified scenes. Off each time the page loads. When on, the sync also monitors each scene it adds or finds. Whisparr may then download a better copy of a monitored scene, if its quality profile allows upgrades.                                    |
+| Also monitor your scenes in Whisparr | Shown once setup is finished and a count found identified scenes. Off each time the page loads. When on, the sync also monitors each scene it adds or finds. Whisparr may then download better copies of them, if the quality profile allows upgrades.                                                 |
 | Sync library to Whisparr             | Shown once a count exists. Available once every [setup check](#setup-check) passes. Unavailable while a count runs. Asks you to confirm, then runs in the background. Its progress is in **Settings → Operations → Jobs**. Nothing is downloaded.                                                      |
 
 The card shows how old the count is, such as _Last count: 5 min ago._ A count that could not finish
 says so, until you count again or start a sync. While the sync runs, the card shows only _The sync
 is running. Its progress is in Settings → Operations → Jobs._ Cove counts again when the sync ends.
 If that count cannot finish, the figures stay and the card says _These figures are from before the
-last sync._ When the sync ends, the card states its result, such as _120 scenes added, 30 already in
-Whisparr, 4 failed._ Cove records only these counts, not why each scene failed. If the sync itself
-stops before it finishes, the card says _The sync did not finish. The reason is in Settings →
-Operations → Jobs._ This is what you see when Whisparr stops answering during the sync. See [A job
-ends with Whisparr stopped answering](./troubleshooting#a-job-ends-with-whisparr-stopped-answering).
-A count is kept for a day, or until Cove restarts.
+last sync._ When the sync ends, the card states its [result](#what-the-sync-result-says), such as
+_120 scenes added, 30 already in Whisparr, 4 refused by Whisparr._ If the sync stops before it can
+state a result, the card says _The job stopped before it finished. The reason is in Settings →
+Operations → Jobs._ When Whisparr stops answering during the sync, see [A job ends with Whisparr
+stopped answering](./troubleshooting#a-job-ends-with-whisparr-stopped-answering). A count is kept
+for a day, or until Cove restarts.
 
 Beside the buttons, the page says why **Sync library to Whisparr** is unavailable. Before a count,
 **Last sync** says when a sync last finished. A sync that could not reach Whisparr does not change
@@ -521,35 +575,31 @@ view of Cove's Videos page. Add IDs from that source to them there, then select 
 The list also shows a video whose ID is stored under a different spelling of the source's address,
 which the count did not skip.
 
-[Link the files you already own](./linking#starting-the-run-that-finishes-the-job) says when to
-run it again.
+[Link the files you already own](./linking#starting-the-run-that-finishes-the-job) says when to run
+it again.
 
-## Settings with no control on the page
+### What the sync result says
 
-Three options exist in Whisparr Sync's stored settings and have **no control on the settings tab**.
-They are listed here because they are part of what the extension stores, not because you can set them
-from the page.
+The result first counts the scenes, then the linked files. A figure that is zero is left out.
 
-| Option                      | What it is for                                                                     | Default                                  | Read today                  |
-| --------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------- |
-| Callback host               | The address Whisparr last reached Cove at.                                         | Blank - derived from the request host    | Yes                         |
-| Metadata provider endpoints | The address of StashDB and of ThePornDB in Cove, where it is not the standard one. | Blank - each provider's standard address | Yes, by the import path     |
-| Default monitor scope       | The scope used when a caller does not ask for one. Both scopes are non-grabbing.   | Future Scenes                            | Yes, by both monitor routes |
+| Figure                    | What it counts                                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| scenes added              | Scenes Whisparr did not have.                                                                                                                |
+| already in Whisparr       | Scenes Whisparr had. Cove links their files.                                                                                                 |
+| moved to another folder   | Scenes Whisparr had, for which Cove changed the folder in Whisparr to the one Cove keeps for the scene in `.wsync`. None of your files move. |
+| excluded in Whisparr      | Scenes on Whisparr's exclusion list. They stay excluded.                                                                                     |
+| refused by Whisparr       | Scenes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                     |
+| not confirmed by Whisparr | Scenes for which Whisparr gave no answer. Whisparr can have added them. Run the sync again.                                                  |
+| not added to Whisparr     | Scenes in a library path that has no Whisparr root folder. See below.                                                                        |
+| monitored, not monitored  | With **Also monitor your scenes in Whisparr** on: the scenes that are monitored now, and the ones that are not.                              |
 
-**Callback host** you never type directly: it is written for you when Whisparr reaches an address
-and accepts the webhook there, which is what makes that address survive a refresh.
+**A sync does not add a scene whose files are outside every Whisparr root folder.** Whisparr would
+copy such files instead of linking them, and your library would use the space twice. The result
+names the library path, such as _Whisparr has no root folder for /videos. Add one in Whisparr's
+Settings → Media Management._ Add the root folder in Whisparr, then run the sync again. To leave
+those scenes out of Whisparr, do nothing.
 
-**Metadata provider endpoints** tells Cove where to find the metadata source Whisparr uses.
-Leave it blank unless Cove reaches that source at a non-standard address.
-
-**Default monitor scope** is the scope a monitor request is carried out at when it names none. Both
-the single-entity route and the bulk one read this same stored value, so a selection cannot behave
-differently from a single entity. The entity menu and the selection bar both name a scope for a studio, so
-in the shipped interface this decides a studio's scope only for a request that came from somewhere
-else.
-
-Saving the settings tab never touches any of the three: the page submits no value for them, and a
-save leaves whatever is stored exactly as it was.
+[What a run tells you](./linking#what-a-run-tells-you) explains the figures about the linked files.
 
 ## Who can open and change these settings
 
@@ -582,8 +632,8 @@ Cove keeps an extension's data when you uninstall it. After you uninstall Whispa
 
 To also remove the API key and the webhook connection:
 
-1. On this tab, under **Connection**, select **Change** beside **Whisparr**, then select **Clear
-   stored key**.
+1. On this tab, under **Connection**, select **Change** beside **Whisparr address and API key**,
+   then select **Clear stored key**.
 2. Select **Save changes**.
 3. In Whisparr, go to **Settings → Connect** and select **Cove Whisparr Sync**.
 4. Select **Delete**, then select **Delete** in the confirmation.

@@ -29,8 +29,12 @@ Before                              After
 Installing this release adds a **Whisparr Sync** tab under Settings → Extensions. From it you can:
 
 - **Check the setup.** The top of the tab says whether Whisparr is connected, and how to fix each
-  check that fails. Every action that changes Whisparr stays unavailable while a check fails.
-  See [Setup check](./whisparr-sync/settings#setup-check).
+  check that fails. Every action that changes Whisparr stays unavailable while a check fails. See
+  [Setup check](./whisparr-sync/settings#setup-check).
+- **Choose the quality profile** that Cove gives to what it adds to Whisparr, and enter where
+  Whisparr has a library path when Cove cannot find it. See [Quality
+  profile](./whisparr-sync/settings#quality-profile) and [Library
+  paths](./whisparr-sync/settings#library-paths).
 - **Connect to Whisparr.** Enter its address and API key, then select **Connect**.
   Cove tests the pair before it stores it, and refuses an instance that is not Whisparr v5.
 - **Let Whisparr tell Cove about downloads.** After **Connect**, Cove finds an address Whisparr can
@@ -114,8 +118,8 @@ For every setting on the tab, see the [Settings reference](./whisparr-sync/setti
   the only hosts it reaches.
 - **Your Whisparr API key stays on the server.** Cove holds it in a table this extension owns and
   never sends it to your browser. Once stored, the settings page shows **Key stored** and nothing
-  more. To change or remove it, under **Connection**, select **Change** beside **Whisparr**.
-  Type a new key, or select **Clear stored key**. Then select **Save changes**.
+  more. To change or remove it, under **Connection**, select **Change** beside **Whisparr address
+  and API key**. Type a new key, or select **Clear stored key**. Then select **Save changes**.
 - **One endpoint answers an anonymous caller, and only one.** The import webhook at
   `/api/extensions/com.alextomas955.whisparrsync/callback` has to answer Whisparr, which is another
   application rather than a Cove user, so it is not behind a Cove permission. It is authenticated

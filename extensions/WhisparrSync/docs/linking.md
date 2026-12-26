@@ -18,9 +18,14 @@ extension is on, it also runs for each file Whisparr downloads into your library
 
 **Link my files** and the runs that start when you add a studio or performer or turn monitoring on
 hand over only the scenes Whisparr already has. A run that starts with an add first waits for
-Whisparr to read in the entity's scenes. Cove finds each of the studio's or performer's scenes by its ID in the
-metadata source Whisparr uses, StashDB or ThePornDB, and never adds a scene to Whisparr. A library
-sync also adds the scenes Whisparr does not have yet.
+Whisparr to read in the entity's scenes. Cove finds each of the studio's or performer's scenes by
+its ID in the metadata source Whisparr uses, StashDB or ThePornDB, and never adds a scene to
+Whisparr. A library sync also adds the scenes Whisparr does not have yet.
+
+A file can be linked only where Whisparr has a root folder. A library sync does not add a scene
+whose files are outside every Whisparr root folder, because Whisparr would copy those files instead
+of linking them. The result says so and names the library path. See [What the sync result
+says](./settings#what-the-sync-result-says).
 
 ## Pass the setup check first
 
@@ -107,6 +112,10 @@ Cove's own library scan never looks inside it. The folder carries a `.coveignore
 line is `*`, which is how Cove is told to skip everything below a folder, so the second names never
 turn up in your library as duplicates.
 
+**The scene's folder in Whisparr changes too.** When Whisparr already had a scene with another
+folder, the run sets the scene's folder in Whisparr to the one in `.wsync`. A library sync counts
+these scenes as _moved to another folder_. None of your files move.
+
 **Whisparr puts files in there too.** When Whisparr downloads a better file for a scene that already
 has one, the new file goes in that scene's folder inside `.wsync`, and Cove gives it a name in your
 library. The first download for a scene that has no file goes in the folder that Whisparr's own
@@ -118,13 +127,14 @@ see.
 - **You rename it, or move it inside the same drive.** Nothing to do. The second name is a name for
   the same file, so it follows the file wherever it goes on that drive.
 - **You move it to another drive.** A second name cannot cross a drive. The next run builds the
-  second name on the new drive, moves Whisparr's entry to the folder there, and takes the name on
-  the old drive back, which frees the bytes it was still holding. A file that Whisparr downloaded
-  into `.wsync` also has the name Whisparr gave it there. No run removes that name, so the old drive
-  keeps the bytes until you delete the file in Whisparr.
-- **You delete it.** The next run takes the second name back, and the space comes back with it. A
-  file that Whisparr downloaded into `.wsync` is the exception. No run removes the name Whisparr gave
-  it there, so the space comes back when you delete the file in Whisparr.
+  second name on the new drive and moves Whisparr's entry to the folder there. The name on the old
+  drive still holds the bytes. The next library sync takes it back, and then the space is free. A
+  file that Whisparr downloaded into `.wsync` also has the name Whisparr gave it there. No run
+  removes that name, so the old drive keeps the bytes until you delete the file in Whisparr.
+- **You delete it.** The second name still holds the bytes. The next [library
+  sync](./settings#library-sync) takes it back, and the space comes back with it. **Link my files**
+  does not. A file that Whisparr downloaded into `.wsync` is the exception. No run removes the name
+  Whisparr gave it there, so the space comes back when you delete the file in Whisparr.
 - **You delete it and add another file for the same scene.** The next **Link my files** run gives
   Whisparr the new file.
 
@@ -136,12 +146,20 @@ A finished run states two figures, and they count different things:
 - **imported by Whisparr** is how many files Whisparr now has against an entry of its own. A run
   counts a file Whisparr already had and does not import it again.
 
-A run that listed performers in Whisparr also states **performers listed in Whisparr**. See
-[Performers in the linked scenes](#performers-in-the-linked-scenes).
+The other figures are there only when they are not zero:
 
-They differ on purpose. A run can make every second name and hand them all over, and Whisparr's own
-queue can still be minutes behind after it re-reads its catalog. The figures are about what Cove
-sent; Whisparr's own screens are where you see what it has imported.
+| Figure                        | What it counts                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| folders created               | Folders Cove made in `.wsync`, one for each scene.                                                                 |
+| folders refused               | Scenes whose folder or files Whisparr refused, or gave no answer about.                                            |
+| not imported                  | Files Whisparr did not take.                                                                                       |
+| links removed                 | Second names a library sync took back, because you deleted the file or moved it to another drive.                  |
+| waiting for a later job       | Second names of deleted files that changed in the last hour. A later library sync takes them back.                 |
+| performers listed in Whisparr | Performers Cove made visible in Whisparr. See [Performers in the linked scenes](#performers-in-the-linked-scenes). |
+
+The two main figures differ on purpose. A run can make every second name and hand them all over, and
+Whisparr's own queue can still be minutes behind after it re-reads its catalog. The figures are
+about what Cove sent; Whisparr's own screens are where you see what it has imported.
 
 Whisparr makes an entry for each scene of a studio or performer as it reads that one's catalog.
 Adding a studio or performer starts that read, and on one with a thousand scenes it takes several
@@ -160,9 +178,18 @@ says what each line means and what to do.
 
 **Link my files** and the runs that start when you add a studio or performer or turn monitoring on
 end with one more step. Cove lists in Whisparr the performers credited on the studio's or
-performer's scenes, as
-[Performers shown in Whisparr](./settings#performers-shown-in-whisparr) sets. Whisparr
-shows each one on its **Performers** page, reads its photo and details, and does not monitor it.
+performer's scenes. Whisparr shows each one on its **Performers** page, reads its photo and details,
+and does not monitor it. [Performers shown in Whisparr](./settings#performers-shown-in-whisparr)
+sets which ones:
+
+| Choice                                                         | Performers Cove lists                                                                              |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Performers in scenes you have                                  | The ones credited on a scene that you have in Cove. This is the default.                           |
+| Every performer in the scenes of linked studios and performers | The ones credited on any scene Whisparr has for the studio or performer, also one you do not have. |
+| Only performers you add yourself                               | None.                                                                                              |
+
+A library sync, **Link my file** on one scene, and the job after a Cove scan list no performers. To
+list them, run **Link my files** on the studio or the performer.
 
 When Whisparr imports a file and reports it to Cove, Cove lists that scene's performers in the same
 way within about a minute, so you do not need a new run for each release. If you hide a performer that

@@ -43,8 +43,9 @@ uses the **Whisparr web address** from the [settings](./settings#connection).
 ## When Whisparr does not have your file
 
 When Cove has a file for the scene and Whisparr does not, a box says **Whisparr does not have your
-file**. If the scene is monitored, Whisparr downloads it again when your indexers offer it. Link your
-file to stop that.
+file**. If the scene is monitored, Whisparr downloads it again when your indexers offer it. Link
+your file to stop that. If the scene is not monitored, link your file so that Whisparr knows you
+have it.
 
 1. In the box, select **Link my file**. The button reads **Linking your file** while the job runs.
 2. When the job ends, read its result at the bottom of the tab, for example _1 folder created, 1 file
@@ -90,7 +91,17 @@ only up to the quality in **Upgrades until**. When the profile does not allow up
 the file it has, even on a monitored scene. You change this in the profile, in Whisparr.
 
 After **Search**, the tab says _Whisparr is searching for this scene._ This does not mean that
-Whisparr found anything. When it does, the tab shows the download the next time you open it.
+Whisparr found anything. When it does, the tab shows the download the next time you open it. If the
+tab says _Whisparr accepted the search, but Cove could not confirm it._, look in Whisparr before you
+search again. See [Whisparr accepted a search that Cove could not
+confirm](./troubleshooting#whisparr-accepted-a-search-that-cove-could-not-confirm).
+
+### What Add uses
+
+**Add to Whisparr** gives the scene the [Quality profile](./settings#quality-profile) from the
+settings, and puts it in the Whisparr root folder that holds its file. If Cove cannot use the
+profile or finds no root folder, nothing is added and the tab says why. See [Which root folder an
+add uses](./settings#which-root-folder-an-add-uses).
 
 ## When the tab shows a box or no buttons
 
@@ -148,10 +159,13 @@ ends, then shows the scene's new state. **Settings → Operations → Jobs** nam
 scenes you selected, such as **[Whisparr Sync] Search, 3 scenes**.
 
 When the job ends, the entry's line counts the selection with the row's own verb, such as _10 scenes
-added, 2 already in Whisparr, 1 skipped, 1 failed._ A zero after the first figure is left out. For
-Add, "already" is a scene Whisparr already has. For Exclude, it is a scene already on its exclusion
-list and not monitored, and nothing is sent for it. An excluded scene that Whisparr still monitors is
-unmonitored and counts as _excluded_. For Remove exclusion, it is a scene not on that list.
+added, 2 already in Whisparr, 1 skipped, 1 failed._ A zero after the first figure is left out.
+Search ends with how many scenes Whisparr is searching for, such as _Whisparr is searching for 3
+scenes._ For Add, "already" is a scene Whisparr already has. For Monitor and Unmonitor, it is a
+scene already in that state, such as _2 already monitored_, and nothing is sent for it. For Exclude,
+it is a scene already on its exclusion list and not monitored, and nothing is sent for it. An
+excluded scene that Whisparr still monitors is unmonitored and counts as _excluded_. For Remove
+exclusion, it is a scene not on that list.
 
 A scene Whisparr excluded itself because of its release date counts as _excluded_ when you select
 **Exclude**. From then on it is your exclusion, so **Add my scenes** and **Sync library to Whisparr**
@@ -163,12 +177,13 @@ on the same page. It names the row and the selection, such as **Add 12 scenes**,
 The entry also counts every scene in the selection by outcome:
 
 - **Succeeded** is a scene the row was applied to, or one that was already in that state: already in
-  Whisparr for Add, already on the exclusion list for Exclude, or not on it for Remove exclusion.
+  Whisparr for Add, already monitored for Monitor, already unmonitored for Unmonitor, already on the
+  exclusion list for Exclude, or not on it for Remove exclusion.
 - **Failed** is a scene Whisparr refused, or one the request did not reach it for.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
-  account cannot see, no usable ID, Whisparr offering no quality profile or no root folder, a scene it
-  does not have, a scene it is not monitoring, or a scene on its exclusion list (for Add, Monitor and
-  Search).
+  account cannot see, no usable ID, no quality profile Cove can use, no Whisparr root folder for its
+  files, a scene Whisparr does not have, a scene it is not monitoring, or a scene on its exclusion
+  list (for Add, Monitor and Search).
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 
@@ -182,15 +197,16 @@ One gesture is bounded, and which limit applies depends on the row.
 | Rows             | Limit       |
 | ---------------- | ----------- |
 | 1, 2, 3, 5 and 6 | 1000 scenes |
-| 4, Search        | 120 scenes  |
+| 4, Search        | 100 scenes  |
 
 Search has the lower limit because its cost multiplies outside Cove: one request becomes one search
 per scene against every indexer Whisparr has.
 
-The panel states the limit before you select anything. With more than 120 scenes selected, **Search** is
-unavailable and says _Select 120 or fewer scenes to search._ The other rows still work. With more than
-1000 selected, the panel says _Too many scenes selected. Select 1,000 or fewer._ and offers no row. Cove
-keeps your selection, so you can select fewer and repeat over the rest.
+The panel states the limit before you select anything. With more than 100 scenes selected,
+**Search** is unavailable and says _Select 100 or fewer scenes to search._ The other rows still
+work. With more than 1000 selected, the panel says _Too many scenes selected. Select 1,000 or
+fewer._ and offers no row. Cove keeps your selection, so you can select fewer and repeat over the
+rest.
 
 ## Permissions
 

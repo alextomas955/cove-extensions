@@ -49,11 +49,12 @@ outside the panel, to close it without sending anything.
 | **Monitor all scenes**     | Monitors it. New and older scenes can download.                                                                |
 
 Every row also starts a [Link my files](./linking) job for the entity, so Whisparr shows the scenes
-you already have as on disk rather than missing. Every row registers the entity on the Whisparr root folder for the library path that holds most of
-its files. An entity with no files goes to the first root folder Whisparr offers. If Cove has no
-agreed Whisparr folder for that library path, the panel says _Cove does not know this folder's
-path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr
-Sync._ and nothing is sent.
+you already have as on disk rather than missing.
+
+Every row adds the entity with the [Quality profile](./settings#quality-profile) from the settings,
+in the Whisparr root folder that holds most of its files. If Cove cannot use that profile or finds
+no root folder, nothing is sent and the tab says why. See [Which root folder an add
+uses](./settings#which-root-folder-an-add-uses).
 
 A row Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
 three. A performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers no
@@ -125,7 +126,7 @@ update it.
 The range at the left of the toolbar, such as `41-80 of 205`, is your position in the list below it.
 While the box at the top of the tab is there, the range counts only the scenes Whisparr has so far.
 
-A page holds 40 scenes until you choose another size in the toolbar. The largest page is 120 scenes.
+A page holds 40 scenes until you choose another size in the toolbar. The largest page is 100 scenes.
 
 ## Videos with no ID from the source
 
@@ -189,9 +190,9 @@ to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<titl
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so if you
 open a link without an account there, you land on that site's sign-in page instead of the scene.
 
-A card for a scene that has no cover in Whisparr takes one from the metadata source. This works
-where Whisparr uses ThePornDB. Where it uses StashDB, the card keeps the placeholder tile. A scene
-that has no picture in Whisparr or in the metadata source keeps the placeholder too.
+Where Whisparr uses ThePornDB, a scene with no cover in Whisparr takes one from ThePornDB. One page
+takes at most 40 covers this way. Every other scene with no cover keeps the placeholder tile, and so
+does each one where Whisparr uses StashDB.
 
 ## What each card's buttons do
 
@@ -214,7 +215,10 @@ A button whose request is still on its way shows a spinner and is unavailable. A
 puts the card back as it was and states the reason at the bottom of the card.
 
 A search Whisparr took is confirmed beneath the buttons: _Whisparr is searching for this scene._ The
-line goes the next time you select a button on that card.
+line goes the next time you select a button on that card. If the card says _Whisparr accepted the
+search, but Cove could not confirm it._, look in Whisparr before you search again. See [Whisparr
+accepted a search that Cove could not
+confirm](./troubleshooting#whisparr-accepted-a-search-that-cove-could-not-confirm).
 
 If you select **Search** on a scene Whisparr does not have, the card says _Monitor this scene first._
 rather than reporting a failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
@@ -235,13 +239,15 @@ see.
 
 ## Act on several scenes at once
 
-Tick the checkbox on a card to start a selection. A bar appears under the toolbar with the number
-selected. These change the selection:
+Tick the checkbox on a card to start a selection. The selection bar appears under the toolbar with
+the number selected. On a wide window the toolbar and the bar stay in view while you scroll. On a
+narrow window the bar is at the bottom of the screen, where the **X** clears the selection. These
+change the selection:
 
 | Result                               | Button           | Keys  |
 | ------------------------------------ | ---------------- | ----- |
 | Every scene on the page is ticked    | **Select shown** | `s a` |
-| Ticked and unticked scenes swap over |                  | `s i` |
+| Ticked and unticked scenes swap over | **Invert**       | `s i` |
 | No scene is ticked                   | **Deselect all** | `s n` |
 
 The keys are Cove's own list keys, so a key sequence you rebound elsewhere in Cove works here too.
@@ -249,25 +255,30 @@ They work before you tick a card.
 
 The bar carries **Monitor** and **Unmonitor**. **Monitor** marks every ticked scene wanted and
 **Unmonitor** stops Whisparr wanting them, each in one background job. **Monitor** asks you to
-confirm first, because Whisparr downloads each scene when your indexers offer it. The job's
-progress and its result appear in **Settings → Operations → Jobs**, under a name such as
-**[Whisparr Sync] Monitor 3 scenes, Vixen**. It ends with a count such as _10 scenes monitored, 1
-already monitored, 1 failed._ A scene Whisparr already monitored counts as already monitored and is
-not written again. A scene you excluded in Whisparr is left out and counted as "excluded in
-Whisparr". **Unmonitor** reads the same way, with "unmonitored". While it runs, each ticked
-card shows **Working** in place of its pill. When the job ends, the cards show what Whisparr now
-has.
+confirm first, because Whisparr downloads each scene when your indexers offer it. The job's progress
+and its result appear in **Settings → Operations → Jobs**, under a name such as **[Whisparr Sync]
+Monitor 3 scenes, Vixen**. It ends with a count such as _10 scenes monitored, 1 already monitored, 1
+refused by Whisparr._ A scene Whisparr already monitored counts as already monitored and is not
+written again. A scene you excluded in Whisparr is left out and counted as "excluded in Whisparr". A
+scene for which Whisparr gave no answer counts as "not confirmed by Whisparr". **Unmonitor** reads
+the same way, with "unmonitored". While it runs, each ticked card shows **Working** in place of its
+pill. When the job ends, the cards show what Whisparr now has.
 
 The bar also carries **Search**. It asks Whisparr to search every indexer for the ticked scenes and
 to download what it finds. Cove asks you to confirm first, and the confirmation names how many
 scenes you ticked. Whisparr gets one search for all of them, in one background job. The job ends
-with how many scenes Whisparr is searching for. A ticked scene Whisparr does not have is not
-searched, and neither is one you excluded in Whisparr. The job says how many of each were skipped.
+with how many scenes Whisparr is searching for, such as _Whisparr is searching for 3 scenes._ A
+ticked scene Whisparr does not have is not searched, and neither is one you excluded in Whisparr.
+The job says how many of each were skipped.
 
-A started job clears the ticks. A request refused before the job started keeps them and says why
-in red under the selection bar, so you can fix the cause and try again. When a job ends with scenes
-that failed, the same place shows the job's result, or says how many failed, such as _2 of 12
-scenes failed._
+The answer to a button stands in the selection bar. With nothing selected, it stands above the
+cards.
+
+- When **Monitor** or **Unmonitor** has changed every ticked scene, the ticks go.
+- When the job left a scene unchanged, the ticks stay and the bar shows the job's result. Fix the
+  cause, then select the button again.
+- When Cove could not start the job, the ticks stay and the bar says why in red.
+- After **Search**, the ticks stay.
 
 **A selection covers the page you are looking at and nothing more.** Changing page clears the ticks.
 Nothing selects every page at once. Use **Monitor all listed** or **Unmonitor all
@@ -279,8 +290,8 @@ Whisparr button beside **Edit**. See
 
 ## Mark the whole list at once
 
-**Monitor all listed**, at the right end of the page number line, marks every scene the list
-currently shows as wanted. On a narrow screen it is below the page numbers. It starts no search. Whisparr downloads each scene when your indexers offer it.
+**Monitor all listed**, in the toolbar, marks every scene the list currently shows as wanted. It
+starts no search. Whisparr downloads each scene when your indexers offer it.
 
 Select it and Cove asks you to confirm first. The confirmation names how many scenes the run covers,
 which is the number of scenes in the list. The scenes you already have and the ones you excluded in
@@ -309,11 +320,10 @@ covers every page of the narrowed list. Your browser sends no list of scenes: Co
 set on the server that it drew for you.
 
 It runs in the background, one job, named such as **[Whisparr Sync] Monitor every listed scene,
-Vixen**. It reports the same three counts a selection's run reports. While it runs, every card
-in that list shows **Working** in place of its pill. If you clear the search or a filter, the cards
-show their pills again, although the job still runs. When the job ends, the cards show what Whisparr
-now has. It needs permission to configure extensions, as each card's own
-**Monitor** does.
+Vixen**. It reports the same counts a selection's run reports. While it runs, every card in that
+list shows **Working** in place of its pill. If you clear the search or a filter, the cards show
+their pills again, although the job still runs. When the job ends, the cards show what Whisparr now
+has. It needs permission to configure extensions, as each card's own **Monitor** does.
 
 Cove checks the setup again when the job starts. If a check fails, nothing is changed and the result
 says which one.
@@ -321,8 +331,8 @@ says which one.
 The run reads the list once, when it starts. If the list cannot be read, the run marks nothing. This
 includes a list where Whisparr did not answer with its exclusion list, because that list would carry
 the scenes you excluded. The job is recorded as failed and its result reads _Nothing was monitored.
-Cove could not read the list of missing scenes._ Select **Monitor all listed** again once the list
-reads.
+Cove could not read the list of scenes. Try again._ Select **Monitor all listed** again once the
+list reads.
 
 **Unmonitor all listed**, beside it, undoes **Monitor all listed**. It stops Whisparr wanting every scene the list
 currently shows. The scenes stay in Whisparr and nothing is deleted. It asks you to confirm the same
@@ -331,8 +341,8 @@ way, covers the same scenes, is unavailable at the same times, and reports the s
 
 ## Narrow the list
 
-The toolbar above the cards is the one Cove's own lists have. The tab leaves it out while Whisparr
-does not have the entity, and while an incomplete list has no scene to show.
+The toolbar above the cards, headed **Missing**, is the one Cove's own lists have. The tab leaves it
+out while Whisparr does not have the entity, and while an incomplete list has no scene to show.
 
 - The search box narrows the whole list by title, not only the page you are on.
 - The sort list offers **Release date** and **Title**. The arrow beside it changes the direction. The
@@ -342,26 +352,33 @@ does not have the entity, and while an incomplete list has no scene to show.
   Whisparr monitors or to the ones it does not.
 - Each filter in force is shown under the toolbar. Select its **X** to remove it, or **Clear all** to
   remove all of them.
-- The page size list sets how many scenes one page holds. A choice above 120 gives 120.
+- The page size list offers 20, 40, 60 and **Custom…**. Under **Custom…** you can enter any number
+  up to 100.
+- **Go to…**, beside the page numbers, opens the page you enter.
 - The slider sets the card size. The Videos lists in Cove use the same size.
 
 The search, the sort, the filters, the page and the page size are part of the page address, so the
 link you copy shows the reader what you were looking at. A change to any of them except the page takes
 you back to the first page.
 
-**Refresh**, at the right end of the page number line, reads the page again. It also checks the setup
-and the Whisparr button again, so a warning left from while Whisparr was down clears once Whisparr is
-back.
+**Refresh**, in the toolbar, reads the page again. It also checks the setup and the Whisparr button
+again, so a warning left from while Whisparr was down clears once Whisparr is back.
+
+When Cove could not read the list, the reason stands above the toolbar and the count reads
+**Unavailable**. The search and the filters stay. Select **Refresh**, or **Try again** in the panel
+below.
 
 A page past the end of the list opens the last page instead. This happens when the last page's only
 scene leaves the list, or a link names a page the list no longer has.
 
 ## When the tab shows a message
 
-When the tab cannot list scenes, or a control you expected is absent, it says why.
-[The Missing tab shows a message instead of scenes](./troubleshooting#the-missing-tab-shows-a-message-instead-of-scenes)
-lists every message and what to do. A studio's tab that shows nothing is explained in
-[A studio's Missing tab shows nothing](./troubleshooting#a-studios-missing-tab-shows-nothing).
+When the tab cannot list scenes, or a control you expected is absent, it says why. When a new read
+cannot help, for example because the studio has no ID from the metadata source, the tab has no
+search, filters or page size. It shows only the reason and **Refresh**. [The Missing tab shows a
+message instead of scenes](./troubleshooting#the-missing-tab-shows-a-message-instead-of-scenes)
+lists every message and what to do. A studio's tab that shows nothing is explained in [A studio's
+Missing tab shows nothing](./troubleshooting#a-studios-missing-tab-shows-nothing).
 
 ## Hide a scene for good
 

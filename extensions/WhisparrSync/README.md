@@ -32,6 +32,10 @@ of these.
 The scene tab, the Whisparr control's menu and each Missing card that Whisparr has an entry for
 link to that item's own page in Whisparr's web interface, opened in a new tab.
 
+On the settings tab you also choose the quality profile that Cove gives to each studio, performer
+and scene it adds to Whisparr. The tab lists each Cove library path with its path in Whisparr, which
+you can correct. Cove picks the Whisparr root folder from where the files are.
+
 The settings tab also lists the newest files Whisparr imported that Cove did not take in, under the
 reason. Most files have a **Try again** button that runs the import for that file again.
 
