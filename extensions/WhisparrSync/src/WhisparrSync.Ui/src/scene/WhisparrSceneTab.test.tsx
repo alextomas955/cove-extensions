@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -267,6 +268,15 @@ async function linkBeforeWhisparrImports(): Promise<number> {
   return runEndedAt;
 }
 
+// The status of a run that goes on is read again after a wait that grows.
+const RUN_BUDGET = { timeout: 3000 };
+
+// A run is followed until it ends, also after the test that started it.
+async function endLinkRun(): Promise<void> {
+  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
+  expect(await screen.findByText(LINK_RESULT, {}, RUN_BUDGET)).toBeTruthy();
+}
+
 const LINK_RUNNING = "The job is running. Its result will be in Settings → Operations → Jobs.";
 
 test("a link job that is going is stated, announced, and cannot be started twice", async () => {
@@ -286,6 +296,7 @@ test("a link job that is going is stated, announced, and cannot be started twice
 
   await user.click(linking);
   expect(callsTo("POST", "scene/1/link-file")).toHaveLength(1);
+  await endLinkRun();
 });
 
 test("a link job that waits for other jobs says so, and its button keeps its name", async () => {
@@ -303,6 +314,7 @@ test("a link job that waits for other jobs says so, and its button keeps its nam
   expect(waits.getAttribute("aria-disabled")).toBe("true");
   expect(notices()).toEqual([["Whisparr does not have your file", waiting]]);
   expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(waiting);
+  await endLinkRun();
 });
 
 test("a link job that failed says why", async () => {
@@ -723,6 +735,40 @@ test("a press on one video states nothing on another, and its answer has the fir
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
+// The run goes on without the page that started it, and the video it is for has changed once it ends.
+test.each([
+  ["another video", (page: ReactElement) => page],
+  ["a page with no Whisparr tab", () => <p>Studios</p>],
+])(
+  "a link job that ends after the reader went to %s has its video read again",
+  async (_to, next) => {
+    const user = userEvent.setup();
+    onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
+    onRoute("GET", "job-status/job-1", jobStatus("running"));
+    onRoute("GET", "scene/1", view({ coveFileNotInWhisparr: true }));
+    onRoute("GET", "scene/2", view({ state: "excluded" }));
+    const client = createSetupQueryClient();
+    const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+    await user.click(await screen.findByRole("button", { name: "Link my file" }));
+    await screen.findByRole("button", { name: /^Linking your file/ });
+    const changed: number[][] = [];
+    onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+
+    rerender(withQueryClient(next(<WhisparrSceneTab entityId={2} />), client));
+    onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
+
+    await waitFor(() => {
+      expect(changed).toEqual([[1]]);
+    }, RUN_BUDGET);
+    onRoute("GET", "scene/1", view());
+    rerender(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+    await waitFor(() => {
+      expect(screen.queryByText(FILE_WARNING)).toBeNull();
+    });
+    expect(callsTo("GET", "scene/1")).toHaveLength(2);
+  },
+);
+
 test("a reader who comes back to a video sees what the tab reads there, and no result of the earlier press", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
@@ -755,6 +801,27 @@ test("focus moves to the heading when the next video takes the focused button aw
   rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
 
   expect(document.activeElement).toBe(screen.getByRole("group", { name: /^Whisparr/ }));
+});
+
+// Cove's queue moves to the next video by itself, so a key meant for this one would act on that one.
+test("focus moves to the heading when the next video shows the same button at once", async () => {
+  const user = userEvent.setup();
+  const client = createSetupQueryClient();
+  client.setQueryData(
+    whisparrSyncGetSceneDetailQueryKey({ path: { coveId: 2 } }),
+    view({ state: "unmonitored" }),
+  );
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+  await screen.findByRole("button", { name: copy.VERB_LABEL.monitor });
+  await user.tab();
+
+  rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
+
+  expect(control(copy.VERB_LABEL.monitor)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Unmonitored" }));
+  await user.keyboard("{Enter}");
+  expect(callsTo("POST", "scene/2/monitor")).toEqual([]);
 });
 
 const SETUP_NOT_FINISHED = [

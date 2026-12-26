@@ -1,6 +1,6 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
-import { useCallback, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { QueryObserver, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
   whisparrSyncExcludeScene,
@@ -88,6 +88,16 @@ export function useSceneDetail(coveId: number): SceneDetail {
     mutationFn: async () =>
       (await whisparrSyncLinkSceneFile({ path: { coveId }, throwOnError: true })).data,
     meta: OWN_FEEDBACK,
+    // The run ends long after this answer, and what it changes is the scene's file. It is followed
+    // here because the reader can leave the video first, which takes the hooks below away.
+    onSuccess: ({ jobId: started }) => {
+      if (started === null) return;
+      const stop = new QueryObserver(queryClient, followRunOptions(started)).subscribe((read) => {
+        if (followedRun(started, read)?.state !== "ended") return;
+        stop();
+        markStale();
+      });
+    },
     onError: rereadSetup,
   });
   const jobId = link.data?.jobId ?? null;
@@ -95,9 +105,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const status = useQuery(followRunOptions(jobId));
   const linkRun = followedRun(jobId, status);
 
-  // The run ends long after the answer that started it, and what it changes is the scene's file.
-  const runEnded = linkRun?.state === "ended";
-  const linkEndedAt = runEnded ? Math.max(status.dataUpdatedAt, status.errorUpdatedAt) : null;
+  const linkEndedAt =
+    linkRun?.state === "ended" ? Math.max(status.dataUpdatedAt, status.errorUpdatedAt) : null;
 
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
@@ -113,10 +122,6 @@ export function useSceneDetail(coveId: number): SceneDetail {
         ? FILE_IMPORT_REREAD_MS
         : false,
   });
-
-  useEffect(() => {
-    if (runEnded) markStale();
-  }, [runEnded, markStale]);
 
   const setupAgain = useSetupReadAgain();
 

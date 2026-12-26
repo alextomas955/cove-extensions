@@ -54,6 +54,15 @@ export async function resultOverSelection(count: number): Promise<(string | null
   return statedBox();
 }
 
+/**
+ * Closes a panel that a failed test left open, then empties the page. A panel still open takes the
+ * keys of the tests that follow, and throws once its nodes are gone.
+ */
+export async function closeSelectionPanel(): Promise<void> {
+  await userEvent.keyboard("{Escape}");
+  document.body.innerHTML = "";
+}
+
 /** Waits for the one status read that a wait for a run makes, and for what follows its answer. */
 export async function runToEnd(jobId: string): Promise<void> {
   await waitFor(() => {
