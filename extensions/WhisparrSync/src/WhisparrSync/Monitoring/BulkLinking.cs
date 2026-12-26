@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -20,7 +19,7 @@ namespace WhisparrSync.Monitoring;
 // selection, and every entity under one root reaches the same reason. The monitored ids are
 // bounded by the selection.
 internal sealed class BulkLinking(
-    WhisparrEntityKind kind, IServiceProvider services, CoreJobProgress progress)
+    SetupRecheck setup, LinkAiming aiming, EntityLinking linking, SceneMarker marker)
 {
     private readonly LinkTally _tally = new();
 
@@ -75,7 +74,7 @@ internal sealed class BulkLinking(
     }
 
     internal async Task LinkMonitoredAsync(
-        WhisparrTarget? resolved, SetupRecheck setup, CancellationToken ct)
+        WhisparrEntityKind kind, WhisparrTarget? resolved, CoreJobProgress progress, CancellationToken ct)
     {
         if (resolved is null || _monitored.Count == 0)
         {
@@ -84,20 +83,19 @@ internal sealed class BulkLinking(
 
         try
         {
-            NotLinkedBecause = await SetupRefusalAsync(resolved, setup, ct).ConfigureAwait(false);
+            NotLinkedBecause = await SetupRefusalAsync(resolved, ct).ConfigureAwait(false);
             if (NotLinkedBecause is not null)
             {
                 return;
             }
 
-            var aimed = services.GetRequiredService<LinkAiming>()
-                .For(resolved, LinkAiming.NothingLinkedSentence(MarksListed));
+            var aimed = aiming.For(resolved, LinkAiming.NothingLinkedSentence(MarksListed));
             _aimed = true;
 
             foreach (var coveId in _monitored.TakeWhile(_ => !StoppedAnswering))
             {
                 ct.ThrowIfCancellationRequested();
-                _tally.Add(await services.GetRequiredService<EntityLinking>()
+                _tally.Add(await linking
                     .RunAsync(aimed, new MonitoredEntity(kind, coveId), progress, ct)
                     .ConfigureAwait(false));
             }
@@ -115,7 +113,8 @@ internal sealed class BulkLinking(
         {
             try
             {
-                await MarkUnmarkedAsync(resolved.Binding.BaseAddress.ToString(), ct).ConfigureAwait(false);
+                await MarkUnmarkedAsync(kind, resolved.Binding.BaseAddress.ToString(), ct)
+                    .ConfigureAwait(false);
             }
             catch (ConnectionChangedException changed)
             {
@@ -126,8 +125,7 @@ internal sealed class BulkLinking(
 
     // The instance's settings are read again here, once for the batch: monitoring every entity can
     // take long enough for one of them to change.
-    private static async Task<string?> SetupRefusalAsync(
-        WhisparrTarget resolved, SetupRecheck setup, CancellationToken ct)
+    private async Task<string?> SetupRefusalAsync(WhisparrTarget resolved, CancellationToken ct)
     {
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
         if (refused is not null)
@@ -150,13 +148,13 @@ internal sealed class BulkLinking(
         };
 
     // After every entity is linked, for the reason linking waits for every monitor.
-    private async Task MarkUnmarkedAsync(string checkedAddress, CancellationToken ct)
+    private async Task MarkUnmarkedAsync(
+        WhisparrEntityKind kind, string checkedAddress, CancellationToken ct)
     {
         foreach (var coveId in _unmarked)
         {
-            var run = await services.GetRequiredService<ListedSceneMarker>()
-                .RunAsync(
-                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
+            var run = await marker.RunAsync(
+                    new MissingBulkBatch(kind, coveId, MissingBulkVerb.Monitor),
                     checkedAddress,
                     progress: null,
                     ct)

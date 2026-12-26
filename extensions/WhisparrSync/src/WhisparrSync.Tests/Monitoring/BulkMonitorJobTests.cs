@@ -35,13 +35,17 @@ public sealed class BulkMonitorJobTests
             progress.Units);
         Assert.StartsWith(
             "2 studios monitored, 1 already monitored, 1 skipped. ", progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.Equal([4], progress.DeclaredUnitCounts);
     }
 
     // A selection that ran and found nothing to do is not a failed one. One that Whisparr did not carry
     // out for any studio is.
     [Theory]
-    [InlineData("unmonitor", "1 studio unmonitored, 1 already unmonitored, 1 skipped, 1 failed.", JobStatus.Completed)]
-    [InlineData("monitor", "Nothing was monitored. 1 studio failed.", JobStatus.Failed)]
+    [InlineData("unmonitor", "1 studio unmonitored, 1 already unmonitored, 1 skipped, 1 refused by Whisparr.", JobStatus.Completed)]
+    [InlineData(
+        "monitor",
+        "Nothing was monitored. Whisparr refused the studio. The reason is in Whisparr's System → Log Files.",
+        JobStatus.Failed)]
     public async Task ARefusedStudioIsCountedApartFromASkippedOne(string verb, string summary, JobStatus status)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
@@ -84,7 +88,7 @@ public sealed class BulkMonitorJobTests
         Assert.Equal(
             [WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceDidNotReportTheChange)],
             progress.Units);
-        Assert.Equal("Nothing was monitored. 1 studio failed.", progress.Summaries[^1]);
+        Assert.Equal("0 studios monitored, 1 not confirmed by Whisparr.", progress.Summaries[^1]);
     }
 
     // The studio and the performer have one id in Cove.
@@ -117,9 +121,9 @@ public sealed class BulkMonitorJobTests
     }
 
     [Theory]
-    [InlineData("monitor", "Nothing was monitored. 3 studios failed")]
-    [InlineData("monitor", "Nothing was monitored. 3 studios failed", true)]
-    [InlineData("searchAllMonitored", "Nothing was searched. 3 studios failed")]
+    [InlineData("monitor", "0 studios monitored, 3 not confirmed by Whisparr")]
+    [InlineData("monitor", "0 studios monitored, 3 not confirmed by Whisparr", true)]
+    [InlineData("searchAllMonitored", "0 studios searched, 3 not confirmed by Whisparr")]
     public async Task ASelectionStopsOnceWhisparrStopsAnsweringAndSaysWhy(
         string verb, string counted, bool stopsPartWay = false)
     {
@@ -162,7 +166,7 @@ public sealed class BulkMonitorJobTests
 
         var progress = await host.RunSelectionAsync("unmonitor", [lost[0], lost[1], 1, lost[2], lost[3]]);
 
-        Assert.Equal("1 studio unmonitored, 4 failed.", progress.Summaries[^1]);
+        Assert.Equal("1 studio unmonitored, 4 not confirmed by Whisparr.", progress.Summaries[^1]);
         Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
         Assert.Equal(4, host.Whisparr.Requests.Select(sent => sent.Route).Distinct().Count(
             route => route.StartsWith("studio/0000000", StringComparison.Ordinal)));

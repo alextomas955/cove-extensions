@@ -1,5 +1,4 @@
 using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
@@ -13,6 +12,27 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
+// Counts only. A member listing the identifiers would grow with the entity.
+internal sealed record AddMyScenesRun(
+    RunEnding Ending,
+    int Registered,
+    int AlreadyHeld,
+    int Refused,
+    int Excluded,
+    int Unanswered)
+{
+    internal int Failed => Refused + Unanswered;
+
+    // The library holds no scene to offer.
+    internal bool NothingToRegister => Ending is RunEnding.Reached && Offered == 0;
+
+    internal bool EverySceneFailed
+        => Ending is RunEnding.Reached && Offered > 0 && Failed == Offered;
+
+    private int Offered => Registered + AlreadyHeld + Excluded + Failed;
+}
+
+/// <summary>Adds every scene the library has of one studio or performer, and links their files.</summary>
 // The scenes are added unmonitored, so the run links their files in the same job: an owned
 // scene Whisparr holds with no file reads as missing. The scenes have no unit of their own, so one
 // failed unit stands for all the work left undone.
@@ -20,13 +40,14 @@ internal sealed class AddMyScenesJob(
     SetupRecheck setup,
     WhisparrTargets targets,
     LibrarySceneIdentityPort library,
-    HeldEntityReader entities,
-    AddDefaultsResolver adds,
+    AddMyScenesAimReader aims,
     LinkAiming aiming,
-    IServiceProvider services)
+    EntityLinking linking,
+    IExtensionServiceScopeFactory scopes)
 {
-    internal async Task RunAsync(
-        WhisparrEntityKind kind, int coveId, CoreJobProgress progress, CancellationToken ct)
+    public const string JobId = "add-all-missing";
+
+    internal async Task RunAsync(MonitoredEntity entity, CoreJobProgress progress, CancellationToken ct)
     {
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
         if (refused is not null)
@@ -34,14 +55,19 @@ internal sealed class AddMyScenesJob(
             throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
-        var aimed = await AimAsync().ConfigureAwait(false);
-        var added = await AddAllMissingPlanner.RunAsync(
-                library.SceneIdentities(aimed.Source, new MonitoredEntity(kind, coveId), ct),
-                aimed.Register,
-                aimed.RefreshCatalogue,
-                ct)
-            .ConfigureAwait(false);
-        var report = new RunReport(AddAllMissingJob.SummaryOf(added), added.Ending)
+        if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
+        {
+            throw RunReport.NothingAdded(MonitorRefusalKind.NotConfigured, progress);
+        }
+
+        // The request that queued the run read the same values, so a refusal here is something that
+        // changed since or a read that did not arrive. Failed rather than read as a library with no
+        // scene to add.
+        var read = await aims.ForRunAsync(entity, target, ct).ConfigureAwait(false);
+        var aim = read.Value ?? throw RunReport.NothingAdded(read.Refusal, progress);
+
+        var added = await AddAsync(entity, target, aim, ct).ConfigureAwait(false);
+        var report = new RunReport(SummaryOf(added), added.Ending)
         {
             Unfinished = added.Failed > 0,
             NothingWorked = added.EverySceneFailed,
@@ -52,12 +78,11 @@ internal sealed class AddMyScenesJob(
             try
             {
                 ct.ThrowIfCancellationRequested();
-                report = await LinkAddedAsync(report).ConfigureAwait(false);
+                report = await LinkAsync(entity, report, progress, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                progress.SetSummary(AddAllMissingJob.SummaryOf(
-                    added with { Ending = RunEnding.Cancelled }));
+                progress.SetSummary(SummaryOf(added with { Ending = RunEnding.Cancelled }));
                 throw;
             }
             catch (Exception failure)
@@ -69,56 +94,103 @@ internal sealed class AddMyScenesJob(
         }
 
         report.End(progress, ct);
+    }
 
-        async Task<RunReport> LinkAddedAsync(RunReport adding)
+    // One bounded request for each scene. Each identifier is offered, counted and dropped, so nothing
+    // grows with the entity. Whether a scene is already held is the instance's own answer per row,
+    // never computed from a listing, so a second offer costs one request and changes nothing. The
+    // catalogue refresh follows the loop because a registration becomes visible only once one has run;
+    // it is issued even where every scene was held, and never on the cancelled path.
+    //
+    // A cancellation classifies the run as cancelled, never failed, and what was registered before it
+    // stays registered.
+    private async Task<AddMyScenesRun> AddAsync(
+        MonitoredEntity entity, WhisparrTarget target, AddMyScenesAim aim, CancellationToken ct)
+    {
+        var registrar = new SceneRegistrar(target);
+        var tally = new RegistrationTally();
+        var offered = false;
+
+        try
         {
-            var (notReady, linkAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-            if (notReady is not null)
+            ct.ThrowIfCancellationRequested();
+            await foreach (var foreignId in library.SceneIdentities(aim.Source, entity, ct).ConfigureAwait(false))
             {
-                return adding with
-                {
-                    Summary = adding.Summary + " " + LinkAiming.NothingLinked + " " + notReady,
-                    Unfinished = true,
-                };
+                ct.ThrowIfCancellationRequested();
+                target.Unanswered.ThrowIfStopped();
+                offered = true;
+
+                tally.Record((await registrar
+                    .AddOwnedAsync(foreignId, aim.Defaults, folder: null, ct).ConfigureAwait(false)).Registration);
             }
 
-            var linked = await services.GetRequiredService<EntityLinking>().RunAsync(
-                    await aiming.AtAsync(linkAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false),
-                    new MonitoredEntity(kind, coveId),
-                    progress,
-                    ct)
-                .ConfigureAwait(false);
-            await OutboundRefusalProjector.RecordAsync(
-                    services.GetRequiredService<IExtensionServiceScopeFactory>(), linked.AddressRefusals)
-                .ConfigureAwait(false);
+            if (offered)
+            {
+                target.Counted(
+                    await target.Instance.RefreshCatalogueAsync(entity.Kind, aim.EntityId, ct).ConfigureAwait(false));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return Ended(RunEnding.Cancelled);
+        }
+        catch (WhisparrStoppedAnsweringException)
+        {
+            return Ended(RunEnding.StoppedAnswering);
+        }
 
+        return Ended(RunEnding.Reached);
+
+        AddMyScenesRun Ended(RunEnding ending)
+            => new(
+                ending,
+                tally.Registered,
+                tally.AlreadyHeld,
+                tally.Refused,
+                tally.Excluded,
+                tally.Unanswered);
+    }
+
+    private async Task<RunReport> LinkAsync(
+        MonitoredEntity entity, RunReport adding, CoreJobProgress progress, CancellationToken ct)
+    {
+        var (notReady, linkAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+        if (notReady is not null)
+        {
             return adding with
             {
-                Summary = adding.Summary + " " + LinkSummary.Of(linked),
-                Ending = linked.Ending,
-                Unfinished = adding.Unfinished || linked.LeftFilesUnlinked,
+                Summary = adding.Summary + " " + LinkAiming.NothingLinked + " " + notReady,
+                Unfinished = true,
             };
         }
 
-        async Task<AddAllMissingAiming> AimAsync()
+        var linked = await linking.RunAsync(
+                await aiming.AtAsync(linkAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false),
+                entity,
+                progress,
+                ct)
+            .ConfigureAwait(false);
+        await OutboundRefusalProjector.RecordAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
+
+        return adding with
         {
-            if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target)
-            {
-                throw RunReport.NothingAdded(MonitorRefusalKind.NotConfigured, progress);
-            }
-
-            var resolved = await AddAllMissingAiming.ResolveAsync(
-                kind,
-                coveId,
-                target,
-                entities,
-                addCt => adds.ForEntityInRunAsync(target, new MonitoredEntity(kind, coveId), addCt),
-                ct).ConfigureAwait(false);
-
-            // The request that queued the run resolved the same values, so a refusal here is
-            // something that changed since or a read that did not arrive. Failed rather than read as
-            // a library with no scene to add.
-            return resolved.Value ?? throw RunReport.NothingAdded(resolved.Refusal, progress);
-        }
+            Summary = adding.Summary + " " + LinkSummary.Of(linked),
+            Ending = linked.Ending,
+            Unfinished = adding.Unfinished || linked.LeftFilesUnlinked,
+        };
     }
+
+    // Counts, never a list of scenes: the sentence must not grow with the entity.
+    private static string SummaryOf(AddMyScenesRun run)
+        => run.NothingToRegister
+            ? "Nothing was added. No video has an ID from the metadata source Whisparr uses."
+            : SummaryCounts.Outcome(
+                "added",
+                CountedNoun.Scene,
+                run.Registered,
+                run.Ending,
+                (run.AlreadyHeld, "already in Whisparr"),
+                (run.Excluded, "excluded in Whisparr"),
+                (run.Refused, SummaryCounts.RefusedByWhisparr),
+                (run.Unanswered, SummaryCounts.NotConfirmed));
 }

@@ -10,7 +10,11 @@ internal static class MonitoringServiceRegistration
         services.AddScoped<HeldEntityReader>();
         services.AddScoped<EntityMonitoring>();
         services.AddScoped<EntityFolderPort>();
+        services.AddScoped<MonitoringEndpoints>();
+        services.AddScoped<BulkVerbs>();
+        services.AddScoped<BulkLinking>();
         services.AddScoped<MonitorSelectionJob>();
+        services.AddScoped<AddMyScenesAimReader>();
         services.AddScoped<AddMyScenesJob>();
         return services;
     }

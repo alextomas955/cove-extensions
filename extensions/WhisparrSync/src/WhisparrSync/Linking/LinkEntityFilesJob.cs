@@ -15,7 +15,7 @@ internal sealed class LinkEntityFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
     EntityLinking linking,
-    ListedSceneMarker marker,
+    SceneMarker marker,
     IExtensionServiceScopeFactory scopes,
     ILogger<LinkEntityFilesJob> log)
 {
@@ -72,7 +72,7 @@ internal sealed class LinkEntityFilesJob(
         if (markListed && run.Ending is RunEnding.Reached)
         {
             var marked = await marker.RunAsync(
-                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
+                    new MissingBulkBatch(kind, coveId, MissingBulkVerb.Monitor),
                     checkedAddress,
                     progress: null,
                     ct)

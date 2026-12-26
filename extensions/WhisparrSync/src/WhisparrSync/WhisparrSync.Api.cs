@@ -42,9 +42,9 @@ public sealed partial class WhisparrSync
         MonitoringBulkEndpoints.Map(Slice());
         JobStatusEndpoints.Map(Slice());
         MissingEndpoints.Map(Slice());
-        MissingBulkEndpoints.Map(Slice());
+        MissingBulkEndpoints.MapSelection(Slice());
         MissingTrackEndpoints.Map(Slice());
-        MissingMonitorAllEndpoints.Map(Slice());
+        MissingBulkEndpoints.MapLists(Slice());
         MissingCardEndpoints.Map(Slice());
         SceneEndpoints.Map(Slice());
         SceneLinkEndpoints.Map(Slice());

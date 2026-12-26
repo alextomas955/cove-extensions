@@ -14,7 +14,7 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
                 .ConfigureAwait(false)).Value;
 
     internal async Task<WhisparrAnswer<SceneExclusionLookup>> FindExclusionAsync(CancellationToken ct)
-        => Target.Counted(
+        => Target.CountedWhereRead(
             await Target.Instance.FindSceneExclusionAsync(RemoteId, ct).ConfigureAwait(false));
 
     // An add, a monitor and a search are refused on an excluded scene, because the instance would

@@ -107,6 +107,22 @@ public sealed class BulkReflectOwnedTests
         Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
+    // The settings page asks for the path of the folder from what the job recorded.
+    [Fact]
+    public async Task ALibraryFolderWhisparrDoesNotSeeIsRecordedForTheSettings()
+    {
+        await using var host = await StartWithTwoStudiosAsync();
+        var folder = host.AddLibraryFolder("/not/a/root/folder");
+        host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio);
+        await host.AddFileAsync(
+            folder + "/unseen/unseen.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
+
+        await host.RunSelectionAsync("monitor", [1, 2], "allScenes");
+
+        Assert.Equal(
+            folder, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
+    }
+
     // The second count is a cancel at the last requests of the first studio, before the second is begun.
     [Theory]
     [InlineData("GET notification", 0, "2 studios monitored. No files were linked. The job was cancelled.")]

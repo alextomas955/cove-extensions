@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -17,6 +19,20 @@ internal sealed class SceneSelectionJob(
     SceneReader scenes,
     SceneActions actions)
 {
+    private readonly NotAddedReasons _notAdded = new();
+
+    // Resolved on the first scene, and kept for the rest.
+    private WhisparrTarget? _target;
+
+    // Read on the first scene, and kept for the rest.
+    private SceneSelectionReading? _reading;
+
+    private int _alreadyInThatState;
+
+    private int _refused;
+
+    private int _searchesNotConfirmed;
+
     private bool _cancelledBehindASearch;
 
     internal async Task RunAsync(SceneBatch batch, CoreJobProgress progress, CancellationToken ct)
@@ -27,22 +43,6 @@ internal sealed class SceneSelectionJob(
             throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
-        // Resolved on the first scene, and kept for the rest.
-        WhisparrTarget? target = null;
-
-        // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
-        WhisparrAnswer<IReadOnlySet<string>>? exclusions = null;
-
-        // Read on the first scene an exclude reaches, and kept for the rest.
-        IReadOnlyDictionary<string, WhisparrHeldCard>? held = null;
-
-        // The chosen profile an add named that the instance no longer has. Each scene's unit carries
-        // only its own outcome, so the summary says it once.
-        string? goneQualityProfile = null;
-
-        var alreadyInThatState = 0;
-        var unconfirmed = 0;
-
         var counts = await selection.RunAsync(
                 new Selection<SceneBatchActed>
                 {
@@ -50,79 +50,64 @@ internal sealed class SceneSelectionJob(
                     EntityKind = EntityKinds.Video,
                     ReadPermission = Permissions.VideosRead,
                     Caller = batch.Caller,
-                    Act = ActOnOneAsync,
+                    Act = (coveId, sceneCt) => ActOnOneAsync(batch, checkedAddress, coveId, sceneCt),
                     Unreached = SceneRefusalKind.CallerMayNotReachThisScene,
                     Settle = Settle,
                 },
                 progress,
                 ct)
             .ConfigureAwait(false);
-        var run = new SceneBatchRun(counts, alreadyInThatState, unconfirmed)
+        var run = new SceneBatchRun(counts, _alreadyInThatState, _refused, _searchesNotConfirmed)
         {
             CancelledBehindASearch = _cancelledBehindASearch,
         };
 
-        new RunReport(SceneBatchJob.SummaryOf(run, batch.Verb, goneQualityProfile), counts.Ending)
+        new RunReport(_notAdded.After(SceneBatchJob.SummaryOf(run, batch.Verb)), counts.Ending)
         {
             NothingWorked = run.EverySceneFailed,
         }.End(progress, ct);
-
-        JobUnitOutcome Settle(SceneBatchActed acted)
-        {
-            if (acted.SearchUnconfirmed)
-            {
-                unconfirmed++;
-                return JobUnitOutcome.Failed;
-            }
-
-            var (outcome, already) = SceneBatchJob.OutcomeOf(acted.Refusal);
-            alreadyInThatState += already ? 1 : 0;
-            return outcome;
-        }
-
-        async Task<SceneBatchActed?> ActOnOneAsync(int coveId, CancellationToken sceneCt)
-        {
-            target ??= await targets.ResolveForRunAsync(checkedAddress, sceneCt).ConfigureAwait(false);
-            if (target is not { } resolved)
-            {
-                return SceneRefusalKind.NoInstanceConnected;
-            }
-
-            resolved.Unanswered.ThrowIfStopped();
-
-            if (batch.Verb is SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search)
-            {
-                exclusions ??= await scenes.ReadSelectionExclusionsAsync(
-                    batch.CoveIds, resolved, sceneCt)
-                    .ConfigureAwait(false);
-            }
-
-            if (batch.Verb is SceneBatchVerb.Exclude)
-            {
-                held ??= await scenes.ReadSelectionHeldAsync(
-                    batch.CoveIds, resolved, sceneCt)
-                    .ConfigureAwait(false);
-                if (held is null)
-                {
-                    return SceneRefusalKind.DidNotReachWhisparr;
-                }
-            }
-
-            var acted = await SendAsync(batch.Verb, coveId, resolved, exclusions, held, sceneCt)
-                .ConfigureAwait(false);
-
-            goneQualityProfile = acted.GoneQualityProfile ?? goneQualityProfile;
-            return SceneBatchActed.From(batch.Verb, acted);
-        }
     }
 
-    private async Task<SceneActionResult> SearchAsync(
-        int coveId, WhisparrTarget target, WhisparrAnswer<IReadOnlySet<string>>? exclusions, CancellationToken ct)
+    private JobUnitOutcome Settle(SceneBatchActed acted)
     {
+        if (acted.SearchUnconfirmed)
+        {
+            _searchesNotConfirmed++;
+            return JobUnitOutcome.Failed;
+        }
+
+        var (outcome, already) = SceneBatchJob.OutcomeOf(acted.Refusal);
+        _alreadyInThatState += already ? 1 : 0;
+        _refused += acted.Refusal is SceneRefusalKind.InstanceRefused ? 1 : 0;
+        return outcome;
+    }
+
+    // A refusal is answered per scene and the run carries on.
+    private async Task<SceneBatchActed?> ActOnOneAsync(
+        SceneBatch batch, string? checkedAddress, int coveId, CancellationToken ct)
+    {
+        _target ??= await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false);
+        if (_target is not { } target)
+        {
+            return SceneRefusalKind.NoInstanceConnected;
+        }
+
+        target.Unanswered.ThrowIfStopped();
+
+        var reading = _reading ?? await ReadOnceAsync(batch, target, ct).ConfigureAwait(false);
+        if (batch.Verb is SceneBatchVerb.Exclude && reading.Held is null)
+        {
+            // Not kept, so the next scene asks again until Whisparr counts as stopped.
+            return SceneRefusalKind.DidNotReachWhisparr;
+        }
+
+        _reading = reading;
+
         try
         {
-            return await actions.SearchAsync(
-                coveId, target, exclusions, monitoredOnly: true, ct).ConfigureAwait(false);
+            var acted = await actions.ActAsync(batch.Verb, coveId, target, reading, ct).ConfigureAwait(false);
+            _notAdded.Note(acted.GoneQualityProfile, acted.LibraryPath);
+            return SceneBatchActed.From(batch.Verb, acted);
         }
         catch (SearchCancelledException)
         {
@@ -131,26 +116,16 @@ internal sealed class SceneSelectionJob(
         }
     }
 
-    // The same verbs the single-scene routes reach, so a selection cannot behave differently from a
-    // click. A refusal is answered per scene and the run carries on.
-    private Task<SceneActionResult> SendAsync(
-        SceneBatchVerb verb,
-        int coveId,
-        WhisparrTarget target,
-        WhisparrAnswer<IReadOnlySet<string>>? exclusions,
-        IReadOnlyDictionary<string, WhisparrHeldCard>? held,
-        CancellationToken ct)
-        => verb switch
+    private async Task<SceneSelectionReading> ReadOnceAsync(
+        SceneBatch batch, WhisparrTarget target, CancellationToken ct)
+        => batch.Verb switch
         {
-            SceneBatchVerb.Add => actions.AddAsync(coveId, target, exclusions, ct),
-            SceneBatchVerb.Monitor => actions.SetMonitoringAsync(
-                monitored: true, coveId, target, exclusions, ct),
-            SceneBatchVerb.Unmonitor => actions.SetMonitoringAsync(
-                monitored: false, coveId, target, selection: null, ct),
-            SceneBatchVerb.Search => SearchAsync(coveId, target, exclusions, ct),
-            SceneBatchVerb.Exclude => actions.ExcludeAsync(coveId, target, held, ct),
-            SceneBatchVerb.RemoveExclusion => actions.RemoveExclusionAsync(coveId, target, ct),
-            _ => throw new InvalidOperationException(
-                $"{verb} is not a verb the scene selection carries."),
+            SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search
+                => new(Exclusions: await scenes.ReadSelectionExclusionsAsync(batch.CoveIds, target, ct)
+                    .ConfigureAwait(false)),
+            SceneBatchVerb.Exclude
+                => new(Held: await scenes.ReadSelectionHeldAsync(batch.CoveIds, target, ct).ConfigureAwait(false)),
+            SceneBatchVerb.Unmonitor or SceneBatchVerb.RemoveExclusion => new(),
+            _ => throw new UnreachableException(),
         };
 }
