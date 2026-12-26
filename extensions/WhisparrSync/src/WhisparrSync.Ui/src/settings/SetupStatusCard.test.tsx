@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import {
   callbackView,
@@ -56,19 +56,23 @@ function Status({
 }>) {
   const setup = useSetupCheck();
   return (
-    <SetupStatusCard
-      setup={setup}
-      steps={setupSteps(setup.view?.items ?? [])}
-      settings={SETTINGS}
-      whisparrBase={whisparrBase(SETTINGS)}
-      now={Date.parse("2026-12-01T09:00:00Z")}
-      registration={registration}
-      connectionControls={<button type="button">Test connection</button>}
-      testAnswered={false}
-      webhookForm={webhookForm}
-      folderPrompts={null}
-      onGoToSync={onGoToSync}
-    />
+    <>
+      {/* The reading on screen, so a test can wait for a later one to be drawn. */}
+      <time>{setup.view?.checkedAtUtc}</time>
+      <SetupStatusCard
+        setup={setup}
+        steps={setupSteps(setup.view?.items ?? [])}
+        settings={SETTINGS}
+        whisparrBase={whisparrBase(SETTINGS)}
+        now={Date.parse("2026-12-01T09:00:00Z")}
+        registration={registration}
+        connectionControls={<button type="button">Test connection</button>}
+        testAnswered={false}
+        webhookForm={webhookForm}
+        folderPrompts={null}
+        onGoToSync={onGoToSync}
+      />
+    </>
   );
 }
 
@@ -269,20 +273,49 @@ test("what came of a change is said in the check it was made for alone", async (
   expect(said.closest("li")?.textContent).toContain("Hard links");
 });
 
-test("why a change was not made goes once a later reading arrives", async () => {
+test("why a change was not made stays through later readings, until the check changes", async () => {
   const user = userEvent.setup();
   const client = createTestQueryClient();
+  const takeReading = async (view: SetupCheckView, checkedAtUtc: string) => {
+    onRoute("GET", "setup", { ...view, checkedAtUtc });
+    await act(() => client.invalidateQueries());
+    await screen.findByText(checkedAtUtc);
+  };
   onRoute("GET", "setup", RENAMING_ON);
-  onRoute("POST", "setup/setting", { outcome: "notAnswered" });
+  onRoute("POST", "setup/setting", (): SetupSettingResult => {
+    onRoute("GET", "setup", UNREACHABLE);
+    return { outcome: "notAnswered" };
+  });
   render(withQueryClient(<Status />, client));
   await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  const why = "Cove could not reach Whisparr. Check that Whisparr is running.";
+  await screen.findByText(why);
+
+  await takeReading(UNREACHABLE, "2026-12-01T08:59:30Z");
+  expect(screen.getByText(why)).toBeTruthy();
+
+  await takeReading(RENAMING_ON, "2026-12-01T08:59:40Z");
+  expect(screen.queryByText(why)).toBeNull();
+  expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
+
+  // Whisparr stopping a second time is not about the change.
+  await takeReading(UNREACHABLE, "2026-12-01T08:59:50Z");
+  expect(screen.queryByText(why)).toBeNull();
+});
+
+test("why a change was not made goes once the button is pressed again", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", { outcome: "notAnswered" });
+  render(withQueryClient(<Status />));
+  const button = await screen.findByRole("button", { name: "Turn it off" });
+  await user.click(button);
   await screen.findByText(/^Cove could not reach Whisparr/);
 
-  onRoute("GET", "setup", { ...RENAMING_ON, checkedAtUtc: "2026-12-01T08:59:30Z" });
-  await act(() => client.invalidateQueries());
+  onRoute("POST", "setup/setting", neverAnswers);
+  await user.click(button);
 
   expect(screen.queryByText(/^Cove could not reach Whisparr/)).toBeNull();
-  expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
 });
 
 test("a Whisparr that stopped sends the card back to connecting, and focus goes to why", async () => {

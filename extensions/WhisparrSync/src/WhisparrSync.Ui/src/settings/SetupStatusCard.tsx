@@ -81,7 +81,7 @@ type Registration = Pick<UseRegistration, "view" | "readFailed">;
 // The outcome is said here once the check it is about is gone, and in the check until then.
 export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
   const { view } = props.setup;
-  const fix = useSettingFix(view?.checkedAtUtc, props.settings.connection.address);
+  const fix = useSettingFix(props.settings.connection.address);
   const outcome = fixOutcome(fix.press, view?.items ?? []);
   const said = outcome === null || outcome.stillFails ? null : outcome;
   const line = useKeptFocus(said !== null, said !== null);

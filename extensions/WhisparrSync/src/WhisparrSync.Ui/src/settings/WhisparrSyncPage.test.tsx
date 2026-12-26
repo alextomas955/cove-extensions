@@ -737,6 +737,34 @@ test("when Whisparr reached no address, each is listed with what stopped it, and
   expect(within(screen.getByRole("alert")).getAllByRole("listitem")).toHaveLength(2);
 });
 
+test("a refused change to a setting is not said of the Whisparr a new address leads to", async () => {
+  answerSetup(RENAMING_ON);
+  onRoute("POST", "setup/setting", { outcome: "refused" });
+  onRoute(
+    "PUT",
+    "settings",
+    savedAs({
+      ...STORED_SETTINGS,
+      connection: { ...STORED_SETTINGS.connection, address: "http://moved:6969" },
+    }),
+  );
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  await screen.findByText(/^Whisparr refused the change/);
+
+  await user.click(screen.getByRole("button", { name: "Change Whisparr address and API key" }));
+  await retypeAddress(user);
+  await user.type(screen.getByLabelText("API key"), "the-key");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  await screen.findByText("Settings saved.");
+  await waitFor(() => {
+    expect(screen.queryByText(/^Whisparr refused the change/)).toBeNull();
+  });
+  expect(await screen.findByRole("button", { name: "Turn it off" })).toBeDefined();
+});
+
 test("the webhook added by hand is behind its disclosure, with the URL, the header and the page in Whisparr", async () => {
   answerSetup(WEBHOOK_MISSING);
   onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });

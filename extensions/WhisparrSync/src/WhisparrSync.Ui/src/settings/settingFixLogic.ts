@@ -1,6 +1,7 @@
 /** Pure rules for the setup checks Cove can settle by changing one Whisparr setting. */
 import type {
   SetupCheckItem,
+  SetupCheckState,
   SetupSetting,
   SetupSettingRequest,
   SetupSettingResult,
@@ -18,6 +19,14 @@ export function fixableSetting({ reason }: SetupCheckItem): SetupSetting | null 
   return membersOf(SETTING_FIX).find((setting) => SETTING_FIX[setting].reason === reason) ?? null;
 }
 
+/** Where the check a setting settles stands, or undefined where `items` does not list it. */
+export function checkStateOf(
+  setting: SetupSetting,
+  items: readonly SetupCheckItem[],
+): SetupCheckState | undefined {
+  return items.find((item) => item.kind === SETTING_FIX[setting].check)?.state;
+}
+
 /**
  * What to say of the last change, and whether the failed check is still there to say it in.
  *
@@ -30,11 +39,10 @@ export function fixOutcome(
 ): (StatusOutcome & { readonly stillFails: boolean }) | null {
   if (press.kind === "atRest" || press.kind === "inFlight") return null;
   const { setting } = press.sent.body;
-  const { check, done } = SETTING_FIX[setting];
+  const { done } = SETTING_FIX[setting];
   const stillFails = items.some((item) => fixableSetting(item) === setting);
-  const passes = items.some(
-    (item) => item.kind === check && (item.state === "passed" || item.state === "warning"),
-  );
+  const state = checkStateOf(setting, items);
+  const passes = state === "passed" || state === "warning";
   const landed = { kind: "success", sentence: done, stillFails } as const;
   if (hasFailed(press)) {
     return passes ? landed : { kind: "error", sentence: requestFailure(press), stillFails };
