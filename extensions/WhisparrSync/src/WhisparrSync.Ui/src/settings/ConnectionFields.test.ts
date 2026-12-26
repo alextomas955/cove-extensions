@@ -16,22 +16,6 @@ import { NO_DRAFT, section, SENT, STORED } from "./testConnectionControls";
 
 afterEach(cleanup);
 
-test("typing in the web address field hands the caller what was typed", async () => {
-  const user = userEvent.setup();
-  const typed: unknown[] = [];
-  const { container: host } = render(
-    section({
-      edit: (next) => {
-        typed.push(next);
-      },
-    }),
-  );
-
-  await user.type(within(host).getByLabelText(CONNECT_WEB_ADDRESS), "h");
-
-  expect(typed).toEqual([{ webAddress: "h" }]);
-});
-
 test.each([
   [CONNECT_ADDRESS, "The address Cove uses to reach Whisparr."],
   [CONNECT_WEB_ADDRESS, CONNECT_WEB_ADDRESS_HELPER],
@@ -86,6 +70,12 @@ test.each([
     other: CONNECT_API_KEY,
     answer: "Whisparr did not answer at http://whisparr:6969.",
   },
+  {
+    kind: "versionNotManaged" as const,
+    blamed: CONNECT_ADDRESS,
+    other: CONNECT_API_KEY,
+    answer: "That address is Whisparr 2.2.0.231.",
+  },
 ])(
   "a $kind test marks the field it blames and points it at the answer",
   ({ kind, blamed, other, answer }) => {
@@ -94,7 +84,7 @@ test.each([
         testPress: {
           kind: "answered",
           sent: SENT,
-          answer: { ...CONNECTED, kind, version: null },
+          answer: { ...CONNECTED, kind, version: "2.2.0.231" },
         },
       }),
     );

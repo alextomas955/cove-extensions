@@ -220,27 +220,34 @@ test("a Whisparr that stopped sends the card back to connecting, and focus goes 
   expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
 });
 
-test("a change that landed though its answer was lost is reported as made", async () => {
-  const user = userEvent.setup();
-  onRoute("GET", "setup", RENAMING_ON);
-  onRoute("POST", "setup/setting", () => {
-    onRoute("GET", "setup", {
-      ...SETUP_READY,
-      items: [check("connection", "passed"), check("renaming", "passed")],
+// The check still warns while Whisparr names files beside Renamer, which is another setting.
+test.each([
+  ["passes", check("renaming", "passed")],
+  ["only warns", check("renaming", "warning", "renamingOn")],
+])(
+  "a change whose answer was lost is reported as made once its check %s",
+  async (_named, renaming) => {
+    const user = userEvent.setup();
+    onRoute("GET", "setup", RENAMING_ON);
+    onRoute("POST", "setup/setting", () => {
+      onRoute("GET", "setup", {
+        ...SETUP_READY,
+        items: [check("connection", "passed"), renaming],
+      });
+      return errorAnswer(502, "<html>Bad Gateway</html>");
     });
-    return errorAnswer(502, "<html>Bad Gateway</html>");
-  });
-  render(withQueryClient(<Status />));
+    render(withQueryClient(<Status />));
 
-  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+    await user.click(await screen.findByRole("button", { name: "Turn it off" }));
 
-  expect(
-    await screen.findByText(
-      'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
-    ),
-  ).toBeTruthy();
-  expect(screen.queryByText(/could not finish the change/)).toBeNull();
-});
+    expect(
+      await screen.findByText(
+        'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/could not finish the change/)).toBeNull();
+  },
+);
 
 // The browser reads the setup again when the person comes back from Whisparr's own page.
 test("a refused change keeps its steps through a later reading, until the check passes", async () => {
@@ -285,6 +292,18 @@ test("what came of a change goes once the checks run again", async () => {
     expect(screen.queryByText(/Whisparr refused the change/)).toBeNull();
   });
   expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
+});
+
+test("a change waits while the checks run again, because their answer replaces the one it reads", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/check", neverAnswers);
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Check again" }));
+  await user.click(await screen.findByRole("button", { name: /^Turn it off\. / }));
+
+  expect(callsTo("POST", "setup/setting")).toEqual([]);
 });
 
 test("an account that cannot change Whisparr gets the steps to do it by hand and no button", async () => {

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { errorAnswer, hostCalls } from "../common/lib/testHost";
+import { errorAnswer, hostCalls, neverAnswers } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
   monitoringRefused,
@@ -324,6 +324,21 @@ test("a read that found no usable ID states why, with nothing to choose", async 
       .getAllByRole("menuitem")
       .map((row) => row.textContent),
   ).toEqual(["Close"]);
+});
+
+test("Try again cannot be pressed twice while the read is on its way", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringRefused("didNotReachWhisparr");
+  render(studio(1));
+  await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
+  answerSetupReadAgain();
+  answers.read = neverAnswers;
+
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
+
+  await waitFor(() => {
+    expect(isUnavailable(within(askAgainPanel()).getByRole("button"))).toBe(true);
+  });
 });
 
 test("a read that did not reach Whisparr states it and offers to read again", async () => {

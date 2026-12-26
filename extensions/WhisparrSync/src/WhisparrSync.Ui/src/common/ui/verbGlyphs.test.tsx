@@ -4,11 +4,12 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
-import { VERB_GLYPH, type WhisparrVerb } from "./verbGlyphs";
+import { membersOf } from "../lib/totalTableLogic";
+import { VERB_GLYPH } from "./verbGlyphs";
 
 afterEach(cleanup);
 
-const VERBS = Object.keys(VERB_GLYPH) as WhisparrVerb[];
+const VERBS = membersOf(VERB_GLYPH);
 
 // The glyph is hidden from the accessibility tree, so its `lucide-<name>` class is read directly.
 function markIn(element: Element | null): string {

@@ -12,7 +12,7 @@ import {
   SPEC_BUDGET_MS,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import {
   linkMyFiles,
   readOptions,
@@ -28,11 +28,7 @@ import {
   ownedEntryHoldsFile,
   rescan,
 } from "../../lib/whisparr-instance.mjs";
-
-const COVE_SHARED = "/shared";
-
-/** A tmpfs mount only Cove has, so a file that moves there is copied. */
-const OTHER_DRIVE = "/data2";
+import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const RENAME_BUDGET_MS = 90_000;
 const PASS_BUDGET_MS = 60_000;
@@ -80,8 +76,6 @@ async function anotherHistoryPass({ api, instance, whisparr }) {
     { timeoutMs: PASS_BUDGET_MS, label: "a history pass after the rename" },
   );
 }
-
-const pathsOf = (video) => video.files.map((file) => file.path);
 
 for (const { where, folderRoot } of [
   { where: "in the library folder it arrived in", folderRoot: undefined },

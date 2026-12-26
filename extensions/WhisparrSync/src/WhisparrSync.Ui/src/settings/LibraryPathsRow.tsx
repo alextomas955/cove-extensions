@@ -10,7 +10,7 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
+import { LIBRARY_PATHS_CARD, READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
 import { FolderList, ROW_LINE_PX } from "./FolderAgreementSection";
 import {
   FOLDER_AGREEMENT_READING,
@@ -18,7 +18,6 @@ import {
   LIBRARY_PATHS_HIDE,
   LIBRARY_PATHS_LEAD,
   LIBRARY_PATHS_SHOW,
-  LIBRARY_PATHS_TITLE,
   libraryPathsNeedAPath,
   libraryPathsNeedAVideo,
 } from "./settingsCopy";
@@ -55,7 +54,7 @@ export function LibraryPathsRow({
   return (
     <div className="border-t border-border py-3">
       <div className="grid grid-cols-1 items-center gap-x-6 gap-y-0.5 sm:grid-cols-3">
-        <h4 className={`break-all ${SUBTITLE_CLASS}`}>{LIBRARY_PATHS_TITLE}</h4>
+        <h4 className={`break-all ${SUBTITLE_CLASS}`}>{LIBRARY_PATHS_CARD}</h4>
         <div
           ref={value}
           tabIndex={-1}
@@ -78,7 +77,7 @@ export function LibraryPathsRow({
                   </StatusText>
                 </p>
                 <RowAction
-                  label={`${TRY_AGAIN}: ${LIBRARY_PATHS_TITLE}`}
+                  label={`${TRY_AGAIN}: ${LIBRARY_PATHS_CARD}`}
                   onClick={() => {
                     setRetried(true);
                     folders.readAgain();
@@ -99,7 +98,7 @@ export function LibraryPathsRow({
                 </div>
                 {lines.length > 0 && (
                   <RowAction
-                    label={`${action} ${LIBRARY_PATHS_TITLE}`}
+                    label={`${action} ${LIBRARY_PATHS_CARD}`}
                     expanded={open}
                     onClick={() => {
                       onOpen(!open);

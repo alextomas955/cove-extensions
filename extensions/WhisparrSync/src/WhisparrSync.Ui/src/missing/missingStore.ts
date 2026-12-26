@@ -176,8 +176,8 @@ export function createMissingStore(): MissingStore {
             ? answer.state
             : null,
         refusal: answer.refusal === "none" ? null : answer.refusal,
-        goneQualityProfile: answer.goneQualityProfile ?? null,
-        libraryPath: answer.libraryPath ?? null,
+        goneQualityProfile: answer.goneQualityProfile,
+        libraryPath: answer.libraryPath,
         failed: false,
         search: searchAnswer(current, answer),
       }));
@@ -264,7 +264,7 @@ function onlyOnScreen(
       const held = actions[card.providerSceneId];
       kept[card.providerSceneId] =
         held.inFlight === null
-          ? { ...held, optimistic: null, search: card.download == null ? held.search : null }
+          ? { ...held, optimistic: null, search: card.download === null ? held.search : null }
           : held;
     }
   }

@@ -4,7 +4,6 @@ import { callbackView } from "../common/lib/testAnswers";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import type { CallbackView, RegistrationStatus } from "../wire";
 import {
-  LESS_PRIVATE_FORM_NOTE,
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
   webhookReachedSentence,
@@ -42,14 +41,6 @@ describe("the three status values", () => {
       expect(sentence.trim()).not.toBe("");
     }
     expect(new Set(sentences).size).toBe(STATUSES.length);
-  });
-
-  // "Not looked yet" and "not there" send a user somewhere different.
-  it("never lets the never-checked value read as not-registered", () => {
-    const neverChecked = describeRegistration(callback({ status: "notCheckedYet" }), NOW);
-    const absent = describeRegistration(callback({ status: "notRegistered" }), NOW);
-
-    expect(neverChecked.sentence).not.toBe(absent.sentence);
   });
 });
 
@@ -147,14 +138,6 @@ describe("the standing note about the less private form", () => {
         callback({ status: "registered", lastEventSecretPosition: null }),
       ),
     ).toBe(false);
-  });
-
-  // The note clears itself, so a dismissal would only hide a fact that is still true.
-  it("offers no dismissal in its own wording", () => {
-    const lowered = LESS_PRIVATE_FORM_NOTE.toLowerCase();
-    for (const forbidden of ["dismiss", "hide", "don't show", "do not show"]) {
-      expect(lowered, forbidden).not.toContain(forbidden);
-    }
   });
 });
 

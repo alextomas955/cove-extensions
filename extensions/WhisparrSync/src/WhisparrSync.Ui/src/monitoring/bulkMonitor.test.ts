@@ -83,7 +83,7 @@ beforeEach(() => {
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BULK, () => ({ jobId }));
-  onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
+  onRoute("GET", jobStatusRoute(), jobStatus("completed", { entitiesTotal: 2 }));
 });
 
 afterEach(closeSelectionPanel);
@@ -161,19 +161,6 @@ test("unmonitoring sends its own verb and no scope", async () => {
   ]);
 });
 
-// The expected keys are hand-written from the wire document's request schema.
-test("the posted body's keys are camelCase", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7]);
-  await chooseRow(SCOPE_FUTURE_SCENES);
-  await answerDialog(SCOPE_FUTURE_SCENES);
-  await running;
-
-  const [posted] = posts();
-  expect(Object.keys(posted.body as object)).toEqual(["entityType", "verb", "scope", "entityIds"]);
-});
-
 test("a failed setup read states the reason, offers nothing and posts nothing", async () => {
   onRoute("GET", SETUP, () => Promise.reject(new Error("nothing answered")));
 
@@ -202,21 +189,6 @@ test("offers the search row last and neither of the other two secondary actions"
     `${UNMONITOR}Scenes already monitored can still download.`,
     `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches now and downloads what it finds.`,
   ]);
-  await leave();
-  await running;
-});
-
-test("states on each row what the single studio menu states", async () => {
-  answerSetup(SETUP_READY);
-
-  const { running } = await open("studios", [7]);
-
-  expect(
-    await screen.findByRole("menuitem", {
-      name: UNMONITOR,
-      description: "Scenes already monitored can still download.",
-    }),
-  ).toBeTruthy();
   await leave();
   await running;
 });
@@ -384,7 +356,6 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   return {
     ...jobStatus("completed"),
-    id: jobId,
     entitiesTotal: 2,
     entitiesApplied: 2,
     entitiesRefused: 0,

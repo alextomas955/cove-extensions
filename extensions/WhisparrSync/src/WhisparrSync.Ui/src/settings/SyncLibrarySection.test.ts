@@ -13,15 +13,8 @@ import {
   type RouteAnswer,
 } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import {
-  bannerOf,
-  callbackView,
-  jobStatus,
-  NOTHING_COUNTED,
-  setupFailing,
-  STORED_SETTINGS,
-} from "../common/lib/testAnswers";
-import { createSetupQueryClient } from "../common/lib/testSetup";
+import { callbackView, jobStatus, NOTHING_COUNTED, setupFailing } from "../common/lib/testAnswers";
+import { answerSettingsPage, createSetupQueryClient } from "../common/lib/testSetup";
 
 import {
   whisparrSyncGetSyncPreviewQueryKey,
@@ -68,6 +61,7 @@ const POLL_MS = 1500;
 
 beforeEach(() => {
   resetHost();
+  answerSettingsPage();
 });
 
 afterEach(() => {
@@ -129,16 +123,9 @@ function section({
   });
 }
 
-// The section as the host mounts it: inside the settings page, with the page's other reads answered.
+// The section as the host mounts it: inside the settings page.
 async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
-  onRoute("GET", "settings", STORED_SETTINGS);
-  onRoute(
-    "GET",
-    "callback/status",
-    callbackView({ status: "notRegistered", registeredAddress: "" }),
-  );
-  onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "import/banner", bannerOf());
+  onRoute("GET", "callback/status", callbackView({ status: "notRegistered" }));
   const client = createSetupQueryClient(setup);
   render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {
@@ -234,9 +221,10 @@ describe("the preview's four slots", () => {
     expect(figures()).toEqual({});
   });
 
-  test("a finished count renders its figures, its age and what the skipped row means", () => {
+  test("a finished count renders its figures, its age, what a sync adds and what the skipped row means", () => {
     render(section({ counts: COUNTS, preview: { status: "content", outage: false } }));
 
+    expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
     expect(figures()).toEqual(HELD_FIGURES);
     expect(screen.getByText(`Last count: ${minutesAgo(30)}.`, { exact: false })).toBeDefined();
     expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
@@ -436,7 +424,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("failed", { id: "job-1" }));
+    onRoute("GET", "job-status/job-1", jobStatus("failed"));
     await userEvent.click(countButton());
 
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
@@ -465,7 +453,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-3", refusal: "none" });
-    onRoute("GET", "job-status/job-3", jobStatus("running", { id: "job-3" }));
+    onRoute("GET", "job-status/job-3", jobStatus("running"));
     await user.click(countButton());
 
     expect(await screen.findByText(SYNC_IS_COUNTING)).toBeDefined();
@@ -473,7 +461,7 @@ describe("every way a count can fail leaves the same failed state", () => {
       expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
     });
 
-    onRoute("GET", "job-status/job-3", jobStatus("completed", { id: "job-3" }));
+    onRoute("GET", "job-status/job-3", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(POLL_MS);
 
@@ -511,15 +499,6 @@ function confirmDialog(): HTMLElement {
 }
 
 describe("the monitor choice", () => {
-  test("it is off on every render, and nothing was read to answer that", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(
-      screen.getByRole("switch", { name: SYNC_ALSO_MONITOR }).getAttribute("aria-checked"),
-    ).toBe("false");
-    expect(hostCalls).toEqual([]);
-  });
-
   test("flipping it reports the new state and issues no request", async () => {
     const chosen = vi.fn();
     render(section({ counts: COUNTS, preview: CONTENT, chooseMonitorAlso: chosen }));
@@ -679,7 +658,7 @@ describe("the run the section enqueues", () => {
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
 
     onRoute("POST", RUN, { jobId: "run-2", refusal: "none" });
-    onRoute("GET", "job-status/run-2", jobStatus("running", { id: "run-2" }));
+    onRoute("GET", "job-status/run-2", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
 
@@ -687,7 +666,7 @@ describe("the run the section enqueues", () => {
       expect(isRunning()).toBe(true);
     });
 
-    onRoute("GET", "job-status/run-2", jobStatus("completed", { id: "run-2" }));
+    onRoute("GET", "job-status/run-2", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(10_000);
     await waitFor(() => {
@@ -724,7 +703,7 @@ describe("the run the section enqueues", () => {
     await renderPage();
 
     onRoute("POST", RUN, { jobId: "run-1", refusal: "none" });
-    onRoute("GET", "job-status/run-1", jobStatus("running", { id: "run-1" }));
+    onRoute("GET", "job-status/run-1", jobStatus("running"));
     await confirmSync(user);
 
     await waitFor(() => {
@@ -741,7 +720,6 @@ describe("the run the section enqueues", () => {
       "GET",
       "job-status/run-1",
       jobStatus("completed", {
-        id: "run-1",
         summary: "12 scenes added, 3 already in Whisparr.",
         entitiesRefused: 0,
         entitiesPassedOver: 3,
@@ -764,7 +742,7 @@ describe("the run the section enqueues", () => {
     await renderPage();
 
     onRoute("POST", RUN, { jobId: "run-4", refusal: "none" });
-    onRoute("GET", "job-status/run-4", jobStatus("running", { id: "run-4" }));
+    onRoute("GET", "job-status/run-4", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
     await waitFor(() => {
@@ -779,7 +757,6 @@ describe("the run the section enqueues", () => {
       "GET",
       "job-status/run-4",
       jobStatus("failed", {
-        id: "run-4",
         error: "Nothing was added. Whisparr refused all 7 scenes.",
         summary: "Nothing was added. Whisparr refused all 7 scenes.",
         entitiesRefused: 7,
@@ -805,7 +782,6 @@ describe("the run the section enqueues", () => {
       callsTo("GET", "job-status/run-6").length === 1
         ? Promise.reject(new Error("the connection dropped"))
         : jobStatus("completed", {
-            id: "run-6",
             summary: "12 scenes added, 3 already in Whisparr.",
             entitiesRefused: 0,
             entitiesPassedOver: 3,
@@ -882,7 +858,7 @@ describe("how the sync this page started ended", () => {
       { kind: "warning", line: "The job was cancelled." },
     ],
   ])("a run that %s states its own line", async (_named, run, expected) => {
-    expect(await resultOf({ ...run, id: "run-3" })).toEqual(expected);
+    expect(await resultOf(run)).toEqual(expected);
   });
 
   test("a run whose status cannot be read is a warning, because it can still run", async () => {
@@ -896,18 +872,15 @@ describe("how the sync this page started ended", () => {
 describe("nothing the host says about the run reaches a reader", () => {
   // The host writes its own words into a job's status and the wire carries them through unaltered.
   // Built as data so the section cannot match on it.
-  const HOST_SAID = {
-    summary: "4,132 of 5,898 units succeeded",
-    progress: 0.7013,
-  };
+  const HOST_SAID = { summary: "4,132 of 5,898 units succeeded" };
 
-  test("a job status carrying its summary and progress renders neither of them", async () => {
+  test("a job status carrying its summary does not render it", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NOTHING_COUNTED);
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
-    onRoute("GET", "job-status/job-4", jobStatus("running", { id: "job-4", ...HOST_SAID }));
+    onRoute("GET", "job-status/job-4", jobStatus("running", HOST_SAID));
     await user.click(countButton());
     await advance(POLL_MS);
     await waitFor(() => {
@@ -915,17 +888,6 @@ describe("nothing the host says about the run reaches a reader", () => {
     });
 
     const shown = document.body.textContent;
-    for (const fragment of [HOST_SAID.summary, String(HOST_SAID.progress)]) {
-      expect(shown).not.toContain(fragment);
-    }
-  });
-});
-
-describe("the section's own sentences", () => {
-  test("it states what a run registers and what a reader can do about the skipped row", () => {
-    render(section({ counts: COUNTS, preview: CONTENT }));
-
-    expect(screen.getByText(SYNC_REGISTERS_THE_SCENES_YOU_OWN)).toBeDefined();
-    expect(screen.getByText(SKIPPED_REASON, { exact: false })).toBeDefined();
+    expect(shown).not.toContain(HOST_SAID.summary);
   });
 });

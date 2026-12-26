@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { missingCard, missingPage } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
 import { deriveGridState, type MissingGridSituation } from "./missingStatesLogic";
 
 const CARD = missingCard();
 
-function pageOf(cards: Sent<MissingCard>[], refusal: MissingRefusalKind): Sent<MissingPageView> {
+function pageOf(cards: MissingCard[], refusal: MissingRefusalKind): MissingPageView {
   return missingPage({
     cards,
     catalogueSize: cards.length,

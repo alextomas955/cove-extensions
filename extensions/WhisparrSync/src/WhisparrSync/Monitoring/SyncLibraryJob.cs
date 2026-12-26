@@ -25,9 +25,8 @@ internal sealed record TreeAiming(
 internal sealed record AddressedTree(
     string CoveRoot, string EntityFolder, string OnInstance, bool HoldsALink);
 
-// A null Addressed is a scene registered the way it was before this product built folders. The
-// placement still carries a root, so nothing about that path changes. Unread is a scene with no
-// folder because the instance's answer about its path could not be read.
+// A null Addressed is a scene no folder was built for. The placement can still carry a root. Unread
+// is a scene with no folder because the instance's answer about its path could not be read.
 internal sealed record SceneInTree(
     EntityPlacement Placement, AddressedTree? Addressed, bool Unread = false)
 {

@@ -10,7 +10,16 @@ import {
   type AccessView,
   type SetupCheckView,
 } from "../../wire";
-import { FULL_ACCESS, SETUP_READY } from "./testAnswers";
+import {
+  bannerOf,
+  callbackView,
+  FULL_ACCESS,
+  HEALTHY,
+  NOTHING_COUNTED,
+  qualityProfiles,
+  SETUP_READY,
+  STORED_SETTINGS,
+} from "./testAnswers";
 import { onRoute } from "./testHost";
 import { createTestQueryClient } from "./testQueryClient";
 
@@ -22,6 +31,21 @@ export function answerSetup(view: SetupCheckView = SETUP_READY): void {
 /** Answers the request to read the setup again with `view`. */
 export function answerSetupReadAgain(view: SetupCheckView = SETUP_READY): void {
   onRoute("POST", "setup/read-again", view);
+}
+
+/**
+ * Answers every read of the settings page: a connected Whisparr with nothing to report. A test
+ * scripts the one that it is about after this.
+ */
+export function answerSettingsPage(): void {
+  answerSetup();
+  onRoute("GET", "settings", STORED_SETTINGS);
+  onRoute("GET", "callback/status", callbackView());
+  onRoute("GET", "whisparr-health", HEALTHY);
+  onRoute("GET", "addressing/folder-mappings", { roots: [] });
+  onRoute("GET", "adding/quality-profiles", qualityProfiles());
+  onRoute("GET", "import/banner", bannerOf());
+  onRoute("GET", "sync/preview", NOTHING_COUNTED);
 }
 
 /**

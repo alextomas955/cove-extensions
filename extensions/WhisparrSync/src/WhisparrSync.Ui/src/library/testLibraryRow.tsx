@@ -5,7 +5,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { type HostCall, onRoute } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { WHISPARR_LOGO_NAME } from "../common/ui/copy";
 import type { LibraryCardKind, LibraryCardReading, LibraryStatusRefusalKind } from "../wire";
 import { WhisparrVideoCardBadge } from "./CardStatusBadge";
@@ -22,7 +21,7 @@ export function showBadges(): void {
 }
 
 export function answering(
-  readings: (Sent<LibraryCardReading> | null)[],
+  readings: (LibraryCardReading | null)[],
   refusal: LibraryStatusRefusalKind = "none",
 ): void {
   onRoute("POST", "library/video/status", (call) =>
@@ -57,7 +56,7 @@ export async function showCards(ids: number[], filter?: { perPage: number }): Pr
 }
 
 export async function pageOf(
-  readings: (Sent<LibraryCardReading> | null)[],
+  readings: (LibraryCardReading | null)[],
   refusal: LibraryStatusRefusalKind = "none",
 ): Promise<void> {
   answering(readings, refusal);
