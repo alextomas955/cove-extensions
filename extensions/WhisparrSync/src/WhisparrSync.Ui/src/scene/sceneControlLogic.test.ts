@@ -206,7 +206,10 @@ describe("the line after a press", () => {
     ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
-    ["noRootFolderInThisLibraryPath", NO_AGREED_ROOT_FOR_THIS_ENTITY],
+    [
+      "noRootFolderInThisLibraryPath",
+      "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+    ],
     [
       "chosenQualityProfileGone",
       "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",

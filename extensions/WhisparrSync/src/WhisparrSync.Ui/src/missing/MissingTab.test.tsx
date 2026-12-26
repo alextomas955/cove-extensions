@@ -1089,6 +1089,25 @@ test.each([
   },
 );
 
+test("an add in a library path with no root folder asks for one in Whisparr", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "noRootFolderInThisLibraryPath",
+    goneChoice: null,
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(
+    await screen.findByText(
+      "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+    ),
+  ).toBeDefined();
+});
+
 test("an add refused because the chosen root folder is gone names that folder", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));

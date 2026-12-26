@@ -331,6 +331,10 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Connection" in ${SETTINGS_PATH}.`;
 
+/** The folder's path in Whisparr is known, and no root folder there is inside it or holds it. */
+export const NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH =
+  "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.";
+
 /** Whisparr no longer has the quality profile the settings name. `namingTheChoice` fills the name. */
 export const CHOSEN_QUALITY_PROFILE_GONE = `{choice} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
 

@@ -39,6 +39,7 @@ import {
   namingTheChoice,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
   callerMayNotRead,
   callerMayNotReach,
   newReleasesConfirmation,
@@ -187,7 +188,7 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
   // describeMonitorRefusal states these two with the name the answer carries.
   chosenQualityProfileGone: null,
   chosenRootFolderGone: null,

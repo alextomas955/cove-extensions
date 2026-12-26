@@ -31,9 +31,11 @@ internal static class RunRefusal
                 => $"{refusal.GoneChoice} is no longer a root folder in Whisparr. Choose another in "
                     + "Settings → Extensions → Whisparr Sync.",
             MonitorRefusalKind.NoAgreedRootForThisEntity
-                or MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 => "Cove does not know the video folder's path in Whisparr. Enter it under \"Connection\" in "
                     + "Settings → Extensions → Whisparr Sync.",
+            MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                => "Whisparr has no root folder that holds this library path. Add one in Whisparr's "
+                    + "Settings → Media Management.",
             MonitorRefusalKind.DidNotReachWhisparr
                 => "Cove could not reach Whisparr. Check that Whisparr is running.",
             MonitorRefusalKind.InstanceRefused

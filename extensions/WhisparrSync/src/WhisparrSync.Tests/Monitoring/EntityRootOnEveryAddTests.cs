@@ -309,7 +309,12 @@ public sealed class EntityRootOnEveryAddTests
         var tracked = await TrackAsync(fixture);
         var card = await MonitorCardAsync(fixture);
         var scene = await fixture.Host.SceneActionAsync(videoId, "add");
+        var selection = await fixture.MarkSelectedAsync(FirstScene);
 
+        Assert.Equal(
+            "Nothing was monitored. Whisparr has no root folder that holds this library path. Add one in "
+                + "Whisparr's Settings → Media Management.",
+            selection);
         Assert.Equal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, monitored.Refusal);
         Assert.Equal(MissingTrackOutcome.NoRootFolderInThisLibraryPath, tracked.Outcome);
         Assert.Equal(MissingSceneActionRefusal.NoRootFolderInThisLibraryPath, card.Refusal);
@@ -478,7 +483,8 @@ public sealed class EntityRootOnEveryAddTests
             Assert.Null(saved.Refusal);
         }
 
-        public async Task MarkSelectedAsync(params string[] providerSceneIds)
+        // Answers the line the run ends on.
+        public async Task<string> MarkSelectedAsync(params string[] providerSceneIds)
         {
             var ticked = string.Join(",", providerSceneIds.Select(id => $"\"{id}\""));
             using var content = new StringContent(
@@ -487,7 +493,9 @@ public sealed class EntityRootOnEveryAddTests
                 Host.RouteFor("studio", StudioId, "missing/bulk-monitor"), content, TestCt);
             enqueued.EnsureSuccessStatusCode();
 
-            await Host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+            var progress = new RecordingJobProgress();
+            await Record.ExceptionAsync(() => Host.RunEnqueuedBatchAsync(progress));
+            return progress.Summaries[^1];
         }
 
         public IReadOnlyList<string> Adds(string path)

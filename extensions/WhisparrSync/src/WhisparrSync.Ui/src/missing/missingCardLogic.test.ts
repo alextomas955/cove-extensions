@@ -95,7 +95,11 @@ describe("what is stated beneath the action row", () => {
     },
     instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
     noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
-    noRootFolderInThisLibraryPath: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+    noRootFolderInThisLibraryPath: {
+      sentence:
+        "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+      kind: "error",
+    },
     chosenQualityProfileGone: {
       sentence:
         "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",

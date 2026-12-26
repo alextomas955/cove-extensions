@@ -51,7 +51,7 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   noAgreedRootForThisEntity:
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
   noRootFolderInThisLibraryPath:
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
+    "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
   chosenQualityProfileGone:
     "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
   chosenRootFolderGone:
