@@ -292,6 +292,24 @@ test("a link job that is going is stated, announced, and cannot be started twice
   expect(callsTo("POST", "scene/1/link-file")).toHaveLength(1);
 });
 
+test("a link job that failed says why", async () => {
+  const reason = "Nothing was changed. Whisparr is not connected.";
+  onRoute("POST", "scene/1/link-file", () =>
+    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
+  );
+  onRoute("GET", "job-status/job-1", {
+    id: "job-1",
+    status: "failed",
+    error: reason,
+    summary: reason,
+  });
+  await mount(view({ coveFileNotInWhisparr: true }));
+
+  await userEvent.setup().click(control("Link my file"));
+
+  expect(await screen.findByText(reason)).toBeTruthy();
+});
+
 test("a press that works takes away the failure of the press before it", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/link-file", () => Promise.reject(new Error("nothing answered")));

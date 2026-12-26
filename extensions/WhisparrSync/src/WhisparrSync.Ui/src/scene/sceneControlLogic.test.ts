@@ -11,8 +11,6 @@ import {
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_INSTANCE_CONNECTED,
-  RUN_DID_NOT_FINISH,
-  RUN_FINISHED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
 } from "../common/ui/copy";
 import {
@@ -281,18 +279,17 @@ describe("the line after Link my file", () => {
     // The notice over the control says it.
     ["a run still going", { run: { state: "running" } }, null, false],
     [
-      "a run that finished with no summary",
-      { run: { state: "completed", summary: null } },
-      RUN_FINISHED,
+      "a run that linked the file",
+      { run: { state: "ended", tone: "info", line: "1 file linked." } },
+      "1 file linked.",
       false,
     ],
     [
-      "a run that finished with its summary",
-      { run: { state: "completed", summary: "1 linked." } },
-      "1 linked.",
-      false,
+      "a run that left the file unlinked",
+      { run: { state: "ended", tone: "problem", line: "No files were linked." } },
+      "No files were linked.",
+      true,
     ],
-    ["a run that stopped", { run: { state: "stopped" } }, RUN_DID_NOT_FINISH, true],
   ])("states %s", (_named, over, sentence, failed) => {
     expect(
       fileLinkLine({ failed: false, refusal: null, source: null, run: null, ...over }),
