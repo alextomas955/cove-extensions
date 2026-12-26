@@ -1,6 +1,8 @@
+using System.Data.Common;
 using Cove.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -30,6 +32,7 @@ internal static class HostDatabase
         this DbContextOptionsBuilder options, string connectionString)
         => options
             .UseSqlite(CoveContextFactory.CreateConnection(connectionString), contextOwnsConnection: true)
+            .AddInterceptors(new AnswersLater())
             .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>();
 
     public static DbContextOptionsBuilder<CoveContext> UseHostDatabase(
@@ -68,6 +71,19 @@ internal static class HostDatabase
             $"Data Source=whisparrsync-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False");
         connection.Open();
         return connection;
+    }
+
+    // SQLite answers before it gives the thread back, and Cove's own database does not. Without this, two
+    // reads started at once over one context would run one after the other here and fail in Cove.
+    private sealed class AnswersLater : DbCommandInterceptor
+    {
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            return result;
+        }
     }
 
     private static void Execute(SqliteConnection connection, string sql)

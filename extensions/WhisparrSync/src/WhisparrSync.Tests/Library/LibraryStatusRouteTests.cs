@@ -2,341 +2,424 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cove.Core.Auth;
+using Cove.Core.Entities;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Library;
 
-// Driven through the shipped registration rather than by calling the handler. A handler called
-// directly agrees with a route mounted at the wrong pattern, bound to a body the browser cannot
-// send, or reachable by a caller the declaration excludes.
+// The marks on Cove's own cards. One page of cards asks for all of its marks in one request.
 public sealed class LibraryStatusRouteTests
 {
-    // An identifier a scene is stored under in the StashDB namespace.
-    private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+    private const string First = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
+    private const string Second = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+    private const string Third = "7b1e4d90-2c3a-4f81-95d6-0a8b7c6e5f43";
+    private const string Fourth = "9d2f5ea1-3d4b-4092-a6e7-1b9c8d7f6054";
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    // The other spelling of the source the library stores.
+    private const string StashDbInFull = "https://stashdb.org/graphql";
 
-    private static string Asking(params int[] coveIds) => JsonSerializer.Serialize(new { coveIds });
-
-    private static async Task<LibraryStatusView> ReadAsync(HttpResponseMessage answered)
+    // An identifier below one names nothing in Cove, and an empty list asks nothing.
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("studio", 0)]
+    [InlineData("studio", -1)]
+    [InlineData("tag", 1)]
+    [InlineData("7", 1)]
+    [InlineData("studios", 1)]
+    public async Task ARequestThisRouteCannotReadIsRefusedAndWhisparrIsNotAsked(string kind, params int[] coveIds)
     {
-        answered.EnsureSuccessStatusCode();
-        return (await answered.Content.ReadFromJsonAsync<LibraryStatusView>(TestCt))!;
+        await using var host = await WhisparrSyncHost.StartAsync();
+
+        using var answered = await SendAsync(host, kind, coveIds);
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Whisparr.Requests);
     }
 
-    // An identifier below one names no Cove entity, and an empty body asks nothing.
     [Fact]
-    public async Task ABodyThisRouteCannotExpressIsRefused()
+    public async Task ALongerListIsAnsweredForItsFirstFortyAndSaysThereAreMore()
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
+        int[] page = [.. Enumerable.Range(1, 40)];
 
-        string[] refused = [Asking(), Asking(0), Asking(-1)];
-
-        foreach (var body in refused)
-        {
-            var answered = await host.PostLibraryStatusAsync("studio", body);
-            Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        }
-
-        Assert.Empty(host.Client.Acting);
-    }
-
-    // Both halves are asserted, because a remainder reported on its own also holds for a route
-    // that answers no page whole.
-    [Fact]
-    public async Task ABodyOverOnePageIsAnsweredAsFarAsThePageReaches()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var whole = await ReadAsync(await host.PostLibraryStatusAsync(
-            "studio", Asking([.. Enumerable.Range(1, 40)])));
-        var overIt = await ReadAsync(await host.PostLibraryStatusAsync(
-            "studio", Asking([.. Enumerable.Range(1, 41)])));
+        var whole = await ReadAsync(host, "studio", page);
+        var longer = await ReadAsync(host, "studio", [.. page, 41]);
 
         Assert.False(whole.MoreNotAnswered);
-        Assert.Equal(40, whole.Rows.Count);
-
-        Assert.True(overIt.MoreNotAnswered);
-        Assert.Equal([.. Enumerable.Range(1, 40)], overIt.Rows.Select(row => row.CoveId));
+        Assert.Equal(page, whole.Rows.Select(row => row.CoveId));
+        Assert.True(longer.MoreNotAnswered);
+        Assert.Equal(page, longer.Rows.Select(row => row.CoveId));
     }
 
+    // One request for the page however many cards it has, in Cove's own order, and none to a metadata
+    // provider: the library names each card already.
     [Theory]
     [InlineData("studio", LibraryCardKind.Studio)]
     [InlineData("performer", LibraryCardKind.Performer)]
-    [InlineData("video", LibraryCardKind.Video)]
-    public async Task TheAnswerNamesTheKindTheRouteSegmentAsked(string segment, LibraryCardKind kind)
+    public async Task APageOfStudiosOrPerformersIsOneRequest(string kind, LibraryCardKind answeredAs)
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var monitored = await AddAsync(host, kind, First);
+        var unmonitored = await AddAsync(host, kind, Second);
+        var absent = await AddAsync(host, kind, Third);
+        var unnamed = await AddAsync(host, kind, null);
+        Hold(host, kind, First, monitored: true);
+        Hold(host, kind, Second, monitored: false);
+        Hold(host, kind, Fourth, monitored: true);
 
-        var answered = await ReadAsync(await host.PostLibraryStatusAsync(segment, Asking(1)));
+        var view = await ReadAsync(host, kind, unnamed, absent, unmonitored, monitored);
 
-        Assert.Equal(kind, answered.Kind);
+        Assert.Equal(answeredAs, view.Kind);
+        Assert.Equal(MetadataSource.StashDb, view.Source);
+        Assert.Equal(LibraryStatusRefusalKind.None, view.Refusal);
+        Assert.Equal(
+            [
+                new LibraryStatusRow(unnamed, null),
+                new LibraryStatusRow(absent, new LibraryCardReading(WhisparrEntityState.NotAdded)),
+                new LibraryStatusRow(unmonitored, new LibraryCardReading(WhisparrEntityState.Unmonitored)),
+                new LibraryStatusRow(monitored, new LibraryCardReading(WhisparrEntityState.Monitored)),
+            ],
+            view.Rows);
+        Assert.Equal([$"POST {kind}/list"], CardRequests(host));
+        Assert.Equal([Third, Second, First], AskedFor(host, kind + "/list"));
+        Assert.Empty(Log(host));
+    }
+
+    [Fact]
+    public async Task APageOfScenesIsOneRequestAndOneReadOfTheExclusions()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var withFile = await host.Library.SceneAsync(First);
+        var withoutFile = await host.Library.SceneAsync(Second);
+        var absent = await host.Library.SceneAsync(Third);
+        var excluded = await host.Library.SceneAsync(Fourth);
+        var held = host.Whisparr.Holds(host.Whisparr.Knows(First), monitored: true);
+        host.Whisparr.HoldsFile(held, "/config/library/scene.mp4", 1);
+        host.Whisparr.Holds(host.Whisparr.Knows(Second), monitored: false);
+        Exclude(host, Fourth);
+
+        var view = await ReadAsync(host, "video", excluded, absent, withoutFile, withFile);
+
+        Assert.Equal(LibraryCardKind.Video, view.Kind);
+        Assert.Equal(
+            [
+                new LibraryStatusRow(excluded, new LibraryCardReading(WhisparrEntityState.Excluded, false)),
+                new LibraryStatusRow(absent, new LibraryCardReading(WhisparrEntityState.NotAdded, false)),
+                new LibraryStatusRow(withoutFile, new LibraryCardReading(WhisparrEntityState.Unmonitored, false)),
+                new LibraryStatusRow(withFile, new LibraryCardReading(WhisparrEntityState.Monitored, true)),
+            ],
+            view.Rows);
+        Assert.Equal(["GET exclusions", "POST movie/list"], CardRequests(host));
+    }
+
+    // A scene with two ids of one source names two scenes, and which of them is meant is not known. An
+    // id of another source says nothing either way.
+    [Fact]
+    public async Task ASceneIsAskedAboutByTheOneIdItHasInTheSourceOfWhisparr()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var spelledInFull = await host.Library.SceneAsync(First, endpoint: StashDbInFull);
+        var sameIdTwice = await host.Library.SceneAsync(Second);
+        await AddIdentifierAsync(host, sameIdTwice, StashDbInFull, Second);
+        var alsoInTheOtherSource = await host.Library.SceneAsync(Third);
+        await AddIdentifierAsync(host, alsoInTheOtherSource, IdentityEndpoint.ThePornDb, Fourth);
+        var onlyInTheOtherSource = await host.Library.SceneAsync(Fourth, endpoint: IdentityEndpoint.ThePornDb);
+        var twoIds = await host.Library.SceneAsync(First);
+        await AddIdentifierAsync(host, twoIds, StashDbInFull, Second);
+        var unnamed = await host.Library.SceneAsync();
+        int[] page = [twoIds, unnamed, onlyInTheOtherSource, alsoInTheOtherSource, sameIdTwice, spelledInFull];
+
+        var view = await ReadAsync(host, "video", page);
+
+        Assert.Equal(page, view.Rows.Select(row => row.CoveId));
+        Assert.Equal(
+            [alsoInTheOtherSource, sameIdTwice, spelledInFull],
+            view.Rows.Where(row => row.Reading is not null).Select(row => row.CoveId));
+        Assert.Equal([Third, Second, First], AskedFor(host, "movie/list"));
+    }
+
+    // The scene's own tab says which of the two it is, because a reader puts them right in two ways.
+    [Theory]
+    [InlineData(null, SceneRefusalKind.NoIdentityInThisNamespace)]
+    [InlineData(Second, SceneRefusalKind.SeveralIdentitiesInThisNamespace)]
+    public async Task ASceneThatIsNotAskedAboutSaysWhyOnItsOwnTab(string? secondId, SceneRefusalKind expected)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var scene = await host.Library.SceneAsync(secondId is null ? null : First);
+        if (secondId is not null)
+        {
+            await AddIdentifierAsync(host, scene, StashDbInFull, secondId);
+        }
+
+        var view = await host.GetAsync<SceneDetailView>("scene/" + scene);
+
+        Assert.Equal(expected, view.Refusal);
     }
 
     [Theory]
-    [InlineData("tag")]
-    [InlineData("7")]
-    [InlineData("studios")]
-    public async Task AKindThisRouteDoesNotAnswerForIsARefusedRequest(string kind)
+    [InlineData("studio")]
+    [InlineData("performer")]
+    [InlineData("video")]
+    public async Task APageOfCardsWithNoIdAsksWhisparrForNone(string kind)
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
 
-        var answered = await host.PostLibraryStatusAsync(kind, Asking(1));
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-    }
-
-    // The row count is the caller's own. A route answering one row per entity the instance holds
-    // would grow with the library whatever the caller asked about.
-    [Fact]
-    public async Task TheAnswerCarriesOneRowPerRequestedIdInTheOrderRequested()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var first = await host.SeedIdentifiedStudioAsync();
-        var second = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, null);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(second, first)));
-
-        Assert.Equal([second, first], view.Rows.Select(row => row.CoveId));
-    }
-
-    [Fact]
-    public async Task AStudioWithNoUsableLinkCarriesNoReading()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var unlinked = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, null);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(unlinked)));
+        var view = await ReadAsync(host, kind, await AddAsync(host, kind, null));
 
         Assert.Null(Assert.Single(view.Rows).Reading);
-        Assert.Equal(MetadataSource.StashDb, view.Source);
-    }
-
-    // The exclusion read is asked once for the whole set and the status read once per identified
-    // scene, so an unidentified card costs nothing and carries no reading.
-    [Fact]
-    public async Task TheVideoKindAnswersOneRowPerRequestedIdAndSpeaksOnlyForTheIdentifiedOnes()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.HeldSceneCards[FirstScene] = new WhisparrHeldCard(true, null);
-        var studioId = await host.SeedStudioAsync(null, null);
-        var identified = await host.SeedStudioSceneAsync(
-            studioId, MonitorHost.StoredEndpoint, FirstScene);
-        var unidentified = await host.SeedStudioSceneAsync(studioId, null, null);
-
-        var view = await ReadAsync(
-            await host.PostLibraryStatusAsync("video", Asking(unidentified, identified)));
-
-        Assert.Equal([unidentified, identified], view.Rows.Select(row => row.CoveId));
-        Assert.Null(view.Rows[0].Reading);
-        Assert.Equal(new LibraryCardReading(WhisparrEntityState.Monitored), view.Rows[1].Reading);
-        Assert.Equal([FirstScene], Assert.Single(host.Client.ExclusionReads));
-
-        // The page costs one batch read naming only the identified scene, and no scene is read on
-        // its own.
-        Assert.Equal([FirstScene], Assert.Single(host.Client.SceneBatchReads));
-        Assert.Empty(host.Client.SceneStatuses);
-    }
-
-    // The instance answers a not-found for the same scene, so this pins the order the two reads
-    // are folded in.
-    [Fact]
-    public async Task AnExcludedSceneIsNotReportedAsAnAbsence()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Excluded[FirstScene] = 1;
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(404, ""));
-        var videoId = await host.SeedStudioSceneAsync(
-            await host.SeedStudioAsync(null, null), MonitorHost.StoredEndpoint, FirstScene);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("video", Asking(videoId)));
-
-        Assert.Equal(
-            new LibraryCardReading(WhisparrEntityState.Excluded, false), Assert.Single(view.Rows).Reading);
+        Assert.Equal(LibraryStatusRefusalKind.None, view.Refusal);
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Route.EndsWith("/list", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task NothingConnectedIsStatedOnceForThePage()
+    public async Task NoSavedConnectionIsSaidOnceForThePage()
     {
-        await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        await host.SeedIdentifiedStudioAsync();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
 
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(1)));
+        var view = await ReadAsync(host, "studio", await AddAsync(host, "studio", First));
 
         Assert.Empty(view.Rows);
         Assert.Equal(LibraryStatusRefusalKind.NoInstanceConnected, view.Refusal);
     }
 
-    // An answer that is not a list of entities establishes nothing. Read as an absence it would draw
-    // a badge saying the instance holds no such entity, on a body that named none.
-    [Fact]
-    public async Task AnAnswerThatIsNotAListOfEntitiesEstablishesNeitherMember()
+    // Each reason sends the reader to another place: the key, Whisparr's own log, or Whisparr itself.
+    // An answer that is no list is not read as one that names nothing, which would say "not added".
+    [Theory]
+    [InlineData("studio", 401, LibraryStatusRefusalKind.KeyRejected)]
+    [InlineData("video", 403, LibraryStatusRefusalKind.KeyRejected)]
+    [InlineData("studio", 400, LibraryStatusRefusalKind.InstanceRefused)]
+    [InlineData("video", 400, LibraryStatusRefusalKind.InstanceRefused)]
+    [InlineData("studio", 500, LibraryStatusRefusalKind.InstanceUnreachable)]
+    [InlineData("video", 500, LibraryStatusRefusalKind.InstanceUnreachable)]
+    [InlineData("studio", 200, LibraryStatusRefusalKind.InstanceRefused)]
+    [InlineData("video", 200, LibraryStatusRefusalKind.InstanceRefused)]
+    public async Task ARequestThatGaveNoListMarksNoCardAndSaysWhy(
+        string kind, int status, LibraryStatusRefusalKind expected)
     {
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: BodyRecordingHandler.Answering(
-                HttpStatusCode.OK, """{"message":"not a list"}"""));
-        var studioId = await host.SeedIdentifiedStudioAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var card = await AddAsync(host, kind, First);
+        host.Whisparr.Answering = sent => IsCards(sent)
+            ? WhisparrDouble.Json((HttpStatusCode)status, """{"message":"not a list"}""")
+            : null;
 
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
+        var view = await ReadAsync(host, kind, card);
 
-        Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
-        Assert.Equal(LibraryStatusRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Equal(
+            new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
+        Assert.Equal(expected, view.Refusal);
     }
 
-    // The instance answers its headers and then stops sending, so the read is contained rather
-    // than answered. Without this case a rule that never stated a reason would also pass.
+    // Whisparr takes the connection and then stops, or gives no answer at all. No card is asked about by
+    // itself after that, and one line in the log says which address failed and how.
+    [Theory]
+    [InlineData("studio", true)]
+    [InlineData("studio", false)]
+    [InlineData("video", true)]
+    [InlineData("video", false)]
+    public async Task ARequestWhisparrDidNotAnswerMarksNoCardAndLeavesOneLine(
+        string kind, bool timedOut)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var first = await AddAsync(host, kind, First);
+        var second = await AddAsync(host, kind, Second);
+        host.Whisparr.Answering = sent => (IsCards(sent), timedOut) switch
+        {
+            (false, _) => null,
+            (_, true) => throw new TaskCanceledException("The request timed out."),
+            _ => WhisparrDouble.CutShort(),
+        };
+
+        var view = await ReadAsync(host, kind, first, second);
+
+        Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, view.Refusal);
+        Assert.Equal(2, view.Rows.Count);
+        Assert.All(view.Rows, row => Assert.Equal(WhisparrEntityState.StatusUnknown, row.Reading!.State));
+        Assert.All(
+            host.Whisparr.Requests.Where(IsCards), sent => Assert.Equal(2, sent.Json!.AsArray().Count));
+        Assert.EndsWith(
+            timedOut
+                ? "Whisparr at whisparr produced no response (TaskCanceledException)"
+                : "Whisparr at whisparr produced no response (IOException)",
+            Assert.Single(Log(host)),
+            StringComparison.Ordinal);
+    }
+
+    // A reader who left the page, or a Cove that stops, says nothing about Whisparr.
     [Theory]
     [InlineData("studio")]
     [InlineData("video")]
-    public async Task AReadThatNeverCameBackIsStatedAsTheUnreachableReason(string kind)
+    public async Task ARequestTheReaderGaveUpOnEndsAndIsNotReportedAsWhisparrsFailure(string kind)
     {
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: BodyRecordingHandler.AnsweringWithABodyThatStopsPartWay());
-        var coveId = await SeedCardAsync(host, kind);
-
-        var view = await ReadAsync(await host.PostLibraryStatusAsync(kind, Asking(coveId)));
-
-        Assert.Equal(new LibraryCardReading(WhisparrEntityState.StatusUnknown), Assert.Single(view.Rows).Reading);
-        Assert.Equal(LibraryStatusRefusalKind.InstanceUnreachable, view.Refusal);
-    }
-
-    // Each reason sends the reader to a different place: the key, Whisparr's own log, or Whisparr
-    // itself. A failed answer reads as none, because the same read can succeed later.
-    [Theory]
-    [InlineData("studio", HttpStatusCode.Unauthorized, "keyRejected")]
-    [InlineData("video", HttpStatusCode.Forbidden, "keyRejected")]
-    [InlineData("studio", HttpStatusCode.BadRequest, "instanceRefused")]
-    [InlineData("video", HttpStatusCode.BadRequest, "instanceRefused")]
-    [InlineData("studio", HttpStatusCode.InternalServerError, "instanceUnreachable")]
-    [InlineData("video", HttpStatusCode.InternalServerError, "instanceUnreachable")]
-    public async Task AReadWhisparrTurnedDownIsStatedByWhatItAnswered(
-        string kind, HttpStatusCode status, string expected)
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: BodyRecordingHandler.Answering(status, string.Empty));
-
-        Assert.Equal(expected, await RefusalOnTheWireAsync(host, kind));
-    }
-
-    [Theory]
-    [InlineData(401, "keyRejected")]
-    [InlineData(400, "instanceRefused")]
-    [InlineData(500, "instanceUnreachable")]
-    public async Task ASourceReadWhisparrTurnedDownIsStatedByWhatItAnswered(
-        int status, string expected)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(status, ""));
-
-        Assert.Equal(expected, await RefusalOnTheWireAsync(host, "studio"));
-    }
-
-    // One of a video page's two reads is enough to leave every card unestablished, and an answer to
-    // either one shows that Whisparr is running.
-    [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, false, "keyRejected")]
-    [InlineData(HttpStatusCode.Unauthorized, true, "keyRejected")]
-    [InlineData(HttpStatusCode.OK, false, "instanceRefused")]
-    public async Task AnExclusionListWhisparrAnsweredWithoutGivingIsStatedAsTheRefusal(
-        HttpStatusCode exclusions, bool sceneReadStops, string expected)
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
-                (_, path) => IsExclusions(path)
-                    ? (exclusions, "<!doctype html><html></html>")
-                    : (HttpStatusCode.OK, "[]"),
-                (_, path) => sceneReadStops && !IsExclusions(path)));
-
-        Assert.Equal(expected, await RefusalOnTheWireAsync(host, "video"));
-    }
-
-    [Fact]
-    public async Task ARefusedSceneReadIsStatedOverAnExclusionListThatNeverArrived()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
-                (_, path) => (
-                    IsExclusions(path) ? HttpStatusCode.OK : HttpStatusCode.Unauthorized,
-                    string.Empty),
-                (_, path) => IsExclusions(path)));
-
-        Assert.Equal("keyRejected", await RefusalOnTheWireAsync(host, "video"));
-    }
-
-    private static bool IsExclusions(string path)
-        => path.EndsWith("/exclusions", StringComparison.Ordinal);
-
-    private static async Task<int> SeedCardAsync(MonitorHost host, string kind)
-    {
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        return kind == "video"
-            ? await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene)
-            : studioId;
-    }
-
-    private static async Task<string?> RefusalOnTheWireAsync(MonitorHost host, string kind)
-    {
-        var answered = await host.PostLibraryStatusAsync(
-            kind, Asking(await SeedCardAsync(host, kind)));
-
-        answered.EnsureSuccessStatusCode();
-        using var body = JsonDocument.Parse(await answered.Content.ReadAsStringAsync(TestCt));
-        return body.RootElement.GetProperty("refusal").GetString();
-    }
-
-    // The route sits at the read tier, the tier a library viewer already holds.
-    [Fact]
-    public async Task AReadingCallerIsServedAndACallerHoldingNothingIsRefused()
-    {
-        await using (var reading = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead)))
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var card = await AddAsync(host, kind, First);
+        using var left = new CancellationTokenSource();
+        host.Whisparr.Arriving = async sent =>
         {
-            var studioId = await reading.SeedIdentifiedStudioAsync();
-            var answered = await reading.PostLibraryStatusAsync("studio", Asking(studioId));
-            Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
-        }
+            if (IsCards(sent))
+            {
+                await left.CancelAsync();
+                left.Token.ThrowIfCancellationRequested();
+            }
+        };
 
-        await using var nothing = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions());
-        var refused = await nothing.PostLibraryStatusAsync("studio", Asking(1));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunRouteAsync(host, kind, card, left.Token));
 
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Empty(Log(host));
     }
 
-    // The provider throws on every member, so a reach fails here rather than answering unnoticed.
-    // Each card is named by the library's own stored row, so there is no lookup to make.
+    [Theory]
+    [InlineData(401, LibraryStatusRefusalKind.KeyRejected)]
+    [InlineData(400, LibraryStatusRefusalKind.InstanceRefused)]
+    [InlineData(500, LibraryStatusRefusalKind.InstanceUnreachable)]
+    public async Task WhereTheSourceOfWhisparrIsNotKnownNoCardIsAskedAbout(
+        int status, LibraryStatusRefusalKind expected)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var studio = await AddAsync(host, "studio", First);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource")
+            ? WhisparrDouble.Json((HttpStatusCode)status, "")
+            : null;
+
+        var view = await ReadAsync(host, "studio", studio);
+
+        Assert.Empty(view.Rows);
+        Assert.Equal(expected, view.Refusal);
+        Assert.DoesNotContain(host.Whisparr.Requests, IsCards);
+    }
+
+    // Without the exclusions no card can say that its scene is not excluded. The list of scenes still
+    // says which of them have a file. An answer to either request shows that Whisparr runs, so a refusal
+    // is said before a request that had no answer.
+    [Theory]
+    [InlineData(401, 200, LibraryStatusRefusalKind.KeyRejected)]
+    [InlineData(401, 0, LibraryStatusRefusalKind.KeyRejected)]
+    [InlineData(0, 401, LibraryStatusRefusalKind.KeyRejected)]
+    [InlineData(200, 200, LibraryStatusRefusalKind.InstanceRefused)]
+    [InlineData(0, 200, LibraryStatusRefusalKind.InstanceUnreachable)]
+    public async Task WhereTheExclusionsWereNotReadNoSceneIsMarked(
+        int exclusions, int scenes, LibraryStatusRefusalKind expected)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var scene = await host.Library.SceneAsync(First);
+        host.Whisparr.Answering = sent => sent.Route switch
+        {
+            "exclusions" => AnswerOf(exclusions, "<!doctype html><html></html>"),
+            "movie/list" => AnswerOf(scenes, "[]"),
+            _ => null,
+        };
+
+        var view = await ReadAsync(host, "video", scene);
+
+        Assert.Equal(expected, view.Refusal);
+        Assert.Equal(
+            new LibraryCardReading(WhisparrEntityState.StatusUnknown, scenes == 200 ? false : null),
+            Assert.Single(view.Rows).Reading);
+
+        static HttpResponseMessage AnswerOf(int status, string body)
+            => status == 0 ? WhisparrDouble.CutShort() : WhisparrDouble.Json((HttpStatusCode)status, body);
+    }
+
     [Fact]
-    public async Task ReadingAStatusReachesNoMetadataProvider()
+    public async Task AnExcludedSceneSaysSoWhereTheListOfScenesWasNotRead()
     {
-        await using var host = await MonitorHost.CreateAsync(catalogue: new ThrowingCatalogue());
-        var studioId = await host.SeedIdentifiedStudioAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var excluded = await host.Library.SceneAsync(First);
+        var other = await host.Library.SceneAsync(Second);
+        Exclude(host, First);
+        host.Whisparr.Answering = sent => IsCards(sent) ? WhisparrDouble.CutShort() : null;
 
-        var view = await ReadAsync(await host.PostLibraryStatusAsync("studio", Asking(studioId)));
+        var view = await ReadAsync(host, "video", excluded, other);
 
-        Assert.Single(view.Rows);
-        Assert.Equal(LibraryStatusRefusalKind.None, view.Refusal);
+        Assert.Equal(
+            [WhisparrEntityState.Excluded, WhisparrEntityState.StatusUnknown],
+            view.Rows.Select(row => row.Reading!.State));
     }
 
-    private sealed class ThrowingCatalogue : IProviderCatalogue
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static Task<HttpResponseMessage> SendAsync(WhisparrSyncHost host, string kind, int[] coveIds)
+        => host.Http.PostAsJsonAsync(host.Route($"library/{kind}/status"), new { coveIds }, Ct);
+
+    private static async Task<LibraryStatusView> ReadAsync(
+        WhisparrSyncHost host, string kind, params int[] coveIds)
+        => await host.PostAsync<LibraryStatusView>($"library/{kind}/status", new { coveIds });
+
+    // The route as Cove runs it, awaited to its end. A test client that gives up does not say when the
+    // server is done.
+    private static async Task RunRouteAsync(
+        WhisparrSyncHost host, string kind, int coveId, CancellationToken left)
     {
-        public string? SceneAddress(string providerSceneId) => throw Reached();
+        using var scope = host.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Set(host.Caller);
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider, RequestAborted = left };
+        context.Request.RouteValues["kind"] = kind;
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(new { coveIds = new[] { coveId } }));
+        context.Features.Set<IHttpRequestBodyDetectionFeature>(new HasBody());
+        await host.Routes
+            .Single(route => route.RoutePattern.RawText!.EndsWith("library/{kind}/status", StringComparison.Ordinal))
+            .RequestDelegate!(context);
+    }
 
-        public string ProviderName => throw Reached();
+    private static Task<int> AddAsync(WhisparrSyncHost host, string kind, string? remoteId)
+        => kind switch
+        {
+            "studio" => host.Library.StudioAsync(remoteId),
+            "performer" => host.Library.PerformerAsync(remoteId),
+            _ => host.Library.SceneAsync(remoteId),
+        };
 
-        public Task<int?> ReadCatalogueSizeAsync(
-            ProviderCatalogueRequest request, CancellationToken ct) => throw Reached();
+    private static void Hold(WhisparrSyncHost host, string kind, string remoteId, bool monitored)
+    {
+        if (kind == "studio")
+        {
+            host.Whisparr.HoldsStudio(remoteId, monitored);
+        }
+        else
+        {
+            host.Whisparr.HoldsPerformer(remoteId, monitored);
+        }
+    }
 
-        public Task<ProviderIdentityLookup> LookUpByNameAsync(
-            WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
-            => throw Reached();
+    private static void Exclude(WhisparrSyncHost host, string remoteId)
+        => host.Whisparr.Exclusions.Add(new()
+        {
+            ["id"] = 1,
+            ["foreignId"] = remoteId,
+            ["movieTitle"] = "Example Scene",
+            ["type"] = "scene",
+            ["reason"] = "manual",
+        });
 
-        private static InvalidOperationException Reached()
-            => new("A library card status read reached a metadata provider.");
+    private static async Task AddIdentifierAsync(
+        WhisparrSyncHost host, int videoId, string endpoint, string remoteId)
+    {
+        await using var db = host.NewContext();
+        db.Add(new VideoRemoteId { VideoId = videoId, Endpoint = endpoint, RemoteId = remoteId });
+        await db.SaveChangesAsync(Ct);
+    }
+
+    private static bool IsCards(SentRequest sent) => sent.Route.EndsWith("/list", StringComparison.Ordinal);
+
+    // Leaves out what the connection itself asks, which is held between two pages.
+    private static List<string> CardRequests(WhisparrSyncHost host)
+        => [.. host.Whisparr.Requests
+            .Select(sent => sent.ToString())
+            .Where(sent => sent is not "GET config/metadatasource")];
+
+    private static List<string> AskedFor(WhisparrSyncHost host, string route)
+        => [.. Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, route))
+            .Json!.AsArray().Select(id => id!.GetValue<string>())];
+
+    private static List<string> Log(WhisparrSyncHost host) => [.. host.Log.Lines.Select(line => line.Message)];
+
+    private sealed class HasBody : IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody => true;
     }
 }

@@ -158,6 +158,13 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
 
             if (!Directory.Exists(treeRoot))
             {
+                // A drive that is not mounted. Made here, the library folder would look to Cove like
+                // one whose files are all gone.
+                if (!Directory.Exists(Path.GetDirectoryName(treeRoot)))
+                {
+                    return false;
+                }
+
                 MakeWithItsParentsPermissions(treeRoot);
             }
 
