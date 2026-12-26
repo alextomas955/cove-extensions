@@ -182,8 +182,9 @@ function Folder({
           </>
         ) : (
           <div className="space-y-2">
-            <WhisparrPath {...props} />
-            {askedElsewhere ? null : (
+            {askedElsewhere ? (
+              <WhisparrPath {...props} />
+            ) : (
               <>
                 <Outstanding {...props} answerId={answerId} />
                 {answer}
@@ -241,16 +242,20 @@ interface WithAnswer {
 
 const ROW_ACTION_CLASS = "shrink-0 py-1 text-sm text-accent hover:underline";
 
+/** Whether a path other than the one in force is typed under the folder. */
+function isEdited({ folders, line }: FolderProps): boolean {
+  const draft = folders.drafts[line.root];
+  return draft !== undefined && draft !== (pathInForce(line) ?? "");
+}
+
 /** A folder nothing is needed for, with what can be done to its path at the end of the line. */
 function SettledFolder(props: Readonly<FolderProps & WithAnswer>) {
   const { folders, line } = props;
   const { root } = line;
   const opens = opensItsField(line);
   const open = opens && folders.isOpen(root);
-  const draft = folders.drafts[root];
-  const edited = draft !== undefined && draft !== (pathInForce(line) ?? "");
   let action = ROW_CHANGE;
-  if (open) action = edited ? ROW_CANCEL : ROW_CLOSE;
+  if (open) action = isEdited(props) ? ROW_CANCEL : ROW_CLOSE;
 
   // Only a press moves the focus into the field. A field that comes back open leaves it alone.
   const form = useRef<HTMLDivElement>(null);
@@ -300,8 +305,27 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
   const { folders, line, checkAgainOffered } = props;
   const { root, mapping, pathsTried, state } = line;
   const reason = reasonFor(line, checkAgainOffered);
+  const field = useRef<HTMLDivElement>(null);
   return (
     <>
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <WhisparrPath {...props} />
+        {mapping !== null && state === "needsPath" && isEdited(props) ? (
+          <button
+            type="button"
+            aria-label={`${ROW_CANCEL} ${libraryPathName(root)}`}
+            className={ROW_ACTION_CLASS}
+            onClick={() => {
+              folders.close(root);
+              // This control goes away. While a save runs the field is off, so Save takes the focus.
+              field.current?.querySelector<HTMLElement>("input:enabled, button")?.focus();
+            }}
+          >
+            {ROW_CANCEL}
+          </button>
+        ) : null}
+      </div>
+
       {reason === null ? null : (
         <p className={HELPER_CLASS}>
           <PlaceSentence sentence={reason} />
@@ -321,7 +345,11 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
         </Disclosure>
       )}
 
-      {state === "needsPath" ? <PathField {...props} /> : null}
+      {state === "needsPath" ? (
+        <div ref={field}>
+          <PathField {...props} />
+        </div>
+      ) : null}
       {state === "needsScannedVideo" && mapping !== null ? (
         <Withdraw folders={folders} root={root} />
       ) : null}

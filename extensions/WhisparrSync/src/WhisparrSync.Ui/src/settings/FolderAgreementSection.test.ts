@@ -314,6 +314,28 @@ test("a set path Whisparr does not have can be saved again unedited", async () =
   });
 });
 
+test("Cancel on a set path that does not work brings the path and its removal back", async () => {
+  reads = [viewOf(lineFor("/films", ["/movies"], "/movies"))];
+  saves = {
+    "/films": { outcome: "refused", refusal: "nothingResolved", tried: ["/movies/new"] },
+  };
+
+  const page = await mount();
+  expect(page.cancelFor("/films")).toBeNull();
+  await typeInto(page, "/films", "/new");
+  expect(page.removeFor("/films")).toBeNull();
+  await press(page.user, page.saveFor("/films"));
+  expect(await screen.findByText(/files at \/movies\/new\./)).toBeDefined();
+
+  await press(page.user, page.cancelFor("/films"));
+
+  expect(page.inputFor("/films")?.value).toBe("/movies");
+  expect(page.removeFor("/films")).not.toBeNull();
+  expect(screen.queryByText(/files at \/movies\/new\./)).toBeNull();
+  expect(page.cancelFor("/films")).toBeNull();
+  expect(document.activeElement).toBe(page.inputFor("/films"));
+});
+
 test.each([
   { state: "notFoundInWhisparr", words: "Not found, no path needed", opens: true },
   { state: "noScannedVideo", words: "No scanned video, no path needed", opens: false },
