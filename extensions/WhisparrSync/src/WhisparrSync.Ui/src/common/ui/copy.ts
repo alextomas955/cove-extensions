@@ -280,7 +280,7 @@ export const WHISPARR_REFUSED_THE_READ =
 
 /** The instance answered, and the answer was past what this extension reads at once. */
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
-  "Whisparr's answer is too large for Cove to read. Reload the page.";
+  "Whisparr's answer is too large for Cove to read.";
 
 /** The text of a heading that names Whisparr, beside the product's mark. */
 export const WHISPARR_LOGO_NAME = "Whisparr";
