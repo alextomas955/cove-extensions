@@ -217,9 +217,9 @@ public sealed class SyncLibraryRouteTests
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A date gate's
     // entry is no person's choice, and a list that was not read cannot say the scene is not excluded.
     [Theory]
-    [InlineData(false, false, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.", 0)]
-    [InlineData(true, false, "0 scenes added, 1 already in Whisparr, 1 monitored.", 0)]
-    [InlineData(false, true, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.", 1)]
+    [InlineData(false, false, "Nothing was added. 1 scene already in Whisparr, 1 not monitored.", 0)]
+    [InlineData(true, false, "Nothing was added. 1 scene already in Whisparr, 1 monitored.", 0)]
+    [InlineData(false, true, "Nothing was added. 1 scene already in Whisparr, 1 not monitored.", 1)]
     public async Task AnExcludedSceneWhisparrAlreadyHasIsMonitoredOnlyWhereADateGateExcludedIt(
         bool byDateGate, bool listDoesNotArrive, string result, int failures)
     {
@@ -264,7 +264,7 @@ public sealed class SyncLibraryRouteTests
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
             progress.Units.Select(unit => unit.Outcome!.Value));
         Assert.StartsWith(
-            "1 scene added, 0 monitored, 1 not monitored.",
+            "1 scene added, 1 not monitored.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
     }
@@ -424,7 +424,9 @@ public sealed class SyncLibraryRouteTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.RunEnqueuedBatchAsync(progress));
 
-        Assert.Equal("0 scenes added, 1 failed.", failure.Message);
+        Assert.Equal(
+            "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files.",
+            failure.Message);
         Assert.StartsWith(failure.Message, progress.Summaries[^1], StringComparison.Ordinal);
         var read = await ReadPreviewAsync(host);
         Assert.Null(read.LastSyncedAt);
@@ -618,7 +620,7 @@ public sealed class SyncLibraryRouteTests
             () => host.Jobs.RunLastAsync(progress, stopping.Token));
 
         Assert.Equal(
-            "1 scene added, then stopped. 1 folder created, 1 file linked, 1 imported by Whisparr.",
+            "1 scene added, then cancelled. 1 folder created, 1 file linked, 1 imported by Whisparr.",
             progress.Summaries[^1]);
         var read = await ReadPreviewAsync(host);
         Assert.NotNull(read.LastSyncedAt);
@@ -691,7 +693,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.Equal(
-            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering. "
+            "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running. "
                 + "0 imported by Whisparr.",
             progress.Summaries[^1]);
         Assert.Null((await ReadPreviewAsync(host)).LastSyncedAt);

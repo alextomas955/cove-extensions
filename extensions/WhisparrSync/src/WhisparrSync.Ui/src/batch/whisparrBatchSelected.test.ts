@@ -110,8 +110,14 @@ async function refusedWith(reply: RouteAnswer<"POST", typeof BATCH>): Promise<(s
   return stated;
 }
 
+// Each test has its own page. A run an earlier test started is still followed after that test ends,
+// and states its result only on the page it was started from.
+let testIndex = 0;
+
 beforeEach(() => {
   resetHost();
+  testIndex++;
+  window.history.pushState(null, "", `/videos?test=${String(testIndex)}`);
   answerSetup();
   onRoute("POST", BATCH, () => ({ jobId: "job-1" }));
   onRoute("GET", "job-status/job-1", jobStatus("completed", { entitiesTotal: 2 }));
@@ -421,6 +427,30 @@ test("a run that only skipped scenes states its summary over the selection", asy
   await press(BULK_CLOSE);
 });
 
+test("a search over the whole selection says that it started", async () => {
+  onRoute("POST", BATCH, () => ({ jobId: "job-searching" }));
+  onRoute(
+    "GET",
+    "job-status/job-searching",
+    jobStatus("completed", {
+      id: "job-searching",
+      summary: "Whisparr is searching for 2 scenes.",
+      entitiesTotal: 2,
+      entitiesRefused: 0,
+      entitiesPassedOver: 0,
+    }),
+  );
+
+  const { running } = await open("video", [7, 8]);
+  await press(SEARCH);
+  await answerDialog(SEARCH);
+  await expect(running).resolves.toEqual({});
+
+  await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(box()).toEqual(["Search 2 scenes", "Whisparr is searching for 2 scenes."]);
+  await press(BULK_CLOSE);
+});
+
 test("a run whose scenes were all already in the asked-for state states nothing", async () => {
   onRoute("POST", BATCH, () => ({ jobId: "job-already" }));
   onRoute(
@@ -428,8 +458,9 @@ test("a run whose scenes were all already in the asked-for state states nothing"
     "job-status/job-already",
     jobStatus("completed", {
       id: "job-already",
-      summary: "0 scenes added, 2 already in Whisparr.",
+      summary: "Nothing was added. 2 scenes already in Whisparr.",
       entitiesTotal: 2,
+      entitiesApplied: 2,
       entitiesRefused: 0,
       entitiesPassedOver: 0,
     }),

@@ -231,7 +231,7 @@ public sealed class EntityRootOnEveryAddTests
                 nameof(SceneRefusalKind.NoAgreedRootForThisEntity),
                 Disposed: true),
             Assert.Single(progress.Units));
-        Assert.Equal("0 scenes added, 1 skipped.", progress.Summaries[^1]);
+        Assert.Equal("Nothing was added. 1 scene skipped.", progress.Summaries[^1]);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
     }
 
@@ -309,17 +309,44 @@ public sealed class EntityRootOnEveryAddTests
         var tracked = await TrackAsync(fixture);
         var card = await MonitorCardAsync(fixture);
         var scene = await fixture.Host.SceneActionAsync(videoId, "add");
-        var selection = await fixture.MarkSelectedAsync(FirstScene);
 
-        Assert.Equal(
-            "Nothing was monitored. Whisparr has no root folder that holds this library path. Add one in "
-                + "Whisparr's Settings → Media Management.",
-            selection);
         Assert.Equal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, monitored.Refusal);
         Assert.Equal(MissingTrackOutcome.NoRootFolderInThisLibraryPath, tracked.Outcome);
         Assert.Equal(MissingSceneActionRefusal.NoRootFolderInThisLibraryPath, card.Refusal);
         Assert.Equal(SceneRefusalKind.NoRootFolderInThisLibraryPath, scene.Refusal);
+        Assert.Equal(
+            Enumerable.Repeat(SecondInstanceRoot, 4),
+            [monitored.LibraryPath, tracked.LibraryPath, card.LibraryPath, scene.LibraryPath]);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public async Task AddMyScenesInALibraryPathWithNoRootFolderNamesThePathAndStartsNoJob()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            studioRead: HeldStudio, instanceRoots: [FirstInstanceRoot]);
+        await fixture.StateTheLibraryPathAsync();
+
+        var answered = await fixture.Host.AddAllMissingViewAsync("studio", fixture.StudioId);
+
+        Assert.Equal(
+            new AddAllMissingEnqueued(
+                null,
+                MonitorRefusalKind.NoRootFolderInThisLibraryPath,
+                LibraryPath: SecondInstanceRoot),
+            answered);
+    }
+
+    [Fact]
+    public async Task AJobInALibraryPathWithNoRootFolderNamesThePath()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(instanceRoots: [FirstInstanceRoot]);
+        await fixture.StateTheLibraryPathAsync();
+
+        Assert.Equal(
+            $"Nothing was monitored. Whisparr has no root folder for {SecondInstanceRoot}. Add one in "
+                + "Whisparr's Settings → Media Management.",
+            await fixture.MarkSelectedAsync(FirstScene));
     }
 
     // Whisparr stores a root folder as it was typed. Where file names ignore case, that can differ

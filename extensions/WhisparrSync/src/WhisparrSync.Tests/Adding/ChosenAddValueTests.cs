@@ -90,8 +90,8 @@ public sealed class ChosenAddValueTests
     [InlineData(Adder.MissingSelection, "Nothing was monitored. " + ProfileGone)]
     [InlineData(Adder.AddAllMyScenes, "chosenQualityProfileGone HD Films")]
     [InlineData(Adder.SceneTab, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.SceneSelection, "0 scenes added, 1 skipped. " + ProfileGone)]
-    [InlineData(Adder.StudioSelection, "0 studios monitored, 1 skipped. " + ProfileGone)]
+    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + ProfileGone)]
+    [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + ProfileGone)]
     [InlineData(Adder.LibrarySync, "Nothing was added. " + ProfileGone)]
     public async Task AProfileWhisparrNoLongerHasStopsEveryAddAndIsNamed(Adder adder, string said)
     {
@@ -109,10 +109,9 @@ public sealed class ChosenAddValueTests
     [InlineData(Adder.MissingSelection, "Nothing was monitored. " + RootFolderGone)]
     [InlineData(Adder.AddAllMyScenes, "chosenRootFolderGone /gone")]
     [InlineData(Adder.SceneTab, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.SceneSelection, "0 scenes added, 1 skipped. " + RootFolderGone)]
-    [InlineData(Adder.StudioSelection, "0 studios monitored, 1 skipped. " + RootFolderGone)]
-    [InlineData(
-        Adder.LibrarySync, "0 scenes added, 1 not added to Whisparr. " + RootFolderGone + " 0 imported by Whisparr.")]
+    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + RootFolderGone)]
+    [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + RootFolderGone)]
+    [InlineData(Adder.LibrarySync, "Nothing was added. " + RootFolderGone + " 0 imported by Whisparr.")]
     public async Task ARootFolderWhisparrNoLongerHasStopsAnAddNoFileDecidesOneFor(Adder adder, string said)
     {
         await using var gesture = await Gesture.CreateAsync(adder, profileId: 1, rootFolder: "/gone");

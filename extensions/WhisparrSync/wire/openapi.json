@@ -3574,6 +3574,12 @@
               "null",
               "string"
             ]
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3961,6 +3967,12 @@
             ]
           },
           "goneChoice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "libraryPath": {
             "type": [
               "null",
               "string"
@@ -4813,6 +4825,12 @@
               "null",
               "string"
             ]
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4848,6 +4866,12 @@
             "$ref": "#/components/schemas/MissingTrackOutcome"
           },
           "goneChoice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "libraryPath": {
             "type": [
               "null",
               "string"
@@ -5118,6 +5142,12 @@
             "type": "boolean"
           },
           "goneChoice": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "libraryPath": {
             "type": [
               "null",
               "string"

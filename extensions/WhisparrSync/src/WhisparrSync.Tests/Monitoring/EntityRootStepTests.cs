@@ -132,9 +132,10 @@ public sealed class EntityRootStepTests
         Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
         Assert.Equal(
             expected is null
-                ? MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                ? new Refusal(
+                    MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: "/mnt/data")
                 : MonitorRefusalKind.None,
-            resolved.Refusal.Kind);
+            resolved.Refusal);
     }
 
     // Nothing decides between the root folders inside the library root where none of them holds a file,

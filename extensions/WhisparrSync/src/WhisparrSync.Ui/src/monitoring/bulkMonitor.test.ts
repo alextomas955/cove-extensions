@@ -97,8 +97,9 @@ async function open(
   return { running: started };
 }
 
-// Each test's run has its own id. A run an earlier test started is still polled in the background
-// after that test ends, and on a shared id it would read this test's status and open its own panel.
+// Each test has its own page, and its run its own id. A run an earlier test started is still followed
+// after that test ends. It states its result only on the page it was started from, and on a shared id
+// it would read this test's status.
 let testIndex = 0;
 let jobId = "";
 const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
@@ -107,6 +108,7 @@ beforeEach(() => {
   resetHost();
   testIndex++;
   jobId = `job-${testIndex}`;
+  window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
   onRoute("POST", BULK, () => ({ jobId }));
   onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
 });
@@ -495,11 +497,7 @@ test.each([
     }),
     "1 studio unmonitored, 1 skipped.",
   ],
-  [
-    "stopped short",
-    jobEnded({ status: "cancelled" }),
-    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
-  ],
+  ["stopped short", jobEnded({ status: "cancelled" }), "The job was cancelled."],
   [
     "failed, with no summary",
     jobEnded({ status: "failed", error: "Whisparr stopped answering." }),
@@ -517,6 +515,21 @@ test.each([
     await choose(BULK_CLOSE);
   },
 );
+
+test("a search over every selected entity says that it started", async () => {
+  const line = "Whisparr is searching for the monitored scenes of 2 studios.";
+  onRoute("GET", jobStatusRoute(), jobEnded({ summary: line }));
+  answerSetup(SETUP_READY);
+
+  const { running } = await open("studios", [7, 8]);
+  await choose(ACTION_SEARCH_ALL_MONITORED);
+  await answerDialog(ACTION_SEARCH_ALL_MONITORED);
+  await expect(running).resolves.toEqual({});
+
+  await screen.findByRole("menu", { name: "Whisparr, 2 selected" }, { timeout: 3000 });
+  expect(box()).toEqual(["Search all monitored scenes of 2 studios", line]);
+  await choose(BULK_CLOSE);
+});
 
 test("a run every selected entity took states nothing once it ends", async () => {
   onRoute("GET", jobStatusRoute(), jobEnded());

@@ -187,7 +187,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var ending = await host.RunLibrarySyncAsync();
 
         Assert.Contains(
-            "1 moved to the root holding their files", ending, StringComparison.Ordinal);
+            "1 scene moved to another root folder", ending, StringComparison.Ordinal);
         Assert.DoesNotContain("failed", ending, StringComparison.Ordinal);
     }
 
@@ -203,9 +203,9 @@ public sealed class RegistrationFollowsItsFilesTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
 
         var ending = failure.Message;
-        Assert.Contains("1 failed", ending, StringComparison.Ordinal);
+        Assert.Contains("Whisparr refused the scene.", ending, StringComparison.Ordinal);
         Assert.DoesNotContain(
-            "moved to the root holding their files", ending, StringComparison.Ordinal);
+            "moved to another root folder", ending, StringComparison.Ordinal);
         Assert.DoesNotContain(Scene, ending, StringComparison.Ordinal);
     }
 
@@ -220,7 +220,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
 
         Assert.Equal(
-            "0 scenes added, 1 with no readable answer from Whisparr.", failure.Message);
+            "0 scenes added, 1 not confirmed by Whisparr.", failure.Message);
     }
 
     private static IEnumerable<ActingCall> Moves(MonitorHost host)

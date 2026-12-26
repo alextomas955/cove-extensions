@@ -75,7 +75,7 @@ public sealed partial class WhisparrSync
                 coveIds,
                 reachCt);
 
-        async Task<SceneRefusalKind> ActOnOneAsync(
+        async Task<SceneBatchActed> ActOnOneAsync(
             IServiceProvider services, int coveId, CancellationToken sceneCt)
         {
             if (await target.OfAsync(services, sceneCt).ConfigureAwait(false) is not { } resolved)
@@ -143,7 +143,7 @@ public sealed partial class WhisparrSync
             };
 
             goneChoice = GoneChoiceIn(acted) ?? goneChoice;
-            return acted.Refusal;
+            return SceneBatchActed.From(verb, acted);
         }
     }
 

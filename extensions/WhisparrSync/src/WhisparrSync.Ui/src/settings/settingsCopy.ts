@@ -8,7 +8,13 @@ import type {
   WhisparrRenamingView,
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { SETUP_CHECK_NAME, SOURCE_NAME, counted, groupThousands } from "../common/ui/copy.ts";
+import {
+  LIBRARY_PATHS_CARD,
+  SETUP_CHECK_NAME,
+  SOURCE_NAME,
+  counted,
+  groupThousands,
+} from "../common/ui/copy.ts";
 
 /** "a", "a and b", "a, b and c". */
 function listWithAnd(items: readonly string[]): string {
@@ -158,7 +164,7 @@ export const FOLDER_AGREEMENT_READING = "Cove is reading the library paths.";
 export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read the library paths.";
 
 /** The row of the connection card that holds every library path. */
-export const LIBRARY_PATHS_TITLE = "Library paths";
+export const LIBRARY_PATHS_TITLE = LIBRARY_PATHS_CARD;
 
 /** Opens that row. */
 export const LIBRARY_PATHS_SHOW = "Show";
@@ -387,10 +393,6 @@ export function qualityProfilesNotRead(checkAgainOffered: boolean): string {
 export function rootFoldersNotRead(checkAgainOffered: boolean): string {
   return thenCheckAgain("Cove could not read Whisparr's root folders.", checkAgainOffered);
 }
-
-/** Whisparr has no profile to add anything with. */
-export const NO_QUALITY_PROFILE =
-  "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.";
 
 /** Both lists belong to the stored Whisparr, so nothing in them suits another one. */
 export const SAVE_THE_ADDRESS_FIRST = "Save the new Whisparr address first.";
@@ -927,7 +929,7 @@ export const SYNC_COUNT_DID_NOT_FINISH = "Cove could not finish the count. Try a
 
 /** The count a sync takes when it ends, when that count did not finish. */
 export const SYNC_RECOUNT_DID_NOT_FINISH =
-  "The sync finished, but Cove could not count again after it. Select Count again.";
+  "Cove could not count again after the sync. Select Count again.";
 
 /** Why the count control cannot be pressed while a count is in flight. */
 export const SYNC_IS_COUNTING = "Cove is counting what would sync.";
@@ -958,10 +960,6 @@ export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.
 /** Stands in place of the figures and controls while a run is in flight. */
 export const SYNC_ALREADY_RUNNING =
   "The sync is running. Its progress is in Settings → Operations → Jobs.";
-
-/** The last sync job failed or was cancelled, and reported no reason of its own. */
-export const SYNC_DID_NOT_FINISH =
-  "The sync did not finish. The reason is in Settings → Operations → Jobs.";
 
 /** Why nothing on the sync side can act while the enqueue itself is in flight. */
 export const SYNC_IS_STARTING = "Cove is starting the sync.";

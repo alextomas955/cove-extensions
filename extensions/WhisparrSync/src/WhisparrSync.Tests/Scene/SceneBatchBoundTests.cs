@@ -207,6 +207,22 @@ public sealed class SceneBatchBoundTests
         Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
+    [Fact]
+    public async Task ARunThatStartsWhileWhisparrIsOffSaysThatWhisparrDidNotAnswer()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        (await host.PostSceneBatchAsync(BodyFor("monitor", 2))).EnsureSuccessStatusCode();
+        host.Setup = MonitorHost.Unreachable;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
+            Assert.Single(progress.Summaries));
+    }
+
     private static string BodyFor(string verb, int ids)
         => string.Create(
             CultureInfo.InvariantCulture,

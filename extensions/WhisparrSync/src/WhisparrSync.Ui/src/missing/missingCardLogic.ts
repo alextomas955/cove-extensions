@@ -3,14 +3,14 @@ import {
   ACTION_DID_NOT_REACH_WHISPARR,
   CHOSEN_QUALITY_PROFILE_GONE,
   CHOSEN_ROOT_FOLDER_GONE,
+  fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   MISSING_SCENE_IS_EXCLUDED,
-  namingTheChoice,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
+  NO_ROOT_FOLDER_FOR_THE_PATH,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
   SEARCH_WITH_NO_ENTRY,
@@ -55,8 +55,10 @@ export interface CardActionState {
    */
   readonly optimistic: MissingSceneState | null;
   readonly refusal: MissingSceneActionRefusal | null;
-  /** The stored choice a refusal names, or null where it names none. */
+  /** The stored choice the refusal names, or null where it names none. */
   readonly goneChoice: string | null;
+  /** The library path the refusal names, or null where it names none. */
+  readonly libraryPath: string | null;
   /** The last press produced no answer at all. */
   readonly failed: boolean;
   /** The last press was a search Whisparr took. */
@@ -68,14 +70,18 @@ export const CARD_ACTION_AT_REST: CardActionState = {
   optimistic: null,
   refusal: null,
   goneChoice: null,
+  libraryPath: null,
   failed: false,
   searchSent: false,
 };
 
 export interface CardLine {
   readonly sentence: string;
-  /** Success for a search Whisparr took, muted for another legitimate answer, error otherwise. */
-  readonly kind: "error" | "muted" | "success";
+  /**
+   * Success for a search Whisparr took, warning for one Cove could not confirm, muted for another
+   * legitimate answer, error otherwise.
+   */
+  readonly kind: "error" | "warning" | "muted" | "success";
 }
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
@@ -91,12 +97,12 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   },
   instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
   noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
-  noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH, kind: "error" },
+  noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_FOR_THE_PATH, kind: "error" },
   chosenQualityProfileGone: { sentence: CHOSEN_QUALITY_PROFILE_GONE, kind: "error" },
   chosenRootFolderGone: { sentence: CHOSEN_ROOT_FOLDER_GONE, kind: "error" },
   whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
   sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-  searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
+  searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
 };
 
 /**
@@ -109,9 +115,7 @@ export function cardActionLine(action: CardActionState): CardLine | null {
   }
   if (action.refusal !== null) {
     const line = LINE_FOR[action.refusal];
-    return line === null
-      ? null
-      : { ...line, sentence: namingTheChoice(line.sentence, action.goneChoice) };
+    return line === null ? null : { ...line, sentence: fillRefusal(line.sentence, action) };
   }
   return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" } : null;
 }

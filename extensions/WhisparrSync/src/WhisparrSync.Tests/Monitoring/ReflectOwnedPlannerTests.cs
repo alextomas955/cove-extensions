@@ -261,12 +261,17 @@ public sealed class ReflectOwnedPlannerTests
     public void TwoEntitiesUnderOneRootThatCouldNotBeBuiltUnderNameItOnce()
     {
         var refused = new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed, 0, 0, RootsWithNoTree: ["/data"]);
+            ReflectOwnedRunOutcome.Completed,
+            0,
+            0,
+            RootsWithNoTree: ["/data"],
+            LibraryPathsWithNoRootFolder: ["/archive"]);
 
         var total = refused.Plus(refused).Plus(
             new ReflectOwnedRun(
                 ReflectOwnedRunOutcome.Completed, 0, 0, RootsWithNoTree: ["/data2"]));
 
         Assert.Equal(["/data", "/data2"], total.RootsWithNoTree!.Order(StringComparer.Ordinal));
+        Assert.Equal(["/archive"], total.LibraryPathsWithNoRootFolder!);
     }
 }

@@ -5,12 +5,12 @@
  * Relative imports only, so this module runs with no environment.
  */
 import type { AddChoicesView, QualityProfileChoice, RootFolderChoice } from "../wire";
+import { INSTANCE_OFFERS_NO_QUALITY_PROFILE } from "../common/ui/copy";
 import {
   DEFAULT_CHOICE,
   defaultChoice,
   goneFromWhisparr,
   NO_CHOICE,
-  NO_QUALITY_PROFILE,
   QUALITY_PROFILE_IS_GONE,
   qualityProfilesNotRead,
   ROOT_FOLDERS_ARE_IN_WHISPARR,
@@ -75,7 +75,7 @@ export function qualityProfileField(
       gone,
       problem: gone ? QUALITY_PROFILE_IS_GONE : null,
       note: null,
-      noneNote: NO_QUALITY_PROFILE,
+      noneNote: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
       notReadNote: qualityProfilesNotRead(state.checkAgainOffered),
     },
     state,

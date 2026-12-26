@@ -26,7 +26,7 @@ describe("selectionReport", () => {
   it("states a refusal with the source and the entity named", () => {
     expect(
       report({ kind: "refused", sentence: "{provider} lists no scenes for {entity}." }, null),
-    ).toEqual({ tone: "problem", line: "StashDB lists no scenes for this studio." });
+    ).toEqual({ tone: "failed", line: "StashDB lists no scenes for this studio." });
   });
 
   it("states what the last run reported, until a press is refused", () => {
@@ -36,7 +36,7 @@ describe("selectionReport", () => {
     };
     expect(report({ kind: "atRest" }, skipped)).toEqual(skipped);
     expect(report({ kind: "refused", sentence: RUN_WAS_NOT_STARTED }, skipped)).toEqual({
-      tone: "problem",
+      tone: "failed",
       line: RUN_WAS_NOT_STARTED,
     });
   });

@@ -64,7 +64,9 @@ public sealed partial class WhisparrSync
             throw new WhisparrStoppedAnsweringException();
         }
 
-        if (run.Outcome is MissingBulkRunOutcome.EverySceneFailed or MissingBulkRunOutcome.NotStarted)
+        if (run.Outcome is MissingBulkRunOutcome.EverySceneFailed
+            or MissingBulkRunOutcome.NotStarted
+            or MissingBulkRunOutcome.ScenesNotRead)
         {
             throw new InvalidOperationException(summary);
         }
@@ -72,7 +74,7 @@ public sealed partial class WhisparrSync
 
     // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run
     // leaves out the selected scenes the list names. A list not read whole cannot say a scene is not
-    // on it, so the run ends at its first scene.
+    // on it, so the run marks none.
     private async Task<SceneMarking> ComposeSelectionMarkAsync(
         MissingBulkBatch batch,
         string? checkedAddress,
@@ -97,7 +99,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (!exclusions.ReadCompleted)
         {
-            return new SceneMarking(StopsTheRun);
+            return SceneMarking.ScenesNotRead;
         }
 
         return marking with

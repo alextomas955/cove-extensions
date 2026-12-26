@@ -256,7 +256,7 @@ public sealed class BulkEndpointTests
         await host.PostBulkAsync(Studios, "monitor", studio);
         await host.RunEnqueuedBatchAsync(progress);
 
-        Assert.Equal("0 studios monitored, 1 skipped.", Assert.Single(progress.Summaries));
+        Assert.Equal("Nothing was monitored. 1 studio skipped.", Assert.Single(progress.Summaries));
         Assert.DoesNotContain(
             host.Client.Verbs,
             verb => verb is nameof(IWhisparrClient.AddMonitoredStudioAsync)
@@ -286,9 +286,9 @@ public sealed class BulkEndpointTests
     }
 
     [Theory]
-    [InlineData("monitor", "0 studios monitored, 3 failed, then Whisparr stopped answering.")]
+    [InlineData("monitor", "Nothing was monitored. 3 studios failed, then Whisparr stopped answering. Check that Whisparr is running.")]
     [InlineData(
-        "searchAllMonitored", "0 studios searched, 3 failed, then Whisparr stopped answering.")]
+        "searchAllMonitored", "Nothing was searched. 3 studios failed, then Whisparr stopped answering. Check that Whisparr is running.")]
     public async Task ASelectionWhoseWhisparrStopsAnsweringStopsActingAndFailsSayingWhy(
         string verb, string summary)
     {

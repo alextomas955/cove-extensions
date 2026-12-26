@@ -4,7 +4,14 @@ import { createElement } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  callsTo,
+  errorAnswer,
+  hostCalls,
+  onRoute,
+  resetHost,
+  type RouteAnswer,
+} from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
   bannerOf,
@@ -41,7 +48,6 @@ import {
   SYNC_COUNT,
   SYNC_COUNT_AGAIN,
   SYNC_COUNT_DID_NOT_FINISH,
-  SYNC_DID_NOT_FINISH,
   SYNC_IS_COUNTING,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
@@ -768,14 +774,16 @@ describe("the run the section enqueues", () => {
       "job-status/run-4",
       jobStatus("failed", {
         id: "run-4",
-        error: "0 scenes added, 7 failed.",
-        summary: "0 scenes added, 7 failed.",
+        error: "Nothing was added. Whisparr refused all 7 scenes.",
+        summary: "Nothing was added. Whisparr refused all 7 scenes.",
         entitiesRefused: 7,
       }),
     );
     await advance(10_000);
 
-    expect(await screen.findByText("0 scenes added, 7 failed.")).toBeDefined();
+    expect(
+      await screen.findByText("Nothing was added. Whisparr refused all 7 scenes."),
+    ).toBeDefined();
     await waitFor(() => {
       expect(figures()).toEqual({ ...HELD_FIGURES, [SYNC_NOT_YET_IN_WHISPARR]: "7" });
     });
@@ -811,18 +819,20 @@ test("a run where scenes failed states the job's own result and nothing more", (
     section({
       counts: COUNTS,
       preview: CONTENT,
-      runResult: { kind: "warning", line: "120 scenes added, 4 failed." },
+      runResult: { kind: "warning", line: "120 scenes added, 4 refused by Whisparr." },
     }),
   );
 
-  expect(statusLines()).toEqual(["120 scenes added, 4 failed."]);
+  expect(statusLines()).toEqual(["120 scenes added, 4 refused by Whisparr."]);
 });
 
 describe("how the sync this page started ended", () => {
-  async function resultOf(run: BulkJobStatus): Promise<SyncRunResult | null> {
+  async function resultOf(
+    run: RouteAnswer<"GET", "job-status/run-3">,
+  ): Promise<SyncRunResult | null> {
     onRoute("GET", PREVIEW, HELD_COUNTS);
     onRoute("POST", RUN, { jobId: "run-3", refusal: "none" });
-    onRoute("GET", "job-status/run-3", { ...run, id: "run-3" });
+    onRoute("GET", "job-status/run-3", run);
     const hook = renderHook(() => useSyncLibrary(), {
       wrapper: ({ children }) => withQueryClient(children),
     });
@@ -844,8 +854,11 @@ describe("how the sync this page started ended", () => {
     ],
     [
       "completed with failed scenes",
-      jobStatus("completed", { summary: "12 scenes added, 4 failed.", entitiesRefused: 4 }),
-      { kind: "warning", line: "12 scenes added, 4 failed." },
+      jobStatus("completed", {
+        summary: "12 scenes added, 4 refused by Whisparr.",
+        entitiesRefused: 4,
+      }),
+      { kind: "warning", line: "12 scenes added, 4 refused by Whisparr." },
     ],
     [
       "failed",
@@ -860,10 +873,17 @@ describe("how the sync this page started ended", () => {
     [
       "was cancelled before it started",
       jobStatus("cancelled"),
-      { kind: "error", line: SYNC_DID_NOT_FINISH },
+      { kind: "warning", line: "The job was cancelled." },
     ],
   ])("a run that %s states its own line", async (_named, run, expected) => {
-    expect(await resultOf(run)).toEqual(expected);
+    expect(await resultOf({ ...run, id: "run-3" })).toEqual(expected);
+  });
+
+  test("a run whose status cannot be read is a warning, because it can still run", async () => {
+    expect(await resultOf(errorAnswer(404))).toEqual({
+      kind: "warning",
+      line: "Cove could not read the job's result. Check Settings → Operations → Jobs.",
+    });
   });
 });
 

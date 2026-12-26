@@ -27,7 +27,7 @@ export function selectionReport(
   entityName: string,
 ): RunReport | null {
   return outcome.kind === "refused"
-    ? { tone: "problem", line: fillNames(outcome.sentence, provider, entityName) }
+    ? { tone: "failed", line: fillNames(outcome.sentence, provider, entityName) }
     : runReport;
 }
 

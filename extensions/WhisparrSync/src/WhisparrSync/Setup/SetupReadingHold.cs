@@ -122,7 +122,7 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
 
     // A rejected key or an address that is not Whisparr is an instance that answered, which only a
     // saved setting changes, and every save drops the reading.
-    private static bool UnreachableIn(SetupCheckView view)
+    internal static bool UnreachableIn(SetupCheckView view)
         => view.Items.Any(item => item.Kind is SetupCheckKind.Connection
             && item.State is SetupCheckState.Failed
             && item.Reason is SetupFailureReason.Unreachable);

@@ -53,7 +53,7 @@ public static class MissingMonitorAllJob
                 marking = await aiming(services, ct).ConfigureAwait(false);
                 if (marking.Mark is null)
                 {
-                    return MissingBulkRun.NotStarted(marking.Refusal);
+                    return marking.Instead;
                 }
 
                 providerSceneIds = await readScenes(services, batch, ct).ConfigureAwait(false);

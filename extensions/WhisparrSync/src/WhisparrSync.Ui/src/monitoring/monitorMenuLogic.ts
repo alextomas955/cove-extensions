@@ -26,6 +26,7 @@ import {
   CHOSEN_QUALITY_PROFILE_GONE,
   CHOSEN_ROOT_FOLDER_GONE,
   COULD_NOT_REACH_WHISPARR,
+  fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_DID_NOT_REPORT_THE_CHANGE,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
@@ -36,10 +37,9 @@ import {
   METADATA_SOURCE_NOT_READ,
   monitoredScopeResult,
   monitorSelectionTitle,
-  namingTheChoice,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
+  NO_ROOT_FOLDER_FOR_THE_PATH,
   callerMayNotRead,
   callerMayNotReach,
   newReleasesConfirmation,
@@ -48,6 +48,7 @@ import {
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SEARCH_ALL_MONITORED_DETAIL,
   SEARCHING_FOR_MONITORED_SCENES,
+  type RefusalNames,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   SCOPE_ALL_SCENES,
@@ -63,7 +64,7 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
-import type { RunReport } from "../common/lib/runReport";
+import type { FollowedRun } from "../common/lib/runReport";
 import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
@@ -188,8 +189,8 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
-  // describeMonitorRefusal states these two with the name the answer carries.
+  // describeMonitorRefusal states these three with the name the answer carries.
+  noRootFolderInThisLibraryPath: null,
   chosenQualityProfileGone: null,
   chosenRootFolderGone: null,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
@@ -257,12 +258,10 @@ export type MonitorActionRoute =
 
 /**
  * What the control reads off any of those routes' answers. A route that starts a background run
- * names it.
+ * names it. Only a route that adds answers a refusal that names something.
  */
-export interface MonitorActionAnswer {
+export interface MonitorActionAnswer extends RefusalNames {
   readonly refusal: MonitorRefusalKind;
-  /** The stored choice a refusal names. Only a route that adds answers one. */
-  readonly goneChoice?: string | null;
   readonly jobId?: string | null;
   /** These three are answered by the routes that change the entity directly, with its view. */
   readonly present?: boolean | null;
@@ -275,10 +274,6 @@ export interface AnsweredAction {
   readonly verb: MonitorActionRoute;
   readonly answer: MonitorActionAnswer;
 }
-
-/** The background run the last action started: queued, still going, or ended with its report. */
-export type EntityRun =
-  { readonly state: "pending" | "running" } | ({ readonly state: "ended" } & RunReport);
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
@@ -311,12 +306,12 @@ const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL)
 /**
  * How a refusal reads, or null where nothing was refused.
  *
- * @param answer the refusal, and the stored choice it names where it names one
+ * @param answer the refusal, and what it names where it names something
  * @param about the entity the refusal is about, and the source its answer named
  * @param after whether a read or an action was refused. Only an action can have changed nothing.
  */
 function describeMonitorRefusal(
-  { refusal: kind, goneChoice }: Pick<MonitorActionAnswer, "refusal" | "goneChoice">,
+  { refusal: kind, ...names }: Pick<MonitorActionAnswer, "refusal" | keyof RefusalNames>,
   about: Pick<EntityMonitoringView, "kind" | "source">,
   after: "read" | "action",
 ): string | null {
@@ -327,12 +322,14 @@ function describeMonitorRefusal(
       return noLinkFromTheInstanceSource(about.kind, about.source);
     case "severalIdentitiesInThisNamespace":
       return severalLinksFromTheInstanceSource(about.kind, about.source);
+    case "noRootFolderInThisLibraryPath":
+      return fillRefusal(NO_ROOT_FOLDER_FOR_THE_PATH, names);
     case "instanceRefused":
       return after === "read" ? WHISPARR_REFUSED_THE_READ : REFUSALS[kind];
     case "chosenQualityProfileGone":
-      return namingTheChoice(CHOSEN_QUALITY_PROFILE_GONE, goneChoice);
+      return fillRefusal(CHOSEN_QUALITY_PROFILE_GONE, names);
     case "chosenRootFolderGone":
-      return namingTheChoice(CHOSEN_ROOT_FOLDER_GONE, goneChoice);
+      return fillRefusal(CHOSEN_ROOT_FOLDER_GONE, names);
     default:
       return REFUSALS[kind];
   }
@@ -448,7 +445,7 @@ export function controlNotice({
 }: {
   failed: boolean;
   answered: AnsweredAction | null;
-  run: EntityRun | null;
+  run: FollowedRun | null;
   about: Pick<EntityMonitoringView, "kind" | "source">;
 }): Outcome | null {
   if (failed) return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
@@ -469,7 +466,7 @@ export function controlNotice({
   }
 
   const result = directResult(answered, about.kind);
-  const endedInAProblem = run?.state === "ended" && run.tone === "problem";
+  const endedInAProblem = run?.state === "ended" && run.tone !== "info";
   if (result !== null && !endedInAProblem) return { mark: "done", sentence: result };
 
   switch (run?.state) {
@@ -480,7 +477,7 @@ export function controlNotice({
     case "running":
       return { mark: "busy", sentence: RUN_IS_RUNNING };
     case "ended":
-      return { mark: run.tone, sentence: run.line };
+      return { mark: run.tone === "info" ? "info" : "problem", sentence: run.line };
   }
 }
 

@@ -75,8 +75,15 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 /// The name of the chosen quality profile, or the path of the chosen root folder, that the instance
 /// no longer has. Null beside every other refusal.
 /// </param>
+/// <param name="LibraryPath">
+/// The library path, as the instance sees it, that has no root folder of the instance in it. Null
+/// beside every other refusal.
+/// </param>
 public sealed record AddAllMissingEnqueued(
-    string? JobId, MonitorRefusalKind Refusal, string? GoneChoice = null);
+    string? JobId,
+    MonitorRefusalKind Refusal,
+    string? GoneChoice = null,
+    string? LibraryPath = null);
 
 /// <summary>Which verb one bulk gesture carries.</summary>
 /// <remarks>
@@ -341,7 +348,8 @@ public enum MonitorRefusalKind
 /// </para>
 /// <para>
 /// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. It is null beside every other refusal.
+/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
+/// sees it, that has no root folder of the instance in it. Each is null beside every other refusal.
 /// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
@@ -354,7 +362,8 @@ public sealed record EntityMonitoringView(
     string? WhisparrUrl = null,
     bool? ReadsCatalogue = null,
     string? JobId = null,
-    string? GoneChoice = null)
+    string? GoneChoice = null,
+    string? LibraryPath = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)
@@ -365,7 +374,11 @@ public sealed record EntityMonitoringView(
         => new(kind, null, false, refusal, null, null);
 
     internal static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
-        => Refused(kind, refusal.Kind) with { GoneChoice = refusal.GoneChoice };
+        => Refused(kind, refusal.Kind) with
+        {
+            GoneChoice = refusal.GoneChoice,
+            LibraryPath = refusal.LibraryPath,
+        };
 
     /// <summary>
     /// A refusal from resolving the entity's own links, carrying the source they were resolved in.

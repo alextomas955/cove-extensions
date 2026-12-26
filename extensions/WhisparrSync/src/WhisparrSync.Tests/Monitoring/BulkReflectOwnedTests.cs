@@ -74,7 +74,7 @@ public sealed class BulkReflectOwnedTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
-            "0 studios monitored, 1 already monitored. No files were linked and the older scenes were not monitored. "
+            "Nothing was monitored. 1 studio already monitored. No files were linked and the older scenes were not monitored. "
                 + "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup "
                 + "in Settings → Extensions → Whisparr Sync.",
             Assert.Single(progress.Summaries));
@@ -185,8 +185,32 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal([seeded.Scenes[0]], host.Client.SceneStatuses);
         Assert.Equal(
             "3 studios monitored. 1 folder created, 1 file linked, 1 imported by Whisparr, "
-                + "then stopped.",
+                + "then cancelled.",
             kept.Summaries[^1]);
+    }
+
+    [Fact]
+    public async Task AStopBetweenTheMonitoringAndTheLinkingSaysThatNoFilesWereLinked()
+    {
+        await using var host = await LinkingHost();
+        var seeded = await SeedAsync(host, 2);
+        using var stopping = new CancellationTokenSource();
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
+        var progress = new RecordingJobProgress();
+        host.OnSetupReading = () =>
+        {
+            if (progress.Units.Count == 2)
+            {
+                stopping.Cancel();
+                stopping.Token.ThrowIfCancellationRequested();
+            }
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Equal(
+            "2 studios monitored. No files were linked. The job was cancelled.", progress.Summaries[^1]);
     }
 
     [Fact]
@@ -206,7 +230,7 @@ public sealed class BulkReflectOwnedTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, null], kept.Units.Select(unit => unit.Outcome));
         Assert.Empty(host.Client.SceneStatuses);
-        Assert.Equal("1 studio monitored, then stopped.", Assert.Single(kept.Summaries));
+        Assert.Equal("1 studio monitored, then cancelled.", Assert.Single(kept.Summaries));
     }
 
     private static async Task<MonitorHost> LinkingHost()

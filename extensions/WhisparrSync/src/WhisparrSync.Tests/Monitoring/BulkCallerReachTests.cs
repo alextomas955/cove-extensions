@@ -62,7 +62,7 @@ public sealed class BulkCallerReachTests
             [nameof(MonitorRefusalKind.CallerMayNotReachThisEntity),
              nameof(MonitorRefusalKind.CallerMayNotReachThisEntity)],
             progress.Units.Select(unit => unit.Message));
-        Assert.Equal("0 studios monitored, 2 skipped.", Assert.Single(progress.Summaries));
+        Assert.Equal("Nothing was monitored. 2 studios skipped.", Assert.Single(progress.Summaries));
         Assert.Empty(host.Client.Verbs);
     }
 

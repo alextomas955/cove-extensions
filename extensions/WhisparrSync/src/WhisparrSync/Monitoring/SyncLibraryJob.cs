@@ -31,6 +31,10 @@ internal sealed record AddressedTree(
 internal sealed record SceneInTree(
     EntityPlacement Placement, AddressedTree? Addressed, bool Unread = false)
 {
+    // The one library path the scene is in, as the instance spells it, where no root folder reaches
+    // it. Null otherwise.
+    internal IReadOnlyList<string>? LibraryPathsWithNoRootFolder { get; init; }
+
     internal static SceneInTree Nowhere { get; } = new(EntityPlacement.Nowhere, null);
 }
 

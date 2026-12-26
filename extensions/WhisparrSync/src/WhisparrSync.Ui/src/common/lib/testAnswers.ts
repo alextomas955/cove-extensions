@@ -205,6 +205,7 @@ export function monitoringView(
     readsCatalogue: null,
     jobId: null,
     goneChoice: null,
+    libraryPath: null,
     ...overrides,
   };
 }

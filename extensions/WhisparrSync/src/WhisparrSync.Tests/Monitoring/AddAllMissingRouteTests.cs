@@ -251,7 +251,7 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
         Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
         Assert.Equal(
-            "0 scenes added, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
+            "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
             Assert.Single(progress.Summaries));
     }
 
@@ -307,7 +307,7 @@ public sealed class AddAllMissingRouteTests
 
         Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 with no readable answer from Whisparr. ",
+            "0 scenes added, 1 not confirmed by Whisparr. ",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }
@@ -329,7 +329,10 @@ public sealed class AddAllMissingRouteTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
-        Assert.StartsWith("0 scenes added, 2 failed. ", failure.Message, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Nothing was added. Whisparr refused all 2 scenes. The reason is in Whisparr's System → Log Files. ",
+            failure.Message,
+            StringComparison.Ordinal);
         Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
     }
 
@@ -356,6 +359,69 @@ public sealed class AddAllMissingRouteTests
             "1 scene added. No files were linked. ",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARunCancelledAtTheLinkStepSaysWhatItAdded()
+    {
+        await using var host = await HostThatAddsOneSceneAsync();
+        using var stopping = new CancellationTokenSource();
+        AtTheLinkStep(host, () =>
+        {
+            stopping.Cancel();
+            stopping.Token.ThrowIfCancellationRequested();
+        });
+        var progress = new RecordingJobProgress();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Equal("1 scene added, then cancelled.", Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
+    public async Task ARunThatCannotReadTheMetadataSourceAtTheLinkStepSaysWhatItAdded()
+    {
+        await using var host = await HostThatAddsOneSceneAsync();
+        AtTheLinkStep(
+            host, () => host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync)));
+        var progress = new RecordingJobProgress();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "1 scene added. No files were linked. Cove could not read which metadata source Whisparr "
+                + "uses.",
+            Assert.Single(progress.Summaries));
+    }
+
+    // The setup is read again when the link step starts, and the refresh ends the adding.
+    private static void AtTheLinkStep(MonitorHost host, Action act)
+        => host.OnSetupReading = () =>
+        {
+            if (host.Client.Verbs.Contains(nameof(IWhisparrClient.RefreshCatalogueAsync)))
+            {
+                act();
+            }
+        };
+
+    // The source is not locked, so every step of the run reads it again.
+    private static async Task<MonitorHost> HostThatAddsOneSceneAsync()
+    {
+        var host = await HoldingHost();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""))
+            .Answering(
+                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.AddAllMissingViewAsync("studio", studioId);
+        return host;
     }
 
     // Read as a studio with no scene to add, the reader would look for IDs their videos already have.

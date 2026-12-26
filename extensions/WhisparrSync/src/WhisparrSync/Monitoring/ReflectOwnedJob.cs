@@ -12,6 +12,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -726,7 +727,7 @@ public static class ReflectOwnedJob
         if (placed.Addressed is not { } addressed)
         {
             return (
-                Untaken,
+                Untaken with { LibraryPathsWithNoRootFolder = placed.LibraryPathsWithNoRootFolder },
                 placed.Unread
                     ? PathCandidateGuard.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
                     : null);
@@ -795,12 +796,7 @@ public static class ReflectOwnedJob
             && run.PerformersListed == 0;
         if (didNothing && reasons.Length > 0)
         {
-            return run.Outcome switch
-            {
-                ReflectOwnedRunOutcome.Cancelled => reasons + " The job stopped.",
-                ReflectOwnedRunOutcome.StoppedAnswering => reasons + " Whisparr stopped answering.",
-                _ => reasons,
-            };
+            return SummaryCounts.AfterASentence(reasons, EndingOf(run));
         }
 
         var counts = CountsIn(run);
@@ -834,13 +830,16 @@ public static class ReflectOwnedJob
             "performer listed in Whisparr",
             "performers listed in Whisparr");
 
-        return counts + run.Outcome switch
-        {
-            ReflectOwnedRunOutcome.Cancelled => ", then stopped.",
-            ReflectOwnedRunOutcome.StoppedAnswering => ", then Whisparr stopped answering.",
-            _ => ".",
-        };
+        return SummaryCounts.Closed(counts, EndingOf(run));
     }
+
+    private static RunEnding EndingOf(ReflectOwnedRun run)
+        => run.Outcome switch
+        {
+            ReflectOwnedRunOutcome.Cancelled => RunEnding.Cancelled,
+            ReflectOwnedRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+            _ => RunEnding.Reached,
+        };
 
     // One figure for a name in place, whether this run made it or found it from an earlier one.
     private static int LinkedIn(ReflectOwnedRun run) => run.LinksMade + run.LinksAlreadyThere;
@@ -858,6 +857,16 @@ public static class ReflectOwnedJob
         foreach (var root in run.RootsWithNoTree ?? [])
         {
             reasons = Carrying(reasons, 1, NoTreeSentence(root, linked));
+        }
+
+        foreach (var libraryPath in run.LibraryPathsWithNoRootFolder ?? [])
+        {
+            reasons = Carrying(
+                reasons,
+                1,
+                RunRefusal.SentenceFor(
+                    new Refusal(
+                        MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath)));
         }
 
         reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);

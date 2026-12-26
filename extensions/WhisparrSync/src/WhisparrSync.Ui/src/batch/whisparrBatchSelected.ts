@@ -115,7 +115,7 @@ export async function sceneBatchSelected(
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(title, "video", payload.entityIds, jobId);
+  void reportWhenRunEnds(title, "video", payload.entityIds, jobId, chosen.verb === "search");
 
   return {};
 }
