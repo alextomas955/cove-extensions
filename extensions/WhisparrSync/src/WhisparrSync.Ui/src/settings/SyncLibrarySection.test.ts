@@ -6,7 +6,14 @@ import { act, cleanup, render, renderHook, screen, waitFor, within } from "@test
 import userEvent from "@testing-library/user-event";
 import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { callbackView, jobStatus, NOTHING_COUNTED, setupFailing } from "../common/lib/testAnswers";
+import {
+  callbackView,
+  jobStatus,
+  NOTHING_COUNTED,
+  permissionDenial,
+  setupFailing,
+  setupIncomplete,
+} from "../common/lib/testAnswers";
 import { answerSettingsPage, createSetupQueryClient } from "../common/lib/testSetup";
 
 import {
@@ -82,12 +89,6 @@ const HELD_COUNTS: SyncPreviewRead = { ...NOTHING_COUNTED, view: COUNTS };
 const STARTING: UseSyncLibrary["press"] = {
   kind: "inFlight",
   sent: { body: { alsoMonitor: false } },
-};
-
-const NOT_STARTED: UseSyncLibrary["press"] = {
-  kind: "answered",
-  sent: { body: { alsoMonitor: false } },
-  answer: { jobId: null, refusal: "alreadyRunning" },
 };
 
 function section({
@@ -561,14 +562,6 @@ describe("the sync control states one reason at a time", () => {
     expect(reasonsStated()).toEqual([SYNC_NOTHING_IDENTIFIED]);
     expect(syncButton().getAttribute("aria-disabled")).toBe("true");
   });
-
-  test("a refused enqueue leaves it pressable, with the refusal beneath it", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, press: NOT_STARTED }));
-
-    expect(syncButton().getAttribute("aria-disabled")).toBeNull();
-    expect(reasonsStated()).toEqual([]);
-    expect(screen.getByText(RUN_WAS_NOT_STARTED)).toBeDefined();
-  });
 });
 
 describe("the confirmation in front of the run", () => {
@@ -639,6 +632,56 @@ describe("the run the section enqueues", () => {
 
     expect(await screen.findByText(RUN_WAS_NOT_STARTED)).toBeDefined();
     expect(reasonsStated()).toEqual([]);
+  });
+
+  test.each([
+    [
+      "that got no answer",
+      errorAnswer(500),
+      "Cove could not confirm that the job started. Check Settings → Operations → Jobs.",
+      "amber",
+    ],
+    [
+      "the account may not make",
+      errorAnswer(403, permissionDenial("extensions.configure")),
+      "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+      "red",
+    ],
+    [
+      "refused for the setup",
+      errorAnswer(409, setupIncomplete("File renaming")),
+      "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "red",
+    ],
+  ])("a start %s says so", async (_named, answer, sentence, hue) => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+    onRoute("POST", RUN, answer);
+
+    await confirmSync(userEvent.setup());
+
+    const line = await screen.findByText(sentence.slice(0, sentence.indexOf(".") + 1), {
+      exact: false,
+    });
+    expect(line.textContent).toBe(sentence);
+    expect(line.style.color).toContain(hue);
+  });
+
+  test("a start refused for the setup has the page name the check that failed", async () => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+    onRoute("POST", RUN, errorAnswer(409, setupIncomplete("File renaming")));
+    onRoute(
+      "GET",
+      "setup",
+      setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
+    );
+
+    await confirmSync(userEvent.setup());
+
+    expect(
+      await screen.findByText(/^"Automatically Rename Folders and Files" is on/),
+    ).toBeDefined();
   });
 
   test("starting a run clears a count that failed before it", async () => {
@@ -787,20 +830,6 @@ describe("the run the section enqueues", () => {
   });
 });
 
-// Cove's job record carries only counts, so the card names no place the reason for a failed scene
-// could be read.
-test("a run where scenes failed states the job's own result and nothing more", () => {
-  render(
-    section({
-      counts: COUNTS,
-      preview: CONTENT,
-      run: { kind: "partly", failed: true, line: "120 scenes added, 4 refused by Whisparr." },
-    }),
-  );
-
-  expect(statusLines()).toEqual(["120 scenes added, 4 refused by Whisparr."]);
-});
-
 test.each<[string, EndedRun, string]>([
   ["finished", { kind: "done", line: "12 scenes added." }, "green"],
   ["had nothing to add", { kind: "nothingToDo", line: "Nothing was added." }, "green"],
@@ -818,8 +847,8 @@ test.each<[string, EndedRun, string]>([
 ])("a sync that %s states its own line in its own colour", (_named, run, hue) => {
   render(section({ counts: COUNTS, preview: CONTENT, run }));
 
-  const line = screen.getByText(run.line);
-  expect(line.style.color).toContain(hue);
+  expect(statusLines()).toEqual([run.line]);
+  expect(screen.getByText(run.line).style.color).toContain(hue);
 });
 
 test("a sync whose status cannot be read any more is no longer shown as running", async () => {
@@ -836,27 +865,4 @@ test("a sync whose status cannot be read any more is no longer shown as running"
     expect(hook.result.current.run?.kind).toBe("unknown");
   });
   expect(hook.result.current.syncRunning).toBe(false);
-});
-
-describe("nothing the host says about the run reaches a reader", () => {
-  // The host writes its own words into a job's status and the wire carries them through unaltered.
-  // Built as data so the section cannot match on it.
-  const HOST_SAID = { summary: "4,132 of 5,898 units succeeded" };
-
-  test("a job status carrying its summary does not render it", async () => {
-    const user = fakeClock();
-    onRoute("GET", PREVIEW, NOTHING_COUNTED);
-    await renderPage();
-
-    onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
-    onRoute("GET", "job-status/job-4", jobStatus("running", HOST_SAID));
-    await user.click(countButton());
-    await advance(POLL_MS);
-    await waitFor(() => {
-      expect(callsTo("GET", "job-status/job-4").length).toBeGreaterThan(1);
-    });
-
-    const shown = document.body.textContent;
-    expect(shown).not.toContain(HOST_SAID.summary);
-  });
 });

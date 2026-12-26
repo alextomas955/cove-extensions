@@ -1,8 +1,8 @@
 /** The background run this tab started: which cards it covers, and what the tab says of it. */
 import type { MissingBulkEnqueued, MissingBulkVerb } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
-import { problemIn, unshownResult, type Run } from "../common/lib/run";
-import { RUN_WAS_NOT_STARTED, SETUP_INCOMPLETE_REFUSED } from "../common/ui/copy";
+import { problemIn, startFailure, unshownResult, type Run } from "../common/lib/run";
+import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import type { StatusOutcome } from "../common/ui/OutcomeLine";
 import type { ListNames } from "./missingCopy";
 import { reasonSentence } from "./missingStatesLogic";
@@ -61,12 +61,8 @@ export function runOutcome(
     case "inFlight":
       return null;
     case "refused":
-      return {
-        kind: "error",
-        sentence: press.by === "setup" ? SETUP_INCOMPLETE_REFUSED : RUN_WAS_NOT_STARTED,
-      };
     case "unanswered":
-      return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
+      return startFailure(press);
     case "answered": {
       const { jobId, refusal } = press.answer;
       if (refusal !== "none") {

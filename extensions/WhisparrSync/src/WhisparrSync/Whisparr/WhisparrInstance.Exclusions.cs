@@ -89,7 +89,7 @@ internal sealed partial class WhisparrInstance
             async rows =>
             {
                 var excluded = new HashSet<string>(StringComparer.Ordinal);
-                await foreach (var row in rows.ConfigureAwait(false))
+                await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
                 {
                     if (WhisparrPayloadReader.Text(row, "foreignId") is { Length: > 0 } named
                         && asked.TryGetValue(named, out var asAsked))

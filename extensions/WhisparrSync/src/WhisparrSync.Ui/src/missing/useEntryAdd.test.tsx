@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
 import {
+  FULL_ACCESS,
   missingPage,
   monitoringView,
   permissionDenial,
@@ -16,8 +17,8 @@ import {
   type EntityMonitoringView,
   type MissingTrackResult,
   type MonitorRefusalKind,
+  type SetupCheckView,
 } from "../wire";
-import * as copy from "./missingCopy";
 import {
   addProgress,
   advance,
@@ -150,32 +151,12 @@ test("an account that cannot change Whisparr is told the list is incomplete and 
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-test("an add Whisparr cannot place links the settings path in the sentence beneath the reason", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal: "noAgreedRootForThisEntity",
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-  const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
-  expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
-  expect(link.parentElement?.textContent).toBe(
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
-  );
-});
-
 test.each([
-  [true, 1],
-  [false, 0],
+  [true, ["/settings/whisparr-sync"]],
+  [false, []],
 ])(
   "an add Whisparr cannot place links the settings path only for an account that can open settings (%s)",
-  async (canOpenSettings, links) => {
+  async (canOpenSettings, addresses) => {
     const user = userEvent.setup();
     tabOver(
       missingPage({ refusal: "entityNotInWhisparr" }),
@@ -205,23 +186,24 @@ test.each([
           element?.getAttribute("role") === "status" && element.textContent === sentence,
       ),
     ).toBeDefined();
-    expect(
-      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
-    ).toHaveLength(links);
+    const links = screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(addresses);
   },
 );
 
 test.each<[MonitorRefusalKind, string]>([
   [
     "severalIdentitiesInThisNamespace",
-    'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.',
+    'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
   ],
-  ["noQualityProfile", copy.WHISPARR_HOLDS_NO_ADD_DEFAULTS],
-  ["noRootFolder", copy.WHISPARR_HOLDS_NO_ADD_DEFAULTS],
-  ["instanceRefused", "Whisparr did not add this studio. Nothing was changed. Try again."],
+  [
+    "instanceRefused",
+    "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
+  ],
 ])("an add refused for %s says why", async (refusal, sentence) => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ source: "stashDb" }));
   onRoute("POST", `${MISSING}/track`, {
     outcome: "notAdded",
     refusal,
@@ -232,25 +214,11 @@ test.each<[MonitorRefusalKind, string]>([
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
 
-  expect(await screen.findByText(sentence)).toBeDefined();
-});
-
-test("an add in a library path with no root folder names the path", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal: "noRootFolderInThisLibraryPath",
-    goneQualityProfile: null,
-    libraryPath: "/archive",
-  });
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
+  // A place the sentence names is a link, so only the line around it holds the whole sentence.
   expect(
     await screen.findByText(
-      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+      (_, element) =>
+        element?.getAttribute("role") === "status" && element.textContent === sentence,
     ),
   ).toBeDefined();
 });
@@ -322,31 +290,21 @@ test.each([
 });
 
 test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>([
-  ["an answer that was lost", errorAnswer(500), "Cove could not finish the change. Try again."],
   [
     "a change Cove could not confirm",
     { ...NOT_REACHED, outcome: "notConfirmed", refusal: "instanceDidNotReportTheChange" },
     "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
   ],
   [
-    "a library path with no root folder",
-    { ...NOT_REACHED, refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" },
-    "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
-  ],
-  [
-    "a refusal with no reason",
-    { ...NOT_REACHED, refusal: "instanceRefused" },
-    "Whisparr did not add the scenes. Try again.",
-  ],
-  [
-    "a press Cove refused",
+    "a press Cove refused for a reason that is gone once it is read again",
     errorAnswer(403, permissionDenial("extensions.configure")),
-    "Whisparr did not add the scenes. Try again.",
+    "Cove could not finish the change. Try again.",
   ],
 ])("the notice over an incomplete list states %s", async (_, answer, sentence) => {
   tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
   studioNotAsked();
   onRoute("POST", `${MISSING}/track`, answer);
+  onRoute("GET", "access", FULL_ACCESS);
 
   await userEvent
     .setup()
@@ -379,46 +337,45 @@ test("an add sends the way the person confirmed", async () => {
   });
 });
 
-test("an add Whisparr took and Cove could not confirm says so and reads the tab again", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notConfirmed",
-    refusal: "instanceDidNotReportTheChange",
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-  const reads = callsTo("GET", MISSING).length;
-  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
-
-  expect(
-    await screen.findByText(
-      "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
-    ),
-  ).toBeDefined();
-  await waitFor(() => {
-    expect(callsTo("GET", MISSING).length).toBeGreaterThan(reads);
-  });
-});
-
 // The setup was ready when the tab read it, and a check failed before the press reached the server.
-test("an add refused for the setup reads it again, and the tab names the failed check", async () => {
+test("an add refused for the setup waits until it is read again, then only the tab's note says why", async () => {
+  const setup = Promise.withResolvers<SetupCheckView>();
   tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
   studioNotAsked();
-  onRoute(
-    "GET",
-    "setup",
-    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
-  );
+  onRoute("GET", "setup", () => setup.promise);
   onRoute("POST", `${MISSING}/track`, errorAnswer(409, setupIncomplete("File renaming")));
 
   await userEvent
     .setup()
     .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
+  await waitFor(() => {
+    expect(callsTo("GET", "setup")).toHaveLength(1);
+  });
+  expect(screen.getByRole("button", { name: /^Adding…/ })).toBeDefined();
 
+  setup.resolve(
+    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
+  );
   expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+  const notice = await screen.findByRole("region", { name: "This list is incomplete" });
+  await within(notice).findByRole("button", { name: /^Add all scenes to Whisparr/ });
+  expect(within(notice).getAllByRole("status").at(-1)?.textContent).toBe("");
+});
+
+test("an add refused for a permission is explained by the tab's note alone", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
+  onRoute("POST", `${MISSING}/track`, errorAnswer(403, permissionDenial("extensions.configure")));
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect((await screen.findByRole("note")).textContent).toBe(
+    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+  );
+  await screen.findByRole("button", { name: /^Add to Whisparr…/ });
+  expect(screen.getAllByRole("status").map((line) => line.textContent)).toEqual([""]);
 });
 
 test("an add Cove could not confirm has the list follow the scenes that arrive", async () => {

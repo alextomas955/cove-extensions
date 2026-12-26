@@ -9,7 +9,6 @@ export function ConnectionRow({
   value,
   edited = false,
   onDiscard,
-  outcome,
   children,
 }: Readonly<{
   name: string;
@@ -18,8 +17,6 @@ export function ConnectionRow({
   /** The form holds an edit nothing else on the page names, so the row stays open over it. */
   edited?: boolean;
   onDiscard?: () => void;
-  /** What the last save under this row came to, which stays once the row closes. */
-  outcome?: ReactNode;
   children: ReactNode;
 }>) {
   // An edit found in the form opens the row until its button closes it, and takes no focus.
@@ -59,7 +56,6 @@ export function ConnectionRow({
           {children}
         </div>
       ) : null}
-      {outcome}
     </div>
   );
 }

@@ -1,7 +1,12 @@
 import { expect, test } from "vitest";
 
 import type { Run } from "../common/lib/run";
-import { RUN_WAS_NOT_STARTED, SETUP_INCOMPLETE_REFUSED } from "../common/ui/copy";
+import {
+  CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  RUN_START_NOT_CONFIRMED,
+  RUN_WAS_NOT_STARTED,
+  SETUP_INCOMPLETE_REFUSED,
+} from "../common/ui/copy";
 import {
   runCovers,
   runningOf,
@@ -77,6 +82,14 @@ test.each<
     null,
     null,
     true,
+    { kind: "warning", sentence: RUN_START_NOT_CONFIRMED },
+  ],
+  [
+    "a press Cove did not take",
+    { kind: "unanswered", sent: TICKED, notTaken: true },
+    null,
+    null,
+    true,
     { kind: "error", sentence: RUN_WAS_NOT_STARTED },
   ],
   [
@@ -93,7 +106,7 @@ test.each<
     null,
     null,
     true,
-    { kind: "error", sentence: RUN_WAS_NOT_STARTED },
+    { kind: "error", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
   ],
   [
     "a refusal, with the source named",

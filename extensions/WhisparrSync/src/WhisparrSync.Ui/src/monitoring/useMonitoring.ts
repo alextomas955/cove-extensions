@@ -110,7 +110,9 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     },
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markStale,
-    onError: rereadSetup,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
   });
 
   const jobId = mutation.data?.jobId ?? null;

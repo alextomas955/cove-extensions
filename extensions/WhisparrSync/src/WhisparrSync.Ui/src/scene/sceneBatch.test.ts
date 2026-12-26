@@ -17,6 +17,7 @@ import {
   CONNECTION_CHANGED,
   FULL_ACCESS,
   jobStatus,
+  permissionDenial,
   setupFailing,
   setupIncomplete,
 } from "../common/lib/testAnswers";
@@ -303,12 +304,23 @@ test("a failed setup check is stated only once it is known whether the account c
   await running;
 });
 
-const NOT_STARTED = ["Cove could not start the job", "Try again."];
+const NOT_CONFIRMED = [
+  "Cove could not confirm that the job started",
+  "Check Settings → Operations → Jobs.",
+];
 
 test.each<[string, RouteAnswer<"POST", typeof BATCH>, string[]]>([
-  ["with a reason of its own", errorAnswer(409, CONNECTION_CHANGED), NOT_STARTED],
-  ["with a body that is not JSON", errorAnswer(502, "<html>Bad Gateway</html>"), NOT_STARTED],
-  ["with no body", errorAnswer(400), NOT_STARTED],
+  [
+    "because the Whisparr address changed",
+    errorAnswer(409, CONNECTION_CHANGED),
+    ["Cove could not start the job", "Try again."],
+  ],
+  ["with a body that is not JSON", errorAnswer(502, "<html>Bad Gateway</html>"), NOT_CONFIRMED],
+  [
+    "for a permission the account lacks",
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    ["Your Cove account cannot change Whisparr", "It needs permission to configure extensions."],
+  ],
   [
     "for an incomplete setup",
     errorAnswer(409, setupIncomplete("Import webhook")),

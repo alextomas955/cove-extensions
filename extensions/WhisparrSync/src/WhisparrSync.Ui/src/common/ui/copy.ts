@@ -29,16 +29,12 @@ export const VERB_LABEL: Record<SceneBatchVerb, string> = {
  */
 export const STATE_MONITORED = "Monitored";
 
-/** @see STATE_MONITORED */
 export const STATE_UNMONITORED = "Unmonitored";
 
-/** @see STATE_MONITORED */
 export const STATE_NOT_ADDED = "Not added";
 
-/** @see STATE_MONITORED */
 export const STATE_EXCLUDED = "Excluded";
 
-/** @see STATE_MONITORED */
 export const STATE_STATUS_UNKNOWN = "Unknown";
 
 /**
@@ -84,9 +80,6 @@ export const RUN_DID_NOT_FINISH =
 /** A job that was cancelled before it reported anything. */
 export const RUN_WAS_CANCELLED = "The job was cancelled.";
 
-/** The same for a job that only searches. Whisparr keeps a search that Cove has already sent. */
-export const SEARCH_RUN_WAS_CANCELLED = `${RUN_WAS_CANCELLED} Whisparr can still start the search.`;
-
 /** A job whose status Cove no longer answers for. It can still run. */
 export const RUN_RESULT_NOT_READ =
   "Cove could not read the job's result. Check Settings → Operations → Jobs.";
@@ -101,8 +94,12 @@ export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
 /** The monitor verb at the wider scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
-/** A refusal of the whole gesture that is not for the setup. */
+/** Cove answered a press that starts a job, and started none. */
 export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Try again.";
+
+/** The same press with no answer. The job can still run. */
+export const RUN_START_NOT_CONFIRMED =
+  "Cove could not confirm that the job started. Check Settings → Operations → Jobs.";
 
 /** The overlay's way out when there is nothing to choose between. */
 export const BULK_CLOSE = "Close";
@@ -255,6 +252,20 @@ export const TRY_AGAIN = "Try again";
 export const INSTANCE_REFUSED =
   "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 
+/** An action on a studio or performer page that Whisparr declined. */
+export const CHANGE_WAS_REFUSED =
+  "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
+
+/** Whisparr answered, and its answer does not say which metadata source it uses. */
+export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
+
+/** The instance answered, and holds no such entry. */
+export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
+
+/** The change was accepted, and the read taken straight after it does not report it. */
+export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
+  "Whisparr accepted the change but does not show it yet. Reload the page.";
+
 /** Whisparr answered a read with a refusal. */
 export const WHISPARR_REFUSED_THE_READ =
   "Whisparr refused the request. The reason is in Whisparr's System → Log Files.";
@@ -319,7 +330,7 @@ export const OPEN_IN_WHISPARR = "Open in Whisparr";
 
 /** A control's name while it is unavailable: the name first, then the reason. */
 export function nameWithReason(name: string, reason: string): string {
-  return `${name}. ${reason}`;
+  return name.endsWith("…") ? `${name} ${reason}` : `${name}. ${reason}`;
 }
 
 /** `n` with a separator every three digits, in one locale so that a number reads the same everywhere. */
@@ -444,3 +455,9 @@ export function setupIncompleteReason(
 
 /** Why the server refused a run: a setup check failed when it was asked. In the server's order. */
 export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
+
+/** What a press that Cove did not take says, by what stopped it. */
+export const PRESS_WAS_REFUSED = {
+  setup: SETUP_INCOMPLETE_REFUSED,
+  permission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
+};

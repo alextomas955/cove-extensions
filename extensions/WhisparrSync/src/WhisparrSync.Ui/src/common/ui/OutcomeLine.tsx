@@ -41,7 +41,7 @@ export function MarkedOutcomeLine({
   );
 }
 
-/** What a press on the settings page came to. */
+/** What a press came to, in the kinds the shared status text draws. */
 export interface StatusOutcome {
   readonly kind: StatusKind;
   readonly sentence: string;

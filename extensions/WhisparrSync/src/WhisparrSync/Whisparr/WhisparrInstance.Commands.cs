@@ -38,7 +38,7 @@ internal sealed partial class WhisparrInstance
             CommandPath,
             async rows =>
             {
-                await foreach (var row in rows.ConfigureAwait(false))
+                await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
                 {
                     if (Pending(row, command, ids, entityId))
                     {

@@ -7,6 +7,7 @@ import type {
 } from "../wire";
 import {
   CHANGE_DID_NOT_FINISH,
+  INSTANCE_HOLDS_NO_SUCH_ENTRY,
   type RefusalNames,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
@@ -16,14 +17,13 @@ import type { Press } from "../common/lib/pressLogic";
 import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import {
-  INSTANCE_HOLDS_NO_SUCH_ENTRY,
   monitoredScopeResult,
   SEARCHING_FOR_MONITORED_SCENES,
   scopeNeedsMonitoring,
   stoppedMonitoringResult,
 } from "./monitoringCopy";
 import type { MonitorActionRoute, MenuReason } from "./monitorMenuLogic";
-import { describeMonitorRefusal } from "./monitorRefusalLogic";
+import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
 
 /**
  * What the control reads off the answer of any action route. A route that starts a background run

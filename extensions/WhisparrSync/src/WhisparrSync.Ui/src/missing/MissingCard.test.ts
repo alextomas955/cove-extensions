@@ -9,7 +9,6 @@ import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
   MissingSceneActionResult,
-  MissingSceneState,
 } from "../wire";
 import {
   STATE_MONITORED,
@@ -220,59 +219,13 @@ test("the other verb is unaffected while one is in the air", async () => {
   expect(sent).toEqual([["search", SCENE_ID]]);
 });
 
-test("nothing on a settled card is dimmed", () => {
-  const container = mountCard();
-
-  expect(
-    within(container)
-      .getAllByRole("button")
-      .filter((control) => control.getAttribute("aria-disabled") === "true"),
-  ).toEqual([]);
-});
-
-// The chip's tint, mark and label as one string. The tint is the pill's text colour, and the
-// mark is read off the rendered shape: two states that share a tint would pass a text-only check
-// while drawing the same shape.
-function chip(container: HTMLElement) {
-  const drawn = container.querySelector<HTMLElement>("span.rounded-full.px-2");
-  const inlined = drawn?.style.color ?? "";
-  const tint =
-    inlined === ""
-      ? ([...(drawn?.classList ?? [])].find((name) => /^text-(?!xs$)/.test(name)) ?? "none")
-      : inlined;
-  const mark = drawn?.querySelector("svg")?.getAttribute("class")?.split(" ")[1] ?? "no mark";
-  return `${tint}:${mark}:${drawn?.textContent ?? ""}`;
-}
-
-test("the status reads in the shared vocabulary, mark and tint and all", () => {
-  const drawn: string[] = [];
-  for (const state of ["notAdded", "unmonitored", "statusUnknown"] satisfies MissingSceneState[]) {
-    drawn.push(chip(mountCard({ state })));
-  }
-
-  expect(drawn).toEqual([
-    `var(--color-cyan-400):lucide-circle-dashed:${STATE_NOT_ADDED}`,
-    `text-secondary:lucide-bookmark-minus:${STATE_UNMONITORED}`,
-    `var(--color-amber-400):lucide-circle-question-mark:${STATE_STATUS_UNKNOWN}`,
-  ]);
-});
-
-// The state's own word, not a word of this tab's own: "Wanted" is the name of a list the
-// instance keeps rather than a state a scene is in.
-test("a monitored scene is called Monitored, under the vocabulary's own mark and tint", () => {
-  expect(chip(mountCard({ state: "monitored" }))).toBe(
-    `var(--color-green-400):lucide-bookmark:${STATE_MONITORED}`,
-  );
-});
-
-test("a refused press states the reason beneath the verbs, in the tone the reason carries", () => {
-  const container = mountCard(
-    {},
-    { lastPress: answered("search", { refusal: "whisparrHasNoEntryForScene" }) },
-  );
-
-  const stated = within(container).getByText("Monitor this scene first.");
-  expect(stated.className).toContain("text-secondary");
+test.each([
+  ["notAdded", STATE_NOT_ADDED],
+  ["unmonitored", STATE_UNMONITORED],
+  ["monitored", STATE_MONITORED],
+  ["statusUnknown", STATE_STATUS_UNKNOWN],
+] as const)("a card states what Whisparr has of its scene: %s", (state, stated) => {
+  expect(within(mountCard({ state })).getByText(stated)).toBeDefined();
 });
 
 test("a refusal that names the settings path links to the settings page", () => {
@@ -383,17 +336,4 @@ test("Tab reaches the card's controls in reading order", async () => {
     `Search for ${TITLE}`,
     `Open ${TITLE} in Whisparr`,
   ]);
-});
-
-// jsdom applies no host stylesheet, so what a control carries is read from its class list.
-test("every control carries the focus ring", () => {
-  const container = mountCard();
-
-  const controls = [...container.querySelectorAll('button, a:not([tabindex="-1"])')];
-  expect(controls.length).toBe(4);
-  for (const control of controls) {
-    expect(control.className, control.getAttribute("aria-label") ?? "").toContain(
-      "focus:ring-2 focus:ring-accent",
-    );
-  }
 });

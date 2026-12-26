@@ -10,7 +10,7 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pressOf } from "../common/lib/pressLogic";
+import { failedPressOf } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 import type { CardPress } from "./missingCardLogic";
 import type { MissingEvent } from "./missingPressLogic";
@@ -63,8 +63,8 @@ export function useCardPresses(
       cardIs(providerSceneId, { kind: "answered", sent: verb, answer });
     },
     onError: (error, { verb, providerSceneId }) => {
-      rereadSetup(error);
-      cardIs(providerSceneId, pressOf({ status: "error", variables: verb, error }));
+      void rereadSetup(error);
+      cardIs(providerSceneId, failedPressOf(verb, error));
     },
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markPagesStale,

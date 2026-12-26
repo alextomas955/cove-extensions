@@ -8,6 +8,7 @@ import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
+  type EntityMonitoringView,
   type MissingPageView,
   type WhisparrEntityKind,
 } from "../wire";
@@ -32,7 +33,7 @@ export interface PageRead {
   /** The page on screen answered an earlier view, and the page for the current one is still read. */
   readonly pageIsOutgoing: boolean;
   /** What the entity's monitoring read answered, or undefined before it has. */
-  readonly entity: EntityCatalogueReading | undefined;
+  readonly entity: (EntityCatalogueReading & Pick<EntityMonitoringView, "source">) | undefined;
   /** Reads the current view again, keeping whatever is on screen while it runs. */
   readonly refresh: () => void;
 }

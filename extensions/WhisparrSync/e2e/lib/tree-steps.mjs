@@ -121,7 +121,7 @@ export async function ignoreFileIn(container, treeRoot) {
 export async function distinctMediaUnder(container, root) {
   const counted = await shell(
     container,
-    `find '${root}' -type f -name '*.mp4' -printf '%i\\n' 2>/dev/null | sort -u | wc -l`,
+    String.raw`find '${root}' -type f -name '*.mp4' -printf '%i\n' 2>/dev/null | sort -u | wc -l`,
   );
   return Number(counted.trim());
 }
