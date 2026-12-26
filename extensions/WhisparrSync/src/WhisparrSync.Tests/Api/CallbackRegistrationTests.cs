@@ -236,6 +236,7 @@ public sealed class CallbackRegistrationTests
         var view = await RegisterAsync(host, ThirdOfMachine);
 
         Assert.Equal((RegistrationStatus.Registered, signInOn), (view.Status, view.RegistrationIsSafe));
+        Assert.Equal(signInOn, (await host.GetAsync<CallbackView>("callback/status")).RegistrationIsSafe);
     }
 
     // Cove reads no forwarded headers itself, so behind a proxy a request names the proxy's hop to Cove.
