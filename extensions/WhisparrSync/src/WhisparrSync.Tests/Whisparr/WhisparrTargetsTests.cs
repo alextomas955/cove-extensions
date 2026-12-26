@@ -88,12 +88,24 @@ public sealed class WhisparrTargetsTests
         await Task.WhenAll(new[] { first, second }.Select(
             scope => scope.ServiceProvider.GetRequiredService<WhisparrTargets>().ResolveConnectedAsync(Ct)));
 
-        Assert.Equal(
-            [LogLevel.Debug, LogLevel.Warning],
-            host.Log.Lines
-                .Where(line => line.Message.Contains("produced no response", StringComparison.Ordinal))
-                .Select(line => line.Level)
-                .Order());
+        Assert.Equal([LogLevel.Debug, LogLevel.Warning], LevelsOfLostReads(host).Order());
+    }
+
+    [Fact]
+    public async Task AWhisparrThatAnsweredAndIsDownAgainIsWarnedAboutAgain()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.MetadataSource["locked"] = false;
+        using var scope = host.CreateScope();
+        var targets = scope.ServiceProvider.GetRequiredService<WhisparrTargets>();
+
+        foreach (var down in new[] { true, true, false, true })
+        {
+            host.Whisparr.Answering = _ => down ? WhisparrDouble.Lost() : null;
+            await targets.ResolveConnectedAsync(Ct);
+        }
+
+        Assert.Equal([LogLevel.Warning, LogLevel.Debug, LogLevel.Warning], LevelsOfLostReads(host));
     }
 
     // Every page a person opens asks on load. While the held setup reading says Whisparr is unreachable,
@@ -118,4 +130,9 @@ public sealed class WhisparrTargetsTests
         Assert.Equal(expected, view[member]?.GetValue<string>());
         Assert.Empty(host.Whisparr.Requests);
     }
+
+    private static IEnumerable<LogLevel> LevelsOfLostReads(WhisparrSyncHost host)
+        => host.Log.Lines
+            .Where(line => line.Message.Contains("produced no response", StringComparison.Ordinal))
+            .Select(line => line.Level);
 }

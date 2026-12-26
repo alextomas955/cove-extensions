@@ -203,6 +203,22 @@ public sealed class EveryAddTests
         Assert.Single(Adds(host));
     }
 
+    // Whisparr turned the add down, and the list that says why was not read.
+    [Fact]
+    public async Task AnAddTurnedDownBeforeTheConnectionIsLostSaysWhisparrWasNotReached()
+    {
+        await using var host = await StartAsync(Adder.SceneTab);
+        host.Whisparr.Answering = sent => sent.ToString() switch
+        {
+            "POST movie" => WhisparrDouble.Json(HttpStatusCode.Conflict, "{}"),
+            "GET exclusions" when host.Whisparr.Writes.Count > 0 => WhisparrDouble.Lost(),
+            _ => null,
+        };
+
+        Assert.Equal("didNotReachWhisparr", await MakeAsync(host, Adder.SceneTab));
+        Assert.Single(Adds(host));
+    }
+
     // A studio with one scene that has no file, against an instance that holds neither.
     private static async Task<WhisparrSyncHost> StartAsync(Adder adder)
     {
