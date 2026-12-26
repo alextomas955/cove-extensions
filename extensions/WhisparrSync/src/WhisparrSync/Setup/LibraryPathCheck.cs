@@ -57,7 +57,7 @@ internal sealed class LibraryPathCheck(
         }
 
         var explaining = new List<AddressedFolder>();
-        foreach (var root in declared)
+        foreach (var root in declared.Select(offered => offered.Path))
         {
             if (readings.Any(reading => reading.InstancePath is { } spelled
                 && PathText.IsAtOrBelow(root, spelled)))

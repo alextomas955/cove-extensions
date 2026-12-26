@@ -281,7 +281,8 @@ internal sealed class FolderAddressPort(
                 null, FolderAgreementRefusal.ProbeCouldNotBeRead, []);
         }
 
-        var candidates = FolderAgreement.CandidatesFor(sample.Path, coveRoot, declared, mapping);
+        var candidates = FolderAgreement.CandidatesFor(
+            sample.Path, coveRoot, [.. declared.Select(root => root.Path)], mapping);
         if (candidates.Refusal is { } refused)
         {
             return new FolderAgreementReading(null, refused, candidates.Candidates);
@@ -347,7 +348,7 @@ internal sealed class FolderAddressPort(
 
         foreach (var file in files.OfType<JsonObject>())
         {
-            if ((file["path"] as JsonValue)?.GetValue<string>() is not { } path
+            if (WhisparrPayloadReader.Text(file, "path") is not { } path
                 || !string.Equals(
                     PathText.Normalize(path),
                     PathText.Normalize(candidate),
@@ -358,7 +359,7 @@ internal sealed class FolderAddressPort(
 
             return new ProbedPath(
                 true,
-                (file["size"] as JsonValue)?.TryGetValue<long>(out var size) == true ? size : null);
+                WhisparrPayloadReader.WholeNumber(file, "size"));
         }
 
         return new ProbedPath(false, null);

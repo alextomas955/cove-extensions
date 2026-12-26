@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -28,13 +28,13 @@ internal sealed class ReportedRootCache(TimeProvider clock)
 
     private readonly ConcurrentDictionary<
         string,
-        (DateTimeOffset ReadAt, TimeSpan For, IReadOnlyList<string>? Roots)>
+        (DateTimeOffset ReadAt, TimeSpan For, IReadOnlyList<OfferedRootFolder>? Roots)>
         _entries = new();
 
     // The roots are null on a held reading nothing could be established from, which is a different
     // fact from an instance declaring none.
     internal bool TryHeld(
-        string instance, out IReadOnlyList<string>? roots)
+        string instance, out IReadOnlyList<OfferedRootFolder>? roots)
     {
         roots = null;
         if (_entries.TryGetValue(instance, out var entry)
@@ -48,7 +48,7 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     }
 
     internal void Hold(
-        string instance, IReadOnlyList<string> roots)
+        string instance, IReadOnlyList<OfferedRootFolder> roots)
         => Write(instance, Lifetime, roots);
 
     // For a reader asking about the roots because they may just have changed them.
@@ -60,7 +60,7 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     private void Write(
         string instance,
         TimeSpan For,
-        IReadOnlyList<string>? roots)
+        IReadOnlyList<OfferedRootFolder>? roots)
     {
         var now = clock.GetUtcNow();
         foreach (var (key, entry) in _entries)
@@ -98,7 +98,7 @@ internal sealed class ReportedRootPort(
     // exception it has to classify. Null is distinct from empty. Empty is the instance declaring no
     // root; null says nothing was established, and a caller can draw no containment conclusion from
     // a list nobody read.
-    public async Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<OfferedRootFolder>?> ReadAsync(CancellationToken ct)
     {
         // Resolved before the cache is consulted, because an entry answers for the instance it was
         // read from. Resolving reads the credential row and makes no outbound request, so a stream
@@ -142,14 +142,10 @@ internal sealed class ReportedRootPort(
         return roots;
     }
 
-    // Null where the answer is not a list of roots. The shape comes from parsing, and a body that is not an array establishes nothing about what the
-    // instance declares, which is not the same as declaring none.
-    private static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
-        => WhisparrPayloadReader.ArrayIn(response.Body) is not { } declared
+    // Null where the answer is not a list. That establishes nothing about what the instance declares,
+    // which is not the same as declaring none.
+    private static IReadOnlyList<OfferedRootFolder>? RootsIn(WhisparrResponse response)
+        => WhisparrPayloadReader.ArrayIn(response.Body) is null
             ? null
-            : [.. declared
-                .OfType<JsonObject>()
-                .Select(root => (root["path"] as JsonValue)?.GetValue<string>())
-                .Where(path => !string.IsNullOrWhiteSpace(path))
-                .Select(path => path!)];
+            : AddDefaultsProjector.RootFoldersIn(response.Body);
 }

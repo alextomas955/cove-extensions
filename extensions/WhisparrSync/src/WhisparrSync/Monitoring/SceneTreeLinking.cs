@@ -15,12 +15,14 @@ namespace WhisparrSync.Monitoring;
 /// </remarks>
 internal sealed class SceneTreeLinking(
     ReflectOwnedAiming aim,
-    IReadOnlyList<string> instanceRoots,
+    IReadOnlyList<OfferedRootFolder> rootFolders,
     bool acts,
     TreeAiming tree,
     LinkTally tally,
     Func<string, CancellationToken, Task<WhisparrResponse?>> readFile)
 {
+    private readonly string[] _instanceRoots = [.. rootFolders.Select(root => root.Path)];
+
     // Where one scene is to be registered: its own folder in the tree, or the declared root
     // reaching its library folder where no folder could be built. In its own folder the instance's
     // renames, upgrades and deletes reach the second name, never the library's file.
@@ -39,7 +41,7 @@ internal sealed class SceneTreeLinking(
         // request beyond the first folder under each.
         var library = await aim.Address(folder, ct).ConfigureAwait(false);
         var reached = library.InstancePath is { } onInstance
-            ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
+            ? AddDefaultsProjector.RootReachingFrom(onInstance, rootFolders)
             : null;
 
         return await InTreeAsync(folder, remoteId, reached, ct).ConfigureAwait(false)
@@ -250,7 +252,7 @@ internal sealed class SceneTreeLinking(
         // Each batch is sent as it is composed. The whole folder held back until the last file was
         // read would show nothing for as long as the reads took and lose all of it on a stop.
         await foreach (var planned in ReflectOwnedPlanner
-            .ComposedFilesAsync(onInstance, identified, instanceRoots, readFile, ct)
+            .ComposedFilesAsync(onInstance, identified, _instanceRoots, readFile, ct)
             .ConfigureAwait(false))
         {
             leftUnderAnotherRoot += planned.LeftUnderAnotherRoot;

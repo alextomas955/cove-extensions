@@ -41,7 +41,8 @@ internal sealed class ImportCore(
         }
 
         var declared = await reportedRoots.ReadAsync(ct).ConfigureAwait(false);
-        var reading = ReadingOf(candidate.ReportedPath, declared ?? []);
+        var reading = ReadingOf(
+            candidate.ReportedPath, [.. (declared ?? []).Select(root => root.Path)]);
 
         if (reading.Refusal is { } refusal)
         {

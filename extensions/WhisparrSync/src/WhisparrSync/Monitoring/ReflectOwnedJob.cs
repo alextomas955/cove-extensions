@@ -299,7 +299,7 @@ public static class ReflectOwnedJob
     // False where Whisparr gave no answer that says what it did with the scene.
     private static async Task<bool> LinkSceneAsync(
         EntityLinkAiming aimed,
-        IReadOnlyList<string> instanceRoots,
+        IReadOnlyList<OfferedRootFolder> instanceRoots,
         LibraryCardIdentityPort cards,
         SceneToLink scene,
         LinkTally tally,

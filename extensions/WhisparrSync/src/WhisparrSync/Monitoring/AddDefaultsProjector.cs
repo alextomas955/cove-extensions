@@ -34,20 +34,20 @@ internal static class AddDefaultsProjector
     /// than registering where a link would copy the file instead.
     /// <para>
     /// Of several roots that share the same length, the one holding the folder is taken, then the
-    /// first.
+    /// first one the instance can reach.
     /// </para>
     /// </remarks>
     internal static string? RootReachingFrom(
-        string instanceFolder, IReadOnlyList<string> instanceRoots)
+        string instanceFolder, IReadOnlyList<OfferedRootFolder> instanceRoots)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
         ArgumentNullException.ThrowIfNull(instanceRoots);
 
-        List<string> nearest = [];
+        List<OfferedRootFolder> nearest = [];
         var shared = 1;
         foreach (var root in instanceRoots)
         {
-            var common = SharedSegments(instanceFolder, root);
+            var common = SharedSegments(instanceFolder, root.Path);
             if (common > shared)
             {
                 shared = common;
@@ -60,7 +60,8 @@ internal static class AddDefaultsProjector
             }
         }
 
-        return PathText.MostSpecificRoot(instanceFolder, nearest) ?? nearest.FirstOrDefault();
+        return PathText.MostSpecificRoot(instanceFolder, [.. nearest.Select(root => root.Path)])
+            ?? FirstAvailable(nearest);
     }
 
     // Leading path segments the two have in common, compared the way the instance spells its own

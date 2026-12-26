@@ -85,6 +85,25 @@ public sealed class LibraryPathWithNoRootFolderTests
         Assert.StartsWith("/config/clips/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
     }
 
+    // The file is in neither root folder. Whisparr takes an add for one it cannot reach, and can then
+    // import nothing.
+    [Fact]
+    public async Task ASyncAddsAFileInNoRootFolderToTheOneWhisparrCanReach()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.RootFolders.Clear();
+        host.Whisparr.HoldsRootFolder("/mnt/data/films", accessible: false);
+        host.Whisparr.HoldsRootFolder("/mnt/data/series");
+        await AddSceneAsync(host, "/mnt/data", ExampleLibrary.OwnedScene);
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal(
+            "/mnt/data/series",
+            Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
+                .GetValue<string>());
+    }
+
     private static async Task AddSceneAsync(WhisparrSyncHost host, string instancePath, string foreignId)
     {
         host.Whisparr.Knows(foreignId, ExampleLibrary.Studio);

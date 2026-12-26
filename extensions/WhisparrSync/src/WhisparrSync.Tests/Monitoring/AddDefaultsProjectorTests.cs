@@ -129,7 +129,8 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void AFolderIsRegisteredOnTheRootThatReachesItsOwnVolume()
     {
-        string[] roots = ["/i/cove-dev/whisparr/library", "/g/tmp/whisparr-library"];
+        OfferedRootFolder[] roots =
+            [new("/i/cove-dev/whisparr/library", true), new("/g/tmp/whisparr-library", true)];
 
         Assert.Equal(
             "/g/tmp/whisparr-library",
@@ -146,7 +147,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Null(
             AddDefaultsProjector.RootReachingFrom(
-                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]));
+                "/elsewhere/videos", [new("/i/cove-dev/whisparr/library", true)]));
     }
 
     private static AddDefaultsResolution Offered(string? profiles, string? rootFolders)
