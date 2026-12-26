@@ -23,7 +23,6 @@ import {
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
   METADATA_SOURCE_NOT_READ,
 } from "./monitoringCopy";
-import type { MonitorActionAnswer } from "./monitorPressLogic";
 
 /**
  * What each refusal of an action reads as.
@@ -61,7 +60,7 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
  * @param after whether a read or an action was refused. Only an action can have changed nothing.
  */
 export function describeMonitorRefusal(
-  { refusal: kind, ...names }: Pick<MonitorActionAnswer, "refusal" | keyof RefusalNames>,
+  { refusal: kind, ...names }: RefusalNames & { readonly refusal: MonitorRefusalKind },
   about: Pick<EntityMonitoringView, "kind" | "source">,
   after: "read" | "action",
 ): string | null {

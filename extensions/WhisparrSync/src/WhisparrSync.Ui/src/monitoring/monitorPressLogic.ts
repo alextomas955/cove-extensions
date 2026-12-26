@@ -21,7 +21,7 @@ import type { MonitorActionRoute, SelectableKind, MenuReason } from "./monitorMe
 import { describeMonitorRefusal } from "./monitorRefusalLogic";
 
 /**
- * What the control reads off any of those routes' answers. A route that starts a background run
+ * What the control reads off the answer of any action route. A route that starts a background run
  * names it. Only a route that adds answers a refusal that names something.
  */
 export interface MonitorActionAnswer extends RefusalNames {
