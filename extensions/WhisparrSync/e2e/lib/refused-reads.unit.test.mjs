@@ -1,5 +1,5 @@
-// A green end-to-end run never takes a reader's refusal path, so it is covered here. The readers of the
-// instance share the check in `instanceRead`, and `ownedFileRows` stands for them.
+// A green end-to-end run never takes a reader's refusal path, so it is covered here. `ownedFileRows`
+// stands for every reader of the instance that goes through `instanceRead`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

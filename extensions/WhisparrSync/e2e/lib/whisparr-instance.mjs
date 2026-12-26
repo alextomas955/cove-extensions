@@ -94,10 +94,7 @@ export async function changeMediaManagement(api, change) {
 
 const HARD_LINK_SETTING = "copyUsingHardlinks";
 
-/**
- * Turns the instance's hard-link setting on or off, and its reading of media info off. Sample
- * detection holds an import whose media info states a runtime near zero, as every fixture file's does.
- */
+/** Turns the instance's hard-link setting on or off, and its reading of media info off. */
 export async function setHardLinks(instance, on) {
   const reported = await changeMediaManagement(instance, {
     [HARD_LINK_SETTING]: on,
