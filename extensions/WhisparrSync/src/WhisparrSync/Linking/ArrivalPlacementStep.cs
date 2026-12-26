@@ -49,7 +49,11 @@ internal static class ArrivalPlacementStep
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="arrivalPath"/> is blank.</exception>
     internal static string? Place(
-        string arrivalPath, IReadOnlyList<string> coveRoots, string? heldByTheItem, CancellationToken ct)
+        string arrivalPath,
+        IReadOnlyList<string> coveRoots,
+        string? heldByTheItem,
+        FileRefusalLog refusals,
+        CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(arrivalPath);
 
@@ -65,7 +69,7 @@ internal static class ArrivalPlacementStep
         {
             ct.ThrowIfCancellationRequested();
 
-            var attempt = Attempt(arrivalPath, destination);
+            var attempt = Attempt(arrivalPath, destination, refusals);
             if (attempt is Placement.Placed)
             {
                 return destination;
@@ -87,7 +91,7 @@ internal static class ArrivalPlacementStep
                 return null;
             }
 
-            switch (Attempt(arrivalPath, distinct))
+            switch (Attempt(arrivalPath, distinct, refusals))
             {
                 case Placement.Placed:
                     return distinct;
@@ -113,8 +117,8 @@ internal static class ArrivalPlacementStep
     }
 
     // A name already holding the arrival's own bytes is this delivery arriving a second time.
-    private static Placement Attempt(string arrivalPath, string destination)
-        => TreeLinkPort.Link(arrivalPath, destination) switch
+    private static Placement Attempt(string arrivalPath, string destination, FileRefusalLog refusals)
+        => TreeLinkPort.Link(arrivalPath, destination, refusals) switch
         {
             LinkOutcome.Linked => Placement.Placed,
             LinkOutcome.NameAlreadyThere => HoldsTheSameFile(arrivalPath, destination)

@@ -11,6 +11,7 @@ internal static class ImportServiceRegistration
         services.AddScoped<CoveLibraryPort>();
         services.AddScoped<ArrivedFiles>();
         services.AddScoped<ReportedRootPort>();
+        services.AddScoped<DeliveredIdentities>();
         services.AddScoped<ImportCore>();
         services.AddScoped<BackstopPass>();
 

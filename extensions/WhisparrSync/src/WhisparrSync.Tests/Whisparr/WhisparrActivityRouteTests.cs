@@ -4,7 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Api;
+namespace WhisparrSync.Tests.Whisparr;
 
 public sealed class WhisparrActivityRouteTests
 {

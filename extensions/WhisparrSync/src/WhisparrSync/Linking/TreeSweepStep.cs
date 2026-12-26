@@ -33,7 +33,7 @@ internal sealed record TreeSweep(
 /// names in that one reading.
 /// </para>
 /// </remarks>
-internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots)
+internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, FileRefusalLog refusals)
 {
     // Only for a walk that reached the end of the library. One that stopped has settled nothing about the
     // files it did not reach.
@@ -132,7 +132,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots)
             // A name nothing holds by the time the removal is issued is not counted with what this
             // pass freed: the listing and the removal are two moments, and only the first of them is
             // this pass's own work.
-            if (TreeLinkPort.Remove(treeRoot, namePath) is NameRemoval.Removed)
+            if (TreeLinkPort.Remove(treeRoot, namePath, refusals) is NameRemoval.Removed)
             {
                 removed++;
             }

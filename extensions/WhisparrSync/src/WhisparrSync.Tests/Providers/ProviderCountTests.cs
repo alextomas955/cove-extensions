@@ -76,8 +76,10 @@ public sealed class ProviderCountTests
     [InlineData(false, """{"data":{"queryScenes":{}}}""")]
     [InlineData(false, """{"data":{"queryScenes":{"count":null}}}""")]
     [InlineData(false, """{"data":{"queryScenes":null}}""")]
+    [InlineData(false, """{"data":{"queryScenes":{"count":3000000000}}}""")]
     [InlineData(true, """{"data":[]}""")]
     [InlineData(true, """{"data":[],"meta":{"total":null}}""")]
+    [InlineData(true, """{"data":[],"meta":{"total":12.5}}""")]
     public async Task AProviderThatGivesNoTotalStatesNoCount(bool fromThePornDb, string answer)
     {
         await using var host = await StartAsync(fromThePornDb);
@@ -87,6 +89,21 @@ public sealed class ProviderCountTests
 
         Assert.Equal(MissingRefusalKind.None, page.Refusal);
         Assert.Null(page.ProviderCatalogueCount);
+    }
+
+    [Fact]
+    public async Task AnEntityWhoseNumberCannotBeReadIsNotAskedForACount()
+    {
+        await using var host = await StartAsync(fromThePornDb: true);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "/sites/" + Id)
+            ? WhisparrDouble.Json(HttpStatusCode.OK, """{"data":{"id":12.5}}""")
+            : null;
+
+        var page = await ReadAsync(host, WhisparrEntityKind.Studio);
+
+        Assert.Equal(MissingRefusalKind.None, page.Refusal);
+        Assert.Null(page.ProviderCatalogueCount);
+        Assert.DoesNotContain(host.Whisparr.Requests, AsksForACount);
     }
 
     // The body is the one ThePornDB sends with its rate limit. In an answer that succeeded it is a

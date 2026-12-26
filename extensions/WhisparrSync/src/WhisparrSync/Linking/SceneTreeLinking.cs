@@ -10,7 +10,8 @@ namespace WhisparrSync.Linking;
 /// In that folder Whisparr renames, replaces and deletes the link, and never the library's own file.
 /// Everything done here goes into the tally of the pass.
 /// </remarks>
-internal sealed class SceneTreeLinking(FolderAddressPort addressing, LibrarySceneIdentityPort library)
+internal sealed class SceneTreeLinking(
+    FolderAddressPort addressing, LibrarySceneIdentityPort library, TreeReconcileStep folders)
 {
     // Where one scene is to be registered: its own folder, or the root folder that reaches its library
     // folder where no folder of its own could be made. The folder comes before the registration, because
@@ -52,7 +53,7 @@ internal sealed class SceneTreeLinking(FolderAddressPort addressing, LibraryScen
             return null;
         }
 
-        var built = await pass.Target.Folders.BuildAsync(
+        var built = await folders.BuildAsync(
                 coveRoot,
                 remoteId,
                 onlyFile is null

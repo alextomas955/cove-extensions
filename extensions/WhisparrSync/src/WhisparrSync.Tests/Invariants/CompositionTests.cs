@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
@@ -36,7 +37,7 @@ public sealed class CompositionTests
 
     // Each holds what a later request, or the worker, reads. One for each scope would hold nothing.
     [Theory]
-    [InlineData(typeof(SerialGate<NotificationPort>))]
+    [InlineData(typeof(SerialGate<ImportWebhook>))]
     [InlineData(typeof(SerialGate<ImportCore>))]
     [InlineData(typeof(SerialGate<SettingChange>))]
     [InlineData(typeof(MetadataSourcePort))]

@@ -5,7 +5,7 @@ namespace WhisparrSync.Import;
 
 // Where the file of one delivery is, as Cove reads it, and which file of the library it is already.
 internal sealed class ArrivedFiles(
-    ReportedRootPort reportedRoots, LibraryRoots libraryRoots, CoveLibraryPort library)
+    ReportedRootPort reportedRoots, LibraryRoots libraryRoots, CoveLibraryPort library, FileRefusalLog refusals)
 {
     // RootsRead is false where the instance's root folders could not be read, which the reading alone
     // cannot tell from an instance that has none.
@@ -99,5 +99,5 @@ internal sealed class ArrivedFiles(
 
     // Where the library keeps a new file, or null where it cannot be placed.
     internal string? Placed(string path, string? beside, CancellationToken ct)
-        => ArrivalPlacementStep.Place(path, libraryRoots.Read(), beside, ct);
+        => ArrivalPlacementStep.Place(path, libraryRoots.Read(), beside, refusals, ct);
 }

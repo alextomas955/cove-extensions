@@ -37,6 +37,41 @@ public enum CallbackSecretPosition
     OutOfBand,
 }
 
+/// <summary>What stopped a registration of the callback, other than an address Whisparr cannot reach.</summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum RegistrationRefusalKind
+{
+    /// <summary>The write got no answer, so the webhook can be there.</summary>
+    NotFinished,
+
+    /// <summary>Whisparr took the write, and its list of connections could not be read after it.</summary>
+    NotConfirmed,
+
+    /// <summary>Whisparr took the write, and its list does not hold what was sent.</summary>
+    NotKept,
+
+    /// <summary>What Whisparr offers or holds could not be read, so nothing was sent.</summary>
+    NotSent,
+
+    /// <summary>Whisparr named the kinds of connection it offers, and a webhook is not one of them.</summary>
+    NoWebhookOffered,
+
+    /// <summary>Another connection in Whisparr has the name.</summary>
+    NameInUse,
+
+    /// <summary>Whisparr turned the write down for another reason.</summary>
+    Refused,
+}
+
+/// <summary>Why a registration did not take.</summary>
+/// <remarks>
+/// <c>WhisparrSaid</c> is Whisparr's own text, without the secret, and null where it gave none.
+/// <c>KeepsEarlierWebhook</c> is true where Whisparr refused the change and still lists the webhook it
+/// had, which goes on delivering. Both belong to <see cref="RegistrationRefusalKind.Refused"/> alone.
+/// </remarks>
+public sealed record RegistrationRefusal(
+    RegistrationRefusalKind Kind, string? WhisparrSaid, bool KeepsEarlierWebhook);
+
 /// <summary>The import callback, as the settings page reads it.</summary>
 /// <remarks>
 /// <c>RegisteredAddress</c> carries no secret. <c>CoveAddress</c> is the part of it before this
@@ -47,9 +82,8 @@ public enum CallbackSecretPosition
 /// <para>
 /// <c>LastEventSecretPosition</c> is null when no callback has arrived. <c>LastImportAtUtc</c> is null
 /// when no import has arrived, which is the "registered, no imports received yet" tell: Whisparr's
-/// check of the address moves the first and not the second. <c>Refusal</c> is present only after a registration whose read-back
-/// did not find the address that was sent, so it reports what the notification now says rather than
-/// what the write answered. <c>Unreached</c> is empty except in the answer to a registration whose
+/// check of the address moves the first and not the second. <c>Refusal</c> is present only in the answer
+/// to a registration that did not take. <c>Unreached</c> is empty except in the answer to a registration whose
 /// addresses Whisparr reached none of, where it lists each address tried, in the order tried, with
 /// what stopped Whisparr.
 /// </para>
@@ -73,7 +107,7 @@ public sealed record CallbackView(
     string Secret,
     CallbackSecretPosition? LastEventSecretPosition,
     DateTimeOffset? LastImportAtUtc,
-    string? Refusal,
+    RegistrationRefusal? Refusal,
     bool RegistrationIsSafe,
     string CoveAddress,
     IReadOnlyList<UnreachedAddress> Unreached);

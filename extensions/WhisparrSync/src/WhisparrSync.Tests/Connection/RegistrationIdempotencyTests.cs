@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Whisparr;
+namespace WhisparrSync.Tests.Connection;
 
 // Whisparr holds one webhook of this extension, however often it is registered. An accepted write says
 // only that the request was well formed, so what Whisparr lists afterwards is what is reported.
@@ -145,18 +145,20 @@ public sealed class RegistrationIdempotencyTests
 
     // Created without the list, a second webhook would stand beside the one the answer did not show.
     [Theory]
-    [InlineData("notification", "the instance did not return its list of connections")]
-    [InlineData("notification/schema", "the instance declared no Webhook connection")]
-    public async Task WhatARegistrationStartsFromThatCouldNotBeReadCreatesNothing(string unread, string refusal)
+    [InlineData("notification", HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>", RegistrationRefusalKind.NotSent)]
+    [InlineData("notification/schema", HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>", RegistrationRefusalKind.NotSent)]
+    [InlineData("notification/schema", HttpStatusCode.InternalServerError, "{}", RegistrationRefusalKind.NotSent)]
+    [InlineData("notification/schema", HttpStatusCode.OK, """[{"implementation":"Discord"}]""", RegistrationRefusalKind.NoWebhookOffered)]
+    public async Task ARegistrationThatHasNothingToStartFromCreatesNothing(
+        string route, HttpStatusCode status, string answer, RegistrationRefusalKind kind)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        AnswerWith(
-            host, HttpMethod.Get, unread, HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>");
+        AnswerWith(host, HttpMethod.Get, route, status, answer);
 
         var view = await RegisterAsync(host, Host);
 
-        Assert.Equal((RegistrationStatus.NotCheckedYet, refusal), (view.Status, view.Refusal));
-        Assert.Empty(host.Whisparr.Notifications);
+        Assert.Equal((RegistrationStatus.NotCheckedYet, new(kind, null, false)), (view.Status, view.Refusal));
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     // Told that nothing is registered, a reader whose imports arrive would register again.
@@ -173,53 +175,49 @@ public sealed class RegistrationIdempotencyTests
         Assert.Equal(RegistrationStatus.Registered, await CheckedStatusAsync(host));
     }
 
-    // The entry Whisparr kept is listed in each case. In the first it has the very address that was
-    // sent, and an older secret.
+    // The entry Whisparr kept goes on delivering, so the status names it. In the first case it has the
+    // very address that was sent, and an older secret.
     [Theory]
+    [InlineData(Host, HttpStatusCode.ServiceUnavailable, "", RegistrationRefusalKind.Refused, null, true)]
+    [InlineData(MovedHost, HttpStatusCode.Accepted, "{}", RegistrationRefusalKind.NotKept, null, false)]
     [InlineData(
-        Host, HttpStatusCode.ServiceUnavailable, "",
-        "the write answered 503 and the instance kept the connection it already had")]
-    [InlineData(
-        MovedHost, HttpStatusCode.Accepted, "{}",
-        "the write answered 202 and the instance holds 'HELD' under this name rather than 'SENT'")]
-    [InlineData(
-        MovedHost, HttpStatusCode.InternalServerError, """{"message":"Connection refused (media.example.com:443)"}""",
-        "the write answered 500: Connection refused (media.example.com:443); the instance still holds 'HELD' "
-            + "under this name")]
-    public async Task AnUpdateWhisparrDidNotMakeIsNotReportedAsRegistered(
-        string address, HttpStatusCode status, string answer, string refusal)
+        MovedHost, HttpStatusCode.InternalServerError, """{"message":"database is locked"}""",
+        RegistrationRefusalKind.Refused, "database is locked", true)]
+    [InlineData(MovedHost, null, "", RegistrationRefusalKind.NotFinished, null, false)]
+    public async Task AnUpdateThatDidNotTakeKeepsTheStatusOfTheWebhookThatWhisparrKept(
+        string address, HttpStatusCode? status, string answer, RegistrationRefusalKind kind, string? said, bool keeps)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         await RegisterAsync(host, Host);
-        AnswerWith(host, HttpMethod.Put, $"notification/{host.Whisparr.Notifications[0]["id"]}", status, answer);
+        var update = $"notification/{host.Whisparr.Notifications[0]["id"]}";
+        HttpResponseMessage Answer()
+            => status is { } code ? WhisparrDouble.Json(code, answer) : WhisparrDouble.Lost();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Put, update) ? Answer() : null;
 
         var view = await RegisterAsync(host, address);
 
-        Assert.Equal(RegistrationStatus.NotRegistered, view.Status);
-        Assert.Equal(
-            refusal.Replace("HELD", Host + host.Route("callback"), StringComparison.Ordinal)
-                .Replace("SENT", address + host.Route("callback"), StringComparison.Ordinal),
-            view.Refusal);
+        Assert.Equal((RegistrationStatus.Registered, new(kind, said, keeps)), (view.Status, view.Refusal));
+        Assert.Equal(RegistrationStatus.Registered, (await host.GetAsync<CallbackView>("callback/status")).Status);
+        Assert.Equal(Host + host.Route("callback"), view.RegisteredAddress);
     }
 
     // Whisparr tests a webhook before it saves it, and names what went wrong in the message. The
-    // secret is taken out of it. A proxy answers with a page of its own, which is logged once though
-    // it is looked at for a refusal and for a message.
+    // secret is taken out of it. A proxy answers with a page of its own, which is logged once.
     [Theory]
     [InlineData(
         400,
         """[{"severity":"error","errorCode":"PredicateValidator","attemptedValue":"Cove Whisparr Sync","errorMessage":"Should be unique","propertyName":"Name"}]""",
-        "the instance already holds a differently-addressed connection under this name", 0)]
+        RegistrationRefusalKind.NameInUse, null, 0)]
     [InlineData(
-        500, """{"message":"Connection refused (localhost:5073)","description":"a stack trace"}""",
-        "the write answered 500: Connection refused (localhost:5073)", 0)]
+        400, """[{"propertyName":"Url","errorCode":"PredicateValidator","errorMessage":"Invalid Url"}]""",
+        RegistrationRefusalKind.Refused, "Invalid Url", 0)]
     [InlineData(
-        500, """{"message":"Invalid URI: http://cove/callback?s=SECRET"}""",
-        "the write answered 500: Invalid URI: http://cove/callback?s=(secret)", 0)]
+        500, """{"message":"Invalid URI: http://cove/callback?s=SECRET","description":"a stack trace"}""",
+        RegistrationRefusalKind.Refused, "Invalid URI: http://cove/callback?s=(secret)", 0)]
     [InlineData(
-        502, "<html><body>Bad Gateway</body></html>",
-        "the write answered 502 and the instance holds no connection under this name", 1)]
-    public async Task ACreateWhisparrRefusedNamesWhy(int status, string answer, string refusal, int unreadable)
+        502, "<html><body>Bad Gateway</body></html>", RegistrationRefusalKind.Refused, null, 1)]
+    public async Task ACreateWhisparrRefusedNamesWhy(
+        int status, string answer, RegistrationRefusalKind kind, string? said, int unreadable)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var secret = (await host.GetAsync<CallbackView>("callback/status")).Secret;
@@ -229,7 +227,7 @@ public sealed class RegistrationIdempotencyTests
 
         var view = await RegisterAsync(host, Host);
 
-        Assert.Equal((RegistrationStatus.NotRegistered, refusal), (view.Status, view.Refusal));
+        Assert.Equal((RegistrationStatus.NotRegistered, new(kind, said, false)), (view.Status, view.Refusal));
         Assert.Equal(
             unreadable,
             host.Log.Lines.Count(line => line.Message.Contains("not JSON", StringComparison.Ordinal)));

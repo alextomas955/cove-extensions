@@ -1,4 +1,6 @@
-namespace WhisparrSync.Tests;
+using WhisparrSync.Worker;
+
+namespace WhisparrSync.Tests.Worker;
 
 public sealed class WorkerScheduleTests
 {

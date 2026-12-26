@@ -118,9 +118,7 @@ internal sealed class ListedPerformerPort(DbContext db, ILogger<ListedPerformerP
             .ConfigureAwait(false);
     }
 
-#pragma warning disable CA1308 // The stored spelling is the lowercase one Whisparr itself uses.
     private static string KeyOf(string foreignId) => foreignId.ToLowerInvariant();
-#pragma warning restore CA1308
 
     private static string EntryOf(WhisparrBinding binding, WhisparrHeldCard card)
         => string.Create(

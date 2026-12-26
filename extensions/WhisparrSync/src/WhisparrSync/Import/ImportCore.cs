@@ -3,10 +3,7 @@ using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Identity;
 using WhisparrSync.Options;
-using WhisparrSync.Providers;
-using WhisparrSync.Refusals;
 using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Import;
@@ -18,7 +15,7 @@ internal sealed class ImportCore(
     CoveLibraryPort library,
     OptionsWriter options,
     ImportFollowUp followUp,
-    ProviderEndpointPort providers,
+    DeliveredIdentities identities,
     SerialGate<ImportCore> gate,
     ILogger<ImportCore> log)
 {
@@ -39,7 +36,7 @@ internal sealed class ImportCore(
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
         // Before anything is read or recorded.
-        if (HasNoMetadataServer(candidate.Source))
+        if (identities.HasNoMetadataServer(candidate.Source))
         {
             return ImportOutcome.HeldForMetadataServer;
         }
@@ -79,7 +76,7 @@ internal sealed class ImportCore(
             return ImportOutcome.InLibrary;
         }
 
-        var identity = await IdentifyAsync(candidate, ct).ConfigureAwait(false);
+        var identity = await identities.ReadAsync(candidate, ct).ConfigureAwait(false);
         if (identity is { Video.Refusal.Kind: MonitorRefusalKind.SeveralIdentitiesInThisNamespace })
         {
             return await RefusedAsync(
@@ -151,7 +148,7 @@ internal sealed class ImportCore(
     {
         if (cause is ImportRefusalCause.AmbiguousCandidates
             || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
-            || await IdentifyAsync(candidate, ct).ConfigureAwait(false)
+            || await identities.ReadAsync(candidate, ct).ConfigureAwait(false)
                 is not { Video.Value: { } video } identity)
         {
             return null;
@@ -184,7 +181,7 @@ internal sealed class ImportCore(
         }
 
         var detailsSaved = identity is { } named
-            && await StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
+            && await identities.StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
 
         if (imported.FileId is { } added)
         {
@@ -234,11 +231,6 @@ internal sealed class ImportCore(
         }
     }
 
-    // A scene imported while this is so would get no details, and only the next delivery of its file
-    // could add them. A delivery naming no source carries no identifier to stamp.
-    private bool HasNoMetadataServer(MetadataSource? source)
-        => source is { } named && providers.Resolve(named) is null;
-
     // Whisparr deletes the file it replaces. That is only a name in the tree for a file Cove linked, and
     // the library's own file where Whisparr downloaded into the library. Left on the item, the deleted
     // file is still the one Cove plays.
@@ -267,70 +259,6 @@ internal sealed class ImportCore(
         {
             await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
         }
-    }
-
-    // Null when the delivery carried no identifier. Such a delivery stamps and enriches nothing,
-    // and the item is still created.
-    private async Task<DeliveredIdentity?> IdentifyAsync(
-        ImportCandidate candidate, CancellationToken ct)
-    {
-        if (candidate.Source is not { } source || string.IsNullOrWhiteSpace(candidate.RemoteId))
-        {
-            return null;
-        }
-
-        var endpoint = IdentityEndpoint.Resolve(source, library.ReadConfiguredMetadataEndpoints());
-
-        return new DeliveredIdentity(
-            endpoint,
-            candidate.RemoteId,
-            await library.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
-    }
-
-    // The host's merge with no import configuration overwrites its scalar fields, and no
-    // configuration at that call would make it safe over a reader's own values. So it runs where the
-    // item carried no row for the source before this delivery, and again only where the item has no
-    // details at all, which is what a source that did not answer leaves.
-    //
-    // Answers whether this call gave the item its details. A source whose record is empty leaves the
-    // item without any, and the merge runs again at every later delivery.
-    private async Task<bool> StampAndEnrichAsync(
-        DeliveredIdentity identity, int videoId, CancellationToken ct)
-    {
-        if (!await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-                .ConfigureAwait(false)
-            && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
-        {
-            return false;
-        }
-
-        try
-        {
-            return await library.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-                    .ConfigureAwait(false)
-                && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
-        }
-        catch (EnrichmentNotCommittedException failure)
-        {
-            WhisparrSyncLog.EnrichmentNotCommitted(log, identity.Source, failure);
-        }
-        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
-        {
-            // Best-effort by the host's own documented contract.
-            // A local rather than an argument: CA1873 reads a call in the argument of a line whose
-            // level may be disabled as work that should not be done.
-            var classified = WhisparrSyncLog.Classify(failure);
-            WhisparrSyncLog.EnrichmentContained(log, identity.Source, classified);
-        }
-
-        return false;
-    }
-
-    private sealed record DeliveredIdentity(
-        string Endpoint, string RemoteId, Resolved<int?> Video)
-    {
-        // The registrable domain, which is all a log line is given of the source.
-        public string Source { get; } = EndpointMatchGuard.RegistrableDomain(Endpoint);
     }
 
     private static ImportRefusalCause CauseOf(PathCandidateRefusal refusal, bool rootsRead)
@@ -380,7 +308,7 @@ internal sealed class ImportCore(
             // The identity is still written where the item carries none: the channel that arrives
             // first may be the one that reads no identifier.
             var detailsSaved = identity is { } carried
-                && await StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
+                && await identities.StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
 
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted

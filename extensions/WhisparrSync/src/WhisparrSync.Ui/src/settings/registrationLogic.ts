@@ -1,8 +1,8 @@
-import type { CallbackView, RegisterCallbackRequest } from "../wire";
+import type { CallbackView, RegisterCallbackRequest, RegistrationRefusal } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { CHANGE_DID_NOT_FINISH } from "../common/ui/copy";
 import type { StatusOutcome } from "../common/ui/OutcomeLine";
-import { hasFailed } from "./changeFailureLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
@@ -11,6 +11,7 @@ import {
   callbackLastImportSentence,
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
+  WEBHOOK_NOT_REGISTERED,
   WEBHOOK_REGISTRATION_FAILED,
   webhookReachedSentence,
   webhookRefusedSentence,
@@ -44,6 +45,23 @@ export function describeRegistration(
   }
 }
 
+type RegistrationPress = Press<{ readonly body: RegisterCallbackRequest }, CallbackView>;
+
+function refusalOutcome({
+  kind,
+  whisparrSaid,
+  keepsEarlierWebhook,
+}: RegistrationRefusal): StatusOutcome {
+  return {
+    // The webhook can be in place, so this one is no failure yet.
+    kind: kind === "notConfirmed" ? "warning" : "error",
+    sentence:
+      kind === "refused"
+        ? webhookRefusedSentence(whisparrSaid, keepsEarlierWebhook)
+        : WEBHOOK_NOT_REGISTERED[kind],
+  };
+}
+
 /**
  * What the last registration came to, or null where there is nothing to say of it. The addresses
  * Whisparr did not reach are listed apart.
@@ -52,14 +70,26 @@ export function describeRegistration(
  * @param reached the address it was stored at, or null
  */
 export function registrationOutcome(
-  press: Press<{ readonly body: RegisterCallbackRequest }, CallbackView>,
+  press: RegistrationPress,
   answer: CallbackView | null,
   reached: string | null,
 ): StatusOutcome | null {
-  if (hasFailed(press)) return { kind: "error", sentence: WEBHOOK_REGISTRATION_FAILED };
+  if (press.kind === "refused") return { kind: "error", sentence: WEBHOOK_REGISTRATION_FAILED };
+  // Whisparr can still have taken the webhook.
+  if (press.kind === "unanswered") return { kind: "error", sentence: CHANGE_DID_NOT_FINISH };
   const refusal = answer?.refusal ?? null;
-  if (refusal !== null) return { kind: "error", sentence: webhookRefusedSentence(refusal) };
+  if (refusal !== null) return refusalOutcome(refusal);
   return reached === null ? null : { kind: "success", sentence: webhookReachedSentence(reached) };
+}
+
+/**
+ * Whether the last registration leaves the reader to add the webhook in Whisparr. Not where nothing
+ * was sent, because a second try is what helps there, and not where Whisparr offers no webhook.
+ */
+export function callsForByHand(press: RegistrationPress, answer: CallbackView | null): boolean {
+  if (press.kind === "unanswered") return true;
+  const refusal = answer?.refusal ?? null;
+  return refusal !== null && refusal.kind !== "notSent" && refusal.kind !== "noWebhookOffered";
 }
 
 /**

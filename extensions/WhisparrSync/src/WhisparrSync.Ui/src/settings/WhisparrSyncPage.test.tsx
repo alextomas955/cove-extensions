@@ -751,6 +751,33 @@ test("when Whisparr reached no address, each is listed with what stopped it, and
   expect(within(screen.getByRole("alert")).getAllByRole("listitem")).toHaveLength(2);
 });
 
+test("an address that Whisparr reached and did not take stays in its field", async () => {
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notRegistered",
+    unreached: [{ address: "http://localhost:5073", reason: "the connection was refused" }],
+  });
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Connect Whisparr to Cove" }));
+  const name = "Address Whisparr can reach Cove at";
+  await user.type(await screen.findByRole("textbox", { name }), "http://192.168.1.10:5073");
+
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notRegistered",
+    refusal: { kind: "refused", whisparrSaid: "database is locked", keepsEarlierWebhook: false },
+  });
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
+
+  await screen.findByText("Whisparr refused the webhook. Whisparr said: database is locked");
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name }).value).toBe(
+    "http://192.168.1.10:5073",
+  );
+});
+
 test("a refused change to a setting is not said of the Whisparr a new address leads to", async () => {
   answerSetup(RENAMING_ON);
   onRoute("POST", "setup/setting", { outcome: "refused" });
@@ -804,13 +831,13 @@ test("the webhook added by hand is behind its disclosure, with the URL, the head
   ).toBe("http://whisparr:6969/settings/connect");
 });
 
-test("Whisparr's refusal of a registration stays on the page after the setup and the webhook status are read again", async () => {
+test("a registration that Whisparr refused says why, offers the steps by hand and can be pressed again, also after the setup and the webhook status are read again", async () => {
   answerSetup(WEBHOOK_MISSING);
   onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
   onRoute("POST", "callback/register", {
     ...CALLBACK,
     status: "notRegistered",
-    refusal: "the instance already holds a differently-addressed connection under this name",
+    refusal: { kind: "nameInUse", whisparrSaid: null, keepsEarlierWebhook: false },
   });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
@@ -819,12 +846,45 @@ test("Whisparr's refusal of a registration stays on the page after the setup and
 
   await user.click(connect);
 
+  const said = await screen.findByText(/^Whisparr already has a connection named/);
+  expect(within(said).getByRole<HTMLAnchorElement>("link").href).toBe(
+    "http://whisparr:6969/settings/connect",
+  );
+  expect(screen.getByRole("button", { name: BY_HAND, expanded: false })).toBeDefined();
+  expect(screen.queryByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeNull();
+
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notCheckedYet",
+    refusal: { kind: "notSent", whisparrSaid: null, keepsEarlierWebhook: false },
+  });
+  await user.click(screen.getByRole("button", { name: "Connect Whisparr to Cove" }));
+  await screen.findByText("Cove could not register the webhook. Try again.");
+
+  expect(callsTo("POST", "callback/register").map((call) => call.body)).toEqual([
+    { callbackAddress: null },
+    { callbackAddress: null },
+  ]);
+  expect(screen.getByRole("button", { name: BY_HAND })).toBeDefined();
+});
+
+test("a registration that sent nothing can be pressed again, without the steps by hand", async () => {
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
+  onRoute("POST", "callback/register", {
+    ...CALLBACK,
+    status: "notCheckedYet",
+    refusal: { kind: "notSent", whisparrSaid: null, keepsEarlierWebhook: false },
+  });
+  render(withQueryClient(<WhisparrSyncPage />));
+
+  await userEvent.click(await screen.findByRole("button", { name: "Connect Whisparr to Cove" }));
+
+  expect(await screen.findByText("Cove could not register the webhook. Try again.")).toBeDefined();
   expect(
-    await screen.findByText(
-      "Whisparr refused the webhook. Whisparr said: the instance already holds a differently-addressed connection under this name",
-    ),
-  ).toBeDefined();
-  expect(screen.getByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeDefined();
+    screen.getByRole("button", { name: "Connect Whisparr to Cove" }).getAttribute("aria-disabled"),
+  ).not.toBe("true");
+  expect(screen.queryByRole("button", { name: BY_HAND })).toBeNull();
 });
 
 test("the Import webhook row tries the address typed into it, and keeps the address Whisparr holds when Whisparr could not reach it", async () => {

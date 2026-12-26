@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
+using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -31,6 +33,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(endpoints);
 
         SettingsEndpoints.Map(Slice());
+        ImportBannerEndpoints.Map(Slice());
+        FolderMappingEndpoints.Map(Slice());
         QualityProfileEndpoints.Map(Slice());
         SetupEndpoints.Map(Slice());
         AccessEndpoints.Map(Slice());
@@ -51,6 +55,7 @@ public sealed partial class WhisparrSync
         SceneBatchEndpoints.Map(Slice());
         LibraryStatusEndpoints.Map(Slice());
         SyncLibraryEndpoints.Map(Slice());
+        ImportCallbackEndpoints.Map(Slice());
         CallbackEndpoints.Map(Slice());
 
         // The framework builds the handlers of a group together, at the first request to one of them. A

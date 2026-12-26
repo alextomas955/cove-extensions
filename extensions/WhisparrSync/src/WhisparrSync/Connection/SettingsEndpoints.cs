@@ -1,30 +1,22 @@
-using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Addressing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
-using WhisparrSync.Paths;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>The routes of the settings page.</summary>
+/// <summary>The stored settings and the test of the connection.</summary>
 internal static class SettingsEndpoints
 {
     private const string SettingsRoute = "/settings";
-    private const string FolderMappingsRoute = "/addressing/folder-mappings";
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
@@ -49,42 +41,6 @@ internal static class SettingsEndpoints
              WhisparrRenaming renaming, CancellationToken ct)
                 => SaveSettingsAsync(request, principal, credentials, options, clock, renaming, ct))
             .WithName("WhisparrSyncSaveSettings")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
-            .DropsSetupReading();
-
-        endpoints.MapGet("/import/banner",
-            (ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
-                => ReadImportBannerAsync(principal, options, ct))
-            .WithName("WhisparrSyncGetImportBanner")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
-
-        endpoints.MapPost("/import/banner/dismiss",
-            (ImportBannerView shown, ICurrentPrincipalAccessor principal, OptionsWriter options,
-             CancellationToken ct)
-                => DismissImportBannerAsync(shown, principal, options, ct))
-            .WithName("WhisparrSyncDismissImportBanner")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
-
-        endpoints.MapPost("/import/banner/retry",
-            (ImportRetryRequest request, ICurrentPrincipalAccessor principal,
-             IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => RetryImportAsync(request, principal, scopes, ct))
-            .WithName("WhisparrSyncRetryImport")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
-
-        endpoints.MapGet(FolderMappingsRoute,
-            (ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-                => ReadFolderMappingsAsync(principal, scopes, ct))
-            .WithName("WhisparrSyncGetFolderMappings")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
-
-        endpoints.MapPut(FolderMappingsRoute,
-            (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets, OptionsWriter options, LibraryRoots libraryRoots,
-             FolderAddressPort addressing, CancellationToken ct)
-                => SaveFolderMappingAsync(
-                    request, principal, targets, options, libraryRoots, addressing, ct))
-            .WithName("WhisparrSyncSaveFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
     }
@@ -187,218 +143,6 @@ internal static class SettingsEndpoints
                 await ProjectSettingsAsync(persisted, credentials, ct).ConfigureAwait(false),
                 SettingsProjector.ChoosesFromAnotherWhisparr(request, addressBefore)));
     }
-
-    // The configure tier, which is what Cove's own bulk extension-data route already requires to
-    // read these same stored values. The answer's size is the stored aggregate's, not the
-    // library's.
-    private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> ReadImportBannerAsync(
-        ICurrentPrincipalAccessor principal,
-        OptionsStore options,
-        CancellationToken ct)
-    {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var instance = stored.InstanceSettings;
-        return TypedResults.Ok(ImportBannerView.From(instance.ImportRefusals, stored.ImportHealth));
-    }
-
-    // Forgets what the page showed. A refusal recorded after the page read the banner stays listed,
-    // because nobody has seen it. Nothing is imported or retried.
-    private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
-        ImportBannerView shown,
-        ICurrentPrincipalAccessor principal,
-        OptionsWriter options,
-        CancellationToken ct)
-    {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        ArgumentNullException.ThrowIfNull(shown);
-
-        var persisted = await options.MutateAsync(
-            stored => stored with
-            {
-                InstanceSettings = stored.InstanceSettings with
-                {
-                    ImportRefusals = ImportRefusalProjector.Dismiss(
-                        stored.InstanceSettings.ImportRefusals, shown.Roots),
-                },
-                ImportHealth = stored.ImportHealth.RecordsContained > shown.RecordsContained
-                    ? stored.ImportHealth with
-                    {
-                        RecordsContained = stored.ImportHealth.RecordsContained - shown.RecordsContained,
-                    }
-                    : new ImportHealthAggregate(),
-            },
-            ct).ConfigureAwait(false);
-        return TypedResults.Ok(
-            ImportBannerView.From(persisted.InstanceSettings.ImportRefusals, persisted.ImportHealth));
-    }
-
-    // Runs the stored delivery through the same ingest the callback and the catch-up use, as System
-    // like they do: the caller names a listed refusal, not a library item, and the ingest's dedupe
-    // has to read the whole library whatever the caller may read.
-    private static async Task<Results<Ok<ImportRetryResult>, ForbiddenProblem>> RetryImportAsync(
-        ImportRetryRequest request,
-        ICurrentPrincipalAccessor principal,
-        IExtensionServiceScopeFactory scopes,
-        CancellationToken ct)
-    {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        ArgumentNullException.ThrowIfNull(request);
-
-        return TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-        {
-            var options = services.GetRequiredService<OptionsStore>();
-            var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-            var root = ImportRootRefusals.NormaliseRoot(request.Root);
-            var listed = stored.InstanceSettings.ImportRefusals
-                .FirstOrDefault(line => line.Root == root)
-                ?.NewestPaths.FirstOrDefault(entry => entry.Path == request.Path);
-            if (listed is not { Delivery: { } delivery })
-            {
-                return Answering(ImportRetryOutcome.NotRetryable, stored);
-            }
-
-            var outcome = await services.GetRequiredService<ImportCore>()
-                .IngestAsync(
-                    new ImportCandidate(
-                        delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
-                    {
-                        FollowsANewerRefusal = true,
-                    },
-                    ct)
-                .ConfigureAwait(false);
-
-            return Answering(
-                outcome switch
-                {
-                    ImportOutcome.InLibrary => ImportRetryOutcome.InLibrary,
-                    ImportOutcome.HeldForMetadataServer => ImportRetryOutcome.Held,
-                    ImportOutcome.RootFoldersNotRead or ImportOutcome.Refused or ImportOutcome.Failed
-                        => ImportRetryOutcome.Refused,
-                    _ => throw new UnreachableException(),
-                },
-                await options.LoadAsync(ct).ConfigureAwait(false));
-        }).ConfigureAwait(false));
-
-        static ImportRetryResult Answering(ImportRetryOutcome outcome, WhisparrSyncOptions after)
-            => new(
-                outcome,
-                ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.ImportHealth));
-    }
-
-    private static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
-        ReadFolderMappingsAsync(
-            ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-        => RoutePermissions.MayConfigure(principal)
-            ? TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
-                scopes,
-                services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
-                .ConfigureAwait(false))
-            : new ForbiddenProblem();
-
-    // A typed mapping is stored only where the probe found the library's own sample file at the
-    // size the library holds. A path taken on trust would attach the wrong file to a scene with
-    // nothing downstream to reveal it. A save that resolved also clears that root's stored
-    // refusal, so the next run does not report a refusal that no longer holds.
-    private static async Task<Results<Ok<FolderMappingSaveResult>, ForbiddenProblem>>
-        SaveFolderMappingAsync(
-            FolderMappingSaveRequest request,
-            ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            OptionsWriter options,
-            LibraryRoots libraryRoots,
-            FolderAddressPort addressing,
-            CancellationToken ct)
-    {
-        if (!RoutePermissions.MayConfigure(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        ArgumentNullException.ThrowIfNull(request);
-
-        // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
-        // removed.
-        if (string.IsNullOrWhiteSpace(request.InstancePath))
-        {
-            await StoreAsync(request.CoveRoot, mapping: null).ConfigureAwait(false);
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.Removed));
-        }
-
-        // The host's own spelling of the root, not the caller's: what is stored has to key the same
-        // way the sample-file read and the folder loop key it.
-        if (libraryRoots.Read().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
-            is not { } coveRoot)
-        {
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));
-        }
-
-        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
-        {
-            return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotConfigured));
-        }
-
-        var addressed = await addressing
-            .ProbeSuppliedRootAsync(target.Instance, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
-
-        if (addressed.InstancePath is not { } agreed)
-        {
-            return TypedResults.Ok(
-                Answering(
-                    FolderMappingSaveOutcome.Refused, addressed.Refusal, addressed.Tried));
-        }
-
-        // The spelling the probe verified rather than the one that was typed, so what is stored is
-        // what the instance answered to.
-        await StoreAsync(coveRoot, agreed).ConfigureAwait(false);
-
-        return TypedResults.Ok(
-            Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
-
-        Task StoreAsync(string root, string? mapping)
-            => options.MutateAsync(
-                stored => stored with
-                {
-                    InstanceSettings = stored.InstanceSettings with
-                    {
-                        OutboundMappings = OutboundRefusalProjector.WithMapping(
-                            stored.InstanceSettings.OutboundMappings,
-                            root,
-                            mapping),
-                        OutboundRefusals = mapping is null
-                            ? stored.InstanceSettings.OutboundRefusals
-                            : OutboundRefusalProjector.Fold(
-                                stored.InstanceSettings.OutboundRefusals,
-                                refused: null,
-                                [root]),
-                    },
-                },
-                ct);
-
-        static FolderMappingSaveResult Answering(
-            FolderMappingSaveOutcome outcome,
-            FolderAgreementRefusal? refusal = null,
-            IReadOnlyList<string>? tried = null)
-            => new(outcome, refusal, tried ?? []);
-    }
-
-    private static bool SameRoot(string? left, string? right)
-        => string.Equals(
-            ImportRootRefusals.NormaliseRoot(left),
-            ImportRootRefusals.NormaliseRoot(right),
-            StringComparison.Ordinal);
 
     private static async Task<WhisparrSyncSettingsView> ProjectSettingsAsync(
         WhisparrSyncOptions stored, CredentialPort credentials, CancellationToken ct)
