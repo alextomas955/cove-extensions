@@ -86,9 +86,10 @@ export function errorAnswer(
   status: 400 | 401 | 403 | 404 | 409 | 500 | 502 | 503,
   body?: ExtensionProblemDetails | CoveAuthorizationDenial | string,
 ): ErrorAnswer {
-  return typeof body === "object"
-    ? new ErrorAnswer(status, JSON.stringify(body), "application/json")
-    : new ErrorAnswer(status, body ?? null, "text/html");
+  if (typeof body !== "object") return new ErrorAnswer(status, body ?? null, "text/html");
+  // Cove writes its own denial as plain JSON, and a denial has no `type`.
+  const mediaType = "type" in body ? "application/problem+json" : "application/json";
+  return new ErrorAnswer(status, JSON.stringify(body), mediaType);
 }
 
 /** A success whose body the connection cut short. */
