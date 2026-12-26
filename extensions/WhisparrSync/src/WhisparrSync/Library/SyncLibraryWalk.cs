@@ -232,33 +232,28 @@ internal sealed class SyncLibraryWalk(
         };
 
     // The files the library has in one folder, given to the entries registered while the walk was in it.
-    // Paired by name, because Whisparr attaches nothing from a library whose file names it cannot parse.
+    // Paired by name, because Whisparr attaches nothing from a library whose file names it cannot parse. A
+    // folder with no path in Whisparr adds no reason here: the placing of its scenes gave one already.
     private async Task LinkFolderAsync(Walked walked, string folder, CancellationToken ct)
     {
         var (aim, pass, links) = walked;
-        if (links && walked.RegisteredHere.Count > 0)
+        if (links
+            && walked.RegisteredHere.Count > 0
+            && (await addressing.AddressAsync(pass.Whisparr.Instance, folder, ct).ConfigureAwait(false))
+                .InstancePath is { } onInstance)
         {
-            var addressed = await addressing.AddressAsync(pass.Whisparr.Instance, folder, ct)
-                .ConfigureAwait(false);
-            if (addressed.InstancePath is { } onInstance)
+            var byName = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
+            await foreach (var file in library.FileIdentitiesIn(folder, aim.Target.Source, ct)
+                .WithCancellation(ct)
+                .ConfigureAwait(false))
             {
-                var byName = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-                await foreach (var file in library.FileIdentitiesIn(folder, aim.Target.Source, ct)
-                    .WithCancellation(ct)
-                    .ConfigureAwait(false))
+                if (walked.RegisteredHere.TryGetValue(file.RemoteId, out var entry))
                 {
-                    if (walked.RegisteredHere.TryGetValue(file.RemoteId, out var entry))
-                    {
-                        byName[file.FileName] = entry;
-                    }
+                    byName[file.FileName] = entry;
                 }
+            }
 
-                await FolderImport.FilesAsync(pass, onInstance, byName, ct).ConfigureAwait(false);
-            }
-            else
-            {
-                pass.Tally.AddNotAddressed(addressed);
-            }
+            await FolderImport.FilesAsync(pass, onInstance, byName, ct).ConfigureAwait(false);
         }
 
         walked.RegisteredHere.Clear();

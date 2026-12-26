@@ -70,6 +70,19 @@ public sealed class RegistrationFollowsItsFilesTests
             said);
     }
 
+    [Fact]
+    public async Task AMovedSceneIsMonitoredToo()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
+
+        Assert.StartsWith(
+            "Nothing was added. 1 scene moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
+        Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // Whisparr forgets an import that waited when it restarted, and the scene is in its folder with no file.
     [Fact]
     public async Task ASceneInItsFolderWithNoFileGetsItsFileAgain()
@@ -140,6 +153,25 @@ public sealed class RegistrationFollowsItsFilesTests
                 .Where(sent => sent.Route == "command")
                 .SelectMany(sent => sent.Json!["files"]!.AsArray())
                 .Select(file => Text(file!, "path")));
+    }
+
+    // The reason that keeps the file from its folder is the one to say. The reader meets the other after it.
+    [Fact]
+    public async Task WhereNoFolderCanBeMadeInAPathWhisparrDoesNotSeeTheRunNamesTheFolderAlone()
+    {
+        await using var host = await SyncedAsync();
+        var unseen = host.AddLibraryFolder("/not/a/root/folder");
+        host.Whisparr.Knows(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(
+            unseen + "/unseen/other.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene));
+        WhisparrSyncHost.BlockLinksIn(unseen);
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith(
+            $"imported by Whisparr. Nothing under {unseen} was linked: Cove cannot write inside that library path.",
+            said,
+            StringComparison.Ordinal);
     }
 
     // The scene is recorded where none of its files are until a later run moves it, so the run fails. An

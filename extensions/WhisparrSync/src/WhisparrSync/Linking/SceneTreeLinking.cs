@@ -79,7 +79,14 @@ internal sealed class SceneTreeLinking(FolderAddressPort addressing, LibraryScen
             .ConfigureAwait(false);
         if (addressed.InstancePath is not { } onInstance)
         {
-            pass.Tally.AddNotAddressed(addressed);
+            if (addressed.Refusal is { } refusal)
+            {
+                pass.Tally.Add(new LinkRun
+                {
+                    AddressRefusals = [new FolderAddressRefusal(addressed.CoveRoot, refusal, addressed.Tried)],
+                });
+            }
+
             return null;
         }
 
