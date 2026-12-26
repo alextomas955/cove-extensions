@@ -322,7 +322,8 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // are being worked through.
     void whenRunEnds(jobId).then((last) => {
       void invalidateEntity(entity);
-      store.runEnded(entity, jobId, unshownResult(runOf(last), verb === "search"));
+      const isSearch = verb === "search";
+      store.runEnded(entity, jobId, unshownResult(runOf(last, isSearch), isSearch));
     });
   };
 

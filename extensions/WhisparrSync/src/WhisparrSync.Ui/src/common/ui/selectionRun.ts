@@ -121,7 +121,8 @@ async function reportWhenRunEnds(
   coveLinks: Promise<boolean>,
 ): Promise<void> {
   const page = window.location.href;
-  const result = unshownResult(runOf(await announceWhenRunEnds(kind, coveIds, jobId)), isSearch);
+  const last = await announceWhenRunEnds(kind, coveIds, jobId);
+  const result = unshownResult(runOf(last, isSearch), isSearch);
   if (result === null || window.location.href !== page) return;
   await stateOverSelection(
     coveIds.length,

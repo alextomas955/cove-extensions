@@ -7,6 +7,7 @@ import {
   RUN_FINISHED,
   RUN_RESULT_NOT_READ,
   RUN_WAS_CANCELLED,
+  SEARCH_RUN_WAS_CANCELLED,
 } from "../ui/copy";
 
 /** A run that is over. Its line is the job's own, or ours where the job wrote none. */
@@ -25,7 +26,7 @@ export type EndedRun = { readonly line: string } & (
 export type Run = { readonly kind: "underWay"; readonly queued: boolean } | EndedRun;
 
 /** @param status what Cove answers for the job, or null where it no longer answers for it */
-export function runOf(status: BulkJobStatus | null): Run {
+export function runOf(status: BulkJobStatus | null, isSearch = false): Run {
   switch (status?.status) {
     case undefined:
       return { kind: "unknown", line: RUN_RESULT_NOT_READ };
@@ -45,7 +46,10 @@ export function runOf(status: BulkJobStatus | null): Run {
       return {
         kind: "stopped",
         cancelled: true,
-        line: status.summary ?? status.error ?? RUN_WAS_CANCELLED,
+        line:
+          status.summary ??
+          status.error ??
+          (isSearch ? SEARCH_RUN_WAS_CANCELLED : RUN_WAS_CANCELLED),
       };
   }
 }

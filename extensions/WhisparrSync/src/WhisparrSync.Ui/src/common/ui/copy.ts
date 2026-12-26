@@ -85,6 +85,9 @@ export const RUN_DID_NOT_FINISH =
 /** A job that was cancelled before it reported anything. */
 export const RUN_WAS_CANCELLED = "The job was cancelled.";
 
+/** The same for a job that only searches. Whisparr keeps a search that Cove has already sent. */
+export const SEARCH_RUN_WAS_CANCELLED = `${RUN_WAS_CANCELLED} Whisparr can still start the search.`;
+
 /** A job whose status Cove no longer answers for. It can still run. */
 export const RUN_RESULT_NOT_READ =
   "Cove could not read the job's result. Check Settings → Operations → Jobs.";

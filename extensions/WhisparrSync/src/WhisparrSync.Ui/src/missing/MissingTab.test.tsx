@@ -901,27 +901,37 @@ test.each<[string, BulkJobStatus, string, string]>([
   },
 );
 
-test("a search for every ticked scene says that it started, and keeps the ticks", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
-  onRoute(
-    "GET",
-    "job-status/job-1",
+test.each<[string, BulkJobStatus, string, string]>([
+  [
+    "for every ticked scene says that it started",
     jobStatus("completed", {
       summary: "Whisparr is searching for 1 scene.",
       entitiesTotal: 1,
+      entitiesApplied: 1,
       entitiesRefused: 0,
       entitiesPassedOver: 0,
     }),
-  );
+    "Whisparr is searching for 1 scene.",
+    NEUTRAL,
+  ],
+  [
+    "that was cancelled says that Whisparr can still start it",
+    jobStatus("cancelled"),
+    "The job was cancelled. Whisparr can still start the search.",
+    AMBER,
+  ],
+])("a search %s, and keeps the ticks", async (_named, ended, said, color) => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", ended);
 
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
 
-  const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
-  expect(line.style.color).toBe(NEUTRAL);
+  const line = await within(selectionBar()).findByText(said);
+  expect(line.style.color).toBe(color);
 });
 
 test("a job whose status could not be followed keeps the ticks and says so", async () => {
