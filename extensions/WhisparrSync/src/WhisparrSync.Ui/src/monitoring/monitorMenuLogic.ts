@@ -44,8 +44,6 @@ import {
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SEARCH_ALL_MONITORED_DETAIL,
   SEARCHING_FOR_MONITORED_SCENES,
-  RUN_DID_NOT_FINISH,
-  RUN_FINISHED,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   SCOPE_ALL_SCENES,
@@ -61,6 +59,7 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
+import type { RunReport } from "../common/lib/runReport";
 import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
@@ -267,17 +266,9 @@ export interface AnsweredAction {
   readonly answer: MonitorActionAnswer;
 }
 
-/** The background run the last action started: queued, still going, completed, or stopped short. */
+/** The background run the last action started: queued, still going, or ended with its report. */
 export type EntityRun =
-  | { readonly state: "pending" }
-  | { readonly state: "running" }
-  | {
-      readonly state: "completed";
-      readonly summary: string | null;
-      /** A part of the job was refused, which its summary names. */
-      readonly refusedAPart: boolean;
-    }
-  | { readonly state: "stopped" };
+  { readonly state: "pending" | "running" } | ({ readonly state: "ended" } & RunReport);
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
@@ -427,8 +418,8 @@ function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind
  * What the last gesture leaves, or null where there is nothing to say.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
- * A direct change states what it left, unless the run it started failed. Any other run is reported
- * from its start, a completed one with its own result line.
+ * A direct change states what it left, unless the run it started ended with a problem. Any other run
+ * is reported from its start, and an ended one with its own line.
  *
  * @param answered the action the server answered, or null where it answered none
  * @param about the entity the gesture was for, and the source its read named, which a refusal
@@ -463,12 +454,8 @@ export function controlNotice({
   }
 
   const result = directResult(answered, about.kind);
-  if (result !== null) {
-    if (run?.state === "completed" && run.refusedAPart) {
-      return { mark: "problem", sentence: run.summary ?? RUN_FINISHED };
-    }
-    if (run?.state !== "stopped") return { mark: "done", sentence: result };
-  }
+  const endedInAProblem = run?.state === "ended" && run.tone === "problem";
+  if (result !== null && !endedInAProblem) return { mark: "done", sentence: result };
 
   switch (run?.state) {
     case undefined:
@@ -477,11 +464,8 @@ export function controlNotice({
       return { mark: "busy", sentence: RUN_IS_WAITING };
     case "running":
       return { mark: "busy", sentence: RUN_IS_RUNNING };
-    // A completed job can still have refused folders or failed scenes, which only its line says.
-    case "completed":
-      return { mark: "info", sentence: run.summary ?? RUN_FINISHED };
-    case "stopped":
-      return { mark: "problem", sentence: RUN_DID_NOT_FINISH };
+    case "ended":
+      return { mark: run.tone, sentence: run.line };
   }
 }
 

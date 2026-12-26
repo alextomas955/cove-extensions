@@ -826,8 +826,13 @@ test("Monitor whose answer Whisparr lost still says so over a monitored studio",
 test.each([
   [
     "stopped",
-    jobStatus("failed"),
-    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+    jobStatus("cancelled", "2 files linked, then stopped."),
+    "2 files linked, then stopped.",
+  ],
+  [
+    "failed with no summary",
+    { ...jobStatus("failed"), error: "Whisparr stopped answering." },
+    "Whisparr stopped answering.",
   ],
   [
     "left files unlinked",
