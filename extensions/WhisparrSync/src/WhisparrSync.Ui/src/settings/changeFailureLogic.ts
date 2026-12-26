@@ -1,7 +1,7 @@
 import type { SettingChangeOutcome } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import {
-  ACTION_DID_NOT_REACH_WHISPARR,
+  CHANGE_DID_NOT_FINISH,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   COULD_NOT_REACH_WHISPARR,
   INSTANCE_REFUSED,
@@ -21,7 +21,7 @@ export function hasFailed<TSent>(press: Press<TSent, unknown>): press is FailedP
 export function requestFailure(press: FailedPress<unknown>): string {
   return press.kind === "refused" && press.by === "permission"
     ? CHANGE_NEEDS_CONFIGURE_PERMISSION
-    : ACTION_DID_NOT_REACH_WHISPARR;
+    : CHANGE_DID_NOT_FINISH;
 }
 
 /** Why Whisparr did not take a change to a setting. */

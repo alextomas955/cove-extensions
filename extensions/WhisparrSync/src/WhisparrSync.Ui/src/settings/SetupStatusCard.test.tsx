@@ -233,7 +233,7 @@ test.each([
   {
     named: "Cove fails",
     answer: errorAnswer(500),
-    says: "Cove could not finish the change. Nothing was changed. Try again.",
+    says: "Cove could not finish the change. Try again.",
   },
 ] as const)("where $named, the button stays and the check says why", async ({ answer, says }) => {
   const user = userEvent.setup();
@@ -323,7 +323,7 @@ test("a change that landed though its answer was lost is reported as made", asyn
       'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
     ),
   ).toBeTruthy();
-  expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+  expect(screen.queryByText(/could not finish the change/)).toBeNull();
 });
 
 // The browser reads the setup again when the person comes back from Whisparr's own page.

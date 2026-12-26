@@ -229,7 +229,7 @@ test("a dismissed notice that gives way to a later offer says nothing under it",
 });
 
 test.each([
-  ["500", errorAnswer(500), "Cove could not finish the change. Nothing was changed. Try again."],
+  ["500", errorAnswer(500), "Cove could not finish the change. Try again."],
   [
     "403",
     errorAnswer(403, permissionDenial("extensions.configure")),

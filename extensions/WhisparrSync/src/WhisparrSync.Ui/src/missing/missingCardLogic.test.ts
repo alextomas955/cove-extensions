@@ -4,7 +4,7 @@ import { missingCard } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
-  ACTION_DID_NOT_REACH_WHISPARR,
+  CHANGE_DID_NOT_FINISH,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
@@ -86,7 +86,7 @@ describe("performer chips are capped and the rest become a count", () => {
 describe("what is stated beneath the action row", () => {
   const EXPECTED: Record<MissingSceneActionRefusal, { sentence: string; kind: string } | null> = {
     none: null,
-    didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
+    didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
     instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
     answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
     instanceOffersNoQualityProfile: {
@@ -131,7 +131,7 @@ describe("what is stated beneath the action row", () => {
 
   it("reads a request that produced no answer the same as one that reached nothing", () => {
     expect(cardActionLine({ ...CARD_ACTION_AT_REST, failed: true })).toEqual({
-      sentence: ACTION_DID_NOT_REACH_WHISPARR,
+      sentence: CHANGE_DID_NOT_FINISH,
       kind: "error",
     });
   });
@@ -144,7 +144,7 @@ describe("what is stated beneath the action row", () => {
       kind: "success",
     });
     expect(cardActionLine({ ...sent, failed: true })).toEqual({
-      sentence: ACTION_DID_NOT_REACH_WHISPARR,
+      sentence: CHANGE_DID_NOT_FINISH,
       kind: "error",
     });
   });

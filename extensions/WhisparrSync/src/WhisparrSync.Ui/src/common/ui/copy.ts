@@ -83,11 +83,11 @@ export const STATUS_NEEDS_VIDEOS_VIEW =
 /** The library page's status request failed, said where the count row reads it again. */
 export const STATUS_COULD_NOT_BE_READ = "Cove could not read the Whisparr status.";
 
-/** An action that did not finish. The failure can be in Cove's own route, so Whisparr is not named. */
-export const ACTION_DID_NOT_REACH_WHISPARR =
-  "Cove could not finish the change. Nothing was changed. Try again.";
-
-/** The same on a studio, performer or scene page, where Whisparr can still have made the change. */
+/**
+ * A change whose answer was lost, or that did not reach Whisparr. The failure can be in Cove's own
+ * route, so Whisparr is not named. Whisparr can still have made the change, so the sentence does not
+ * say that nothing was changed.
+ */
 export const CHANGE_DID_NOT_FINISH = "Cove could not finish the change. Try again.";
 
 /** Why a control whose job waits for other jobs cannot be pressed. */

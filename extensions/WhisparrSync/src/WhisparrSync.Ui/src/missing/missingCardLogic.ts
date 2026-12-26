@@ -1,6 +1,6 @@
 /** What one catalogue card draws, derived from the scene the server answered with. */
 import {
-  ACTION_DID_NOT_REACH_WHISPARR,
+  CHANGE_DID_NOT_FINISH,
   CHOSEN_QUALITY_PROFILE_GONE,
   fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
@@ -87,7 +87,7 @@ export interface CardLine {
 // through to no line. The muted answer reports an absence, not the instance declining.
 const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   none: null,
-  didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
+  didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
   instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
   answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
   instanceOffersNoQualityProfile: {
