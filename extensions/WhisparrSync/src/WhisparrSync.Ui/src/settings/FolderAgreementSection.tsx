@@ -379,7 +379,16 @@ function Withdraw({
   );
 }
 
-function PathField({ folders, line, answerId }: Readonly<FolderProps & WithAnswer>) {
+function PathField({
+  folders,
+  line,
+  answerId,
+}: Readonly<{
+  folders: UseFolderAgreement;
+  line: FolderAgreementRootLine;
+  /** The id of what the last save came to, which describes the field. */
+  answerId: string;
+}>) {
   const { root, mapping, state } = line;
   const { press } = folders;
   const path = folders.drafts[root] ?? pathInForce(line) ?? "";
@@ -438,7 +447,16 @@ function PathField({ folders, line, answerId }: Readonly<FolderProps & WithAnswe
   );
 }
 
-function SaveAnswer({ folders, line, ...props }: Readonly<FolderProps & { id: string }>) {
+function SaveAnswer({
+  folders,
+  line,
+  ...props
+}: Readonly<{
+  id: string;
+  folders: UseFolderAgreement;
+  line: FolderAgreementRootLine;
+  checkAgainOffered: boolean;
+}>) {
   const answer = folders.answers[line.root];
   // Remove this path goes away with the set path, and Save once the folder needs nothing and its
   // field is closed.
