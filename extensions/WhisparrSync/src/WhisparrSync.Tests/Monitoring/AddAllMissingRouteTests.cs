@@ -320,7 +320,8 @@ public sealed class AddAllMissingRouteTests
         AssertFailed(host, Stopped);
     }
 
-    // The settings page asks for the path of the folder from what the job recorded.
+    // The settings page asks for the path of the folder from what the job recorded. The file in it is not
+    // linked, which a completed job alone hides.
     [Fact]
     public async Task ALibraryFolderWhisparrDoesNotSeeIsRecordedForTheSettings()
     {
@@ -329,8 +330,9 @@ public sealed class AddAllMissingRouteTests
         await host.AddFileAsync(
             folder + "/unseen/unseen.mp4", await AddSceneAsync(host, ExampleLibrary.OtherScene));
 
-        await RunAsync(host);
+        var progress = await RunAsync(host);
 
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Equal(
             folder, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
     }
