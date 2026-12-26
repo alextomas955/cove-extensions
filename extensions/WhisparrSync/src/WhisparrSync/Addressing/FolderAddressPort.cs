@@ -200,7 +200,7 @@ internal sealed class FolderAddressPort(
     private async Task<FolderAgreementReading> ReadAgreementAsync(
         WhisparrInstance instance, string coveRoot, string? mapping, CancellationToken ct)
     {
-        var sample = await samples.ReadSampleFileAsync(coveRoot, ct).ConfigureAwait(false);
+        var sample = await samples.ReadSampleFileAsync(coveRoot, libraryRoots.Read(), ct).ConfigureAwait(false);
         if (sample is null)
         {
             return new FolderAgreementReading(

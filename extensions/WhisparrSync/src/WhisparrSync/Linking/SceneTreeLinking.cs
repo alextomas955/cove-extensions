@@ -57,7 +57,8 @@ internal sealed class SceneTreeLinking(
                 coveRoot,
                 remoteId,
                 onlyFile is null
-                    ? library.SceneFilePathsUnder(remoteId, pass.Target.Source, coveRoot, ct)
+                    ? library.SceneFilePathsUnder(
+                        remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
                     : OneFile(onlyFile),
                 ct)
             .ConfigureAwait(false);

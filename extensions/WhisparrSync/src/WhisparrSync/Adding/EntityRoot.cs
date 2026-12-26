@@ -1,7 +1,7 @@
 using Cove.Core.Entities;
+using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
@@ -41,9 +41,10 @@ internal sealed class EntityRoot(FolderAddressPort addressing, LibraryRoots libr
     {
         string? chosen = null;
         var atChosen = 0;
-        foreach (var coveRoot in libraryRoots.Read())
+        var coveRoots = libraryRoots.Read();
+        foreach (var coveRoot in coveRoots)
         {
-            var count = await EntityFolderPort.CountUnderAsync(toAdd, coveRoot, false, ct).ConfigureAwait(false);
+            var count = await toAdd.CountAsync(StoredPath.IsUnder(coveRoot, coveRoots), ct).ConfigureAwait(false);
 
             // Strictly greater, so the first root of a tie keeps the choice.
             if (count > atChosen)
@@ -69,7 +70,14 @@ internal sealed class EntityRoot(FolderAddressPort addressing, LibraryRoots libr
         }
 
         return (
-            await AtTheRootFolderHoldingMostAsync(chosen, atChosen, agreed, runWide, offered, toAdd, ct)
+            await AtTheRootFolderHoldingMostAsync(
+                    chosen,
+                    atChosen,
+                    agreed,
+                    runWide,
+                    offered,
+                    toAdd.Where(StoredPath.IsUnder(chosen, coveRoots)),
+                    ct)
                 .ConfigureAwait(false),
             null);
     }
@@ -84,30 +92,29 @@ internal sealed class EntityRoot(FolderAddressPort addressing, LibraryRoots libr
         string agreed,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> offered,
-        IQueryable<VideoFile> toAdd,
+        IQueryable<VideoFile> inCoveRoot,
         CancellationToken ct)
     {
         string[] instanceRoots = [.. offered.Select(one => one.Path)];
         var holdingAll = PathText.MostSpecificRoot(agreed, instanceRoots);
+        var inLibrary = instanceRoots
+            .Select(rootFolder => PathText.TailBelow(rootFolder, agreed) is { } tail
+                ? PathText.CandidateUnder(coveRoot, tail)
+                : null)
+            .ToArray();
+        string[] foldersInside = [.. inLibrary.OfType<string>()];
         var under = new List<(string RootFolder, int Files)>();
-        foreach (var rootFolder in instanceRoots)
+        foreach (var (rootFolder, sameInLibrary) in instanceRoots.Zip(inLibrary))
         {
             if (rootFolder == holdingAll)
             {
                 under.Add((rootFolder, atCoveRoot));
             }
-            else if (PathText.TailBelow(rootFolder, agreed) is { } tail
-                && PathText.CandidateUnder(coveRoot, tail) is { } inLibrary)
+            else if (sameInLibrary is { } folder)
             {
-                // Two root folders that differ only in case are two folders, each with its own files.
-                var ignoreCase = !instanceRoots.Any(other => other != rootFolder
-                    && string.Equals(
-                        PathText.PrefixOf(other),
-                        PathText.PrefixOf(rootFolder),
-                        StringComparison.OrdinalIgnoreCase));
                 under.Add((
                     rootFolder,
-                    await EntityFolderPort.CountUnderAsync(toAdd, inLibrary, ignoreCase, ct)
+                    await inCoveRoot.CountAsync(StoredPath.IsUnder(folder, foldersInside), ct)
                         .ConfigureAwait(false)));
             }
         }

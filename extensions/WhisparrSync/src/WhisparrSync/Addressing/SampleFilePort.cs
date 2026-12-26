@@ -28,23 +28,23 @@ internal sealed class SampleFilePort(DbContext db)
     // first files of a root, and the bound keeps an unmounted library from being walked whole.
     internal const int FilesLookedAt = 100;
 
-    /// <summary>One file under <paramref name="coveRoot"/>, or null where the root holds none.</summary>
+    /// <summary>
+    /// One file under <paramref name="coveRoot"/>, one of <paramref name="coveRoots"/>, or null where the
+    /// root holds none.
+    /// </summary>
     /// <remarks>
     /// A root holding no video file is not a misconfigured root. It has nothing to establish an
     /// agreement from and nothing to offer an instance either, so the absence is an answer.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
-    public async Task<SampleFile?> ReadSampleFileAsync(string coveRoot, CancellationToken ct)
+    public async Task<SampleFile?> ReadSampleFileAsync(
+        string coveRoot, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        // The stored path is the forward-slash form, so a root configured with the other separator
-        // would otherwise match nothing.
-        var prefix = PathText.PrefixOf(coveRoot);
-
         var first = await db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.Path.StartsWith(prefix))
+            .Where(StoredPath.IsUnder(coveRoot, coveRoots))
             .OrderBy(file => file.Path)
             .Select(file => new SampleFile(file.Path, file.Size))
             .Take(FilesLookedAt)

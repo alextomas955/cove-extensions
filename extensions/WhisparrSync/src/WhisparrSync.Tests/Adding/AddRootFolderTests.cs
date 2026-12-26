@@ -93,6 +93,46 @@ public sealed class AddRootFolderTests
         Assert.Equal([expected], RootFoldersNamed(host));
     }
 
+    // Windows takes a library path in any case. The files keep the case they were found in.
+    [Fact]
+    public async Task ALibraryPathInAnotherCaseThanItsFilesStillDecidesTheRootFolder()
+    {
+        await using var host = await StartAsync();
+        var folder = host.AddLibraryFolder("/mnt/two");
+        HoldsRootFolders(host, "/mnt/two");
+        await host.AddFileAsync(folder + "/1/scene.mp4", videoId: 1);
+        host.SpellInCapitals(folder);
+        await host.HoldSetupAsync();
+
+        await host.PressEntityAsync("monitor");
+
+        Assert.Equal(["/mnt/two"], RootFoldersNamed(host));
+    }
+
+    [Fact]
+    public async Task OfTwoLibraryPathsThatDifferOnlyInCaseEachHasItsOwnFiles()
+    {
+        await using var host = await StartAsync();
+        var one = host.AddLibraryFolder("/mnt/one");
+        var two = host.AddCapitalsOf(one, "/mnt/two");
+        HoldsRootFolders(host, "/mnt/one", "/mnt/two/clips", "/mnt/two/films");
+        foreach (var file in new[]
+        {
+            one + "/clips/1.mp4", one + "/clips/2.mp4", two + "/clips/3.mp4", two + "/films/4.mp4", two + "/films/5.mp4",
+        })
+        {
+            await host.AddFileAsync(file, videoId: 1);
+        }
+
+        await host.PutAsync<JsonObject>(
+            "addressing/folder-mappings", new { coveRoot = two, instancePath = "/mnt/two" });
+        await host.HoldSetupAsync();
+
+        await host.PressEntityAsync("monitor");
+
+        Assert.Equal(["/mnt/two/films"], RootFoldersNamed(host));
+    }
+
     // The studio's other files are in another library folder.
     [Fact]
     public async Task ASceneIsAddedAtTheRootFolderOfItsOwnFile()
