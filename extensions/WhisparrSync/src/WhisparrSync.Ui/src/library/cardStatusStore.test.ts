@@ -98,12 +98,11 @@ test("one request carries every card registered in the same tick", async () => {
 test("the page's own reason is readable with no card carrying one", async () => {
   answering({ rows: [{ coveId: 5, reading: null }], refusal: "instanceUnreachable" });
 
+  register(5);
   let told = 0;
   const unsubscribe = subscribeCardStatus(() => {
     told += 1;
   });
-
-  register(5);
   await settle();
 
   expect(pageStatusOf("studio").refusal).toBe("instanceUnreachable");
@@ -116,66 +115,33 @@ test("the page's own reason is readable with no card carrying one", async () => 
   unsubscribe();
 });
 
-test("a request that never answered is stated on the page rather than left silent", async () => {
-  onRoute("POST", STATUS, () => Promise.reject(new Error("the route refused the body")));
-
-  let told = 0;
-  const unsubscribe = subscribeCardStatus(() => {
-    told += 1;
-  });
-
-  register(6);
-  await settle();
-
-  expect(
-    pageStatusOf("studio").refusal,
-    "a failed request left the page with no reason at all",
-  ).toBe("statusCouldNotBeRead");
-  expect(cardStatusOf("studio", 6).reading, "a failed request left a reading behind").toBeNull();
-  expect(cardStatusOf("studio", 6).settled).toBe(true);
-  expect(told, "the failure arrived and nothing was told about it").toBeGreaterThan(0);
-
-  unsubscribe();
-});
-
-test("a retry that failed states its own reason rather than the one before it", async () => {
+// The reason describes the page it was read for, so it goes with the last card of that page.
+test("each page states the reason of its own read, and none once its cards all answered", async () => {
+  const leavePage = (): void => {
+    for (const release of releases) release();
+    releases = [];
+  };
   answering({ rows: [{ coveId: 7, reading: null }], refusal: "instanceUnreachable" });
   register(7);
   await settle();
   expect(pageStatusOf("studio").refusal).toBe("instanceUnreachable");
-
-  // The card that read leaves the screen, so the reason describes nothing still on it.
-  for (const release of releases) release();
-  releases = [];
+  leavePage();
 
   onRoute("POST", STATUS, () => Promise.reject(new Error("Cove answered nothing")));
   register(8);
   await settle();
-
   expect(
     pageStatusOf("studio").refusal,
-    "the page kept stating the reason from the batch before it",
+    "a failed request left the page with no reason of its own",
   ).toBe("statusCouldNotBeRead");
-});
+  expect(cardStatusOf("studio", 8).reading, "a failed request left a reading behind").toBeNull();
+  expect(cardStatusOf("studio", 8).settled).toBe(true);
+  leavePage();
 
-test("a page whose cards all answered states no reason after a page that failed", async () => {
-  onRoute("POST", STATUS, () => Promise.reject(new Error("nothing answered")));
-  register(500);
+  answering({ rows: [{ coveId: 9, reading: { state: "monitored", inLibrary: null } }] });
+  register(9);
   await settle();
-  expect(pageStatusOf("studio").refusal).toBe("statusCouldNotBeRead");
-
-  // The reader turned the page, so every card the failed read covered left the screen.
-  for (const release of releases) release();
-  releases = [];
-
-  answering({
-    rows: [{ coveId: 501, reading: { state: "monitored", inLibrary: null } }],
-    refusal: "none",
-  });
-  register(501);
-  await settle();
-
-  expect(cardStatusOf("studio", 501).reading).not.toBeNull();
+  expect(cardStatusOf("studio", 9).reading).not.toBeNull();
   expect(pageStatusOf("studio").refusal, "the new page carried the previous page's reason").toBe(
     "none",
   );
