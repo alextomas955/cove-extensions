@@ -39,6 +39,7 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
 
   // The value truncates, so the whole of it stays reachable in the title.
   const wide = screen.getAllByRole("definition")[1];
+  expect(wide.className).toContain("truncate");
   expect(wide.getAttribute("title")).toBe("Any but the very worst thing an indexer ever listed");
 });
 
