@@ -177,9 +177,10 @@ type Sections = Awaited<ReturnType<typeof mountWithSections>>["hook"]["result"][
 
 // The server drops its held setup reading once each of these routes has answered, whatever it
 // answered, so the surfaces that read the setup have to read it again.
-test.each<[string, () => void, (sections: Sections) => void]>([
+test.each<[string, string, () => void, (sections: Sections) => void]>([
   [
     "a settings save",
+    "PUT settings",
     () => {
       onRoute("PUT", "settings", errorAnswer(500));
     },
@@ -189,6 +190,7 @@ test.each<[string, () => void, (sections: Sections) => void]>([
   ],
   [
     "a connection test",
+    "POST connection/test",
     () => {
       onRoute("POST", "connection/test", errorAnswer(500));
     },
@@ -198,6 +200,7 @@ test.each<[string, () => void, (sections: Sections) => void]>([
   ],
   [
     "a callback registration",
+    "POST callback/register",
     () => {
       onRoute("POST", "callback/register", errorAnswer(500));
     },
@@ -207,6 +210,7 @@ test.each<[string, () => void, (sections: Sections) => void]>([
   ],
   [
     "a folder path save",
+    "PUT addressing/folder-mappings",
     () => {
       onRoute("PUT", "addressing/folder-mappings", errorAnswer(500));
     },
@@ -216,7 +220,7 @@ test.each<[string, () => void, (sections: Sections) => void]>([
   ],
 ])(
   "%s that failed still marks the held setup reading stale",
-  async (_named, failTheRoute, press) => {
+  async (_named, request, failTheRoute, press) => {
     const { hook, client } = await mountWithSections();
     const setupKey = whisparrSyncGetSetupCheckQueryKey();
     client.setQueryData(setupKey, SETUP_READY);
@@ -227,7 +231,11 @@ test.each<[string, () => void, (sections: Sections) => void]>([
     });
 
     await waitFor(() => {
-      expect(hostCalls.filter((call) => call.method !== "GET")).toHaveLength(1);
+      expect(
+        hostCalls
+          .filter((call) => call.method !== "GET")
+          .map((call) => `${call.method} ${call.route}`),
+      ).toEqual([request]);
       expect(client.getQueryState(setupKey)?.isInvalidated).toBe(true);
     });
   },
