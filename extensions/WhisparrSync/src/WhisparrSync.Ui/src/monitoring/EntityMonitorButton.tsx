@@ -42,7 +42,6 @@ import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { EntityMonitoringView } from "../wire";
 import {
   cannotBeUndone,
-  controlNotice,
   menuState,
   monitorConfirmation,
   monitorMenu,
@@ -57,6 +56,7 @@ import {
   type SelectableKind,
 } from "./monitorMenuLogic";
 import { useMonitoring } from "./useMonitoring";
+import { controlNotice } from "./monitorPressLogic";
 
 /**
  * Cove's own action-row button styling, copied from the host because it cannot be imported across

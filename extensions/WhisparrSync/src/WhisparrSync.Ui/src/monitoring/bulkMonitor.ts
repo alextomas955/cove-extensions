@@ -4,13 +4,8 @@ import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 import { whisparrSyncBulkMonitor } from "../wire";
 import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorButton";
-import {
-  bulkMonitorActions,
-  cannotBeUndone,
-  monitorConfirmation,
-  selectionTitle,
-  type SelectableKind,
-} from "./monitorMenuLogic";
+import { cannotBeUndone, monitorConfirmation, type SelectableKind } from "./monitorMenuLogic";
+import { bulkMonitorActions, selectionTitle } from "./bulkMonitorLogic";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural. The read route takes the singular, so the two spellings meet here.

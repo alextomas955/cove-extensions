@@ -28,14 +28,13 @@ import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { MonitorActionRoute, SelectableKind } from "./monitorMenuLogic";
 import {
   showsStateAskedFor,
   type MonitorAction,
   type MonitorActionAnswer,
-  type MonitorActionRoute,
   type MonitorPress,
-  type SelectableKind,
-} from "./monitorMenuLogic";
+} from "./monitorPressLogic";
 
 export interface Monitoring {
   readonly read: AsyncRead;
