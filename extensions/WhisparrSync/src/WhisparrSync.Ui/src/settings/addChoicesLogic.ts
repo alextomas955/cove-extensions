@@ -23,9 +23,9 @@ import {
 } from "./settingsCopy";
 
 /** The option that stands for the default, which stores no choice. */
-export const DEFAULT_VALUE = "";
+const DEFAULT_VALUE = "";
 
-export interface AddChoiceOption {
+interface AddChoiceOption {
   readonly value: string;
   readonly label: string;
   /** It can stay chosen, and cannot be chosen again. */
