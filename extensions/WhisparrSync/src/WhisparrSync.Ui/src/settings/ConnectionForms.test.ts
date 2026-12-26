@@ -15,7 +15,7 @@ import {
 } from "./settingsCopy";
 import { CONNECTED, STORED_SETTINGS, WHISPARR_VERSION } from "../common/lib/testAnswers";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
-import { ConnectionControls } from "./ConnectionSection";
+import { ConnectionControls } from "./ConnectionForms";
 import type { TransientTest } from "./connectLogic";
 import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
 

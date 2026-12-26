@@ -24,7 +24,7 @@ import type {
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
-const { SetupStatusSection } = await import("./SetupStatusSection");
+const { SetupStatusCard } = await import("./SetupStatusCard");
 const { useSetupCheck } = await import("./useSetupCheck");
 
 const SETTINGS: WhisparrSyncSettingsView = {
@@ -53,7 +53,7 @@ function Status({
   onGoToSync?: (() => void) | null;
 }>) {
   return (
-    <SetupStatusSection
+    <SetupStatusCard
       setup={useSetupCheck()}
       settings={SETTINGS}
       now={Date.parse("2026-12-01T09:00:00Z")}

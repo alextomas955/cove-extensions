@@ -19,7 +19,7 @@ import { FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 
-export interface SetupSteps {
+export interface SetupProgress {
   readonly connect: StepState;
   readonly webhook: StepState;
   readonly checks: StepState;
@@ -40,7 +40,7 @@ export interface SetupSteps {
  *
  * @param items the reading's checks, or none while no connection is stored
  */
-export function setupSteps(items: readonly SetupCheckItem[]): SetupSteps {
+export function setupSteps(items: readonly SetupCheckItem[]): SetupProgress {
   const connected = items.some((item) => item.kind === "connection" && settled(item));
   const registered = items.some((item) => item.kind === "callback" && settled(item));
   const rest = items.filter((item) => item.kind !== "connection" && item.kind !== "callback");

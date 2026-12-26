@@ -25,15 +25,16 @@ import {
 } from "./settingsCopy";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { TRY_AGAIN } from "../common/ui/copy";
+import { SETUP_TITLE, TRY_AGAIN } from "../common/ui/copy";
 import { ConnectionRow } from "./ConnectionRow";
-import { ConnectionControls } from "./ConnectionSection";
+import { ConnectForm, ConnectionControls } from "./ConnectionForms";
 import { FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
 import { LibraryPathsRow } from "./LibraryPathsRow";
 import { RenamingNotice } from "./RenamingNotice";
 import { SettingsCard } from "./SettingsCard";
-import { LIBRARY_SYNC_ID, SetupStatusSection } from "./SetupStatusSection";
+import { LIBRARY_SYNC_ID, SetupStatusCard } from "./SetupStatusCard";
+import { SetupSteps } from "./SetupSteps";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
 import { whisparrBase } from "./addressLogic";
@@ -119,25 +120,30 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
     <div className="space-y-4">
       {isFirstRun(settings) ? (
         <>
-          <SetupStatusSection
-            connect={{
-              settings,
-              draft: form.draft,
-              test: form.test,
-              save: form.save,
-              onAddressChange: form.editAddress,
-              onKeyChange: form.editKey,
-              onWebAddressChange: form.editWebAddress,
-              signInNote: view !== null && !view.registrationIsSafe,
-              // A first Connect also registers the webhook, so setup asks for one press. It does
-              // not where the status was not read, because then no sign-in note was shown.
-              onConnect: () => {
-                form.connect(() => {
-                  if (view !== null) registration.connect();
-                });
-              },
-            }}
-          />
+          <SectionCard title={SETUP_TITLE}>
+            <SetupSteps
+              steps={setupSteps([])}
+              connect={
+                <ConnectForm
+                  settings={settings}
+                  draft={form.draft}
+                  test={form.test}
+                  save={form.save}
+                  onAddressChange={form.editAddress}
+                  onKeyChange={form.editKey}
+                  onWebAddressChange={form.editWebAddress}
+                  signInNote={view !== null && !view.registrationIsSafe}
+                  // A first Connect also registers the webhook, so setup asks for one press. It
+                  // does not where the status was not read, because then no sign-in note was shown.
+                  onConnect={() => {
+                    form.connect(() => {
+                      if (view !== null) registration.connect();
+                    });
+                  }}
+                />
+              }
+            />
+          </SectionCard>
           <Banner settings={settings} />
         </>
       ) : (
@@ -234,11 +240,11 @@ function Connected({
 
       <Banner settings={settings} />
 
-      <SetupStatusSection
+      <SetupStatusCard
         setup={setup}
         settings={settings}
         now={now}
-        registration={{ view: registration.view, readFailed: registration.readFailed }}
+        registration={registration}
         connectionControls={connecting ? connectionControls : null}
         testAnswered={form.test.phase === "answered"}
         webhookForm={registers ? webhookForm : null}
