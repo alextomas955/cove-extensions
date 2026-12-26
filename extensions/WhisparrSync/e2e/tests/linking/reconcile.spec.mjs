@@ -1,27 +1,7 @@
-// Taking back a name this extension wrote, and only that.
+// Taking back a name this extension wrote, and only that. The folder an entity has in the tree holds a
+// second name for each of its library files, and a run takes away the name of a file that is gone.
 //
-// The folder an entity has in the tree holds a second name for each of its library files. This
-// drives the three things that can happen to one of those files - it is renamed, it is moved, it is
-// deleted - and the one thing that can happen to the folder that is nobody's business of this
-// product's: a file it did not put there. It ends on the deletion that takes an entity's LAST file,
-// which leaves the entity owning nothing and therefore out of reach of any walk over what the
-// library holds.
-//
-// Why a rename is driven against the filesystem. A rename by the reader, a rename by the Renamer
-// and a move within one drive are one act down there: the name changes and the identity does not.
-// So driving `mv` tests what driving the Renamer would, and needs no second extension installed.
-// Cove's own move route is driven as well, because that is the case where the library's record
-// follows the file and the product reads it at its new path.
-//
-// Why the evidence is a shell. Cove cannot see the tree; the ignore file at its root is what keeps
-// the host's scan out. There is no route that answers what is in there, and identity is what tells
-// a second NAME for a file from a second COPY of it.
-//
-// What this does not establish. The sentence a run carries when it finds files it did not compose.
-// The backend suite asserts it against the line itself.
-//
-// If this spec goes red, read the run log for a container-not-running line before debugging the
-// product. A red end-to-end run in this repository is usually the Cove container dying.
+// The tree is read through a shell, because the ignore file at its root hides it from Cove.
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -55,12 +35,11 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  // Two files, because a deletion below takes one of them away and an entity that owns none is
-  // no longer an entity the library pass walks.
+  // Two files, because the library pass does not walk an entity that owns none.
   const second = await owned.ownAnother();
   const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 
-  // Both were written moments ago, and this journey is about names rather than about the clock.
+  // A run keeps a name whose file changed recently.
   const library = await mediaUnder(cove, COVE_SHARED);
   for (const path of library) {
     await changedLongAgo(cove, path);
@@ -78,7 +57,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
   ).toBe(2);
   const filesBefore = await distinctMediaUnder(cove, COVE_SHARED);
 
-  // A move the library's own record follows, which is what the Renamer leaves behind.
+  // A move that Cove's record follows, as the Renamer's does.
   await cove.exec(["mkdir", "-p", MOVED_TO], { user: "root" });
   await cove.exec(["chown", "cove:cove", MOVED_TO], { user: "root" });
   const moving = await api.post("/api/files/move", {
@@ -96,8 +75,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "a move within one drive changed the names in the folder, so the pairing is following paths",
   ).toEqual(linked);
 
-  // A rename the library's record does not follow, which is what a reader renaming a file in a
-  // file manager leaves behind.
+  // A rename that Cove's record does not follow, as one in a file manager.
   const renamed = await fileOf(api, owned.video.id);
   const whereItActuallyIs = `${renamed.path.slice(0, -4)} renamed.mp4`;
   await renameOnDisk(cove, renamed.path, whereItActuallyIs);
@@ -113,8 +91,6 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "the number of files under the library root changed, so something was copied",
   ).toBe(filesBefore);
 
-  // The reader throws one of the files away. Its link is then the only thing holding its bytes,
-  // which is the state this whole capability exists to be able to end.
   const gone = await fileOf(api, second.id);
   const goneLink = linkNameOf(await identityOf(cove, gone.path), ".mp4");
   expect(linked, `no name in ${entityFolder} spells the identity of ${gone.path}`).toContain(
@@ -127,8 +103,7 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     deleted.status,
     `Cove would not delete the video: ${String(deleted.text).slice(0, 300)}`,
   ).toBeLessThan(300);
-  // Polled: the row goes with the request and the file behind it goes on the host's own
-  // schedule, so one reading straight after the call is a reading of the race.
+  // Polled, because Cove deletes the file some time after it answers.
   const { settled } = await attemptUntil(
     async (_signal, record) => {
       const read = await identityOf(cove, gone.path);
@@ -158,9 +133,8 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "the bytes the removed link was holding are still on the reader's disk",
   ).toBe(filesBefore - 1);
 
-  // The case the check exists for: a file this product did not write, as a download the
-  // instance imported and the placement refused leaves one. Every other reading says take it -
-  // one name, no library row, and older than any window.
+  // A download that Whisparr imported and Cove refused leaves such a file. It has one name, no row in
+  // the library and an old date, so only its name keeps it.
   const left = await leaveAFileIn(
     cove,
     entityFolder,
@@ -174,12 +148,8 @@ test("a rename and a move leave the links alone, a deleted file gives its bytes 
     "a file this product did not put in the folder was taken away, and it was the only copy",
   ).not.toBeNull();
 
-  // The reader throws the entity's LAST file away. The entity then owns nothing, so nothing
-  // offers it to a run that walks what the library holds, and the name in its folder is the
-  // only thing left holding the bytes of the file that was deleted.
-  //
-  // The row and the file go separately because Cove's record of this one still names the path
-  // it had before the rename above, which is what a rename the library does not follow leaves.
+  // The entity's last file, which takes the entity out of any walk over what the library holds. The
+  // row and the file go separately, because Cove's record still names the path from before the rename.
   const lastLink = linkNameOf(await identityOf(cove, whereItActuallyIs), ".mp4");
   const emptied = await api.delete(`/api/videos/${String(owned.video.id)}`);
   expect(
