@@ -248,6 +248,14 @@ internal sealed class MonitorHost : IAsyncDisposable
         var host = new MonitorHost { Setup = setup ?? Ready };
         (host._db, host._connection) = await CoveContextFactory.CreateSqliteContextAsync();
 
+        // Cove's own database compares letter case in LIKE, and SQLite does not unless told to.
+        using (var likeCove = host._connection.CreateCommand())
+        {
+            likeCove.CommandText = "PRAGMA case_sensitive_like = ON";
+            await likeCove.ExecuteNonQueryAsync(TestCt);
+        }
+
+
         // Each entity read answers twice: not held, then held and monitored. That is one instance
         // acting on the add between the two reads, and it is what the monitor path's own read-back
         // then classifies the outcome from. A single answer would describe an instance that took the
@@ -1063,16 +1071,17 @@ internal sealed class MonitorHost : IAsyncDisposable
         : IEntityFolderPort
     {
         public Task<int> FilesUnderAsync(
-            WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
+            WhisparrEntityKind kind, int coveId, string coveRoot, bool ignoreCase, CancellationToken ct)
         {
             counts.Add(coveRoot);
-            return held.FilesUnderAsync(kind, coveId, coveRoot, ct);
+            return held.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
         }
 
-        public Task<int> VideoFilesUnderAsync(int videoId, string coveRoot, CancellationToken ct)
+        public Task<int> VideoFilesUnderAsync(
+            int videoId, string coveRoot, bool ignoreCase, CancellationToken ct)
         {
             counts.Add(coveRoot);
-            return held.VideoFilesUnderAsync(videoId, coveRoot, ct);
+            return held.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
         }
     }
 }

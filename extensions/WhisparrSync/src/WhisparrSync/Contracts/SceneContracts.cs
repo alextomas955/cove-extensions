@@ -60,7 +60,8 @@ public enum SceneRefusalKind
 
     /// <summary>
     /// The library folder this scene's own files sit in is one the instance has agreed no spelling
-    /// for, or none of the instance's root folders holds those files, so no add can be composed.
+    /// for, or one with none of the instance's root folders inside it or around it, so no add can be
+    /// composed.
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceOffersNoRootFolder"/>, which is the instance offering no

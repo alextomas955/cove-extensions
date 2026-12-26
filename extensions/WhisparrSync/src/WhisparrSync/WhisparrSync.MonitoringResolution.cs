@@ -142,13 +142,15 @@ public sealed partial class WhisparrSync
             SetScope: null,
             MonitorAt: null);
 
-    private static Func<IEntityFolderPort, string, CancellationToken, Task<int>> FilesOfEntity(
+    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
         WhisparrEntityKind kind, int coveId)
-        => (files, coveRoot, ct) => files.FilesUnderAsync(kind, coveId, coveRoot, ct);
+        => (files, coveRoot, ignoreCase, ct)
+            => files.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
 
-    private static Func<IEntityFolderPort, string, CancellationToken, Task<int>> FilesOfVideo(
+    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
         int videoId)
-        => (files, coveRoot, ct) => files.VideoFilesUnderAsync(videoId, coveRoot, ct);
+        => (files, coveRoot, ignoreCase, ct)
+            => files.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
 
     // The count is taken inside a System scope. Cove's per-principal query filters answer a reader
     // with the rows that reader can see, so a count taken as the caller would report an entity that
@@ -159,7 +161,7 @@ public sealed partial class WhisparrSync
         EntityRootThrough(
             IServiceScopeFactory scopes,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder)
+            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => async (runWide, instanceRoots, ct) =>
         {
             var readings = new List<AddressedFolder>();
@@ -184,7 +186,7 @@ public sealed partial class WhisparrSync
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder)
+            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => (runWide, instanceRoots, ct) =>
             ComposeWithEntityRootAsync(
                 services, target, countUnder, runWide, instanceRoots, observe: null, ct);
@@ -196,7 +198,7 @@ public sealed partial class WhisparrSync
     private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
-        Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder,
+        Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
         AddDefaults runWide,
         IReadOnlyList<string> instanceRoots,
         Action<AddressedFolder>? observe,
@@ -210,7 +212,7 @@ public sealed partial class WhisparrSync
             runWide,
             instanceRoots,
             services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
-            (coveRoot, countCt) => countUnder(files, coveRoot, countCt),
+            (folder, ignoreCase, countCt) => countUnder(files, folder, ignoreCase, countCt),
             observe is null
                 ? agreedRoot
                 : async (coveRoot, addressCt) =>

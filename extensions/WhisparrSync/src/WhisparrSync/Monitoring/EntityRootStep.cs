@@ -16,7 +16,8 @@ namespace WhisparrSync.Monitoring;
 //
 // The instance refuses an add at a path that is not exactly one of its root folders, and a library
 // root need not be one: a root folder can be inside it, or hold it. So the add names the root folder
-// that holds the files, never the library root's own path.
+// that holds the files, or one inside the library root where none does, never the library root's own
+// path.
 internal static class EntityRootStep
 {
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
@@ -26,7 +27,7 @@ internal static class EntityRootStep
         AddDefaults runWide,
         IReadOnlyList<string> instanceRoots,
         IReadOnlyList<string> coveRoots,
-        Func<string, CancellationToken, Task<int>> countUnder,
+        Func<string, bool, CancellationToken, Task<int>> countUnder,
         Func<string, CancellationToken, Task<AddressedFolder>> agreedRoot,
         CancellationToken ct)
     {
@@ -40,7 +41,7 @@ internal static class EntityRootStep
         var atChosen = 0;
         foreach (var coveRoot in coveRoots)
         {
-            var count = await countUnder(coveRoot, ct).ConfigureAwait(false);
+            var count = await countUnder(coveRoot, false, ct).ConfigureAwait(false);
 
             // Strictly greater, so the first root of a tie keeps the choice.
             if (count > atChosen)
@@ -65,14 +66,17 @@ internal static class EntityRootStep
             : AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
     }
 
-    // Null where no root folder holds any of the files under this library root. One count per root
-    // folder inside the library root, and none where there is no such folder.
+    // Files can be in the library root and in none of its root folders: a download for a scene with no
+    // file is placed at the top of the library root. The first root folder inside it then answers.
+    // Null where no root folder is inside the library root or holds it.
+    //
+    // One count per root folder inside the library root, and none where there is no such folder.
     private static async Task<string?> RootFolderHoldingMostAsync(
         string coveRoot,
         int atCoveRoot,
         string agreed,
         IReadOnlyList<string> instanceRoots,
-        Func<string, CancellationToken, Task<int>> countUnder,
+        Func<string, bool, CancellationToken, Task<int>> countUnder,
         CancellationToken ct)
     {
         var holdingAll = PathCandidateGuard.MostSpecificRoot(agreed, instanceRoots);
@@ -86,7 +90,14 @@ internal static class EntityRootStep
             else if (PathCandidateGuard.TailBelow(rootFolder, agreed) is { } tail
                 && PathCandidateGuard.CandidateUnder(coveRoot, tail) is { } inLibrary)
             {
-                under.Add((rootFolder, await countUnder(inLibrary, ct).ConfigureAwait(false)));
+                // Two root folders that differ only in case are two folders, each with its own files.
+                var ignoreCase = !instanceRoots.Any(other => other != rootFolder
+                    && string.Equals(
+                        PathCandidateGuard.PrefixOf(other),
+                        PathCandidateGuard.PrefixOf(rootFolder),
+                        StringComparison.OrdinalIgnoreCase));
+                under.Add((
+                    rootFolder, await countUnder(inLibrary, ignoreCase, ct).ConfigureAwait(false)));
             }
         }
 
@@ -98,7 +109,8 @@ internal static class EntityRootStep
             var deeper = under
                 .Where(other => rootFolder == PathCandidateGuard.MostSpecificRoot(
                     other.RootFolder,
-                    [.. under.Select(one => one.RootFolder).Where(one => one != other.RootFolder)]))
+                    [.. under.Select(one => one.RootFolder)
+                        .Where(one => PathCandidateGuard.TailBelow(other.RootFolder, one) is not null)]))
                 .Sum(other => other.Files);
 
             // Strictly greater, so the first root folder of a tie keeps the choice.
@@ -109,6 +121,6 @@ internal static class EntityRootStep
             }
         }
 
-        return most;
+        return most ?? under.Select(one => one.RootFolder).FirstOrDefault();
     }
 }

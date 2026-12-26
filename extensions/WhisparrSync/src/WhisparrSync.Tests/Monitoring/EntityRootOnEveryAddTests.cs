@@ -284,17 +284,67 @@ public sealed class EntityRootOnEveryAddTests
         Assert.Equal(RootFolderInside, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
 
+    // A download is placed at the top of the library path when its scene has no file yet, so an entity
+    // can have files that are in no root folder.
     [Fact]
-    public async Task AStudioWhoseFilesAreInNoRootFolderInsideTheLibraryPathIsNotAdded()
+    public async Task AStudioWhoseFilesAreInNoRootFolderIsAddedAtTheFirstOneInsideTheLibraryPath()
     {
         await using var fixture = await StudioFixture.CreateAsync(
-            instanceRoots: [FirstInstanceRoot, SecondInstanceRoot + "/Another Studio"]);
+            instanceRoots:
+            [
+                FirstInstanceRoot, SecondInstanceRoot + "/Another Studio", SecondInstanceRoot + "/A Third",
+            ]);
+        await fixture.StateTheLibraryPathAsync();
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+
+        Assert.Equal(
+            SecondInstanceRoot + "/Another Studio", RootOn(fixture.SingleAdd("api/v5/studio")));
+    }
+
+    [Fact]
+    public async Task AStudioInALibraryPathWithNoRootFolderInsideItOrAroundItIsNotAdded()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: [FirstInstanceRoot, "/i-downloads-p/other"]);
         await fixture.StateTheLibraryPathAsync();
 
         var view = await fixture.Host.MonitorAsync("studio", fixture.StudioId);
 
         Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, view.Refusal);
         Assert.DoesNotContain(fixture.Sent, call => call.Path.EndsWith("/studio", StringComparison.Ordinal));
+    }
+
+    // Whisparr stores a root folder as it was typed. Where file names ignore case, that can differ
+    // from the name Cove read from the disk.
+    [Fact]
+    public async Task ARootFolderSpelledInAnotherCaseStillHoldsTheFiles()
+    {
+        var typed = SecondInstanceRoot + "/exploited college girls";
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: [FirstInstanceRoot, SecondInstanceRoot + "/Another Studio", typed]);
+        await fixture.StateTheLibraryPathAsync();
+        var videoId = await fixture.Host.SeedStudioSceneAsync(
+            fixture.StudioId, MonitorHost.StoredEndpoint, FirstScene);
+        await fixture.Host.SeedSceneFileAsync(videoId, Folder);
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+        await fixture.Host.SceneActionAsync(videoId, "add");
+
+        Assert.Equal(typed, RootOn(fixture.SingleAdd("api/v5/studio")));
+        Assert.Equal(typed, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
+    }
+
+    [Fact]
+    public async Task OfTwoRootFoldersThatDifferOnlyInCaseTheOneTheLibraryPathIsAtIsNamed()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: ["/i-downloads-p/Videos", SecondInstanceRoot]);
+        await fixture.StateTheLibraryPathAsync();
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd("api/v5/studio")));
     }
 
     private static async Task<MissingTrackResult> TrackAsync(StudioFixture fixture)
