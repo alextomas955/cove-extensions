@@ -1233,6 +1233,42 @@ test("a refused add names the page's source, and opening the panel again clears 
   expect(screen.queryByText(refusal)).toBeNull();
 });
 
+test("an add with no answer says it did not take", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("POST", "entity/studio/7/missing/track", errorAnswer(500));
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(
+    await screen.findByText("Whisparr did not add this studio. Nothing was changed. Try again."),
+  ).toBeDefined();
+});
+
+test("an add sends the way the person confirmed", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "added",
+    refusal: "none",
+    goneQualityProfile: null,
+    libraryPath: null,
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Monitor new releases/ }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Monitor new releases" }),
+  );
+
+  await waitFor(() => {
+    expect(callsTo("POST", "entity/studio/7/missing/track").map((call) => call.body)).toEqual([
+      { mode: "monitorNewReleases" },
+    ]);
+  });
+});
+
 test("an add Whisparr took and Cove could not confirm says so and reads the tab again", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
