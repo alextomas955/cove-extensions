@@ -79,10 +79,12 @@ public sealed partial class WhisparrSync
         }
     }
 
+    private const string NothingLinked = "No files were linked.";
+
     private static string NothingLinkedSentence(bool markListed)
         => markListed
             ? "No files were linked and the older scenes were not monitored."
-            : "No files were linked.";
+            : NothingLinked;
 
     // One scene a reader asked to link. A setup check that failed is this run's whole result, so it
     // fails with that reason rather than ending as a link that worked.
@@ -121,7 +123,9 @@ public sealed partial class WhisparrSync
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
-        if (run.LeftFilesUnlinked)
+        // The reader named these scenes, so one Whisparr has no entry for is work left undone. An
+        // entity's run passes over such scenes, because its scope can leave them out on purpose.
+        if (run.LeftFilesUnlinked || run.ScenesWithoutAnEntry > 0)
         {
             ReflectOwnedJob.ReportUnfinished(progress);
         }
@@ -194,7 +198,7 @@ public sealed partial class WhisparrSync
     {
         if (target.Source is not { } source)
         {
-            throw new InvalidOperationException(SourceNotRead);
+            throw new InvalidOperationException(NothingLinked + " " + RunRefusal.SourceNotRead);
         }
 
         return new EntityLinkAiming(

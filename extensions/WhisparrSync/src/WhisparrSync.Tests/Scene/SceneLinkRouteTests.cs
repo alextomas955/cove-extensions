@@ -86,11 +86,14 @@ public sealed class SceneLinkRouteTests
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
 
-        var line = await RunAsync(host, coveId);
+        await LinkAsync(host, coveId);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
             "Some files were not linked. Whisparr does not have their scenes.",
-            line);
+            Assert.Single(progress.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Empty(host.TreeLinks.Links);
         Assert.DoesNotContain(
             host.Client.Verbs,
@@ -121,6 +124,25 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Empty(host.Client.Verbs);
+    }
+
+    [Fact]
+    public async Task ARunThatCannotReadTheMetadataSourceSaysNoFilesWereLinked()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""));
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await LinkAsync(host, coveId);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+
+        Assert.Equal(
+            "No files were linked. Cove could not read which metadata source Whisparr uses.",
+            failure.Message);
     }
 
     [Fact]

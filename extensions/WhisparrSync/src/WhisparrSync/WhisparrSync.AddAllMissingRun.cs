@@ -67,7 +67,7 @@ public sealed partial class WhisparrSync
             if (refused is not null)
             {
                 leftWorkUndone = true;
-                return "No files were linked. " + refused;
+                return NothingLinked + " " + refused;
             }
 
             var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(linkAddress), progress, ct)
