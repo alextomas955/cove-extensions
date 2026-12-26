@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync;
@@ -45,8 +46,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SetupSettingRoute,
             (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, CancellationToken ct)
-                => ChangeSetupSettingAsync(request, principal, whisparr, ct))
+             WhisparrAccess whisparr, SerialGate<SettingChange> gate, CancellationToken ct)
+                => ChangeSetupSettingAsync(request, principal, whisparr, gate, ct))
             .WithName("WhisparrSyncChangeSetupSetting")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -120,6 +121,7 @@ public sealed partial class WhisparrSync
         SetupSettingRequest request,
         ICurrentPrincipalAccessor principal,
         WhisparrAccess whisparr,
+        SerialGate<SettingChange> gate,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -134,7 +136,7 @@ public sealed partial class WhisparrSync
             : SettingChange.MediaManagement(SetupCheck.HardLinkSetting, enabled: true);
         return TypedResults.Ok(new SetupSettingResult(
             await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is { } binding
-                ? await change.ApplyAsync(whisparr, binding, ct).ConfigureAwait(false)
+                ? await change.ApplyAsync(gate, whisparr, binding, ct).ConfigureAwait(false)
                 : SettingChangeOutcome.NotAnswered));
     }
 

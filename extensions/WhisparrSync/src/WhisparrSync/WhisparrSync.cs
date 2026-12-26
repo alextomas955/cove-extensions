@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
@@ -98,12 +99,14 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<EntityFolderPort>();
         services.AddScoped<EntitySceneIdentityPort>();
 
-        // Singletons because each holds state spanning more than one request. Per scope the write
-        // gate would serialise nothing, the registration gate would not close a window spanning two
-        // requests, a locked metadata source would be asked for again on every request, the root cache would take a reading per delivered file, and the preview slot
-        // would be filled by a background run the later reader never sees.
+        // Singletons because each holds state spanning more than one request. Per scope a gate would
+        // hold back no other request, a locked metadata source would be asked for again on every
+        // request, the root cache would take a reading per delivered file, and the preview slot would
+        // be filled by a background run the later reader never sees.
         services.AddSingleton<OptionsWriteGate>();
-        services.AddSingleton<RegistrationGate>();
+        services.AddSingleton<SerialGate<NotificationPort>>();
+        services.AddSingleton<SerialGate<ImportCore>>();
+        services.AddSingleton<SerialGate<SettingChange>>();
         services.AddSingleton<MetadataSourcePort>();
         services.AddSingleton<ReportedRootCache>();
         services.AddSingleton<SyncPreviewCache>();
@@ -138,6 +141,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<OptionsWriting>(),
             services.GetRequiredService<ImportFollowUp>(),
             services.GetRequiredService<ProviderEndpointPort>(),
+            services.GetRequiredService<SerialGate<ImportCore>>(),
             _log));
 
         services.AddScoped<ListedPerformerPort>();

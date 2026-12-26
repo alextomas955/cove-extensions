@@ -5,9 +5,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Whisparr5.Net.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
+using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -34,7 +36,9 @@ public sealed class CompositionTests
     // Each holds what a later request, or the worker, reads. One for each scope would hold nothing.
     [Theory]
     [InlineData(typeof(GeneratedClientRegistry))]
-    [InlineData(typeof(RegistrationGate))]
+    [InlineData(typeof(SerialGate<NotificationPort>))]
+    [InlineData(typeof(SerialGate<ImportCore>))]
+    [InlineData(typeof(SerialGate<SettingChange>))]
     [InlineData(typeof(MetadataSourcePort))]
     [InlineData(typeof(ReportedRootCache))]
     [InlineData(typeof(BackstopRefusalTrail))]

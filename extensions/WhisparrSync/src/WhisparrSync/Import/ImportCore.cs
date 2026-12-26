@@ -1,6 +1,7 @@
 using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
@@ -18,25 +19,17 @@ internal sealed class ImportCore(
     OptionsWriting writing,
     ImportFollowUp followUp,
     ProviderEndpointPort providers,
+    SerialGate<ImportCore> gate,
     ILogger log)
 {
-    // Both channels can bring one file at the same moment. The second one has to read the library
-    // after the first has added the file, or it adds the file again once Renamer has moved it.
-    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
-
-    public async Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
+    // One at a time, because both channels can bring one file at the same moment. The second one has
+    // to read the library after the first has added the file, or it adds the file again once Renamer
+    // has moved it.
+    public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(candidate);
 
-        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            return await IngestAloneAsync(candidate, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            OneAtATime.Release();
-        }
+        return gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
     }
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)

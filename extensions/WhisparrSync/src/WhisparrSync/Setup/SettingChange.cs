@@ -1,5 +1,6 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
@@ -7,10 +8,6 @@ namespace WhisparrSync.Setup;
 /// <summary>One change to the settings of an instance, and the read that says whether it stands.</summary>
 internal sealed class SettingChange
 {
-    // Each write sends a whole resource it read just before, so two at once can undo each other. The
-    // background worker and any number of requests make them.
-    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
-
     private readonly Func<WhisparrInstance, CancellationToken, Task<WhisparrResponse>> _send;
 
     // Null where the settings could not be read back.
@@ -48,12 +45,20 @@ internal sealed class SettingChange
     /// <see cref="SettingChangeOutcome.NotAnswered"/>, and so does one that drops it on the read
     /// back. An accepted change whose read back does not state the setting answers
     /// <see cref="SettingChangeOutcome.Done"/>.
+    /// <para>
+    /// Each write sends a whole resource it read just before, so two at once can undo each other. The
+    /// background worker and any number of requests make them, and <paramref name="gate"/> puts them
+    /// one after another.
+    /// </para>
     /// </remarks>
-    public async Task<SettingChangeOutcome> ApplyAsync(
+    public Task<SettingChangeOutcome> ApplyAsync(
+        SerialGate<SettingChange> gate, WhisparrAccess whisparr, WhisparrBinding binding, CancellationToken ct)
+        => gate.RunAsync(this, (change, token) => change.ApplyAloneAsync(whisparr, binding, token), ct);
+
+    private async Task<SettingChangeOutcome> ApplyAloneAsync(
         WhisparrAccess whisparr, WhisparrBinding binding, CancellationToken ct)
     {
         var instance = whisparr.Instances(binding);
-        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var answer = await _send(instance, ct).ConfigureAwait(false);
@@ -80,7 +85,6 @@ internal sealed class SettingChange
         }
         finally
         {
-            OneAtATime.Release();
             whisparr.Setup.Drop();
         }
 

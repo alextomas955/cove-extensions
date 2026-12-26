@@ -1,3 +1,4 @@
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -24,7 +25,7 @@ internal sealed record CallbackRegistering(
     OptionsWriteGate Gate,
     CredentialPort Credentials,
     NotificationPort Notifications,
-    RegistrationGate Registrations,
+    SerialGate<NotificationPort> Registrations,
     MachineAddressSource MachineAddresses)
 {
     /// <summary>
@@ -40,9 +41,12 @@ internal sealed record CallbackRegistering(
         CancellationToken ct)
     {
         // Gated, because the port finds this product's notification and then creates or updates it:
-        // two registrations overlapping that pair both find none and both create one.
+        // two registrations overlapping that pair both find none and both create one. Whisparr accepts
+        // the second even when the address matches, so every import event is then delivered twice.
+        // This prevents a duplicate and does not repair one, since no route here issues a delete.
         var outcome = await Registrations.RunAsync(
-            token => Notifications.RegisterAsync(
+            Notifications,
+            (notifications, token) => notifications.RegisterAsync(
                 binding,
                 [.. candidates.Select(candidate => CallbackAddress.WithoutSecret(candidate, extensionId))],
                 secret,
