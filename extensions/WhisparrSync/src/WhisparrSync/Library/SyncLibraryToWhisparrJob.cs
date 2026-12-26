@@ -107,7 +107,7 @@ internal sealed class SyncLibraryToWhisparrJob(
             RootOrder: ranked.Order,
             OutOfReach: ranked.OutOfReach,
             Tree: aiming.TreeFor(source),
-            Sweep: new TreeSweepStep(services.GetRequiredService<TimeProvider>()),
+            Sweep: services.GetRequiredService<TreeSweepStep>(),
             Tally: linked,
             Relocate: RelocatingScenesThrough(reached),
             IdentifyFiles: IdentifyingFilesIn(services, source),

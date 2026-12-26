@@ -262,6 +262,11 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] checking that Whisparr can still reach Cove failed; the next catch-up pass tries again")]
     internal static partial void CallbackRepairFaulted(ILogger logger, Exception failure);
 
+    [LoggerMessage(
+        EventId = 2170, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the file system refused {Act} in {Folder}: {Cause}")]
+    internal static partial void FileSystemRefused(ILogger logger, string act, string? folder, string cause);
+
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a
     // caller or from a remote instance.

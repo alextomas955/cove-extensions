@@ -50,14 +50,17 @@ internal sealed record TreeBuild(
 /// about two moments, and the link itself already refuses to overwrite.
 /// </para>
 /// <para>
-/// One instance per run. It remembers which tree roots it has written the host's ignore file at, so
+/// One instance per run, which is one per scope. It remembers which tree roots it has written the host's ignore file at, so
 /// a run over an entity per scene writes one per library root rather than one per entity. The set
 /// is bounded by the configured root count.
 /// </para>
 /// </remarks>
-internal sealed class TreeReconcileStep
+internal sealed class TreeReconcileStep(LibraryRoots libraryRoots, FileRefusalLog refusals)
 {
     private readonly HashSet<string> _ignored = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The library folders a tree can stand in, as Cove is set up now.</summary>
+    internal IReadOnlyList<string> CoveRoots => libraryRoots.Read();
 
     /// <summary>
     /// Builds the folder <paramref name="remoteId"/> names under <paramref name="coveRoot"/> and
@@ -89,14 +92,14 @@ internal sealed class TreeReconcileStep
         // Before anything is linked, and at the tree root rather than in the entity folder: the
         // file keeps the host's scan out of everything below it, and a link that landed first
         // could be discovered as a second copy of a file the library already holds.
-        if (!_ignored.Contains(treeRoot) && !TreeLinkPort.WriteIgnore(treeRoot))
+        if (!_ignored.Contains(treeRoot) && !TreeLinkPort.WriteIgnore(treeRoot, refusals))
         {
             return TreeBuild.Nothing;
         }
 
         _ignored.Add(treeRoot);
 
-        var folder = TreeLinkPort.EnsureFolder(entityFolder);
+        var folder = TreeLinkPort.EnsureFolder(entityFolder, refusals);
         if (folder is FolderEnsured.NotThere)
         {
             return TreeBuild.Nothing;
@@ -123,7 +126,7 @@ internal sealed class TreeReconcileStep
 
                 var outcome = file.Names > 1 && AlreadyLinked(entityFolder, linkPath, file.Identity)
                     ? LinkOutcome.NameAlreadyThere
-                    : TreeLinkPort.Link(libraryFile, linkPath);
+                    : TreeLinkPort.Link(libraryFile, linkPath, refusals);
                 switch (outcome)
                 {
                     case LinkOutcome.Linked:

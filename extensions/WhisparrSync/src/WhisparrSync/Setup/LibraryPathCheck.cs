@@ -24,7 +24,8 @@ internal sealed class LibraryPathCheck(
     ReportedRootCache rootCache,
     FolderAgreementCache agreementCache,
     FolderAddressPort addressing,
-    LibraryRoots libraryRoots)
+    LibraryRoots libraryRoots,
+    FileRefusalLog refusals)
 {
     // Within the tree, so the host's scan, which the tree's ignore file keeps out, never sees it.
     private const string ProbePrefix = ".setup-probe-";
@@ -100,26 +101,26 @@ internal sealed class LibraryPathCheck(
     // second name for a file in it. The ignore file is the file given the second name, so the check
     // writes no file the run would not, and the probe name is removed whatever the link answered.
     // Each check uses its own probe name, so two checks that run at once do not take each other's.
-    internal static SetupFailureReason? WritableReason(string coveRoot)
+    internal SetupFailureReason? WritableReason(string coveRoot)
     {
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile
             || PathText.CandidateUnder(treeRoot, ProbePrefix + Guid.NewGuid().ToString("N"))
                 is not { } probe
-            || !TreeLinkPort.WriteIgnore(treeRoot))
+            || !TreeLinkPort.WriteIgnore(treeRoot, refusals))
         {
             return SetupFailureReason.NotWritable;
         }
 
         try
         {
-            return TreeLinkPort.Link(ignoreFile, probe) is LinkOutcome.Linked
+            return TreeLinkPort.Link(ignoreFile, probe, refusals) is LinkOutcome.Linked
                 ? null
                 : SetupFailureReason.LinkRefused;
         }
         finally
         {
-            TreeLinkPort.Remove(treeRoot, probe);
+            TreeLinkPort.Remove(treeRoot, probe, refusals);
         }
     }
 }

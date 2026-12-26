@@ -3,7 +3,6 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -14,7 +13,7 @@ namespace WhisparrSync.Linking;
 internal sealed class LinkAiming(
     FolderAddressPort addressing,
     LibrarySceneIdentityPort library,
-    LibraryRoots roots,
+    TreeReconcileStep tree,
     HeldEntityReader entities,
     PerformerLister performers,
     WhisparrTargets targets,
@@ -70,12 +69,10 @@ internal sealed class LinkAiming(
             async (entityId, readCt) => target.Counted(
                 await target.Instance.ReadRecordedFilesAsync(entityId, readCt).ConfigureAwait(false)));
 
-    // One step per run: it remembers which library roots it has already written the host's ignore file
-    // at, so a run over a library of scenes writes one per root rather than one per scene.
     internal TreeAiming TreeFor(MetadataSource source)
         => new(
-            roots.Read(),
-            new TreeReconcileStep(),
+            tree.CoveRoots,
+            tree,
             (remoteId, coveRoot, ct) =>
                 library.SceneFilePathsUnder(remoteId, source, coveRoot, ct));
 

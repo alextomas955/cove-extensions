@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
@@ -342,7 +343,7 @@ public sealed class SetupCheckTests
         var folder = host.AddLibraryFolder();
         await host.AddFileAsync(folder + "/held/scene.mp4");
         var tree = TreePathGuard.TreeRootUnder(folder)!;
-        Assert.True(TreeLinkPort.WriteIgnore(tree));
+        Assert.True(TreeLinkPort.WriteIgnore(tree, new FileRefusalLog(NullLogger<FileRefusalLog>.Instance)));
         WhisparrSyncHost.UseUpTheNamesOf(TreePathGuard.IgnoreFileIn(tree)!);
 
         var reading = await ReadAsync(host);
@@ -350,6 +351,8 @@ public sealed class SetupCheckTests
         Assert.Equal(
             Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkRefused) with { Subject = folder },
             Single(reading, SetupCheckKind.LibraryWritable));
+        Assert.Single(host.Log.Lines, line => line.Message.Contains(
+            $"refused a hard link in {tree}: ", StringComparison.Ordinal));
     }
 
     [Theory]

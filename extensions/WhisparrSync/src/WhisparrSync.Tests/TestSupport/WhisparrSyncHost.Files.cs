@@ -1,4 +1,5 @@
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -79,7 +80,8 @@ internal sealed partial class WhisparrSyncHost
     /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
     public static void UseUpTheNamesOf(string path)
     {
-        for (var names = 1; TreeLinkPort.Link(path, $"{path}.{names}") is LinkOutcome.Linked; names++)
+        var refusals = new FileRefusalLog(NullLogger<FileRefusalLog>.Instance);
+        for (var names = 1; TreeLinkPort.Link(path, $"{path}.{names}", refusals) is LinkOutcome.Linked; names++)
         {
             Assert.SkipWhen(names == 100_000, "this disk gives one file any number of names");
         }

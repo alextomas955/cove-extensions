@@ -10,6 +10,9 @@ internal static class LinkingServiceRegistration
         services.AddSingleton<LinkingSizes>();
         services.AddScoped<ListedPerformerPort>();
         services.AddScoped<PerformerLister>();
+        services.AddScoped<FileRefusalLog>();
+        services.AddScoped<TreeReconcileStep>();
+        services.AddScoped<TreeSweepStep>();
         services.AddScoped<LinkAiming>();
         services.AddScoped<SceneLinking>();
         services.AddScoped<LinkEntityFilesJob>();
