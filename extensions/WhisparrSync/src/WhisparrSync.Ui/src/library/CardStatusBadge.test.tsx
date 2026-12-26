@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Profiler } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import {
@@ -12,7 +13,7 @@ import {
 import { callsTo, hostCalls, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import { jobStatus, libraryStatus } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
-import { announceWhenRunEnds } from "../common/lib/cardsChanged";
+import { announceCardsChanged, announceWhenRunEnds } from "../common/lib/cardsChanged";
 import type { LibraryStatusView } from "../wire";
 import {
   WhisparrPerformerCardBadge,
@@ -233,6 +234,34 @@ test("a card a run is working through says so, whether or not its status was rea
   expect(await screen.findAllByText(STATE_MONITORED)).toHaveLength(2);
   expect(read.textContent).toBe(STATE_MONITORED);
   expect(unread.textContent).toBe(STATE_MONITORED);
+});
+
+test("a new answer for one card of a page of 40 draws that card again and no other", async () => {
+  const ids = Array.from({ length: 40 }, (_, index) => index + 1);
+  const rows = ids.map((coveId) => ({
+    coveId,
+    reading: { state: "notAdded", inLibrary: null } as const,
+  }));
+  answering(rows);
+  showBadges();
+  const drawn: string[] = [];
+  render(
+    ids.map((id) => (
+      <Profiler key={id} id={String(id)} onRender={(card) => drawn.push(card)}>
+        <WhisparrVideoCardBadge video={{ id }} />
+      </Profiler>
+    )),
+  );
+  expect(await screen.findAllByText(STATE_NOT_ADDED)).toHaveLength(40);
+
+  drawn.length = 0;
+  answering([{ coveId: 7, reading: { state: "monitored", inLibrary: null } }]);
+  act(() => {
+    announceCardsChanged("video", [7]);
+  });
+  expect(await screen.findByText(STATE_MONITORED)).toBeDefined();
+
+  expect([...new Set(drawn)]).toEqual(["7"]);
 });
 
 // What the server sends for a card whose batch was dropped or whose read failed: it is on the list,
