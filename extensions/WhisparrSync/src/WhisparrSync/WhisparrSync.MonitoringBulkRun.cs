@@ -57,6 +57,11 @@ public sealed partial class WhisparrSync
 
         private static string SummaryOf(SelectionCounts run, MonitorBulkBatch batch, BulkVerbs acting)
         {
+            if (acting.CancelledBehindASearch)
+            {
+                return SummaryCounts.CancelledBehindASearch;
+            }
+
             var summary = acting.Linking.NotLinkedBecause is { } refused
                 ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.AlreadyInThatState)
                     + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
@@ -104,6 +109,8 @@ public sealed partial class WhisparrSync
         // The chosen profile an add named that the instance no longer has, or null where every add
         // could be composed. Each entity's unit carries only its own outcome.
         internal string? GoneQualityProfile { get; private set; }
+
+        internal bool CancelledBehindASearch { get; private set; }
 
         // Entities that needed no change, which their units report as succeeded.
         internal int AlreadyInThatState { get; private set; }
@@ -159,13 +166,22 @@ public sealed partial class WhisparrSync
                 return MonitorRefusalKind.NotConfigured;
             }
 
-            var searched = await ContainedAsync(
-                () => resolved.Instance.SearchMonitoredAsync(batch.Kind, _named, runCt),
-                resolved,
-                owner._log,
-                runCt).ConfigureAwait(false);
+            runCt.ThrowIfCancellationRequested();
+            try
+            {
+                var searched = await ContainedAsync(
+                    () => resolved.Instance.SearchMonitoredAsync(batch.Kind, _named, runCt),
+                    resolved,
+                    owner._log,
+                    runCt).ConfigureAwait(false);
 
-            return searched?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
+                return searched?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
+            }
+            catch (OperationCanceledException) when (runCt.IsCancellationRequested)
+            {
+                CancelledBehindASearch = true;
+                throw;
+            }
         }
 
         private async Task<MonitorRefusalKind?> ActOnOneAsync(int coveId, CancellationToken entityCt)

@@ -23,6 +23,8 @@ public sealed partial class WhisparrSync
         LibraryCardIdentityPort sceneCards,
         IServiceProvider services)
     {
+        private bool _cancelledBehindASearch;
+
         internal async Task RunAsync(SceneBatch batch, CoreJobProgress progress, CancellationToken ct)
         {
             var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
@@ -60,7 +62,10 @@ public sealed partial class WhisparrSync
                     progress,
                     ct)
                 .ConfigureAwait(false);
-            var run = new SceneBatchRun(counts, alreadyInThatState, unconfirmed);
+            var run = new SceneBatchRun(counts, alreadyInThatState, unconfirmed)
+            {
+                CancelledBehindASearch = _cancelledBehindASearch,
+            };
 
             new RunReport(SceneBatchJob.SummaryOf(run, batch.Verb, goneQualityProfile), counts.Ending)
             {
@@ -115,6 +120,21 @@ public sealed partial class WhisparrSync
             }
         }
 
+        private async Task<SceneActionResult> SearchAsync(
+            int coveId, MonitoringTarget target, SceneExclusionReading? exclusions, CancellationToken ct)
+        {
+            try
+            {
+                return await SearchSceneResolvedAsync(
+                    coveId, target, exclusions, monitoredOnly: true, whisparr, sceneCards, ct).ConfigureAwait(false);
+            }
+            catch (SearchCancelledException)
+            {
+                _cancelledBehindASearch = true;
+                throw;
+            }
+        }
+
         // The same verbs the single-scene routes reach, so a selection cannot behave differently from a
         // click. A refusal is answered per scene and the run carries on.
         private Task<SceneActionResult> SendAsync(
@@ -138,8 +158,7 @@ public sealed partial class WhisparrSync
                     monitored: true, coveId, target, exclusions, whisparr, sceneCards, ct),
                 SceneBatchVerb.Unmonitor => SetSceneMonitoringResolvedAsync(
                     monitored: false, coveId, target, selection: null, whisparr, sceneCards, ct),
-                SceneBatchVerb.Search => SearchSceneResolvedAsync(
-                    coveId, target, exclusions, monitoredOnly: true, whisparr, sceneCards, ct),
+                SceneBatchVerb.Search => SearchAsync(coveId, target, exclusions, ct),
                 SceneBatchVerb.Exclude => ExcludeSceneResolvedAsync(
                     coveId, target, held, whisparr, sceneCards, ct),
                 SceneBatchVerb.RemoveExclusion => RemoveSceneExclusionResolvedAsync(

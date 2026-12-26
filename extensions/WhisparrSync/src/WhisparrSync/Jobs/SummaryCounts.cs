@@ -30,6 +30,9 @@ internal static class SummaryCounts
 
     internal const string JobWasCancelled = "The job was cancelled.";
 
+    // Whisparr can have a search command that the job was stopped behind.
+    internal const string CancelledBehindASearch = JobWasCancelled + " Whisparr can still start the search.";
+
     // The first figure always stands, and a later zero is left out: a standing "0 failed" reads as a
     // fault.
     internal static string Figures(params ReadOnlySpan<(int Count, string Words)> figures)

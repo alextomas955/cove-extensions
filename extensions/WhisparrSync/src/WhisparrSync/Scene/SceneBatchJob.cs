@@ -34,6 +34,8 @@ internal readonly record struct SceneBatchActed(SceneRefusalKind Refusal, bool S
 // the failed ones.
 internal sealed record SceneBatchRun(SelectionCounts Counts, int AlreadyInThatState = 0, int Unconfirmed = 0)
 {
+    internal bool CancelledBehindASearch { get; init; }
+
     internal int Applied => Counts.Succeeded - AlreadyInThatState;
 
     internal int Failed => Counts.Failed - Unconfirmed;
@@ -61,11 +63,17 @@ public static class SceneBatchJob
         if (verb == SceneBatchVerb.Search && run.Applied > 0)
         {
             return SummaryCounts.SearchStarted(
-                CountedNoun.Scene.Counted(run.Applied),
-                ending,
-                skipped,
-                failed,
-                (run.Unconfirmed, SummaryCounts.NotConfirmed));
+                    CountedNoun.Scene.Counted(run.Applied),
+                    run.CancelledBehindASearch ? RunEnding.Reached : ending,
+                    skipped,
+                    failed,
+                    (run.Unconfirmed, SummaryCounts.NotConfirmed))
+                + (run.CancelledBehindASearch ? " " + SummaryCounts.CancelledBehindASearch : string.Empty);
+        }
+
+        if (run.CancelledBehindASearch)
+        {
+            return SummaryCounts.CancelledBehindASearch;
         }
 
         if (run.Unconfirmed > 0)

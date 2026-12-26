@@ -147,6 +147,20 @@ public sealed partial class WhisparrSync
     private static async Task<SceneSearchOutcome> SearchScenesConfirmedAsync(
         MonitoringTarget target, IReadOnlyList<int> sceneIds, ILogger log, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return await SendSearchAsync(target, sceneIds, log, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException stopped) when (ct.IsCancellationRequested)
+        {
+            throw new SearchCancelledException(stopped);
+        }
+    }
+
+    private static async Task<SceneSearchOutcome> SendSearchAsync(
+        MonitoringTarget target, IReadOnlyList<int> sceneIds, ILogger log, CancellationToken ct)
+    {
         var posted = await ContainedAsync(
             () => target.Instance.SearchScenesAsync(sceneIds, ct), target, log, ct).ConfigureAwait(false);
         if (posted is null)

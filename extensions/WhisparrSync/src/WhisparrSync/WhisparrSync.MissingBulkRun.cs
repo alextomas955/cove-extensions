@@ -4,6 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -66,7 +67,16 @@ public sealed partial class WhisparrSync
         private async Task SearchAsync(
             MissingBulkBatch batch, string? checkedAddress, CoreJobProgress progress, CancellationToken ct)
         {
-            var run = await SearchSelectionAsync(batch, checkedAddress, ct).ConfigureAwait(false);
+            MissingBulkSearchRun run;
+            try
+            {
+                run = await SearchSelectionAsync(batch, checkedAddress, ct).ConfigureAwait(false);
+            }
+            catch (SearchCancelledException)
+            {
+                progress.SetSummary(SummaryCounts.CancelledBehindASearch);
+                throw;
+            }
 
             // One command carried every scene, so the units are reported from its one answer.
             if (run.Outcome is not (MissingBulkSearchOutcome.NotStarted

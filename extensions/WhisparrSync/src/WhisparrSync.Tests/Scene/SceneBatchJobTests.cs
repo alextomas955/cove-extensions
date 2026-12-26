@@ -184,6 +184,26 @@ public sealed class SceneBatchJobTests
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
     }
 
+    // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.
+    [Theory]
+    [InlineData(1, "The job was cancelled. Whisparr can still start the search.")]
+    [InlineData(
+        2, "Whisparr is searching for 1 scene. The job was cancelled. Whisparr can still start the search.")]
+    public async Task ASearchCancelledOnceItIsSentSaysThatWhisparrCanStillStartIt(int stopsAt, string line)
+    {
+        await using var host = await StartAsync(held: true);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = _ => host.Whisparr.Writes.Count(sent => sent.ToString() == "POST command") == stopsAt
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var ran = await RunAsync(host, "search", [1, 2], stopping);
+
+        Assert.Equal(stopsAt, host.Whisparr.Writes.Count);
+        Assert.Equal(line, Assert.Single(ran.Summaries));
+        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+    }
+
     // Whether Whisparr monitors the scenes is read once for the whole selection.
     [Fact]
     public async Task ExcludingUnmonitorsWhatIsMonitoredAndExcludesWhatIsNotListedYet()

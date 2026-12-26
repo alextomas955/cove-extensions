@@ -167,4 +167,20 @@ public sealed class BulkMonitorJobTests
         Assert.DoesNotContain(
             host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + Fourth));
     }
+
+    [Fact]
+    public async Task ASearchCancelledOnceItIsSentSaysThatWhisparrCanStillStartIt()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.ToString() == "POST command"
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var progress = await host.RunSelectionAsync("searchAllMonitored", [1], stopping: stopping);
+
+        Assert.Single(host.Whisparr.Writes);
+        Assert.Equal("The job was cancelled. Whisparr can still start the search.", progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+    }
 }

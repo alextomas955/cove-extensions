@@ -479,6 +479,28 @@ public sealed class MissingJobTests
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
+    // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.
+    [Theory]
+    [InlineData("POST command", "The job was cancelled. Whisparr can still start the search.")]
+    [InlineData("GET command", "The job was cancelled. Whisparr can still start the search.")]
+    [InlineData("GET exclusions", null)]
+    public async Task ASearchCancelledOnceItIsSentSaysThatWhisparrCanStillStartIt(string stopsAt, string? line)
+    {
+        await using var host = await MissingJobs.StartAsync("a");
+        using var stopping = new CancellationTokenSource();
+        await MissingJobs.QueueAsync(host, MissingJobs.Ticked, "search", "a");
+        host.Whisparr.Arriving = sent => sent.ToString().StartsWith(stopsAt, StringComparison.Ordinal)
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var progress = await host.RunJobsAsync(stopping);
+
+        Assert.True(stopping.IsCancellationRequested);
+        Assert.Equal(line is null ? 0 : 1, host.Whisparr.Writes.Count);
+        Assert.Equal(line, progress.Summaries.SingleOrDefault());
+        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+    }
+
     [Theory]
     [InlineData("works")]
     [InlineData("exclusions")]
