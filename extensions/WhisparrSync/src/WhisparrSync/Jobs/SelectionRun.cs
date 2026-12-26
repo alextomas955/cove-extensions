@@ -35,6 +35,9 @@ internal sealed record Selection<TAnswer>
     internal required TAnswer Unreached { get; init; }
 
     internal required Func<TAnswer, JobUnitOutcome> Settle { get; init; }
+
+    // The units that the job reports itself after the entities. Cove takes one count, before the first unit.
+    internal int UnitsAfter { get; init; }
 }
 
 /// <summary>How many entities of a selection came to each outcome.</summary>
@@ -72,7 +75,7 @@ internal sealed class SelectionRun(IAuthorizationService authorization)
                     ct).ConfigureAwait(false))
                 .ToHashSet();
 
-            progress.DeclareUnitCount(selected.Length);
+            progress.DeclareUnitCount(selected.Length + selection.UnitsAfter);
             foreach (var coveId in selected)
             {
                 ct.ThrowIfCancellationRequested();

@@ -7,6 +7,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Library;
 
@@ -59,7 +60,11 @@ internal sealed class SyncLibraryWalk(
         var run = walked.Ended(ending);
         if (run.LeftWorkUndone)
         {
-            RunReport.ReportUnfinished(progress);
+            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
+        }
+        else if (ending is RunEnding.Reached && !run.NothingToRegister)
+        {
+            RunReport.ReportLinking(progress, JobUnitOutcome.Succeeded);
         }
 
         progress.SetSummary(run.Summary);
@@ -82,7 +87,8 @@ internal sealed class SyncLibraryWalk(
             return;
         }
 
-        progress.DeclareUnitCount(total);
+        // The linking has the last unit.
+        progress.DeclareUnitCount(total + 1);
 
         // The files of a folder are attached when the walk leaves it, so their scenes are registered by
         // then. A stop keeps the folders before it.

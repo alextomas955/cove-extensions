@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using WhisparrSync.Addressing;
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
@@ -40,12 +41,16 @@ internal sealed class MonitorSelectionJob(
             await OutboundRefusalProjector.RecordAsync(scopes, linking.AddressRefusals).ConfigureAwait(false);
         }
 
-        // Every entity's own unit closed with its monitoring, so a later step needs its own.
+        // Every entity's own unit closed with its monitoring, so the later step has its own.
+        if (batch.Verb is MonitorBulkVerb.Monitor && run.Ending is RunEnding.Reached)
+        {
+            RunReport.ReportLinking(progress, linking.Outcome);
+        }
+
         new RunReport(
             SummaryOf(run, batch),
             linking.StoppedAnswering ? RunEnding.StoppedAnswering : run.Ending)
         {
-            Unfinished = linking.LeftWorkUndone,
             NothingWorked = run.EveryOneFailed,
         }.End(progress, ct);
     }

@@ -6,6 +6,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
@@ -33,7 +34,7 @@ internal sealed class SceneLinking(
         if (refused is not null)
         {
             var notReady = SetupGate.NothingChangedSentence + " " + refused;
-            RunReport.ReportUnfinished(progress);
+            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
             progress.SetSummary(notReady);
             return notReady;
         }

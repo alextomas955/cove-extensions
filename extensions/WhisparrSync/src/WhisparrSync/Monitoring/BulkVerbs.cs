@@ -60,6 +60,7 @@ internal sealed class BulkVerbs(
                 : throw new UnreachableException(),
             Unreached = MonitorRefusalKind.CallerMayNotReachThisEntity,
             Settle = Settle,
+            UnitsAfter = batch.Verb is MonitorBulkVerb.Monitor ? 1 : 0,
         };
 
     private JobUnitOutcome Settle(MonitorRefusalKind refusal)

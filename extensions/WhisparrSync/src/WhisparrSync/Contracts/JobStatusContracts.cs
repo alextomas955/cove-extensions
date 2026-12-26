@@ -39,10 +39,10 @@ public enum BulkJobState
 /// cannot be told a foreign job exists must not be handed its identity either.
 /// <para>
 /// The four entity counts are applied, refused by the instance, and passed over for a reason of this
-/// product's own, against the total the run has to get through. A run that links files or monitors scenes after its own work
-/// adds one refused count where that step left something undone, so the counts can pass the total. A
+/// product's own, against the total the run has to get through. A run that links files or monitors
+/// scenes after its own work counts that step as one more, refused where it left something undone. A
 /// run that only links files, or that adds the library's scenes of one studio or performer, reports
-/// that count alone.
+/// a refused count alone, and only where it left something undone.
 /// </para>
 /// <para>
 /// A run that counts entities is <c>Failed</c>, not <c>Completed</c>, where every one of them failed. A

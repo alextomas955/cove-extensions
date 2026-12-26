@@ -7,6 +7,7 @@ using WhisparrSync.Missing;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
 
@@ -43,10 +44,28 @@ internal sealed class BulkLinking(
     // Why the listed scenes were not all marked, where the files are linked already.
     internal string? MarkingRefusal { get; private set; }
 
-    // The setup stopped the step, a file could not be linked, or a listed scene stayed unmarked.
-    internal bool LeftWorkUndone
+    // The step is skipped where no entity was monitored, and where it was cancelled part way.
+    internal JobUnitOutcome Outcome
+    {
+        get
+        {
+            if (LeftWorkUndone)
+            {
+                return JobUnitOutcome.Failed;
+            }
+
+            return _aimed && _tally.Total.Ending is RunEnding.Reached
+                ? JobUnitOutcome.Succeeded
+                : JobUnitOutcome.Skipped;
+        }
+    }
+
+    // The setup stopped the step, Whisparr stopped answering, a file could not be linked, or a listed
+    // scene stayed unmarked.
+    private bool LeftWorkUndone
         => NotLinkedBecause is not null
             || MarkingRefusal is not null
+            || StoppedAnswering
             || _tally.Total.LeftFilesUnlinked
             || ListsNotRead
             || Marking is { Failed: > 0 };

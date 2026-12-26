@@ -3,6 +3,7 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
@@ -32,7 +33,7 @@ internal sealed class LinkAddedFilesJob(
         if (refused is not null)
         {
             // Nobody pressed this job, and the next one takes the same files, so it does not fail.
-            RunReport.ReportUnfinished(progress);
+            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
             progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }

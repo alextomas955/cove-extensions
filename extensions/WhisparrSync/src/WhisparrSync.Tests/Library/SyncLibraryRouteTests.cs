@@ -70,7 +70,8 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync();
 
         Assert.StartsWith("1 scene added, 1 already in Whisparr.", ran.Summaries[^1], StringComparison.Ordinal);
-        Assert.Equal([2], ran.DeclaredUnitCounts);
+        Assert.Equal([3], ran.DeclaredUnitCounts);
+        Assert.Equal(3, ran.Units.Count);
         Assert.Equal([First], Added(host));
         Assert.Equal([First, Second], host.Whisparr.Scenes.Select(IdOf).Order(StringComparer.Ordinal));
         Assert.All(host.Whisparr.Scenes, scene => Assert.False(IsMonitored(scene)));

@@ -31,11 +31,12 @@ public sealed class BulkMonitorJobTests
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(added, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(turnedOn, JobUnitOutcome.Succeeded),
+                new ReportedUnit("linking", JobUnitOutcome.Succeeded, Disposed: true),
             ],
             progress.Units);
         Assert.StartsWith(
             "2 studios monitored, 1 already monitored, 1 skipped. ", progress.Summaries[^1], StringComparison.Ordinal);
-        Assert.Equal([4], progress.DeclaredUnitCounts);
+        Assert.Equal([5], progress.DeclaredUnitCounts);
     }
 
     // A selection that ran and found nothing to do is not a failed one. One that Whisparr did not carry
@@ -63,7 +64,8 @@ public sealed class BulkMonitorJobTests
 
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(
-            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused), progress.Units[^1]);
+            WhisparrSyncHost.Unit(refused, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused),
+            progress.Units.Last(unit => unit.UnitId != "linking"));
         Assert.Equal(status, host.Jobs.GetAllJobs()[^1].Status);
         Assert.Equal(status == JobStatus.Failed ? summary : null, host.Jobs.GetAllJobs()[^1].Error);
 
@@ -86,7 +88,10 @@ public sealed class BulkMonitorJobTests
         var progress = await host.RunSelectionAsync("monitor", [1]);
 
         Assert.Equal(
-            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceDidNotReportTheChange)],
+            [
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceDidNotReportTheChange),
+                new ReportedUnit("linking", JobUnitOutcome.Skipped, Disposed: true),
+            ],
             progress.Units);
         Assert.Equal("0 studios monitored, 1 not confirmed by Whisparr.", progress.Summaries[^1]);
     }

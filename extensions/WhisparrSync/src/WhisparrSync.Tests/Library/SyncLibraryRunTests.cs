@@ -41,7 +41,7 @@ public sealed class SyncLibraryRunTests
     // ends, and keeps a unit until it is disposed. The first scene has its id in two spellings of the one
     // source, and is offered for each.
     [Fact]
-    public async Task EachOfferIsOneUnitOfTheCountAndTheRunHasTheLastWord()
+    public async Task EachOfferAndTheLinkingAreTheUnitsOfTheCountAndTheRunHasTheLastWord()
     {
         await using var host = await StartAsync(First, Second, Third);
         await using (var db = host.NewContext())
@@ -60,7 +60,7 @@ public sealed class SyncLibraryRunTests
 
         await host.Jobs.RunQueuedAsync(progress, Ct);
 
-        Assert.Equal(["count 4", "unit", "unit", "unit", "unit"], progress.Calls.Take(5));
+        Assert.Equal(["count 5", "unit", "unit", "unit", "unit"], progress.Calls.Take(5));
         Assert.Equal("summary", progress.Calls[^1]);
         Assert.Equal(
             [
