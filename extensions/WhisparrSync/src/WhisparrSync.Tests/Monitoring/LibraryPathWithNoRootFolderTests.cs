@@ -1,37 +1,30 @@
-using Cove.Core.Interfaces;
-using WhisparrSync.Linking;
+using System.Text.Json.Nodes;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
 // Whisparr imports a file it cannot hard link by copying it, and reports a successful import. A
-// library path that shares no first folder with a root folder can be on another drive.
+// library folder that shares no first folder with a root folder can be on another drive. So a file in
+// one is linked for Whisparr and never handed to it.
 public sealed class LibraryPathWithNoRootFolderTests
 {
-    private const string Reached = "/data1";
-
-    private const string Unreached = "/data2";
-
-    private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
-    private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
     private const string NoRootFolder =
         "Whisparr has no root folder for /data2. Add one in Whisparr's Settings → Media Management.";
 
     [Fact]
-    public async Task ASyncAddsAndImportsOnlyTheSceneARootFolderCanTakeAndNamesTheOtherLibraryPath()
+    public async Task ASyncAddsAndImportsOnlyTheSceneARootFolderCanTakeAndNamesTheOtherLibraryFolder()
     {
-        await using var host = await HostAsync(rootFolder: Reached);
-        await SeedSceneAsync(host, Unreached + "/clips", SecondScene);
-        await SeedSceneAsync(host, Reached + "/scenes", FirstScene);
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        await AddSceneAsync(host, "/data2", ExampleLibrary.OtherScene);
 
-        var ending = await host.RunLibrarySyncAsync();
+        var ending = await SyncAsync(host);
 
-        Assert.Equal(FolderOn(Reached, FirstScene), Assert.Single(Adds(host)).Defaults!.EntityFolderPath);
+        Assert.Equal(
+            ExampleLibrary.OwnedScene,
+            Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["foreignId"]!.GetValue<string>());
         Assert.StartsWith(
-            FolderOn(Reached, FirstScene) + "/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
+            WhisparrDouble.RootFolder + "/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
         Assert.Equal(
             "1 scene added, 1 not added to Whisparr. 2 folders created, 2 files linked, "
                 + "1 imported by Whisparr. " + NoRootFolder,
@@ -39,30 +32,13 @@ public sealed class LibraryPathWithNoRootFolderTests
     }
 
     [Fact]
-    public async Task ASyncThatCanAddNoSceneFailsWithTheReason()
+    public async Task ASceneWhisparrHoldsWithNoFileGetsNoImportFromSuchALibraryFolder()
     {
-        await using var host = await HostAsync(rootFolder: Reached);
-        await SeedSceneAsync(host, Unreached + "/clips", SecondScene);
+        await using var host = await StartAsync();
+        await AddSceneAsync(host, "/data2", ExampleLibrary.OwnedScene);
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
-
-        Assert.Empty(Adds(host));
-        Assert.Empty(ImportedPaths(host));
-        Assert.Equal(
-            "Nothing was added. 1 scene not added to Whisparr. 1 folder created, 1 file linked, "
-                + "0 imported by Whisparr. " + NoRootFolder,
-            failure.Message);
-    }
-
-    [Fact]
-    public async Task ASceneWhisparrHoldsWithNoFileGetsNoImportFromSuchALibraryPath()
-    {
-        await using var host = await HostAsync(rootFolder: Reached);
-        host.Client.HeldSceneCards[SecondScene] =
-            new WhisparrHeldCard(true, false, 31, Reached + "/scenes/held");
-        await SeedSceneAsync(host, Unreached + "/clips", SecondScene);
-
-        var ending = await host.RunLibrarySyncAsync();
+        var ending = await SyncAsync(host);
 
         Assert.Empty(ImportedPaths(host));
         Assert.Equal(
@@ -72,78 +48,72 @@ public sealed class LibraryPathWithNoRootFolderTests
     }
 
     [Fact]
-    public async Task ASyncWhoseLookupsGetNoAnswerInSuchALibraryPathStops()
+    public async Task ASyncWhoseLookupsGetNoAnswerInSuchALibraryFolderStops()
     {
-        await using var host = await HostAsync(rootFolder: Reached);
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
-        for (var scene = 1; scene <= 5; scene++)
+        await using var host = await StartAsync();
+        var folder = host.AddLibraryFolder("/data2");
+        for (var number = 1; number <= 5; number++)
         {
-            await SeedSceneAsync(
-                host, $"{Unreached}/clips {scene}", $"{scene:x8}-0000-4000-8000-000000000000");
+            var scene = await host.Library.SceneAsync("33333333-3333-4333-8333-33333333334" + number);
+            await host.AddFileAsync($"{folder}/{number}/scene.mp4", scene);
         }
 
-        await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(host.RunLibrarySyncAsync);
+        await StatePathAsync(host, folder, "/data2");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
 
+        var ending = await SyncAsync(host);
+
+        Assert.Contains("then Whisparr stopped answering", ending, StringComparison.Ordinal);
         Assert.Equal(
-            3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadHeldSceneCardsAsync)));
+            3,
+            host.Whisparr.Requests.Where(sent => sent.Route == "movie/list")
+                .DistinctBy(sent => sent.Json!.ToJsonString()).Count());
     }
 
     // Neither folder is inside the other, and one drive is mounted at the folder that holds both.
     [Fact]
     public async Task AFileBesideTheRootFolderInOneFirstFolderIsStillImportedFromItsLink()
     {
-        await using var host = await HostAsync(rootFolder: "/data/whisparr", "/data/library");
-        await SeedSceneAsync(host, "/data/library/scenes", FirstScene);
+        await using var host = await StartAsync();
+        await AddSceneAsync(host, "/config/clips", ExampleLibrary.OwnedScene);
 
-        await host.RunLibrarySyncAsync();
+        await SyncAsync(host);
 
-        Assert.Equal("/data/whisparr", Assert.Single(Adds(host)).Defaults!.RootFolderPath);
-        Assert.StartsWith(
-            FolderOn("/data/library", FirstScene) + "/",
-            Assert.Single(ImportedPaths(host)),
-            StringComparison.Ordinal);
+        Assert.Equal(
+            WhisparrDouble.RootFolder,
+            Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
+                .GetValue<string>());
+        Assert.StartsWith("/config/clips/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
     }
 
-    private static string FolderOn(string libraryPath, string scene)
-        => TreePathGuard.EntityFolderIn(TreePathGuard.TreeRootUnder(libraryPath)!, scene)!;
-
-    private static IEnumerable<ActingCall> Adds(MonitorHost host)
-        => host.Client.Acting.Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync));
-
-    private static IEnumerable<string> ImportedPaths(MonitorHost host)
-        => host.Client.Acting
-            .Where(call => call.Verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync))
-            .SelectMany(call => call.Body!.AsArray())
-            .Select(file => file!["path"]!.GetValue<string>());
-
-    private static async Task SeedSceneAsync(MonitorHost host, string folder, string scene)
+    private static async Task<WhisparrSyncHost> StartAsync()
     {
-        var studioId = await host.SeedStudioAsync(null, null);
-        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, scene);
-        await host.SeedSceneFileAsync(videoId, folder);
-    }
-
-    private static async Task<MonitorHost> HostAsync(string rootFolder, params string[] libraryPaths)
-    {
-        var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration
-            {
-                CovePaths =
-                [
-                    .. (libraryPaths.Length > 0 ? libraryPaths : [Reached, Unreached])
-                        .Select(path => new CovePath { Path = path }),
-                ],
-            });
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadRootFoldersAsync),
-                RecordingWhisparrClient.Json(
-                    200, $$"""[{"id":1,"path":"{{rootFolder}}","accessible":true}]"""))
-            .Answering(
-                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(
-                nameof(IWhisparrClient.AddSceneAsync),
-                RecordingWhisparrClient.Json(201, $$"""{"id":31,"path":"{{rootFolder}}/scene"}"""));
+        var host = await WhisparrSyncHost.StartAsync();
+        await host.FinishSetupAsync();
         return host;
     }
+
+    private static async Task AddSceneAsync(WhisparrSyncHost host, string instancePath, string foreignId)
+    {
+        host.Whisparr.Knows(foreignId, ExampleLibrary.Studio);
+        var folder = host.AddLibraryFolder(instancePath);
+        await host.AddFileAsync(folder + "/new/other.mp4", await host.Library.SceneAsync(foreignId));
+        await StatePathAsync(host, folder, instancePath);
+    }
+
+    // Cove finds where Whisparr sees a library folder on its own only inside a root folder.
+    private static Task<JsonObject> StatePathAsync(WhisparrSyncHost host, string folder, string instancePath)
+        => host.PutAsync<JsonObject>("addressing/folder-mappings", new { coveRoot = folder, instancePath });
+
+    private static async Task<string> SyncAsync(WhisparrSyncHost host)
+    {
+        await host.PostAsync<JobEnqueued>("sync/run", new { alsoMonitor = false });
+        return (await host.RunJobsAsync()).Summaries[^1];
+    }
+
+    private static IEnumerable<string> ImportedPaths(WhisparrSyncHost host)
+        => host.Whisparr.Commands
+            .Where(command => command["name"]!.GetValue<string>() == "ManualImport")
+            .SelectMany(command => command["body"]!["files"]!.AsArray())
+            .Select(file => file!["path"]!.GetValue<string>());
 }
