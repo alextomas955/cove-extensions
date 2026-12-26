@@ -98,8 +98,7 @@ internal sealed class MissingPagePlanner(
         var downloads = await SceneDownloadReading.ReadAsync(
                 context.Instance,
                 context.Binding,
-                [.. page.Scenes.Where(scene => scene.InstanceSceneId > 0)
-                    .Select(scene => scene.InstanceSceneId)],
+                [.. page.Scenes.Select(scene => scene.InstanceSceneId).OfType<int>()],
                 log,
                 ct)
             .ConfigureAwait(false);
@@ -108,10 +107,10 @@ internal sealed class MissingPagePlanner(
         [
             .. page.Scenes.Select(scene => CardFor(scene, catalogue) with
             {
-                Download = downloads.GetValueOrDefault(scene.InstanceSceneId),
-                WhisparrUrl = scene.InstanceSceneId > 0
-                    ? WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId)
-                    : null,
+                Download = scene.InstanceSceneId is { } sceneId ? downloads.GetValueOrDefault(sceneId) : null,
+                WhisparrUrl = scene.InstanceSceneId is null
+                    ? null
+                    : WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId),
             }),
         ];
         await FillCoversAsync(cards, catalogue, ct).ConfigureAwait(false);

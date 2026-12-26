@@ -224,14 +224,14 @@ public sealed partial class WhisparrSync
         var row = scenes.FirstOrDefault(
             scene => string.Equals(
                 scene.ProviderSceneId, providerSceneId, StringComparison.Ordinal));
-        if (row is not { InstanceSceneId: > 0 })
+        if (row?.InstanceSceneId is not { } sceneId)
         {
             return null;
         }
 
         var marked = await ContainedAsync(
             () => target.Instance.SetSceneMonitoredAsync(
-                row.InstanceSceneId,
+                sceneId,
                 monitored,
                 ct),
             target,

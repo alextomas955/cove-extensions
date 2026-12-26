@@ -79,9 +79,10 @@ internal static class WhisparrPayloadReader
                 ? number
                 : null;
 
-    // Null where the row carries no identifier: absent, zero, or no whole number.
+    // Null where the row carries no identifier: absent, zero, or no whole number. The instance numbers
+    // its rows, so an identifier spelled as text is none of its own.
     internal static int? PositiveId(JsonObject row, string member = "id")
-        => WholeNumber(row, member) is { } id and > 0 and <= int.MaxValue ? (int)id : null;
+        => row[member] is JsonValue value && value.TryGetValue<int>(out var id) && id > 0 ? id : null;
 
     // Null where the member is absent or is no date. One with no offset is in UTC.
     internal static DateTimeOffset? Instant(JsonObject? parent, string member)

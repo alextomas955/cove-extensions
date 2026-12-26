@@ -454,9 +454,8 @@ internal sealed class NotificationPort(
     }
 
     private static int IdOf(JsonObject listed)
-        => listed["id"] is JsonValue value && value.TryGetValue<int>(out var id)
-            ? id
-            : throw new InvalidOperationException(
+        => WhisparrPayloadReader.PositiveId(listed)
+            ?? throw new InvalidOperationException(
                 "A listed notification carried no id, so there is nothing to update in place.");
 
     private static JsonNode? FieldValue(JsonObject entry, string name)

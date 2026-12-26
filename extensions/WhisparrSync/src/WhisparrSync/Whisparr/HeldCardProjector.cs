@@ -66,7 +66,4 @@ internal static class HeldCardProjector
             "visible" => false,
             _ => null,
         };
-
-    private static int? PositiveId(JsonObject row)
-        => row["id"] is JsonValue named && named.TryGetValue<int>(out var id) && id > 0 ? id : null;
 }
