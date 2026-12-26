@@ -55,7 +55,8 @@ internal sealed class RecordingJobService : IJobService
     }
 
     // In the order Cove would start them, down to the jobs those jobs queue. A job that throws is a
-    // failed job, as in Cove, and does not stop the ones behind it.
+    // failed job, or a cancelled one where its own token was cancelled, as in Cove. It does not stop
+    // the ones behind it.
     public async Task RunQueuedAsync(IJobProgress progress, CancellationToken ct)
     {
         for (var next = 0; next < _enqueuedIds.Count; next++)
@@ -72,7 +73,11 @@ internal sealed class RecordingJobService : IJobService
                 await Enqueued[next].Work(progress, ct);
                 Mark(jobId, JobStatus.Completed);
             }
-            catch (Exception failure) when (failure is not OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Mark(jobId, JobStatus.Cancelled);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 Mark(jobId, JobStatus.Failed, failure.Message);
             }

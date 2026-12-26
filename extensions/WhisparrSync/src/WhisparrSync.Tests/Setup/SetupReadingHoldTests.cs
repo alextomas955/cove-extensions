@@ -99,7 +99,7 @@ public sealed class SetupReadingHoldTests
         await host.MoveConnectionAsync("http://elsewhere:6969");
         await ReadAsync(host);
 
-        Assert.Equal(2, Checks(host));
+        Assert.Equal(1 + Unreached, Checks(host));
     }
 
     [Fact]
@@ -154,16 +154,16 @@ public sealed class SetupReadingHoldTests
         host.Whisparr.Unreachable = true;
         await ReadAsync(host);
         host.Whisparr.Unreachable = false;
-        var (entered, release) = StoppingTheNext(host, "system/status");
+        var answer = host.Whisparr.HoldBack(HttpMethod.Get, "system/status");
 
         var inFlight = ReadAgainAsync(host);
-        await entered;
+        await answer.Asked;
 
         Assert.False((await ReadAgainAsync(host)).Ready);
         Assert.Equal(Unreached + 1, Checks(host));
         Assert.False(await APageAsksWhisparrAsync(host));
 
-        release();
+        answer.Release();
         Assert.True((await inFlight).Ready);
         Assert.True(await APageAsksWhisparrAsync(host));
     }
@@ -185,12 +185,12 @@ public sealed class SetupReadingHoldTests
     public async Task AReadingInFlightWhileASettingIsSavedIsAnsweredButNotHeld()
     {
         await using var host = await FinishedAsync();
-        var (entered, release) = StoppingTheNext(host, "config/host");
+        var answer = host.Whisparr.HoldBack(HttpMethod.Get, "config/host");
 
         var inFlight = ReadAsync(host);
-        await entered;
+        await answer.Asked;
         await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { linkAfterScan = true });
-        release();
+        answer.Release();
 
         Assert.True((await inFlight).Ready);
         await ReadAsync(host);
@@ -246,19 +246,5 @@ public sealed class SetupReadingHoldTests
         var before = host.Whisparr.Requests.Count;
         await host.Http.GetAsync(host.Route("entity/studio/1/monitoring"), Ct);
         return host.Whisparr.Requests.Count > before;
-    }
-
-    private static (Task Entered, Action Release) StoppingTheNext(WhisparrSyncHost host, string route)
-    {
-        var entered = new TaskCompletionSource();
-        var release = new TaskCompletionSource();
-        host.Whisparr.Arriving = async sent =>
-        {
-            if (sent.Is(HttpMethod.Get, route) && entered.TrySetResult())
-            {
-                await release.Task;
-            }
-        };
-        return (entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct), release.SetResult);
     }
 }

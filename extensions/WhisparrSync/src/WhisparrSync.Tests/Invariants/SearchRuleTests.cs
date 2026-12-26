@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
@@ -8,7 +7,6 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Invariants;
 
@@ -133,19 +131,12 @@ public sealed class SearchRuleTests
     {
         Directory.CreateDirectory(folder + "/arrived");
         await File.WriteAllTextAsync(folder + "/arrived/scene.mp4", "an invented download", Ct);
-        var secret = host.Whisparr.Notifications.Single()["fields"]!.AsArray()
-            .Single(field => field!["name"]!.GetValue<string>() == "headers")!["value"]![0]!["value"]!;
-        using var delivery = new HttpRequestMessage(HttpMethod.Post, host.Route("callback"))
+        using var answered = await host.DeliverAsync(new
         {
-            Content = JsonContent.Create(new
-            {
-                eventType = "Download",
-                movie = new { stashId = ExampleLibrary.OtherScene, itemType = "Scene" },
-                movieFile = new { path = WhisparrDouble.RootFolder + "/arrived/scene.mp4", size = 20 },
-            }),
-        };
-        delivery.Headers.Add(NotificationPort.SecretHeaderName, secret.GetValue<string>());
-        using var answered = await host.Http.SendAsync(delivery, Ct);
+            eventType = "Download",
+            movie = new { stashId = ExampleLibrary.OtherScene, itemType = "Scene" },
+            movieFile = new { path = WhisparrDouble.RootFolder + "/arrived/scene.mp4", size = 20 },
+        });
         answered.EnsureSuccessStatusCode();
     }
 

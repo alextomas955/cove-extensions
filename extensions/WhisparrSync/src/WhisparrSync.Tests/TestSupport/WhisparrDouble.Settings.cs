@@ -1,0 +1,113 @@
+using System.Net;
+using System.Text.Json.Nodes;
+
+namespace WhisparrSync.Tests.TestSupport;
+
+// What the instance is set up with: its status, settings, root folders, profiles and webhooks.
+internal sealed partial class WhisparrDouble
+{
+    public JsonObject SystemStatus { get; } = Parsed("system-status").AsObject();
+
+    public JsonObject MetadataSource { get; } = Captured("PUT config/metadatasource").AsObject();
+
+    public JsonObject Naming { get; private set; } = Parsed("naming").AsObject();
+
+    public JsonObject MediaManagement { get; private set; } = Parsed("media-management").AsObject();
+
+    public JsonObject HostSettings { get; } = Captured("GET config/host").AsObject();
+
+    public JsonArray RootFolders { get; } = Captured("GET rootfolder").AsArray();
+
+    public JsonArray QualityProfiles { get; } = Captured("GET qualityprofile").AsArray();
+
+    public JsonArray Health { get; } = [];
+
+    public List<JsonObject> Notifications { get; } = [];
+
+    /// <summary>
+    /// Has this instance take its scenes from ThePornDB. It holds a source it has locked, so a case
+    /// says this before Cove first asks.
+    /// </summary>
+    public void TakesScenesFromThePornDb() => MetadataSource["sceneMetadataSource"] = "tpdb";
+
+    /// <summary>Adds a root folder, listed last. Whisparr spells each with no slash at its end.</summary>
+    public JsonObject HoldsRootFolder(string path, bool accessible = true)
+    {
+        var row = Captured("GET rootfolder")[0]!.DeepClone().AsObject();
+        row["path"] = path;
+        row["accessible"] = accessible;
+        if (!accessible)
+        {
+            row.Remove("freeSpace");
+            row.Remove("importFiles");
+        }
+
+        return Listed(RootFolders, row);
+    }
+
+    /// <summary>Adds a quality profile, listed last.</summary>
+    public JsonObject HoldsQualityProfile(string name)
+    {
+        var row = Captured("GET qualityprofile")[0]!.DeepClone().AsObject();
+        row["name"] = name;
+        return Listed(QualityProfiles, row);
+    }
+
+    private static JsonObject Listed(JsonArray rows, JsonObject row)
+    {
+        row["id"] = rows.OfType<JsonObject>().Select(Id).DefaultIfEmpty().Max() + 1;
+        rows.Add(row);
+        return row;
+    }
+
+    private HttpResponseMessage? Settings(SentRequest sent)
+    {
+        switch (sent.ToString())
+        {
+            case "GET system/status":
+                return Ok(SystemStatus);
+            case "GET config/metadatasource":
+                return Ok(MetadataSource);
+            case "GET config/host":
+                return Ok(HostSettings);
+            case "GET config/naming":
+                return Ok(Naming);
+            case "PUT config/naming":
+                Naming = sent.Json!.AsObject();
+                return Accepted(Naming);
+            case "GET config/mediamanagement":
+                return Ok(MediaManagement);
+            case "PUT config/mediamanagement":
+                MediaManagement = sent.Json!.AsObject();
+                return Accepted(MediaManagement);
+            case "GET rootfolder":
+                return Ok(RootFolders);
+            case "GET qualityprofile":
+                return Ok(QualityProfiles);
+            case "GET health":
+                return Ok(Health);
+            case "GET queue/status":
+                return Ok(QueueStatus());
+            case "GET notification/schema":
+                return Ok(new JsonArray(Parsed("notification-schema-webhook")));
+            case "GET notification":
+                return Ok(ListOf(Notifications));
+            case "POST notification/test":
+                return Json(HttpStatusCode.OK, "null");
+            case "POST notification":
+                return Created(Added(Notifications, sent.Json!.AsObject()));
+            default:
+                return sent.Method == HttpMethod.Put && IdUnder(sent, "notification") is { } id
+                    ? Accepted(Replaced(Notifications, id, sent.Json!.AsObject()))
+                    : null;
+        }
+    }
+
+    private JsonObject QueueStatus()
+    {
+        var status = Captured("GET queue/status").AsObject();
+        status["totalCount"] = Queue.Count;
+        status["count"] = Queue.Count;
+        return status;
+    }
+}

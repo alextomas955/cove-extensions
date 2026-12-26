@@ -18,6 +18,7 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WhisparrSync.Connection;
+using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
@@ -40,7 +41,7 @@ namespace WhisparrSync.Tests.TestSupport;
 /// handler's own.
 /// </para>
 /// </remarks>
-internal sealed class WhisparrSyncHost : IAsyncDisposable
+internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 {
     // One object for the whole run. Cove builds its database model again for each new one.
     [ModuleInitializer]
@@ -51,7 +52,6 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
     private readonly DbContextOptions<CoveContext> _ownDatabase;
     private readonly WebApplication _app;
     private readonly ExtensionServiceOverlay _overlay;
-    private readonly List<string> _folders = [];
 
     private WhisparrSyncHost(
         WebApplication app, SqliteConnection keptOpen, TimeProvider clock, Action<IServiceCollection>? alsoReplacing)
@@ -181,11 +181,14 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
     public async Task<T> PutAsync<T>(string below, object body)
         => await ReadAsync<T>(await Http.PutAsJsonAsync(Route(below), body, Ct));
 
-    /// <summary>Runs every queued job, and each job those jobs queue.</summary>
-    public async Task<RecordingJobProgress> RunJobsAsync()
+    /// <summary>
+    /// Runs every queued job, and each job those jobs queue. Cancelling <paramref name="stopping"/>
+    /// while one runs is a reader who cancels it in Cove.
+    /// </summary>
+    public async Task<RecordingJobProgress> RunJobsAsync(CancellationTokenSource? stopping = null)
     {
         var progress = new RecordingJobProgress();
-        await Jobs.RunQueuedAsync(progress, Ct);
+        await Jobs.RunQueuedAsync(progress, stopping?.Token ?? Ct);
         return progress;
     }
 
@@ -194,6 +197,31 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
     {
         using var scope = CreateScope();
         await Extension.ScanAsync(new ScanContext([], new NoScanProgress(), scope.ServiceProvider), Ct);
+    }
+
+    /// <summary>
+    /// Has Whisparr take its scenes from ThePornDB, and gives Cove that provider in place of StashDB.
+    /// </summary>
+    /// <remarks>Said before the first request, because a source Whisparr has locked is held.</remarks>
+    public void TakeScenesFromThePornDb()
+    {
+        Whisparr.TakesScenesFromThePornDb();
+        Configuration.Scraping.MetadataServers.Clear();
+        Configuration.Scraping.MetadataServers.AddRange(
+            TestProviderCatalogues.Configured(IdentityEndpoint.ThePornDb).Scraping.MetadataServers);
+    }
+
+    /// <summary>Sends what Whisparr's webhook would, with the secret the registration gave it.</summary>
+    public async Task<HttpResponseMessage> DeliverAsync(object delivery)
+    {
+        var secret = Whisparr.Notifications.Single()["fields"]!.AsArray()
+            .Single(field => field!["name"]!.GetValue<string>() == "headers")!["value"]![0]!["value"]!;
+        using var request = new HttpRequestMessage(HttpMethod.Post, Route("callback"))
+        {
+            Content = JsonContent.Create(delivery),
+        };
+        request.Headers.Add(NotificationPort.SecretHeaderName, secret.GetValue<string>());
+        return await Http.SendAsync(request, Ct);
     }
 
     /// <summary>The settings as they are stored now.</summary>
@@ -225,27 +253,6 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
             .ExecuteUpdateAsync(row => row.SetProperty(entity => entity.Address, address), Ct);
     }
 
-    /// <summary>
-    /// Gives Cove a library folder on this disk, which Whisparr reaches at its own root folder.
-    /// </summary>
-    public string AddLibraryFolder(string instancePath = WhisparrDouble.RootFolder)
-    {
-        var folder = Directory.CreateTempSubdirectory("whisparrsync-").FullName.Replace('\\', '/');
-        _folders.Add(folder);
-        Configuration.CovePaths.Add(new CovePath { Path = folder });
-        Whisparr.Mount(instancePath, folder);
-        return folder;
-    }
-
-    /// <summary>Writes a small file into the library folder and records it, as a scan would.</summary>
-    public async Task<string> AddFileAsync(string path, int? videoId = null)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, "an invented scene", Ct);
-        await Library.FileAsync(path, videoId, new FileInfo(path).Length);
-        return path;
-    }
-
     /// <summary>Does what a reader does until the setup checklist passes, and answers the library folder.</summary>
     public async Task<string> FinishSetupAsync()
     {
@@ -264,10 +271,7 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
         _overlay.Dispose();
         await Cove.DisposeAsync();
         await _keptOpen.DisposeAsync();
-        foreach (var folder in _folders)
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        RemoveFolders();
 
         Assert.Empty(Whisparr.Unanswered);
     }

@@ -1,0 +1,98 @@
+using Cove.Core.Interfaces;
+using WhisparrSync.Linking;
+
+namespace WhisparrSync.Tests.TestSupport;
+
+// The library on this machine's disk. The product's own file calls run, so a link is a real one.
+internal sealed partial class WhisparrSyncHost
+{
+    // A filesystem of its own on Linux. No other platform gives a test one without setting it up.
+    private const string SharedMemory = "/dev/shm";
+
+    private readonly List<string> _folders = [];
+
+    /// <summary>
+    /// Gives Cove a library folder on this disk, which Whisparr reaches at <paramref name="instancePath"/>.
+    /// </summary>
+    /// <remarks>
+    /// Whisparr starts with one root folder, at <see cref="WhisparrDouble.RootFolder"/>. A case that
+    /// gives the folder another path adds a root folder there itself.
+    /// </remarks>
+    public string AddLibraryFolder(string instancePath = WhisparrDouble.RootFolder)
+    {
+        var folder = Directory.CreateTempSubdirectory("whisparrsync-").FullName.Replace('\\', '/');
+        _folders.Add(folder);
+        Configuration.CovePaths.Add(new CovePath { Path = folder });
+        Whisparr.Mount(instancePath, folder);
+        return folder;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="path"/>, a folder that is not there yet, on another device than the library
+    /// folder it is in, as a mounted drive would be. Skips the case where this machine has none.
+    /// </summary>
+    public void PutOnAnotherDevice(string path)
+    {
+        Assert.SkipUnless(Directory.Exists(SharedMemory), $"needs {SharedMemory} as a second device");
+        var elsewhere = Directory.CreateDirectory($"{SharedMemory}/whisparrsync-{Guid.NewGuid():N}").FullName;
+        _folders.Add(elsewhere);
+        Directory.CreateSymbolicLink(path, elsewhere);
+    }
+
+    /// <summary>Writes a small file into the library folder and records it, as a scan would.</summary>
+    /// <remarks>What it holds names the path, so no two files are alike.</remarks>
+    public async Task<string> AddFileAsync(string path, int? videoId = null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, "an invented scene, first at " + path, Ct);
+        await Library.FileAsync(path, videoId, new FileInfo(path).Length);
+        return path;
+    }
+
+    /// <summary>Every link kept for Whisparr in the library folder, by its whole path.</summary>
+    public static IReadOnlyList<string> LinksIn(string libraryFolder)
+    {
+        var tree = TreeIn(libraryFolder);
+        return Directory.Exists(tree)
+            ? [.. Directory.EnumerateFiles(tree, "*", SearchOption.AllDirectories)
+                .Where(path => Path.GetFileName(path) != TreePathGuard.IgnoreFileName)
+                .Select(path => path.Replace('\\', '/'))
+                .Order(StringComparer.Ordinal)]
+            : [];
+    }
+
+    /// <summary>Whether the two paths are two names of one file. A copy is not.</summary>
+    /// <remarks>Read by writing through one name. What the file held is put back.</remarks>
+    public static bool IsOneFile(string one, string other)
+    {
+        var held = File.ReadAllBytes(one);
+        File.WriteAllText(one, Guid.NewGuid().ToString());
+        var same = File.ReadAllBytes(one).AsSpan().SequenceEqual(File.ReadAllBytes(other));
+        File.WriteAllBytes(one, held);
+        return same;
+    }
+
+    /// <summary>
+    /// Leaves a file where the folder for links goes, so no link can be made. The rest of the library
+    /// folder takes new files as before.
+    /// </summary>
+    public static void BlockLinksIn(string libraryFolder)
+    {
+        if (Directory.Exists(TreeIn(libraryFolder)))
+        {
+            Directory.Delete(TreeIn(libraryFolder), recursive: true);
+        }
+
+        File.WriteAllText(TreeIn(libraryFolder), "in the way");
+    }
+
+    private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
+
+    private void RemoveFolders()
+    {
+        foreach (var folder in _folders)
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}
