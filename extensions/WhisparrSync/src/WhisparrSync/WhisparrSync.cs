@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
     private CoveConfiguration? _coveConfig;
 
     // Null until InitializeAsync, which the host calls before it dispatches any event.
-    private IServiceScopeFactory? _scopes;
+    private IExtensionServiceScopeFactory? _scopes;
 
     // Defaults to a no-op logger so the generated [LoggerMessage] methods never dereference null.
     // The generator binds to this field by its ILogger type.
@@ -123,7 +123,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton(services => new ImportFollowUp(
             services.GetRequiredService<FollowUpScanCoalescer>(),
             new ArrivedScenes((remoteIds, ct) => ListScenePerformersAsync(
-                services.GetRequiredService<IServiceScopeFactory>(), remoteIds, ct)),
+                services.GetRequiredService<IExtensionServiceScopeFactory>(), remoteIds, ct)),
             new RenamerFollowUp(
                 services.GetRequiredService<RenamerPresence>(),
                 services.GetRequiredService<FollowUpScanCoalescer>(),
@@ -173,7 +173,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // extension, and what is missing is reported rather than thrown on.
         _log = services.GetService<ILogger<WhisparrSync>>() ?? _log;
         _coveConfig = services.GetService<CoveConfiguration>();
-        _scopes = services.GetRequiredService<IServiceScopeFactory>();
+        _scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
         if (_coveConfig is null)
         {
             LogNoCoveConfiguration();
@@ -207,7 +207,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
     {
         try
         {
-            using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateScope();
+            using var scope = services.GetRequiredService<IExtensionServiceScopeFactory>().CreateScope();
             return scope.ServiceProvider.GetService<T>() is not null;
         }
 #pragma warning disable CA1031 // Load-time probe: an unobtainable service is the answer, not a fault.

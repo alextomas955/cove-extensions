@@ -1,6 +1,7 @@
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -23,7 +24,7 @@ public sealed partial class WhisparrSync
         SceneBatchVerb verb,
         int[] coveIds,
         CovePrincipal? caller,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {

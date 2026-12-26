@@ -182,6 +182,9 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     public IServiceScope CreateScope() => _overlay.CreateScope(Extension.Id);
 
+    /// <summary>Does to the container what Cove does when a reader turns the extension off.</summary>
+    public void TakeTheExtensionDown() => _overlay.Remove(Extension.Id);
+
     /// <summary>A context no principal reads through, so a case sees every stored row.</summary>
     public CoveContext NewContext() => new(_ownDatabase);
 

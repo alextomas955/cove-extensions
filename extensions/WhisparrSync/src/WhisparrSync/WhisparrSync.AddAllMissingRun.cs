@@ -1,3 +1,4 @@
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -20,7 +21,7 @@ public sealed partial class WhisparrSync
     private async Task RunAddAllMissingAsync(
         WhisparrEntityKind kind,
         int coveId,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {

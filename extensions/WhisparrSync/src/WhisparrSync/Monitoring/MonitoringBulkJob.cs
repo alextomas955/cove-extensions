@@ -1,8 +1,9 @@
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
@@ -22,7 +23,7 @@ public static class MonitoringBulkJob
     // failure here would report a shutdown as a fault.
     internal static async Task<MonitorBulkRun> RunAsync(
         IReadOnlyList<int> entityIds,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         SelectionRun.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<MonitorRefusalKind>> act,
         IJobProgress progress,
@@ -78,7 +79,7 @@ public static class MonitoringBulkJob
     // Scope, System elevation, caller reach and the cancellation rule are RunAsync's.
     internal static async Task<MonitorBulkRun> RunOneCallAsync(
         IReadOnlyList<int> entityIds,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         SelectionRun.AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<MonitorBulkAim>> aim,
         Func<IServiceProvider, IReadOnlyList<int>, CancellationToken, Task<MonitorRefusalKind>> act,

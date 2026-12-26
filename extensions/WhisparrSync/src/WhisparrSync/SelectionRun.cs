@@ -2,7 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
 
@@ -28,7 +29,7 @@ internal static class SelectionRun
         Justification = "Each parameter is a part the two selection runs differ in or hand through.")]
     internal static Task<bool> RunAsync<TAnswer>(
         IReadOnlyList<int> selected,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         AllowedSelection reach,
         Func<IServiceProvider, int, CancellationToken, Task<TAnswer>> act,
         TAnswer unreached,

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
+using Cove.Plugins;
 using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -12,7 +12,7 @@ public sealed partial class WhisparrSync
     // a person can change while a run is queued. The summary is the last progress call, the host
     // writing its own unit line over JobInfo.Summary for a run declaring units.
     private static async Task RunSyncPreviewAsync(
-        IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
     {
         var counted = await SyncPreviewJob.RunAsync(scopes, AimSyncPreviewAsync, ct)
             .ConfigureAwait(false);

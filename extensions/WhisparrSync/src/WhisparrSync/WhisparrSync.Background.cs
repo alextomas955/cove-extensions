@@ -56,7 +56,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         ArgumentNullException.ThrowIfNull(services);
 
         var clock = services.GetRequiredService<TimeProvider>();
-        var scopes = services.GetRequiredService<IServiceScopeFactory>();
+        var scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
         var followUp = services.GetRequiredService<ImportFollowUp>();
         var renamer = services.GetRequiredService<RenamerPresence>();
         Interlocked.Exchange(ref _workerStartedAtUtcTicks, clock.GetUtcNow().UtcTicks);
@@ -160,7 +160,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
     // The scope is opened only for a batch that is due, so a worker with nothing to cover resolves
     // no host service and touches no database.
     private static async Task FollowUpAsync(
-        IServiceScopeFactory scopes, FollowUpScanCoalescer followUp, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, FollowUpScanCoalescer followUp, CancellationToken ct)
     {
         if (!followUp.ScanIsDue)
         {
@@ -173,7 +173,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
             .ConfigureAwait(false);
     }
 
-    private static async Task PassAsync(IServiceScopeFactory scopes, CancellationToken ct)
+    private static async Task PassAsync(IExtensionServiceScopeFactory scopes, CancellationToken ct)
         => await RunAsSystem.RunInSystemScopeAsync(
                 scopes, scope => scope.GetRequiredService<BackstopPass>().RunAsync(ct))
             .ConfigureAwait(false);

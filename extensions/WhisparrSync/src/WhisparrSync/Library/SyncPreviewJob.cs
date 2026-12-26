@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -35,7 +36,7 @@ public static class SyncPreviewJob
     // missing reading as a zero. The failure is logged where it is caught: the host logs a count
     // job that fails, and a count taken after a library run logs its own.
     internal static Task<SyncPreviewView?> RunAsync(
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SyncPreviewAiming?>> aiming,
         CancellationToken ct)
     {

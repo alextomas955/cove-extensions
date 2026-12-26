@@ -1,8 +1,8 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
@@ -20,7 +20,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             LibraryCardIdentityPort sceneCards,
-            IServiceScopeFactory scopes,
+            IExtensionServiceScopeFactory scopes,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -48,7 +48,7 @@ public sealed partial class WhisparrSync
         SceneExclusionReading? selection,
         WhisparrAccess whisparr,
         LibraryCardIdentityPort sceneCards,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
         var log = whisparr.Log;

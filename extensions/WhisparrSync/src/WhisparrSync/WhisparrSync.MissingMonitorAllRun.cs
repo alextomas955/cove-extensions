@@ -1,3 +1,4 @@
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
@@ -19,7 +20,7 @@ public sealed partial class WhisparrSync
     // the cancellation so a stop stays a stop.
     private async Task RunMissingMonitorAllAsync(
         MissingMonitorAllBatch batch,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
@@ -54,7 +55,7 @@ public sealed partial class WhisparrSync
     private async Task<MissingBulkRun> MarkListedScenesAsync(
         MissingMonitorAllBatch batch,
         string? checkedAddress,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress? progress,
         CancellationToken ct)
     {

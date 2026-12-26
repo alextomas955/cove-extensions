@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
@@ -20,7 +21,7 @@ public sealed partial class WhisparrSync
     private async Task RunBulkMonitorAsync(
         MonitorBulkBatch batch,
         CovePrincipal? caller,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
@@ -119,7 +120,7 @@ public sealed partial class WhisparrSync
         // The search command on the instance takes an id array, so the whole selection is one call.
         // Every other verb is one call per entity.
         internal Task<MonitorBulkRun> RunAsync(
-            IServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+            IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
             => batch.Verb == MonitorBulkVerb.SearchAllMonitored
                 ? MonitoringBulkJob.RunOneCallAsync(
                     batch.EntityIds, scopes, ReachAsync, AimOneAsync, SearchNamedAsync, progress, ct)
@@ -305,7 +306,7 @@ public sealed partial class WhisparrSync
         // reach was already decided per entity before it was monitored. The target was read in the
         // monitoring's scope and holds nothing that scope disposes, so it is used in this one.
         internal async Task LinkMonitoredAsync(
-            IServiceScopeFactory scopes, MonitoringTarget? resolved, CancellationToken ct)
+            IExtensionServiceScopeFactory scopes, MonitoringTarget? resolved, CancellationToken ct)
         {
             if (resolved is null || _monitored.Count == 0)
             {
@@ -363,7 +364,7 @@ public sealed partial class WhisparrSync
         // The instance's settings are read again here, once for the batch: monitoring every entity can
         // take long enough for one of them to change.
         private static async Task<string?> SetupRefusalAsync(
-            MonitoringTarget resolved, IServiceScopeFactory scopes, CancellationToken ct)
+            MonitoringTarget resolved, IExtensionServiceScopeFactory scopes, CancellationToken ct)
         {
             var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
             if (refused is not null)
@@ -387,7 +388,7 @@ public sealed partial class WhisparrSync
 
         // After every entity is linked, for the reason linking waits for every monitor.
         private async Task MarkUnmarkedAsync(
-            string checkedAddress, IServiceScopeFactory scopes, CancellationToken ct)
+            string checkedAddress, IExtensionServiceScopeFactory scopes, CancellationToken ct)
         {
             foreach (var coveId in _unmarked)
             {

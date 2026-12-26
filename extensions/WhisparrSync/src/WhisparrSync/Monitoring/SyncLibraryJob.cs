@@ -1,5 +1,5 @@
-using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
@@ -8,6 +8,7 @@ using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Monitoring;
 
@@ -81,7 +82,7 @@ public static class SyncLibraryJob
     // files. The host's batching helper materializes its unit sequence before the first request, so
     // it is not used.
     internal static Task<SyncLibraryRun> RunAsync(
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         Func<IServiceProvider, CancellationToken, Task<SyncLibraryAiming>> aiming,
         IJobProgress progress,
         CancellationToken ct)

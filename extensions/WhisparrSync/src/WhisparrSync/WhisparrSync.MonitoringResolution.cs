@@ -1,4 +1,5 @@
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
@@ -69,7 +70,7 @@ public sealed partial class WhisparrSync
     // the run's own cancellation, because what a run established about a root holds whether or not
     // the run finished.
     private static async Task RecordRootReadingsAsync(
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         IReadOnlyList<FolderAddressRefusal>? refused)
     {
         if (refused is not { Count: > 0 })
@@ -138,7 +139,7 @@ public sealed partial class WhisparrSync
     // video in it, only where a check or an add needed the folder.
     private static Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootThrough(
-            IServiceScopeFactory scopes,
+            IExtensionServiceScopeFactory scopes,
             MonitoringTarget target,
             Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => async (runWide, rootFolders, ct) =>

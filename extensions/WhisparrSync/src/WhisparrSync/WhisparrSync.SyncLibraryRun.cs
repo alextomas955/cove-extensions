@@ -1,3 +1,4 @@
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
@@ -23,7 +24,7 @@ public sealed partial class WhisparrSync
     // still sees what it offered.
     private async Task RunSyncLibraryAsync(
         bool alsoMonitor,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CoreJobProgress progress,
         CancellationToken ct)
     {
@@ -138,7 +139,7 @@ public sealed partial class WhisparrSync
         SyncLibraryRun run,
         bool alsoMonitor,
         LinkTally linked,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -172,7 +173,7 @@ public sealed partial class WhisparrSync
     // Withheld where a save moved the address while the run was going: the instant describes an
     // instance the stored connection no longer names.
     private static async Task RecordLibrarySyncedAsync(
-        IServiceScopeFactory scopes, string aimedAt, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, string aimedAt, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -199,7 +200,7 @@ public sealed partial class WhisparrSync
     // who comes back after it ended. A count that fails leaves the run's own result standing. A
     // count that fails or is cancelled is held as a failure for the page to state.
     private async Task CountAfterRunAsync(
-        IServiceScopeFactory scopes, string instance, CancellationToken ct)
+        IExtensionServiceScopeFactory scopes, string instance, CancellationToken ct)
     {
         try
         {

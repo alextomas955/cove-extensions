@@ -1,3 +1,4 @@
+using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Options;
 
@@ -124,15 +125,17 @@ internal sealed class RunningWorker : IAsyncDisposable
                 worker._readTheInterval = true;
             }
 
-            return inner.GetService(serviceType) is IServiceScopeFactory scopes
+            return inner.GetService(serviceType) is IExtensionServiceScopeFactory scopes
                 ? new WatchedScopes(scopes, worker)
                 : inner.GetService(serviceType);
         }
     }
 
-    private sealed class WatchedScopes(IServiceScopeFactory inner, RunningWorker worker) : IServiceScopeFactory
+    private sealed class WatchedScopes(IExtensionServiceScopeFactory inner, RunningWorker worker) : IExtensionServiceScopeFactory
     {
         public IServiceScope CreateScope() => new WatchedScope(inner.CreateAsyncScope(), worker);
+
+        public AsyncServiceScope CreateAsyncScope() => new(CreateScope());
     }
 
     private sealed class WatchedScope(AsyncServiceScope inner, RunningWorker worker)

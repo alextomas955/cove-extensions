@@ -26,6 +26,7 @@ public sealed class WhisparrSyncOpenApiDocumentTests : ExtensionOpenApiDocumentT
     {
         services.AddSingleton<ICurrentPrincipalAccessor>(_ => null!);
         services.AddSingleton<IJobService>(_ => null!);
+        services.AddSingleton<IExtensionServiceScopeFactory>(_ => null!);
         CreateExtension().ConfigureServices(services, new ExtensionContext
         {
             Configuration = new ConfigurationBuilder().Build(),

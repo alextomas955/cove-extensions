@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Text.Unicode;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -30,7 +31,7 @@ public sealed partial class WhisparrSync
         // with the SDK's own convention. An endpoint declaring no convention also admits an anonymous
         // caller, but silently and with a host warning.
         endpoints.MapPost(CallbackRoute,
-            (HttpContext http, IServiceScopeFactory scopes, CancellationToken ct)
+            (HttpContext http, IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => CallbackAsync(http, scopes, _log, ct))
             .WithName("WhisparrSyncImportCallback")
             .WithTags(WireTag)
@@ -69,7 +70,7 @@ public sealed partial class WhisparrSync
     // not say whether a file was found, which would make this a filesystem probe.
     private static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> CallbackAsync(
         HttpContext http,
-        IServiceScopeFactory scopes,
+        IExtensionServiceScopeFactory scopes,
         ILogger log,
         CancellationToken ct)
     {
