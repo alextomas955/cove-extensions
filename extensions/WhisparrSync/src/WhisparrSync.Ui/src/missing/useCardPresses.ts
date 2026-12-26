@@ -61,16 +61,13 @@ export function useCardPresses(
     },
     onSuccess: (answer, { verb, providerSceneId }) => {
       cardIs(providerSceneId, { kind: "answered", sent: verb, answer });
-      // A search that found no entry means the list is out of date, and the server has dropped its
-      // held copy.
-      if (answer.refusal === "none" || answer.refusal === "whisparrHasNoEntryForScene") {
-        markPagesStale();
-      }
     },
     onError: (error, { verb, providerSceneId }) => {
       rereadSetup(error);
       cardIs(providerSceneId, pressOf({ status: "error", variables: verb, error }));
     },
+    // After a failure too: the change can reach Whisparr and its answer not reach the browser.
+    onSettled: markPagesStale,
   });
 
   return (verb, providerSceneId) => {

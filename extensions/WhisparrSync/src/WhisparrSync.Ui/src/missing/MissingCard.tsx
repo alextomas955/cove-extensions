@@ -129,7 +129,7 @@ export function MissingCard({
   const rows = deriveCardRows(card);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
-  const line = cardPressLine(lastPress);
+  const line = cardPressLine(lastPress, card.state);
   const toggle = monitorToggleVerb(pillState, lastPress);
   // The pill would claim the press's state before Whisparr has answered it.
   const working = inARun || sent === "monitor" || sent === "unmonitor";

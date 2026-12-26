@@ -49,6 +49,13 @@ export interface CardPress {
   readonly readSince: boolean;
 }
 
+// The state that shows a verb took effect. A search leaves the state as it was.
+const ASKED_FOR: Record<MissingBulkVerb, MissingSceneState | null> = {
+  monitor: "monitored",
+  unmonitor: "unmonitored",
+  search: null,
+};
+
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
 // through to no line. Null is a kind that no card's verb is answered with. The muted answer reports
 // an absence, not the instance declining.
@@ -78,25 +85,36 @@ const LINE_FOR: Record<SceneRefusalKind, StatusOutcome | null> = {
   sceneIsAlreadyInThatState: null,
 };
 
-/** What is stated beneath one card's action row, or null when nothing is. */
-export function cardPressLine(card: CardPress | undefined): StatusOutcome | null {
+/**
+ * What is stated beneath one card's action row, or null when nothing is.
+ *
+ * @param onPage the state the page names. A press whose answer was lost and that this state shows as
+ *   made has nothing to say
+ */
+export function cardPressLine(
+  card: CardPress | undefined,
+  onPage: MissingSceneState,
+): StatusOutcome | null {
   switch (card?.press.kind) {
     case undefined:
     case "atRest":
     case "inFlight":
       return null;
     case "unanswered":
+      return ASKED_FOR[card.press.sent] === onPage ? null : LINE_FOR.didNotReachWhisparr;
     case "refused":
       return LINE_FOR.didNotReachWhisparr;
     case "answered":
-      return answeredLine(card.press.sent, card.press.answer);
+      return answeredLine(card.press.sent, card.press.answer, onPage);
   }
 }
 
 function answeredLine(
   verb: MissingBulkVerb,
   answer: MissingSceneActionResult,
+  onPage: MissingSceneState,
 ): StatusOutcome | null {
+  if (answer.refusal === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
   if (answer.refusal !== "none") {
     const line = LINE_FOR[answer.refusal];
     return line === null ? null : { ...line, sentence: fillRefusal(line.sentence, answer) };
@@ -122,12 +140,6 @@ export function monitorToggleVerb(
   if (sent === "monitor" || sent === "unmonitor") return sent;
   return displayed === "monitored" ? "unmonitor" : "monitor";
 }
-
-const ASKED_FOR: Record<MissingBulkVerb, MissingSceneState | null> = {
-  monitor: "monitored",
-  unmonitor: "unmonitored",
-  search: null,
-};
 
 /**
  * The state the card draws: what its press asks for until the answer, then what the answer names

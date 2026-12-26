@@ -20,7 +20,6 @@ import {
   catalogueAddProgress,
   catalogueShortfall,
   LIST_CAN_BE_INCOMPLETE,
-  LIST_EVERY_SCENE_DID_NOT_TAKE,
   LIST_IS_INCOMPLETE,
   WHISPARR_IS_ADDING_SCENES,
   whisparrDoesNotAddEveryScene,
@@ -33,7 +32,7 @@ export function CatalogueNotice({
   setupReason,
   coveLinks,
   inFlight,
-  failed,
+  failure,
   onAdd,
 }: Readonly<{
   gap: OpenGap;
@@ -46,8 +45,8 @@ export function CatalogueNotice({
   coveLinks: boolean;
   /** Whether an add waits for its answer. */
   inFlight: boolean;
-  /** Whether the last add did not take. */
-  failed: boolean;
+  /** Why the last add did not take, or null. */
+  failure: string | null;
   onAdd: () => void;
 }>) {
   const titleId = useId();
@@ -70,11 +69,7 @@ export function CatalogueNotice({
             </div>
             {offersAdd ? <p>{ADDING_SCENES_DOWNLOADS_NOTHING}</p> : null}
             {offersAdd ? (
-              <OutcomeLine
-                kind="error"
-                sentence={failed ? LIST_EVERY_SCENE_DID_NOT_TAKE : null}
-                coveLinks={coveLinks}
-              />
+              <OutcomeLine kind="error" sentence={failure} coveLinks={coveLinks} />
             ) : null}
           </>
         }

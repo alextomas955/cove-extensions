@@ -18,7 +18,13 @@ import { InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGapLogic";
 import { CatalogueNotice } from "./CatalogueNotice";
-import { showUnmatchedVideos, THE_METADATA_SOURCE, unmatchedVideosLine } from "./missingCopy";
+import {
+  entityWasNotAdded,
+  LIST_EVERY_SCENE_DID_NOT_TAKE,
+  showUnmatchedVideos,
+  THE_METADATA_SOURCE,
+  unmatchedVideosLine,
+} from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 import { addFailure } from "./missingEntryLogic";
 import { MissingGrid } from "./MissingGrid";
@@ -72,7 +78,6 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const outcome = runOutcome(presses.run, run, names);
   const ticks = useTicks(page, running === null && outcome === null);
   const adding = entryAdd.press.kind === "inFlight";
-  const whyNotAdded = addFailure(entryAdd.press, names);
 
   const gap = page === null ? null : catalogueGap(page, list.entity, presses.arrival);
   const filtersActive = Object.keys(view.filters).length > 0;
@@ -132,7 +137,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
             entryAdd.clear();
           },
           inFlight: adding,
-          failure: whyNotAdded,
+          failure: addFailure(entryAdd.press, names, entityWasNotAdded(names.entity)),
         }}
         setupReason={setupReason}
         coveLinks={coveLinks}
@@ -176,7 +181,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               setupReason={setupReason}
               coveLinks={coveLinks}
               inFlight={adding}
-              failed={whyNotAdded !== null}
+              failure={addFailure(entryAdd.press, names, LIST_EVERY_SCENE_DID_NOT_TAKE)}
               onAdd={() => {
                 entryAdd.add("trackOnly");
               }}

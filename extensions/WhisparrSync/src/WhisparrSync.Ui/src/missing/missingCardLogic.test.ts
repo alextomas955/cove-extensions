@@ -154,6 +154,7 @@ describe("what is stated beneath the action row", () => {
       expect(
         cardPressLine(
           answered("monitor", { refusal, goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
+          "notAdded",
         ),
         refusal,
       ).toEqual(EXPECTED[refusal]);
@@ -179,7 +180,7 @@ describe("what is stated beneath the action row", () => {
       { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
     ],
   ])("states %s", (_, press, line) => {
-    expect(cardPressLine(press)).toEqual(line);
+    expect(cardPressLine(press, "notAdded")).toEqual(line);
   });
 });
 

@@ -6,6 +6,7 @@ import type { Press } from "../common/lib/pressLogic";
 import {
   allScenesConfirmation,
   ALL_SCENES_DETAIL,
+  CHANGE_DID_NOT_FINISH,
   CHOSEN_QUALITY_PROFILE_GONE,
   fillRefusal,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
@@ -25,7 +26,6 @@ import {
   ADD_TO_WHISPARR_NOT_CONFIRMED,
   ADD_TO_WHISPARR_WITHOUT_MONITORING,
   addsWithoutMonitoring,
-  entityWasNotAdded,
   GRID_SENTENCE,
   WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   type ListNames,
@@ -89,11 +89,12 @@ export function missingEntryRows(kind: WhisparrEntityKind): readonly MissingEntr
 
 export type AddPress = Press<MissingEntryMode, MissingTrackResult>;
 
-// Total by type, so a kind added to the wire enum fails this build.
-const ADD_REFUSAL: Record<MonitorRefusalKind, (names: ListNames) => string> = {
-  none: wasNotAdded,
-  notConfigured: wasNotAdded,
-  callerMayNotReachThisEntity: wasNotAdded,
+// Null is a refusal that says no more than that the add did not take. Total by type, so a kind added
+// to the wire enum fails this build.
+const ADD_REFUSAL: Record<MonitorRefusalKind, ((names: ListNames) => string) | null> = {
+  none: null,
+  notConfigured: null,
+  callerMayNotReachThisEntity: null,
   noIdentityInThisNamespace: GRID_SENTENCE.noProviderIdForEntity,
   severalIdentitiesInThisNamespace: GRID_SENTENCE.noProviderIdForEntity,
   noQualityProfile: () => WHISPARR_HOLDS_NO_ADD_DEFAULTS,
@@ -101,30 +102,32 @@ const ADD_REFUSAL: Record<MonitorRefusalKind, (names: ListNames) => string> = {
   noAgreedRootForThisEntity: () => NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: () => NO_ROOT_FOLDER_FOR_THE_PATH,
   chosenQualityProfileGone: () => CHOSEN_QUALITY_PROFILE_GONE,
-  didNotReachWhisparr: wasNotAdded,
-  instanceRefused: wasNotAdded,
-  answerTooLargeToRead: wasNotAdded,
-  metadataSourceNotRead: wasNotAdded,
-  instanceHoldsNoSuchEntity: wasNotAdded,
+  didNotReachWhisparr: () => CHANGE_DID_NOT_FINISH,
+  instanceRefused: null,
+  answerTooLargeToRead: null,
+  metadataSourceNotRead: null,
+  instanceHoldsNoSuchEntity: null,
   instanceDidNotReportTheChange: () => ADD_TO_WHISPARR_NOT_CONFIRMED,
 };
 
-function wasNotAdded({ entity }: ListNames): string {
-  return entityWasNotAdded(entity);
-}
-
-/** Why the last add did not take, or null where it did or has not answered. */
-export function addFailure(press: AddPress, names: ListNames): string | null {
+/**
+ * Why the last add did not take, or null where it did or has not answered.
+ *
+ * @param notAdded what an add that was not made says where nothing says why
+ */
+export function addFailure(press: AddPress, names: ListNames, notAdded: string): string | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
       return null;
     case "refused":
+      return notAdded;
     case "unanswered":
-      return wasNotAdded(names);
-    case "answered":
-      return press.answer.outcome === "added"
-        ? null
-        : fillRefusal(ADD_REFUSAL[press.answer.refusal](names), press.answer);
+      return CHANGE_DID_NOT_FINISH;
+    case "answered": {
+      if (press.answer.outcome === "added") return null;
+      const why = ADD_REFUSAL[press.answer.refusal];
+      return why === null ? notAdded : fillRefusal(why(names), press.answer);
+    }
   }
 }

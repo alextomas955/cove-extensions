@@ -3,9 +3,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
 import { missingPage } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
+import { answerSetupReadAgain } from "../common/lib/testSetup";
 import type { MissingPageView, MissingSceneActionResult } from "../wire";
 import { CARD, MISSING, NEIGHBOUR, tabOver } from "./testMissingTab";
 
@@ -134,3 +135,46 @@ test("a search that found no entry says to monitor the scene first, and reads th
   expect(await within(card).findByText("Monitor this scene first.")).toBeDefined();
   expect(callsTo("GET", MISSING)).toHaveLength(2);
 });
+
+// The change can reach Whisparr and its answer not come back, so the page is read to find out.
+test.each<[string, Sent<MissingSceneActionResult> | ReturnType<typeof errorAnswer>]>([
+  ["whose answer was lost", errorAnswer(500)],
+  [
+    "that did not get through to Whisparr",
+    {
+      state: "notAdded",
+      refusal: "didNotReachWhisparr",
+      searchIsWithWhisparr: false,
+      goneQualityProfile: null,
+      libraryPath: null,
+    },
+  ],
+])(
+  "a press %s says it did not finish, until a read shows the change was made",
+  async (_, answer) => {
+    const user = userEvent.setup();
+    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+    answerSetupReadAgain();
+    onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, answer);
+    const card = await screen.findByRole("article");
+
+    await user.click(within(card).getByRole("button", { name: /^Monitor / }));
+
+    const line = "Cove could not finish the change. Try again.";
+    expect(await within(card).findByText(line)).toBeDefined();
+    await waitFor(() => {
+      expect(callsTo("GET", MISSING)).toHaveLength(2);
+    });
+    expect(within(card).getByText(line)).toBeDefined();
+
+    onRoute(
+      "GET",
+      MISSING,
+      missingPage({ cards: [{ ...CARD, state: "monitored" }], catalogueSize: 1 }),
+    );
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await within(card).findByText("Monitored")).toBeDefined();
+    expect(within(card).queryByText(line)).toBeNull();
+  },
+);

@@ -65,24 +65,6 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
   expect(await screen.findByText(addProgress("600", "1,231"))).toBeDefined();
 });
 
-test("a request Whisparr did not take is stated in the notice, which still offers the control", async () => {
-  tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
-  studioNotAsked();
-  onRoute("POST", `${MISSING}/track`, {
-    outcome: "notAdded",
-    refusal: "instanceRefused",
-    goneQualityProfile: null,
-    libraryPath: null,
-  });
-
-  await userEvent
-    .setup()
-    .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
-
-  expect(await screen.findByText("Whisparr did not add the scenes. Try again.")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Add all scenes to Whisparr" })).toBeDefined();
-});
-
 test("an incomplete list keeps its cards and its toolbar under the notice", async () => {
   tabOver(
     missingPage({
@@ -188,7 +170,6 @@ test.each<[MonitorRefusalKind, string]>([
   ],
   ["noQualityProfile", copy.WHISPARR_HOLDS_NO_ADD_DEFAULTS],
   ["noRootFolder", copy.WHISPARR_HOLDS_NO_ADD_DEFAULTS],
-  ["didNotReachWhisparr", "Whisparr did not add this studio. Nothing was changed. Try again."],
   ["instanceRefused", "Whisparr did not add this studio. Nothing was changed. Try again."],
 ])("an add refused for %s says why", async (refusal, sentence) => {
   const user = userEvent.setup();
@@ -267,17 +248,59 @@ test("a refused add names the page's source, and opening the panel again clears 
   expect(screen.queryByText(refusal)).toBeNull();
 });
 
-test("an add with no answer says it did not take", async () => {
+const NOT_REACHED: Sent<MissingTrackResult> = {
+  outcome: "notAdded",
+  refusal: "didNotReachWhisparr",
+  goneQualityProfile: null,
+  libraryPath: null,
+};
+
+// The add can reach Whisparr and its answer not come back, so nobody knows what was changed.
+test.each([
+  ["whose answer was lost", errorAnswer(500)],
+  ["that did not get through to Whisparr", NOT_REACHED],
+])("an add %s says it did not finish, and reads the tab again", async (_, answer) => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("POST", `${MISSING}/track`, errorAnswer(500));
+  onRoute("POST", `${MISSING}/track`, answer);
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  const reads = callsTo("GET", MISSING).length;
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
 
-  expect(
-    await screen.findByText("Whisparr did not add this studio. Nothing was changed. Try again."),
-  ).toBeDefined();
+  expect(await screen.findByText("Cove could not finish the change. Try again.")).toBeDefined();
+  expect(callsTo("GET", MISSING)).toHaveLength(reads + 1);
+  expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
+});
+
+test.each<[string, Sent<MissingTrackResult> | ReturnType<typeof errorAnswer>, string]>([
+  ["an answer that was lost", errorAnswer(500), "Cove could not finish the change. Try again."],
+  [
+    "a change Cove could not confirm",
+    { ...NOT_REACHED, outcome: "notConfirmed", refusal: "instanceDidNotReportTheChange" },
+    "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
+  ],
+  [
+    "a library path with no root folder",
+    { ...NOT_REACHED, refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" },
+    "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+  ],
+  [
+    "a refusal with no reason",
+    { ...NOT_REACHED, refusal: "instanceRefused" },
+    "Whisparr did not add the scenes. Try again.",
+  ],
+])("the notice over an incomplete list states %s", async (_, answer, sentence) => {
+  tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
+  studioNotAsked();
+  onRoute("POST", `${MISSING}/track`, answer);
+
+  await userEvent
+    .setup()
+    .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
+
+  expect(await screen.findByText(sentence)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Add all scenes to Whisparr" })).toBeDefined();
 });
 
 test("an add sends the way the person confirmed", async () => {

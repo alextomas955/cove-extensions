@@ -40,17 +40,19 @@ export function useEntryAdd(
         })
       ).data,
     meta: OWN_FEEDBACK,
-    onSuccess: async ({ outcome }) => {
+    onSuccess: ({ outcome }) => {
       // An add that was not confirmed may have taken.
-      if (outcome === "notAdded") return;
-      dispatch({ type: "scenesAsked", at: Date.now() });
+      if (outcome !== "notAdded") dispatch({ type: "scenesAsked", at: Date.now() });
+    },
+    onError: useRereadSetupOnRefusal(),
+    // After a failure too: the add can reach Whisparr and its answer not reach the browser.
+    onSettled: async () => {
       markPagesStale();
       // Awaited, so the add stays in flight until the entity no longer reads as one to add.
       await queryClient.invalidateQueries({
         queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }),
       });
     },
-    onError: useRereadSetupOnRefusal(),
   });
 
   return { press: pressOf(mutation), add: mutation.mutate, clear: mutation.reset };
