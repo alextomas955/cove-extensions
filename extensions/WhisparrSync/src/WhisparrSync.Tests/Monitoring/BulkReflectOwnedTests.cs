@@ -1,311 +1,150 @@
-using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Connection;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
+// The link step of a selection. It starts once every studio is monitored, so a studio that waits for
+// its scenes holds no later one back.
 public sealed class BulkReflectOwnedTests
 {
-    private const string Studios = "studios";
+    private const string Second = "11111111-1111-4111-8111-111111111113";
+
+    private const string SceneOfSecond = "33333333-3333-4333-8333-333333333333";
+
+    private const string WebhookIsGone =
+        "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → "
+            + "Extensions → Whisparr Sync.";
 
     [Fact]
-    public async Task AThreeStudioSelectionLinksEachStudiosOwnScenesAndReportsTheLinkWorkApart()
+    public async Task EachStudioThatIsMonitoredGetsTheFilesOfItsOwnScenesLinked()
     {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 3);
-        var progress = new RecordingJobProgress();
+        await using var host = await StartWithTwoStudiosAsync();
+        var library = Library(host);
+        var unnamed = await host.Library.StudioAsync();
+        await host.AddFileAsync(
+            library + "/unnamed/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, unnamed));
 
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        await host.RunEnqueuedBatchAsync(progress);
+        var progress = await host.RunSelectionAsync("monitor", [1, unnamed, 2], "allScenes");
 
-        Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
         Assert.Equal(
-            "3 studios monitored. 3 folders created, 3 files linked, 3 imported by Whisparr.",
-            Assert.Single(progress.Summaries));
-        Assert.All(progress.Units, unit => Assert.Equal(JobUnitOutcome.Succeeded, unit.Outcome));
+            "2 studios monitored, 1 skipped. 2 folders created, 2 files linked, 2 imported by Whisparr, 2 performers "
+                + "listed in Whisparr.",
+            progress.Summaries[^1]);
+        var links = WhisparrSyncHost.LinksIn(library);
+        Assert.Equal(2, links.Count);
+        Assert.Single(links, link => WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
+        Assert.Single(links, link => WhisparrSyncHost.IsOneFile(library + "/second/scene.mp4", link));
     }
 
-    // The setup is read again when the link step starts, because monitoring the selection can take
-    // long enough for a setting to change. A link step it stops is a step the caller did not ask
-    // for, so the monitor the caller did ask for still reports as applied and the link step reports
-    // on its own.
-    [Fact]
-    public async Task WithSetupIncompleteAtTheLinkStepEveryEntityReportsItsMonitorAndTheLinkStepReportsAFailure()
+    // Monitoring a long selection takes a while, and a setting can change under it. What was asked for
+    // is still reported as done.
+    [Theory]
+    [InlineData("futureScenes", "2 studios monitored. No files were linked. " + WebhookIsGone)]
+    [InlineData(
+        "allScenes",
+        "Nothing was monitored. 2 studios already monitored. No files were linked and the older scenes were not "
+            + "monitored. " + WebhookIsGone)]
+    public async Task ASetupThatIsUndoneByTheLinkStepLeavesTheFilesAloneAndSaysSo(string scope, string summary)
     {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 3);
-        var progress = new RecordingJobProgress();
+        await using var host = await StartWithTwoStudiosAsync();
+        if (scope == "allScenes")
+        {
+            host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+            host.Whisparr.HoldsStudio(Second);
+        }
 
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(progress);
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "studio/" + Second))
+            {
+                host.Whisparr.Notifications.Clear();
+            }
 
-        Assert.Empty(host.Client.SceneStatuses);
-        Assert.DoesNotContain(
-            host.Client.Verbs, verb => verb == nameof(IWhisparrClient.AttachOwnedFilesAsync));
+            return Task.CompletedTask;
+        };
+
+        var progress = await host.RunSelectionAsync("monitor", [1, 2], scope);
+
+        Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(
-            [
-                JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded,
-                JobUnitOutcome.Failed,
-            ],
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
             progress.Units.Select(unit => unit.Outcome));
-        Assert.Equal(
-            "3 studios monitored. No files were linked. Whisparr Sync setup is not "
-                + "finished. The Import webhook check failed. Finish the setup in Settings → Extensions → "
-                + "Whisparr Sync.",
-            Assert.Single(progress.Summaries));
+        Assert.Empty(WhisparrSyncHost.LinksIn(Library(host)));
     }
 
-    [Fact]
-    public async Task WithSetupIncompleteAtTheLinkStepAnAllScenesBatchSaysTheOlderScenesWereNotMonitored()
-    {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 1);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes));
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(
-            $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{seeded.Ids[0]}}]}""");
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal(
-            "Nothing was monitored. 1 studio already monitored. No files were linked and the older scenes were not monitored. "
-                + "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup "
-                + "in Settings → Extensions → Whisparr Sync.",
-            Assert.Single(progress.Summaries));
-    }
-
-    // A batch can wait behind a long job, so the setup the route checked may have changed before the
-    // batch sends its first request.
+    // A job can wait behind a long one, so what the route checked may be gone when it starts.
     [Theory]
     [InlineData("monitor")]
     [InlineData("unmonitor")]
     [InlineData("searchAllMonitored")]
-    public async Task ABatchWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy(string verb)
+    public async Task ASetupThatIsUndoneBeforeTheJobStartsChangesNothing(string verb)
     {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 2);
-        var progress = new RecordingJobProgress();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: verb != "monitor");
+        host.Whisparr.Notifications.Clear();
 
-        await host.PostBulkAsync(Studios, verb, seeded.Ids);
-        host.Setup = MonitorHost.NotReady;
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.RunEnqueuedBatchAsync(progress));
+        var progress = await host.RunSelectionAsync(verb, [1]);
 
-        Assert.Empty(host.Client.Verbs);
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal("Nothing was changed. " + WebhookIsGone, progress.Summaries[^1]);
         Assert.Equal(
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-                + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
-            Assert.Single(progress.Summaries));
-        Assert.Equal(progress.Summaries[^1], failure.Message);
+            (JobStatus.Failed, progress.Summaries[^1]),
+            (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
     }
 
     [Fact]
-    public async Task WithTheConnectionMovedByTheLinkStepNothingIsLinked()
+    public async Task AConnectionThatWasChangedByTheLinkStepLeavesTheFilesAlone()
     {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 2);
-        var progress = new RecordingJobProgress();
+        await using var host = await StartWithTwoStudiosAsync();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "studio/" + Second)
+            ? host.MoveConnectionAsync("http://whisparr:7000")
+            : Task.CompletedTask;
 
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        host.ChangeSetupAfterTheRunStarts(address: "http://after-the-save:6969");
-        await host.RunEnqueuedBatchAsync(progress);
+        var progress = await host.RunSelectionAsync("monitor", [1, 2]);
 
-        Assert.Empty(host.Client.SceneStatuses);
         Assert.Equal(
-            "2 studios monitored. No files were linked. " + ConnectionChangedException.Reason,
-            Assert.Single(progress.Summaries));
+            "2 studios monitored. No files were linked. " + ConnectionChangedException.Reason, progress.Summaries[^1]);
+        Assert.Empty(WhisparrSyncHost.LinksIn(Library(host)));
     }
 
-    [Fact]
-    public async Task AnEntityWhoseMonitorWasRefusedHasNoLinkStepRunForIt()
+    [Theory]
+    [InlineData("GET notification", 0, "2 studios monitored. No files were linked. The job was cancelled.")]
+    [InlineData(
+        "GET manualimport",
+        2,
+        "2 studios monitored. 2 folders created, 2 files linked, 1 imported by Whisparr, 2 performers listed in Whisparr, then cancelled.")]
+    public async Task ACancelOnceEveryStudioIsMonitoredKeepsThatAndEveryLinkMadeBefore(
+        string stopsAt, int links, string summary)
     {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 1);
-        var unidentified = await host.SeedStudioAsync(null, null);
-        await host.SeedStudioFileAsync(unidentified, "/config/library/unidentified");
-
-        await host.PostBulkAsync(Studios, "monitor", [.. seeded.Ids, unidentified]);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
-
-        Assert.Equal(seeded.Scenes, host.Client.SceneStatuses);
-    }
-
-    [Fact]
-    public async Task AnUnmonitorSelectionRunsNoLinkStepOfAnyKindAndItsSummaryNamesNoLinkWork()
-    {
-        await using var host = await LinkingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var seeded = await SeedAsync(host, 2);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "unmonitor", seeded.Ids);
-        var readingsBeforeTheRun = host.SetupReadings;
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal(readingsBeforeTheRun + 1, host.SetupReadings);
-        Assert.DoesNotContain(
-            host.Client.Verbs,
-            verb => verb
-                is nameof(IWhisparrClient.ReadSceneByRemoteIdAsync)
-                or nameof(IWhisparrClient.AttachOwnedFilesAsync));
-        Assert.Equal("2 studios unmonitored.", Assert.Single(progress.Summaries));
-    }
-
-    // Linking starts once every entity is monitored, so an entity waiting on its catalogue read
-    // holds no later entity off the instance. Files already linked are on the instance and there
-    // is nothing to undo.
-    [Fact]
-    public async Task AStopWhileLinkingKeepsEveryMonitorAndWhatItLinkedAndLinksNoLaterEntity()
-    {
-        await using var host = await LinkingHost();
-        host.Client.AnsweringCatalogueReads(false, true);
-        var seeded = await SeedAsync(host, 3);
-        var kept = new RecordingJobProgress();
+        await using var host = await StartWithTwoStudiosAsync();
         using var stopping = new CancellationTokenSource();
-
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-
-        // The run rethrows after writing its summary, so the host classifies it as cancelled rather
-        // than completed while the reader is still told what it managed to do.
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => host.Jobs.RunLastAsync(new StoppingWhileWaiting(kept, stopping), stopping.Token));
-
-        Assert.Equal(
-            [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded],
-            kept.Units.Select(unit => unit.Outcome));
-        Assert.Equal([seeded.Scenes[0]], host.Client.SceneStatuses);
-        Assert.Equal(
-            "3 studios monitored. 1 folder created, 1 file linked, 1 imported by Whisparr, "
-                + "then cancelled.",
-            kept.Summaries[^1]);
-    }
-
-    [Fact]
-    public async Task AStopBetweenTheMonitoringAndTheLinkingSaysThatNoFilesWereLinked()
-    {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 2);
-        using var stopping = new CancellationTokenSource();
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-        var progress = new RecordingJobProgress();
-        host.OnSetupReading = () =>
+        host.Whisparr.Arriving = async sent =>
         {
-            if (progress.Units.Count == 2)
+            if (sent.ToString() == stopsAt
+                && host.Whisparr.Studios.Count == 2
+                && WhisparrSyncHost.LinksIn(Library(host)).Count == links)
             {
-                stopping.Cancel();
-                stopping.Token.ThrowIfCancellationRequested();
+                await stopping.CancelAsync();
             }
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+        var progress = await host.RunSelectionAsync("monitor", [1, 2], "allScenes", stopping);
 
-        Assert.Equal(
-            "2 studios monitored. No files were linked. The job was cancelled.", progress.Summaries[^1]);
+        Assert.Equal(summary, progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.All(host.Whisparr.Studios, studio => Assert.True(studio["monitored"]!.GetValue<bool>()));
+        Assert.Equal(links, WhisparrSyncHost.LinksIn(Library(host)).Count);
     }
 
-    [Fact]
-    public async Task AStopWhileMonitoringLinksNothingAndReachesNoLaterEntity()
+    private static string Library(WhisparrSyncHost host) => host.Configuration.CovePaths.Single().Path;
+
+    private static async Task<WhisparrSyncHost> StartWithTwoStudiosAsync()
     {
-        await using var host = await LinkingHost();
-        var seeded = await SeedAsync(host, 3);
-        var kept = new RecordingJobProgress();
-        using var stopping = new CancellationTokenSource();
-
-        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => host.Jobs.RunLastAsync(
-                new StoppingWhenUnitStarts(kept, Unit(seeded.Ids[1]), stopping), stopping.Token));
-
-        Assert.Equal(
-            [JobUnitOutcome.Succeeded, null], kept.Units.Select(unit => unit.Outcome));
-        Assert.Empty(host.Client.SceneStatuses);
-        Assert.Equal("1 studio monitored, then cancelled.", Assert.Single(kept.Summaries));
-    }
-
-    private static async Task<MonitorHost> LinkingHost()
-    {
-        var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/config/library" }] });
-        host.Client
-            .AnsweringThatScenesAreHeldElsewhere();
+        var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        var second = await host.AddStudioAsync(Second);
+        host.Whisparr.Knows(SceneOfSecond, Second);
+        await host.AddFileAsync(
+            Library(host) + "/second/scene.mp4", await host.Library.SceneAsync(SceneOfSecond, second));
         return host;
-    }
-
-    // Each studio with one identified scene of its own, in a folder of its own. Whisparr holds none
-    // of them until it is asked to monitor it.
-    private static async Task<(int[] Ids, string[] Scenes)> SeedAsync(MonitorHost host, int count)
-    {
-        var ids = new List<int>(count);
-        var scenes = new List<string>(count);
-
-        for (var seeded = 0; seeded < count; seeded++)
-        {
-            var studio = await host.SeedStudioAsync(
-                MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-            var scene = string.Create(
-                CultureInfo.InvariantCulture, $"00000000-0000-4000-8000-{seeded:D12}");
-            var videoId = await host.SeedStudioSceneAsync(studio, MonitorHost.StoredEndpoint, scene);
-            await host.SeedSceneFileAsync(
-                videoId, string.Create(CultureInfo.InvariantCulture, $"/config/library/studio-{seeded}"));
-            ids.Add(studio);
-            scenes.Add(scene);
-        }
-
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            [.. ids.SelectMany(_ => new[]
-            {
-                RecordingWhisparrClient.Json(404, ""),
-                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio),
-            })]);
-        await host.ShareTheLibraryMountAsync();
-        return ([.. ids], [.. scenes]);
-    }
-
-    private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
-
-    // Stops the run at its first report, which is the report of a catalogue wait.
-    private sealed class StoppingWhileWaiting(
-        RecordingJobProgress kept, CancellationTokenSource stopping) : IJobProgress
-    {
-        public void Report(double progress, string? subTask = null)
-        {
-            kept.Report(progress, subTask);
-            stopping.Cancel();
-        }
-
-        public void SetSummary(string summary) => kept.SetSummary(summary);
-
-        public IJobUnit StartUnit(string unitId, string? label = null)
-            => kept.StartUnit(unitId, label);
-    }
-
-    private sealed class StoppingWhenUnitStarts(
-        RecordingJobProgress kept, string stopAt, CancellationTokenSource stopping) : IJobProgress
-    {
-        public void Report(double progress, string? subTask = null) => kept.Report(progress, subTask);
-
-        public void SetSummary(string summary) => kept.SetSummary(summary);
-
-        public IJobUnit StartUnit(string unitId, string? label = null)
-        {
-            if (string.Equals(unitId, stopAt, StringComparison.Ordinal))
-            {
-                stopping.Cancel();
-            }
-
-            return kept.StartUnit(unitId, label);
-        }
     }
 }
