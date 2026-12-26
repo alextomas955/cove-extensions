@@ -11,19 +11,15 @@ namespace WhisparrSync.Connection;
 /// leaves the earlier webhook in place and still delivering. An accepted write says only that the
 /// request was well formed, not that the notification now points anywhere.
 /// <para>
-/// <c>Tests</c> holds the instance's test of each address offered, in the order offered, up to and
-/// including the first it reached. When no test passed, nothing was written.
+/// <c>Tests</c> holds why the instance did not reach each address offered, in the order offered, up to
+/// and including the first it reached, which is null. When no test passed, nothing was written.
 /// </para>
 /// </remarks>
 internal sealed record WebhookRegistration(
     RegistrationStatus Status, string? StoredAddress, RegistrationRefusal? Refusal = null)
 {
-    public IReadOnlyList<AddressTest> Tests { get; init; } = [];
+    public IReadOnlyList<string?> Tests { get; init; } = [];
 }
-
-/// <summary>The instance's test of one callback address.</summary>
-/// <remarks><c>Reason</c> is null when the address took the test event.</remarks>
-internal sealed record AddressTest(string CallbackAddress, string? Reason);
 
 /// <summary>Registers and reads back this extension's webhook on one Whisparr instance.</summary>
 internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportWebhook> log)
@@ -53,8 +49,6 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
     public async Task<WebhookRegistration> RegisterAsync(
         WhisparrInstance instance, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(secret);
-
         if (Parsed(await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false))
             is not { IsList: true } kinds)
         {
@@ -78,7 +72,7 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
 
         var tests = await Task.WhenAll(callbackAddresses.Select(
             address => TestAsync(instance, address, BodyFor(address), secret, ct))).ConfigureAwait(false);
-        var reached = Array.FindIndex(tests, test => test.Reason is null);
+        var reached = Array.IndexOf(tests, null);
         if (reached < 0)
         {
             return Found(listed) with { Tests = tests };
@@ -149,7 +143,8 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
                 readBack.Status is RegistrationStatus.Registered);
     }
 
-    private async Task<AddressTest> TestAsync(
+    // Null where the address took the test event.
+    private async Task<string?> TestAsync(
         WhisparrInstance instance,
         string callbackAddress,
         WebhookBody body,
@@ -168,7 +163,7 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
             WhisparrSyncLog.CallbackAddressNotReached(log, callbackAddress, reason);
         }
 
-        return new AddressTest(callbackAddress, reason);
+        return reason;
     }
 
     // A failed connection answers 500 with the socket's message. An address that answered with an

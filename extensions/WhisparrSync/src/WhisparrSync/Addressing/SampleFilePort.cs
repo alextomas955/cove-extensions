@@ -36,12 +36,9 @@ internal sealed class SampleFilePort(DbContext db)
     /// A root holding no video file is not a misconfigured root. It has nothing to establish an
     /// agreement from and nothing to offer an instance either, so the absence is an answer.
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
     public async Task<SampleFile?> ReadSampleFileAsync(
         string coveRoot, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
-
         var first = await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(StoredPath.IsUnder(coveRoot, coveRoots))

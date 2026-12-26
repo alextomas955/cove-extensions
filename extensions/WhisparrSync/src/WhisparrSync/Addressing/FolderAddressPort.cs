@@ -53,12 +53,9 @@ internal sealed class FolderAddressPort(
     private WhisparrSyncOptions? _stored;
 
     /// <summary><paramref name="folder"/> as <paramref name="instance"/> spells it.</summary>
-    /// <exception cref="ArgumentException"><paramref name="folder"/> is blank.</exception>
     public async Task<AddressedFolder> AddressAsync(
         WhisparrInstance instance, string folder, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
         // carrying segments an instance root already holds, and the rebuilt candidate then names a
         // path neither system has.
@@ -93,15 +90,9 @@ internal sealed class FolderAddressPort(
     /// mapping is in force on the next run rather than after the previous reading expires. One that
     /// did not resolve is not held.
     /// </remarks>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="coveRoot"/> or <paramref name="supplied"/> is blank.
-    /// </exception>
     public async Task<AddressedFolder> ProbeSuppliedRootAsync(
         WhisparrInstance instance, string coveRoot, string supplied, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
-        ArgumentException.ThrowIfNullOrWhiteSpace(supplied);
-
         var reading = await ReadAgreementAsync(instance, coveRoot, supplied, ct).ConfigureAwait(false);
 
         if (reading.InstanceRoot is not null)
@@ -123,12 +114,9 @@ internal sealed class FolderAddressPort(
     /// <see cref="AddressedFolder.InstancePath"/> carries the instance's own root, not a folder
     /// beneath it.
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
     public async Task<AddressedFolder> AgreedRootAsync(
         WhisparrInstance instance, string coveRoot, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
-
         var stated = await StatedForAsync(coveRoot, ct).ConfigureAwait(false);
 
         return Addressed(

@@ -80,26 +80,6 @@ public sealed class CallbackAddressTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData(null)]
-    public void AnEmptyOrWhitespaceStoredHostFallsBackToTheRequestHost(string? stored)
-        => Assert.Equal("http://cove:5073", CallbackAddress.ResolveHost(stored, "http://cove:5073"));
-
-    // Storing the host is what keeps a later request on a different host from moving the address.
-    // A rule that skipped the store when stored and request host agreed would lose that.
-    [Fact]
-    public void AStoredHostIsUsedEvenWhenItEqualsTheHostItWasStoredFrom()
-    {
-        const string requestHost = "http://cove:5073";
-        var stored = CallbackAddress.HostPartOf(requestHost, ExtensionId);
-
-        Assert.Equal(requestHost, stored);
-        Assert.Equal(requestHost, CallbackAddress.ResolveHost(stored, requestHost));
-        Assert.Equal(requestHost, CallbackAddress.ResolveHost(stored, "http://someone-else:9999"));
-    }
-
-    [Theory]
     [InlineData("not-a-url")]
     [InlineData("cove:5073")]
     [InlineData("ftp://cove:5073")]

@@ -31,7 +31,8 @@ internal sealed class CallbackViewReader(
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var secret = await secrets.EnsureAsync(clock.GetUtcNow(), ct).ConfigureAwait(false);
         var connection = stored.Connection;
-        var host = CallbackAddress.ResolveHost(stored.CallbackHost, RequestHostOf(request));
+        // A stored host stands, so a request that arrives on another host does not move the address.
+        var host = stored.CallbackHost.Length > 0 ? stored.CallbackHost : RequestHostOf(request);
         return new CallbackView(
             connection?.CallbackRegistration ?? RegistrationStatus.NotCheckedYet,
             CallbackAddress.WithoutSecret(host, extension.Id),

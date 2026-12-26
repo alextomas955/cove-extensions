@@ -1,3 +1,5 @@
+using WhisparrSync.Contracts;
+
 namespace WhisparrSync.Whisparr;
 
 /// <summary>What an instance holds for one card.</summary>
@@ -7,5 +9,13 @@ namespace WhisparrSync.Whisparr;
 /// true for an entry the instance keeps off its own lists, which it does with a performer it only
 /// knows from a scene's credits.
 /// </remarks>
-internal sealed record WhisparrHeldCard(
-    bool? Monitored, bool? HasFile, int? InstanceId = null, string? Path = null, bool? Hidden = null);
+internal sealed record WhisparrHeldCard(bool? Monitored, bool? HasFile, int? InstanceId, string? Path, bool? Hidden)
+{
+    internal MissingSceneState State
+        => Monitored switch
+        {
+            true => MissingSceneState.Monitored,
+            false => MissingSceneState.Unmonitored,
+            null => MissingSceneState.StatusUnknown,
+        };
+}

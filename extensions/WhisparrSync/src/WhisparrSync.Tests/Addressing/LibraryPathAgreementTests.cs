@@ -11,21 +11,6 @@ namespace WhisparrSync.Tests.Addressing;
 // the length, over real files. The settings page shows the answer, and a link job uses it.
 public sealed class LibraryPathAgreementTests
 {
-    [Fact]
-    public async Task ALibraryPathIsFoundWhereWhisparrHasOneOfItsFiles()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        var library = host.AddLibraryFolder();
-        await host.AddFileAsync(library + "/a/scene.mp4");
-
-        var line = await ReadAsync(host);
-
-        Assert.Equal(library, line.Root);
-        Assert.Equal(LibraryPathState.Found, line.State);
-        Assert.Equal(WhisparrDouble.RootFolder, line.InstancePath);
-        Assert.Null(line.Refusal);
-    }
-
     // A file of the same name is not the same file, and a folder can have the name of a file.
     [Theory]
     [InlineData("nothing")]

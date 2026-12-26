@@ -51,16 +51,11 @@ internal static class FolderAgreement
     /// removes. The mapping is still only a candidate, and the instance's answer to it decides.
     /// </remarks>
     public static FolderCandidates CandidatesFor(
-        string? sampleFilePath,
+        string sampleFilePath,
         string coveRoot,
         IReadOnlyList<string> instanceRoots,
         string? mapping)
     {
-        if (string.IsNullOrWhiteSpace(sampleFilePath))
-        {
-            return new FolderCandidates([], FolderAgreementRefusal.NoFileToProbeWith);
-        }
-
         var supplied = string.IsNullOrWhiteSpace(mapping) ? null : mapping;
 
         // A single Cove root to strip under, so exactly one tail is produced and each root to rebuild

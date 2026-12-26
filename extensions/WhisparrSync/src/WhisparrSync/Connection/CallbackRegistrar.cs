@@ -67,9 +67,9 @@ internal sealed class CallbackRegistrar(
         // The outcome's tests are in the order the candidates were offered, and end with one that passed.
         string? reached = null;
         var unreached = new List<UnreachedAddress>();
-        foreach (var (candidate, test) in candidates.Zip(outcome.Tests))
+        foreach (var (candidate, notReached) in candidates.Zip(outcome.Tests))
         {
-            if (test.Reason is { } reason)
+            if (notReached is { } reason)
             {
                 unreached.Add(new UnreachedAddress(candidate, reason));
             }
