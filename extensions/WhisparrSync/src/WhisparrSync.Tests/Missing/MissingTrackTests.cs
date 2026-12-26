@@ -117,6 +117,25 @@ public sealed class MissingTrackTests
         Assert.Empty(host.Jobs.Enqueued);
     }
 
+    // The setup was read while Whisparr still named its source.
+    [Fact]
+    public async Task AnAddWhileWhisparrNamesNoKnownSourceSaysSoAndAddsNothing()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.MetadataSource["locked"] = false;
+        await host.HoldSetupAsync();
+        host.Whisparr.MetadataSource["sceneMetadataSource"] = "somewhereElse";
+        host.Whisparr.Forget();
+
+        var result = await host.PostAsync<MissingTrackResult>(
+            "entity/studio/1/missing/track", new { mode = "trackOnly" });
+
+        Assert.Equal(
+            new MissingTrackResult(MissingTrackOutcome.NotAdded, MonitorRefusalKind.MetadataSourceNotRead),
+            result);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
     // Whisparr can go off, send its headers and then no more, or send nothing in time.
     [Theory]
     [InlineData("POST studio", "lost", nameof(HttpRequestException))]
