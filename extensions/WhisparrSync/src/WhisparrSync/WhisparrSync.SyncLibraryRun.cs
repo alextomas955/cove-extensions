@@ -1,7 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
@@ -177,13 +176,9 @@ public sealed partial class WhisparrSync
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var whisparr = services.GetRequiredService<WhisparrAccess>();
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
 
-        await ConnectionTester.FoldCheckingAddressAsync(
-            services.GetRequiredService<OptionsWriteGate>(),
-            whisparr.Options,
-            whisparr.Credentials,
+        await services.GetRequiredService<OptionsWriter>().MutateCheckingAddressAsync(
             aimedAt,
             (stored, stillThere) => stillThere
                 ? stored with

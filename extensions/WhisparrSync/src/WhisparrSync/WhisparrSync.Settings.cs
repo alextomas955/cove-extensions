@@ -39,9 +39,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(SettingsRoute,
             (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, TimeProvider clock,
+             CredentialPort credentials, OptionsWriter options, TimeProvider clock,
              WhisparrRenaming renaming, CancellationToken ct)
-                => SaveSettingsAsync(request, principal, whisparr, gate, clock, renaming, ct))
+                => SaveSettingsAsync(request, principal, credentials, options, clock, renaming, ct))
             .WithName("WhisparrSyncSaveSettings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -55,9 +55,9 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapPost(ImportDismissRoute,
-            (ImportBannerView shown, ICurrentPrincipalAccessor principal, OptionsStore options,
-             OptionsWriteGate gate, CancellationToken ct)
-                => DismissImportBannerAsync(shown, principal, options, gate, ct))
+            (ImportBannerView shown, ICurrentPrincipalAccessor principal, OptionsWriter options,
+             CancellationToken ct)
+                => DismissImportBannerAsync(shown, principal, options, ct))
             .WithName("WhisparrSyncDismissImportBanner")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -79,10 +79,10 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(FolderMappingsRoute,
             (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, CoveLibraryPort library,
+             WhisparrAccess whisparr, OptionsWriter options, CoveLibraryPort library,
              FolderAddressPort addressing, CancellationToken ct)
                 => SaveFolderMappingAsync(
-                    request, principal, whisparr, gate, library, addressing, ct))
+                    request, principal, whisparr, options, library, addressing, ct))
             .WithName("WhisparrSyncSaveFolderMappings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -132,8 +132,8 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
-        WhisparrAccess whisparr,
-        OptionsWriteGate gate,
+        CredentialPort credentials,
+        OptionsWriter options,
         TimeProvider clock,
         WhisparrRenaming renaming,
         CancellationToken ct)
@@ -155,18 +155,17 @@ public sealed partial class WhisparrSync
         // naming one instance while the blob described another.
         var now = clock.GetUtcNow();
         string? addressBefore = null;
-        var persisted = await gate
+        var persisted = await options
             .MutateAfterAsync(
-                whisparr.Options,
                 async (_, writeCt) =>
                 {
                     // The address this save replaces, read inside the gate. It decides whether the
                     // blob's record still describes the instance it was written against, so a read
                     // taken before the gate could clear a record the save did not move.
-                    addressBefore = (await whisparr.Credentials.ReadConnectionAsync(writeCt)
+                    addressBefore = (await credentials.ReadConnectionAsync(writeCt)
                         .ConfigureAwait(false))?.Address;
 
-                    await whisparr.Credentials.ApplyAsync(
+                    await credentials.ApplyAsync(
                         SettingsProjector.CredentialWriteFor(request.Connection, addressBefore),
                         SettingsProjector.AddressFor(request.Connection, addressBefore),
                         now,
@@ -185,7 +184,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             new WhisparrSyncSettingsSaveResult(
-                await ProjectSettingsAsync(persisted, whisparr.Credentials, ct).ConfigureAwait(false),
+                await ProjectSettingsAsync(persisted, credentials, ct).ConfigureAwait(false),
                 SettingsProjector.ChoosesFromAnotherWhisparr(request, addressBefore)));
     }
 
@@ -212,8 +211,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
         ImportBannerView shown,
         ICurrentPrincipalAccessor principal,
-        OptionsStore options,
-        OptionsWriteGate gate,
+        OptionsWriter options,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -223,8 +221,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(shown);
 
-        var persisted = await gate.MutateAsync(
-            options,
+        var persisted = await options.MutateAsync(
             stored => stored with
             {
                 InstanceSettings = stored.InstanceSettings with
@@ -321,7 +318,7 @@ public sealed partial class WhisparrSync
             FolderMappingSaveRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            OptionsWriteGate gate,
+            OptionsWriter options,
             CoveLibraryPort library,
             FolderAddressPort addressing,
             CancellationToken ct)
@@ -332,7 +329,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        var options = whisparr.Options;
 
         // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
         // removed.
@@ -375,8 +371,7 @@ public sealed partial class WhisparrSync
             Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
 
         Task StoreAsync(string root, string? mapping)
-            => gate.MutateAsync(
-                options,
+            => options.MutateAsync(
                 stored => stored with
                 {
                     InstanceSettings = stored.InstanceSettings with

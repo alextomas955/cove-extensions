@@ -59,7 +59,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<SetupReadingHold>(),
             _log));
         services.AddScoped<BackgroundWork>();
-        services.AddScoped<OptionsWriting>();
+        services.AddScoped<OptionsWriter>();
         services.AddScoped<CallbackAddressing>();
         services.AddScoped<CallbackRegistering>();
         services.AddScoped(services => new CallbackRepair(
@@ -112,7 +112,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped(services => new ImportCore(
             services.GetRequiredService<ReportedRootPort>(),
             services.GetRequiredService<CoveLibraryPort>(),
-            services.GetRequiredService<OptionsWriting>(),
+            services.GetRequiredService<OptionsWriter>(),
             services.GetRequiredService<ImportFollowUp>(),
             services.GetRequiredService<ProviderEndpointPort>(),
             services.GetRequiredService<SerialGate<ImportCore>>(),

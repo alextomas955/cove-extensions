@@ -47,7 +47,6 @@ internal sealed class CallbackRepair(
         }
 
         var registration = await registering.RegisterAsync(
-            addressing.Options,
             binding,
             CallbackCandidates.For(stored, held.Scheme, held.Port, machine),
             extensionId,

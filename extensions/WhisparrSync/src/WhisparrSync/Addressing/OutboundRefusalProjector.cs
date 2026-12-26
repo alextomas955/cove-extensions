@@ -37,13 +37,11 @@ internal static class OutboundRefusalProjector
     }
 
     internal static Task RecordAsync(
-        OptionsWriteGate gate,
-        OptionsStore options,
+        OptionsWriter options,
         IReadOnlyList<FolderAddressRefusal>? refused,
         IReadOnlyList<string>? addressed,
         CancellationToken ct)
-        => gate.MutateAsync(
-            options,
+        => options.MutateAsync(
             stored => stored with
             {
                 InstanceSettings = stored.InstanceSettings with

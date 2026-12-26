@@ -386,8 +386,8 @@ public static class ReflectOwnedJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            var options = services.GetRequiredService<OptionsWriting>();
-            if ((await options.Store.LoadAsync(ct).ConfigureAwait(false)).LinkAfterScan
+            var options = services.GetRequiredService<OptionsWriter>();
+            if ((await options.LoadAsync(ct).ConfigureAwait(false)).LinkAfterScan
                     is not { } after
                 || await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
             {
@@ -470,7 +470,7 @@ public static class ReflectOwnedJob
         int pageSize,
         CancellationToken ct)
     {
-        var options = services.GetRequiredService<OptionsWriting>();
+        var options = services.GetRequiredService<OptionsWriter>();
 
         for (var page = 0; page < AddedFilePagesPerRun; page++)
         {
@@ -522,7 +522,7 @@ public static class ReflectOwnedJob
         int pageSize,
         CancellationToken ct)
     {
-        var options = services.GetRequiredService<OptionsWriting>();
+        var options = services.GetRequiredService<OptionsWriter>();
 
         for (var page = 0; page < AddedFilePagesPerRun; page++)
         {
@@ -578,9 +578,8 @@ public static class ReflectOwnedJob
 
     // Before the first run the file position is still the moment the setting was turned on.
     private static async Task StartIdentifiedAtAsync(
-        OptionsWriting options, int lastRow, CancellationToken ct)
-        => await options.Gate.MutateAsync(
-            options.Store,
+        OptionsWriter options, int lastRow, CancellationToken ct)
+        => await options.MutateAsync(
             stored => stored.LinkAfterScan is { IdentifiedAfterRow: null } mark
                 ? stored with
                 {
@@ -592,9 +591,8 @@ public static class ReflectOwnedJob
     // Moves the row position and its count of failed runs, and keeps the rest of the stored mark. A
     // setting turned off and on again while the run went holds no row, and keeps none.
     private static async Task AdvanceIdentifiedAsync(
-        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
-        => await options.Gate.MutateAsync(
-            options.Store,
+        OptionsWriter options, LinkAfterScanMark reached, CancellationToken ct)
+        => await options.MutateAsync(
             stored => stored.LinkAfterScan is { } mark
                 && mark.IdentifiedAfterRow <= reached.IdentifiedAfterRow
                 ? stored with
@@ -673,9 +671,8 @@ public static class ReflectOwnedJob
     // Moves the file position and its count of failed runs, and keeps the rest of the stored mark.
     // A move to the same file keeps a stored count of failed runs, so each failing run can record it.
     private static async Task AdvanceMarkAsync(
-        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
-        => await options.Gate.MutateAsync(
-            options.Store,
+        OptionsWriter options, LinkAfterScanMark reached, CancellationToken ct)
+        => await options.MutateAsync(
             stored => stored.LinkAfterScan is { } mark
                 && (mark.AddedAtUtc, mark.FileId).CompareTo((reached.AddedAtUtc, reached.FileId)) <= 0
                 ? stored with

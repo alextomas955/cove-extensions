@@ -26,7 +26,7 @@ internal sealed class SetupCheck(
     LibraryPathCheck libraryPaths,
     NotificationPort notifications,
     ProviderEndpointPort providers,
-    OptionsWriteGate gate,
+    OptionsWriter options,
     TimeProvider clock)
 {
     internal const string HardLinkSetting = "copyUsingHardlinks";
@@ -82,7 +82,7 @@ internal sealed class SetupCheck(
         // Recorded where the folder section reads it, because a run, which records the same
         // refusals, cannot start while a root fails. Without this the section never offers the path.
         await OutboundRefusalProjector.RecordAsync(
-            gate, whisparr.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
+            options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
 
         var naming = await BodyOfAsync(() => instance.ReadNamingSettingsAsync(ct), connected, ct)
             .ConfigureAwait(false);
@@ -258,10 +258,7 @@ internal sealed class SetupCheck(
 
         // Recorded where the import webhook section reads it, so the section and this check state the
         // same answer. Withheld where a save moved the address while the instance was being asked.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            whisparr.Options,
-            whisparr.Credentials,
+        await options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (stored, stillThere) => stillThere
                 ? stored with

@@ -20,12 +20,12 @@ internal sealed record CallbackAddressing(
 
 /// <summary>What registering additionally needs to write the notification into an instance.</summary>
 /// <remarks>
-/// The gate serialises the options write against every other writer, and the registration gate
+/// The options are written after every other writer of them, and the registration gate
 /// closes the window spanning the write and the read-back that follows it. The machine's addresses
 /// are where Cove looks for itself when nobody entered an address.
 /// </remarks>
 internal sealed record CallbackRegistering(
-    OptionsWriteGate Gate,
+    OptionsWriter Options,
     CredentialPort Credentials,
     NotificationPort Notifications,
     SerialGate<NotificationPort> Registrations,
@@ -37,7 +37,6 @@ internal sealed record CallbackRegistering(
     /// callback host.
     /// </summary>
     public async Task<CallbackRegistration> RegisterAsync(
-        OptionsStore options,
         WhisparrBinding binding,
         IReadOnlyList<string> candidates,
         string extensionId,
@@ -71,10 +70,7 @@ internal sealed record CallbackRegistering(
         // address. A refused one is not stored, so the page goes on naming the address Whisparr
         // delivers to.
         var keptHost = outcome.Refusal is null ? reached : null;
-        var persisted = await ConnectionTester.FoldCheckingAddressAsync(
-            Gate,
-            options,
-            Credentials,
+        var persisted = await Options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => fresh with
             {

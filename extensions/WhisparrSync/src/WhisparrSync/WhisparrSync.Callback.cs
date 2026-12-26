@@ -110,8 +110,7 @@ public sealed partial class WhisparrSync
         var outcome = await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             await RecordDeliveryAsync(
-                services.GetRequiredService<OptionsStore>(),
-                services.GetRequiredService<OptionsWriteGate>(),
+                services.GetRequiredService<OptionsWriter>(),
                 position,
                 classified.Outcome == WebhookProjectionOutcome.Ignored
                     ? null
@@ -304,7 +303,7 @@ public sealed partial class WhisparrSync
                 host, http.Request.Scheme, http.Connection.LocalPort, registering.MachineAddresses());
 
         var (outcome, reached, persisted) = await registering
-            .RegisterAsync(options, binding, candidates, extensionId, secret, ct).ConfigureAwait(false);
+            .RegisterAsync(binding, candidates, extensionId, secret, ct).ConfigureAwait(false);
         IReadOnlyList<UnreachedAddress> unreached = reached is null
             ? [.. candidates.Zip(outcome.Tests, (candidate, test) => new UnreachedAddress(candidate, test.Reason!))]
             : [];
@@ -407,14 +406,12 @@ public sealed partial class WhisparrSync
     // Written only onto a connection record that exists: the reading is the page's evidence that an
     // instance is registered and delivering. A null importedAt keeps the last import time.
     internal static Task RecordDeliveryAsync(
-        OptionsStore options,
-        OptionsWriteGate gate,
+        OptionsWriter options,
         CallbackSecretPosition position,
         DateTimeOffset? importedAt,
         CancellationToken ct)
     {
-        return gate.MutateAsync(
-            options,
+        return options.MutateAsync(
             stored => stored.Connection is { } connection
                 ? stored with
                 {

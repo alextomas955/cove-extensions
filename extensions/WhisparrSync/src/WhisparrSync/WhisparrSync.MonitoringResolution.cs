@@ -73,11 +73,9 @@ public sealed partial class WhisparrSync
         }
 
         using var scope = scopes.CreateScope();
-        var services = scope.ServiceProvider;
 
         await OutboundRefusalProjector.RecordAsync(
-            services.GetRequiredService<OptionsWriteGate>(),
-            services.GetRequiredService<OptionsStore>(),
+            scope.ServiceProvider.GetRequiredService<OptionsWriter>(),
             refused,
             addressed: null,
             CancellationToken.None).ConfigureAwait(false);
