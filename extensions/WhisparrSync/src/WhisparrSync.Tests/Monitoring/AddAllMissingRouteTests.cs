@@ -231,6 +231,27 @@ public sealed class AddAllMissingRouteTests
         AssertFailed(host, Stopped);
     }
 
+    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    [Fact]
+    public async Task AnAddThatIsAnsweredBetweenLostOnesKeepsTheJobGoing()
+    {
+        await using var host = await HeldAsync();
+        for (var number = 1; number <= 4; number++)
+        {
+            await AddSceneAsync(host, Scene(number));
+        }
+
+        var adds = 0;
+        host.Whisparr.Answering = sent
+            => sent.Is(HttpMethod.Post, "movie") && ++adds != 3 ? WhisparrDouble.Lost() : null;
+
+        var progress = await RunAsync(host);
+
+        Assert.Equal(5, Added(host).Distinct().Count());
+        Assert.StartsWith(
+            "1 scene added, 4 not confirmed by Whisparr. ", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("the second scene")]
     [InlineData("the refresh")]
