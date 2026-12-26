@@ -3,14 +3,20 @@
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
+import {
+  missingCard,
+  missingPage,
+  PERFORMER,
+  SETUP_READY,
+  SOURCE_UNREACHABLE,
+} from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { missingCard, missingCards, missingPage, missingTab, visit } from "../../lib/steps.mjs";
+import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { expect, seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const SEARCH = "sunrise";
 const SORT = "title";
-const PERFORMER = { value: "first", label: "A performer" };
 // The tab is opened at this page size unless a test says otherwise, so two pages need few scenes.
 const SCENES_ON_A_PAGE = 4;
 // The most scenes the server puts on a page.
@@ -29,12 +35,16 @@ async function openTheTab(
 ) {
   const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
   const scenes = Array.from({ length: sceneCount }, (_, index) =>
-    missingCard({ title: `Scene ${String(index)}`, sceneUrl: "https://source.invalid/scene" }),
+    missingCard({
+      providerSceneId: randomUUID(),
+      title: `Scene ${String(index)}`,
+      sceneUrl: "https://source.invalid/scene",
+      releaseDate: "2019-04-02",
+      studioName: studio.name,
+    }),
   );
 
-  await page.route(`**${extensionRoute("setup")}`, (route) =>
-    route.fulfill({ json: { ready: true, checkedAtUtc: "2026-01-01T00:00:00Z", items: [] } }),
-  );
+  await page.route(`**${extensionRoute("setup")}`, (route) => route.fulfill({ json: SETUP_READY }));
   await page.route(/\/missing\?/, (route) => {
     const asked = new URL(route.request().url()).searchParams;
     const size = Number(asked.get("perPage"));
@@ -43,9 +53,7 @@ async function openTheTab(
       json: missingPage({
         cards: scenes.slice(from, from + size),
         catalogueSize: scenes.length,
-        facets: [
-          { key: "performer", label: "Performer", values: [PERFORMER], reportedValueCount: 1 },
-        ],
+        facets: [PERFORMER],
         unmatchedVideos,
       }),
     });
@@ -72,7 +80,7 @@ async function filterByPerformer(page) {
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("tab", { name: "Performer", exact: true }).click();
-  await dialog.getByRole("combobox").selectOption(PERFORMER.value);
+  await dialog.getByRole("combobox").selectOption(PERFORMER.values[0].value);
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
 }
 
@@ -208,7 +216,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await openTheTab(page, baseUrl, api, { pageSize: 40 });
     await page.route("**/missing/bulk-monitor", (route) =>
-      route.fulfill({ json: { jobId: null, refusal: "providerUnreachable" } }),
+      route.fulfill({ json: SOURCE_UNREACHABLE }),
     );
 
     await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();

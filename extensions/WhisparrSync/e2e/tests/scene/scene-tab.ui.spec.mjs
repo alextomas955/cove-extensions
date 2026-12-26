@@ -2,6 +2,10 @@
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
+import {
+  sceneDetail,
+  SETUP_READY,
+} from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { extensionRoute } from "../../lib/contract.mjs";
 import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 import { expect, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -48,21 +52,10 @@ for (const theme of THEMES) {
   }) => {
     const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
     await page.route(`**${extensionRoute("setup")}`, (route) =>
-      route.fulfill({ json: { ready: true, checkedAtUtc: "2026-01-01T00:00:00Z", items: [] } }),
+      route.fulfill({ json: SETUP_READY }),
     );
     await page.route(`**${extensionRoute(`scene/${String(video.id)}`)}`, (route) =>
-      route.fulfill({
-        json: {
-          refusal: "none",
-          state: "unmonitored",
-          qualityName: null,
-          qualityProfileName: null,
-          cutoffName: null,
-          profileReadDidNotComplete: false,
-          source: null,
-          coveFileNotInWhisparr: false,
-        },
-      }),
+      route.fulfill({ json: sceneDetail({ state: "unmonitored" }) }),
     );
     await page.addInitScript(
       ([key, id]) => localStorage.setItem(key, id),

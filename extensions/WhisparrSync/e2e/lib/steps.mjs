@@ -180,51 +180,6 @@ export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).f
 export const missingCards = (page) =>
   page.locator("article").filter({ has: page.locator("img, h3") });
 
-/**
- * One scene card in the shape the Missing tab's page route answers, with `overrides` applied.
- *
- * Every member `MissingCard` declares in `wire/openapi.json` is present. A member left out reads as
- * undefined in the bundle, which is a state the server never produces.
- */
-export function missingCard(overrides = {}) {
-  return {
-    providerSceneId: randomUUID(),
-    title: "A scene the library does not hold",
-    releaseDate: "2019-04-02",
-    coverUrl: null,
-    sceneUrl: null,
-    studioName: "A studio",
-    description: null,
-    performers: [],
-    tags: [],
-    state: "notAdded",
-    ...overrides,
-  };
-}
-
-/**
- * One page in the shape the Missing tab's page route answers, with `overrides` applied: a single
- * page holding the cards it is given.
- *
- * Every member `MissingPageView` declares in `wire/openapi.json` is present, for the reason
- * `missingCard` gives.
- */
-export function missingPage(overrides = {}) {
-  const cards = overrides.cards ?? [];
-  return {
-    cards,
-    catalogueSize: cards.length,
-    instanceCatalogueCount: 0,
-    providerCatalogueCount: null,
-    excludedCount: 0,
-    unmatchedVideos: null,
-    refusal: "none",
-    facets: [],
-    providerName: null,
-    ...overrides,
-  };
-}
-
 /** This installation's own callback secret, as the page offers it for a webhook's header. */
 export async function callbackSecret(api) {
   const status = await api.get(CALLBACK_STATUS_ROUTE);

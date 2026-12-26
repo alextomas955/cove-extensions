@@ -1,5 +1,10 @@
 // What the settings page takes from the stylesheet Cove serves. The page's own reads are answered
 // here, so no Whisparr is started.
+import {
+  healthWarning,
+  SETUP_READY,
+  STORED_SETTINGS,
+} from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { visit } from "../../lib/steps.mjs";
 import { expect, test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -13,43 +18,15 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
   baseUrl,
 }) => {
   await page.route(`**${extensionRoute("settings")}`, (route) =>
-    route.fulfill({
-      json: {
-        upgradeBehavior: "add",
-        webAddress: "",
-        linkAfterScan: false,
-        connection: {
-          address: "http://whisparr.invalid:6969",
-          keyIsSet: true,
-          recordedVersion: null,
-          lastReachableAtUtc: null,
-        },
-      },
-    }),
+    route.fulfill({ json: STORED_SETTINGS }),
   );
-  await page.route(`**${extensionRoute("setup")}`, (route) =>
-    route.fulfill({
-      json: {
-        ready: true,
-        checkedAtUtc: "2026-01-01T00:00:00Z",
-        items: [
-          { kind: "connection", state: "passed", subject: null, reason: null, agreement: null },
-        ],
-      },
-    }),
-  );
+  await page.route(`**${extensionRoute("setup")}`, (route) => route.fulfill({ json: SETUP_READY }));
   await page.route(`**${extensionRoute("whisparr-health")}`, (route) =>
     route.fulfill({
-      json: {
-        outcome: "read",
-        messages: [
-          {
-            level: "warning",
-            message: WARNING,
-            wikiUrl: "https://wiki.invalid/whisparr/system#no-download-client-is-available",
-          },
-        ],
-      },
+      json: healthWarning(
+        WARNING,
+        "https://wiki.invalid/whisparr/system#no-download-client-is-available",
+      ),
     }),
   );
 
