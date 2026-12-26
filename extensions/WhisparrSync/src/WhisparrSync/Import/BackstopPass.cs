@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -364,18 +365,11 @@ internal sealed class BackstopPass(
         {
             return await core.IngestAsync(candidate, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled.
-            throw;
-        }
-#pragma warning disable CA1031 // The point of the guard is that no failure ends the walk.
-        catch (Exception failure)
+        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
             WhisparrSyncLog.BackstopRecordContained(whisparr.Log, WhisparrSyncLog.Classify(failure));
             return null;
         }
-#pragma warning restore CA1031
     }
 
     // One fold, so the mark and the health cannot be written against two readings of the blob, and

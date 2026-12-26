@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
@@ -189,20 +190,11 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         {
             return await step().ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled rather than as a failure.
-            // Conditioned on the token: an outbound timeout raises TaskCanceledException, which
-            // derives from this, and the only handler a rethrow reaches admits a shutdown alone.
-            throw;
-        }
-#pragma warning disable CA1031 // A step that failed unexpectedly must not take the worker with it.
-        catch (Exception failure)
+        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
             report(_log, failure);
             return whenContained;
         }
-#pragma warning restore CA1031
     }
 
     private async Task ContainedAsync(

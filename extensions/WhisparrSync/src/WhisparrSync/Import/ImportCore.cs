@@ -399,25 +399,18 @@ internal sealed class ImportCore(
                     .ConfigureAwait(false)
                 && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Above the broad catch, so a shutdown classifies as cancelled rather than as a failure.
-            // Conditioned on the token: a source that does not answer in time raises the same type.
-            throw;
-        }
         catch (EnrichmentNotCommittedException failure)
         {
             WhisparrSyncLog.EnrichmentNotCommitted(log, identity.Source, failure);
         }
-#pragma warning disable CA1031 // Best-effort by the host's own documented contract.
-        catch (Exception failure)
+        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
+            // Best-effort by the host's own documented contract.
             // A local rather than an argument: CA1873 reads a call in the argument of a line whose
             // level may be disabled as work that should not be done.
             var classified = WhisparrSyncLog.Classify(failure);
             WhisparrSyncLog.EnrichmentContained(log, identity.Source, classified);
         }
-#pragma warning restore CA1031
 
         return false;
     }
