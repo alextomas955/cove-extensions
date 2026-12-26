@@ -15,7 +15,6 @@ using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
-using CoveConfiguration = Cove.Core.Interfaces.CoveConfiguration;
 
 namespace WhisparrSync;
 
@@ -75,7 +74,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<ConnectionTester>();
         services.AddScoped<ConnectionTestRunner>();
         services.AddScoped<CredentialPort>();
-        services.AddScoped(services => new HostLockdownPort(services.GetService<CoveConfiguration>()));
         services.AddScoped<CallbackSecretPort>();
         services.AddScoped(services => new NotificationPort(
             services.GetRequiredService<WhisparrClientSource>(),
