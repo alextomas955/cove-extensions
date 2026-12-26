@@ -106,10 +106,10 @@ function coalescerFor(kind: LibraryCardKind): BatchCoalescer<LibraryCardReading>
   const held = coalescers.get(kind);
   if (held !== undefined) return held;
 
-  const made = createBatchCoalescer<LibraryCardReading>((keys, noAnswersHeld) =>
-    readBatch(kind, keys, noAnswersHeld),
+  const made = createBatchCoalescer<LibraryCardReading>(
+    (keys, noAnswersHeld) => readBatch(kind, keys, noAnswersHeld),
+    emit,
   );
-  made.subscribe(emit);
   coalescers.set(kind, made);
   return made;
 }
