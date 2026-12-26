@@ -23,6 +23,7 @@ import {
 import {
   answerDialog,
   chooseRow,
+  closeSelectionPanel,
   pressSelectionButton,
   resultOverSelection,
   runToEnd,
@@ -75,9 +76,7 @@ beforeEach(() => {
   onRoute("GET", "job-status/job-1", jobStatus("completed", { entitiesTotal: 2 }));
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-});
+afterEach(closeSelectionPanel);
 
 test("a selection that is not the videos one answers cancelled and opens nothing", async () => {
   await expect(

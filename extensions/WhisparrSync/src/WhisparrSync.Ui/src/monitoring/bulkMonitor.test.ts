@@ -24,6 +24,7 @@ import {
 import {
   answerDialog,
   chooseRow,
+  closeSelectionPanel,
   pressSelectionButton,
   resultOverSelection,
   runToEnd,
@@ -85,9 +86,7 @@ beforeEach(() => {
   onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-});
+afterEach(closeSelectionPanel);
 
 // The menu describes the setup, so the read names no entity at all: a selection holds many, and the
 // one that happened to be first shapes nothing.
