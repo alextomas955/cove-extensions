@@ -747,27 +747,17 @@ export const SETUP_STEP_DONE = "Done";
 /** What the bar at the foot of the settings page heads its summary of the edits with. */
 export const UNSAVED_CHANGES = "Unsaved changes";
 
-/** The names the save bar calls an unsaved field by, each named as its own control is. */
-export const FIELD_NAME_ADDRESS = "the Whisparr address";
-
-/** @see FIELD_NAME_ADDRESS */
-export const FIELD_NAME_API_KEY = "the API key";
-
-/** @see FIELD_NAME_ADDRESS */
-export const FIELD_NAME_WEB_ADDRESS = "the Whisparr web address";
-
-/** @see FIELD_NAME_ADDRESS */
-export const FIELD_NAME_QUALITY_PROFILE = "the quality profile";
-
-/** @see FIELD_NAME_ADDRESS */
-// A label that reads as a clause, so it is quoted as the field it names.
-export const FIELD_NAME_UPGRADE_BEHAVIOR = `"${UPGRADE_TITLE}"`;
-
-/** @see FIELD_NAME_ADDRESS */
-export const FIELD_NAME_LINK_AFTER_SCAN = "linking new files after a scan";
-
-/** @see FIELD_NAME_ADDRESS */
-export const FIELD_NAME_PERFORMERS = `"${PERFORMERS_TITLE}"`;
+/** What the save bar calls each field, as its own control does, in the order it names them. */
+export const UNSAVED_FIELD_NAME = {
+  address: "the Whisparr address",
+  apiKey: "the API key",
+  webAddress: "the Whisparr web address",
+  qualityProfile: "the quality profile",
+  // A label that reads as a clause is quoted.
+  upgradeBehavior: `"${UPGRADE_TITLE}"`,
+  linkAfterScan: "linking new files after a scan",
+  performersInWhisparr: `"${PERFORMERS_TITLE}"`,
+};
 
 /**
  * Which fields the save bar reports unsaved.

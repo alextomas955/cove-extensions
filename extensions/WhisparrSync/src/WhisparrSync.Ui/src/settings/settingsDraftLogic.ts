@@ -14,16 +14,11 @@ import type {
   WhisparrSyncSettingsSaveRequest,
   WhisparrSyncSettingsView,
 } from "../wire";
+import { membersOf } from "../common/lib/totalTableLogic";
 import {
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
-  FIELD_NAME_ADDRESS,
-  FIELD_NAME_API_KEY,
-  FIELD_NAME_LINK_AFTER_SCAN,
-  FIELD_NAME_PERFORMERS,
-  FIELD_NAME_QUALITY_PROFILE,
-  FIELD_NAME_UPGRADE_BEHAVIOR,
-  FIELD_NAME_WEB_ADDRESS,
   SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS,
+  UNSAVED_FIELD_NAME,
   unsavedFieldsSentence,
 } from "./settingsCopy";
 import { isAddressEdit, webAddressRefusal } from "./addressLogic";
@@ -47,35 +42,7 @@ export interface SettingsDraft {
 }
 
 /** A draft member that differs from what is stored. */
-export type UnsavedField =
-  | "address"
-  | "apiKey"
-  | "webAddress"
-  | "qualityProfile"
-  | "upgradeBehavior"
-  | "linkAfterScan"
-  | "performersInWhisparr";
-
-/** In the order the save bar names them. */
-const FIELD_ORDER: readonly UnsavedField[] = [
-  "address",
-  "apiKey",
-  "webAddress",
-  "qualityProfile",
-  "upgradeBehavior",
-  "linkAfterScan",
-  "performersInWhisparr",
-];
-
-const FIELD_NAMES: Record<UnsavedField, string> = {
-  address: FIELD_NAME_ADDRESS,
-  apiKey: FIELD_NAME_API_KEY,
-  webAddress: FIELD_NAME_WEB_ADDRESS,
-  qualityProfile: FIELD_NAME_QUALITY_PROFILE,
-  upgradeBehavior: FIELD_NAME_UPGRADE_BEHAVIOR,
-  linkAfterScan: FIELD_NAME_LINK_AFTER_SCAN,
-  performersInWhisparr: FIELD_NAME_PERFORMERS,
-};
+export type UnsavedField = keyof typeof UNSAVED_FIELD_NAME;
 
 /** The draft the stored values seed. */
 export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
@@ -121,7 +88,7 @@ export function unsavedFields(
     linkAfterScan: draft.linkAfterScan !== view.linkAfterScan,
     performersInWhisparr: draft.performersInWhisparr !== view.performersInWhisparr,
   };
-  return FIELD_ORDER.filter((field) => differs[field]);
+  return membersOf(UNSAVED_FIELD_NAME).filter((field) => differs[field]);
 }
 
 /** What the save bar says while `fields` are unsaved, and nothing at all while none are. */
@@ -129,7 +96,7 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
   if (fields.length === 0) {
     return "";
   }
-  return unsavedFieldsSentence(fields.map((field) => FIELD_NAMES[field]));
+  return unsavedFieldsSentence(fields.map((field) => UNSAVED_FIELD_NAME[field]));
 }
 
 /**
