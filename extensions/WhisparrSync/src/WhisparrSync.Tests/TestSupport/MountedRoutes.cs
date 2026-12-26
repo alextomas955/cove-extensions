@@ -26,10 +26,10 @@ internal sealed record RouteCase(
         => Route.Contains("{kind}", StringComparison.Ordinal) ? ["studio", "performer"] : ["studio"];
 
     /// <summary>The request against <see cref="ExampleLibrary"/>, for one kind of entity.</summary>
-    public HttpRequestMessage Request(WhisparrSyncHost host, string kind)
+    public HttpRequestMessage Request(WhisparrSyncHost host, string kind, string coveId = "1")
         => new(new HttpMethod(Method), host.Route(Route
             .Replace("{kind}", kind, StringComparison.Ordinal)
-            .Replace("{coveId}", "1", StringComparison.Ordinal)
+            .Replace("{coveId}", coveId, StringComparison.Ordinal)
             .Replace("{providerSceneId}", ExampleLibrary.OtherScene, StringComparison.Ordinal)
             .Replace("{jobId}", "job-1", StringComparison.Ordinal)))
         {

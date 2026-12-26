@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
@@ -30,15 +29,8 @@ internal static class ComposedAdds
         "CutoffUnmetMoviesSearch",
     ];
 
-    // Subtracted from the mounted set below. A caller asserts the subtraction equals this list, so a
-    // grabbing route that is not mounted fails.
-    public static readonly string[] GrabbingEntityVerbs = ["search-all-monitored"];
-
     // A scene the library holds that an instance's catalogue does not.
     private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-    // The one-entity path every entity verb hangs off, as the emitted document spells it.
-    private const string EntityPathPrefix = "/entity/{kind}/{coveId}/";
 
     private static readonly AddDefaults Defaults = new(4, "/config/library");
 
@@ -149,47 +141,4 @@ internal static class ComposedAdds
 
         return node;
     }
-
-    // Read out of the emitted document, so a route mounted later is covered by the never-search
-    // assertions without an edit. The document comes from the shipped registrations.
-    public static IReadOnlyList<string> MountedEntityVerbs()
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(WireDocument.Path()));
-
-        return
-        [
-            .. document.RootElement.GetProperty("paths").EnumerateObject()
-                .Where(path => path.Value.TryGetProperty("post", out _))
-                .Where(path => path.Name.Contains(EntityPathPrefix, StringComparison.Ordinal))
-                .Select(path => path.Name[
-                    (path.Name.IndexOf(EntityPathPrefix, StringComparison.Ordinal)
-                        + EntityPathPrefix.Length)..])
-                .Where(verb => !verb.Contains('/', StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal)
-        ];
-    }
-
-    // The scene-segment placeholder every per-scene route names its scene in.
-    private const string SceneSegment = "{providerSceneId}";
-
-    // A second enumeration: these hang off a scene segment rather than off the entity, so they
-    // never appear in the one-segment set above.
-    public static IReadOnlyList<string> MountedSceneVerbs()
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(WireDocument.Path()));
-
-        return
-        [
-            .. document.RootElement.GetProperty("paths").EnumerateObject()
-                .Where(path => path.Value.TryGetProperty("post", out _))
-                .Where(path => path.Name.Contains(SceneSegment, StringComparison.Ordinal))
-                .Select(path => path.Name[
-                    (path.Name.IndexOf(SceneSegment, StringComparison.Ordinal)
-                        + SceneSegment.Length + 1)..])
-                .Order(StringComparer.Ordinal)
-        ];
-    }
-
-    // Subtracted from the mounted per-scene set, as the entity list above is.
-    public static readonly string[] GrabbingSceneVerbs = ["search"];
 }

@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Net.Http.Json;
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -38,6 +41,37 @@ internal sealed partial class WhisparrSyncHost
     /// <summary>Posts to the route below the prefix and gives the answer back, a refusal included.</summary>
     public Task<HttpResponseMessage> PostRawAsync(string below, object? body = null)
         => Http.PostAsJsonAsync(Route(below), body ?? new { }, Ct);
+
+    /// <summary>
+    /// Adds a studio to Cove, and to Whisparr as well where <paramref name="monitored"/> says how it
+    /// holds it.
+    /// </summary>
+    public Task<int> AddStudioAsync(string foreignId, bool? monitored = null)
+    {
+        if (monitored is { } flag)
+        {
+            Whisparr.HoldsStudio(foreignId, flag);
+        }
+
+        return Library.StudioAsync(foreignId);
+    }
+
+    /// <summary>Gives a studio of Cove one more link.</summary>
+    public async Task LinkStudioAsync(int studioId, string remoteId, string endpoint)
+    {
+        await using var db = NewContext();
+        db.Add(new StudioRemoteId { StudioId = studioId, Endpoint = endpoint, RemoteId = remoteId });
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>How a job ends the unit of one selected entity.</summary>
+    public static ReportedUnit Unit(
+        int coveId, JobUnitOutcome outcome, MonitorRefusalKind refusal = MonitorRefusalKind.None)
+        => new(
+            coveId.ToString(CultureInfo.InvariantCulture),
+            outcome,
+            refusal == MonitorRefusalKind.None ? null : refusal.ToString(),
+            Disposed: true);
 
     /// <summary>Queues a selection of studios and runs it to the end.</summary>
     public async Task<RecordingJobProgress> RunSelectionAsync(

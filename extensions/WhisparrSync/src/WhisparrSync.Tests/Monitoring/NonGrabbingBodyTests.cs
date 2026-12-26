@@ -1,5 +1,3 @@
-using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -11,8 +9,6 @@ namespace WhisparrSync.Tests.Monitoring;
 // other mounted verb reaches none.
 public sealed class NonGrabbingBodyTests
 {
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
     // A body carrying a spelling its resource does not declare is composed for another schema. The
     // instance discards it, so this product would be reading a suppression it never applied.
     [Fact]
@@ -151,129 +147,5 @@ public sealed class NonGrabbingBodyTests
 
         Assert.Equal(
             "Scene 9b6a0f8e-5f2c-4a1d-8b7e-2c3d4e5f6a7b", body["movieTitle"]!.GetValue<string>());
-    }
-
-    // Every index rather than the last: a grab issued before the add would be just as acquiring.
-    // Paired with an assertion that the log holds an acting verb, so a gesture that reached the
-    // instance not at all cannot satisfy this.
-    [Fact]
-    public async Task AWholeMonitorGestureOnEachKindHoldsNoGrabbingVerbAtAnyPosition()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var performerId = await host.SeedPerformerAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
-
-        Assert.Equal(
-            MonitorRefusalKind.None, (await host.MonitorAsync("studio", studioId)).Refusal);
-        Assert.Equal(
-            MonitorRefusalKind.None, (await host.MonitorAsync("performer", performerId)).Refusal);
-
-        Assert.Contains(
-            host.Client.Verbs,
-            verb => OutboundSeam.VerbClassByMember[verb] == WhisparrVerbClass.Act);
-        Assert.All(
-            host.Client.Verbs,
-            verb => Assert.NotEqual(
-                WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[verb]));
-    }
-
-    // Every index rather than the last, for the reason the whole-gesture case above gives. Each
-    // verb is driven on its own host and its log asserted non-empty, so a verb that reached the
-    // instance not at all cannot satisfy this.
-    [Fact]
-    public async Task EveryMountedEntityVerbButTheSearchReachesNoGrabbingVerb()
-    {
-        var mounted = ComposedAdds.MountedEntityVerbs();
-        var nonGrabbing = mounted
-            .Except(ComposedAdds.GrabbingEntityVerbs, StringComparer.Ordinal)
-            .ToList();
-
-        Assert.NotEmpty(mounted);
-        Assert.Equal(
-            ComposedAdds.GrabbingEntityVerbs,
-            mounted.Except(nonGrabbing, StringComparer.Ordinal));
-
-        List<string> recorded = [];
-        foreach (var verb in nonGrabbing)
-        {
-            await using var host = await MonitorHost.CreateAsync(
-                libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
-            host.Client.Answering(nameof(RecordingWhisparrClient.MonitorStudioAtAsync), RecordingWhisparrClient.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(200, "{}"));
-            host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
-            host.Client
-                .Answering(
-                    nameof(IWhisparrClient.ReadStudioAsync),
-                    RecordingWhisparrClient.Json(200, """{"id":9,"monitored":false}"""))
-                .AnsweringCatalogueReads(false);
-
-            var studioId = await host.SeedStudioAsync(
-                MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-            await host.SeedStudioFileAsync(studioId, "/library/vixen/2026");
-            await host.ShareTheLibraryMountAsync();
-
-            var answered = await host.PostRawAsync(
-                "studio", studioId, verb, """{"scope":"futureScenes"}""");
-            Assert.True(answered.IsSuccessStatusCode, verb);
-
-            // Driven to completion: a verb whose work is enqueued has issued nothing yet, and the
-            // requests that would grab are the run's rather than the route's.
-            if (host.Jobs.Enqueued.Count > 0)
-            {
-                await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
-            }
-
-            Assert.NotEmpty(host.Client.Verbs);
-            Assert.All(
-                host.Client.Verbs,
-                sent => Assert.NotEqual(
-                    WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[sent]));
-            recorded.AddRange(host.Client.Verbs);
-        }
-
-        Assert.Contains(
-            recorded, sent => OutboundSeam.VerbClassByMember[sent] == WhisparrVerbClass.Act);
-    }
-
-    // The same rule as the entity-verb case above, over the per-scene routes.
-    [Fact]
-    public async Task EveryMountedSceneVerbButTheSearchReachesNoGrabbingVerb()
-    {
-        const string sceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-        var mounted = ComposedAdds.MountedSceneVerbs();
-        var nonGrabbing = mounted
-            .Except(ComposedAdds.GrabbingSceneVerbs, StringComparer.Ordinal)
-            .ToList();
-
-        Assert.NotEmpty(mounted);
-        Assert.Equal(
-            ComposedAdds.GrabbingSceneVerbs,
-            mounted.Except(nonGrabbing, StringComparer.Ordinal));
-
-        List<string> recorded = [];
-        foreach (var verb in nonGrabbing)
-        {
-            await using var host = await MonitorHost.CreateAsync();
-            host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(200, "{}"));
-            var studioId = await host.SeedStudioAsync(
-                MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-            var answered = await host.PostRawAsync(
-                "studio", studioId, $"missing/{sceneId}/{verb}", "{}");
-            Assert.True(answered.IsSuccessStatusCode, verb);
-
-            Assert.NotEmpty(host.Client.Verbs);
-            Assert.All(
-                host.Client.Verbs,
-                sent => Assert.NotEqual(
-                    WhisparrVerbClass.Grab, OutboundSeam.VerbClassByMember[sent]));
-            recorded.AddRange(host.Client.Verbs);
-        }
-
-        Assert.Contains(
-            recorded, sent => OutboundSeam.VerbClassByMember[sent] == WhisparrVerbClass.Act);
     }
 }

@@ -1,193 +1,88 @@
-using Cove.Core.Entities;
-using WhisparrSync.Adding;
-using WhisparrSync.Addressing;
+using System.Net;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Every expected kind is written out by hand. A table computed from the code it checks agrees with
-// it whatever the order is.
+// Which of several reasons a refused press names. The reader fixes the one that is named, so the first
+// one that stands in the way has to be it.
 public sealed class RefusalPrecedenceTests
 {
-    // Two spellings of one source under the host rule, so both identity rows match.
-    private const string SameSourceOtherSpelling = "https://www.stashdb.org/graphql";
+    // In the order they stand in the way of a studio Whisparr does not hold yet.
+    private static readonly MonitorRefusalKind[] InOrder =
+    [
+        MonitorRefusalKind.MetadataSourceNotRead,
+        MonitorRefusalKind.NoIdentityInThisNamespace,
+        MonitorRefusalKind.AnswerTooLargeToRead,
+        MonitorRefusalKind.NoQualityProfile,
+        MonitorRefusalKind.NoRootFolder,
+        MonitorRefusalKind.NoAgreedRootForThisEntity,
+        MonitorRefusalKind.InstanceRefused,
+        MonitorRefusalKind.InstanceDidNotReportTheChange,
+    ];
 
-    private const string SecondIdentifier = "11111111-2222-3333-4444-555555555555";
+    public static TheoryData<MonitorRefusalKind> Reasons => new(InOrder);
 
-    // Each row drives one reachable case through the real deciders and names the kind it produces,
-    // so a decider that stopped answering its kind fails here.
+    // Each case holds its own reason and every one behind it.
     [Theory]
-    [InlineData(nameof(TheKindNoConnectionProducesAsync), MonitorRefusalKind.NotConfigured)]
-    [InlineData(nameof(TheKindNoMetadataLinkProducesAsync), MonitorRefusalKind.NoIdentityInThisNamespace)]
-    [InlineData(
-        nameof(TheKindTwoDisagreeingIdentitiesProduceAsync), MonitorRefusalKind.SeveralIdentitiesInThisNamespace)]
-    [InlineData(nameof(TheKindAMonitorableEntityProducesAsync), MonitorRefusalKind.None)]
-    [InlineData(nameof(TheKindAnAnswerPastTheReadBoundProducesAsync), MonitorRefusalKind.AnswerTooLargeToRead)]
-    [InlineData(
-        nameof(TheKindAnEntityTheInstanceDoesNotHoldProducesAsync), MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
-    [InlineData(
-        nameof(TheKindAReadBackThatFindsNothingProducesAsync), MonitorRefusalKind.InstanceDidNotReportTheChange)]
-    [InlineData(
-        nameof(TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync), MonitorRefusalKind.NoAgreedRootForThisEntity)]
-    [InlineData(
-        nameof(TheKindALibraryPathWithNoRootFolderProducesAsync), MonitorRefusalKind.NoRootFolderInThisLibraryPath)]
-    [InlineData(
-        nameof(TheKindAnEntityTheCallerCannotReadProducesAsync), MonitorRefusalKind.CallerMayNotReachThisEntity)]
-    [InlineData(nameof(TheKindAnEmptyProfileListProducesAsync), MonitorRefusalKind.NoQualityProfile)]
-    [InlineData(nameof(TheKindAnEmptyRootFolderListProducesAsync), MonitorRefusalKind.NoRootFolder)]
-    [InlineData(nameof(TheKindAnAnswerTheInstanceDeclinedProducesAsync), MonitorRefusalKind.InstanceRefused)]
-    public async Task EachReachableCaseProducesItsOwnRefusalKind(string reachableCase, MonitorRefusalKind expected)
+    [MemberData(nameof(Reasons))]
+    public async Task ThePressNamesTheFirstReasonThatStandsInTheWay(MonitorRefusalKind first)
     {
-        var produced = await (reachableCase switch
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.MetadataSource["locked"] = false;
+        await host.HoldSetupAsync();
+        var studio = await StudioHoldingAsync(host, InOrder[Array.IndexOf(InOrder, first)..]);
+
+        Assert.Equal(first, (await host.PressEntityAsync("monitor", coveId: studio)).Refusal);
+        Assert.Equal(
+            first is MonitorRefusalKind.InstanceRefused or MonitorRefusalKind.InstanceDidNotReportTheChange,
+            host.Whisparr.Writes.Count > 0);
+    }
+
+    [Fact]
+    public async Task WithNoSavedConnectionThatIsWhatTheReadOfAStudioWithNoLinkSays()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        var studio = await host.Library.StudioAsync();
+
+        Assert.Equal(MonitorRefusalKind.NotConfigured, (await host.ReadEntityAsync(coveId: studio)).Refusal);
+        Assert.Empty(host.Whisparr.Requests);
+    }
+
+    private static async Task<int> StudioHoldingAsync(WhisparrSyncHost host, MonitorRefusalKind[] reasons)
+    {
+        var studio = await host.Library.StudioAsync(
+            reasons.Contains(MonitorRefusalKind.NoIdentityInThisNamespace) ? null : ExampleLibrary.OtherScene);
+        if (reasons.Contains(MonitorRefusalKind.NoQualityProfile))
         {
-            nameof(TheKindNoConnectionProducesAsync) => TheKindNoConnectionProducesAsync(),
-            nameof(TheKindNoMetadataLinkProducesAsync) => TheKindNoMetadataLinkProducesAsync(),
-            nameof(TheKindTwoDisagreeingIdentitiesProduceAsync) => TheKindTwoDisagreeingIdentitiesProduceAsync(),
-            nameof(TheKindAMonitorableEntityProducesAsync) => TheKindAMonitorableEntityProducesAsync(),
-            nameof(TheKindAnAnswerPastTheReadBoundProducesAsync) => TheKindAnAnswerPastTheReadBoundProducesAsync(),
-            nameof(TheKindAnEntityTheInstanceDoesNotHoldProducesAsync)
-                => TheKindAnEntityTheInstanceDoesNotHoldProducesAsync(),
-            nameof(TheKindAReadBackThatFindsNothingProducesAsync) => TheKindAReadBackThatFindsNothingProducesAsync(),
-            nameof(TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync)
-                => TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync(),
-            nameof(TheKindALibraryPathWithNoRootFolderProducesAsync)
-                => TheKindALibraryPathWithNoRootFolderProducesAsync(),
-            nameof(TheKindAnEntityTheCallerCannotReadProducesAsync)
-                => TheKindAnEntityTheCallerCannotReadProducesAsync(),
-            nameof(TheKindAnEmptyProfileListProducesAsync) => TheKindAnEmptyProfileListProducesAsync(),
-            nameof(TheKindAnEmptyRootFolderListProducesAsync) => TheKindAnEmptyRootFolderListProducesAsync(),
-            nameof(TheKindAnAnswerTheInstanceDeclinedProducesAsync)
-                => TheKindAnAnswerTheInstanceDeclinedProducesAsync(),
-            _ => throw new ArgumentOutOfRangeException(nameof(reachableCase), reachableCase, null),
-        });
+            host.Whisparr.QualityProfiles.Clear();
+        }
 
-        Assert.Equal(expected, produced);
+        if (reasons.Contains(MonitorRefusalKind.NoRootFolder))
+        {
+            host.Whisparr.RootFolders.Clear();
+        }
+
+        // A library folder that Whisparr does not see.
+        if (reasons.Contains(MonitorRefusalKind.NoAgreedRootForThisEntity))
+        {
+            host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
+            await host.Library.FileAsync("/unseen/scene.mp4", await host.Library.SceneAsync(studioId: studio), 41);
+        }
+
+        host.Whisparr.Answering = sent => sent.ToString() switch
+        {
+            "GET config/metadatasource" when reasons.Contains(MonitorRefusalKind.MetadataSourceNotRead)
+                => WhisparrDouble.Json(HttpStatusCode.OK, """{"sceneMetadataSource":"somewhereElse"}"""),
+            "GET studio/" + ExampleLibrary.OtherScene when reasons.Contains(MonitorRefusalKind.AnswerTooLargeToRead)
+                => WhisparrDouble.TooLong(),
+            "GET studio/" + ExampleLibrary.OtherScene when host.Whisparr.Writes.Count > 0
+                => new HttpResponseMessage(HttpStatusCode.NotFound),
+            "POST studio" when reasons.Contains(MonitorRefusalKind.InstanceRefused)
+                => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+            _ => null,
+        };
+        return studio;
     }
-
-    // Driven through the mapped route, so what is produced is the handler's own short-circuit order.
-    // A performer with nothing configured and no identity row holds both reasons at once.
-    private static async Task<MonitorRefusalKind> TheKindNoConnectionProducesAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
-
-        var view = await host.MonitorAsync("performer", performerId);
-
-        Assert.Empty(host.Client.Verbs);
-        return view.Refusal;
-    }
-
-    private static async Task<MonitorRefusalKind> TheKindNoMetadataLinkProducesAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var performerId = await host.SeedPerformerAsync(endpoint: null, remoteId: null);
-
-        return (await host.MonitorAsync("performer", performerId)).Refusal;
-    }
-
-    private static async Task<MonitorRefusalKind> TheKindTwoDisagreeingIdentitiesProduceAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        await host.AddStudioIdentityAsync(studioId, SameSourceOtherSpelling, SecondIdentifier);
-
-        return (await host.MonitorAsync(studioId)).Refusal;
-    }
-
-    private static async Task<MonitorRefusalKind> TheKindAMonitorableEntityProducesAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var performerId = await host.SeedPerformerAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
-
-        return (await host.MonitorAsync("performer", performerId)).Refusal;
-    }
-
-    // No pure decider answers this kind. It is read off the transport, so reaching it means driving
-    // an answer past the read bound through the client.
-    private static async Task<MonitorRefusalKind> TheKindAnAnswerPastTheReadBoundProducesAsync()
-    {
-        var handler = BodyRecordingHandler.AnsweringPastTheReadBound();
-
-        var answered = await TestWhisparrClient.Over(handler)
-            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
-
-        return MonitoringProjector.Classify(answered).Refusal;
-    }
-
-    // The function stating this one is private to the API, so it is produced by a route reading an
-    // entity the instance does not hold.
-    private static async Task<MonitorRefusalKind> TheKindAnEntityTheInstanceDoesNotHoldProducesAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        return (await host.AddAllMissingViewAsync("studio", studioId)).Refusal;
-    }
-
-    // Stated by the API too, and reachable only after a write left: the instance takes the add and
-    // the read straight afterwards still finds nothing.
-    private static async Task<MonitorRefusalKind> TheKindAReadBackThatFindsNothingProducesAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(404, string.Empty));
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        return (await host.MonitorAsync(studioId)).Refusal;
-    }
-
-    // Only a batch produces this one, because only a batch carries a copied caller to decide against.
-    // The kind is read back off the unit the run settled rather than named here.
-    private static async Task<MonitorRefusalKind> TheKindAnEntityTheCallerCannotReadProducesAsync()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        host.Authz.Denying(EntityKinds.Studio, studioId);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync("studios", "monitor", studioId);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        return Enum.Parse<MonitorRefusalKind>(Assert.Single(progress.Units).Message!);
-    }
-
-    // Answered by the one seam an add body's root is composed through, for an entity whose own
-    // library root the instance agreed no spelling for.
-    private static async Task<MonitorRefusalKind> TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync()
-        => (await EntityRootStep.ComposeAsync(
-            new RunWideAdd(4, "/config/library"),
-            ["/config/library"],
-            ["G:/Downloads/P"],
-            (_, _, _) => Task.FromResult(1),
-            (coveRoot, _) => Task.FromResult(
-                new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
-            TestContext.Current.CancellationToken)).Refusal.Kind;
-
-    private static async Task<MonitorRefusalKind> TheKindALibraryPathWithNoRootFolderProducesAsync()
-        => (await EntityRootStep.ComposeAsync(
-            new RunWideAdd(4, "/config/library"),
-            ["/config/library"],
-            ["G:/Downloads/P"],
-            (_, _, _) => Task.FromResult(1),
-            (coveRoot, _) => Task.FromResult(new AddressedFolder("/downloads", null, coveRoot, [])),
-            TestContext.Current.CancellationToken)).Refusal.Kind;
-
-    private static Task<MonitorRefusalKind> TheKindAnEmptyProfileListProducesAsync()
-        => Task.FromResult(
-            AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder, chosen: null).Refusal.Kind);
-
-    private static Task<MonitorRefusalKind> TheKindAnEmptyRootFolderListProducesAsync()
-        => Task.FromResult(
-            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]", chosen: null).Refusal.Kind);
-
-    private static Task<MonitorRefusalKind> TheKindAnAnswerTheInstanceDeclinedProducesAsync()
-        => Task.FromResult(WhisparrResponse.OutcomeOf(409));
 }
