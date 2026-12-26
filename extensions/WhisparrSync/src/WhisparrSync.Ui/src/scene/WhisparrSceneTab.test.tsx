@@ -892,6 +892,19 @@ test("Exclude on a monitored scene says that it unmonitors it, and moves focus t
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Excluded" }));
 });
 
+test("the download caption stays under a search that failed", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/search", () => Promise.reject(new Error("nothing answered")));
+  await mount(view({ coveFileNotInWhisparr: true }));
+  const caption = "Search can download this scene again. Exclude also unmonitors it.";
+  expect(screen.getByText(caption)).toBeTruthy();
+
+  await user.click(control("Search"));
+
+  expect(await screen.findByText(copy.CHANGE_DID_NOT_FINISH)).toBeTruthy();
+  expect(screen.getByText(caption)).toBeTruthy();
+});
+
 test("the line that says a search started takes the place of the download caption, not of the one on Exclude", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));

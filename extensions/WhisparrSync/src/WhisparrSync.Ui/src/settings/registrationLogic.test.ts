@@ -7,10 +7,12 @@ import {
   LESS_PRIVATE_FORM_NOTE,
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
+  webhookReachedSentence,
 } from "./settingsCopy";
 import {
   describeRegistration,
   registerRefusal,
+  registrationOutcome,
   registrationRead,
   shouldShowLessPrivateFormNote,
 } from "./registrationLogic";
@@ -48,6 +50,48 @@ describe("the three status values", () => {
     const absent = describeRegistration(callback({ status: "notRegistered" }), NOW);
 
     expect(neverChecked.sentence).not.toBe(absent.sentence);
+  });
+});
+
+describe("what the last registration came to", () => {
+  const SENT = { body: { callbackAddress: null } };
+  const RUNNING = { kind: "inFlight", sent: SENT } as const;
+  const REFUSED = callback({ refusal: "Should not be empty" });
+  const STORED = callback({ status: "registered" });
+
+  it("says that Cove could not register it, whatever stopped the request", () => {
+    const outcome = {
+      kind: "error",
+      sentence: "Cove could not register the webhook. Try again.",
+    };
+    expect(registrationOutcome({ kind: "unanswered", sent: SENT }, null, null)).toEqual(outcome);
+    expect(
+      registrationOutcome({ kind: "refused", sent: SENT, by: "permission" }, null, null),
+    ).toEqual(outcome);
+  });
+
+  it("carries what Whisparr said, also while the next one runs", () => {
+    const outcome = {
+      kind: "error",
+      sentence: "Whisparr refused the webhook. Whisparr said: Should not be empty",
+    };
+    const press = { kind: "answered", sent: SENT, answer: REFUSED } as const;
+    expect(registrationOutcome(press, REFUSED, null)).toEqual(outcome);
+    expect(registrationOutcome(RUNNING, REFUSED, null)).toEqual(outcome);
+  });
+
+  it("reads as a success with the address Whisparr reached", () => {
+    expect(
+      registrationOutcome({ kind: "answered", sent: SENT, answer: STORED }, STORED, HOST),
+    ).toEqual({ kind: "success", sentence: webhookReachedSentence(HOST) });
+  });
+
+  it("says nothing before one ends, and nothing once its address no longer stands", () => {
+    expect(registrationOutcome({ kind: "atRest" }, null, null)).toBeNull();
+    expect(registrationOutcome(RUNNING, null, null)).toBeNull();
+    expect(
+      registrationOutcome({ kind: "answered", sent: SENT, answer: STORED }, STORED, null),
+    ).toBeNull();
   });
 });
 

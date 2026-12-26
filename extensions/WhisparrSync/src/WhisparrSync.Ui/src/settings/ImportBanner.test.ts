@@ -364,9 +364,9 @@ test("a Try again that got no answer says so under the file", async () => {
 
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
 
-  expect(
-    await within(screen.getByRole("listitem")).findByText("Cove could not finish this. Try again."),
-  ).toBeTruthy();
+  const row = within(screen.getByRole("listitem"));
+  expect(await row.findByText("Cove could not finish this. Try again.")).toBeTruthy();
+  expect(row.getByRole("status").querySelector("svg")?.style.color).toBe("var(--color-amber-400)");
 });
 
 test("the last file taken in takes the card away and leaves one line", async () => {

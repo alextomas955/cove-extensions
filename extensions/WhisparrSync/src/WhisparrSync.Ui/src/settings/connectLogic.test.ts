@@ -64,6 +64,20 @@ describe("the four refusals are never collapsed", () => {
   });
 });
 
+describe("a test that runs", () => {
+  it.each([
+    ["the address it sent", "http://typed:6969", "Cove is testing http://typed:6969."],
+    ["the stored address where it sent none", null, "Cove is testing http://stored:6969."],
+  ])("names %s", (_named, address, sentence) => {
+    expect(
+      testOutcome(
+        { kind: "inFlight", sent: { body: { address, apiKey: null } } },
+        "http://stored:6969",
+      ),
+    ).toEqual({ kind: "muted", sentence });
+  });
+});
+
 describe("what each refusal names", () => {
   it("names the address that was tried when nothing answered", () => {
     expect(sentenceForKind("unreachable", NAMED)).toContain(NAMED.address);
