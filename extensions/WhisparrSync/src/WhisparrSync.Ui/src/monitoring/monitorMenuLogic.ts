@@ -61,13 +61,11 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
+import type { Press } from "../common/lib/pressLogic";
 import type { FollowedRun } from "../common/lib/runReport";
 import type { SetupState } from "../common/lib/setupLogic";
 import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
-
-/** A scope a caller can actually choose. The wire type admits null, which is "take the default". */
-export type MonitorScopeChoice = NonNullable<MonitorScope>;
 
 /**
  * The items that appear only once Whisparr has the entity.
@@ -94,7 +92,7 @@ interface MenuItemFace {
 
 /** Which row an item is, apart from how it reads. The menu and the selection overlay share it. */
 export type MenuRow =
-  | { readonly item: "scope"; readonly scope: MonitorScopeChoice }
+  | { readonly item: "scope"; readonly scope: MonitorScope }
   | { readonly item: "monitor" }
   | { readonly item: "unmonitor" }
   | { readonly item: "secondary"; readonly action: SecondaryAction };
@@ -103,7 +101,7 @@ export type MenuRow =
 export type MonitorMenuItem =
   | (MenuItemFace & {
       readonly item: "scope";
-      readonly scope: MonitorScopeChoice;
+      readonly scope: MonitorScope;
       /** Null while the entity is not monitored, when the scopes are two ways to start. */
       readonly selected: boolean | null;
     })
@@ -229,29 +227,9 @@ const SECONDARY_DETAIL: Record<SecondaryAction, string | null> = {
   searchAllMonitored: SEARCH_ALL_MONITORED_DETAIL,
 };
 
-// Only reached for an entity not yet monitored.
-const MONITOR_ROUTE = "monitor";
-
-const UNMONITOR_ROUTE = "unmonitor";
-
-// Changing the scope of something already monitored, which is not the monitor verb.
-const SCOPE_ROUTE = "scope";
-
-const ADD_ALL_MISSING_ROUTE = "add-all-missing";
-
-const REFLECT_OWNED_ROUTE = "reflect-owned";
-
-// The one verb here that makes the instance go and download.
-const SEARCH_ALL_MONITORED_ROUTE = "search-all-monitored";
-
-/** One route an action is carried out at. */
+/** One route an action is carried out at, off the entity's own base. */
 export type MonitorActionRoute =
-  | typeof MONITOR_ROUTE
-  | typeof UNMONITOR_ROUTE
-  | typeof SCOPE_ROUTE
-  | typeof SEARCH_ALL_MONITORED_ROUTE
-  | typeof REFLECT_OWNED_ROUTE
-  | typeof ADD_ALL_MISSING_ROUTE;
+  "monitor" | "unmonitor" | "scope" | "search-all-monitored" | "reflect-owned" | "add-all-missing";
 
 /**
  * What the control reads off any of those routes' answers. A route that starts a background run
@@ -266,25 +244,30 @@ export interface MonitorActionAnswer extends RefusalNames {
   readonly scope?: MonitorScope | null;
 }
 
-/** An action the server answered, and the route it was sent to. */
-export interface AnsweredAction {
+/** What one press sends, and whether the entity's read already showed the state it asks for. */
+export interface MonitorAction {
   readonly verb: MonitorActionRoute;
-  readonly answer: MonitorActionAnswer;
+  /** Null where the verb names none. Only monitor and scope read one. */
+  readonly scope: MonitorScope | null;
+  /** Seeing the state after the press then says nothing about the press. */
+  readonly alreadyShown: boolean;
 }
+
+export type MonitorPress = Press<MonitorAction, MonitorActionAnswer>;
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
-  addAllMissing: ADD_ALL_MISSING_ROUTE,
-  reflectOwned: REFLECT_OWNED_ROUTE,
-  searchAllMonitored: SEARCH_ALL_MONITORED_ROUTE,
+  addAllMissing: "add-all-missing",
+  reflectOwned: "reflect-owned",
+  searchAllMonitored: "search-all-monitored",
 };
 
-const SCOPE_LABEL: Record<MonitorScopeChoice, string> = {
+const SCOPE_LABEL: Record<MonitorScope, string> = {
   futureScenes: SCOPE_FUTURE_SCENES,
   allScenes: SCOPE_ALL_SCENES,
 };
 
-const SCOPE_DETAIL: Record<MonitorScopeChoice, string> = {
+const SCOPE_DETAIL: Record<MonitorScope, string> = {
   futureScenes: NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   allScenes: ALL_SCENES_DETAIL,
 };
@@ -295,7 +278,7 @@ const SCOPE_DETAIL: Record<MonitorScopeChoice, string> = {
  * The order is the label table's own rather than derived from the state: a varying order puts the
  * cheap option under the cursor sometimes and the expensive one others.
  */
-const SCOPE_ORDER: readonly MonitorScopeChoice[] = membersOf(SCOPE_LABEL);
+const SCOPE_ORDER: readonly MonitorScope[] = membersOf(SCOPE_LABEL);
 
 /** The secondary actions, in the order they render. */
 const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL);
@@ -391,9 +374,16 @@ export function showsStateAskedFor(
   }
 }
 
-/** Whether a change that Whisparr took is followed by a job that links files. */
-export function startsALinkingJob(verb: MonitorActionRoute, scope: MonitorScope | null): boolean {
-  return verb === "monitor" || (verb === "scope" && scope === "allScenes");
+/**
+ * Whether the read shows that a press whose answer was lost made its change in full. A job that links
+ * files follows some changes, and no read shows whether that job was started.
+ */
+function tookFullEffect(
+  { verb, scope, alreadyShown }: MonitorAction,
+  view: EntityMonitoringView | null,
+): boolean {
+  const startsALinkingJob = verb === "monitor" || (verb === "scope" && scope === "allScenes");
+  return !alreadyShown && !startsALinkingJob && showsStateAskedFor(view, verb, scope);
 }
 
 /** The last gesture's answer, and the mark it is stated with. */
@@ -403,7 +393,11 @@ export interface Outcome {
 }
 
 // A route that only starts a run answers its job, whose own state is the result.
-function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind): string | null {
+function directResult(
+  verb: MonitorActionRoute,
+  answer: MonitorActionAnswer,
+  kind: SelectableKind,
+): string | null {
   switch (verb) {
     case "monitor":
     case "scope": {
@@ -422,45 +416,74 @@ function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind
 }
 
 /**
- * What the last gesture leaves, or null where there is nothing to say.
+ * What a press on the control came to, or null where there is nothing to say.
  *
- * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
- * A direct change states what it left, unless the run it started ended with a problem. Any other run
- * is reported from its start, and an ended one with its own line.
- *
- * @param answered the action the server answered, or null where it answered none
- * @param about the entity the gesture was for, and the source its read named, which a refusal
- * about the entity's identity is stated against
+ * @param about the entity the press was for, with its last read or null before one
+ * @param menuReason what the menu states, which is why Cove did not take a press: a refused press
+ * reads the setup and the account again
+ * @param run the background run the press started, or null where it started none
  */
-export function controlNotice({
-  failed,
-  answered,
-  run,
-  about,
-}: {
-  failed: boolean;
-  answered: AnsweredAction | null;
-  run: FollowedRun | null;
-  about: Pick<EntityMonitoringView, "kind" | "source">;
-}): Outcome | null {
-  if (failed) return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
-  if (answered === null) return null;
+export function controlNotice(
+  press: MonitorPress,
+  {
+    kind,
+    view,
+    menuReason,
+    run,
+  }: {
+    readonly kind: SelectableKind;
+    readonly view: EntityMonitoringView | null;
+    readonly menuReason: MenuReason | null;
+    readonly run: FollowedRun | null;
+  },
+): Outcome | null {
+  switch (press.kind) {
+    case "atRest":
+      return null;
+    case "inFlight":
+      return { mark: "busy", sentence: WAITING_FOR_WHISPARR };
+    case "refused":
+      if (menuReason === null) return null;
+      return {
+        mark: menuReason.kind === "busy" ? "busy" : "problem",
+        sentence: menuReason.sentence,
+      };
+    case "unanswered":
+      if (tookFullEffect(press.sent, view)) return null;
+      return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
+    case "answered": {
+      const { sent, answer } = press;
+      if (answer.refusal === "didNotReachWhisparr" && tookFullEffect(sent, view)) return null;
+      return answeredNotice(sent.verb, answer, { kind, source: view?.source ?? null }, run);
+    }
+  }
+}
 
-  const refused = describeMonitorRefusal(answered.answer, about, "action");
+/**
+ * What an answered press states. A direct change states what it left, unless the run it started
+ * ended with a problem. Any other run is reported from its start, and an ended one with its own line.
+ */
+function answeredNotice(
+  verb: MonitorActionRoute,
+  answer: MonitorActionAnswer,
+  about: { readonly kind: SelectableKind; readonly source: EntityMonitoringView["source"] },
+  run: FollowedRun | null,
+): Outcome | null {
+  const refused = describeMonitorRefusal(answer, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
 
   // The scope route leaves the flag alone, so a studio that is not monitored stays so. The read
   // that follows makes the same row the one that starts monitoring.
-  if (answered.verb === "scope" && answered.answer.monitored === false) {
+  if (verb === "scope" && answer.monitored === false) {
     return { mark: "problem", sentence: scopeNeedsMonitoring(about.kind) };
   }
 
   // Whisparr changed nothing, because the entity was removed there after the page was read.
-  if (answered.verb === "unmonitor" && answered.answer.present === false) {
+  if (verb === "unmonitor" && answer.present === false) {
     return { mark: "info", sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY };
   }
 
-  const result = directResult(answered, about.kind);
+  const result = directResult(verb, answer, about.kind);
   const endedInAProblem = run?.state === "ended" && run.tone !== "info";
   if (result !== null && !endedInAProblem) return { mark: "done", sentence: result };
 
@@ -582,11 +605,11 @@ export function monitorMenu(
 export function routeFor(item: MonitorMenuItem, monitored: boolean): MonitorActionRoute {
   switch (item.item) {
     case "monitor":
-      return MONITOR_ROUTE;
+      return "monitor";
     case "unmonitor":
-      return UNMONITOR_ROUTE;
+      return "unmonitor";
     case "scope":
-      return monitored ? SCOPE_ROUTE : MONITOR_ROUTE;
+      return monitored ? "scope" : "monitor";
     default:
       return SECONDARY_ACTION_ROUTES[item.action];
   }
@@ -599,7 +622,7 @@ export function routeFor(item: MonitorMenuItem, monitored: boolean): MonitorActi
  * later fails the build rather than drawing a row with no glyph.
  */
 export type MonitorMenuItemKey =
-  `scope:${MonitorScopeChoice}` | "monitor" | "unmonitor" | `secondary:${SecondaryAction}`;
+  `scope:${MonitorScope}` | "monitor" | "unmonitor" | `secondary:${SecondaryAction}`;
 
 export function monitorMenuItemKey(item: MenuRow): MonitorMenuItemKey {
   switch (item.item) {
@@ -612,16 +635,13 @@ export function monitorMenuItemKey(item: MenuRow): MonitorMenuItemKey {
   }
 }
 
-/** A verb the bulk route carries. The wire type admits null, which names no verb. */
-type BulkVerb = NonNullable<MonitorBulkVerb>;
-
 /** One action the selection overlay offers, already decided. */
 export interface BulkMonitorAction {
   readonly key: MonitorMenuItemKey;
   readonly label: string;
-  readonly verb: BulkVerb;
+  readonly verb: MonitorBulkVerb;
   /** The scope the request carries, or null where the verb expresses none. */
-  readonly scope: MonitorScopeChoice | null;
+  readonly scope: MonitorScope | null;
   /** The same detail the entity menu states for this row. */
   readonly detail: string | null;
   /** Which menu row this is, which decides its confirmation. */
@@ -632,7 +652,7 @@ export interface BulkMonitorAction {
  * Which bulk verb each secondary action is carried out as, or null where the bulk route carries
  * none. Total by type.
  */
-const SECONDARY_BULK_VERB: Record<SecondaryAction, BulkVerb | null> = {
+const SECONDARY_BULK_VERB: Record<SecondaryAction, MonitorBulkVerb | null> = {
   addAllMissing: null,
   reflectOwned: null,
   searchAllMonitored: "searchAllMonitored",
@@ -669,8 +689,8 @@ export function bulkMonitorActions(kind: SelectableKind): readonly BulkMonitorAc
     row: MenuRow,
     label: string,
     detail: string | null,
-    verb: BulkVerb,
-    scope: MonitorScopeChoice | null,
+    verb: MonitorBulkVerb,
+    scope: MonitorScope | null,
   ): BulkMonitorAction => ({ key: monitorMenuItemKey(row), label, verb, scope, detail, row });
 
   const monitor = OFFERS_A_SCOPE_PAIR[kind]
