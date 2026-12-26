@@ -1,0 +1,146 @@
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Library;
+
+// Which scenes of the library a run reaches, and in what order. The order is read off the adds that
+// reach Whisparr.
+public sealed class LibrarySceneWalkTests
+{
+    // The other spelling of the source the library stores.
+    private const string StashDbInFull = "https://stashdb.org/graphql";
+
+    // The two other folders come first by name, and one of them is the first library path in Cove. No
+    // folder is at either path, and Whisparr has no root folder there.
+    [Fact]
+    public async Task TheScenesInALibraryFolderWhisparrReachesAreOfferedFirstAndNoSceneIsLeftOut()
+    {
+        await using var host = await StartAsync();
+        var library = LibraryOf(host);
+        var before = library.Insert(library.LastIndexOf('/') + 1, "0-");
+        host.Configuration.CovePaths.Insert(0, new CovePath { Path = before + "1-away" });
+        await AddSceneAsync(host, "under-no-library-path", before + "0-elsewhere/a");
+        await AddSceneAsync(host, "out-of-reach", before + "1-away/a");
+        await AddSceneAsync(host, "with-no-file");
+        await AddSceneAsync(host, "in-reach", library + "/a");
+
+        await SyncAsync(host);
+
+        Assert.Equal(["with-no-file", "in-reach", "out-of-reach", "under-no-library-path"], Added(host));
+    }
+
+    // Cove takes one library path inside another, and either spelling of it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneInALibraryFolderInsideAnotherIsOfferedOnce(bool innerFirst)
+    {
+        await using var host = await StartAsync();
+        var inner = LibraryOf(host).ToUpperInvariant() + "/MEDIA/";
+        host.Configuration.CovePaths.Insert(innerFirst ? 0 : 1, new CovePath { Path = inner });
+        await AddSceneAsync(host, "inside-both", LibraryOf(host) + "/media/a");
+
+        var said = await SyncAsync(host);
+
+        Assert.Equal(["inside-both"], Added(host));
+        Assert.StartsWith("1 scene added. ", said, StringComparison.Ordinal);
+    }
+
+    // The two read the library in different ways, and a reader compares them.
+    [Fact]
+    public async Task ARunOffersTheScenesTheCountSaidItWould()
+    {
+        await using var host = await StartAsync();
+        await AddSceneAsync(host, "in-a-folder", LibraryOf(host) + "/a");
+        await AddSceneAsync(host, "with-no-file");
+        await AddSceneAsync(host, "spelled-in-full", LibraryOf(host) + "/a", StashDbInFull);
+        var twice = await AddSceneAsync(host, "spelled-twice", LibraryOf(host) + "/b");
+        await using (var db = host.NewContext())
+        {
+            db.Add(new VideoRemoteId { VideoId = twice, Endpoint = StashDbInFull, RemoteId = "of-the-same-scene" });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await AddSceneAsync(host, "of-the-other-source", LibraryOf(host) + "/a", IdentityEndpoint.ThePornDb);
+        await host.Library.SceneAsync();
+        host.Whisparr.Knows("of-the-same-scene");
+
+        await host.PostAsync<SyncEnqueued>("sync/preview");
+        await host.RunJobsAsync();
+        var counted = (await host.GetAsync<SyncPreviewRead>("sync/preview")).View!;
+        await SyncAsync(host);
+
+        string[] offered = ["in-a-folder", "of-the-same-scene", "spelled-in-full", "spelled-twice", "with-no-file"];
+        Assert.Equal(offered, Added(host).Order(StringComparer.Ordinal));
+        Assert.Equal(offered.Length, counted.NotYetThere);
+        Assert.Equal(2, counted.Skipped);
+    }
+
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("performer")]
+    public async Task ARunForOneStudioOrPerformerLinksOnlyTheFilesOfItsOwnScenes(string kind)
+    {
+        await using var host = await StartAsync();
+        var library = LibraryOf(host);
+        host.Whisparr.HoldsStudio("the-studio");
+        host.Whisparr.HoldsPerformer("the-performer");
+        var studio = await host.Library.StudioAsync("the-studio");
+        var performer = await host.Library.PerformerAsync("the-performer");
+        var own = await host.Library.SceneAsync(
+            "own", kind == "studio" ? studio : null, kind == "performer" ? performer : null);
+        var other = await host.Library.SceneAsync(
+            "other", kind == "studio" ? null : studio, kind == "performer" ? null : performer);
+        host.Whisparr.Holds(host.Whisparr.Knows("own", "the-studio", ["the-performer"]));
+        host.Whisparr.Holds(host.Whisparr.Knows("other", "the-studio", ["the-performer"]));
+        await host.AddFileAsync(library + "/shared/own.mp4", own);
+        await host.AddFileAsync(library + "/shared/other.mp4", other);
+
+        await host.PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/1/reflect-owned");
+        await host.RunJobsAsync();
+
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            library + "/shared/own.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<WhisparrSyncHost> StartAsync()
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        await host.FinishSetupAsync();
+        return host;
+    }
+
+    // The folder Whisparr reaches, wherever a case has put it in Cove's list.
+    private static string LibraryOf(WhisparrSyncHost host)
+        => host.Configuration.CovePaths.Select(path => path.Path).Single(Directory.Exists);
+
+    // Records the scene, and a file in the folder where one is named. No case reads the file itself.
+    private static async Task<int> AddSceneAsync(
+        WhisparrSyncHost host, string remoteId, string? folder = null, string endpoint = LibrarySeed.StashDb)
+    {
+        host.Whisparr.Knows(remoteId);
+        var scene = await host.Library.SceneAsync(remoteId, endpoint: endpoint);
+        if (folder is not null)
+        {
+            await host.Library.FileAsync($"{folder}/{remoteId}.mp4", scene);
+        }
+
+        return scene;
+    }
+
+    private static async Task<string> SyncAsync(WhisparrSyncHost host)
+    {
+        await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false });
+        return (await host.RunJobsAsync()).Summaries[^1];
+    }
+
+    private static List<string> Added(WhisparrSyncHost host)
+        => [.. host.Whisparr.Writes
+            .Where(sent => sent.Is(HttpMethod.Post, "movie"))
+            .Select(sent => sent.Json!["foreignId"]!.GetValue<string>())];
+}
