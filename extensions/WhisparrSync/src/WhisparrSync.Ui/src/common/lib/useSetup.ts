@@ -77,12 +77,13 @@ export function useSetupReadAgain(): SetupReadAgain {
       queryClient.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
     },
   });
-  const { mutate } = again;
+  const { mutateAsync } = again;
   const readAgain = useCallback(
     (then: () => void) => {
-      mutate({}, { onSettled: then });
+      // Not a callback of `mutate`, which is dropped when the control goes before the answer.
+      void mutateAsync({}).then(then, then);
     },
-    [mutate],
+    [mutateAsync],
   );
   return { pending: again.isPending, readAgain };
 }

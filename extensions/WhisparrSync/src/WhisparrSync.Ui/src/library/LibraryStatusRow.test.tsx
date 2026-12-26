@@ -7,7 +7,12 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { errorAnswer, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
-import { FULL_ACCESS, libraryStatus, permissionDenial } from "../common/lib/testAnswers";
+import {
+  FULL_ACCESS,
+  libraryStatus,
+  permissionDenial,
+  SETUP_READY,
+} from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
@@ -233,6 +238,31 @@ test("a page Whisparr could not be reached for is read again from the row once W
     "POST library/video/status",
   ]);
   expect(idsIn(reads[2])).toEqual([1, 2]);
+});
+
+// The cards ask as they are shown, before the setup has been read again, and are answered from the
+// old reading.
+test("a page hidden and shown while its Try again waits for the setup is read again after the answer", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "access", FULL_ACCESS);
+  showBadges();
+  await pageOf([null], "instanceUnreachable");
+  const setup = Promise.withResolvers<typeof SETUP_READY>();
+  onRoute("POST", "setup/read-again", () => setup.promise);
+  await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
+
+  act(toggleLibraryStatus);
+  act(toggleLibraryStatus);
+  await answered("video", [1]);
+  expect(noticeText("Cove could not reach Whisparr")).toBeTruthy();
+
+  answering([{ state: "monitored", inLibrary: false }]);
+  setup.resolve(SETUP_READY);
+
+  await waitFor(() => {
+    expect(rowText()).toContain(`1${STATE_MONITORED}`);
+  });
+  expect(screen.queryByRole("region")).toBeNull();
 });
 
 test("a page whose status request failed says so on the row and offers to read it again", async () => {
