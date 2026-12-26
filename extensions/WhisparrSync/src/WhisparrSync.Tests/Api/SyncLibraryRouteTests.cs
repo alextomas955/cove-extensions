@@ -716,6 +716,9 @@ public sealed class SyncLibraryRouteTests
             libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/library" }] });
         host.Client
             .Answering(
+                nameof(IWhisparrClient.ReadRootFoldersAsync),
+                RecordingWhisparrClient.Json(200, """[{"id":1,"path":"/library","accessible":true}]"""))
+            .Answering(
                 nameof(IWhisparrClient.AddSceneAsync),
                 RecordingWhisparrClient.Json(201, ProbeFixtures.Read(AcceptedFixture)))
             .Answering(

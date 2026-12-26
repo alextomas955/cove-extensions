@@ -189,7 +189,7 @@ public static class MissingBulkJob
                 (run.NotHeld, SummaryCounts.NotInWhisparr),
                 (run.Refused, SummaryCounts.RefusedByWhisparr),
                 (run.Unanswered, SummaryCounts.NotConfirmed),
-                (run.NotAdded, "not added to Whisparr"))
+                (run.NotAdded, SummaryCounts.NotAddedToWhisparr))
             + (run.NotAdded > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);

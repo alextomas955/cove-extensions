@@ -39,7 +39,8 @@ public sealed partial class WhisparrSync
 
         try
         {
-            await EndSyncAsync(target.Resolved, run, alsoMonitor, scopes, ct).ConfigureAwait(false);
+            await EndSyncAsync(target.Resolved, run, alsoMonitor, linked, scopes, ct)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
             ct.IsCancellationRequested && run.Outcome is SyncLibraryRunOutcome.Completed)
@@ -91,6 +92,12 @@ public sealed partial class WhisparrSync
                 async (identity, placement, sceneCt) =>
                 {
                     reached.Unanswered.ThrowIfStopped();
+                    if (placement is null)
+                    {
+                        return await HeldOrNotAddedAsync(reached, identity, sceneCt)
+                            .ConfigureAwait(false);
+                    }
+
                     if (await HeldSceneAsync(reached, identity, sceneCt).ConfigureAwait(false)
                         is { } held)
                     {
@@ -119,6 +126,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget? reached,
         SyncLibraryRun run,
         bool alsoMonitor,
+        LinkTally linked,
         IServiceScopeFactory scopes,
         CancellationToken ct)
     {
@@ -143,7 +151,10 @@ public sealed partial class WhisparrSync
 
         if (run.EverySceneFailed)
         {
-            throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
+            // The linking half of the summary holds the reason a scene was not added.
+            throw new InvalidOperationException(run.NotAdded > 0
+                ? SyncLibraryJob.SummaryOf(run, alsoMonitor, linked)
+                : SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
         }
     }
 
@@ -335,19 +346,9 @@ public sealed partial class WhisparrSync
     {
         try
         {
-            return (await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false))
-                    .TryGetValue(identity, out var card)
-                ? new SceneOnInstance(
-                    card.Monitored switch
-                    {
-                        true => MissingSceneState.Monitored,
-                        false => MissingSceneState.Unmonitored,
-                        null => MissingSceneState.StatusUnknown,
-                    },
-                    card.InstanceId,
-                    card.Path,
-                    HasFile: card.HasFile)
-                : null;
+            return HeldRowIn(
+                await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false),
+                identity);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -356,6 +357,44 @@ public sealed partial class WhisparrSync
             return null;
         }
     }
+
+    // For a scene no root folder can take. No add follows, so a lookup that did not answer is counted
+    // toward the stop here.
+    private async Task<SyncRegistration> HeldOrNotAddedAsync(
+        MonitoringTarget target, string identity, CancellationToken ct)
+    {
+        var cards = await ContainedAsync<IReadOnlyDictionary<string, WhisparrHeldCard>?>(
+                async () => await target.Instance.ReadHeldSceneCardsAsync([identity], ct)
+                    .ConfigureAwait(false),
+                target,
+                null,
+                _log,
+                ct)
+            .ConfigureAwait(false);
+        if (cards is null)
+        {
+            return SyncRegistration.Offered(null);
+        }
+
+        return HeldRowIn(cards, identity) is { } held
+            ? SyncRegistration.HeldAs(held)
+            : SyncRegistration.NotAdded;
+    }
+
+    private static SceneOnInstance? HeldRowIn(
+        IReadOnlyDictionary<string, WhisparrHeldCard> cards, string identity)
+        => cards.TryGetValue(identity, out var card)
+            ? new SceneOnInstance(
+                card.Monitored switch
+                {
+                    true => MissingSceneState.Monitored,
+                    false => MissingSceneState.Unmonitored,
+                    null => MissingSceneState.StatusUnknown,
+                },
+                card.InstanceId,
+                card.Path,
+                HasFile: card.HasFile)
+            : null;
 
     // Null unless the reader asked, so monitoring costs only where it was asked for. One request at
     // a time: the instance's command queue is the shared resource.

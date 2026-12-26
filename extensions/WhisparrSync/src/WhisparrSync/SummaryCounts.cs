@@ -31,6 +31,8 @@ internal static class SummaryCounts
 
     internal const string NotInWhisparr = "not in Whisparr";
 
+    internal const string NotAddedToWhisparr = "not added to Whisparr";
+
     internal const string SearchNotConfirmed =
         "Whisparr accepted the search, but Cove could not confirm it.";
 

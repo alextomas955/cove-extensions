@@ -28,6 +28,8 @@ internal sealed record SyncRegistration(
     // On the instance's exclusion list, so no add was sent.
     internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded, null, null);
 
+    internal static SyncRegistration NotAdded { get; } = new(SceneRegistration.NotAdded, null, null);
+
     // The instance said it holds the scene before any add was sent.
     internal static SyncRegistration HeldAs(SceneOnInstance row)
         => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
@@ -80,10 +82,11 @@ internal sealed record SyncLibraryRun(
     int Moved,
     int Excluded = 0,
     int Unanswered = 0,
-    int MonitorLeftOut = 0)
+    int MonitorLeftOut = 0,
+    int NotAdded = 0)
 {
     internal bool EverySceneFailed
-        => Outcome is SyncLibraryRunOutcome.Completed && Refused + Unanswered == Offered;
+        => Outcome is SyncLibraryRunOutcome.Completed && Refused + Unanswered + NotAdded == Offered;
 }
 
 // What a run walks and what it does with each identifier.
@@ -221,11 +224,12 @@ internal static class SyncLibraryPlanner
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
             tally.Record(answered);
 
-            // Skipped where the offer was refused, left out or not answered: no entry on the instance
-            // is known there to set a flag on.
+            // Skipped where the offer was refused, left out, not made or not answered: no entry on the
+            // instance is known there to set a flag on.
             if (source.Monitor is not null
                 && answered.Registration
                     is not (SceneRegistration.Refused
+                        or SceneRegistration.NotAdded
                         or SceneRegistration.Unanswered
                         or SceneRegistration.Excluded))
             {
@@ -298,7 +302,8 @@ internal static class SyncLibraryPlanner
                 _counts.Moved,
                 _counts.Excluded,
                 _counts.Unanswered,
-                _monitoring.LeftOut);
+                _monitoring.LeftOut,
+                _counts.NotAdded);
     }
 
     // Composed under the invariant culture with a grouped format, so one figure reads the same
@@ -337,6 +342,7 @@ internal static class SyncLibraryPlanner
             (run.Excluded, "excluded in Whisparr"),
             (run.Refused, SummaryCounts.RefusedByWhisparr),
             (run.Unanswered, SummaryCounts.NotConfirmed),
+            (run.NotAdded, SummaryCounts.NotAddedToWhisparr),
             (monitoring ? run.Monitored : 0, "monitored"),
             (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"));
     }
