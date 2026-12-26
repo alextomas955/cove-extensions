@@ -12,6 +12,7 @@ import {
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
 } from "../common/ui/copy";
+import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { CONNECT_WEB_ADDRESS } from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
@@ -116,6 +117,24 @@ export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
     (item) =>
       item.state === "failed" && item.agreement !== null && item.agreement !== "noFileToProbeWith",
   );
+}
+
+/**
+ * Whether the setup card offers Check again, so that a sentence elsewhere on the page can send the
+ * reader to it. The connection and webhook steps each test through a control of their own.
+ *
+ * @param region the read of the setup, as the card draws it
+ * @param refused whether Cove refused that read for want of a permission
+ */
+export function offersCheckAgain(
+  region: AsyncRegionState,
+  items: readonly SetupCheckItem[],
+  refused: boolean,
+): boolean {
+  if (refused) return false;
+  return region.status === "content"
+    ? setupSteps(items).webhook === "done"
+    : region.status === "failed";
 }
 
 /**

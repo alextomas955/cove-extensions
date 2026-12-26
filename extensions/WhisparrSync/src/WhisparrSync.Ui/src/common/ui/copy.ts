@@ -1145,7 +1145,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
  * folder prompt under the check lists that library path, so a stated path can settle it.
  */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.';
+  "Cove does not know which of its library paths this is. Enter the missing path below.";
 
 /**
  * A root folder that matched no library path while a library path held no scanned video, so Cove
@@ -1153,7 +1153,7 @@ export const SETUP_ROOT_NEEDS_A_STATED_PATH =
  * refused for the same reason.
  */
 export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
-  "Add one video to the library path that holds this root folder. Then scan the library.";
+  "Cove needs one scanned video to find this folder. See Library paths below.";
 
 /** What the setup card marks a check that warns with. */
 export const SETUP_WARNING = "Warning";

@@ -71,7 +71,7 @@ async function openPage(): Promise<UserEvent> {
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", { name: "Connected to Whisparr" });
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Change Whisparr" }));
+  await user.click(screen.getByRole("button", { name: "Change Whisparr address and API key" }));
   return user;
 }
 
@@ -158,7 +158,7 @@ test("a web address a browser cannot open cannot be saved, and the bar says why 
   const user = await openPage();
 
   await user.type(screen.getByLabelText("Whisparr web address"), "not an address");
-  await user.click(screen.getByRole("button", { name: "Close Whisparr" }));
+  await user.click(screen.getByRole("button", { name: "Close Whisparr address and API key" }));
 
   expect(screen.getByText(NEEDS_A_FULL_WEB_ADDRESS)).toBeDefined();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" }).disabled).toBe(
@@ -171,12 +171,15 @@ test("Change opens the connection form at its first field, and Close keeps the s
   expect(document.activeElement).toBe(screen.getByLabelText("Whisparr address"));
   await retypeAddress(user);
 
-  const close = screen.getByRole("button", { name: "Close Whisparr", expanded: true });
+  const close = screen.getByRole("button", {
+    name: "Close Whisparr address and API key",
+    expanded: true,
+  });
   await user.click(close);
 
   expect(screen.queryByLabelText("Whisparr address")).toBeNull();
   expect(document.activeElement).toBe(
-    screen.getByRole("button", { name: "Change Whisparr", expanded: false }),
+    screen.getByRole("button", { name: "Change Whisparr address and API key", expanded: false }),
   );
   expect(screen.getByText("http://whisparr:6969")).toBeDefined();
   expect(
@@ -255,7 +258,11 @@ const SETTLED_FOLDER: FolderAgreementView = {
   ],
 };
 
-const EVERY_ROW = ["Change Whisparr", "Change Import webhook", "Change Folder /media"];
+const EVERY_ROW = [
+  "Change Whisparr address and API key",
+  "Change Import webhook",
+  "Show Library paths",
+];
 
 test.each([
   {
@@ -284,7 +291,7 @@ test.each([
       agreement: null,
     }),
     cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
-    rows: ["Change Whisparr", "Change Folder /media"],
+    rows: ["Change Whisparr address and API key", "Show Library paths"],
   },
   {
     state: "a setup read that failed",
@@ -571,7 +578,7 @@ test("a missing webhook offers one control in the step that asks for it, and not
   expect(within(current).getByRole("button", { name: "Connect Whisparr to Cove" })).toBeDefined();
   expect(screen.queryByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeNull();
   expect(screen.queryByText(BY_HAND)).toBeNull();
-  expect(connectionRows()).toEqual(["Change Whisparr"]);
+  expect(connectionRows()).toEqual(["Change Whisparr address and API key"]);
 });
 
 test("Connect Whisparr to Cove lets Cove find the address, says Whisparr is trying while it runs, and then names the address Whisparr reached", async () => {
@@ -813,45 +820,144 @@ test("Whisparr's own messages open in the status card, with a link to its status
   ).toBe("http://whisparr:6969/system/status");
 });
 
-test("a folder whose path a root folder check asks for is listed with that check, and the connection card keeps the others", async () => {
-  answerSetup(
-    setupFailing({
-      kind: "rootFolders",
-      subject: "/mnt/other",
-      reason: "rootNotInCoveLibrary",
-      agreement: "nothingResolved",
-    }),
+const NEEDS_A_PATH: FolderAgreementView["roots"][number] = {
+  root: "/other",
+  state: "needsPath",
+  instancePath: null,
+  mapping: null,
+  refusal: "nothingResolved",
+  pathsTried: [],
+};
+
+const PATH_ASKED_FOR = setupFailing({
+  kind: "rootFolders",
+  subject: "/mnt/other",
+  reason: "rootNotInCoveLibrary",
+  agreement: "nothingResolved",
+});
+
+const pathsRow = () => screen.queryByRole("button", { name: /Library paths$/ });
+
+test("a folder whose path a root folder check asks for is listed with that check, and only marked in the connection card", async () => {
+  answerSetup(PATH_ASKED_FOR);
+  onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH, ...SETTLED_FOLDER.roots] });
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  const asked = await screen.findByRole("region", {
+    name: "Library paths that need a path in Whisparr",
+  });
+  expect(asked.textContent).toContain("/other");
+  expect(asked.textContent).not.toContain("/media");
+  expect(connectionRows()).toEqual(EVERY_ROW);
+
+  const card = within(screen.getByRole("region", { name: "Connection" }));
+  expect(card.getByText("1 needs a path")).toBeDefined();
+  await user.click(card.getByRole("button", { name: "Show Library paths" }));
+  expect(card.getByText("Needs a path")).toBeDefined();
+  expect(card.queryByRole("textbox")).toBeNull();
+  expect(screen.getAllByRole("textbox", { name: "Path in Whisparr: /other" })).toHaveLength(1);
+});
+
+test("a path saved in the setup card moves the folder to the connection card, which opens on the answer", async () => {
+  answerSetup(PATH_ASKED_FOR);
+  onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });
+  onRoute("PUT", "addressing/folder-mappings", { outcome: "stored", refusal: null, tried: [] });
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByRole("textbox", { name: "Path in Whisparr: /other" }),
+    "/data/other",
   );
+  expect(pathsRow()?.textContent).toBe("Show");
+
   onRoute("GET", "addressing/folder-mappings", {
     roots: [
       {
-        root: "/other",
-        state: "needsPath",
-        instancePath: null,
-        mapping: null,
-        refusal: "nothingResolved",
-        pathsTried: [],
+        ...NEEDS_A_PATH,
+        state: "found",
+        refusal: null,
+        instancePath: "/data/other",
+        mapping: "/data/other",
       },
-      {
-        root: "/unneeded",
-        state: "notFoundInWhisparr",
-        instancePath: null,
-        mapping: null,
-        refusal: "nothingResolved",
-        pathsTried: [],
-      },
-      ...SETTLED_FOLDER.roots,
     ],
   });
+  await user.click(screen.getByRole("button", { name: "Save /other" }));
+
+  const card = within(await screen.findByRole("region", { name: "Connection" }));
+  expect(
+    await card.findByText(
+      "Path saved. To use it for scenes already in Whisparr, run Library sync below.",
+    ),
+  ).toBeDefined();
+  expect(card.getByText("/data/other")).toBeDefined();
+});
+
+test("a folder that needs something opens the library paths, and Hide keeps them closed and what is typed", async () => {
+  onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  await user.type(
+    await screen.findByRole("textbox", { name: "Path in Whisparr: /other" }),
+    "/typed",
+  );
+  await user.click(screen.getByRole("button", { name: "Hide Library paths" }));
+  expect(screen.queryByRole("textbox", { name: "Path in Whisparr: /other" })).toBeNull();
+  expect(screen.getByText("1 needs a path")).toBeDefined();
+
+  await user.click(screen.getByRole("button", { name: "Show Library paths" }));
+  expect(
+    screen.getByRole<HTMLInputElement>("textbox", { name: "Path in Whisparr: /other" }).value,
+  ).toBe("/typed");
+});
+
+test("library paths that need nothing stay closed until they are asked for", async () => {
+  onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  expect(await screen.findByText("Found in Whisparr")).toBeDefined();
+  expect(screen.queryByText("/data/media")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Show Library paths", expanded: false }));
+  expect(screen.getByText("/data/media")).toBeDefined();
+});
+
+test("Cove with no library path says where to add one and has nothing to show", async () => {
   render(withQueryClient(<WhisparrSyncPage />));
 
-  await screen.findByRole("heading", { name: "Set up Whisparr Sync" });
-  const asked = await screen.findByRole("region", { name: "Folder paths in Whisparr" });
-  expect(asked.textContent).toContain("/other");
-  expect(asked.textContent).not.toContain("/media");
-  expect(connectionRows()).toEqual([
-    "Change Whisparr",
-    "Change Import webhook",
-    "Change Folder /media",
-  ]);
+  expect(await screen.findByText(/^Cove has no library path\. Add one in/)).toBeDefined();
+  expect(pathsRow()).toBeNull();
+});
+
+test("library paths that could not be read can be read again from their row", async () => {
+  onRoute("GET", "addressing/folder-mappings", errorAnswer(500));
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+
+  expect(
+    (await screen.findByText("Cove could not read the library paths.")).closest("[role=alert]"),
+  ).not.toBeNull();
+  onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
+  await user.click(screen.getByRole("button", { name: "Try again: Library paths" }));
+
+  expect(await screen.findByText("Found in Whisparr")).toBeDefined();
+});
+
+test("a sentence names Check again only while the page has that control", async () => {
+  onRoute("GET", "addressing/folder-mappings", {
+    roots: [{ ...NEEDS_A_PATH, state: "notRead", refusal: "probeCouldNotBeRead" }],
+  });
+  render(withQueryClient(<WhisparrSyncPage />));
+  expect(
+    await screen.findByText("Cove could not read this path. Select Check again above."),
+  ).toBeDefined();
+
+  cleanup();
+  answerSetup(
+    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  );
+  render(withQueryClient(<WhisparrSyncPage />));
+  expect(await screen.findByText("Cove could not read this path.")).toBeDefined();
 });

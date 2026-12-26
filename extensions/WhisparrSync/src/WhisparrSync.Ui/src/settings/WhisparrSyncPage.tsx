@@ -28,21 +28,22 @@ import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLog
 import { SETUP_COULD_NOT_BE_READ, TRY_AGAIN, unavailableUntilCheckPasses } from "../common/ui/copy";
 import { ConnectionRow } from "./ConnectionRow";
 import { ConnectionControls } from "./ConnectionSection";
-import { FolderPrompts, FolderRows } from "./FolderAgreementSection";
+import { FolderPrompts } from "./FolderAgreementSection";
 import { ImportBanner } from "./ImportBanner";
+import { LibraryPathsRow } from "./LibraryPathsRow";
 import { RenamingNotice } from "./RenamingNotice";
 import { SettingsCard } from "./SettingsCard";
 import { LIBRARY_SYNC_ID, SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
-import { foldersWithARow, stateOf } from "./folderAgreementLogic";
+import { needOf } from "./folderAgreementLogic";
 import {
   isFirstRun,
   saveUnavailability,
   unsavedFields,
   unsavedSummary,
 } from "./settingsDraftLogic";
-import { needsAStatedPath, setupSteps, whisparrBase } from "./setupStatusLogic";
+import { needsAStatedPath, offersCheckAgain, setupSteps, whisparrBase } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
@@ -189,11 +190,25 @@ function Connected({
     />
   );
 
-  const lines = foldersWithARow(folders.view?.roots ?? []);
+  const lines = folders.view?.roots ?? [];
   const asked =
     steps.checks === "current" && needsAStatedPath(checks)
-      ? lines.filter((line) => stateOf(line) === "needsAPath")
+      ? lines.filter((line) => line.state === "needsPath")
       : [];
+  const checkAgainOffered = offersCheckAgain(
+    deriveAsyncRegionState(setup.read),
+    checks,
+    setup.refused,
+  );
+
+  // Null until a folder needs something here or a press decides it. After that only a press does.
+  const [pathsShown, setPathsShown] = useState<boolean | null>(null);
+  const askedIsKnown = setup.view !== null || setup.read.failed;
+  const showsAFolder = lines.some(
+    (line) =>
+      !asked.includes(line) && (needOf(line) !== null || folders.answers[line.root] !== undefined),
+  );
+  if (pathsShown === null && askedIsKnown && showsAFolder) setPathsShown(true);
 
   const syncCard = useRef<HTMLDivElement>(null);
   const neverSynced = sync.read?.lastSyncedAt === null && !sync.syncRunning;
@@ -218,7 +233,9 @@ function Connected({
         testAnswered={form.test.phase === "answered"}
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
-          asked.length === 0 ? null : <FolderPrompts folders={folders} lines={asked} />
+          asked.length === 0 ? null : (
+            <FolderPrompts folders={folders} lines={asked} checkAgainOffered={checkAgainOffered} />
+          )
         }
         onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
       />
@@ -251,7 +268,13 @@ function Connected({
                   {webhookForm}
                 </ConnectionRow>
               )}
-              <FolderRows folders={folders} lines={lines.filter((line) => !asked.includes(line))} />
+              <LibraryPathsRow
+                folders={folders}
+                asked={asked}
+                checkAgainOffered={checkAgainOffered}
+                open={pathsShown ?? false}
+                onOpen={setPathsShown}
+              />
             </div>
           </SectionCard>
 

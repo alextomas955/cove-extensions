@@ -104,6 +104,7 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   performersInWhisparr: "inScenesYouOwn",
   qualityProfile: null,
   rootFolder: null,
+  severalRootFolders: false,
 };
 
 /** What a save answers that left `settings` stored. */
