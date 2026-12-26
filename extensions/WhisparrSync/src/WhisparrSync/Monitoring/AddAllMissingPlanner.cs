@@ -176,6 +176,11 @@ internal static class AddAllMissingPlanner
 
                 tally.Record(await register(identity, ct).ConfigureAwait(false));
             }
+
+            if (offered > 0)
+            {
+                await refreshCatalogue(ct).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -186,14 +191,9 @@ internal static class AddAllMissingPlanner
             return Ended(AddAllMissingRunOutcome.StoppedAnswering);
         }
 
-        if (offered == 0)
-        {
-            return new AddAllMissingRun(AddAllMissingRunOutcome.NothingToRegister, 0, 0, 0);
-        }
-
-        await refreshCatalogue(ct).ConfigureAwait(false);
-
-        return Ended(AddAllMissingRunOutcome.Completed);
+        return Ended(offered == 0
+            ? AddAllMissingRunOutcome.NothingToRegister
+            : AddAllMissingRunOutcome.Completed);
 
         AddAllMissingRun Ended(AddAllMissingRunOutcome outcome)
             => new(

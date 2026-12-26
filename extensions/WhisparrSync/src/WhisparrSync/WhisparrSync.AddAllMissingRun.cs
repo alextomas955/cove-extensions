@@ -36,11 +36,25 @@ public sealed partial class WhisparrSync
 
         var stoppedAnswering = added.Outcome == AddAllMissingRunOutcome.StoppedAnswering;
         var leftWorkUndone = added.Failed > 0;
-        if (!ct.IsCancellationRequested
-            && !stoppedAnswering
-            && added.Outcome != AddAllMissingRunOutcome.NothingToRegister)
+        if (added.Outcome == AddAllMissingRunOutcome.Completed)
         {
-            summary += " " + await LinkAddedAsync().ConfigureAwait(false);
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                summary += " " + await LinkAddedAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                progress.SetSummary(AddAllMissingJob.SummaryOf(
+                    added with { Outcome = AddAllMissingRunOutcome.Cancelled }));
+                throw;
+            }
+            catch (Exception failure)
+                when (failure is InvalidOperationException or ConnectionChangedException)
+            {
+                progress.SetSummary(summary + " " + failure.Message);
+                throw;
+            }
         }
 
         if (leftWorkUndone)

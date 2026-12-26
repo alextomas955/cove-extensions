@@ -361,6 +361,69 @@ public sealed class AddAllMissingRouteTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ARunCancelledAtTheLinkStepSaysWhatItAdded()
+    {
+        await using var host = await HostThatAddsOneSceneAsync();
+        using var stopping = new CancellationTokenSource();
+        AtTheLinkStep(host, () =>
+        {
+            stopping.Cancel();
+            stopping.Token.ThrowIfCancellationRequested();
+        });
+        var progress = new RecordingJobProgress();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Equal("1 scene added, then cancelled.", Assert.Single(progress.Summaries));
+    }
+
+    [Fact]
+    public async Task ARunThatCannotReadTheMetadataSourceAtTheLinkStepSaysWhatItAdded()
+    {
+        await using var host = await HostThatAddsOneSceneAsync();
+        AtTheLinkStep(
+            host, () => host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync)));
+        var progress = new RecordingJobProgress();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal(
+            "1 scene added. No files were linked. Cove could not read which metadata source Whisparr "
+                + "uses.",
+            Assert.Single(progress.Summaries));
+    }
+
+    // The setup is read again when the link step starts, and the refresh ends the adding.
+    private static void AtTheLinkStep(MonitorHost host, Action act)
+        => host.OnSetupReading = () =>
+        {
+            if (host.Client.Verbs.Contains(nameof(IWhisparrClient.RefreshCatalogueAsync)))
+            {
+                act();
+            }
+        };
+
+    // The source is not locked, so every step of the run reads it again.
+    private static async Task<MonitorHost> HostThatAddsOneSceneAsync()
+    {
+        var host = await HoldingHost();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""))
+            .Answering(
+                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
+            .Answering(
+                nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.AddAllMissingViewAsync("studio", studioId);
+        return host;
+    }
+
     // Read as a studio with no scene to add, the reader would look for IDs their videos already have.
     [Fact]
     public async Task ARunThatCouldNotReadWhatAnAddNeedsFailsSayingSo()
