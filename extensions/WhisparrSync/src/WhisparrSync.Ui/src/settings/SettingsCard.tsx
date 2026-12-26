@@ -53,7 +53,7 @@ export interface SettingsCardProps {
 interface Choice<T extends string> {
   readonly value: T;
   readonly label: string;
-  readonly consequence?: string;
+  readonly consequence: string;
 }
 
 const UPGRADE_CHOICES: readonly Choice<UpgradeBehavior>[] = [
@@ -228,7 +228,7 @@ function ChoiceRow<T extends string>({
                 id={id}
                 name={name}
                 checked={value === choice}
-                aria-describedby={consequence === undefined ? undefined : `${id}-consequence`}
+                aria-describedby={`${id}-consequence`}
                 onChange={() => {
                   onChange(choice);
                 }}
@@ -238,11 +238,9 @@ function ChoiceRow<T extends string>({
                 <label htmlFor={id} className="text-sm text-foreground">
                   {label}
                 </label>
-                {consequence === undefined ? null : (
-                  <p id={`${id}-consequence`} className={HELPER_CLASS}>
-                    {consequence}
-                  </p>
-                )}
+                <p id={`${id}-consequence`} className={HELPER_CLASS}>
+                  {consequence}
+                </p>
               </div>
             </div>
           );
