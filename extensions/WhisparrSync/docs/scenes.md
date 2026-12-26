@@ -159,8 +159,11 @@ Sync] Search, 3 scenes**. With **Show Whisparr status** on, each selected card's
 **Working** until the job ends, then shows the scene's new state.
 
 When the job ends, the entry's line counts the selection with the row's own verb, such as _10 scenes
-added, 2 already in Whisparr, 1 skipped, 1 failed._ A figure that is zero is left out, and when no
-scene was changed the line starts with a sentence such as _Nothing was added._ Search ends with how
+added, 2 already in Whisparr, 1 refused by Whisparr._ A scene Cove passed over counts as _skipped_. A
+scene Whisparr gave no clear answer for counts as _not confirmed by Whisparr_. A figure that is zero
+is left out. When no scene was changed, the line starts with a sentence such as _Nothing was added._,
+or with a zero when Whisparr may have changed one, such as _0 scenes added, 1 not confirmed by
+Whisparr._ Search ends with how
 many scenes Whisparr is searching for, such as _Whisparr is searching for 3 scenes._ For Add,
 "already" is a scene Whisparr already has. For Monitor and Unmonitor, it is a scene already in that
 state, such as _2 already monitored_, and nothing is sent for it. For Exclude, it is a scene already
@@ -172,7 +175,8 @@ A scene Whisparr excluded itself because of its release date counts as _excluded
 **Exclude**. From then on it is your exclusion, so **Add my scenes** and **Sync library to Whisparr**
 leave it out.
 
-When any scene failed or was skipped, the Whisparr panel opens again when the job ends, if you are still
+After every **Search**, and when any scene failed or was skipped, the Whisparr panel opens again when
+the job ends, if you are still
 on the same page. It names the row and the selection, such as **Add 12 scenes**, and shows that line.
 
 The entry also counts every scene in the selection by outcome:
@@ -180,7 +184,7 @@ The entry also counts every scene in the selection by outcome:
 - **Succeeded** is a scene the row was applied to, or one that was already in that state: already in
   Whisparr for Add, already monitored for Monitor, already unmonitored for Unmonitor, already on the
   exclusion list for Exclude, or not on it for Remove exclusion.
-- **Failed** is a scene Whisparr refused, or one the request did not reach it for.
+- **Failed** is a scene Whisparr refused, or one Whisparr did not confirm.
 - **Skipped** is a scene passed over for a stated reason: no instance connected, a scene your Cove
   account cannot see, no usable ID, no quality profile Cove can use, no Whisparr root folder for its
   files, a scene Whisparr does not have, a scene it is not monitoring, or a scene on its exclusion

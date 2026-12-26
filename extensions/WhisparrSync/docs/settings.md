@@ -422,8 +422,8 @@ reach Cove at these addresses:_ and lists each address with the reason, such as
 | ---------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Address Whisparr can reach Cove at | The address of the computer Cove runs on, as Whisparr sees it, with Cove's port. | In the **Import webhook** row, the address Whisparr last reached Cove at. In the setup step, empty. | An absolute `http` or `https` URL. Only its scheme, host, port and path prefix are used; the route after that and the secret are always Cove's own. |
 
-In the setup step, the field and **Add the webhook in Whisparr yourself** show after Whisparr
-reached no address or refused the webhook. In the **Import webhook** row under **Connection**,
+In the setup step, the field shows after Whisparr reached no address. **Add the webhook in Whisparr
+yourself** shows after that and after every other failed try. In the **Import webhook** row under **Connection**,
 they always show.
 
 Behind a reverse proxy, the first address is built from the scheme and host the proxy forwards in
@@ -464,8 +464,9 @@ no library sync has run, the **Next** line stands in place of _No import yet._ C
 you select **Connect Whisparr to Cove** or **Try this address**, when you test the saved connection,
 and each time the setup checks run.
 
-When Whisparr reached an address but refused to save the webhook, the page says _Whisparr refused
-the webhook. Whisparr said:_ followed by what Whisparr answered. The sentence stays until you try
+When Whisparr reached an address but the webhook was not saved or not confirmed, the page says why,
+such as _Whisparr refused the webhook. Whisparr said:_ followed by Whisparr's own words. The sentence
+stays until you try
 again. See
 [Whisparr refuses the registration](./troubleshooting#whisparr-refuses-the-registration).
 
@@ -581,7 +582,8 @@ it again.
 ### What the sync result says
 
 The result first counts the scenes, then the linked files. A figure that is zero is left out. When
-no scene was added, the result starts with _Nothing was added._
+no scene was added, the result starts with _Nothing was added._, or with _0 scenes added_ when Whisparr
+gave no answer for some.
 
 | Figure                    | What it counts                                                                                                                               |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

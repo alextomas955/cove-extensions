@@ -278,6 +278,8 @@ cards.
 - When the job left a scene unchanged, the ticks stay and the bar shows the job's result. Fix the
   cause, then select the button again.
 - When Cove could not start the job, the ticks stay and the bar says why in red.
+- When the bar says _Cove could not confirm that the job started. Check Settings → Operations →
+  Jobs._, the ticks stay. The job can be running, so look there before you select the button again.
 - After **Search**, the ticks stay.
 
 **A selection covers the page you are looking at and nothing more.** Changing page clears the ticks.

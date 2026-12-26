@@ -29,12 +29,12 @@ If the line says _Cove could not finish the change. Try again._, select the row 
 button already shows the studio as monitored. Cove got no answer, so the job that links your files
 may not have started.
 
-The two rows are Whisparr's own two scopes:
+The two rows differ in the scenes Whisparr monitors:
 
-| Row                      | Whisparr's scope | What it does                                                                        |
-| ------------------------ | ---------------- | ----------------------------------------------------------------------------------- |
-| **Monitor new releases** | Future Scenes    | Monitors scenes released from the moment you select it. Excludes every older scene. |
-| **Monitor all scenes**   | All Scenes       | Monitors every scene Whisparr has that you do not own, and adds older scenes too.   |
+| Row                      | What it does                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| **Monitor new releases** | Monitors scenes released from the moment you select it. Excludes every older scene. |
+| **Monitor all scenes**   | Monitors every scene Whisparr has that you do not own, and adds older scenes too.   |
 
 **Monitor new releases excludes the back catalog for good.** Whisparr adds each older scene it does
 not have to its exclusion list, and selecting **Monitor all scenes** later does not remove it. An
@@ -200,7 +200,8 @@ Once every scene has been added, Cove asks Whisparr to re-read the entity's cata
 Vixen**. The result says how many scenes were added, how many were already in Whisparr, how many you
 excluded in Whisparr, how many Whisparr refused, and for how many Whisparr gave no answer. A count
 of zero is left out, such as _120 scenes added, 30 already in Whisparr, 4 refused by Whisparr._ When
-no scene was added, the result starts with _Nothing was added._ Then it gives the linking counts.
+no scene was added, the result starts with _Nothing was added._, or with _0 scenes added_ when Whisparr
+gave no answer for some. Then it gives the linking counts.
 When it ends, the entity page reads Whisparr again.
 
 ### Link my files
@@ -279,8 +280,9 @@ and the count, such as **[Whisparr Sync] Unmonitor, 12 studios**. Its result lin
 entities, such as _1 studio unmonitored, 2 already unmonitored, 2 skipped._ **Search all monitored**
 ends with, for example, _Whisparr is searching for the monitored scenes of 3 studios._ Cove checks
 the setup again when the job starts. If a check fails, nothing is changed and the result says which
-one. When an entity failed or was skipped, or the job could not link your files or monitor the older
-scenes, the panel opens again with that line when the job ends, if you are still on the same page.
+one. After every **Search all monitored**, the panel opens again with that line when the job ends, if you
+are still on the same page. It also opens when an entity failed or was skipped, or when the job could
+not link your files or monitor the older scenes.
 The job ends with Cove's count of results:
 
 - **Succeeded:** Whisparr, read again after the change, says it monitors the entity, and for a
@@ -288,8 +290,9 @@ The job ends with Cove's count of results:
   here, although nothing was sent for it.
 - **Failed:** Whisparr refused or did not answer, its answer was too large to read, Cove could not
   read which metadata source it uses, or it accepted the change and does not report it. An accepted
-  request that left the entity unmonitored, or a studio at another scope, counts as failed. When the
-  job could not link your files or monitor the older scenes, that adds one failed result.
+  request that left the entity unmonitored, or a studio at another scope, counts as failed. The
+  result line counts a refusal as _refused by Whisparr_ and the others as _not confirmed by
+  Whisparr_. When the job could not link your files or monitor the older scenes, that adds one failed result.
 - **Skipped:** passed over for a stated reason, such as no instance connected, an entity your Cove
   account cannot see, no usable ID, more than one ID, no quality profile Cove can use, no Whisparr
   root folder for its files, or, for **Unmonitor** and **Search all monitored**, an entity Whisparr
