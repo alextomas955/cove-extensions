@@ -26,7 +26,7 @@ internal sealed partial class WhisparrSyncHost
     /// <summary>Sends a delivery and expects Cove to take it.</summary>
     public async Task DeliverTakenAsync(object delivery)
     {
-        using var answered = await DeliverAsync(delivery);
+        using var answered = await DeliverAsync(delivery).WaitAsync(Budget, TestContext.Current.CancellationToken);
         answered.EnsureSuccessStatusCode();
     }
 
