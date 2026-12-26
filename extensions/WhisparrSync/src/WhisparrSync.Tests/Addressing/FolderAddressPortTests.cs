@@ -183,6 +183,21 @@ public sealed class FolderAddressPortTests
         Assert.Equal(FolderAgreementRefusal.InstanceDeclaresNoRoot, addressed.Refusal);
     }
 
+    // An unread list says nothing about how many root folders the instance has.
+    [Fact]
+    public async Task ARootFolderListThatCouldNotBeReadIsNotAnInstanceDeclaringNoRoot()
+    {
+        var unread = new RecordingWhisparrClient().Answering(
+            nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(500, string.Empty));
+        var (port, handler) = Over(HoldingTheSample, unread);
+
+        var addressed = await port.AddressAsync(Target(handler), CoveRoot + "/Blue Harbor", TestCt);
+
+        Assert.Equal(FolderAgreementRefusal.ProbeCouldNotBeRead, addressed.Refusal);
+        Assert.Empty(addressed.Tried);
+        Assert.Empty(handler.Requests);
+    }
+
     // The tail is taken below the root, so the shallower root produces a tail carrying the segment
     // the instance's own root already holds, and the rebuilt candidate then names a path neither
     // system has.
