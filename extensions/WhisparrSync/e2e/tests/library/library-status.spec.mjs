@@ -3,17 +3,17 @@
 // a name differs, so only a browser reports one that never appears.
 import { randomUUID } from "node:crypto";
 
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { visit } from "../../lib/page-steps.mjs";
 import {
-  expect,
   seedCovePerformer,
   seedCoveStudio,
   seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
-import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { visit } from "../../lib/steps.mjs";
-import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
+  seedScene,
+} from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped sentences, typed by hand because their wording is asserted here.
 const SHOW_STATUS = "Show Whisparr status";

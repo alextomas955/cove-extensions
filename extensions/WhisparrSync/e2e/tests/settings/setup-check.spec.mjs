@@ -1,6 +1,8 @@
 // The setup check against a live instance whose own settings are changed under it. The fixture
 // starts from an instance that passes every check, and each step breaks one setting, so the check
 // that reads it is the only one that fails.
+import { expect } from "@cove-extensions/e2e";
+
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
@@ -14,10 +16,15 @@ import {
   SETUP_STEP_CHECKS,
   STATUS_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
-import { checkSetupAgain, hostDetailTabs, visit } from "../../lib/steps.mjs";
-import { monitorStudio, whisparrTab } from "../../lib/page-steps.mjs";
+import {
+  checkSetupAgain,
+  hostDetailTabs,
+  monitorStudio,
+  visit,
+  whisparrTab,
+} from "../../lib/page-steps.mjs";
 import { mediaManagement, setHardLinks, setRenameFolders } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 

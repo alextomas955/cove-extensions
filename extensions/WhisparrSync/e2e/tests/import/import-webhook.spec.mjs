@@ -3,21 +3,21 @@
 //
 // Whisparr runs here because a delivery names no root folder, and the extension reads the roots
 // from the instance that reported it.
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_ROUTE } from "../../lib/contract.mjs";
-import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
+import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
   deliveredRemoteId,
   deliveryNaming,
   placeForDelivery,
-  videoDetail,
-  videosIn,
   whisparrCaller,
-} from "../../lib/steps.mjs";
+} from "../../lib/delivery-steps.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
-import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 

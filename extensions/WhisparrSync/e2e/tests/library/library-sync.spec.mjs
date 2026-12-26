@@ -5,17 +5,20 @@
 // reach, so it refuses both scenes it does not hold. The monitor choice is therefore seen only on
 // the scene the instance already held. Scenes are added unmonitored, and the choice is applied
 // afterwards. A search requested as part of an add would not show here either.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   EXTENSION_ID,
   extensionRoute,
   SETTINGS_PAGE_PATH,
   STASHDB_ENDPOINT,
 } from "../../lib/contract.mjs";
-import { hostJobs, visit } from "../../lib/steps.mjs";
+import { hostJobs } from "../../lib/job-steps.mjs";
+import { visit } from "../../lib/page-steps.mjs";
 import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const COUNT = "Count what would sync";

@@ -1,26 +1,16 @@
 // Downloads into a library where the Renamer names every file by itself. Whisparr's root folder is
 // the library folder, so a first download lands in the library, where the Renamer takes the name
 // Whisparr recorded, and an upgrade of a linked scene lands in the tree.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { ROUTE as RENAMER_ROUTE } from "../../../../Renamer/e2e/lib/renamer-fixtures.mjs";
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import {
-  cleanupStack,
-  expect,
-  ownFile,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { cleanupStack, ownFile, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
-import {
-  linkMyFiles,
-  readOptions,
-  restartWorker,
-  storedConnection,
-  videoDetail,
-  videosIn,
-} from "../../lib/steps.mjs";
+import { videoDetail, videosIn } from "../../lib/cove-videos.mjs";
+import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
+import { linkMyFiles } from "../../lib/job-steps.mjs";
 import { identityOf, libraryMediaUnder, sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
 import {
   historyRows,

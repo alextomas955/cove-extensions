@@ -1,7 +1,9 @@
 // Registering the import callback against a live Whisparr. What a registration did is read off
 // Whisparr's own list, because Whisparr can accept an update and leave the notification at the old
 // address.
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   CALLBACK_STATUS_ROUTE,

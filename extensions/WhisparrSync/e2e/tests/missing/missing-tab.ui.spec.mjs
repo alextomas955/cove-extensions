@@ -4,6 +4,8 @@
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
+import { expect } from "@cove-extensions/e2e";
+
 import {
   missingCard,
   missingPage,
@@ -13,9 +15,9 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { missingCards, missingTab, visit } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
-import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
-import { expect, seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
+import { seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 /** @import { ApiClient, Locator, Page } from "@cove-extensions/e2e" */
 /** @import { MissingPageView } from "../../../src/WhisparrSync.Ui/src/wire/types.gen.ts" */

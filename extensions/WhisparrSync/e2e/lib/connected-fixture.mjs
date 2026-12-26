@@ -335,11 +335,3 @@ export const test = connectedTest.extend({
     await use(isolatedCove);
   },
 });
-
-export {
-  connectWhisparr,
-  expect,
-  seedCovePerformer,
-  seedCoveStudio,
-  seedCoveVideo,
-} from "./whisparr-sync-fixtures.mjs";

@@ -3,14 +3,15 @@
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
 
+import { expect } from "@cove-extensions/e2e";
+
 import {
   sceneDetail,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
-import { whisparrTab } from "../../lib/page-steps.mjs";
+import { hostDetailTabs, visit, whisparrTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
-import { hostDetailTabs, visit } from "../../lib/steps.mjs";
-import { expect, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
+import { seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Cove's built-in theme ids, and the key Cove reads the chosen one from before any account setting.
 const THEMES = ["default", "light"];

@@ -12,13 +12,14 @@
 // and register that one.
 import { randomUUID } from "node:crypto";
 
+import { expect } from "@cove-extensions/e2e";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_APP_USER, WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import { cleanupStack, expect, test } from "../../lib/connected-fixture.mjs";
+import { cleanupStack, test } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   CALLBACK_STATUS_ROUTE,
@@ -26,7 +27,7 @@ import {
   COVE_SHARED,
   IMPORT_BANNER_ROUTE,
 } from "../../lib/contract.mjs";
-import { videoPathsIn } from "../../lib/steps.mjs";
+import { videoPathsIn } from "../../lib/cove-videos.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { entryPath, ownedEntryHoldsFile } from "../../lib/whisparr-instance.mjs";
 

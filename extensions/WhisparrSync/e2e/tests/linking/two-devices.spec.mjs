@@ -2,11 +2,13 @@
 // the move keeps the old bytes on the first drive until the next run takes that name back.
 //
 // Only Cove mounts the other drive, so Whisparr agrees no root there and no tree is built on it.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE } from "../../lib/contract.mjs";
-import { fileOf, runLibrary } from "../../lib/steps.mjs";
+import { fileOf } from "../../lib/cove-videos.mjs";
+import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,
   distinctMediaUnder,

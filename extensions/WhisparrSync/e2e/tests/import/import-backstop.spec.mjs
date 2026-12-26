@@ -1,22 +1,21 @@
 // The backstop reads Whisparr's history for imports no delivery reported. Connecting sets where it
 // starts, so history from before the connection is never taken, and every pass imports what is at
 // or after its mark.
+import { expect } from "@cove-extensions/e2e";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { videoDetail, videoPathsIn, videosIn } from "../../lib/cove-videos.mjs";
+import { placeForDelivery } from "../../lib/delivery-steps.mjs";
 import {
   instanceSettings,
-  placeForDelivery,
   readOptions,
   restartWorker,
   storedConnection,
   storedOptions,
-  videoDetail,
-  videoPathsIn,
-  videosIn,
-} from "../../lib/steps.mjs";
+} from "../../lib/extension-state.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import {
   declaredSceneIdentifier,
   historyEventTypeId,

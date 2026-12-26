@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hostJobs } from "./steps.mjs";
+import { hostJobs } from "./job-steps.mjs";
 import { ownedFileRows } from "./whisparr-instance.mjs";
 
 // Each body has the shape its reader asks for, so only the status can tell it from an answer.

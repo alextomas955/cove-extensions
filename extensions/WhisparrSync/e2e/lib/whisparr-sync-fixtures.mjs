@@ -35,8 +35,6 @@ export const test = baseTest.extend({
   extension: [WHISPARR_SYNC_EXTENSION, { scope: "worker", option: true }],
 });
 
-export { expect } from "@cove-extensions/e2e";
-
 /**
  * Points this extension at one started Whisparr instance, by its in-network address: the request
  * leaves Cove's own process, which has no route to the host-published port.
@@ -130,9 +128,6 @@ export async function seedScene(api, label, { whisparr, ...entry } = {}) {
   });
   return { id, title, remoteId };
 }
-
-/** The file paths of one video as Cove answers it, in one order. */
-export const pathsOf = (video) => video.files.map((file) => file.path).toSorted();
 
 function created(response, what) {
   if (response.status >= 300) {

@@ -2,6 +2,8 @@
 // draws it, what a press leaves on the instance, and that only the search row starts a search.
 import { randomUUID } from "node:crypto";
 
+import { expect } from "@cove-extensions/e2e";
+
 import {
   SCOPE_FUTURE_SCENES,
   VERB_LABEL,
@@ -13,27 +15,20 @@ import {
   WHISPARR_MONITORED,
   WHISPARR_NO_USABLE_ID,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import {
-  confirmAction,
-  followJob,
-  hostEditButton,
-  monitoredMenu,
-  visit,
-} from "../../lib/steps.mjs";
-import {
-  expect,
-  seedCovePerformer,
-  seedCoveStudio,
-  seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
+import { confirmAction, hostEditButton, monitoredMenu, visit } from "../../lib/page-steps.mjs";
 import {
   searching,
   whisparrAcquisitionSurface,
   whisparrActivity,
 } from "../../lib/whisparr-instance.mjs";
+import {
+  seedCovePerformer,
+  seedCoveStudio,
+  seedCoveVideo,
+} from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Typed by hand, because its wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
