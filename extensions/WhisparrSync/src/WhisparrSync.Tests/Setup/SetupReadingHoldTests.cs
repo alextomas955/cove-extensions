@@ -197,14 +197,15 @@ public sealed class SetupReadingHoldTests
         Assert.Equal(2, Checks(host));
     }
 
-    // Each route writing a setting a check reads.
+    // Each route writing a setting a check reads, or the record of renaming the reading states.
     [Theory]
     [InlineData("PUT", "settings", "{}")]
     [InlineData("PUT", "addressing/folder-mappings", """{"coveRoot":"/library","instancePath":"/data"}""")]
     [InlineData("POST", "callback/register", """{"callbackAddress":null}""")]
     [InlineData("POST", "connection/test", """{"address":null,"apiKey":null}""")]
     [InlineData("POST", "setup/setting", """{"setting":"hardLinks"}""")]
-    public async Task ARouteWritingASettingACheckReadsDropsTheHeldReading(
+    [InlineData("POST", "setup/renaming", """{"action":"leaveOff"}""")]
+    public async Task ARouteWritingWhatAReadingStatesDropsTheHeldReading(
         string method, string below, string body)
     {
         await using var host = await FinishedAsync();

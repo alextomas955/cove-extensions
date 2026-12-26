@@ -89,6 +89,7 @@ public sealed class RenamingRouteTests
         Assert.Equal(
             """{"outcome":"done","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":true}}""",
             await ActAsync(host, "acknowledge"));
+        Assert.True((await host.GetAsync<SetupCheckView>("setup")).Renaming.Acknowledged);
         Assert.Equal(
             """{"outcome":"renamerActive","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":true}}""",
             await ActAsync(host, "turnBackOn"));
