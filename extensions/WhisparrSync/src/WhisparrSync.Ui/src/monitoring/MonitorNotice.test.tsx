@@ -158,6 +158,22 @@ test.each([
   expect(notices()).toEqual([]);
 });
 
+test("a press on the notice keeps it, so the link in it can be followed", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  render(studio(1));
+  await pressReflectOwned(user);
+  const sentence = "The job is running. Its result will be in Settings → Operations → Jobs.";
+  await waitFor(() => {
+    expect(notices()).toEqual([sentence]);
+  });
+
+  await user.click(noticeRegion());
+
+  expect(notices()).toEqual([sentence]);
+});
+
 test("a dismissed notice stands again when a later press comes to the same sentence", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
@@ -203,12 +219,13 @@ test("a job that stops after its running notice was dismissed still says so", as
   );
 });
 
-test("nothing pressed at all leaves no notice anywhere in the document", async () => {
+// A screen reader announces a change to a region it already knows.
+test("before any press the notice's region is there and states nothing", async () => {
   answers.read = () => monitoringView({ monitored: true });
   render(studio(1));
   await answered();
 
-  expect(notices()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toBe("");
 });
 
 // The page can move the control with no scroll and no resize, such as when an image above it loads.

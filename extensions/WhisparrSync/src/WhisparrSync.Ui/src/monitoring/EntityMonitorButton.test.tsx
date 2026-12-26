@@ -19,7 +19,11 @@ import {
   SCOPE_FUTURE_SCENES,
   TRY_AGAIN,
 } from "../common/ui/copy";
-import { ACTION_REFLECT_OWNED } from "./monitoringCopy";
+import {
+  ACTION_ADD_ALL_MISSING,
+  ACTION_REFLECT_OWNED,
+  ACTION_SEARCH_ALL_MONITORED,
+} from "./monitoringCopy";
 import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
 import {
   answers,
@@ -210,6 +214,15 @@ test("each verb posts its own route rather than the monitor one", async () => {
   await openMenu(user);
   await user.click(await screen.findByRole("menuitem", { name: UNMONITOR }));
   expect(posted()).toEqual(["entity/studio/1/scope", "entity/studio/1/unmonitor"]);
+
+  await user.click(await screen.findByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+  await openMenu(user);
+  await user.click(await screen.findByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
+  await confirm(ACTION_SEARCH_ALL_MONITORED, user);
+  expect(posted().slice(2)).toEqual([
+    "entity/studio/1/add-all-missing",
+    "entity/studio/1/search-all-monitored",
+  ]);
 });
 
 test("a press Cove refuses for want of a permission names it and offers no Try again", async () => {

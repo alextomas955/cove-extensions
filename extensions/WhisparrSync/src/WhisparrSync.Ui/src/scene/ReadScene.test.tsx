@@ -439,11 +439,12 @@ test("the line that says a search started takes the place of the download captio
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
   await mount(view());
+  expect(
+    screen.getByText("Search can download this scene. Exclude also unmonitors it."),
+  ).toBeTruthy();
 
-  onRoute("GET", "scene/1", view({ download: { stage: "downloading", percent: 45 } }));
   await user.click(control("Search"));
 
   expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
-  expect(await screen.findByRole("progressbar")).toBeTruthy();
   expect(screen.getByText("Exclude also unmonitors it.")).toBeTruthy();
 });
