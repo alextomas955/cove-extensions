@@ -40,7 +40,7 @@ public sealed class MissingJobRouteTests
     public async Task AStudioCoveHidesFromTheCallerIsRefusedAndNoJobIsQueued(string route)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
-        host.Authorization.Denying(EntityKinds.Studio, 1);
+        host.Authorization.Denied.Add((EntityKinds.Studio, 1));
         host.Caller = WhisparrSyncHost.CallerHolding(Permissions.StudiosRead, Permissions.ExtensionsConfigure);
 
         var answered = await host.PostRawAsync("entity/studio/1/missing/" + route, Body("monitor", 1));

@@ -18,7 +18,7 @@ public sealed class BulkCallerReachTests
     {
         await using var host = await StartForAConfiguringCallerAsync(monitored: verb == "unmonitor");
         var hidden = await host.AddStudioAsync(ExampleLibrary.OtherScene, monitored: verb == "unmonitor");
-        host.Authorization.Denying(EntityKinds.Studio, hidden);
+        host.Authorization.Denied.Add((EntityKinds.Studio, hidden));
 
         var progress = await host.RunSelectionAsync(verb, [hidden, 1]);
 
@@ -45,7 +45,7 @@ public sealed class BulkCallerReachTests
     public async Task ASelectionTheCallerCanReadNothingOfNeverReachesWhisparr()
     {
         await using var host = await StartForAConfiguringCallerAsync(monitored: false);
-        host.Authorization.Denying(EntityKinds.Studio, 1);
+        host.Authorization.Denied.Add((EntityKinds.Studio, 1));
         await host.PostAsync<JobEnqueued>(
             "entities/bulk-monitor", new { entityType = "studios", verb = "monitor", entityIds = new[] { 1 } });
 
@@ -61,7 +61,7 @@ public sealed class BulkCallerReachTests
     public async Task ACallerWithEveryRightIsNotAskedAbout()
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
-        host.Authorization.Denying(EntityKinds.Studio, 1);
+        host.Authorization.Denied.Add((EntityKinds.Studio, 1));
 
         var progress = await host.RunSelectionAsync("monitor", [1]);
 

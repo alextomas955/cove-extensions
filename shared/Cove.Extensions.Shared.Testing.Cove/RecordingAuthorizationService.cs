@@ -1,11 +1,14 @@
 using System.Globalization;
 using Cove.Core.Auth;
 
-namespace Renamer.Tests.TestSupport;
+namespace Cove.Extensions.Shared.Testing;
 
-// Records every entity the extension asks about and denies the ones a test names. All other members
-// are unused and throw. AuthorizeManyAsync counts the batch and then fans out to AuthorizeAsync, so
-// every ask still funnels through one place.
+/// <summary>
+/// An <see cref="IAuthorizationService"/> that records every entity it is asked about. As Cove does, it
+/// refuses a caller without the permission, and it refuses the entities a test puts in
+/// <see cref="Denied"/>.
+/// </summary>
+/// <remarks>The members no extension here calls throw, so a path that starts to use one is seen.</remarks>
 public sealed class RecordingAuthorizationService : IAuthorizationService
 {
     public List<(string Permission, string EntityKind, int EntityId)> Asked { get; } = [];
@@ -20,18 +23,17 @@ public sealed class RecordingAuthorizationService : IAuthorizationService
         CovePrincipal? principal, string permission, EntityRef? entity, CancellationToken ct)
     {
         LastPrincipal = principal;
-
-        if (entity is not { } target)
+        var allowed = principal?.Has(permission) == true;
+        if (entity is { } target)
         {
-            return Task.FromResult(AuthorizationResult.Allow());
+            var id = int.Parse(target.Id, CultureInfo.InvariantCulture);
+            Asked.Add((permission, target.Kind, id));
+            allowed = allowed && !Denied.Contains((target.Kind, id));
         }
 
-        int id = int.Parse(target.Id, CultureInfo.InvariantCulture);
-        Asked.Add((permission, target.Kind, id));
-
-        return Task.FromResult(Denied.Contains((target.Kind, id))
-            ? AuthorizationResult.Deny("denied by test", permission)
-            : AuthorizationResult.Allow());
+        return Task.FromResult(allowed
+            ? AuthorizationResult.Allow()
+            : AuthorizationResult.Deny("denied by test", permission));
     }
 
     public async Task<IReadOnlyList<AuthorizationResult>> AuthorizeManyAsync(

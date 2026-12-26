@@ -251,7 +251,7 @@ public sealed class SceneBatchJobTests
     {
         await using var host = await StartAsync(held: false);
         host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.VideosRead);
-        host.Authorization.Denying(EntityKinds.Video, 2);
+        host.Authorization.Denied.Add((EntityKinds.Video, 2));
 
         var ran = await RunAsync(host, "add", [1, 2]);
 
