@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync;

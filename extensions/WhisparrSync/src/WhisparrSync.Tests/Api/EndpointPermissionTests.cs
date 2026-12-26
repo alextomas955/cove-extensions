@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Api;

@@ -1,0 +1,148 @@
+using System.Diagnostics;
+using Cove.Core.Auth;
+using Cove.Extensions.Shared;
+using Cove.Sdk;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Library;
+
+/// <summary>The route that says what Whisparr has of the cards on one page.</summary>
+internal static class LibraryStatusEndpoints
+{
+    // One rendered page, the figure Cove's list pages default perPage to.
+    private const int MaxLibraryStatusIds = 40;
+
+    internal static void Map(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapPost("/library/{kind}/status",
+            (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
+             WhisparrTargets targets,
+             LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
+                => ReadLibraryStatusAsync(
+                    kind, request, principal, targets, cards, sceneCards, ct))
+            .WithName("WhisparrSyncGetLibraryStatus")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
+    }
+
+    // One row per requested identifier, in the order requested. The row count is the caller's and
+    // never the library's.
+    private static async Task<Results<Ok<LibraryStatusView>, BadRequest, ForbiddenProblem>>
+        ReadLibraryStatusAsync(
+            string kind,
+            LibraryStatusRequest request,
+            ICurrentPrincipalAccessor principal,
+            WhisparrTargets targets,
+            LibraryStatusPort cards,
+            LibraryCardIdentityPort sceneCards,
+            CancellationToken ct)
+    {
+        if (!RoutePermissions.MayRead(principal))
+        {
+            return new ForbiddenProblem();
+        }
+
+        if (!RouteInput.TryReadKind<LibraryCardKind>(kind, out var card)
+            || request is not { CoveIds.Count: > 0 }
+            || request.CoveIds.Any(coveId => coveId < 1))
+        {
+            return TypedResults.BadRequest();
+        }
+
+        // A longer body is answered as far as the bound reaches, and the response says it was
+        // trimmed.
+        var asked = request.CoveIds.Count > MaxLibraryStatusIds
+            ? request.CoveIds.Take(MaxLibraryStatusIds).ToArray()
+            : request.CoveIds;
+
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
+        {
+            return TypedResults.Ok(
+                new LibraryStatusView(card, [], LibraryStatusRefusalKind.NoInstanceConnected));
+        }
+
+        // The identities a card is asked about are read in the instance's own source, so with no
+        // source read nothing could be asked.
+        if (target.Source is not { } source)
+        {
+            return TypedResults.Ok(
+                new LibraryStatusView(card, [], LibraryStatusPort.RefusalOf(target.SourceRead)));
+        }
+
+        var answered = card == LibraryCardKind.Video
+            ? await ReadSceneCardsAsync(sceneCards, target, source, asked, ct)
+                .ConfigureAwait(false)
+            : await cards
+                .ReadEntityCardsAsync(
+                    target.Instance,
+                    EntityKindOf(card),
+                    source,
+                    asked,
+                    ct)
+                .ConfigureAwait(false);
+
+        return TypedResults.Ok(
+            new LibraryStatusView(
+                card,
+                answered.Rows,
+                RefusalOver(answered.Rows, answered.Dropped),
+                asked.Count != request.CoveIds.Count,
+                source));
+    }
+
+    // Rows come back in the requested order, and a card the identity read answered nothing for
+    // carries a null reading.
+    private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
+        ReadSceneCardsAsync(
+            LibraryCardIdentityPort sceneCards,
+            WhisparrTarget target,
+            MetadataSource source,
+            IReadOnlyList<int> coveIds,
+            CancellationToken ct)
+    {
+        var identities = await sceneCards.ResolveAsync(coveIds, source, ct)
+            .ConfigureAwait(false);
+
+        var answered = await LibraryStatusPort.ReadSceneCardsAsync(target.Instance, identities, ct)
+            .ConfigureAwait(false);
+
+        return (
+            [.. coveIds.Select(coveId => new LibraryStatusRow(
+                coveId,
+                answered.Readings.TryGetValue(coveId, out var reading) ? reading : null))],
+            answered.Dropped);
+    }
+
+    // A page-wide refusal needs both halves: a read of the instance gave no usable answer, and no
+    // card on the page established whether the instance holds it. Reads that all answered establish
+    // no page-wide reason, because an unresolved or unreadable identifier is a fact about one card
+    // and that card already shows it by drawing no badge. An excluded card comes off the exclusion
+    // list, which says nothing about whether the batch answered, so it counts with the cards
+    // nothing was established for.
+    private static LibraryStatusRefusalKind RefusalOver(
+        IReadOnlyList<LibraryStatusRow> rows, LibraryStatusRefusalKind dropped)
+    {
+        var asked = rows.Count(row => row.Reading is not null);
+        var unestablished = rows.Count(row => row.Reading is
+        {
+            State: WhisparrEntityState.StatusUnknown or WhisparrEntityState.Excluded,
+        });
+
+        return asked == unestablished ? dropped : LibraryStatusRefusalKind.None;
+    }
+
+    private static WhisparrEntityKind EntityKindOf(LibraryCardKind card)
+        => card switch
+        {
+            LibraryCardKind.Studio => WhisparrEntityKind.Studio,
+            LibraryCardKind.Performer => WhisparrEntityKind.Performer,
+            LibraryCardKind.Video => throw new ArgumentException("A video card names no entity.", nameof(card)),
+            _ => throw new UnreachableException(),
+        };
+}

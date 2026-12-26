@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using WhisparrSync.Addressing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -116,8 +117,8 @@ internal sealed class SetupCheck(
                         stored.Connection?.RenamingTurnedOff,
                         naming,
                         RenameFoldersReason(mediaManagement) is SetupFailureReason.RenameFoldersOn),
-                    WhisparrSync.MaxEntityIdsPerRequest,
-                    WhisparrSync.MaxSceneSearchIdsPerRequest));
+                    SelectionInput.MaxEntityIdsPerRequest,
+                    SelectionInput.MaxSceneSearchIdsPerRequest));
         }
     }
 

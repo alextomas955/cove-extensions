@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using WhisparrSync.Connection;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
 

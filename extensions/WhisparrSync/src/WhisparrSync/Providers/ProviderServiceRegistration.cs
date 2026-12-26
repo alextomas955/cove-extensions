@@ -7,7 +7,7 @@ namespace WhisparrSync.Providers;
 
 internal static class ProviderServiceRegistration
 {
-    internal static IServiceCollection AddMissingProviders(this IServiceCollection services)
+    internal static IServiceCollection AddProviders(this IServiceCollection services)
     {
         // Scoped: the host configuration is read per request, so a source the host is reconfigured
         // to is picked up without the container being rebuilt.

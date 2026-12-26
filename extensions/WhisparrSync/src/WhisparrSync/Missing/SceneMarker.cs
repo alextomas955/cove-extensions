@@ -1,0 +1,164 @@
+using WhisparrSync.Adding;
+using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
+using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Missing;
+
+/// <summary>Marks the scenes of one studio or performer as monitored or not, or adds them.</summary>
+internal sealed class SceneMarker(AddDefaultsResolver adds, MissingIdentityResolver identities)
+{
+    // How one marking run marks, whether its scenes came from a selection or from a whole catalogue.
+    // Marking is a flip of the row the instance already holds wherever its catalogue names one. The
+    // rows come from the entity's own catalogue as the instance holds it when the run starts, not
+    // from the copy the page was drawn from. It is read once for the whole run and kept by provider
+    // id, so the run costs one catalogue read plus one write per scene whose flag differs rather
+    // than a read per scene.
+    //
+    // The add carries the scenes the catalogue names no row for, and only a monitoring run carries
+    // it: such a scene was never asked for, so an unmonitoring run sends nothing for it. An add that
+    // could not be composed stops none of the flips.
+    internal async Task<SceneMarking> ComposeAsync(
+        WhisparrEntityKind owningKind,
+        int owningId,
+        MissingBulkVerb verb,
+        WhisparrTarget target,
+        CancellationToken runCt)
+    {
+        if (target.Source is not { } source)
+        {
+            return SceneMarking.NotStarted(target.SourceRefusal);
+        }
+
+        var monitored = verb == MissingBulkVerb.Monitor;
+        var adding = monitored
+            ? await ComposeAddAsync(owningKind, owningId, target, runCt)
+                .ConfigureAwait(false)
+            : default;
+
+        var held = await ReadHeldRowsAsync(owningKind, owningId, source, target, runCt)
+            .ConfigureAwait(false);
+
+        if (held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead)
+        {
+            return SceneMarking.NotStarted(held.Refusal);
+        }
+
+        // A catalogue that was not read says nothing about which scenes the instance holds, so the run
+        // marks none. An entity the instance does not hold has no rows, and every scene is an add.
+        if (held.Refusal.Kind is MonitorRefusalKind.DidNotReachWhisparr)
+        {
+            return SceneMarking.ScenesNotRead;
+        }
+
+        return new SceneMarking(MarkAsync, adding.Refusal);
+
+        async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
+        {
+            target.Unanswered.ThrowIfStopped();
+
+            if (held.Value?.GetValueOrDefault(providerSceneId) is not { InstanceSceneId: { } sceneId } row)
+            {
+                if (!monitored)
+                {
+                    return SceneRegistration.NotHeld;
+                }
+
+                return adding.Value is { } add
+                    ? Offered(await add(providerSceneId, markCt).ConfigureAwait(false))
+                    : SceneRegistration.NotAdded;
+            }
+
+            // Whisparr answers a write that changes nothing with success, so the write would count
+            // the scene as newly marked.
+            if (row.Monitored == monitored)
+            {
+                return SceneRegistration.AlreadyHeld;
+            }
+
+            return SceneRegistrar.Classify(
+                target.Counted(
+                    await target.Instance.SetSceneMonitoredAsync(sceneId, monitored, markCt)
+                        .ConfigureAwait(false)));
+        }
+
+        // An add Whisparr turns down because it already holds the scene neither reads nor sets that
+        // scene's monitored flag, so the run counts it as refused rather than as already monitored.
+        static SceneRegistration Offered(SceneRegistration added)
+            => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
+    }
+
+    // The rows the instance holds under one entity's catalogue, by provider id, as the instance
+    // holds them when the run starts rather than as the page was drawn: a held copy can predate a row the
+    // instance gained since. What a writer read predates its own writes, so it is not held for a page to
+    // draw from. The identifier is resolved as the tab resolves it, by name where the library stores
+    // none. An entity neither way identified has no catalogue there, so it answers as one the instance
+    // does not hold.
+    internal async Task<Resolved<Dictionary<string, WhisparrCatalogueScene>>>
+        ReadHeldRowsAsync(
+            WhisparrEntityKind owning,
+            int owningId,
+            MetadataSource source,
+            WhisparrTarget target,
+            CancellationToken runCt)
+    {
+        var identity = await identities
+            .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
+        if (identity.ProviderEntityId is not { Length: > 0 } foreignId)
+        {
+            return identity.WasReached
+                ? MonitorRefusalKind.InstanceHoldsNoSuchEntity
+                : MonitorRefusalKind.DidNotReachWhisparr;
+        }
+
+        var catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)
+            .ConfigureAwait(false);
+        if (catalogue.Value is not { } scenes)
+        {
+            return catalogue switch
+            {
+                { NotFound: true } => MonitorRefusalKind.InstanceHoldsNoSuchEntity,
+                { Outcome: WhisparrOutcome.TooLarge } => MonitorRefusalKind.AnswerTooLargeToRead,
+                _ => MonitorRefusalKind.DidNotReachWhisparr,
+            };
+        }
+
+        var rows = new Dictionary<string, WhisparrCatalogueScene>(StringComparer.Ordinal);
+        foreach (var scene in scenes)
+        {
+            if (scene.InstanceSceneId is not null)
+            {
+                rows[scene.ProviderSceneId] = scene;
+            }
+        }
+
+        return rows;
+    }
+
+    // For a scene a reader asked for by name, whose caller answers for the exclusion list.
+    //
+    // Composed once for the run rather than once per scene. The agreement is cached per library root,
+    // but a per-scene composition would still repeat the counts for every scene in a page.
+    private async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeAddAsync(
+        WhisparrEntityKind owningKind,
+        int owningId,
+        WhisparrTarget target,
+        CancellationToken runCt)
+    {
+        var defaults = await adds
+            .ForEntityInRunAsync(target, new MonitoredEntity(owningKind, owningId), runCt)
+            .ConfigureAwait(false);
+        if (defaults.Value is not { } composeWith)
+        {
+            return defaults.Refusal;
+        }
+
+        var registrar = new SceneRegistrar(target);
+        return new Func<string, CancellationToken, Task<SceneRegistration>>(async (providerSceneId, markCt)
+            => SceneRegistrar.Classify(
+                await registrar.AddAsync(providerSceneId, monitored: true, composeWith, folder: null, markCt)
+                    .ConfigureAwait(false)));
+    }
+}

@@ -1,5 +1,7 @@
 using Cove.Core.Auth;
 using Cove.Plugins;
+using WhisparrSync.Api;
+using WhisparrSync.Missing;
 
 namespace WhisparrSync;
 
@@ -17,7 +19,7 @@ public sealed partial class WhisparrSync
     // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
     // {coveId} for the binding every entity route shares.
     private string MissingCountEndpointFor(string kind)
-        => (Identity.RouteBase + MissingCountRoute)
+        => (Identity.RouteBase + MissingEndpoints.CountRoute)
             .Replace("{kind}", kind, StringComparison.Ordinal)
             .Replace("{coveId}", "{entityId}", StringComparison.Ordinal);
 
@@ -34,18 +36,6 @@ public sealed partial class WhisparrSync
     private const string BulkActionLabel = "Whisparr";
 
     private const string BulkHandlerName = "whisparrMonitorSelected";
-
-    // The spelling the host's selection bar passes. The bar normalizes only the two media plurals,
-    // so a studio or performer selection arrives as the raw plural, and the host matches an action's
-    // declared types by exact string membership: a singular spelling makes the button not appear,
-    // with no error anywhere.
-    private const string StudiosSelectionType = "studios";
-
-    private const string PerformersSelectionType = "performers";
-
-    // Singular, unlike the studio and performer spellings: the bar's normalizer maps the videos
-    // plural to the singular. The plural here would make the button not appear, with no error.
-    private const string VideosSelectionType = "video";
 
     private const string SceneBatchActionId = "whisparr-scene-batch";
 
@@ -112,7 +102,7 @@ public sealed partial class WhisparrSync
                 id: "whisparr-monitor-selected-studios",
                 label: BulkActionLabel,
                 actionType: "bulk",
-                entityTypes: [StudiosSelectionType],
+                entityTypes: [SelectionInput.StudiosType],
                 icon: null,
                 apiEndpoint: null,
                 handlerName: BulkHandlerName,
@@ -160,7 +150,7 @@ public sealed partial class WhisparrSync
                     id: "whisparr-monitor-selected-performers",
                     label: BulkActionLabel,
                     actionType: "bulk",
-                    entityTypes: [PerformersSelectionType],
+                    entityTypes: [SelectionInput.PerformersType],
                     icon: null,
                     apiEndpoint: null,
                     handlerName: BulkHandlerName,
@@ -172,7 +162,7 @@ public sealed partial class WhisparrSync
                     id: SceneBatchActionId,
                     label: BulkActionLabel,
                     actionType: "bulk",
-                    entityTypes: [VideosSelectionType],
+                    entityTypes: [SelectionInput.VideosType],
                     icon: null,
                     apiEndpoint: null,
                     handlerName: SceneBatchHandlerName,

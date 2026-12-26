@@ -1,10 +1,9 @@
-using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
 
@@ -12,17 +11,6 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    // How many added files one page of a run reads. Settable so a case can reach the run's page
-    // limit without seeding a thousand files.
-    internal int AddedFilesPageSize { get; set; } = 100;
-
-    // The last of Cove's identifier rows the run going now reads, 0 while none goes.
-    private volatile int _addedFilesLinkReadsThrough;
-
-    // Whether a scan asked for the next run. A run an update enqueued counts as the scan's where the
-    // scan found it still waiting to start.
-    private bool _addedFilesLinkAfterScan;
-
     /// <summary>Enqueues the run that links the files this scan added, where that setting is on.</summary>
     /// <remarks>
     /// The host calls this inside its own scan job, after the scan has saved what it found, and
@@ -57,9 +45,9 @@ public sealed partial class WhisparrSync
 
         var jobs = services.GetRequiredService<JobQueue>();
 
-        if (AddedFilesLinkPending(jobs))
+        if (LinkAddedFilesJob.IsPending(jobs))
         {
-            Volatile.Write(ref _addedFilesLinkAfterScan, true);
+            services.GetRequiredService<AddedFilesLinkState>().ScanAsked();
             return;
         }
 
@@ -73,8 +61,8 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (anyLeft)
         {
-            Volatile.Write(ref _addedFilesLinkAfterScan, true);
-            EnqueueAddedFilesLink(jobs);
+            services.GetRequiredService<AddedFilesLinkState>().ScanAsked();
+            LinkAddedFilesJob.Enqueue(jobs);
         }
     }
 
@@ -92,7 +80,7 @@ public sealed partial class WhisparrSync
         => RunAsSystem.RunInSystemScopeAsync(_scopes!, async services =>
         {
             // Read before the stored mark: a run that ends in between has stored the rows it read.
-            var readsThrough = _addedFilesLinkReadsThrough;
+            var readsThrough = services.GetRequiredService<AddedFilesLinkState>().ReadsThrough;
             if ((await services.GetRequiredService<OptionsStore>().LoadAsync(ct).ConfigureAwait(false))
                 .LinkAfterScan is not { } mark)
             {
@@ -105,21 +93,11 @@ public sealed partial class WhisparrSync
             }
 
             var jobs = services.GetRequiredService<JobQueue>();
-            if (!AddedFilesLinkPending(jobs)
+            if (!LinkAddedFilesJob.IsPending(jobs)
                 && await services.GetRequiredService<LibraryCardIdentityPort>()
                     .IdentifiedAfterAsync(mark, coveId, ct).ConfigureAwait(false))
             {
-                EnqueueAddedFilesLink(jobs);
+                LinkAddedFilesJob.Enqueue(jobs);
             }
         });
-
-    private static bool AddedFilesLinkPending(JobQueue jobs)
-        => jobs.Find(ReflectOwnedJob.AddedFilesJobId, JobStatus.Pending) is not null;
-
-    private static void EnqueueAddedFilesLink(JobQueue jobs)
-        => jobs.EnqueueUnless<LinkAddedFilesJob>(
-            [JobStatus.Pending],
-            ReflectOwnedJob.AddedFilesJobId,
-            "Link the files a Cove scan added",
-            (job, progress, ct) => job.RunAsync(progress, ct));
 }
