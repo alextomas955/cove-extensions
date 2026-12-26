@@ -14,7 +14,6 @@ import {
 } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import {
   jobStatus,
   permissionDenial,
@@ -44,11 +43,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
+function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
   return sceneDetail({ state: "monitored", ...overrides });
 }
 
-function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneActionResult> {
+function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
   return {
     refusal: "none",
     searchIsWithWhisparr: false,
@@ -58,10 +57,7 @@ function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneAct
   };
 }
 
-async function mount(
-  answered: Sent<SceneDetailView>,
-  setup = createSetupQueryClient(),
-): Promise<void> {
+async function mount(answered: SceneDetailView, setup = createSetupQueryClient()): Promise<void> {
   onRoute("GET", "scene/1", answered);
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, setup));
   await screen.findByText(STATE_VOCABULARY[answered.state].label);
@@ -541,7 +537,7 @@ test("a read Whisparr refused for its API key says so and offers no Try again", 
 
 test("a verb holds every control until it is answered, then the scene is read back", async () => {
   const user = userEvent.setup();
-  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/search", () => settled.promise);
   const changed: number[][] = [];
   onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
@@ -695,7 +691,7 @@ test("a failed read back keeps the facts it had and says the read did not comple
 // Cove keeps the tab across a navigation between two video pages.
 test("a press on one video states nothing on another, and its answer has the first one read again", async () => {
   const user = userEvent.setup();
-  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/exclude", () => settled.promise);
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));
   onRoute("GET", "scene/2", view({ state: "unmonitored" }));
@@ -935,7 +931,7 @@ test("the line that says a search started takes the place of the download captio
 
 test("focus is left alone when the reader moved away before the button went", async () => {
   const user = userEvent.setup();
-  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  const settled = Promise.withResolvers<SceneActionResult>();
   onRoute("POST", "scene/1/add", () => settled.promise);
   await mount(view({ state: "notAdded" }));
   await user.click(control(sceneCopy.SCENE_ADD));

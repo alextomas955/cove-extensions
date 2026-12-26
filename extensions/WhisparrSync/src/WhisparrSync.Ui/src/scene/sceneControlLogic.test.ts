@@ -10,7 +10,6 @@ import type {
 import type { FollowedRun } from "../common/lib/runReport";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { sceneDetail } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import {
   callerMayNotReach,
   COULD_NOT_REACH_WHISPARR,
@@ -35,8 +34,8 @@ import {
 
 function view(
   state: WhisparrEntityState,
-  over: Partial<Omit<Sent<SceneDetailView>, "state">> = {},
-): Sent<SceneDetailView> {
+  over: Partial<Omit<SceneDetailView, "state">> = {},
+): SceneDetailView {
   return sceneDetail({ ...over, state });
 }
 

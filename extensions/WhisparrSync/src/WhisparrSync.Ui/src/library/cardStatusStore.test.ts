@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { LibraryCardReading, LibraryStatusView } from "../wire";
 import { callsTo, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 
@@ -40,7 +39,7 @@ afterEach(() => {
   releases = [];
 });
 
-function answering(view: Partial<Sent<LibraryStatusView>>): void {
+function answering(view: Partial<LibraryStatusView>): void {
   onRoute("POST", STATUS, libraryStatus({ kind: "studio", ...view }));
 }
 
@@ -64,7 +63,7 @@ test("a row carrying no reading answers null, which is a card with no badge", as
 });
 
 test("a row carrying a reading answers it unchanged", async () => {
-  const reading: Sent<LibraryCardReading> = { state: "monitored", inLibrary: null };
+  const reading: LibraryCardReading = { state: "monitored", inLibrary: null };
   answering({ rows: [{ coveId: 2, reading }], refusal: "none" });
 
   register(2);

@@ -22,7 +22,6 @@ import {
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -63,13 +62,13 @@ const ENTITIES_MOUNTED = [
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
 const JOBS = ["reflect-owned", "add-all-missing"] as const;
 
-const STARTED: Sent<AddAllMissingEnqueued> = {
+const STARTED: AddAllMissingEnqueued = {
   jobId: "job-1",
   refusal: "none",
   goneQualityProfile: null,
   libraryPath: null,
 };
-const DECLINED: Sent<AddAllMissingEnqueued> = {
+const DECLINED: AddAllMissingEnqueued = {
   jobId: null,
   refusal: "instanceRefused",
   goneQualityProfile: null,
@@ -1290,7 +1289,7 @@ test.each(PAGES)(
   "a press for one %s states nothing on another, and its answer has the first one read again",
   async (kind, page) => {
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<Sent<AddAllMissingEnqueued>>();
+    const answer = Promise.withResolvers<AddAllMissingEnqueued>();
     jobAnswer = () => answer.promise;
     readAnswer = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();

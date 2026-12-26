@@ -183,7 +183,7 @@ export function MissingCard({
       </div>
       <div className={CARD_FOOTER_CLASS}>
         <div className="mr-auto flex min-w-0">
-          <CardPill working={working} state={pillState} download={card.download ?? null} />
+          <CardPill working={working} state={pillState} download={card.download} />
         </div>
         <CardAction
           label={VERB_LABEL[toggle]}
@@ -208,7 +208,7 @@ export function MissingCard({
             onSearch(card.providerSceneId);
           }}
         />
-        {card.whisparrUrl == null ? null : (
+        {card.whisparrUrl === null ? null : (
           <a
             href={card.whisparrUrl}
             target="_blank"

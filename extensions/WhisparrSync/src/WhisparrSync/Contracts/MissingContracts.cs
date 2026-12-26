@@ -47,11 +47,12 @@ public enum MissingTrackOutcome
 /// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
 /// the instance in it. Each is null beside every other refusal.
 /// </remarks>
+// JsonRequired says in the wire document that an answer always carries the member.
 public sealed record MissingTrackResult(
     MissingTrackOutcome Outcome,
     MonitorRefusalKind Refusal,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null);
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -173,8 +174,8 @@ public sealed record MissingCard(
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
     MissingSceneState State,
-    SceneDownload? Download = null,
-    string? WhisparrUrl = null);
+    [property: JsonRequired] SceneDownload? Download = null,
+    [property: JsonRequired] string? WhisparrUrl = null);
 
 /// <summary>One value a facet menu offers.</summary>
 /// <remarks>
@@ -266,8 +267,8 @@ public sealed record MissingSceneActionResult(
     MissingSceneState State,
     SceneRefusalKind Refusal,
     bool SearchIsWithWhisparr,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null);
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

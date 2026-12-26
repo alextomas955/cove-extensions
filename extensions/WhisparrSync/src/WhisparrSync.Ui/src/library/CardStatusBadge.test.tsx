@@ -11,7 +11,6 @@ import {
 } from "../common/ui/copy";
 import { callsTo, hostCalls, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import { jobStatus, libraryStatus } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import { announceWhenRunEnds } from "../common/lib/cardsChanged";
 import type { LibraryStatusView } from "../wire";
 import {
@@ -43,7 +42,7 @@ afterEach(() => {
 });
 
 function answering(
-  rows: Sent<LibraryStatusView>["rows"],
+  rows: LibraryStatusView["rows"],
   source: LibraryStatusView["source"] = null,
 ): void {
   for (const kind of ["studio", "video", "performer"] as const) {

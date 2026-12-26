@@ -78,11 +78,12 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 /// The library path, as the instance sees it, that has no root folder of the instance in it. Null
 /// beside every other refusal.
 /// </param>
+// JsonRequired says in the wire document that an answer always carries the member.
 public sealed record AddAllMissingEnqueued(
     string? JobId,
     MonitorRefusalKind Refusal,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null);
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null);
 
 /// <summary>Which verb one bulk gesture carries.</summary>
 /// <remarks>
@@ -352,11 +353,11 @@ public sealed record EntityMonitoringView(
     MonitorRefusalKind Refusal,
     MonitorScope? Scope,
     MetadataSource? Source,
-    string? WhisparrUrl = null,
-    bool? ReadsCatalogue = null,
-    string? JobId = null,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null)
+    [property: JsonRequired] string? WhisparrUrl = null,
+    [property: JsonRequired] bool? ReadsCatalogue = null,
+    [property: JsonRequired] string? JobId = null,
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
     public static EntityMonitoringView NotConfigured(WhisparrEntityKind kind)

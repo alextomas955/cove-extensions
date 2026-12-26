@@ -9,7 +9,6 @@ import userEvent from "@testing-library/user-event";
 import { errorAnswer, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { FULL_ACCESS, libraryStatus, permissionDenial } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
@@ -49,7 +48,7 @@ function showBadges(): void {
 }
 
 function answering(
-  readings: (Sent<LibraryCardReading> | null)[],
+  readings: (LibraryCardReading | null)[],
   refusal: LibraryStatusRefusalKind = "none",
 ): void {
   onRoute("POST", "library/video/status", (call) =>
@@ -83,7 +82,7 @@ async function showCards(ids: number[], filter?: { perPage: number }): Promise<v
 }
 
 async function pageOf(
-  readings: (Sent<LibraryCardReading> | null)[],
+  readings: (LibraryCardReading | null)[],
   refusal: LibraryStatusRefusalKind = "none",
 ): Promise<void> {
   answering(readings, refusal);

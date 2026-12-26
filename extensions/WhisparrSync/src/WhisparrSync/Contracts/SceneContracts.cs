@@ -182,11 +182,12 @@ public sealed record SceneBatchRequest(
 /// the instance in it. Each is null beside every other refusal.
 /// </para>
 /// </remarks>
+// JsonRequired says in the wire document that an answer always carries the member.
 public sealed record SceneActionResult(
     SceneRefusalKind Refusal,
     bool SearchIsWithWhisparr,
-    string? GoneQualityProfile = null,
-    string? LibraryPath = null);
+    [property: JsonRequired] string? GoneQualityProfile = null,
+    [property: JsonRequired] string? LibraryPath = null);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>
@@ -223,8 +224,8 @@ public sealed record SceneDetailView(
     bool ProfileReadDidNotComplete,
     MetadataSource? Source,
     bool CoveFileNotInWhisparr,
-    SceneDownload? Download = null,
-    string? WhisparrUrl = null);
+    [property: JsonRequired] SceneDownload? Download = null,
+    [property: JsonRequired] string? WhisparrUrl = null);
 
 /// <summary>What starting the scene's file link produced.</summary>
 /// <remarks>
