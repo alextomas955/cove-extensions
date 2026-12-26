@@ -1,8 +1,6 @@
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
@@ -32,8 +30,7 @@ internal sealed class SceneMarker(
     AddDefaultsResolver adds,
     ProviderEndpointPort endpoints,
     MissingSetReader sets,
-    InstanceCatalogueCache cache,
-    ILogger<SceneMarker> log)
+    InstanceCatalogueCache cache)
 {
     // Reached by the jobs of the Missing tab, and by monitoring an entity the instance already held,
     // whose listed scenes the entity's own flag does not reach.
@@ -299,14 +296,6 @@ internal sealed class SceneMarker(
             MissingFilterForm.Read(batch.Filters),
             MenusAlreadyHeld: true);
 
-        try
-        {
-            return await sets.NarrowedSceneIdsAsync(request, context, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
-            return null;
-        }
+        return await sets.NarrowedSceneIdsAsync(request, context, ct).ConfigureAwait(false);
     }
 }

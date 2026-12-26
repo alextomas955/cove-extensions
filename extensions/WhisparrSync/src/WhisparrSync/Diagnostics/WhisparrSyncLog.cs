@@ -198,11 +198,6 @@ internal static partial class WhisparrSyncLog
     internal static partial void ProviderAnswerNotJson(ILogger logger, string provider);
 
     [LoggerMessage(
-        EventId = 2123, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a catalogue read was contained ({Failure}); the page states it could not be read")]
-    internal static partial void CatalogueReadContained(ILogger logger, string failure);
-
-    [LoggerMessage(
         EventId = 2139, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
     internal static partial void NotificationAnswerUnreadable(ILogger logger, int? status);

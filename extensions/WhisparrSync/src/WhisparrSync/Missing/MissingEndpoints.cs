@@ -5,10 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
@@ -19,8 +17,7 @@ internal sealed class MissingEndpoints(
     WhisparrTargets targets,
     ProviderEndpointPort endpoints,
     MissingPagePlanner planner,
-    MissingSetReader sets,
-    ILogger<MissingEndpoints> log)
+    MissingSetReader sets)
 {
     internal const string CountRoute = "/entity/{kind}/{coveId}/missing/count";
 
@@ -68,7 +65,7 @@ internal sealed class MissingEndpoints(
             await targets.ResolveAsync(ct).ConfigureAwait(false), endpoints);
         if (context is null)
         {
-            return TypedResults.Ok(RefusedPage(refusal, providerName: null));
+            return TypedResults.Ok(RefusedPage(refusal));
         }
 
         var request = new MissingPageRequest(
@@ -82,17 +79,7 @@ internal sealed class MissingEndpoints(
             menusHeld ?? false,
             fresh ?? false);
 
-        try
-        {
-            return TypedResults.Ok(await planner.PlanAsync(request, context, ct).ConfigureAwait(false));
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
-            return TypedResults.Ok(
-                RefusedPage(
-                    MissingRefusalKind.ProviderUnreachable, planner.ProviderName(context.Source)));
-        }
+        return TypedResults.Ok(await planner.PlanAsync(request, context, ct).ConfigureAwait(false));
     }
 
     // A figure that cannot be answered is null, so the host draws no badge.
@@ -131,21 +118,13 @@ internal sealed class MissingEndpoints(
             MissingFilterForm.Read(null),
             MenusAlreadyHeld: true);
 
-        try
-        {
-            return TypedResults.Ok(await sets.CountAsync(request, context, ct).ConfigureAwait(false));
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
-            return TypedResults.Ok(NoCount);
-        }
+        return TypedResults.Ok(await sets.CountAsync(request, context, ct).ConfigureAwait(false));
     }
 
     // No measurement, which draws no badge rather than a zero.
     private static MissingCountView NoCount => new(null);
 
-    private static MissingPageView RefusedPage(MissingRefusalKind refusal, string? providerName)
+    private static MissingPageView RefusedPage(MissingRefusalKind refusal)
         => new(
             Cards: [],
             CatalogueSize: 0,
@@ -155,7 +134,7 @@ internal sealed class MissingEndpoints(
             UnmatchedVideos: null,
             refusal,
             Facets: [],
-            providerName);
+            ProviderName: null);
 
     // A page size above the bound is refused, not clamped. Clamping would answer a different page
     // from the one asked for, under a range the caller would read as the range it named.

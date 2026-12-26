@@ -18,8 +18,6 @@ internal sealed class MissingPagePlanner(
     // so a page past this many bare cards leaves the rest of them without a cover.
     private const int MaxCoverReads = 40;
 
-    internal string ProviderName(MetadataSource source) => catalogues(source).ProviderName;
-
     internal async Task<MissingPageView> PlanAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
