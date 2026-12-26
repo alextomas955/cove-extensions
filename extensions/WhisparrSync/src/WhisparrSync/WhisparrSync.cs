@@ -156,12 +156,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<RenamerPresence>();
         services.AddScoped<WhisparrRenaming>();
 
-        // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
         services.AddScoped<SetupCheck>();
         services.AddScoped<LibraryPathCheck>();
-        services.AddSingleton(new SetupChecking(
-            (elevated, ct) => elevated.GetRequiredService<SetupCheck>().RunAsync(
-                elevated.GetRequiredService<RenamerPresence>().IsActive(), ct)));
+
+        // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
         services.AddSingleton<SetupReadingHold>();
 
         services.AddMissingProviders();

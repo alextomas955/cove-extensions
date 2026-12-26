@@ -5,9 +5,6 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Setup;
 
-/// <summary>Takes one fresh setup reading through the services of a scope elevated to System.</summary>
-internal delegate Task<SetupReading> SetupChecking(IServiceProvider services, CancellationToken ct);
-
 /// <summary>The last setup reading, held for a minute so the requests that follow it reuse it.</summary>
 /// <remarks>
 /// A singleton holding one reading. A reading is served only for the address it was taken at, so a
@@ -20,7 +17,7 @@ internal delegate Task<SetupReading> SetupChecking(IServiceProvider services, Ca
 /// it until it expires.
 /// </para>
 /// </remarks>
-internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
+internal sealed class SetupReadingHold(TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
@@ -107,7 +104,9 @@ internal sealed class SetupReadingHold(SetupChecking check, TimeProvider clock)
             }
 
             var generation = Volatile.Read(ref _generation);
-            var reading = await check(services, ct).ConfigureAwait(false);
+            var reading = await services.GetRequiredService<SetupCheck>()
+                .RunAsync(services.GetRequiredService<RenamerPresence>().IsActive(), ct)
+                .ConfigureAwait(false);
             if (generation == Volatile.Read(ref _generation))
             {
                 Volatile.Write(ref _held, new Held(reading, clock.GetUtcNow(), readAgainSpent));
