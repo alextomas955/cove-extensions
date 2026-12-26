@@ -136,11 +136,10 @@ public sealed record WhisparrSyncConnection
     /// <remarks>A run that was cancelled or reached no instance does not move it.</remarks>
     public DateTimeOffset? LastLibrarySyncAtUtc { get; init; }
 
-    /// <summary>What the reader chose for every add, or null while nothing is chosen.</summary>
-    public ChosenAddValues? ChosenAddValues { get; init; }
-
-    /// <summary>Whether this instance had more than one root folder, as of the last check that read them.</summary>
-    public bool SeveralRootFolders { get; init; }
+    /// <summary>
+    /// The quality profile every add names, or null where it takes Whisparr's first one.
+    /// </summary>
+    public ChosenQualityProfile? ChosenQualityProfile { get; init; }
 }
 
 /// <summary>What the connected instance answered about the folders it holds.</summary>

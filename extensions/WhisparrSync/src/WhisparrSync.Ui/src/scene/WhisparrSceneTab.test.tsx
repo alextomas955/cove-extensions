@@ -44,7 +44,7 @@ function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneAct
   return {
     refusal: "none",
     searchIsWithWhisparr: false,
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
     ...overrides,
   };
@@ -585,7 +585,7 @@ test("an add refused because the chosen quality profile is gone names that profi
   onRoute(
     "POST",
     "scene/1/add",
-    answer({ refusal: "chosenQualityProfileGone", goneChoice: "Any 1080p" }),
+    answer({ refusal: "chosenQualityProfileGone", goneQualityProfile: "Any 1080p" }),
   );
   await mount(view({ state: "notAdded" }));
 

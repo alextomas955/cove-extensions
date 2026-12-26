@@ -1,16 +1,16 @@
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Refusals;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
 // The one place a studio or performer add body's root is composed. The quality profile stays the
 // run-wide value, but the root does not: registering an entity where none of its files sit leaves
-// the instance holding an entry that can never link anything. An entity owning no file takes the
-// run-wide root, since it has nothing to derive one from, and is refused where that root was chosen
-// and is gone. No folder is composed: folders are built for scenes.
+// the instance holding an entry that can never link anything. An entity owning no file keeps the
+// run-wide root, since it has nothing to derive one from. No folder is composed: folders are built
+// for scenes.
 //
 // Cove stores no path on a studio, so the root is counted from the entity's files and only then
 // resolved to an instance root.
@@ -18,15 +18,14 @@ namespace WhisparrSync.Monitoring;
 // The instance refuses an add at a path that is not exactly one of its root folders, and a library
 // root need not be one: a root folder can be inside it, or hold it. So the add names the root folder
 // that holds the files. Where none does, it names the run-wide root if that one is inside the library
-// root, and otherwise the first one that is. An add that would name the chosen root is refused where
-// the instance no longer has it. The library root's own path is never named.
+// root, and otherwise the first one that is. The library root's own path is never named.
 internal static class EntityRootStep
 {
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
     // supplied list names first, which is the host's configured order, so two runs over one
     // configuration choose the same root. No file is moved and nothing is imported into it.
     internal static async Task<AddDefaultsResolution> ComposeAsync(
-        RunWideAdd runWide,
+        AddDefaults runWide,
         IReadOnlyList<string> instanceRoots,
         IReadOnlyList<string> coveRoots,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
@@ -55,7 +54,7 @@ internal static class EntityRootStep
 
         if (chosen is null)
         {
-            return runWide.WhereNoFileDecides();
+            return AddDefaultsResolution.At(runWide);
         }
 
         var addressed = await agreedRoot(chosen, ct).ConfigureAwait(false);
@@ -78,7 +77,7 @@ internal static class EntityRootStep
         string coveRoot,
         int atCoveRoot,
         string agreed,
-        RunWideAdd runWide,
+        AddDefaults runWide,
         IReadOnlyList<string> instanceRoots,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
         CancellationToken ct)
@@ -127,7 +126,7 @@ internal static class EntityRootStep
 
         if (most is not null)
         {
-            return AddDefaultsResolution.At(runWide.At(most));
+            return AddDefaultsResolution.At(runWide with { RootFolderPath = most });
         }
 
         if (under.Count == 0)
@@ -136,12 +135,9 @@ internal static class EntityRootStep
                 new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed));
         }
 
-        var takesTheRunWideOne = runWide.RootFolderIsGone
-            ? PathCandidateGuard.IsAtOrBelow(runWide.RootFolder, agreed)
-                || PathCandidateGuard.IsAtOrBelow(agreed, runWide.RootFolder)
-            : under.Exists(one => one.RootFolder == runWide.RootFolder);
-        return takesTheRunWideOne
-            ? runWide.WhereNoFileDecides()
-            : AddDefaultsResolution.At(runWide.At(under[0].RootFolder));
+        return AddDefaultsResolution.At(
+            under.Exists(one => one.RootFolder == runWide.RootFolderPath)
+                ? runWide
+                : runWide with { RootFolderPath = under[0].RootFolder });
     }
 }

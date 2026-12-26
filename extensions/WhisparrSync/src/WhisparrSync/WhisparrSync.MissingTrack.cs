@@ -162,7 +162,7 @@ public sealed partial class WhisparrSync
             }
 
             return new MissingTrackResult(
-                OutcomeOf(monitoring.Refusal), monitoring.GoneChoice, monitoring.LibraryPath);
+                OutcomeOf(monitoring.Refusal), monitoring.GoneQualityProfile, monitoring.LibraryPath);
         }
 
         if (monitoring.Monitored)
@@ -201,7 +201,6 @@ public sealed partial class WhisparrSync
             MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 => MissingTrackOutcome.NoRootFolderInThisLibraryPath,
             MonitorRefusalKind.ChosenQualityProfileGone => MissingTrackOutcome.ChosenQualityProfileGone,
-            MonitorRefusalKind.ChosenRootFolderGone => MissingTrackOutcome.ChosenRootFolderGone,
             MonitorRefusalKind.InstanceRefused => MissingTrackOutcome.Refused,
             MonitorRefusalKind.NotConfigured
                 or MonitorRefusalKind.DidNotReachWhisparr
@@ -274,7 +273,7 @@ public sealed partial class WhisparrSync
         if (read.Defaults is not { } defaults)
         {
             return new MissingTrackResult(
-                OutcomeOf(read.Refusal.Kind), read.Refusal.GoneChoice, read.Refusal.LibraryPath);
+                OutcomeOf(read.Refusal.Kind), read.Refusal.GoneQualityProfile, read.Refusal.LibraryPath);
         }
 
         WhisparrResponse answered;

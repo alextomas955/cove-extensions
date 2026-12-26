@@ -105,24 +105,19 @@ describe("what is stated beneath the action row", () => {
         "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
       kind: "error",
     },
-    chosenRootFolderGone: {
-      sentence:
-        "$& is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
-      kind: "error",
-    },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
     searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
   };
 
   // Both names hold a pattern that a replacement string would read as the text it replaces.
-  it("reads every outcome as its sentence, with the choice or the path it names", () => {
+  it("reads every outcome as its sentence, with the profile or the path it names", () => {
     for (const refusal of membersOf(EXPECTED)) {
       expect(
         cardActionLine({
           ...CARD_ACTION_AT_REST,
           refusal,
-          goneChoice: "$&",
+          goneQualityProfile: "$&",
           libraryPath: "/archive/$&",
         }),
         refusal,

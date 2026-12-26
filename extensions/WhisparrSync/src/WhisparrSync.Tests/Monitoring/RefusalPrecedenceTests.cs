@@ -1,5 +1,4 @@
 using Cove.Core.Entities;
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -163,7 +162,7 @@ public sealed class RefusalPrecedenceTests
     // library root the instance agreed no spelling for.
     private static async Task<MonitorRefusalKind> TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync()
         => (await EntityRootStep.ComposeAsync(
-            new RunWideAdd(4, "/config/library"),
+            new AddDefaults(4, "/config/library"),
             ["/config/library"],
             ["G:/Downloads/P"],
             (_, _, _) => Task.FromResult(1),
@@ -173,7 +172,7 @@ public sealed class RefusalPrecedenceTests
 
     private static async Task<MonitorRefusalKind> TheKindALibraryPathWithNoRootFolderProducesAsync()
         => (await EntityRootStep.ComposeAsync(
-            new RunWideAdd(4, "/config/library"),
+            new AddDefaults(4, "/config/library"),
             ["/config/library"],
             ["G:/Downloads/P"],
             (_, _, _) => Task.FromResult(1),

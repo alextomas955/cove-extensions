@@ -5,12 +5,10 @@ import type { WhisparrSyncSettingsView } from "../wire";
 import {
   draftFor,
   isFirstRun,
-  refusedChoicesSummary,
   testsStoredConnection,
   unsavedFields,
   unsavedSummary,
   writeRequestFor,
-  type SettingsDraft,
 } from "./settingsDraftLogic";
 
 const SAVED_DRAFT = draftFor(STORED_SETTINGS);
@@ -73,17 +71,15 @@ describe("which members of a draft are unsaved", () => {
   });
 });
 
-describe("what an add names in Whisparr", () => {
+describe("the quality profile", () => {
   const stored: WhisparrSyncSettingsView = {
     ...STORED_SETTINGS,
     qualityProfile: { id: 4, name: "HD-1080p" },
-    rootFolder: "/archive",
   };
   const chosen = {
     ...draftFor(stored),
     qualityProfile: { id: 5, name: "Ultra-HD" },
-    rootFolder: "/media",
-    addChoicesAddress: "http://whisparr:6969",
+    qualityProfileAddress: "http://whisparr:6969",
   };
 
   it("is saved with the Whisparr it was chosen from, and named in the order it stands in", () => {
@@ -92,19 +88,18 @@ describe("what an add names in Whisparr", () => {
         unsavedFields(stored, { ...chosen, webAddress: "http://nas", upgradeBehavior: "replace" }),
       ),
     ).toBe(
-      'The Whisparr web address, the quality profile, the root folder and "When Whisparr replaces a file" are not saved yet.',
+      'The Whisparr web address, the quality profile and "When Whisparr replaces a file" are not saved yet.',
     );
     expect(writeRequestFor(stored, chosen)).toMatchObject({
       qualityProfile: { id: 5, name: "Ultra-HD" },
-      rootFolder: "/media",
-      addChoicesAddress: "http://whisparr:6969",
+      qualityProfileAddress: "http://whisparr:6969",
     });
   });
 
   it("is cleared by a choice of the default", () => {
-    expect(
-      writeRequestFor(stored, { ...chosen, qualityProfile: null, rootFolder: null }),
-    ).toMatchObject({ qualityProfile: { id: 0, name: "" }, rootFolder: "" });
+    expect(writeRequestFor(stored, { ...chosen, qualityProfile: null })).toMatchObject({
+      qualityProfile: { id: 0, name: "" },
+    });
   });
 
   it("is left out of a save that changes the Whisparr address", () => {
@@ -113,24 +108,8 @@ describe("what an add names in Whisparr", () => {
     expect(unsavedFields(stored, moved)).toEqual(["address", "apiKey"]);
     expect(writeRequestFor(stored, moved)).toMatchObject({
       qualityProfile: null,
-      rootFolder: null,
-      addChoicesAddress: null,
+      qualityProfileAddress: null,
     });
-  });
-
-  it("is named alone where the server did not take it", () => {
-    const refused = (draft: Partial<SettingsDraft>) =>
-      refusedChoicesSummary(writeRequestFor(stored, { ...draftFor(stored), ...draft }));
-
-    expect(refused(chosen)).toBe(
-      "The quality profile and root folder were not saved, because the Whisparr address changed. Choose them again.",
-    );
-    expect(refused({ qualityProfile: null })).toBe(
-      "The quality profile was not saved, because the Whisparr address changed. Choose it again.",
-    );
-    expect(refused({ rootFolder: null })).toBe(
-      "The root folder was not saved, because the Whisparr address changed. Choose it again.",
-    );
   });
 });
 
@@ -233,8 +212,7 @@ describe("what one save writes", () => {
       linkAfterScan: null,
       performersInWhisparr: null,
       qualityProfile: null,
-      rootFolder: null,
-      addChoicesAddress: null,
+      qualityProfileAddress: null,
     });
     expect(unsavedSummary(unsavedFields(STORED_SETTINGS, draft))).toContain("Whisparr web address");
   });

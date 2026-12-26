@@ -346,25 +346,25 @@ export const NO_ROOT_FOLDER_FOR_THE_PATH =
   "Whisparr has no root folder for {path}. Add one in Whisparr's Settings → Media Management.";
 
 /** Whisparr no longer has the quality profile the settings name. `fillRefusal` fills the name. */
-export const CHOSEN_QUALITY_PROFILE_GONE = `{choice} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
-
-/** Whisparr no longer has the root folder the settings name. `fillRefusal` fills the path. */
-export const CHOSEN_ROOT_FOLDER_GONE = `{choice} is no longer a root folder in Whisparr. Choose another in ${SETTINGS_PATH}.`;
+export const CHOSEN_QUALITY_PROFILE_GONE = `{profile} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
 
 /** What a refused answer names. A refusal names one of the two at most. */
 export interface RefusalNames {
-  /** The stored quality profile or root folder that Whisparr no longer has. */
-  readonly goneChoice?: string | null;
+  /** The stored quality profile that Whisparr no longer has. */
+  readonly goneQualityProfile?: string | null;
   /** The library path that has no root folder, as Whisparr spells it. */
   readonly libraryPath?: string | null;
 }
 
-/** Fills the `{choice}` or `{path}` slot of a refusal's sentence, where it has one. */
-export function fillRefusal(sentence: string, { goneChoice, libraryPath }: RefusalNames): string {
+/** Fills the `{profile}` or `{path}` slot of a refusal's sentence, where it has one. */
+export function fillRefusal(
+  sentence: string,
+  { goneQualityProfile, libraryPath }: RefusalNames,
+): string {
   // A function, because a replacement string gives `$` a meaning and a folder name can hold one.
   return sentence.replace(
-    /\{(choice|path)\}/,
-    (_, slot) => (slot === "choice" ? goneChoice : libraryPath) ?? "",
+    /\{(profile|path)\}/,
+    (_, slot) => (slot === "profile" ? goneQualityProfile : libraryPath) ?? "",
   );
 }
 

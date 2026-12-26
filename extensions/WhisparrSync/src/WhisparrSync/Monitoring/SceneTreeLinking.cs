@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -12,7 +11,7 @@ namespace WhisparrSync.Monitoring;
 /// <remarks>
 /// The library run and an entity's own reflect-owned run both place scenes this way, so a scene
 /// linked by either has the same folder, the same names and the same entry. Every figure goes into
-/// the one tally the run carries. Only a run that adds scenes has a <paramref name="runWide"/>.
+/// the one tally the run carries.
 /// </remarks>
 internal sealed class SceneTreeLinking(
     ReflectOwnedAiming aim,
@@ -20,8 +19,7 @@ internal sealed class SceneTreeLinking(
     bool acts,
     TreeAiming tree,
     LinkTally tally,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
-    RunWideAdd? runWide = null)
+    Func<string, CancellationToken, Task<WhisparrResponse?>> readFile)
 {
     // Where one scene is to be registered: its own folder in the tree, or the declared root
     // reaching its library folder where no folder could be built. In its own folder the instance's
@@ -41,14 +39,14 @@ internal sealed class SceneTreeLinking(
         // request beyond the first folder under each.
         var library = await aim.Address(folder, ct).ConfigureAwait(false);
         var reached = library.InstancePath is { } onInstance
-            ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots, runWide)
-            : EntityPlacement.Nowhere;
+            ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
+            : null;
 
         return await InTreeAsync(folder, remoteId, reached, ct).ConfigureAwait(false)
-            ?? new SceneInTree(reached, null, library.Unanswered)
+            ?? new SceneInTree(new EntityPlacement(reached, null), null, library.Unanswered)
             {
                 LibraryPathsWithNoRootFolder =
-                    reached.RootFolderPath is null && library.LibraryPath is { } libraryPath
+                    reached is null && library.LibraryPath is { } libraryPath
                         ? [libraryPath]
                         : null,
             };
@@ -63,7 +61,7 @@ internal sealed class SceneTreeLinking(
     // the two systems does not hold. A folder under no library root, and a folder built and then
     // not addressed, are tallied here: an entity's own run has no folder pass after it to say so.
     private async Task<SceneInTree?> InTreeAsync(
-        string folder, string remoteId, EntityPlacement reached, CancellationToken ct)
+        string folder, string remoteId, string? reached, CancellationToken ct)
     {
         // The most specific root: a shallower one would put the entity's tree on a drive its
         // files are not on, where no link can reach them.
@@ -109,14 +107,14 @@ internal sealed class SceneTreeLinking(
             return null;
         }
 
-        if (reached.RootFolderPath is null)
+        if (reached is null)
         {
             tally.Add(ReflectOwnedJob.Untaken with { FoldersNotAddressed = 1 });
             return null;
         }
 
         return new SceneInTree(
-            reached with { EntityFolderPath = onInstance },
+            new EntityPlacement(reached, onInstance),
             new AddressedTree(
                 addressed.CoveRoot, entityFolder, onInstance, built.Linked + built.AlreadyThere > 0));
     }

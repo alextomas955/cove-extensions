@@ -10,11 +10,9 @@ namespace WhisparrSync.Setup;
 /// <remarks>
 /// Agreed holds the library paths a root agreed with. Refused holds, for each root that agreed
 /// with nothing, the library path that explains why, which the settings page offers a path for.
-/// Several is whether the instance declares more than one root, and null where its roots were not
-/// read.
 /// </remarks>
 internal sealed record RootFolderReading(
-    IReadOnlyList<string> Agreed, IReadOnlyList<FolderAddressRefusal> Refused, bool? Several);
+    IReadOnlyList<string> Agreed, IReadOnlyList<FolderAddressRefusal> Refused);
 
 /// <summary>The two checks about Cove's library paths: what Whisparr's roots agree with, and writing.</summary>
 internal sealed class LibraryPathCheck(
@@ -48,7 +46,7 @@ internal sealed class LibraryPathCheck(
                 declared is null
                     ? SetupFailureReason.RootsUnreadable
                     : SetupFailureReason.NoRootFolders));
-            return new RootFolderReading([], [], declared is null ? null : false);
+            return new RootFolderReading([], []);
         }
 
         var target = new FolderAddressTarget(binding, instance);
@@ -88,8 +86,7 @@ internal sealed class LibraryPathCheck(
                 .Where(reading => reading.InstancePath is not null)
                 .Select(reading => reading.CoveRoot)],
             [.. explaining.Select(reading => new FolderAddressRefusal(
-                reading.CoveRoot, reading.Refusal!.Value, reading.Tried))],
-            declared.Count > 1);
+                reading.CoveRoot, reading.Refusal!.Value, reading.Tried))]);
     }
 
     // A library path that asked about a path under the root says why the root agreed with nothing.

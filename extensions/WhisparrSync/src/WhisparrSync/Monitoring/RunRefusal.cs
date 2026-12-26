@@ -36,10 +36,7 @@ internal static class RunRefusal
             MonitorRefusalKind.NoRootFolder
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             MonitorRefusalKind.ChosenQualityProfileGone
-                => $"{refusal.GoneChoice} is no longer in Whisparr. Choose another quality profile in "
-                    + "Settings → Extensions → Whisparr Sync.",
-            MonitorRefusalKind.ChosenRootFolderGone
-                => $"{refusal.GoneChoice} is no longer a root folder in Whisparr. Choose another in "
+                => $"{refusal.GoneQualityProfile} is no longer in Whisparr. Choose another quality profile in "
                     + "Settings → Extensions → Whisparr Sync.",
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => "Cove does not know the video folder's path in Whisparr. Enter it under "

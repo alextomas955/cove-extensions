@@ -23,10 +23,9 @@ public enum Adder
     LibrarySync,
 }
 
-// The studio and its scene have no file, so nothing but the settings decides what an add names. The
-// instance lists another profile and another root folder first, so an add that ignores the choice
-// shows up.
-public sealed class ChosenAddValueTests
+// The instance lists another profile first, so an add that ignores the choice shows up. The studio and
+// its scene have no file, so no file decides the root folder.
+public sealed class ChosenQualityProfileTests
 {
     private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 
@@ -37,30 +36,26 @@ public sealed class ChosenAddValueTests
         "HD Films is no longer in Whisparr. Choose another quality profile in "
             + "Settings → Extensions → Whisparr Sync.";
 
-    private const string RootFolderGone =
-        "/gone is no longer a root folder in Whisparr. Choose another in "
-            + "Settings → Extensions → Whisparr Sync.";
-
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     public static TheoryData<Adder> EveryAdder => [.. Enum.GetValues<Adder>()];
 
     [Theory]
     [MemberData(nameof(EveryAdder))]
-    public async Task EveryAddNamesTheChosenProfileAndRootFolderAsWhisparrSpellsIt(Adder adder)
+    public async Task EveryAddNamesTheChosenProfile(Adder adder)
     {
-        await using var gesture = await Gesture.CreateAsync(adder, profileId: 1, rootFolder: "/films");
+        await using var gesture = await Gesture.CreateAsync(adder, profileId: 1);
 
         await gesture.MakeAsync();
 
-        Assert.Equal(new AddDefaults(1, "/films/"), gesture.SingleAdd());
+        Assert.Equal(new AddDefaults(1, "/config/library"), gesture.SingleAdd());
     }
 
     [Theory]
     [MemberData(nameof(EveryAdder))]
     public async Task WithNothingChosenEveryAddNamesWhatWhisparrListsFirst(Adder adder)
     {
-        await using var gesture = await Gesture.CreateAsync(adder, profileId: null, rootFolder: null);
+        await using var gesture = await Gesture.CreateAsync(adder, profileId: null);
 
         await gesture.MakeAsync();
 
@@ -72,16 +67,14 @@ public sealed class ChosenAddValueTests
     public async Task AChoiceMadeInAnotherWhisparrIsNotUsed()
     {
         await using var gesture = await Gesture.CreateAsync(
-            Adder.MonitorStudio, profileId: null, rootFolder: null);
-        await gesture.ChooseAsync(profileId: 1, rootFolder: "/films/", chosenAt: "http://whisparr-before:6969");
+            Adder.MonitorStudio, profileId: null);
+        await gesture.ChooseAsync(profileId: 1, chosenAt: "http://whisparr-before:6969");
 
         await gesture.MakeAsync();
 
         Assert.Equal(new AddDefaults(4, "/config/library"), gesture.SingleAdd());
     }
 
-    // The root folder chosen with it is gone too. The profile is the one the reader is told about,
-    // because it stops every add.
     [Theory]
     [InlineData(Adder.MonitorStudio, "chosenQualityProfileGone HD Films")]
     [InlineData(Adder.TrackStudio, "chosenQualityProfileGone HD Films")]
@@ -95,39 +88,20 @@ public sealed class ChosenAddValueTests
     [InlineData(Adder.LibrarySync, "Nothing was added. " + ProfileGone)]
     public async Task AProfileWhisparrNoLongerHasStopsEveryAddAndIsNamed(Adder adder, string said)
     {
-        await using var gesture = await Gesture.CreateAsync(adder, profileId: 7, rootFolder: "/gone");
+        await using var gesture = await Gesture.CreateAsync(adder, profileId: 7);
 
         Assert.Equal(said, await gesture.MakeAsync());
         Assert.Empty(gesture.Adds());
     }
 
-    [Theory]
-    [InlineData(Adder.MonitorStudio, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.TrackStudio, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.MonitorNewStudioFromMissing, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.MissingCard, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.MissingSelection, "Nothing was monitored. " + RootFolderGone)]
-    [InlineData(Adder.AddAllMyScenes, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.SceneTab, "chosenRootFolderGone /gone")]
-    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + RootFolderGone)]
-    [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + RootFolderGone)]
-    [InlineData(Adder.LibrarySync, "Nothing was added. " + RootFolderGone + " 0 imported by Whisparr.")]
-    public async Task ARootFolderWhisparrNoLongerHasStopsAnAddNoFileDecidesOneFor(Adder adder, string said)
-    {
-        await using var gesture = await Gesture.CreateAsync(adder, profileId: 1, rootFolder: "/gone");
-
-        Assert.Equal(said, await gesture.MakeAsync());
-        Assert.Empty(gesture.Adds());
-    }
-
-    // A run is resolved again when it starts, so a choice can go between the press and the run.
+    // A run is resolved again when it starts, so the profile can go between the press and the run.
     [Fact]
     public async Task ARunThatStartsAfterTheProfileWentAddsNothingAndSaysSo()
     {
         await using var gesture = await Gesture.CreateAsync(
-            Adder.AddAllMyScenes, profileId: 1, rootFolder: null);
+            Adder.AddAllMyScenes, profileId: 1);
         await gesture.Host.AddAllMissingViewAsync("studio", gesture.StudioId);
-        await gesture.ChooseAsync(profileId: 7, rootFolder: null);
+        await gesture.ChooseAsync(profileId: 7);
 
         Assert.Equal("Nothing was added. " + ProfileGone, await gesture.RunAsync());
         Assert.Empty(gesture.Adds());
@@ -150,7 +124,7 @@ public sealed class ChosenAddValueTests
 
         public int StudioId { get; }
 
-        public static async Task<Gesture> CreateAsync(Adder adder, int? profileId, string? rootFolder)
+        public static async Task<Gesture> CreateAsync(Adder adder, int? profileId)
         {
             var host = await MonitorHost.CreateAsync();
             host.Client
@@ -174,12 +148,11 @@ public sealed class ChosenAddValueTests
             var studioId = await host.SeedIdentifiedStudioAsync();
             var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, Scene);
             var gesture = new Gesture(host, adder, studioId, videoId);
-            await gesture.ChooseAsync(profileId, rootFolder);
+            await gesture.ChooseAsync(profileId);
             return gesture;
         }
 
-        public async Task ChooseAsync(
-            int? profileId, string? rootFolder, string chosenAt = MonitorHost.StoredAddress)
+        public async Task ChooseAsync(int? profileId, string chosenAt = MonitorHost.StoredAddress)
         {
             var stored = await Host.Options.LoadAsync(TestCt);
             await Host.Options.SaveAsync(
@@ -187,14 +160,9 @@ public sealed class ChosenAddValueTests
                 {
                     Connection = stored.Connection! with
                     {
-                        ChosenAddValues = new ChosenAddValues
-                        {
-                            Address = chosenAt,
-                            QualityProfile = profileId is { } id
-                                ? new ChosenQualityProfile { Id = id, Name = "HD Films" }
-                                : null,
-                            RootFolder = rootFolder,
-                        },
+                        ChosenQualityProfile = profileId is { } id
+                            ? new ChosenQualityProfile { Address = chosenAt, Id = id, Name = "HD Films" }
+                            : null,
                     },
                 },
                 TestCt);
@@ -208,7 +176,7 @@ public sealed class ChosenAddValueTests
             {
                 case Adder.MonitorStudio:
                     var monitored = await Host.MonitorAsync("studio", StudioId);
-                    return Said(monitored.Refusal, monitored.GoneChoice);
+                    return Said(monitored.Refusal, monitored.GoneQualityProfile);
                 case Adder.TrackStudio:
                     return await TrackAsync(MissingEntryMode.TrackOnly);
                 case Adder.MonitorNewStudioFromMissing:
@@ -216,7 +184,7 @@ public sealed class ChosenAddValueTests
                 case Adder.MissingCard:
                     var card = await PostAsync<MissingSceneActionResult>(
                         Host.RouteFor("studio", StudioId, "missing/" + Scene + "/monitor"), null);
-                    return Said(card.Refusal, card.GoneChoice);
+                    return Said(card.Refusal, card.GoneQualityProfile);
                 case Adder.MissingSelection:
                     return await RunAsync(
                         Host.RouteFor("studio", StudioId, "missing/bulk-monitor"),
@@ -224,11 +192,11 @@ public sealed class ChosenAddValueTests
                 case Adder.AddAllMyScenes:
                     var enqueued = await Host.AddAllMissingViewAsync("studio", StudioId);
                     return enqueued.JobId is null
-                        ? Said(enqueued.Refusal, enqueued.GoneChoice)
+                        ? Said(enqueued.Refusal, enqueued.GoneQualityProfile)
                         : await RunAsync();
                 case Adder.SceneTab:
                     var scene = await Host.SceneActionAsync(_videoId, "add");
-                    return Said(scene.Refusal, scene.GoneChoice);
+                    return Said(scene.Refusal, scene.GoneQualityProfile);
                 case Adder.SceneSelection:
                     return await RunAsync(
                         Host.RouteUnder("/scenes/batch"),
@@ -268,7 +236,7 @@ public sealed class ChosenAddValueTests
             var tracked = await PostAsync<MissingTrackResult>(
                 Host.RouteFor("studio", StudioId, "missing/track"),
                 JsonContent.Create(new MissingEntryRequest(mode)));
-            return Said(tracked.Outcome, tracked.GoneChoice);
+            return Said(tracked.Outcome, tracked.GoneQualityProfile);
         }
 
         private async Task<string> RunAsync(string route, string body)
@@ -285,10 +253,10 @@ public sealed class ChosenAddValueTests
             return (await answered.Content.ReadFromJsonAsync<T>(TestCt))!;
         }
 
-        private static string Said(Enum refusal, string? goneChoice)
+        private static string Said(Enum refusal, string? goneQualityProfile)
         {
             var name = refusal.ToString();
-            return $"{char.ToLowerInvariant(name[0])}{name[1..]} {goneChoice}";
+            return $"{char.ToLowerInvariant(name[0])}{name[1..]} {goneQualityProfile}";
         }
     }
 }

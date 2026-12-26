@@ -86,12 +86,6 @@ internal sealed class SetupCheck(
         // refusals, cannot start while a root fails. Without this the section never offers the path.
         await OutboundRefusalProjector.RecordAsync(
             gate, whisparr.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
-        if (roots.Several is { } several)
-        {
-            await RecordAsync(
-                connected, stored => stored with { SeveralRootFolders = several }, ct)
-                .ConfigureAwait(false);
-        }
 
         var naming = await BodyOfAsync(() => instance.ReadNamingSettingsAsync(ct), connected, ct)
             .ConfigureAwait(false);
@@ -272,27 +266,24 @@ internal sealed class SetupCheck(
         }
 
         // Recorded where the import webhook section reads it, so the section and this check state the
-        // same answer.
-        await RecordAsync(binding, stored => stored with { CallbackRegistration = status }, ct)
-            .ConfigureAwait(false);
-
-        return status is RegistrationStatus.Registered ? null : SetupFailureReason.NotRegistered;
-    }
-
-    // Withheld where a save moved the address while the instance was being asked.
-    private Task<WhisparrSyncOptions> RecordAsync(
-        WhisparrBinding binding,
-        Func<WhisparrSyncConnection, WhisparrSyncConnection> change,
-        CancellationToken ct)
-        => ConnectionTester.FoldCheckingAddressAsync(
+        // same answer. Withheld where a save moved the address while the instance was being asked.
+        await ConnectionTester.FoldCheckingAddressAsync(
             gate,
             whisparr.Options,
             whisparr.Credentials,
             binding.BaseAddress.ToString(),
             (stored, stillThere) => stillThere
-                ? stored with { Connection = change(stored.Connection ?? new WhisparrSyncConnection()) }
+                ? stored with
+                {
+                    Connection = (stored.Connection ?? new WhisparrSyncConnection())
+                        with
+                    { CallbackRegistration = status },
+                }
                 : stored,
-            ct);
+            ct).ConfigureAwait(false);
+
+        return status is RegistrationStatus.Registered ? null : SetupFailureReason.NotRegistered;
+    }
 
     // Null where no answer arrived. The readers above refuse on null as on any unreadable body.
     private async Task<string?> BodyOfAsync(

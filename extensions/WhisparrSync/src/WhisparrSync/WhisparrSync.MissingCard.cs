@@ -116,7 +116,7 @@ public sealed partial class WhisparrSync
         {
             return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal.Kind)) with
             {
-                GoneChoice = defaults.Refusal.GoneChoice,
+                GoneQualityProfile = defaults.Refusal.GoneQualityProfile,
                 LibraryPath = defaults.Refusal.LibraryPath,
             });
         }
@@ -357,7 +357,6 @@ public sealed partial class WhisparrSync
                 => MissingSceneActionRefusal.NoRootFolderInThisLibraryPath,
             MonitorRefusalKind.ChosenQualityProfileGone
                 => MissingSceneActionRefusal.ChosenQualityProfileGone,
-            MonitorRefusalKind.ChosenRootFolderGone => MissingSceneActionRefusal.ChosenRootFolderGone,
             MonitorRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
             MonitorRefusalKind.InstanceRefused => MissingSceneActionRefusal.InstanceRefused,
             MonitorRefusalKind.AnswerTooLargeToRead => MissingSceneActionRefusal.AnswerTooLargeToRead,

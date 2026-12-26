@@ -47,13 +47,13 @@ beforeEach(() => {
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/monitor`, {
     state: "monitored",
     refusal: "none",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
     state: "monitored",
     refusal: "none",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
 });
@@ -381,7 +381,7 @@ test("a card press that took reads the page again and gives way to it", async ()
       inFlight: null,
       optimistic: null,
       refusal: null,
-      goneChoice: null,
+      goneQualityProfile: null,
       libraryPath: null,
       failed: false,
       searchSent: false,
@@ -395,7 +395,7 @@ test("a search that found no entry reads the page again", async () => {
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
     state: "notAdded",
     refusal: "whisparrHasNoEntryForScene",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
   const { result } = await mounted();

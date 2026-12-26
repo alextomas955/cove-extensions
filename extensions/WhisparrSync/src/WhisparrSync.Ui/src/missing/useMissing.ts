@@ -59,8 +59,8 @@ export type TrackState =
   | {
       readonly kind: "refused";
       readonly outcome: MissingTrackOutcome;
-      /** The stored choice the refusal names, or null where it names none. */
-      readonly goneChoice: string | null;
+      /** The stored quality profile the refusal names, or null where it names none. */
+      readonly goneQualityProfile: string | null;
       /** The library path the refusal names, or null where it names none. */
       readonly libraryPath: string | null;
     };
@@ -515,11 +515,11 @@ function trackOf(mutation: {
 }): TrackState {
   if (mutation.isPending) return { kind: "inFlight" };
   if (mutation.isError) {
-    return { kind: "refused", outcome: "notStarted", goneChoice: null, libraryPath: null };
+    return { kind: "refused", outcome: "notStarted", goneQualityProfile: null, libraryPath: null };
   }
   if (mutation.data === undefined) return { kind: "atRest" };
-  const { outcome, goneChoice = null, libraryPath = null } = mutation.data;
+  const { outcome, goneQualityProfile = null, libraryPath = null } = mutation.data;
   return outcome === "added"
     ? { kind: "added" }
-    : { kind: "refused", outcome, goneChoice, libraryPath };
+    : { kind: "refused", outcome, goneQualityProfile, libraryPath };
 }

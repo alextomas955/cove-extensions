@@ -1,7 +1,6 @@
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -32,9 +31,9 @@ public sealed partial class WhisparrSync
     {
         internal int? SourceStatus { get; init; }
 
-        // What the reader chose for every add in this Whisparr, as it was stored when the target was
-        // resolved. Null where nothing was chosen in it.
-        internal ChosenAddValues? Chosen { get; init; }
+        // The quality profile the reader chose in this Whisparr, as it was stored when the target was
+        // resolved. Null where none was chosen in it.
+        internal ChosenQualityProfile? ChosenProfile { get; init; }
 
         internal UnansweredRequests Unanswered { get; } = new();
 
@@ -118,7 +117,7 @@ public sealed partial class WhisparrSync
             WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding))
         {
             SourceStatus = source.StatusCode,
-            Chosen = SettingsProjector.ChosenAt(stored.Connection, binding.BaseAddress.ToString()),
+            ChosenProfile = SettingsProjector.ChosenAt(stored.Connection, binding.BaseAddress.ToString()),
         };
     }
 
@@ -167,7 +166,7 @@ public sealed partial class WhisparrSync
     // holds files as holding none, and the add would go to the wrong root with no error.
     // The refusals are recorded because the settings page asks for a folder's path, or for a scanned
     // video in it, only where a check or an add needed the folder.
-    private static Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
+    private static Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootThrough(
             IServiceScopeFactory scopes,
             MonitoringTarget target,
@@ -192,7 +191,7 @@ public sealed partial class WhisparrSync
             return composed;
         };
 
-    private static Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
+    private static Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
@@ -209,7 +208,7 @@ public sealed partial class WhisparrSync
         IServiceProvider services,
         MonitoringTarget target,
         Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
-        RunWideAdd runWide,
+        AddDefaults runWide,
         IReadOnlyList<string> instanceRoots,
         Action<AddressedFolder>? observe,
         CancellationToken ct)
@@ -238,27 +237,27 @@ public sealed partial class WhisparrSync
     private static async Task<AddDefaultsResolution> ReadAddDefaultsAsync(
         MonitoringTarget target,
         ILogger log,
-        Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
         var (runWide, instanceRoots) = await ReadRunWideAddAsync(target, log, ct).ConfigureAwait(false);
 
-        return runWide.Add is { } add
-            ? await composeAdd(add, instanceRoots, ct).ConfigureAwait(false)
-            : AddDefaultsResolution.Refused(runWide.Refusal);
+        return runWide.Defaults is { } defaults
+            ? await composeAdd(defaults, instanceRoots, ct).ConfigureAwait(false)
+            : runWide;
     }
 
     // The profile and the root an add names are the instance's own, read rather than assumed: an add
     // naming either one the instance does not hold is refused by it. An answer that is not a success
     // lists nothing, so it is refused as itself and not as an instance that offers none.
-    private static async Task<(RunWideResolution RunWide, IReadOnlyList<string> InstanceRoots)>
+    private static async Task<(AddDefaultsResolution RunWide, IReadOnlyList<string> InstanceRoots)>
         ReadRunWideAddAsync(MonitoringTarget target, ILogger log, CancellationToken ct)
     {
         var profiles = await ContainedAsync(
             () => target.Instance.ReadQualityProfilesAsync(ct), target, log, ct).ConfigureAwait(false);
         if (profiles?.Outcome() is not MonitorRefusalKind.None)
         {
-            return (RunWideResolution.Refused(
+            return (AddDefaultsResolution.Refused(
                 profiles?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr), []);
         }
 
@@ -266,12 +265,12 @@ public sealed partial class WhisparrSync
             () => target.Instance.ReadRootFoldersAsync(ct), target, log, ct).ConfigureAwait(false);
         if (roots?.Outcome() is not MonitorRefusalKind.None)
         {
-            return (RunWideResolution.Refused(
+            return (AddDefaultsResolution.Refused(
                 roots?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr), []);
         }
 
         return (
-            AddDefaultsProjector.From(profiles.Body, roots.Body, target.Chosen),
+            AddDefaultsProjector.From(profiles.Body, roots.Body, target.ChosenProfile),
             ReportedRootPort.RootsIn(roots) ?? []);
     }
 

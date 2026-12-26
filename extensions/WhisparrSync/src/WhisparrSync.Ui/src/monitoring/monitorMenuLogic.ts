@@ -24,7 +24,6 @@ import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHANGE_WAS_REFUSED,
   CHOSEN_QUALITY_PROFILE_GONE,
-  CHOSEN_ROOT_FOLDER_GONE,
   COULD_NOT_REACH_WHISPARR,
   fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
@@ -189,10 +188,9 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  // describeMonitorRefusal states these three with the name the answer carries.
+  // describeMonitorRefusal states these two with the name the answer carries.
   noRootFolderInThisLibraryPath: null,
   chosenQualityProfileGone: null,
-  chosenRootFolderGone: null,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
@@ -328,8 +326,6 @@ function describeMonitorRefusal(
       return after === "read" ? WHISPARR_REFUSED_THE_READ : REFUSALS[kind];
     case "chosenQualityProfileGone":
       return fillRefusal(CHOSEN_QUALITY_PROFILE_GONE, names);
-    case "chosenRootFolderGone":
-      return fillRefusal(CHOSEN_ROOT_FOLDER_GONE, names);
     default:
       return REFUSALS[kind];
   }

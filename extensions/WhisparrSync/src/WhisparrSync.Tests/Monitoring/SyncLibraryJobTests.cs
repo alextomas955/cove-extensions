@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -146,7 +145,6 @@ public sealed class SyncLibraryJobTests
             (_, _) => Task.FromResult<SyncLibraryAiming>(
                 new SyncLibraryAiming(
                     MetadataSource.StashDb,
-                    new RunWideAdd(4, "/config/library"),
                     (identity, _, ct) => Offered(register, identity, ct),
                     Monitor: null,
                     Link: new ReflectOwnedAiming(

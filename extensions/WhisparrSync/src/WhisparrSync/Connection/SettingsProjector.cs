@@ -22,46 +22,45 @@ public static class SettingsProjector
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var chosen = ChosenAt(options.Connection, stored?.Address);
         return new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
             options.WhisparrWebAddress,
             options.LinkAfterScan is not null,
             options.PerformersInWhisparr,
-            chosen?.QualityProfile is { } profile
+            ChosenAt(options.Connection, stored?.Address) is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
-                : null,
-            chosen?.RootFolder,
-            options.Connection?.SeveralRootFolders ?? false);
+                : null);
     }
 
-    /// <summary>What the reader chose for every add in the Whisparr at <paramref name="address"/>.</summary>
+    /// <summary>
+    /// The quality profile the reader chose in the Whisparr at <paramref name="address"/>.
+    /// </summary>
     /// <remarks>
-    /// Null where nothing was chosen, and where the stored values were chosen in another Whisparr.
+    /// Null where none was chosen, and where the stored one was chosen in another Whisparr.
     /// </remarks>
-    internal static ChosenAddValues? ChosenAt(WhisparrSyncConnection? connection, string? address)
-        => connection?.ChosenAddValues is { } chosen
+    internal static ChosenQualityProfile? ChosenAt(WhisparrSyncConnection? connection, string? address)
+        => connection?.ChosenQualityProfile is { } chosen
             && ConnectionTester.IsSameAddress(chosen.Address, address)
                 ? chosen
                 : null;
 
     /// <summary>
-    /// Whether <paramref name="request"/> carries a quality profile or a root folder that was chosen
-    /// from the lists of another Whisparr than the one this save leaves stored.
+    /// Whether <paramref name="request"/> carries a quality profile that was chosen from the list of
+    /// another Whisparr than the one this save leaves stored.
     /// </summary>
     internal static bool ChoosesFromAnotherWhisparr(
         WhisparrSyncSettingsSaveRequest request, string? addressBefore)
-        => request is not { QualityProfile: null, RootFolder: null }
+        => request.QualityProfile is not null
             && !ConnectionTester.IsSameAddress(
-                request.AddChoicesAddress, AddressFor(request.Connection, addressBefore));
+                request.QualityProfileAddress, AddressFor(request.Connection, addressBefore));
 
     /// <summary>
     /// <paramref name="stored"/> with <paramref name="request"/> applied.
     /// </summary>
     /// <remarks>
     /// A connection whose address moves loses its recorded version, the instant it last answered and
-    /// the chosen quality profile and root folder, because all of them described a different instance.
+    /// the chosen quality profile, because all of them described a different instance.
     /// A save that leaves the address where it points keeps them. An omitted upgrade behaviour leaves
     /// the stored one, so the connection form can save without restating a setting it does not show.
     /// Turning linking after a scan on stamps <paramref name="now"/>, so only files Cove adds from
@@ -148,7 +147,7 @@ public static class SettingsProjector
         string? addressBefore,
         DateTimeOffset now)
     {
-        if (request is { Connection: null, QualityProfile: null, RootFolder: null })
+        if (request is { Connection: null, QualityProfile: null })
         {
             return stored;
         }
@@ -161,34 +160,26 @@ public static class SettingsProjector
         var kept = ConnectionTester.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
         return kept with
         {
-            ChosenAddValues = ApplyToChosen(ChosenAt(kept, address), request, addressBefore),
+            ChosenQualityProfile = ApplyToChosen(ChosenAt(kept, address), request, addressBefore),
         };
     }
 
-    private static ChosenAddValues? ApplyToChosen(
-        ChosenAddValues? stored, WhisparrSyncSettingsSaveRequest request, string? addressBefore)
+    private static ChosenQualityProfile? ApplyToChosen(
+        ChosenQualityProfile? stored, WhisparrSyncSettingsSaveRequest request, string? addressBefore)
     {
-        if (request is { QualityProfile: null, RootFolder: null }
+        if (request.QualityProfile is not { } profile
             || ChoosesFromAnotherWhisparr(request, addressBefore))
         {
             return stored;
         }
 
-        var kept = stored
-            ?? new ChosenAddValues { Address = AddressFor(request.Connection, addressBefore) };
-        return kept with
-        {
-            QualityProfile = request.QualityProfile switch
+        return profile.Id < 1
+            ? null
+            : new ChosenQualityProfile
             {
-                null => kept.QualityProfile,
-                { Id: < 1 } => null,
-                var chosen => new ChosenQualityProfile { Id = chosen.Id, Name = chosen.Name },
-            },
-            RootFolder = request.RootFolder switch
-            {
-                null => kept.RootFolder,
-                var chosen => string.IsNullOrWhiteSpace(chosen) ? null : chosen,
-            },
-        };
+                Address = AddressFor(request.Connection, addressBefore),
+                Id = profile.Id,
+                Name = profile.Name,
+            };
     }
 }

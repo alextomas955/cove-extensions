@@ -5,7 +5,6 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import {
-  addChoices,
   bannerLineFor,
   bannerOf,
   callbackView,
@@ -13,6 +12,7 @@ import {
   HEALTHY,
   NOTHING_COUNTED,
   permissionDenial,
+  qualityProfiles,
   savedAs,
   SETUP_READY,
   setupFailing,
@@ -45,7 +45,7 @@ beforeEach(() => {
   onRoute("GET", "callback/status", CALLBACK);
   onRoute("GET", "whisparr-health", HEALTHY);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "adding/choices", addChoices());
+  onRoute("GET", "adding/quality-profiles", qualityProfiles());
   onRoute("GET", "import/banner", bannerOf());
   onRoute("GET", "sync/preview", NOTHING_COUNTED);
 });
@@ -91,8 +91,7 @@ const NOTHING_ELSE = {
   linkAfterScan: null,
   performersInWhisparr: null,
   qualityProfile: null,
-  rootFolder: null,
-  addChoicesAddress: null,
+  qualityProfileAddress: null,
 };
 
 test.each([
@@ -826,66 +825,43 @@ test("Whisparr's own messages open in the status card, with a link to its status
   ).toBe("http://whisparr:6969/system/status");
 });
 
-const TWO_OF_EACH = addChoices({
+const TWO_PROFILES = qualityProfiles({
   qualityProfiles: [
     { id: 1, name: "Any" },
     { id: 4, name: "HD-1080p" },
   ],
-  rootFolders: [
-    { path: "/media", accessible: true, freeSpace: null },
-    { path: "/archive", accessible: true, freeSpace: null },
-  ],
 });
 
 const profile = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Quality profile" });
-const rootFolder = () =>
-  screen.queryByRole<HTMLSelectElement>("combobox", {
-    name: "Root folder for new studios and performers",
-  });
-
-test("a chosen profile and root folder are saved together, with the Whisparr they were chosen from", async () => {
-  onRoute("GET", "adding/choices", TWO_OF_EACH);
-  onRoute(
-    "PUT",
-    "settings",
-    savedAs({
-      ...STORED_SETTINGS,
-      qualityProfile: { id: 4, name: "HD-1080p" },
-      rootFolder: "/archive",
-    }),
-  );
+test("a chosen profile is saved with the Whisparr it was chosen from", async () => {
+  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
+  const chosen = { id: 4, name: "HD-1080p" };
+  onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, qualityProfile: chosen }));
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
   await screen.findByRole("option", { name: "HD-1080p" });
 
   await user.selectOptions(profile(), "HD-1080p");
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "Root folder for new studios and performers" }),
-    "/archive",
-  );
-  expect(
-    screen.getByText("The quality profile and the root folder are not saved yet."),
-  ).toBeDefined();
+  expect(screen.getByText("The quality profile is not saved yet.")).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   expect(await screen.findByText("Settings saved.")).toBeDefined();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
       ...NOTHING_ELSE,
-      qualityProfile: { id: 4, name: "HD-1080p" },
-      rootFolder: "/archive",
-      addChoicesAddress: "http://whisparr:6969",
+      qualityProfile: chosen,
+      qualityProfileAddress: "http://whisparr:6969",
     },
   ]);
-  expect([profile().value, rootFolder()?.value]).toEqual(["4", "/archive"]);
+  expect(profile().value).toBe("4");
 });
 
-test("a choice the server did not take leaves the form, and the page reads the new Whisparr", async () => {
-  onRoute("GET", "adding/choices", TWO_OF_EACH);
+test("a profile the server did not take leaves the form, and the page reads the new Whisparr", async () => {
+  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
   const moved = { ...STORED_SETTINGS.connection, address: "http://moved:6969" };
   onRoute("PUT", "settings", {
     settings: { ...STORED_SETTINGS, connection: moved },
-    addChoicesRefused: true,
+    qualityProfileRefused: true,
   });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
@@ -894,8 +870,8 @@ test("a choice the server did not take leaves the form, and the page reads the n
   const webhookReads = callsTo("GET", "callback/status").length;
   onRoute(
     "GET",
-    "adding/choices",
-    addChoices({ address: moved.address, qualityProfiles: [{ id: 1, name: "Everything" }] }),
+    "adding/quality-profiles",
+    qualityProfiles({ address: moved.address, qualityProfiles: [{ id: 1, name: "Everything" }] }),
   );
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
@@ -909,33 +885,20 @@ test("a choice the server did not take leaves the form, and the page reads the n
   expect(callsTo("GET", "callback/status").length).toBeGreaterThan(webhookReads);
 });
 
-test("the root folder is drawn at once where a setup check already found several", async () => {
-  onRoute("GET", "settings", { ...STORED_SETTINGS, severalRootFolders: true });
-  onRoute("GET", "adding/choices", neverAnswers);
-  render(withQueryClient(<WhisparrSyncPage />));
-
-  await screen.findByRole("heading", { name: "Settings" });
-  expect([profile().disabled, rootFolder()?.disabled]).toEqual([true, true]);
-  expect(rootFolder()?.textContent).toBe("Default");
-});
-
-test("one root folder leaves nothing to choose, and Check again brings the choice with a second one", async () => {
+test("Check again reads Whisparr's profiles again", async () => {
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
   await screen.findByRole("option", { name: "Any (default)" });
-  expect(rootFolder()).toBeNull();
 
-  onRoute("GET", "adding/choices", TWO_OF_EACH);
+  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
   onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
   await user.click(await screen.findByRole("button", { name: "Check again" }));
 
-  await waitFor(() => {
-    expect(rootFolder()).not.toBeNull();
-  });
+  expect(await screen.findByRole("option", { name: "HD-1080p" })).toBeDefined();
 });
 
 test("while the Whisparr address is changed the profile cannot be chosen", async () => {
-  onRoute("GET", "adding/choices", TWO_OF_EACH);
+  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
   const user = await openPage();
   await screen.findByRole("option", { name: "HD-1080p" });
   await user.selectOptions(profile(), "HD-1080p");
@@ -944,7 +907,7 @@ test("while the Whisparr address is changed the profile cannot be chosen", async
 
   expect(profile().disabled).toBe(true);
   expect(profile().value).toBe("");
-  expect(screen.getAllByText("Save the new Whisparr address first.")).toHaveLength(2);
+  expect(screen.getByText("Save the new Whisparr address first.")).toBeDefined();
 });
 
 const NEEDS_A_PATH: FolderAgreementView["roots"][number] = {

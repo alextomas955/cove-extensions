@@ -156,7 +156,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<ISampleFilePort, SampleFilePort>();
         services.AddScoped<FolderAddressPort>();
         services.AddScoped<LibraryPathReader>();
-        services.AddScoped<AddChoiceReader>();
+        services.AddScoped<QualityProfileReader>();
 
         // Holds nothing between calls: each one reaches the filesystem.
         services.AddSingleton<ITreeLinkPort, TreeLinkPort>();

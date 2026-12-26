@@ -78,9 +78,6 @@ public enum SceneRefusalKind
     /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
     ChosenQualityProfileGone,
 
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
-    ChosenRootFolderGone,
-
     /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
     /// <remarks>
     /// A legitimate answer rather than a failure: the instance reported an absence instead of
@@ -180,15 +177,15 @@ public sealed record SceneBatchRequest(
 /// queue.
 /// </para>
 /// <para>
-/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
-/// sees it, that has no root folder of the instance in it. Each is null beside every other refusal.
+/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
+/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
+/// the instance in it. Each is null beside every other refusal.
 /// </para>
 /// </remarks>
 public sealed record SceneActionResult(
     SceneRefusalKind Refusal,
     bool SearchIsWithWhisparr,
-    string? GoneChoice = null,
+    string? GoneQualityProfile = null,
     string? LibraryPath = null);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>

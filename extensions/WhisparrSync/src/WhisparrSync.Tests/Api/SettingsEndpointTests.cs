@@ -59,45 +59,35 @@ public sealed class SettingsEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task AChosenProfileAndRootFolderAreKeptUntilASaveClearsThem()
+    public async Task AChosenProfileIsKeptUntilASaveClearsIt()
     {
         var (_, options) = await SeededAsync();
         _tables.Holding(StoredAddress, StoredKey);
         var films = new QualityProfileChoice(7, "HD Films");
 
-        var before = await ReadAsync(options, Configure());
-        Assert.Null(before.QualityProfile);
-        Assert.Null(before.RootFolder);
+        Assert.Null((await ReadAsync(options, Configure())).QualityProfile);
+        Assert.Equal(films, (await SaveAsync(options, Choosing(films))).QualityProfile);
 
-        var chosen = await SaveAsync(options, Choosing(films, "/films/"));
-        Assert.Equal(films, chosen.QualityProfile);
-        Assert.Equal("/films/", chosen.RootFolder);
-
-        // A save from another part of the page names neither, and the connection form can be saved
+        // A save from another part of the page does not name it, and the connection form can be saved
         // with the address unchanged.
         await SaveAsync(options, new(null, UpgradeBehavior: UpgradeBehavior.Replace));
         await SaveAsync(options, Saving(StoredAddress, KeyWriteSignal.Keep, null));
         var kept = await ReadAsync(options, Configure());
         Assert.Equal(films, kept.QualityProfile);
-        Assert.Equal("/films/", kept.RootFolder);
         Assert.Equal("5.0.0.320", kept.Connection.RecordedVersion);
 
-        var profileCleared = await SaveAsync(options, Choosing(new(0, ""), null));
-        Assert.Null(profileCleared.QualityProfile);
-        Assert.Equal("/films/", profileCleared.RootFolder);
-
-        Assert.Null((await SaveAsync(options, Choosing(null, ""))).RootFolder);
+        Assert.Null((await SaveAsync(options, Choosing(new(0, "")))).QualityProfile);
     }
 
-    // Both name something in the instance the old address reached, the ones in the same save too.
+    // The profile is one of the instance the old address reached, the one in the same save too.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ASaveThatMovesTheAddressClearsTheChosenProfileAndRootFolder(bool namedInTheSameSave)
+    public async Task ASaveThatMovesTheAddressClearsTheChosenProfile(bool namedInTheSameSave)
     {
         var (_, options) = await SeededAsync();
         _tables.Holding(StoredAddress, StoredKey);
-        var chosen = Choosing(new(7, "HD Films"), "/films");
+        var chosen = Choosing(new(7, "HD Films"));
         await SaveAsync(options, chosen);
         var moving = Saving(OtherAddress, KeyWriteSignal.Keep, null);
 
@@ -105,42 +95,40 @@ public sealed class SettingsEndpointTests : IDisposable
             options, namedInTheSameSave ? chosen with { Connection = moving.Connection } : moving);
 
         Assert.Null(result.Settings.QualityProfile);
-        Assert.Null(result.Settings.RootFolder);
-        Assert.Equal(namedInTheSameSave, result.AddChoicesRefused);
+        Assert.Equal(namedInTheSameSave, result.QualityProfileRefused);
     }
 
-    // The other page still shows the lists of the Whisparr that was connected when it was opened. An
-    // id from them can be another profile in this one.
+    // The other page still shows the list of the Whisparr that was connected when it was opened. An
+    // id from it can be another profile in this one.
     [Theory]
     [InlineData(StoredAddress, true)]
     [InlineData(null, true)]
     [InlineData(OtherAddress + "/", false)]
-    public async Task AChoiceIsStoredOnlyWhereItsListsCameFromTheConnectedWhisparr(
-        string? listsFrom, bool refused)
+    public async Task AProfileIsStoredOnlyWhereItsListCameFromTheConnectedWhisparr(
+        string? listFrom, bool refused)
     {
         var (_, options) = await SeededAsync();
         _tables.Holding(OtherAddress, StoredKey);
         var kept = new QualityProfileChoice(4, "Ultra-HD");
-        await SaveAsync(options, Choosing(kept, "/series", OtherAddress));
+        await SaveAsync(options, Choosing(kept, OtherAddress));
 
         var films = new QualityProfileChoice(7, "HD Films");
         var result = await SaveReportedAsync(
-            options, Choosing(films, "/films", listsFrom) with { UpgradeBehavior = UpgradeBehavior.Replace });
+            options, Choosing(films, listFrom) with { UpgradeBehavior = UpgradeBehavior.Replace });
 
-        Assert.Equal(refused, result.AddChoicesRefused);
+        Assert.Equal(refused, result.QualityProfileRefused);
         Assert.Equal(refused ? kept : films, result.Settings.QualityProfile);
-        Assert.Equal(refused ? "/series" : "/films", result.Settings.RootFolder);
         Assert.Equal(UpgradeBehavior.Replace, result.Settings.UpgradeBehavior);
     }
 
     // The address and the key are saved first and in another table, so a save can fail between the
     // two. The next save then moves no address.
     [Fact]
-    public async Task ASaveThatFailsAfterTheAddressMovedLeavesNoChoiceOfTheOldWhisparrInForce()
+    public async Task ASaveThatFailsAfterTheAddressMovedLeavesNoProfileOfTheOldWhisparrInForce()
     {
         var (store, options) = await SeededAsync();
         _tables.Holding(StoredAddress, StoredKey);
-        await SaveAsync(options, Choosing(new(7, "HD Films"), "/films"));
+        await SaveAsync(options, Choosing(new(7, "HD Films")));
         var moving = Saving(OtherAddress, KeyWriteSignal.Replace, "a-new-key");
 
         await Assert.ThrowsAsync<IOException>(
@@ -150,7 +138,6 @@ public sealed class SettingsEndpointTests : IDisposable
         foreach (var view in new[] { await ReadAsync(options, Configure()), await SaveAsync(options, moving) })
         {
             Assert.Null(view.QualityProfile);
-            Assert.Null(view.RootFolder);
         }
     }
 
@@ -348,8 +335,8 @@ public sealed class SettingsEndpointTests : IDisposable
         => new(new WhisparrSyncConnectionSaveRequest(address, signal, apiKey));
 
     private static WhisparrSyncSettingsSaveRequest Choosing(
-        QualityProfileChoice? profile, string? rootFolder, string? listsFrom = StoredAddress)
-        => new(null, QualityProfile: profile, RootFolder: rootFolder, AddChoicesAddress: listsFrom);
+        QualityProfileChoice profile, string? listFrom = StoredAddress)
+        => new(null, QualityProfile: profile, QualityProfileAddress: listFrom);
 
     private async Task<WhisparrSyncSettingsView> SaveAsync(
         OptionsStore options, WhisparrSyncSettingsSaveRequest request)

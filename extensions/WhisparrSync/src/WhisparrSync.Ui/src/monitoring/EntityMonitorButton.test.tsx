@@ -64,13 +64,13 @@ const JOBS = ["reflect-owned", "add-all-missing"] as const;
 const STARTED: Sent<AddAllMissingEnqueued> = {
   jobId: "job-1",
   refusal: "none",
-  goneChoice: null,
+  goneQualityProfile: null,
   libraryPath: null,
 };
 const DECLINED: Sent<AddAllMissingEnqueued> = {
   jobId: null,
   refusal: "instanceRefused",
-  goneChoice: null,
+  goneQualityProfile: null,
   libraryPath: null,
 };
 
@@ -912,7 +912,7 @@ test("Add my scenes names the library path that has no root folder", async () =>
   jobAnswer = () => ({
     jobId: null,
     refusal: "noRootFolderInThisLibraryPath",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: "/archive",
   });
   render(studio(1));
@@ -1039,10 +1039,14 @@ test("a press refused for no quality profile keeps its reason after the read bac
   expect(notices()).toEqual([INSTANCE_OFFERS_NO_QUALITY_PROFILE]);
 });
 
-test("a press refused because the chosen root folder is gone names that folder", async () => {
+test("a press refused because the chosen quality profile is gone names that profile", async () => {
   const user = userEvent.setup();
   changeAnswer = () =>
-    monitoringView({ present: null, refusal: "chosenRootFolderGone", goneChoice: "/data/media" });
+    monitoringView({
+      present: null,
+      refusal: "chosenQualityProfileGone",
+      goneQualityProfile: "Any 1080p",
+    });
   render(studio(1));
   await openMenu(user);
 
@@ -1051,7 +1055,7 @@ test("a press refused because the chosen root folder is gone names that folder",
 
   await waitFor(() => {
     expect(notices()).toEqual([
-      "/data/media is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
     ]);
   });
   await answered();

@@ -2,7 +2,6 @@
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   CHOSEN_QUALITY_PROFILE_GONE,
-  CHOSEN_ROOT_FOLDER_GONE,
   fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -55,8 +54,8 @@ export interface CardActionState {
    */
   readonly optimistic: MissingSceneState | null;
   readonly refusal: MissingSceneActionRefusal | null;
-  /** The stored choice the refusal names, or null where it names none. */
-  readonly goneChoice: string | null;
+  /** The stored quality profile the refusal names, or null where it names none. */
+  readonly goneQualityProfile: string | null;
   /** The library path the refusal names, or null where it names none. */
   readonly libraryPath: string | null;
   /** The last press produced no answer at all. */
@@ -69,7 +68,7 @@ export const CARD_ACTION_AT_REST: CardActionState = {
   inFlight: null,
   optimistic: null,
   refusal: null,
-  goneChoice: null,
+  goneQualityProfile: null,
   libraryPath: null,
   failed: false,
   searchSent: false,
@@ -99,7 +98,6 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
   noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_FOR_THE_PATH, kind: "error" },
   chosenQualityProfileGone: { sentence: CHOSEN_QUALITY_PROFILE_GONE, kind: "error" },
-  chosenRootFolderGone: { sentence: CHOSEN_ROOT_FOLDER_GONE, kind: "error" },
   whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
   sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
   searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },

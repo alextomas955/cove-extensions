@@ -1,4 +1,3 @@
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -20,7 +19,7 @@ public sealed class EntityRootStepTests
 
     private static readonly string[] BothRoots = [FirstRoot, SecondRoot];
 
-    private static readonly RunWideAdd RunWide = new(4, "/config/library");
+    private static readonly AddDefaults RunWide = new(4, "/config/library");
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -73,7 +72,7 @@ public sealed class EntityRootStepTests
         var resolved = await ResolveAsync(
             new() { [FirstRoot] = 0, [SecondRoot] = 0 }, asked);
 
-        Assert.Equal(new AddDefaults(4, "/config/library"), resolved.Defaults);
+        Assert.Same(RunWide, resolved.Defaults);
         Assert.Equal(MonitorRefusalKind.None, resolved.Refusal.Kind);
         Assert.Empty(asked);
     }
@@ -83,7 +82,7 @@ public sealed class EntityRootStepTests
     {
         var resolved = await EntityRootStep.ComposeAsync(
             RunWide,
-            [RunWide.RootFolder],
+            [RunWide.RootFolderPath],
             BothRoots,
             (coveRoot, _, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
             (coveRoot, _) => Task.FromResult(
@@ -146,36 +145,12 @@ public sealed class EntityRootStepTests
     public async Task WhereNoRootFolderHoldsAFileTheRunWideOneIsTakenIfItIsInsideTheLibraryRoot(
         string runWide, string expected)
     {
-        var resolved = await FilesAtTheTopOfTheLibraryAsync(new RunWideAdd(4, runWide));
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(new AddDefaults(4, runWide));
 
         Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
     }
 
-    // An add could never have named a folder that is not in this library path.
-    [Fact]
-    public async Task AChosenRootFolderThatIsGoneFromAnotherLibraryPathDoesNotStopAnEntityWithFiles()
-    {
-        var resolved = await FilesAtTheTopOfTheLibraryAsync(
-            new RunWideAdd(4, "/gone", RootFolderIsGone: true));
-
-        Assert.Equal(new AddDefaults(4, "/mnt/data/films"), resolved.Defaults);
-    }
-
-    // With the chosen folder still in the instance, each of these adds names it.
-    [Theory]
-    [InlineData("/mnt/data/clips")]
-    [InlineData("/mnt/data")]
-    [InlineData("/mnt")]
-    public async Task AChosenRootFolderThatIsGoneIsRefusedWhereNoOtherOneHoldsAFile(string gone)
-    {
-        var resolved = await FilesAtTheTopOfTheLibraryAsync(
-            new RunWideAdd(4, gone, RootFolderIsGone: true));
-
-        Assert.Equal(new Refusal(MonitorRefusalKind.ChosenRootFolderGone, gone), resolved.Refusal);
-        Assert.Null(resolved.Defaults);
-    }
-
-    private static Task<AddDefaultsResolution> FilesAtTheTopOfTheLibraryAsync(RunWideAdd runWide)
+    private static Task<AddDefaultsResolution> FilesAtTheTopOfTheLibraryAsync(AddDefaults runWide)
         => EntityRootStep.ComposeAsync(
             runWide,
             ["/elsewhere", "/mnt/data/films", "/mnt/data/series"],
@@ -193,7 +168,7 @@ public sealed class EntityRootStepTests
         Dictionary<string, int> counts, List<string> asked)
         => EntityRootStep.ComposeAsync(
             RunWide,
-            [RunWide.RootFolder, Agreed(FirstRoot), Agreed(SecondRoot)],
+            [RunWide.RootFolderPath, Agreed(FirstRoot), Agreed(SecondRoot)],
             BothRoots,
             (coveRoot, _, _) => Task.FromResult(counts[coveRoot]),
             (coveRoot, _) =>

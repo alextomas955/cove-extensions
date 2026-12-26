@@ -447,14 +447,14 @@ test("a setting changed while a save is in flight stays unsaved once the save la
   });
 });
 
-// Another tab can save a setting while this one holds an edit.
-test("a root folder chosen while a save of the profile is in flight still names the Whisparr it came from", async () => {
+test("a profile chosen while a save of another one is in flight still names the Whisparr it came from", async () => {
   const hook = await mount();
   const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
   onRoute("PUT", "settings", () => saved.promise);
-  const profile = { id: 4, name: "HD-1080p" };
+  const first = { id: 4, name: "HD-1080p" };
+  const second = { id: 5, name: "Ultra-HD" };
   act(() => {
-    hook.result.current.editQualityProfile(profile, "http://whisparr:6969");
+    hook.result.current.editQualityProfile(first, "http://whisparr:6969");
   });
   act(() => {
     hook.result.current.saveDraft();
@@ -464,9 +464,9 @@ test("a root folder chosen while a save of the profile is in flight still names 
   });
 
   act(() => {
-    hook.result.current.editRootFolder("/archive", "http://whisparr:6969");
+    hook.result.current.editQualityProfile(second, "http://whisparr:6969");
   });
-  saved.resolve(savedAs({ ...STORED_SETTINGS, qualityProfile: profile }));
+  saved.resolve(savedAs({ ...STORED_SETTINGS, qualityProfile: first }));
   await waitFor(() => {
     expect(hook.result.current.save).toEqual({ status: "saved" });
   });
@@ -478,12 +478,12 @@ test("a root folder chosen while a save of the profile is in flight still names 
     expect(callsTo("PUT", "settings")).toHaveLength(2);
   });
   expect(callsTo("PUT", "settings")[1].body).toMatchObject({
-    qualityProfile: null,
-    rootFolder: "/archive",
-    addChoicesAddress: "http://whisparr:6969",
+    qualityProfile: second,
+    qualityProfileAddress: "http://whisparr:6969",
   });
 });
 
+// Another tab can save a setting while this one holds an edit.
 test("a setting saved elsewhere is not put back by a save of another one", async () => {
   const client = createTestQueryClient();
   const hook = await mount(client);
@@ -626,8 +626,7 @@ test("discarding returns every member of the draft to what is stored", async () 
     keyCleared: false,
     webAddress: "",
     qualityProfile: null,
-    rootFolder: null,
-    addChoicesAddress: null,
+    qualityProfileAddress: null,
     upgradeBehavior: "add",
     linkAfterScan: false,
     performersInWhisparr: "inScenesYouOwn",

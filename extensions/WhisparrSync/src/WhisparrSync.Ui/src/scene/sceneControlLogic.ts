@@ -16,7 +16,6 @@ import {
   callerMayNotRead,
   CHANGE_DID_NOT_FINISH,
   CHOSEN_QUALITY_PROFILE_GONE,
-  CHOSEN_ROOT_FOLDER_GONE,
   COULD_NOT_REACH_WHISPARR,
   DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
   DOWNLOAD_REASON_IS_IN_WHISPARR,
@@ -200,7 +199,6 @@ const SENTENCE_FOR_A_READ_REFUSAL: Record<SceneRefusalKind, string | null> = {
   noAgreedRootForThisEntity: null,
   noRootFolderInThisLibraryPath: null,
   chosenQualityProfileGone: null,
-  chosenRootFolderGone: null,
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
@@ -227,7 +225,6 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
-  chosenRootFolderGone: CHOSEN_ROOT_FOLDER_GONE,
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
@@ -281,8 +278,8 @@ export interface SceneActionOutcome {
   /** The last verb produced no answer at all. */
   readonly failed: boolean;
   readonly refusal: SceneRefusalKind | null;
-  /** The stored choice the refusal names, or null where it names none. */
-  readonly goneChoice: string | null;
+  /** The stored quality profile the refusal names, or null where it names none. */
+  readonly goneQualityProfile: string | null;
   /** The library path the refusal names, or null where it names none. */
   readonly libraryPath: string | null;
   readonly source: MetadataSource | null;

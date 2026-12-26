@@ -7,7 +7,6 @@
  */
 import type {
   AccessView,
-  AddChoicesView,
   BulkJobState,
   BulkJobStatus,
   CallbackView,
@@ -24,6 +23,7 @@ import type {
   MissingFacetMenu,
   MissingPageView,
   MonitorRefusalKind,
+  QualityProfilesView,
   SceneDetailView,
   SetupCheckItem,
   SetupCheckKind,
@@ -104,23 +104,19 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   linkAfterScan: false,
   performersInWhisparr: "inScenesYouOwn",
   qualityProfile: null,
-  rootFolder: null,
-  severalRootFolders: false,
 };
 
 /** What a save answers that left `settings` stored. */
 export function savedAs(settings: WhisparrSyncSettingsView): WhisparrSyncSettingsSaveResult {
-  return { settings, addChoicesRefused: false };
+  return { settings, qualityProfileRefused: false };
 }
 
-/** Whisparr's two lists, with one profile and one root folder to add anything with. */
-export function addChoices(overrides: Partial<AddChoicesView> = {}): AddChoicesView {
+/** Whisparr's quality profiles, with one to add anything with. */
+export function qualityProfiles(overrides: Partial<QualityProfilesView> = {}): QualityProfilesView {
   return {
     address: "http://whisparr:6969",
     qualityProfiles: [{ id: 1, name: "Any" }],
     defaultQualityProfileId: 1,
-    rootFolders: [{ path: "/media", accessible: true, freeSpace: null }],
-    defaultRootFolder: "/media",
     ...overrides,
   };
 }
@@ -204,7 +200,7 @@ export function monitoringView(
     whisparrUrl: null,
     readsCatalogue: null,
     jobId: null,
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
     ...overrides,
   };

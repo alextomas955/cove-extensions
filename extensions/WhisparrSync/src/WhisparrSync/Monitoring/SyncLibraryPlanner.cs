@@ -3,7 +3,6 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
-using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -20,10 +19,6 @@ internal sealed record SyncRegistration(
     int? InstanceId,
     SceneOnInstance? Held = null)
 {
-    // Why no add could be composed for a scene that was not added. None where the linking half of the
-    // summary says why.
-    internal Refusal WhyNotAdded { get; private init; }
-
     internal static SyncRegistration Offered(WhisparrResponse? answered)
         => new(
             AddAllMissingPlanner.Classify(answered),
@@ -33,8 +28,8 @@ internal sealed record SyncRegistration(
     // On the instance's exclusion list, so no add was sent.
     internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded, null, null);
 
-    internal static SyncRegistration NotAdded(Refusal why)
-        => new(SceneRegistration.NotAdded, null, null) { WhyNotAdded = why };
+    // No root folder reaches the scene's files, so no add was sent.
+    internal static SyncRegistration NotAdded { get; } = new(SceneRegistration.NotAdded, null, null);
 
     // The instance said it holds the scene before any add was sent.
     internal static SyncRegistration HeldAs(SceneOnInstance row)
@@ -76,8 +71,8 @@ internal enum SyncLibraryRunOutcome
 
 // Counts only; a member listing identifiers would grow with the library. Monitored, MonitorRefused
 // and MonitorLeftOut count scenes, the rest count entries, and Moved is apart from Registered and
-// AlreadyHeld because the run changed the instance without adding. WhyNotAdded is why the NotAdded
-// scenes were sent nothing.
+// AlreadyHeld because the run changed the instance without adding. The linking half of the summary says
+// why the NotAdded scenes were sent nothing.
 internal sealed record SyncLibraryRun(
     SyncLibraryRunOutcome Outcome,
     int Registered,
@@ -90,8 +85,7 @@ internal sealed record SyncLibraryRun(
     int Excluded = 0,
     int Unanswered = 0,
     int MonitorLeftOut = 0,
-    int NotAdded = 0,
-    Refusal WhyNotAdded = default)
+    int NotAdded = 0)
 {
     internal bool EverySceneFailed
         => Outcome is SyncLibraryRunOutcome.Completed && Refused + Unanswered + NotAdded == Offered;
@@ -290,18 +284,10 @@ internal static class SyncLibraryPlanner
     {
         private readonly RegistrationTally _counts = new();
         private SceneMonitorTally _monitoring = SceneMonitorTally.Nothing;
-        private Refusal _whyNotAdded;
 
         internal int Offered { get; set; }
 
-        internal void Record(SyncRegistration answered)
-        {
-            _counts.Record(answered.Registration);
-            if (answered.WhyNotAdded.Kind is not MonitorRefusalKind.None)
-            {
-                _whyNotAdded = answered.WhyNotAdded;
-            }
-        }
+        internal void Record(SyncRegistration answered) => _counts.Record(answered.Registration);
 
         internal void RecordMonitoring(SceneMonitorTally marked)
             => _monitoring = _monitoring.Plus(marked);
@@ -319,8 +305,7 @@ internal static class SyncLibraryPlanner
                 _counts.Excluded,
                 _counts.Unanswered,
                 _monitoring.LeftOut,
-                _counts.NotAdded,
-                _whyNotAdded);
+                _counts.NotAdded);
     }
 
     // Composed under the invariant culture with a grouped format, so one figure reads the same
@@ -342,33 +327,26 @@ internal static class SyncLibraryPlanner
                 + "Whisparr uses.";
         }
 
-        var hasReason = run.WhyNotAdded.Kind is not MonitorRefusalKind.None;
-        if (hasReason && run.Outcome == SyncLibraryRunOutcome.Completed && run.NotAdded == run.Offered)
-        {
-            return "Nothing was added. " + RunRefusal.SentenceFor(run.WhyNotAdded);
-        }
-
         // The could-not figure is every scene that was not flagged, a reader being told how many are
         // unwatched.
         return SummaryCounts.Outcome(
-                "added",
-                CountedNoun.Scene,
-                run.Registered,
-                run.Outcome switch
-                {
-                    SyncLibraryRunOutcome.Cancelled => RunEnding.Cancelled,
-                    SyncLibraryRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-                    _ => RunEnding.Reached,
-                },
-                (run.AlreadyHeld, "already in Whisparr"),
-                (run.Moved, "moved to another root folder"),
-                (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, SummaryCounts.RefusedByWhisparr),
-                (run.Unanswered, SummaryCounts.NotConfirmed),
-                (run.NotAdded, SummaryCounts.NotAddedToWhisparr),
-                (monitoring ? run.Monitored : 0, "monitored"),
-                (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"))
-            + (hasReason ? " " + RunRefusal.SentenceFor(run.WhyNotAdded) : string.Empty);
+            "added",
+            CountedNoun.Scene,
+            run.Registered,
+            run.Outcome switch
+            {
+                SyncLibraryRunOutcome.Cancelled => RunEnding.Cancelled,
+                SyncLibraryRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+                _ => RunEnding.Reached,
+            },
+            (run.AlreadyHeld, "already in Whisparr"),
+            (run.Moved, "moved to another root folder"),
+            (run.Excluded, "excluded in Whisparr"),
+            (run.Refused, SummaryCounts.RefusedByWhisparr),
+            (run.Unanswered, SummaryCounts.NotConfirmed),
+            (run.NotAdded, SummaryCounts.NotAddedToWhisparr),
+            (monitoring ? run.Monitored : 0, "monitored"),
+            (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"));
     }
 
     internal static SyncLibraryRun Nothing { get; } =
