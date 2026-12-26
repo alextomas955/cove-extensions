@@ -20,7 +20,8 @@ internal sealed record SyncRegistration(
     int? InstanceId,
     SceneOnInstance? Held = null)
 {
-    // Why no add could be composed for a scene that was not added.
+    // Why no add could be composed for a scene that was not added. None where the linking half of the
+    // summary says why.
     internal Refusal WhyNotAdded { get; private init; }
 
     internal static SyncRegistration Offered(WhisparrResponse? answered)
@@ -231,13 +232,13 @@ internal static class SyncLibraryPlanner
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
             tally.Record(answered);
 
-            // Skipped where the offer was refused, left out, not made or not answered: no entry on the instance
-            // is known there to set a flag on.
+            // Skipped where the offer was refused, left out, not made or not answered: no entry on the
+            // instance is known there to set a flag on.
             if (source.Monitor is not null
                 && answered.Registration
                     is not (SceneRegistration.Refused
-                        or SceneRegistration.Unanswered
                         or SceneRegistration.NotAdded
+                        or SceneRegistration.Unanswered
                         or SceneRegistration.Excluded))
             {
                 tally.RecordMonitoring(
@@ -296,7 +297,7 @@ internal static class SyncLibraryPlanner
         internal void Record(SyncRegistration answered)
         {
             _counts.Record(answered.Registration);
-            if (answered.Registration is SceneRegistration.NotAdded)
+            if (answered.WhyNotAdded.Kind is not MonitorRefusalKind.None)
             {
                 _whyNotAdded = answered.WhyNotAdded;
             }
@@ -341,7 +342,8 @@ internal static class SyncLibraryPlanner
                 + "Whisparr uses.";
         }
 
-        if (run.Outcome == SyncLibraryRunOutcome.Completed && run.NotAdded == run.Offered)
+        var hasReason = run.WhyNotAdded.Kind is not MonitorRefusalKind.None;
+        if (hasReason && run.Outcome == SyncLibraryRunOutcome.Completed && run.NotAdded == run.Offered)
         {
             return "Nothing was added. " + RunRefusal.SentenceFor(run.WhyNotAdded);
         }
@@ -363,10 +365,10 @@ internal static class SyncLibraryPlanner
                 (run.Excluded, "excluded in Whisparr"),
                 (run.Refused, SummaryCounts.RefusedByWhisparr),
                 (run.Unanswered, SummaryCounts.NotConfirmed),
-                (run.NotAdded, "not added to Whisparr"),
+                (run.NotAdded, SummaryCounts.NotAddedToWhisparr),
                 (monitoring ? run.Monitored : 0, "monitored"),
                 (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"))
-            + (run.NotAdded > 0 ? " " + RunRefusal.SentenceFor(run.WhyNotAdded) : string.Empty);
+            + (hasReason ? " " + RunRefusal.SentenceFor(run.WhyNotAdded) : string.Empty);
     }
 
     internal static SyncLibraryRun Nothing { get; } =
