@@ -167,9 +167,7 @@ function valuesOf(
   return {
     queue: view.queueCount === null ? NOT_READ : widgetQueueValue(view.queueCount),
     lastImport:
-      view.lastImportAtUtc === null
-        ? WIDGET_NO_IMPORT
-        : (describeInstant(view.lastImportAtUtc, now) ?? view.lastImportAtUtc),
+      view.lastImportAtUtc === null ? WIDGET_NO_IMPORT : describeInstant(view.lastImportAtUtc, now),
   };
 }
 

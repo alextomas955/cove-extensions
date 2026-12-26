@@ -47,7 +47,7 @@ describe("the relative forms", () => {
   });
 
   // The copy does not pluralise "min".
-  it("counts minutes in the specification's own spelling", () => {
+  it("counts minutes with one spelling, whatever the count", () => {
     expect(describeInstant(agoIso(A_MINUTE_MS), NOW)).toBe("1 min ago");
     expect(describeInstant(agoIso(4 * A_MINUTE_MS), NOW)).toBe("4 min ago");
   });
@@ -60,11 +60,5 @@ describe("the relative forms", () => {
   // A clock a few seconds ahead is the ordinary cause, and a negative age is not worth reporting.
   it("reads an instant in the future as just now", () => {
     expect(describeInstant(agoIso(-30 * 1000), NOW)).toBe("just now");
-  });
-});
-
-describe("a value that is not an instant", () => {
-  it("is reported as unreadable rather than rendered as a date", () => {
-    expect(describeInstant("not a date", NOW)).toBeNull();
   });
 });

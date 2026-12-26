@@ -47,9 +47,7 @@ export function describeRegistration(view: CallbackView, nowMs: number): Registr
       return view.lastImportAtUtc === null
         ? DESCRIPTIONS.registeredWithNoEvents
         : {
-            sentence: callbackLastImportSentence(
-              describeInstant(view.lastImportAtUtc, nowMs) ?? view.lastImportAtUtc,
-            ),
+            sentence: callbackLastImportSentence(describeInstant(view.lastImportAtUtc, nowMs)),
             tone: "muted",
           };
   }

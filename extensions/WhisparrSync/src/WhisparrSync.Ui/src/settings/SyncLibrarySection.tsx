@@ -282,12 +282,11 @@ function ageSentence({
   now: number;
 }): string | null {
   if (counts !== null) {
-    if (recountFailed) return SYNC_COUNTED_BEFORE_LAST_SYNC;
-    const counted = describeInstant(counts.countedAt, now);
-    return counted === null ? null : syncCountedSentence(counted);
+    return recountFailed
+      ? SYNC_COUNTED_BEFORE_LAST_SYNC
+      : syncCountedSentence(describeInstant(counts.countedAt, now));
   }
-  const synced = lastSyncedAt === null ? null : describeInstant(lastSyncedAt, now);
-  return synced === null ? null : syncLastSyncedSentence(synced);
+  return lastSyncedAt === null ? null : syncLastSyncedSentence(describeInstant(lastSyncedAt, now));
 }
 
 function Age({ sentence }: Readonly<{ sentence: string | null }>) {

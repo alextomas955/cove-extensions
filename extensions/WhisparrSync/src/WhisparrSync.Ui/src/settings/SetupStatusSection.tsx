@@ -238,7 +238,7 @@ function CheckedSetupCard({
         <WhisparrMessages whisparrBase={base} />
         <PassedChecks
           items={items.filter((item) => item.state === "passed")}
-          when={describeInstant(view.checkedAtUtc, now) ?? view.checkedAtUtc}
+          when={describeInstant(view.checkedAtUtc, now)}
         />
       </StatusCard>
     );
@@ -713,10 +713,11 @@ function LastReachable({
   now,
 }: Readonly<{ settings: WhisparrSyncSettingsView; now: number }>) {
   const { lastReachableAtUtc } = settings.connection;
-  const when = lastReachableAtUtc === null ? null : describeInstant(lastReachableAtUtc, now);
-  return when === null ? null : (
+  return lastReachableAtUtc === null ? null : (
     <p>
-      <StatusText kind="muted">{lastReachableSentence(when)}</StatusText>
+      <StatusText kind="muted">
+        {lastReachableSentence(describeInstant(lastReachableAtUtc, now))}
+      </StatusText>
     </p>
   );
 }
