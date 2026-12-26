@@ -20,7 +20,7 @@ import {
   TRY_AGAIN,
 } from "../common/ui/copy";
 import { ACTION_REFLECT_OWNED } from "./monitoringCopy";
-import { whisparrSyncGetMonitoringQueryKey } from "../wire";
+import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
 import {
   answers,
   answerEntityRoutes,
@@ -164,6 +164,32 @@ test("an item already on its way is not pressable again", async () => {
   await user.click(screen.getByRole("menuitem", { name: (name) => name.startsWith(UNMONITOR) }));
 
   expect(posted()).toHaveLength(1);
+});
+
+test("until the read after a change has answered, the menu states the result and no row can be pressed", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
+  render(studio(1));
+  await openMenu(user);
+  let answerRead = (_view: EntityMonitoringView): void => undefined;
+  answers.change = () => monitoringView();
+  answers.read = () =>
+    new Promise((resolve) => {
+      answerRead = resolve;
+    });
+
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+
+  expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
+  expect(screen.getAllByRole("menuitem").every(isUnavailable)).toBe(true);
+
+  answerRead(monitoringView());
+  await waitFor(() => {
+    expect(screen.getAllByRole("menuitem").some(isUnavailable)).toBe(false);
+  });
 });
 
 test("each verb posts its own route rather than the monitor one", async () => {
@@ -332,7 +358,7 @@ test("All Scenes asks before it sends over a closed menu, and a cancel sends not
   expect(document.activeElement).toBe(control());
 });
 
-test("standing by All Scenes posts the scope the row carries", async () => {
+test("standing by All Scenes posts the scope the row carries and returns to the control", async () => {
   const user = userEvent.setup();
   render(studio(42));
   await openMenu(user);
@@ -347,4 +373,5 @@ test("standing by All Scenes posts the scope the row carries", async () => {
   ]);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(control());
 });
