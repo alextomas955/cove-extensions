@@ -460,6 +460,7 @@ test("a run whose scenes were all already in the asked-for state states nothing"
       id: "job-already",
       summary: "Nothing was added. 2 scenes already in Whisparr.",
       entitiesTotal: 2,
+      entitiesApplied: 2,
       entitiesRefused: 0,
       entitiesPassedOver: 0,
     }),

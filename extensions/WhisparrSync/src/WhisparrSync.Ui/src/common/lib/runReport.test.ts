@@ -86,7 +86,8 @@ describe("a run a page follows", () => {
 describe("what a run over the cards on screen has to say", () => {
   beforeEach(resetHost);
 
-  const CHANGED_ALL = jobStatus("completed", { summary: "2 scenes added.", entitiesRefused: 0 });
+  const CHANGED_ALL = jobStatus("completed", { summary: "2 scenes added.", entitiesApplied: 2 });
+  const NOTHING_TO_SEND = "Nothing was monitored. Cove found no scene to send to Whisparr.";
   const SEARCHING = "Whisparr is searching for 2 scenes.";
 
   it.each<[string, RouteAnswer<"GET", "job-status/job-1">, boolean, RunReport | null]>([
@@ -96,6 +97,12 @@ describe("what a run over the cards on screen has to say", () => {
       jobStatus("completed", { summary: "1 scene added, 1 skipped.", entitiesPassedOver: 1 }),
       false,
       { tone: "info", line: "1 scene added, 1 skipped." },
+    ],
+    [
+      "its line where it found no item, because no card changes",
+      jobStatus("completed", { summary: NOTHING_TO_SEND }),
+      false,
+      { tone: "info", line: NOTHING_TO_SEND },
     ],
     [
       "its line where every item was searched for, because no card shows that",

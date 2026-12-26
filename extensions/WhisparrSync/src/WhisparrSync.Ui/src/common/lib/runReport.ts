@@ -63,7 +63,8 @@ export function followedRun(
 
 /**
  * What to say of a run over the cards on screen, or null for one that changed every item it was
- * given, because the cards show that. A search changes no card, so its report is always answered.
+ * given, because the cards show that. A search changes no card, and neither does a run that found no
+ * item, so both are always answered.
  *
  * Read once the wait for the run is over. The wait gives up on a run Cove did not answer for, so the
  * run can still be going.
@@ -79,7 +80,8 @@ export async function reportOfRun(jobId: string, isSearch: boolean): Promise<Run
   if (run.status === "pending") return { tone: "info", line: RUN_IS_WAITING };
   const report = endedRunReport(run);
   if (report === null) return { tone: "info", line: RUN_IS_RUNNING };
-  return isSearch || report.tone !== "info" || (run.entitiesPassedOver ?? 0) > 0 ? report : null;
+  const changedAll = (run.entitiesApplied ?? 0) > 0 && (run.entitiesPassedOver ?? 0) === 0;
+  return isSearch || report.tone !== "info" || !changedAll ? report : null;
 }
 
 /**
