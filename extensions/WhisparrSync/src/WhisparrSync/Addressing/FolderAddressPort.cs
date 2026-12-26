@@ -26,6 +26,12 @@ public sealed record AddressedFolder(
 {
     /// <inheritdoc cref="FolderAgreementReading.Unanswered"/>
     public bool Unanswered { get; init; }
+
+    /// <summary>
+    /// The library path the folder is in, as the instance spells it. Null where the folder has no
+    /// path on the instance.
+    /// </summary>
+    public string? LibraryPath { get; init; }
 }
 
 // One line per library root, named once however many folders sit under it.
@@ -137,7 +143,7 @@ internal sealed class FolderAddressPort(
         }
 
         return FolderAgreement.Address(folder, coveRoot, agreed) is { } addressed
-            ? root with { InstancePath = addressed }
+            ? root with { InstancePath = addressed, LibraryPath = agreed }
             : root with
             {
                 InstancePath = null,

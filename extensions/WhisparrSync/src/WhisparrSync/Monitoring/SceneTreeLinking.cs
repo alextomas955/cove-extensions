@@ -40,8 +40,7 @@ internal sealed class SceneTreeLinking(
             return placed;
         }
 
-        var (root, unread) = await RootReachingAsync(folder, ct).ConfigureAwait(false);
-        return new SceneInTree(new EntityPlacement(root, null), null, unread);
+        return await RootReachingAsync(folder, ct).ConfigureAwait(false);
     }
 
     // Null where the folder sits under no library root, where the build produced no folder, or
@@ -111,15 +110,18 @@ internal sealed class SceneTreeLinking(
     // The declared root on the same filesystem as this folder, or null where none is. Addressed
     // through the same held reading every folder under that root uses, so it costs no request
     // beyond the first folder under each. Unread where the instance gave no answer about it.
-    private async Task<(string? Root, bool Unread)> RootReachingAsync(
-        string folder, CancellationToken ct)
+    private async Task<SceneInTree> RootReachingAsync(string folder, CancellationToken ct)
     {
         var addressed = await aim.Address(folder, ct).ConfigureAwait(false);
-        return (
-            addressed.InstancePath is { } onInstance
-                ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
+        var root = addressed.InstancePath is { } onInstance
+            ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
+            : null;
+        return new SceneInTree(new EntityPlacement(root, null), null, addressed.Unanswered)
+        {
+            LibraryPathsWithNoRootFolder = root is null && addressed.LibraryPath is { } libraryPath
+                ? [libraryPath]
                 : null,
-            addressed.Unanswered);
+        };
     }
 
     // Every link this product made in the entity's own folder is one of that entity's files, so each

@@ -12,6 +12,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -726,7 +727,7 @@ public static class ReflectOwnedJob
         if (placed.Addressed is not { } addressed)
         {
             return (
-                Untaken,
+                Untaken with { LibraryPathsWithNoRootFolder = placed.LibraryPathsWithNoRootFolder },
                 placed.Unread
                     ? PathCandidateGuard.MostSpecificRoot(folder, aimed.Tree.CoveRoots)
                     : null);
@@ -856,6 +857,15 @@ public static class ReflectOwnedJob
         foreach (var root in run.RootsWithNoTree ?? [])
         {
             reasons = Carrying(reasons, 1, NoTreeSentence(root, linked));
+        }
+
+        foreach (var libraryPath in run.LibraryPathsWithNoRootFolder ?? [])
+        {
+            reasons = Carrying(
+                reasons,
+                1,
+                RunRefusal.SentenceFor(
+                    new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, libraryPath)));
         }
 
         reasons = Carrying(reasons, run.EntriesLeftUnderAnotherRoot, LeftUnderAnotherRootSentence);
