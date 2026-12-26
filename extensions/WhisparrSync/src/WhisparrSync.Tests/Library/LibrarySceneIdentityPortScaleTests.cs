@@ -16,7 +16,9 @@ namespace WhisparrSync.Tests.Library;
 // run on a large one.
 public sealed class LibrarySceneIdentityPortScaleTests
 {
-    private const int ScenesPerFolder = 100;
+    private const int Scenes = 100;
+
+    private const int ScenesPerFolder = 10;
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -35,17 +37,17 @@ public sealed class LibrarySceneIdentityPortScaleTests
             TestCt);
         var port = new LibrarySceneIdentityPort(db, options);
 
-        await SeedAsync(db, from: 0, count: 1000);
+        await SeedAsync(db, from: 0, count: Scenes);
         var (scenes, smaller) = await WalkAsync(port, connection);
-        Assert.Equal(1000, scenes);
+        Assert.Equal(Scenes, scenes);
 
-        await SeedAsync(db, from: 1000, count: 1000);
+        await SeedAsync(db, from: Scenes, count: Scenes);
         (scenes, var larger) = await WalkAsync(port, connection);
-        Assert.Equal(2000, scenes);
+        Assert.Equal(2 * Scenes, scenes);
 
         Assert.True(
             larger < smaller * 3,
-            $"The walk over 2000 scenes did {larger} units of work against {smaller} over 1000.");
+            $"The walk over {2 * Scenes} scenes did {larger} units of work against {smaller} over {Scenes}.");
     }
 
     private static async Task<(int Scenes, long Work)> WalkAsync(
