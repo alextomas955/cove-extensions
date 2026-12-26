@@ -16,6 +16,7 @@ import { withQueryClient } from "../common/lib/testQueryClient";
 import {
   jobStatus,
   missingPage,
+  monitoringRefused,
   monitoringView,
   permissionDenial,
   SETUP_READY,
@@ -778,7 +779,7 @@ test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored
   readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
   render(studio(1));
   await openMenu(user);
-  changeAnswer = () => monitoringView({ refusal: "didNotReachWhisparr" });
+  changeAnswer = () => monitoringRefused("didNotReachWhisparr");
   readAnswer = () => monitoringView();
 
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
@@ -793,7 +794,7 @@ test("Monitor whose answer Whisparr lost still says so over a monitored studio",
   const user = userEvent.setup();
   changeAnswer = () => {
     readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
-    return monitoringView({ refusal: "didNotReachWhisparr" });
+    return monitoringRefused("didNotReachWhisparr");
   };
   render(studio(1));
 
@@ -982,7 +983,7 @@ test("a job that stops after its running notice was dismissed still says so", as
 
 test("a press refused for no quality profile keeps its reason after the read back", async () => {
   const user = userEvent.setup();
-  changeAnswer = () => monitoringView({ refusal: "noQualityProfile" });
+  changeAnswer = () => monitoringRefused("noQualityProfile");
   render(studio(1));
   await openMenu(user);
 
@@ -1025,7 +1026,7 @@ test("nothing pressed at all leaves no notice anywhere in the document", async (
 // sentence would stand on the page with no gesture behind it.
 test("a read answering that the instance declined states that in the panel only", async () => {
   const user = userEvent.setup();
-  readAnswer = () => monitoringView({ refusal: "instanceRefused" });
+  readAnswer = () => monitoringRefused("instanceRefused");
   render(studio(1));
   await answered();
 
@@ -1041,7 +1042,7 @@ test("a read answering that the instance declined states that in the panel only"
 
 test("with nothing connected the control opens only the sentence that links to the settings tab", async () => {
   const user = userEvent.setup();
-  readAnswer = () => monitoringView({ present: null, refusal: "notConfigured" });
+  readAnswer = () => monitoringRefused("notConfigured");
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
@@ -1079,13 +1080,13 @@ test.each([
   // Whisparr was never asked, so the control does not call its state unknown.
   [
     "found no ID from the instance's source",
-    monitoringView({ refusal: "noIdentityInThisNamespace", source: "stashDb" }),
+    monitoringRefused("noIdentityInThisNamespace", "stashDb"),
     "Whisparr: No usable ID",
     'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.',
   ],
   [
     "found IDs that disagree",
-    monitoringView({ refusal: "severalIdentitiesInThisNamespace", source: "stashDb" }),
+    monitoringRefused("severalIdentitiesInThisNamespace", "stashDb"),
     "Whisparr: No usable ID",
     'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
   ],
@@ -1112,7 +1113,7 @@ test.each([
 
 test("a read that did not reach Whisparr states it and offers to read again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => monitoringView({ refusal: "didNotReachWhisparr" });
+  readAnswer = () => monitoringRefused("didNotReachWhisparr");
   render(studio(1));
   await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
 
@@ -1140,7 +1141,7 @@ test("a read that did not reach Whisparr states it and offers to read again", as
 test("a read that did not reach Whisparr is asked again until Whisparr answers", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    readAnswer = () => monitoringView({ refusal: "didNotReachWhisparr" });
+    readAnswer = () => monitoringRefused("didNotReachWhisparr");
     render(studio(1));
     await screen.findByRole("button", {
       name: (name) => name.startsWith("Whisparr: Unknown"),
@@ -1161,7 +1162,7 @@ test("a read that did not reach Whisparr is asked again until Whisparr answers",
 test("a read that keeps not reaching Whisparr is asked a bounded number of times, then left", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    readAnswer = () => monitoringView({ refusal: "didNotReachWhisparr" });
+    readAnswer = () => monitoringRefused("didNotReachWhisparr");
     render(studio(1));
     await screen.findByRole("button", {
       name: (name) => name.startsWith("Whisparr: Unknown"),

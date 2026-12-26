@@ -17,10 +17,12 @@ import type {
   ImportBannerRootLine,
   ImportBannerView,
   LibraryStatusView,
+  MetadataSource,
   MissingBulkEnqueued,
   MissingCard,
   MissingFacetMenu,
   MissingPageView,
+  MonitorRefusalKind,
   SceneDetailView,
   SetupCheckItem,
   SetupCheckKind,
@@ -182,6 +184,14 @@ export function monitoringView(
     jobId: null,
     ...overrides,
   };
+}
+
+/** The monitoring answered with a refusal, which establishes nothing about the studio. */
+export function monitoringRefused(
+  refusal: Exclude<MonitorRefusalKind, "none">,
+  source: MetadataSource | null = null,
+): Sent<EntityMonitoringView> {
+  return monitoringView({ present: null, refusal, source });
 }
 
 /** A scene Whisparr holds and does not monitor. */

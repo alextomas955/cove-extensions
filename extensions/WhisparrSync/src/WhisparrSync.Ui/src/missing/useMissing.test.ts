@@ -15,6 +15,7 @@ import {
 import {
   missingCard,
   missingPage,
+  monitoringRefused,
   monitoringView,
   permissionDenial,
 } from "../common/lib/testAnswers";
@@ -193,13 +194,13 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
 
 // Monitoring the studio from the header asks Whisparr for its scenes. A reading that failed carries
 // null, and nobody asked for anything.
-test.each<[string, Partial<Sent<EntityMonitoringView>>, boolean]>([
-  ["once Whisparr reads in the studio's scenes", { monitored: true, readsCatalogue: true }, true],
+test.each<[string, Sent<EntityMonitoringView>, boolean]>([
   [
-    "not where that reading failed",
-    { refusal: "didNotReachWhisparr", readsCatalogue: null },
-    false,
+    "once Whisparr reads in the studio's scenes",
+    monitoringView({ monitored: true, readsCatalogue: true }),
+    true,
   ],
+  ["not where that reading failed", monitoringRefused("didNotReachWhisparr"), false],
 ])("follows the scenes Whisparr adds %s", async (_, answered, adding) => {
   onRoute("GET", "entity/studio/42/monitoring", monitoringView({ readsCatalogue: false }));
   answerSetupReadAgain();
@@ -208,7 +209,7 @@ test.each<[string, Partial<Sent<EntityMonitoringView>>, boolean]>([
     expect(result.current.state.entity?.readsCatalogue).toBe(false);
   });
 
-  onRoute("GET", "entity/studio/42/monitoring", monitoringView(answered));
+  onRoute("GET", "entity/studio/42/monitoring", answered);
   act(() => {
     result.current.refresh();
   });
