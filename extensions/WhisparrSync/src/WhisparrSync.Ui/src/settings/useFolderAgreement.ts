@@ -5,7 +5,8 @@
  * A save that settled a folder re-reads the list rather than changing it locally, because the
  * server decides what each folder's state is. The path just saved stays typed until that read
  * answers, and past one that failed, so an open field does not go back to the path before it. The
- * field then closes. The save answer stays, as the only confirmation the store worked.
+ * field then closes. The save answer stays until the next edit of that path, as the only
+ * confirmation the store worked.
  */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,6 +37,7 @@ export interface UseFolderAgreement {
   readonly open: (root: string) => void;
   /** Closes it, and drops what is typed in it and the answer to a save of it. */
   readonly close: (root: string) => void;
+  /** Types a path, which drops the answer to a save that settled the one before it. */
   readonly editPath: (root: string, next: string) => void;
   readonly save: (root: string, path: string) => void;
   /** Takes the path in force off `root`, ignoring what is typed under it. */
@@ -119,6 +121,7 @@ export function useFolderAgreement(): UseFolderAgreement {
     },
     editPath: (root, next) => {
       setDrafts((held) => ({ ...held, [root]: next }));
+      setAnswers((held) => (root in held && saveSettled(held[root]) ? without(held, root) : held));
     },
     save: put,
     withdraw: (root) => {

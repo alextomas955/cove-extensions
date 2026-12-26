@@ -495,6 +495,24 @@ test("a stored path reads as a success, and Change then opens the field holding 
   expect(page.inputFor("/media")?.value).toBe("/data/media");
 });
 
+test("the answer to a saved path goes once another path is typed", async () => {
+  reads = [viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media"))];
+  saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
+
+  const page = await mount();
+  await typeInto(page, "/media", "/data/media");
+  await press(page.user, page.saveFor("/media"));
+  await waitFor(() => {
+    expect(page.changeFor("/media")).not.toBeNull();
+  });
+  await press(page.user, page.changeFor("/media"));
+  expect(screen.getByText(FOLDER_SAVE_STORED)).toBeDefined();
+
+  await typeInto(page, "/media", "/new");
+
+  expect(screen.queryByText(FOLDER_SAVE_STORED)).toBeNull();
+});
+
 test("a saved path stays in its field when the folders could not be read again", async () => {
   reads = [viewOf(settledLineFor("/media", "/data/media")), new Error("nothing answered")];
   saves = { "/media": { outcome: "stored", refusal: null, tried: ["/new"] } };
