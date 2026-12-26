@@ -72,7 +72,7 @@ export function RenamingNotice({
 
   return (
     <div ref={wrapper} tabIndex={-1} className="outline-none">
-      {notice === null ? null : (
+      {notice !== null && (
         <NoticeBox
           titleId={titleId}
           text={
@@ -81,11 +81,11 @@ export function RenamingNotice({
                 {offers ? RENAMER_IS_OFF : RENAMER_NAMES_YOUR_FILES}
               </h3>
               <p>{offers ? RENAMING_CAN_BE_TURNED_BACK_ON : renamingTurnedOff(renaming)}</p>
-              {offers ? null : <p>{DOWNLOAD_KEEPS_ITS_RELEASE_NAME}</p>}
+              {!offers && <p>{DOWNLOAD_KEEPS_ITS_RELEASE_NAME}</p>}
             </>
           }
         >
-          {canChange ? (
+          {canChange && (
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
               {offers ? (
                 <>
@@ -96,7 +96,7 @@ export function RenamingNotice({
                 control("acknowledge", RENAMING_DISMISS, "ghost")
               )}
             </div>
-          ) : null}
+          )}
         </NoticeBox>
       )}
       <OutcomeLine
