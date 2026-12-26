@@ -58,12 +58,16 @@ internal static class EntityRootStep
 
         var addressed = await agreedRoot(chosen, ct).ConfigureAwait(false);
 
-        return addressed.InstancePath is { } agreed
-            && await RootFolderHoldingMostAsync(
+        if (addressed.InstancePath is not { } agreed)
+        {
+            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
+        }
+
+        return await RootFolderHoldingMostAsync(
                 chosen, atChosen, agreed, instanceRoots, countUnder, ct).ConfigureAwait(false)
                 is { } rootFolder
             ? AddDefaultsResolution.At(runWide with { RootFolderPath = rootFolder })
-            : AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
+            : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolderInThisLibraryPath);
     }
 
     // Files can be in the library root and in none of its root folders: a download for a scene with no

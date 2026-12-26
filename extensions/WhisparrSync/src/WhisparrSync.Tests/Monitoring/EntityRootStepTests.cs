@@ -130,7 +130,7 @@ public sealed class EntityRootStepTests
         Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
         Assert.Equal(
             expected is null
-                ? MonitorRefusalKind.NoAgreedRootForThisEntity
+                ? MonitorRefusalKind.NoRootFolderInThisLibraryPath
                 : MonitorRefusalKind.None,
             resolved.Refusal);
     }

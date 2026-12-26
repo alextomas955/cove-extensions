@@ -37,6 +37,8 @@ public sealed partial class WhisparrSync
             MonitorRefusalKind.NoRootFolder => SceneRefusalKind.InstanceOffersNoRootFolder,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => SceneRefusalKind.NoAgreedRootForThisEntity,
+            MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                => SceneRefusalKind.NoRootFolderInThisLibraryPath,
             MonitorRefusalKind.DidNotReachWhisparr => SceneRefusalKind.DidNotReachWhisparr,
             MonitorRefusalKind.InstanceRefused => SceneRefusalKind.InstanceRefused,
             MonitorRefusalKind.AnswerTooLargeToRead => SceneRefusalKind.AnswerTooLargeToRead,

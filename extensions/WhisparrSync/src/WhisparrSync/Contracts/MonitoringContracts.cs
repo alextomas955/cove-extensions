@@ -224,8 +224,7 @@ public enum MonitorRefusalKind
 
     /// <summary>
     /// The library root this entity's own files sit under is one the instance has agreed no spelling
-    /// for, or one with none of the instance's root folders inside it or around it, so no add can be
-    /// composed for it.
+    /// for, so no add can be composed for it.
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="NoRootFolder"/>, which is the instance offering no root at all. Here
@@ -233,6 +232,16 @@ public enum MonitorRefusalKind
     /// rather than a Whisparr setting.
     /// </remarks>
     NoAgreedRootForThisEntity,
+
+    /// <summary>
+    /// The library root this entity's own files sit under has an agreed spelling, and the instance
+    /// has no root folder inside it or around it, so no add can be composed for it.
+    /// </summary>
+    /// <remarks>
+    /// Distinct from <see cref="NoAgreedRootForThisEntity"/> because the path is known and stating it
+    /// changes nothing: what is missing is a root folder in the instance.
+    /// </remarks>
+    NoRootFolderInThisLibraryPath,
 
     /// <summary>The instance was asked and no whole answer arrived.</summary>
     /// <remarks>
