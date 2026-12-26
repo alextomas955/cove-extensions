@@ -9,6 +9,10 @@ namespace WhisparrSync.Tests.Linking;
 // off the disk and out of what Whisparr was asked to import.
 public sealed class EntityLinkTests
 {
+    private const string NotLinked =
+        "Some files were not linked: Cove could not create a hard link to them. Give the account Cove runs as "
+            + "write access to those files.";
+
     [Theory]
     [InlineData("studio")]
     [InlineData("performer")]
@@ -106,11 +110,25 @@ public sealed class EntityLinkTests
 
         Assert.True(WhisparrSyncHost.IsOneFile(
             library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
-        Assert.EndsWith(
-            "Some files were not linked: Cove could not create a hard link to them. Give the account Cove "
-                + "runs as write access to those files.",
-            said,
-            StringComparison.Ordinal);
+        Assert.EndsWith(NotLinked, said, StringComparison.Ordinal);
+    }
+
+    // A link is named after the bytes of its file and keeps the extension. No disk takes a name as long as
+    // the one of the second file.
+    [Fact]
+    public async Task AFileTheDiskMakesNoLinkToIsPassedOverAndTheRunSaysSo()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        var refused = await host.AddFileAsync(library + "/a." + new string('x', 250), videoId: 1);
+
+        var said = await LinkAsync(host, "studio");
+
+        Assert.True(File.Exists(refused));
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
+        Assert.StartsWith("1 folder created, 1 file linked", said, StringComparison.Ordinal);
+        Assert.EndsWith(NotLinked, said, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -107,8 +107,13 @@ public sealed class BulkReflectOwnedTests
         Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
+    // The second count is a cancel at the last requests of the first studio, before the second is begun.
     [Theory]
     [InlineData("GET notification", 0, "2 studios monitored. No files were linked. The job was cancelled.")]
+    [InlineData(
+        "PUT performer/editor",
+        1,
+        "2 studios monitored. 1 folder created, 1 file linked, 1 imported by Whisparr, then cancelled.")]
     [InlineData(
         "GET manualimport",
         2,

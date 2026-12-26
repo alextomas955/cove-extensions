@@ -61,6 +61,31 @@ public sealed class AddAllMissingRouteTests
         Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
     }
 
+    // Cove can hold thousands of scenes of one studio, so their ids are not all read before the first is
+    // added.
+    [Fact]
+    public async Task EachSceneIsAddedWhileTheIdsAreStillBeingRead()
+    {
+        await using var host = await HeldAsync();
+        await AddSceneAsync(host, ExampleLibrary.OtherScene);
+        using var ids = new WatchedQueries(host, "SELECT DISTINCT");
+        var open = new List<int>();
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie"))
+            {
+                open.Add(ids.Open);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.PostRawAsync("entity/studio/1/add-all-missing", new { });
+        await host.RunJobsAsync();
+
+        Assert.Equal([1, 1], open);
+    }
+
     [Theory]
     [InlineData(MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
     [InlineData(MonitorRefusalKind.NoQualityProfile)]

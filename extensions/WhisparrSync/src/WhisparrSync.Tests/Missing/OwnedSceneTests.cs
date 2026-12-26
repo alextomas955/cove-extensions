@@ -1,7 +1,3 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -35,8 +31,7 @@ public sealed class OwnedSceneTests
         await host.Library.SceneAsync("scene-000");
         await host.Library.SceneAsync("scene-500");
         await host.Library.SceneAsync("another");
-        await using var db = host.NewContext();
-        using var queries = new IdentifierQueries(db.Database.GetConnectionString()!);
+        using var queries = new WatchedQueries(host, "\"v\".\"RemoteId\"");
 
         Assert.Equal(499, (await host.MissingPageAsync()).CatalogueSize);
 
@@ -85,51 +80,5 @@ public sealed class OwnedSceneTests
         }
 
         return host;
-    }
-
-    // The entity framework tells the whole process of every query. The ones kept are those sent to the
-    // database of this case that look for identifiers.
-    private sealed class IdentifierQueries : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
-    {
-        private readonly string _database;
-        private readonly List<IDisposable> _subscriptions = [];
-        private readonly ConcurrentQueue<int> _asked = new();
-
-        public IdentifierQueries(string database)
-        {
-            _database = database;
-            _subscriptions.Add(DiagnosticListener.AllListeners.Subscribe(this));
-        }
-
-        /// <summary>How many identifiers each query named, in the order they were sent.</summary>
-        public IReadOnlyList<int> Asked => [.. _asked];
-
-        public void OnNext(DiagnosticListener value)
-        {
-            if (value.Name == DbLoggerCategory.Name)
-            {
-                _subscriptions.Add(value.Subscribe(this));
-            }
-        }
-
-        public void OnNext(KeyValuePair<string, object?> value)
-        {
-            if (value.Value is CommandExecutedEventData { Command: var command, Context: { } context }
-                && context.Database.GetConnectionString() == _database
-                && command.CommandText.Contains("\"v\".\"RemoteId\"", StringComparison.Ordinal))
-            {
-                _asked.Enqueue(command.Parameters.Count);
-            }
-        }
-
-        public void OnCompleted()
-        {
-        }
-
-        public void OnError(Exception error)
-        {
-        }
-
-        public void Dispose() => _subscriptions.ForEach(subscription => subscription.Dispose());
     }
 }
