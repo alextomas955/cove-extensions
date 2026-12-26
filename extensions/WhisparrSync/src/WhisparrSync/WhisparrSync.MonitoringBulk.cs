@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
 
@@ -14,23 +15,21 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapMonitoringBulkEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapMonitoringBulkEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entities/bulk-monitor",
-            (MonitorBulkRequest request, ICurrentPrincipalAccessor principal, BackgroundWork work)
-                => BulkMonitorEnqueue(request, principal, work))
+            (MonitorBulkRequest request, ICurrentPrincipalAccessor principal, JobQueue jobs)
+                => BulkMonitorEnqueue(request, principal, jobs))
             .WithName("WhisparrSyncBulkMonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
-    private Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(
+    private static Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(
         MonitorBulkRequest request,
         ICurrentPrincipalAccessor principal,
-        BackgroundWork work)
+        JobQueue jobs)
     {
-        var (jobs, scopes, _) = work;
-
         if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
@@ -62,9 +61,10 @@ public sealed partial class WhisparrSync
             return refused;
         }
 
-        var batch = new MonitorBulkBatch(kind, verb, request.Scope, entityIds);
-
-        var caller = EntityAuthorization.Snapshot(principal.Current);
+        var batch = new MonitorBulkBatch(kind, verb, request.Scope, entityIds)
+        {
+            Caller = EntityAuthorization.Snapshot(principal.Current),
+        };
 
         // Named as the selection bar names the row, so the job list tells the runs apart. A studio's
         // monitor rows are its two scopes, and a performer's one monitor row carries no scope.
@@ -80,15 +80,14 @@ public sealed partial class WhisparrSync
         };
 
         var selected = kind == WhisparrEntityKind.Studio
-            ? Selected(entityIds.Length, "studio", "studios")
-            : Selected(entityIds.Length, "performer", "performers");
+            ? JobQueue.Selected(entityIds.Length, "studio", "studios")
+            : JobQueue.Selected(entityIds.Length, "performer", "performers");
 
         // Exclusive so two batches over overlapping selections do not issue overlapping adds.
-        var jobId = jobs.Enqueue(
-            Identity.JobTypePrefix + MonitoringBulkJob.JobId,
-            $"[{Name}] {rowLabel}, {selected}",
-            (progress, ct) => RunBulkMonitorAsync(batch, caller, scopes, progress, ct),
-            exclusive: true);
+        var jobId = jobs.Enqueue<MonitorSelectionJob>(
+            MonitoringBulkJob.JobId,
+            $"{rowLabel}, {selected}",
+            (job, progress, ct) => job.RunAsync(batch, progress, ct));
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }

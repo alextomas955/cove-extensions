@@ -1,15 +1,7 @@
 using System.Globalization;
 using WhisparrSync.Monitoring;
 
-namespace WhisparrSync;
-
-/// <summary>How a run that a summary line reports came to its end.</summary>
-internal enum RunEnding
-{
-    Reached,
-    Cancelled,
-    StoppedAnswering,
-}
+namespace WhisparrSync.Jobs;
 
 internal readonly record struct CountedNoun(string One, string Many)
 {

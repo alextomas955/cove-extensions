@@ -1,9 +1,14 @@
+using Cove.Plugins;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 
 namespace WhisparrSync.Missing;
 
-// What the add behind the catalogue tab reaches past the connection itself. Bundled the way
-// WhisparrAccess and BackgroundWork are, so the route lambda names one parameter for them all.
+// What adding a studio or performer reaches past the connection itself. Bundled the way WhisparrAccess
+// is, so the route lambda names one parameter for them all.
 internal sealed record MissingEntryAccess(
-    EntityIdentityPort Identities, InstanceCatalogueCache Cache, BackgroundWork Work,
+    EntityIdentityPort Identities,
+    EntityJobs Jobs,
+    IExtensionServiceScopeFactory Scopes,
+    InstanceCatalogueCache Cache,
     MissingIdentityResolver Resolver);

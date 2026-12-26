@@ -62,7 +62,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 await ContainedAsync(
                     () =>
                     {
-                        StartLinkingDownloads(services, scopes, followUp.Renamer);
+                        StartLinkingDownloads(services, followUp.Renamer);
                         return Task.CompletedTask;
                     },
                     WhisparrSyncLog.FollowUpFaulted,

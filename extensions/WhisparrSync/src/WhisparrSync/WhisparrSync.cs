@@ -8,6 +8,7 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
@@ -61,7 +62,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
             services.GetRequiredService<MetadataSourcePort>(),
             services.GetRequiredService<SetupReadingHold>(),
             _log));
-        services.AddScoped<BackgroundWork>();
+        services.AddSingleton<JobQueue>();
+        services.AddScoped<EntityJobs>();
+        services.AddScoped<SetupRecheck>();
+        services.AddScoped<SelectionRun>();
+        AddJobs(services);
         services.AddScoped<OptionsWriter>();
         services.AddScoped<CallbackAddressing>();
         services.AddScoped<CallbackRegistering>();
@@ -139,6 +144,25 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         services.AddMissingProviders();
         services.AddMissingDerivation();
+    }
+
+    // A job is made in the scope it runs in. Each one reaches the log and the settable limits through
+    // this instance.
+    private void AddJobs(IServiceCollection services)
+    {
+        services.AddSingleton(this);
+        services.AddScoped<MonitorSelectionJob>();
+        services.AddScoped<SceneSelectionJob>();
+        services.AddScoped<MissingSelectionJob>();
+        services.AddScoped<MissingListJob>();
+        services.AddScoped<AddMyScenesJob>();
+        services.AddScoped<LinkEntityFilesJob>();
+        services.AddScoped<LinkSceneFileJob>();
+        services.AddScoped<SceneLinking>();
+        services.AddScoped<LinkAddedFilesJob>();
+        services.AddScoped<LinkDownloadsJob>();
+        services.AddScoped<SyncLibraryToWhisparrJob>();
+        services.AddScoped<CountWhatWouldSyncJob>();
     }
 
     public override async Task InitializeAsync(

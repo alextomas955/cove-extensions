@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -85,21 +86,9 @@ internal sealed class RegistrationTally
     }
 }
 
-internal enum AddAllMissingRunOutcome
-{
-    Completed,
-
-    NothingToRegister,
-
-    // Stopped part way. What was registered before the stop stays registered.
-    Cancelled,
-    // Whisparr stopped answering part way, so the scenes after it were not offered.
-    StoppedAnswering,
-}
-
 // Counts only. A member listing the identifiers would grow with the entity.
 internal sealed record AddAllMissingRun(
-    AddAllMissingRunOutcome Outcome,
+    RunEnding Ending,
     int Registered,
     int AlreadyHeld,
     int Refused,
@@ -108,8 +97,13 @@ internal sealed record AddAllMissingRun(
 {
     internal int Failed => Refused + Unanswered;
 
+    // The library holds no scene to offer.
+    internal bool NothingToRegister => Ending is RunEnding.Reached && Offered == 0;
+
     internal bool EverySceneFailed
-        => Outcome is AddAllMissingRunOutcome.Completed && Registered + AlreadyHeld + Excluded == 0;
+        => Ending is RunEnding.Reached && Offered > 0 && Failed == Offered;
+
+    private int Offered => Registered + AlreadyHeld + Excluded + Failed;
 }
 
 // Offers one entity's scenes, one bounded request each. Each identifier is offered, counted and
@@ -151,8 +145,7 @@ internal static class AddAllMissingPlanner
     }
 
     // A cancellation classifies the run as cancelled, never failed, and what was registered before
-    // it stays registered. An empty identifier set answers its own outcome rather than a completed
-    // run, because a run that did nothing still appears in the host's job list.
+    // it stays registered.
     internal static async Task<AddAllMissingRun> RunAsync(
         IAsyncEnumerable<string> identities,
         Func<string, CancellationToken, Task<SceneRegistration>> register,
@@ -184,20 +177,18 @@ internal static class AddAllMissingPlanner
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return Ended(AddAllMissingRunOutcome.Cancelled);
+            return Ended(RunEnding.Cancelled);
         }
         catch (WhisparrStoppedAnsweringException)
         {
-            return Ended(AddAllMissingRunOutcome.StoppedAnswering);
+            return Ended(RunEnding.StoppedAnswering);
         }
 
-        return Ended(offered == 0
-            ? AddAllMissingRunOutcome.NothingToRegister
-            : AddAllMissingRunOutcome.Completed);
+        return Ended(RunEnding.Reached);
 
-        AddAllMissingRun Ended(AddAllMissingRunOutcome outcome)
+        AddAllMissingRun Ended(RunEnding ending)
             => new(
-                outcome,
+                ending,
                 tally.Registered,
                 tally.AlreadyHeld,
                 tally.Refused,

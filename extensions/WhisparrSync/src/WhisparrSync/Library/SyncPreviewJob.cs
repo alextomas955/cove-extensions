@@ -1,9 +1,8 @@
 using System.Globalization;
-using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
@@ -29,34 +28,22 @@ public static class SyncPreviewJob
     // transport refuses outright rather than truncating.
     internal const int ChunkSize = 1000;
 
-    // Runs as System: the job carries no principal, and Cove's filters answer an anonymous reader
-    // zero rows and no error, so the library would read as empty. Nothing per scene is held, the
-    // only collection alive being one batch bounded by ChunkSize. A batch the instance did not
-    // answer throws and ends the count: the three numbers arrive together or not at all, one
-    // missing reading as a zero. The failure is logged where it is caught: the host logs a count
-    // job that fails, and a count taken after a library run logs its own.
-    internal static Task<SyncPreviewView?> RunAsync(
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<SyncPreviewAiming?>> aiming,
-        CancellationToken ct)
+    // Nothing per scene is held, the only collection alive being one batch bounded by ChunkSize. A
+    // batch the instance did not answer throws and ends the count: the three numbers arrive together or
+    // not at all, one missing reading as a zero. The failure is logged where it is caught: the host
+    // logs a count job that fails, and a count taken after a library run logs its own.
+    internal static async Task<SyncPreviewView> RunAsync(
+        IServiceProvider services, SyncPreviewAiming aimed, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
+        var counted = await CompareScenesAsync(
+                services.GetRequiredService<LibrarySceneIdentityPort>(),
+                aimed,
+                services.GetRequiredService<TimeProvider>(),
+                ct)
+            .ConfigureAwait(false);
 
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-        {
-            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
-            {
-                return null;
-            }
-
-            var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
-            var counted = await CompareScenesAsync(
-                identities, aimed, services.GetRequiredService<TimeProvider>(), ct).ConfigureAwait(false);
-
-            services.GetRequiredService<SyncPreviewCache>().Hold(aimed.Instance, counted);
-            return counted;
-        });
+        services.GetRequiredService<SyncPreviewCache>().Hold(aimed.Instance, counted);
+        return counted;
     }
 
     // Counts, never a list of scenes: the line must not grow with the library.

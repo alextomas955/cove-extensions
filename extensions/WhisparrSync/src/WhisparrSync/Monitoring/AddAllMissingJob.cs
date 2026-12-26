@@ -1,8 +1,5 @@
-using Cove.Extensions.Shared;
-using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 
 namespace WhisparrSync.Monitoring;
 
@@ -13,41 +10,17 @@ internal sealed record AddAllMissingAiming(
     Func<string, CancellationToken, Task<SceneRegistration>> Register,
     Func<CancellationToken, Task> RefreshCatalogue);
 
-/// <summary>The add-all-missing job's id and the scene loop one entity's run goes through.</summary>
+/// <summary>The add-all-missing job's id and the line it reports.</summary>
 public static class AddAllMissingJob
 {
     public const string JobId = "add-all-missing";
-
-    // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
-    // anonymous reader with zero rows and no error, so an entity holding scenes would read as empty.
-    internal static Task<AddAllMissingRun> RunAsync(
-        WhisparrEntityKind kind,
-        int coveId,
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<AddAllMissingAiming>> aiming,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
-
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-        {
-            var aimed = await aiming(services, ct).ConfigureAwait(false);
-            return await AddAllMissingPlanner.RunAsync(
-                services.GetRequiredService<EntitySceneIdentityPort>()
-                    .SceneIdentitiesFor(kind, coveId, aimed.Source, ct),
-                aimed.Register,
-                aimed.RefreshCatalogue,
-                ct).ConfigureAwait(false);
-        });
-    }
 
     // Counts, never a list of scenes: the sentence must not grow with the entity.
     internal static string SummaryOf(AddAllMissingRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
 
-        if (run.Outcome == AddAllMissingRunOutcome.NothingToRegister)
+        if (run.NothingToRegister)
         {
             return "Nothing was added. No video has an ID from the metadata source Whisparr uses.";
         }
@@ -56,12 +29,7 @@ public static class AddAllMissingJob
             "added",
             CountedNoun.Scene,
             run.Registered,
-            run.Outcome switch
-            {
-                AddAllMissingRunOutcome.Cancelled => RunEnding.Cancelled,
-                AddAllMissingRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-                _ => RunEnding.Reached,
-            },
+            run.Ending,
             (run.AlreadyHeld, "already in Whisparr"),
             (run.Excluded, "excluded in Whisparr"),
             (run.Refused, SummaryCounts.RefusedByWhisparr),

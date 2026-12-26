@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 
@@ -14,24 +15,22 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapSceneBatchEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapSceneBatchEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/scenes/batch",
-            (SceneBatchRequest request, ICurrentPrincipalAccessor principal, BackgroundWork work)
-                => EnqueueSceneBatch(request, principal, work))
+            (SceneBatchRequest request, ICurrentPrincipalAccessor principal, JobQueue jobs)
+                => EnqueueSceneBatch(request, principal, jobs))
             .WithName("WhisparrSyncSceneBatch")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
     // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.
-    private Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
+    private static Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
         SceneBatchRequest request,
         ICurrentPrincipalAccessor principal,
-        BackgroundWork work)
+        JobQueue jobs)
     {
-        var (jobs, scopes, _) = work;
-
         if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
@@ -64,7 +63,10 @@ public sealed partial class WhisparrSync
             return refused;
         }
 
-        var caller = EntityAuthorization.Snapshot(principal.Current);
+        var batch = new SceneBatch(verb, coveIds)
+        {
+            Caller = EntityAuthorization.Snapshot(principal.Current),
+        };
 
         // Named as the selection bar names the row, so the job list tells the runs apart.
         var verbLabel = verb switch
@@ -79,11 +81,10 @@ public sealed partial class WhisparrSync
                 nameof(request), verb, "This verb has no label written down for it."),
         };
 
-        var jobId = jobs.Enqueue(
-            Identity.JobTypePrefix + SceneBatchJob.JobId,
-            $"[{Name}] {verbLabel}, {Selected(coveIds.Length, "scene", "scenes")}",
-            (progress, ct) => RunSceneBatchAsync(verb, coveIds, caller, scopes, progress, ct),
-            exclusive: true);
+        var jobId = jobs.Enqueue<SceneSelectionJob>(
+            SceneBatchJob.JobId,
+            $"{verbLabel}, {JobQueue.Selected(coveIds.Length, "scene", "scenes")}",
+            (job, progress, ct) => job.RunAsync(batch, progress, ct));
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
@@ -56,25 +57,12 @@ internal readonly record struct SceneMonitorTally(int Monitored, int Refused, in
         => new(Monitored + other.Monitored, Refused + other.Refused, LeftOut + other.LeftOut);
 }
 
-internal enum SyncLibraryRunOutcome
-{
-    Completed,
-
-    NothingToRegister,
-
-    // Stopped part way. What was registered before the stop stays registered.
-    Cancelled,
-
-    // Whisparr stopped answering part way, so the scenes after it were not offered.
-    StoppedAnswering,
-}
-
 // Counts only; a member listing identifiers would grow with the library. Monitored, MonitorRefused
 // and MonitorLeftOut count scenes, the rest count entries, and Moved is apart from Registered and
 // AlreadyHeld because the run changed the instance without adding. The linking half of the summary says
 // why the NotAdded scenes were sent nothing.
 internal sealed record SyncLibraryRun(
-    SyncLibraryRunOutcome Outcome,
+    RunEnding Ending,
     int Registered,
     int AlreadyHeld,
     int Refused,
@@ -87,8 +75,10 @@ internal sealed record SyncLibraryRun(
     int MonitorLeftOut = 0,
     int NotAdded = 0)
 {
+    internal bool NothingToRegister => Ending is RunEnding.Reached && Offered == 0;
+
     internal bool EverySceneFailed
-        => Outcome is SyncLibraryRunOutcome.Completed && Refused + Unanswered + NotAdded == Offered;
+        => Ending is RunEnding.Reached && Offered > 0 && Refused + Unanswered + NotAdded == Offered;
 }
 
 // What a run walks and what it does with each identifier.
@@ -160,7 +150,7 @@ internal static class SyncLibraryPlanner
             // given no ending.
             if (total == 0)
             {
-                return Ending(Nothing, monitors, progress);
+                return Ending(tally.Ended(RunEnding.Reached), monitors, progress);
             }
 
             progress.DeclareUnitCount(total);
@@ -172,16 +162,16 @@ internal static class SyncLibraryPlanner
             // Cancelled rather than failed: what was registered before the stop is in the instance's
             // catalogue and there is nothing to undo.
             return Ending(
-                tally.Ended(SyncLibraryRunOutcome.Cancelled), monitors, progress);
+                tally.Ended(RunEnding.Cancelled), monitors, progress);
         }
         catch (WhisparrStoppedAnsweringException)
         {
             return Ending(
-                tally.Ended(SyncLibraryRunOutcome.StoppedAnswering), monitors, progress);
+                tally.Ended(RunEnding.StoppedAnswering), monitors, progress);
         }
 
         return Ending(
-            tally.Ended(SyncLibraryRunOutcome.Completed), monitors, progress);
+            tally.Ended(RunEnding.Reached), monitors, progress);
     }
 
     private static async Task<int> CountAsync(
@@ -292,9 +282,9 @@ internal static class SyncLibraryPlanner
         internal void RecordMonitoring(SceneMonitorTally marked)
             => _monitoring = _monitoring.Plus(marked);
 
-        internal SyncLibraryRun Ended(SyncLibraryRunOutcome outcome)
+        internal SyncLibraryRun Ended(RunEnding ending)
             => new(
-                outcome,
+                ending,
                 _counts.Registered,
                 _counts.AlreadyHeld,
                 _counts.Refused,
@@ -321,7 +311,7 @@ internal static class SyncLibraryPlanner
     {
         ArgumentNullException.ThrowIfNull(run);
 
-        if (run.Outcome == SyncLibraryRunOutcome.NothingToRegister)
+        if (run.NothingToRegister)
         {
             return "Nothing was added. No video in your library has an ID from the metadata source "
                 + "Whisparr uses.";
@@ -333,12 +323,7 @@ internal static class SyncLibraryPlanner
             "added",
             CountedNoun.Scene,
             run.Registered,
-            run.Outcome switch
-            {
-                SyncLibraryRunOutcome.Cancelled => RunEnding.Cancelled,
-                SyncLibraryRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-                _ => RunEnding.Reached,
-            },
+            run.Ending,
             (run.AlreadyHeld, "already in Whisparr"),
             (run.Moved, "moved to another folder"),
             (run.Excluded, "excluded in Whisparr"),
@@ -348,9 +333,6 @@ internal static class SyncLibraryPlanner
             (monitoring ? run.Monitored : 0, "monitored"),
             (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"));
     }
-
-    internal static SyncLibraryRun Nothing { get; } =
-        new(SyncLibraryRunOutcome.NothingToRegister, 0, 0, 0, 0, 0, 0, 0);
 
     private static SyncLibraryRun Ending(
         SyncLibraryRun run, bool monitoring, IJobProgress progress)

@@ -1,4 +1,3 @@
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
@@ -13,12 +12,6 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private static void ForgetHeldCatalogue(IExtensionServiceScopeFactory scopes)
-    {
-        using var scope = scopes.CreateScope();
-        scope.ServiceProvider.GetRequiredService<InstanceCatalogueCache>().Forget();
-    }
-
     private async Task<SceneMarking> ComposeSceneMarkAsync(
         WhisparrEntityKind owningKind,
         int owningId,

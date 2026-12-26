@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
@@ -20,10 +21,10 @@ public sealed partial class WhisparrSync
     private void MapAddAllMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/add-all-missing",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
-             BackgroundWork work, CancellationToken ct)
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+             MissingEntryAccess entry, CancellationToken ct)
                 => AddAllMissingEntityAsync(
-                    route, principal, whisparr, identities, work, ct))
+                    route, principal, whisparr, entry, ct))
             .WithName("WhisparrSyncAddAllMissing")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -37,12 +38,9 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            EntityIdentityPort identities,
-            BackgroundWork work,
+            MissingEntryAccess entry,
             CancellationToken ct)
     {
-        var (_, scopes, _) = work;
-
         var (_, coveId) = route;
 
         if (!RoutePermissions.MayConfigure(principal))
@@ -65,8 +63,8 @@ public sealed partial class WhisparrSync
             entityKind,
             coveId,
             target,
-            identities,
-            EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)),
+            entry.Identities,
+            EntityRootThrough(entry.Scopes, target, FilesOfEntity(entityKind, coveId)),
             ct).ConfigureAwait(false);
         if (resolved.Aiming is null)
         {
@@ -80,7 +78,12 @@ public sealed partial class WhisparrSync
         return TypedResults.Accepted(
             (string?)null,
             new AddAllMissingEnqueued(
-                await EnqueueAddAllMissingAsync(work, entityKind, coveId, ct).ConfigureAwait(false),
+                await entry.Jobs.EnqueueAsync<AddMyScenesJob>(
+                    new MonitoredEntity(entityKind, coveId),
+                    AddAllMissingJob.JobId,
+                    "Add my scenes",
+                    (job, progress, runCt) => job.RunAsync(entityKind, coveId, progress, runCt),
+                    ct).ConfigureAwait(false),
                 MonitorRefusalKind.None));
     }
 
@@ -136,20 +139,5 @@ public sealed partial class WhisparrSync
                         refreshCt).ConfigureAwait(false);
                 }),
             MonitorRefusalKind.None);
-    }
-
-    // Exclusive because two entities can name one scene, a video carrying a studio and its
-    // performers at once, so overlapping runs would offer the same scene twice.
-    private async Task<string> EnqueueAddAllMissingAsync(
-        BackgroundWork work, WhisparrEntityKind kind, int coveId, CancellationToken ct)
-    {
-        var (jobs, scopes, names) = work;
-        var entity = await OneEntityAsync(names, kind, coveId, ct).ConfigureAwait(false);
-
-        return jobs.Enqueue(
-            Identity.JobTypePrefix + AddAllMissingJob.JobId,
-            $"[{Name}] Add my scenes, {entity}",
-            (progress, ct) => RunAddAllMissingAsync(kind, coveId, scopes, progress, ct),
-            exclusive: true);
     }
 }

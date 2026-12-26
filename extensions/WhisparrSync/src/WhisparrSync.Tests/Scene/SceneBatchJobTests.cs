@@ -3,6 +3,7 @@ using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Scene;
 using WhisparrSync.Tests.TestSupport;
 
@@ -319,29 +320,32 @@ public sealed class SceneBatchJobTests
     public void TheLineNamesTheVerbItCarriedOut(SceneBatchVerb verb, string expected)
         => Assert.Equal(
             expected,
-            SceneBatchJob.SummaryOf(new SceneBatchRun(SceneBatchRunOutcome.Completed, 2, 1, 3, 4), verb));
+            SceneBatchJob.SummaryOf(
+                new SceneBatchRun(new SelectionCounts(RunEnding.Reached, 3, 3, 4), AlreadyInThatState: 1), verb));
 
     [Theory]
-    [InlineData(SceneBatchRunOutcome.Completed, 6, 0, 0, 0, "Whisparr is searching for 6 scenes.")]
+    [InlineData(RunEnding.Reached, 6, 0, 0, 0, "Whisparr is searching for 6 scenes.")]
     [InlineData(
-        SceneBatchRunOutcome.Completed, 2, 1, 0, 1,
+        RunEnding.Reached, 2, 1, 0, 1,
         "Whisparr is searching for 2 scenes. 1 skipped, 1 not confirmed by Whisparr.")]
     [InlineData(
-        SceneBatchRunOutcome.Completed, 0, 2, 1, 3,
+        RunEnding.Reached, 0, 2, 1, 3,
         "Whisparr accepted the search, but Cove could not confirm it. 2 skipped, 1 failed.")]
     [InlineData(
-        SceneBatchRunOutcome.Cancelled, 2, 0, 0, 0,
+        RunEnding.Cancelled, 2, 0, 0, 0,
         "Whisparr is searching for 2 scenes. The job was cancelled.")]
     [InlineData(
-        SceneBatchRunOutcome.StoppedAnswering, 2, 0, 3, 0,
+        RunEnding.StoppedAnswering, 2, 0, 3, 0,
         "Whisparr is searching for 2 scenes. 3 failed, then Whisparr stopped answering. Check that "
             + "Whisparr is running.")]
     public void ASearchSaysWhatIsSearchedForAndNeverThatItIsDone(
-        object outcome, int applied, int skipped, int failed, int unconfirmed, string expected)
+        object ending, int applied, int skipped, int failed, int unconfirmed, string expected)
         => Assert.Equal(
             expected,
             SceneBatchJob.SummaryOf(
-                new SceneBatchRun((SceneBatchRunOutcome)outcome, applied, 0, skipped, failed, unconfirmed),
+                new SceneBatchRun(
+                    new SelectionCounts((RunEnding)ending, applied, skipped, failed + unconfirmed),
+                    Unconfirmed: unconfirmed),
                 SceneBatchVerb.Search));
 
     private static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)

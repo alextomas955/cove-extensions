@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -14,8 +15,6 @@ public sealed partial class WhisparrSync
     // How many added files one page of a run reads. Settable so a case can reach the run's page
     // limit without seeding a thousand files.
     internal int AddedFilesPageSize { get; set; } = 100;
-
-    private readonly Lock _addedFilesLinkGate = new();
 
     // The last of Cove's identifier rows the run going now reads, 0 while none goes.
     private volatile int _addedFilesLinkReadsThrough;
@@ -56,15 +55,15 @@ public sealed partial class WhisparrSync
             return;
         }
 
-        var work = services.GetRequiredService<BackgroundWork>();
+        var jobs = services.GetRequiredService<JobQueue>();
 
-        if (AddedFilesLinkPending(work))
+        if (AddedFilesLinkPending(jobs))
         {
             Volatile.Write(ref _addedFilesLinkAfterScan, true);
             return;
         }
 
-        var anyLeft = await RunAsSystem.RunInSystemScopeAsync(work.Scopes, async scoped =>
+        var anyLeft = await RunAsSystem.RunInSystemScopeAsync(_scopes!, async scoped =>
             {
                 var cards = scoped.GetRequiredService<LibraryCardIdentityPort>();
                 return (await cards.FilesAddedAfterAsync(mark, 1, ct).ConfigureAwait(false)).Count > 0
@@ -75,7 +74,7 @@ public sealed partial class WhisparrSync
         if (anyLeft)
         {
             Volatile.Write(ref _addedFilesLinkAfterScan, true);
-            EnqueueAddedFilesLink(work);
+            EnqueueAddedFilesLink(jobs);
         }
     }
 
@@ -105,39 +104,22 @@ public sealed partial class WhisparrSync
                 mark = mark with { IdentifiedAfterRow = readsThrough };
             }
 
-            var work = services.GetRequiredService<BackgroundWork>();
-            if (!AddedFilesLinkPending(work)
+            var jobs = services.GetRequiredService<JobQueue>();
+            if (!AddedFilesLinkPending(jobs)
                 && await services.GetRequiredService<LibraryCardIdentityPort>()
                     .IdentifiedAfterAsync(mark, coveId, ct).ConfigureAwait(false))
             {
-                EnqueueAddedFilesLink(work);
+                EnqueueAddedFilesLink(jobs);
             }
         });
 
-    private bool AddedFilesLinkPending(BackgroundWork work)
-        => HasPendingJob(work.Jobs, ReflectOwnedJob.AddedFilesJobId);
+    private static bool AddedFilesLinkPending(JobQueue jobs)
+        => jobs.Find(ReflectOwnedJob.AddedFilesJobId, JobStatus.Pending) is not null;
 
-    private bool HasPendingJob(IJobService jobs, string jobId)
-        => jobs.GetAllJobs().Any(job =>
-            string.Equals(job.Type, Identity.JobTypePrefix + jobId, StringComparison.Ordinal)
-            && job.Status is JobStatus.Pending);
-
-    // The host dispatches events at the same time as each other, so the check and the enqueue are one
-    // step here.
-    private void EnqueueAddedFilesLink(BackgroundWork work)
-    {
-        lock (_addedFilesLinkGate)
-        {
-            if (AddedFilesLinkPending(work))
-            {
-                return;
-            }
-
-            work.Jobs.Enqueue(
-                Identity.JobTypePrefix + ReflectOwnedJob.AddedFilesJobId,
-                $"[{Name}] Link the files a Cove scan added",
-                (progress, runCt) => RunAddedFilesLinkAsync(work.Scopes, progress, runCt),
-                exclusive: true);
-        }
-    }
+    private static void EnqueueAddedFilesLink(JobQueue jobs)
+        => jobs.EnqueueUnless<LinkAddedFilesJob>(
+            [JobStatus.Pending],
+            ReflectOwnedJob.AddedFilesJobId,
+            "Link the files a Cove scan added",
+            (job, progress, ct) => job.RunAsync(progress, ct));
 }

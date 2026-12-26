@@ -1,12 +1,10 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -141,21 +139,4 @@ public sealed partial class WhisparrSync
         => RoutePermissions.MayRead(principal)
             ? TypedResults.Ok((await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
-
-    // A fresh reading rather than the held one. A linking run starts minutes after the request
-    // that queued it, and with the hard-link setting turned off in between every attached file is
-    // copied in full and the run reports success. The address is the one the reading describes, which
-    // the run passes on so that it acts on no other instance.
-    private static async Task<(string? Refused, string? CheckedAddress)> RecheckSetupAsync(
-        IExtensionServiceScopeFactory scopes, CancellationToken ct)
-    {
-        using var scope = scopes.CreateScope();
-        var reading = await scope.ServiceProvider.GetRequiredService<SetupReadingHold>()
-            .FreshAsync(ct)
-            .ConfigureAwait(false);
-
-        return (
-            reading.View.Ready ? null : SetupGate.RunSentence(reading.View),
-            reading.Address);
-    }
 }

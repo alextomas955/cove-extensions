@@ -20,7 +20,7 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapMissingTrackEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapMissingTrackEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
@@ -35,7 +35,7 @@ public sealed partial class WhisparrSync
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
             MissingEntryRequest request,
@@ -82,7 +82,7 @@ public sealed partial class WhisparrSync
 
     // The same operation the entity monitor button is carried out by, followed by the same
     // reflect-owned run, so the two cannot come to behave differently for one gesture.
-    private async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
+    private static async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
         WhisparrEntityKind kind,
         int coveId,
         MonitorScope scope,
@@ -91,8 +91,7 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        var (identities, cache, work, _) = entry;
-        var (_, scopes, _) = work;
+        var (identities, jobs, scopes, cache, _) = entry;
 
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(kind, coveId),
@@ -116,7 +115,7 @@ public sealed partial class WhisparrSync
 
         if (monitoring.Monitored)
         {
-            await EnqueueReflectOwnedAsync(work, kind, coveId, listedScenesUnmarked, ct)
+            await EnqueueReflectOwnedAsync(jobs, kind, coveId, listedScenesUnmarked, ct)
                 .ConfigureAwait(false);
         }
 
@@ -149,7 +148,7 @@ public sealed partial class WhisparrSync
     // the root that holds most of its files, as every other add is. An entity the instance already
     // holds is turned into a tracked one where it stands. Either way the files the library already
     // holds are then linked, so the instance does not list the scenes the person owns as missing.
-    private async Task<MissingTrackResult>
+    private static async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
             int coveId,
@@ -159,8 +158,7 @@ public sealed partial class WhisparrSync
             ILogger log,
             CancellationToken ct)
     {
-        var (identities, cache, work, _) = entry;
-        var (_, scopes, _) = work;
+        var (identities, jobs, scopes, cache, _) = entry;
 
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
@@ -188,7 +186,7 @@ public sealed partial class WhisparrSync
                 cache.Forget();
                 if (refusal is MonitorRefusalKind.None)
                 {
-                    await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: false, ct)
+                    await EnqueueReflectOwnedAsync(jobs, entityKind, coveId, markListed: false, ct)
                         .ConfigureAwait(false);
                 }
 
@@ -234,7 +232,7 @@ public sealed partial class WhisparrSync
         // What was held predates the entity, so the next read reaches the instance rather than
         // answering that it still holds nothing.
         cache.Forget();
-        await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: false, ct)
+        await EnqueueReflectOwnedAsync(jobs, entityKind, coveId, markListed: false, ct)
             .ConfigureAwait(false);
         return TrackAnswer(MonitorRefusalKind.None);
     }

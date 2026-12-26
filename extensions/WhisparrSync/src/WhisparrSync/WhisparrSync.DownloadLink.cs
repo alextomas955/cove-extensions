@@ -1,8 +1,7 @@
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Import;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
@@ -13,8 +12,7 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // Only a held setup reading is consulted, as a scan does: the job would refuse and send nothing.
-    private void StartLinkingDownloads(
-        IServiceProvider services, IExtensionServiceScopeFactory scopes, RenamerFollowUp renamer)
+    private static void StartLinkingDownloads(IServiceProvider services, RenamerFollowUp renamer)
     {
         if (!renamer.AnyToLink)
         {
@@ -33,7 +31,7 @@ public sealed partial class WhisparrSync
             }
             else
             {
-                EnqueueDownloadLink(scopes);
+                EnqueueDownloadLink(services.GetRequiredService<JobQueue>());
             }
         }
     }
@@ -50,21 +48,12 @@ public sealed partial class WhisparrSync
 
     // A job still waiting to start takes what has arrived when it does, so no second one is enqueued.
     // Exclusive for the reason one scene's is.
-    private void EnqueueDownloadLink(IExtensionServiceScopeFactory scopes)
-    {
-        using var scope = scopes.CreateScope();
-        var jobs = scope.ServiceProvider.GetRequiredService<IJobService>();
-        if (HasPendingJob(jobs, ReflectOwnedJob.DownloadsJobId))
-        {
-            return;
-        }
-
-        jobs.Enqueue(
-            Identity.JobTypePrefix + ReflectOwnedJob.DownloadsJobId,
-            $"[{Name}] Link new downloads",
-            (progress, ct) => RunDownloadLinkAsync(scopes, progress, ct),
-            exclusive: true);
-    }
+    private static void EnqueueDownloadLink(JobQueue jobs)
+        => jobs.EnqueueUnless<LinkDownloadsJob>(
+            [JobStatus.Pending],
+            ReflectOwnedJob.DownloadsJobId,
+            "Link new downloads",
+            (job, progress, ct) => job.RunAsync(progress, ct));
 
     // Renamer is told of the scenes that were linked and no others, because a rename of the rest would
     // make Whisparr lose the file. A video still without details is left out: the delivery that saves
@@ -73,52 +62,48 @@ public sealed partial class WhisparrSync
     // The files are noted for the scan however the linking ends, because a file that could not be
     // linked still needs its previews. They are noted once every rename has finished, because the scan
     // reads their names when it starts.
-    private async Task RunDownloadLinkAsync(
-        IExtensionServiceScopeFactory scopes, CoreJobProgress progress, CancellationToken ct)
+    private sealed class LinkDownloadsJob(
+        SceneLinking linking, ImportFollowUp followUp, CoveLibraryPort library)
     {
-        using var scope = scopes.CreateScope();
-        var followUp = scope.ServiceProvider.GetRequiredService<ImportFollowUp>();
-        var downloads = followUp.Renamer.Take();
-        var linked = new HashSet<int>();
-        var answered = new HashSet<int>();
-        var setupIsReady = true;
-        try
+        internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
         {
-            setupIsReady = await RunSceneLinksAsync(
-                    [.. downloads.Select(download => new SceneToLink(
-                        download.VideoId, download.RemoteId, download.FileId))],
-                    scopes,
-                    (scene, handedOver) =>
-                    {
-                        answered.Add(scene.FileId!.Value);
-                        if (handedOver)
+            var downloads = followUp.Renamer.Take();
+            var linked = new HashSet<int>();
+            var answered = new HashSet<int>();
+            var setupIsReady = true;
+            try
+            {
+                setupIsReady = await linking.RunAsync(
+                        [.. downloads.Select(download => new SceneToLink(
+                            download.VideoId, download.RemoteId, download.FileId))],
+                        (scene, handedOver) =>
                         {
-                            linked.Add(scene.FileId.Value);
-                        }
-                    },
-                    progress,
-                    ct)
-                .ConfigureAwait(false) is null;
-            if (setupIsReady)
-            {
-                followUp.Renamer.SetupIsReady();
+                            answered.Add(scene.FileId!.Value);
+                            if (handedOver)
+                            {
+                                linked.Add(scene.FileId.Value);
+                            }
+                        },
+                        progress,
+                        ct)
+                    .ConfigureAwait(false) is null;
+                if (setupIsReady)
+                {
+                    followUp.Renamer.SetupIsReady();
+                }
+                else
+                {
+                    followUp.Renamer.WaitForSetup(downloads);
+                }
             }
-            else
+            finally
             {
-                followUp.Renamer.WaitForSetup(downloads);
-            }
-        }
-        finally
-        {
-            if (setupIsReady && !ct.IsCancellationRequested)
-            {
-                followUp.Renamer.Unanswered(
-                    downloads.Where(download => !answered.Contains(download.FileId)));
-            }
+                if (setupIsReady && !ct.IsCancellationRequested)
+                {
+                    followUp.Renamer.Unanswered(
+                        downloads.Where(download => !answered.Contains(download.FileId)));
+                }
 
-            await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-            {
-                var library = services.GetRequiredService<CoveLibraryPort>();
                 foreach (var download in downloads)
                 {
                     if (!ct.IsCancellationRequested
@@ -135,7 +120,7 @@ public sealed partial class WhisparrSync
                 {
                     followUp.Scan.Note(download.FileId);
                 }
-            }).ConfigureAwait(false);
+            }
         }
     }
 }

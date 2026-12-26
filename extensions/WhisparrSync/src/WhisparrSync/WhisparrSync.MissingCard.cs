@@ -62,8 +62,7 @@ public sealed partial class WhisparrSync
     {
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
-        var (_, cache, work, _) = entry;
-        var (_, scopes, _) = work;
+        var cache = entry.Cache;
 
         var log = whisparr.Log;
 
@@ -108,7 +107,7 @@ public sealed partial class WhisparrSync
 
         // The catalogue named no row for this scene, which is what the add registers.
         var defaults = await ReadAddDefaultsAsync(
-            target, log, EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId)), ct)
+            target, log, EntityRootThrough(entry.Scopes, target, FilesOfEntity(owning, coveId)), ct)
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
@@ -194,7 +193,7 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (owning, coveId, providerSceneId) = scene;
-        var (_, cache, _, resolver) = entry;
+        var (_, _, _, cache, resolver) = entry;
 
         // Resolved as the tab resolves it, by name where the library stores no identifier. An entity
         // neither way identified has no catalogue to hold a row in, so the add is what registers the

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
+using WhisparrSync.Jobs;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
@@ -13,22 +14,12 @@ namespace WhisparrSync.Monitoring;
 /// </remarks>
 internal sealed record RegisteredScene(int EntityId, string? Path);
 
-internal enum ReflectOwnedRunOutcome
-{
-    Completed,
-
-    // Cancelled part-way. What was attached before the stop stays attached.
-    Cancelled,
-    // Whisparr stopped answering part way, so the scenes after it were not handed over.
-    StoppedAnswering,
-}
-
 // FoldersNotAddressed and EntriesLeftUnderAnotherRoot sit apart
 // from FoldersRefused because the instance declined nothing and was never asked. AddressRefusals is
 // one line per library root, not per folder, which would grow with the entity and record paths
 // nothing needs. RootsCouldNotBeRead leaves every other count zero: no folder was reached.
 internal sealed record ReflectOwnedRun(
-    ReflectOwnedRunOutcome Outcome,
+    RunEnding Ending,
     int FoldersAttached,
     int FoldersRefused,
     int FoldersNotAddressed = 0,
@@ -111,7 +102,7 @@ internal sealed record ReflectOwnedRun(
         ArgumentNullException.ThrowIfNull(other);
 
         return new ReflectOwnedRun(
-            other.Outcome is ReflectOwnedRunOutcome.Completed ? Outcome : other.Outcome,
+            other.Ending is RunEnding.Reached ? Ending : other.Ending,
             FoldersAttached + other.FoldersAttached,
             FoldersRefused + other.FoldersRefused,
             FoldersNotAddressed + other.FoldersNotAddressed,
