@@ -70,15 +70,15 @@ internal sealed class SyncCount(
     }
 
     // The counts were forgotten when the sync was enqueued, so they are taken again for a reader who comes
-    // back after it ended. A count that fails leaves the result of the sync standing, and the page says that
-    // the count failed.
+    // back after it ended. A count that fails, in Whisparr or in Cove, leaves the result of the sync standing,
+    // and the page says that the count failed.
     internal async Task CountAgainAsync(string instance, CancellationToken ct)
     {
         try
         {
             await CountAsync(ct).ConfigureAwait(false);
         }
-        catch (InvalidOperationException failure) when (!ct.IsCancellationRequested)
+        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
             WhisparrSyncLog.CountAfterSyncDidNotFinish(log, WhisparrSyncLog.Classify(failure));
             counts.HoldRecountFailure(instance);

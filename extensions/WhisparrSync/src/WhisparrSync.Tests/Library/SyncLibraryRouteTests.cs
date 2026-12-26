@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -321,6 +322,29 @@ public sealed class SyncLibraryRouteTests
         Assert.NotNull(read.LastSyncedAt);
         Assert.Null(read.View);
         Assert.True(read.RecountFailed);
+    }
+
+    // A count can also fail in Cove, after the whole library was synced.
+    [Fact]
+    public async Task ACountAfterTheRunThatCoveCouldNotReadLeavesTheSyncCompleted()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await OwnsAsync(host, First);
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie/list") && host.Whisparr.Commands.Count > 0)
+            {
+                await using var db = host.NewContext();
+                await db.Database.ExecuteSqlRawAsync("DROP TABLE \"VideoRemoteIds\"", Ct);
+            }
+        };
+
+        var ran = await host.SyncLibraryAsync();
+
+        var job = LastJob(host);
+        Assert.Equal((JobStatus.Completed, null), (job.Status, job.Error));
+        Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", ran.Summaries[^1]);
+        Assert.True((await ReadAsync(host)).RecountFailed);
     }
 
     // Nothing was offered, so there is no sync to record.
