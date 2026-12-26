@@ -27,7 +27,7 @@ import type {
   FolderAgreementView,
   WhisparrSyncSettingsView,
 } from "../wire";
-import { whisparrSyncGetSetupCheckQueryKey } from "../wire";
+import { whisparrSyncGetFolderMappingsQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -1221,7 +1221,12 @@ test("a path saved in the setup card moves the folder to the connection card, wh
 });
 
 test("a folder that needs something opens the library paths, and Hide keeps them closed and what is typed", async () => {
-  onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });
+  onRoute("GET", "addressing/folder-mappings", {
+    roots: [
+      NEEDS_A_PATH,
+      { ...NEEDS_A_PATH, root: "/new", state: "needsScannedVideo", refusal: "noFileToProbeWith" },
+    ],
+  });
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
 
@@ -1232,6 +1237,7 @@ test("a folder that needs something opens the library paths, and Hide keeps them
   await user.click(screen.getByRole("button", { name: "Hide Library paths" }));
   expect(screen.queryByRole("textbox", { name: "Path in Whisparr: /other" })).toBeNull();
   expect(screen.getByText("1 needs a path")).toBeDefined();
+  expect(screen.getByText("1 needs a scanned video")).toBeDefined();
 
   await user.click(screen.getByRole("button", { name: "Show Library paths" }));
   expect(
@@ -1273,6 +1279,21 @@ test("library paths that could not be read can be read again from their row", as
   // The pressed control went away with the failure.
   expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement?.contains(summary)).toBe(true);
+});
+
+test("library paths that cannot be read again stay, and say that they are the last ones read", async () => {
+  onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByText("Found in Whisparr");
+
+  onRoute("GET", "addressing/folder-mappings", errorAnswer(500));
+  await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() }));
+
+  expect(
+    await screen.findByText("Cove could not read this again. These are the last values it read."),
+  ).toBeDefined();
+  expect(screen.getByText("Found in Whisparr")).toBeDefined();
 });
 
 test("removing the set path of the only listed folder, no longer a library path, says so in its place", async () => {
