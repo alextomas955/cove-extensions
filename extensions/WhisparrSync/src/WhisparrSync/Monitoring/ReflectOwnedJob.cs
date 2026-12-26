@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
@@ -342,18 +343,14 @@ public sealed partial class WhisparrSync
     private async Task<SceneOnInstance?> HeldSceneAsync(
         MonitoringTarget target, string identity, CancellationToken ct)
     {
-        try
-        {
-            return HeldRowIn(
-                await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false),
-                identity);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                _log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
-            return null;
-        }
+        var cards = await Containment.AnswerOrNullAsync(
+            () => target.Instance.ReadHeldSceneCardsAsync([identity], ct),
+            Containment.Entities,
+            target.Binding,
+            _log,
+            ct).ConfigureAwait(false);
+
+        return cards is null ? null : HeldRowIn(cards, identity);
     }
 
     // For a scene no root folder can take. No add follows, so a lookup that did not answer is counted

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
@@ -239,19 +240,10 @@ internal sealed class SetupCheck(
     private async Task<SetupFailureReason?> CallbackReasonAsync(
         WhisparrBinding binding, CancellationToken ct)
     {
-        RegistrationStatus status;
-        try
-        {
-            status = (await notifications.ReadAsync(binding, ct).ConfigureAwait(false)).Status;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.SetupReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return SetupFailureReason.RegistrationUnreadable;
-        }
-
-        if (status is RegistrationStatus.NotCheckedYet)
+        var read = await Containment.AnswerOrNullAsync(
+            () => notifications.ReadAsync(binding, ct), "a setup check", binding, whisparr.Log, ct)
+            .ConfigureAwait(false);
+        if (read?.Status is not { } status || status is RegistrationStatus.NotCheckedYet)
         {
             return SetupFailureReason.RegistrationUnreadable;
         }
@@ -274,18 +266,8 @@ internal sealed class SetupCheck(
     // Null where no answer arrived. The readers above refuse on null as on any unreadable body.
     private async Task<string?> BodyOfAsync(
         Func<Task<WhisparrResponse>> read, WhisparrBinding binding, CancellationToken ct)
-    {
-        try
-        {
-            return (await read().ConfigureAwait(false)).Body;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.SetupReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return null;
-        }
-    }
+        => (await Containment.AnswerOrNullAsync(read, "a setup check", binding, whisparr.Log, ct)
+            .ConfigureAwait(false))?.Body;
 
     internal static SetupCheckItem Item(SetupCheckKind kind, SetupFailureReason? reason)
         => new(

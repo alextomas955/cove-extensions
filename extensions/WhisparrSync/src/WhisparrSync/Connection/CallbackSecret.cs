@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Connection;
 

@@ -5,6 +5,7 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Import;

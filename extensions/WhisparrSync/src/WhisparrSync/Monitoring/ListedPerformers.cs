@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;

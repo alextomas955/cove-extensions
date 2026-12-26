@@ -9,12 +9,12 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -205,19 +205,14 @@ public sealed partial class WhisparrSync
             return TrackAnswer(read.Refusal);
         }
 
-        WhisparrResponse answered;
-        try
+        var answered = await Containment.AnswerOrNullAsync(
+            () => target.Instance.TrackCatalogueAsync(entityKind, foreignId, defaults, ct),
+            "the add of a studio or performer",
+            target.Binding,
+            log,
+            ct).ConfigureAwait(false);
+        if (answered is null)
         {
-            answered = await target.Instance
-                .TrackCatalogueAsync(entityKind, foreignId, defaults, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.TrackRequestContained(
-                log,
-                WhisparrSyncLog.Classify(failure),
-                target.Binding.BaseAddress.Host);
             return TrackAnswer(MonitorRefusalKind.DidNotReachWhisparr);
         }
 

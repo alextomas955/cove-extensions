@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 

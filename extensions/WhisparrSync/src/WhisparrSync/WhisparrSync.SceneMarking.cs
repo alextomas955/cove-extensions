@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
@@ -220,17 +221,18 @@ public sealed partial class WhisparrSync
     private async Task<SceneExclusionLookup> ReadExclusionBeforeActingAsync(
         MonitoringTarget target, string foreignId, CancellationToken ct)
     {
-        try
+        var listed = await Containment.AnswerOrNullAsync(
+            () => target.Instance.FindSceneExclusionAsync(foreignId, ct),
+            "its exclusion list",
+            target.Binding,
+            _log,
+            ct).ConfigureAwait(false);
+        if (listed is null)
         {
-            return await target.Instance.FindSceneExclusionAsync(foreignId, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                _log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
             target.Unanswered.NotAnswered();
-            return SceneExclusionLookup.DidNotComplete;
         }
+
+        return listed ?? SceneExclusionLookup.DidNotComplete;
     }
 
     // Whisparr turns down an add for a scene released before the date its studio or performer is

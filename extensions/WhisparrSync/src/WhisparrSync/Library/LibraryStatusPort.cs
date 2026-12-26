@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
@@ -179,14 +180,13 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            Contained(binding, failure);
+            WhisparrSyncLog.NoUsableAnswer(
+                log,
+                LogLevel.Warning,
+                Containment.Entities,
+                binding.BaseAddress.Host,
+                WhisparrSyncLog.Classify(failure));
             return (null, RefusalOf((int?)(failure as HttpRequestException)?.StatusCode));
         }
     }
-
-    // One line per contained failure, naming its classification and the host, so a page of badges
-    // that drew nothing leaves a trace.
-    private void Contained(WhisparrBinding binding, Exception failure)
-        => WhisparrSyncLog.MonitoringRequestContained(
-            log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
 }

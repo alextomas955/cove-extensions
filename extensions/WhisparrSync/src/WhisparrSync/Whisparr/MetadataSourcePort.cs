@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Whisparr;
@@ -63,11 +64,12 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
                 binding.Instance,
                 StringComparison.OrdinalIgnoreCase);
             var classified = WhisparrSyncLog.Classify(failure);
-            WhisparrSyncLog.MetadataSourceReadContained(
+            WhisparrSyncLog.NoUsableAnswer(
                 log,
                 repeated ? LogLevel.Debug : LogLevel.Warning,
-                classified,
-                binding.BaseAddress.Host);
+                "its metadata source",
+                binding.BaseAddress.Host,
+                classified);
             return new MetadataSourceReading(null, Answered: false);
         }
 

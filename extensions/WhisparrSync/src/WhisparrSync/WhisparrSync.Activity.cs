@@ -10,7 +10,7 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Whisparr;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync;
 
@@ -44,19 +44,14 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(new WhisparrActivityView(null, lastImport));
         }
 
-        WhisparrResponse answered;
-        try
-        {
-            answered = await whisparr.Instances(binding).ReadQueueStatusAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.QueueStatusReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return TypedResults.Ok(new WhisparrActivityView(null, lastImport));
-        }
+        var answered = await Containment.AnswerOrNullAsync(
+            () => whisparr.Instances(binding).ReadQueueStatusAsync(ct),
+            "the length of its queue",
+            binding,
+            whisparr.Log,
+            ct).ConfigureAwait(false);
 
-        int? count = answered.Outcome() is MonitorRefusalKind.None
+        int? count = answered?.Outcome() is MonitorRefusalKind.None
             && ObjectIn(answered.Body)?["totalCount"] is JsonValue value
             && value.TryGetValue<int>(out var read)
             && read >= 0

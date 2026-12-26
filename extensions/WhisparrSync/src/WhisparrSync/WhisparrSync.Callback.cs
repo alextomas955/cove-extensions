@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Diagnostics;
 
 // No template here takes an API key or an address: an address may carry credentials in its
 // user-info, and a log sink is durable and readable. A host name carries none and is enough to
@@ -54,20 +54,6 @@ internal static partial class WhisparrSyncLog
     internal static partial void ImportEventTypeIgnored(
         ILogger logger,
         string eventType);
-
-    [LoggerMessage(
-        EventId = 2105, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] reading Whisparr's declared root folders from {Host} produced no response")]
-    internal static partial void ReportedRootReadFailed(
-        ILogger logger,
-        string host);
-
-    [LoggerMessage(
-        EventId = 2131, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] asking Whisparr at {Host} what it holds at a candidate path produced no response")]
-    internal static partial void FolderProbeFailed(
-        ILogger logger,
-        string host);
 
     // Warning for the pass that starts a refusal, Debug for each pass that repeats it.
     [LoggerMessage(
@@ -130,13 +116,13 @@ internal static partial class WhisparrSyncLog
         ILogger logger,
         string failure);
 
+    // Subject is what the request was about, in words that name no scene and no path. The level is
+    // Debug where an instance that is down is asked again.
     [LoggerMessage(
-        EventId = 2117, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a monitoring request to Whisparr at {Host} produced no response ({Failure})")]
-    internal static partial void MonitoringRequestContained(
-        ILogger logger,
-        string failure,
-        string host);
+        EventId = 2117,
+        Message = "[WhisparrSync] Whisparr at {Host} gave no usable answer about {Subject} ({Failure})")]
+    internal static partial void NoUsableAnswer(
+        ILogger logger, LogLevel level, string subject, string host, string failure);
 
     // Never the body: the value that passed the bound is the one that must not travel.
     [LoggerMessage(
@@ -174,7 +160,6 @@ internal static partial class WhisparrSyncLog
         EventId = 2145, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the count after a library sync could not be finished ({Failure}); the sync itself finished")]
     internal static partial void CountAfterSyncDidNotFinish(ILogger logger, string failure);
-
 
     [LoggerMessage(
         EventId = 2116, Level = LogLevel.Warning,
@@ -217,77 +202,10 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] the scene list of a studio or performer was not read from Whisparr ({Failure}); none of its scenes is known")]
     internal static partial void WorksReadContained(ILogger logger, string failure);
 
-
-    [LoggerMessage(
-        EventId = 2135, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a catalogue tracking add to Whisparr at {Host} was contained ({Failure}); nothing was started")]
-    internal static partial void TrackRequestContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    // Warning when an instance first stops answering, Debug while it stays down.
-    [LoggerMessage(
-        EventId = 2137,
-        Message = "[WhisparrSync] the metadata source read from Whisparr at {Host} was contained ({Failure}); no scene was identified")]
-    internal static partial void MetadataSourceReadContained(
-        ILogger logger,
-        LogLevel level,
-        string failure,
-        string host);
-
-    [LoggerMessage(
-        EventId = 2138, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the exclusion list read from Whisparr at {Host} was contained ({Failure}); no exclusion was found")]
-    internal static partial void ExclusionsReadContained(
-        ILogger logger,
-        string failure,
-        string host);
-
     [LoggerMessage(
         EventId = 2139, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
     internal static partial void NotificationAnswerUnreadable(ILogger logger, int status);
-
-    [LoggerMessage(
-        EventId = 2142, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the command list read from Whisparr at {Host} was contained ({Failure}); the run did not wait for a catalogue read")]
-    internal static partial void CommandListReadContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    [LoggerMessage(
-        EventId = 2144, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a setup check read from Whisparr at {Host} was contained ({Failure}); the check fails")]
-    internal static partial void SetupReadContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    [LoggerMessage(
-        EventId = 2149, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the queue read from Whisparr at {Host} was contained ({Failure}); no download stage is shown")]
-    internal static partial void QueueReadContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    [LoggerMessage(
-        EventId = 2146, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the health read from Whisparr at {Host} was contained ({Failure}); no health message is shown")]
-    internal static partial void HealthReadContained(
-        ILogger logger,
-        string failure,
-        string host);
-
-    [LoggerMessage(
-        EventId = 2147, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the queue status read from Whisparr at {Host} was contained ({Failure}); no queue count is shown")]
-    internal static partial void QueueStatusReadContained(
-        ILogger logger,
-        string failure,
-        string host);
 
     [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
@@ -343,11 +261,6 @@ internal static partial class WhisparrSyncLog
         EventId = 2160, Level = LogLevel.Warning,
         Message = "[WhisparrSync] checking that Whisparr can still reach Cove failed; the next catch-up pass tries again")]
     internal static partial void CallbackRepairFaulted(ILogger logger, Exception failure);
-
-    [LoggerMessage(
-        EventId = 2161, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] reading Whisparr's quality profiles from {Host} produced no response")]
-    internal static partial void QualityProfileReadFailed(ILogger logger, string host);
 
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a

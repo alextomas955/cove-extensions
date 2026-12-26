@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -151,8 +152,7 @@ internal sealed partial class WhisparrInstance
             }
         }
 
-        WhisparrSyncLog.ExclusionsReadContained(
-            log, $"answered {answered.StatusCode} with no list it could read", binding.BaseAddress.Host);
+        NoUsableAnswer("its exclusion list", $"answered {answered.StatusCode} with no list it could read");
         return SceneExclusionLookup.DidNotComplete;
     }
 
@@ -185,8 +185,7 @@ internal sealed partial class WhisparrInstance
         catch (Exception failure)
             when (failure is JsonException || OutboundFailure.Contained(failure, ct))
         {
-            WhisparrSyncLog.ExclusionsReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
+            NoUsableAnswer("its exclusion list", WhisparrSyncLog.Classify(failure));
             return (false, failure is JsonException ? status : null);
         }
     }
@@ -196,10 +195,7 @@ internal sealed partial class WhisparrInstance
     {
         if (!response.IsSuccessStatusCode)
         {
-            WhisparrSyncLog.ExclusionsReadContained(
-                log,
-                $"answered {(int)response.StatusCode}",
-                binding.BaseAddress.Host);
+            NoUsableAnswer("its exclusion list", $"answered {(int)response.StatusCode}");
             return false;
         }
 

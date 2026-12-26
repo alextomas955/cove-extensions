@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;

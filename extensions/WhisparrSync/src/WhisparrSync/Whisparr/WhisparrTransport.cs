@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 

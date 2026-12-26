@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
@@ -316,20 +317,16 @@ internal sealed class FolderAddressPort(
             return (null, false);
         }
 
-        WhisparrResponse answer;
-        try
-        {
-            answer = await target.Filesystem
-                .ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.FolderProbeFailed(log, target.Binding.BaseAddress.Host);
-            return (null, true);
-        }
+        var answer = await Containment.AnswerOrNullAsync(
+            () => target.Filesystem.ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct),
+            "a folder of the library",
+            target.Binding,
+            log,
+            ct).ConfigureAwait(false);
 
-        return (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
+        return answer is null
+            ? (null, true)
+            : (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
     }
 
     // Returns null where the body is not a listing: an answer past the client's read bound, an

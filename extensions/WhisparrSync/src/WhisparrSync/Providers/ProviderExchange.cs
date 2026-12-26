@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;

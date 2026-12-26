@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;

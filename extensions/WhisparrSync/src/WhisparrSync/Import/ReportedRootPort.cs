@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -78,23 +79,13 @@ internal sealed class ReportedRootPort(
             return held;
         }
 
-        WhisparrResponse response;
-        try
+        var response = await Containment.AnswerOrNullAsync(
+            () => instances(binding).ReadRootFoldersAsync(ct), "its root folders", binding, log, ct)
+            .ConfigureAwait(false);
+        if (response is null || RootsIn(response) is not { } roots)
         {
-            response = await instances(binding).ReadRootFoldersAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.ReportedRootReadFailed(log, binding.BaseAddress.Host);
-
             // Held, so a burst of deliveries during an outage does not re-pay the client's timeout
             // and retry once per file inside the inbound request pipeline.
-            cache.HoldNothingToRead(binding.Instance);
-            return null;
-        }
-
-        if (RootsIn(response) is not { } roots)
-        {
             cache.HoldNothingToRead(binding.Instance);
             return null;
         }

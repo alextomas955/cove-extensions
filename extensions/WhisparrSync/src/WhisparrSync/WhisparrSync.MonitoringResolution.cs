@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
@@ -255,19 +256,20 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        try
+        var answered = await Containment.AnswerOrNullAsync(
+            async () => Tuple.Create(await read().ConfigureAwait(false)),
+            Containment.Entities,
+            target.Binding,
+            log,
+            ct).ConfigureAwait(false);
+        if (answered is null)
         {
-            var answered = await read().ConfigureAwait(false);
-            target.Unanswered.Answered();
-            return answered;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
             target.Unanswered.NotAnswered();
             return dropped;
         }
+
+        target.Unanswered.Answered();
+        return answered.Item1;
     }
 
     private static Func<string, CancellationToken, Task<AddressedFolder>> AgreedRootThrough(
