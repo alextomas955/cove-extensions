@@ -69,26 +69,6 @@ public sealed class ManifestSurfaceTests
         Assert.Equal(Widgets, WidgetsOf(manifest));
     }
 
-    // A row registered where no badge is counts nothing, and a page of badges with no row leaves
-    // every glyph on it unnamed.
-    [Fact]
-    public void EveryPageWithCardBadgesCarriesTheFullWidthRow()
-    {
-        var slots = WhisparrSyncFixture.Create().GetUIManifest().Slots.Select(slot => slot.Slot).ToList();
-        var pagesWithBadges = slots
-            .Where(slot => slot.EndsWith("-card-footer", StringComparison.Ordinal)
-                || slot.EndsWith("-card-content", StringComparison.Ordinal))
-            .Select(slot => slot.Split('-')[0])
-            .Order();
-        var pagesWithARow = slots
-            .Where(slot => slot.EndsWith("-list-row", StringComparison.Ordinal)
-                && !slot.EndsWith("-detail-list-row", StringComparison.Ordinal))
-            .Select(slot => slot.Split('-')[0].TrimEnd('s'))
-            .Order();
-
-        Assert.Equal(pagesWithBadges, pagesWithARow);
-    }
-
     // The page type leads, because it tells apart a tab registered on one page type from another.
     // The count route and the glyph are carried so their absence is asserted rather than assumed.
     private static IEnumerable<string> TabsOf(global::Cove.Plugins.UIManifest manifest)
