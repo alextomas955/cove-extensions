@@ -10,15 +10,15 @@ using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Missing;
 
-public sealed partial class WhisparrSync
+/// <summary>The routes that monitor or unmonitor every scene of the Missing tab.</summary>
+internal static class MissingMonitorAllEndpoints
 {
-    private static void MapMissingMonitorAllEndpoints(IEndpointRouteBuilder endpoints)
+    internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/monitor-all",
             ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,

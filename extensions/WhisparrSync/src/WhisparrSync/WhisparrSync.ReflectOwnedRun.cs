@@ -65,10 +65,10 @@ public sealed partial class WhisparrSync
             };
             if (markListed && run.Ending is RunEnding.Reached)
             {
-                var marked = await owner.MarkListedScenesAsync(
+                var marked = await services.GetRequiredService<ListedSceneMarker>()
+                    .RunAsync(
                         new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
                         checkedAddress,
-                        services,
                         progress: null,
                         ct)
                     .ConfigureAwait(false);

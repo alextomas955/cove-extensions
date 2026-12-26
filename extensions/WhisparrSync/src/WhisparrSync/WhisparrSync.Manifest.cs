@@ -1,6 +1,7 @@
 using Cove.Core.Auth;
 using Cove.Plugins;
 using WhisparrSync.Api;
+using WhisparrSync.Missing;
 
 namespace WhisparrSync;
 
@@ -18,7 +19,7 @@ public sealed partial class WhisparrSync
     // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
     // {coveId} for the binding every entity route shares.
     private string MissingCountEndpointFor(string kind)
-        => (Identity.RouteBase + MissingCountRoute)
+        => (Identity.RouteBase + MissingEndpoints.CountRoute)
             .Replace("{kind}", kind, StringComparison.Ordinal)
             .Replace("{coveId}", "{entityId}", StringComparison.Ordinal);
 

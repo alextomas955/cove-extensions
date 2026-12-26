@@ -11,15 +11,15 @@ using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Missing;
 
-public sealed partial class WhisparrSync
+/// <summary>The route that runs one action on a selection of missing scenes.</summary>
+internal static class MissingBulkEndpoints
 {
-    private static void MapMissingBulkEndpoints(IEndpointRouteBuilder endpoints)
+    internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/bulk-monitor",
             ([AsParameters] EntityRoute route, MissingBulkRequest request,

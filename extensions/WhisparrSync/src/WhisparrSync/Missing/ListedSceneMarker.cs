@@ -1,48 +1,29 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Api;
+using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
-using WhisparrSync.Jobs;
-using WhisparrSync.Missing;
 using WhisparrSync.Providers;
-using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Missing;
 
-public sealed partial class WhisparrSync
+/// <summary>Marks the scenes Whisparr lists for one studio or performer.</summary>
+internal sealed class ListedSceneMarker(
+    SceneMarker marker,
+    WhisparrTargets targets,
+    ProviderEndpointPort endpoints,
+    MissingPagePlanner planner,
+    InstanceCatalogueCache cache,
+    ILogger<ListedSceneMarker> log)
 {
-    private sealed class MissingListJob(
-        WhisparrSync owner, IServiceProvider services, SetupRecheck setup)
-    {
-        internal async Task RunAsync(
-            MissingMonitorAllBatch batch, CoreJobProgress progress, CancellationToken ct)
-        {
-            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-            if (refused is not null)
-            {
-                throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-            }
-
-            var run = await owner.MarkListedScenesAsync(batch, checkedAddress, services, progress, ct)
-                .ConfigureAwait(false);
-
-            new RunReport(MissingBulkJob.SummaryOf(run, batch.Verb), run.Ending)
-            {
-                NothingWorked = run.NothingWorked,
-            }.End(progress, ct);
-        }
-    }
-
     // Reached by the Monitor all and Unmonitor all runs, and by monitoring an entity the instance
     // already held, whose listed scenes the entity's own flag does not reach. progress is null for the
     // second, whose run reports units of its own.
-    private async Task<MissingBulkRun> MarkListedScenesAsync(
+    internal async Task<MissingBulkRun> RunAsync(
         MissingMonitorAllBatch batch,
         string? checkedAddress,
-        IServiceProvider services,
         CoreJobProgress? progress,
         CancellationToken ct)
     {
@@ -57,34 +38,31 @@ public sealed partial class WhisparrSync
             // The run wrote to the instance, so what the catalogue held describes a state that has
             // moved. Left held, the page read after this run draws the flags from before it. A run
             // that threw may have written first.
-            services.GetRequiredService<InstanceCatalogueCache>().Forget();
+            cache.Forget();
         }
 
         // The scenes come from the entity's own catalogue on the instance, so this run's are
         // normally ones it already holds a row for and marking one is a flip of that row.
-        Task<SceneMarking> AimAsync(CancellationToken runCt)
-            => ComposeSceneMarkAsync(
-                batch.Kind, batch.CoveId, batch.Verb, checkedAddress, services, runCt);
+        async Task<SceneMarking> AimAsync(CancellationToken runCt)
+            => await targets.ResolveForRunAsync(checkedAddress, runCt).ConfigureAwait(false) is { } target
+                ? await marker.ComposeAsync(batch.Kind, batch.CoveId, batch.Verb, target, runCt)
+                    .ConfigureAwait(false)
+                : SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
 
         Task<IReadOnlyList<string>?> ReadScenesAsync(CancellationToken runCt)
-            => ReadMonitorAllScenesAsync(services, batch, checkedAddress, _log, runCt);
+            => ReadListedAsync(batch, checkedAddress, runCt);
     }
 
     // Null where the set could not be derived. It uses the same request shape as the grid's read,
     // so the run marks what the reader was looking at. No ordering is asked for: an ordering decides
     // which page a scene lands on and not whether it is in the set.
-    private static async Task<IReadOnlyList<string>?> ReadMonitorAllScenesAsync(
-        IServiceProvider services,
+    private async Task<IReadOnlyList<string>?> ReadListedAsync(
         MissingMonitorAllBatch batch,
         string? checkedAddress,
-        ILogger log,
         CancellationToken ct)
     {
-        var (context, _) = MissingContextOf(
-            await services.GetRequiredService<WhisparrTargets>()
-                .ResolveForRunAsync(checkedAddress, ct)
-                .ConfigureAwait(false),
-            services.GetRequiredService<ProviderEndpointPort>());
+        var (context, _) = MissingPageContext.Of(
+            await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false), endpoints);
         if (context is null)
         {
             return null;
@@ -116,10 +94,7 @@ public sealed partial class WhisparrSync
 
         try
         {
-            return await services
-                .GetRequiredService<MissingPagePlanner>()
-                .NarrowedSceneIdsAsync(request, context, ct)
-                .ConfigureAwait(false);
+            return await planner.NarrowedSceneIdsAsync(request, context, ct).ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {

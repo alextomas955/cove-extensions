@@ -10,6 +10,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
@@ -21,9 +22,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost("/scene/{coveId}/link-file",
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             LibraryCardIdentityPort sceneCards, JobQueue jobs, CancellationToken ct)
+             SceneReader scenes, LibraryCardIdentityPort sceneCards, JobQueue jobs, CancellationToken ct)
                 => LinkSceneFileAsync(
-                    coveId, principal, targets, sceneCards, jobs, ct))
+                    coveId, principal, targets, scenes, sceneCards, jobs, ct))
             .WithName("WhisparrSyncLinkSceneFile")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -36,6 +37,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
+            SceneReader scenes,
             LibraryCardIdentityPort sceneCards,
             JobQueue jobs,
             CancellationToken ct)
@@ -50,8 +52,8 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        var (resolved, refusal) = await ResolveSceneAsync(
-            coveId, await targets.ResolveAsync(ct).ConfigureAwait(false), sceneCards, ct).ConfigureAwait(false);
+        var (resolved, refusal) = await scenes.ResolveAsync(
+            coveId, await targets.ResolveAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         if (resolved is null)
         {
             return TypedResults.Ok(new SceneLinkEnqueued(null, refusal));

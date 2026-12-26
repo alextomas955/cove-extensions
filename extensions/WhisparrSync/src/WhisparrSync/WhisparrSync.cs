@@ -17,6 +17,7 @@ using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
+using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
@@ -144,9 +145,9 @@ public sealed partial class WhisparrSync : FullExtensionBase
     {
         services.AddSingleton(this);
         services.AddScoped<MonitorSelectionJob>();
+        services.AddScoped<SceneReader>();
+        services.AddScoped<SceneActions>();
         services.AddScoped<SceneSelectionJob>();
-        services.AddScoped<MissingSelectionJob>();
-        services.AddScoped<MissingListJob>();
         services.AddScoped<AddMyScenesJob>();
         services.AddScoped<LinkEntityFilesJob>();
         services.AddScoped<LinkSceneFileJob>();

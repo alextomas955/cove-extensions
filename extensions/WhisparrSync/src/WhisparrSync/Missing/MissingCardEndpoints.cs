@@ -11,17 +11,18 @@ using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
+using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Missing;
 
-public sealed partial class WhisparrSync
+/// <summary>The routes of one card of the Missing tab.</summary>
+internal static class MissingCardEndpoints
 {
-    private static void MapMissingCardEndpoints(IEndpointRouteBuilder endpoints)
+    internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
@@ -86,8 +87,8 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
-        if (await ExclusionRefusalAsync(
-                new SceneVerbTarget(target, providerSceneId), selection: null, ct)
+        if (await new SceneVerbTarget(target, providerSceneId)
+                .ExclusionRefusalAsync(selection: null, ct)
                 .ConfigureAwait(false) is var excluded and not SceneRefusalKind.None)
         {
             return TypedResults.Ok(CardRefused(excluded));
@@ -110,7 +111,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (defaults.Value is not { } composeWith)
         {
-            return TypedResults.Ok(CardRefused(SceneRefusalFor(defaults.Refusal.Kind)) with
+            return TypedResults.Ok(CardRefused(SceneAnswers.RefusalFor(defaults.Refusal.Kind)) with
             {
                 GoneQualityProfile = defaults.Refusal.GoneQualityProfile,
                 LibraryPath = defaults.Refusal.LibraryPath,
@@ -235,7 +236,7 @@ public sealed partial class WhisparrSync
         MissingSceneState asked, WhisparrAnswer answered)
         => answered.Taken
             ? new MissingSceneActionResult(asked, SceneRefusalKind.None, SearchIsWithWhisparr: false)
-            : CardRefused(SceneRefusalFor(Refusal.OfWrite(answered)));
+            : CardRefused(SceneAnswers.RefusalFor(Refusal.OfWrite(answered)));
 
     // The one verb on this surface that can make an instance download. The command names the
     // instance's own scene identifier and the browser holds only the provider's, so the scene is
@@ -272,19 +273,19 @@ public sealed partial class WhisparrSync
         }
 
         var resolved = new SceneVerbTarget(target, providerSceneId);
-        if (await ReadSceneRowAsync(resolved, ct).ConfigureAwait(false) is not { } scene)
+        if (await resolved.ReadRowAsync(ct).ConfigureAwait(false) is not { } scene)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         if (scene.State != MissingSceneState.NotAdded
-            && await ExclusionRefusalAsync(resolved, selection: null, ct).ConfigureAwait(false)
+            && await resolved.ExclusionRefusalAsync(selection: null, ct).ConfigureAwait(false)
                 is var excluded and not SceneRefusalKind.None)
         {
             return TypedResults.Ok(CardRefused(excluded));
         }
 
-        var outcome = await SearchRowAsync(scene, target, ct).ConfigureAwait(false);
+        var outcome = await SceneSearch.SearchRowAsync(scene, target, ct).ConfigureAwait(false);
         if (outcome == SceneSearchOutcome.NoEntry)
         {
             // The held copy names a scene Whisparr no longer holds, so the next read reaches the

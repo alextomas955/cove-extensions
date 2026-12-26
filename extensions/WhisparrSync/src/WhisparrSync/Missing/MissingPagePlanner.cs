@@ -28,7 +28,22 @@ internal sealed record MissingPageContext(
     MetadataSource Source,
     ResolvedProvider? Provider,
     WhisparrInstance Instance,
-    Uri PageAddress);
+    Uri PageAddress)
+{
+    // Null beside the refusal where no connection is configured, or where the instance did not say
+    // which metadata source it reads: without the source no identifier can be resolved.
+    internal static (MissingPageContext? Context, MissingRefusalKind Refusal) Of(
+        WhisparrTarget? target, ProviderEndpointPort endpoints)
+        => target switch
+        {
+            null => (null, MissingRefusalKind.NoInstanceConnected),
+            { Source: { } source } => (
+                new MissingPageContext(
+                    source, endpoints.Resolve(source), target.Instance, target.PageAddress),
+                MissingRefusalKind.None),
+            _ => (null, MissingRefusalKind.WhisparrCatalogueNotRead),
+        };
+}
 
 // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before it
 // is paged, so a page inside the range is full and nothing is fetched to fill one.

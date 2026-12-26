@@ -8,14 +8,14 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Scene;
 
-public sealed partial class WhisparrSync
+/// <summary>The route that runs one action on a selection of scenes.</summary>
+internal static class SceneBatchEndpoints
 {
-    private static void MapSceneBatchEndpoints(IEndpointRouteBuilder endpoints)
+    internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/scenes/batch",
             (SceneBatchRequest request, ICurrentPrincipalAccessor principal, JobQueue jobs)

@@ -17,6 +17,11 @@ internal static class MissingServiceRegistration
         services.AddScoped<EntityNamePort>();
         services.AddScoped<MissingIdentityResolver>();
         services.AddScoped<MissingPagePlanner>();
+        services.AddScoped<MissingEndpoints>();
+        services.AddScoped<SceneMarker>();
+        services.AddScoped<ListedSceneMarker>();
+        services.AddScoped<MissingSelectionJob>();
+        services.AddScoped<MissingListJob>();
         return services;
     }
 }

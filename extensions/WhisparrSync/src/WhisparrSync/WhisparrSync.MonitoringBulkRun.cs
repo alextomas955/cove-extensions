@@ -388,11 +388,10 @@ public sealed partial class WhisparrSync
         {
             foreach (var coveId in _unmarked)
             {
-                var run = await owner
-                    .MarkListedScenesAsync(
+                var run = await services.GetRequiredService<ListedSceneMarker>()
+                    .RunAsync(
                         new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
                         checkedAddress,
-                        services,
                         progress: null,
                         ct)
                     .ConfigureAwait(false);

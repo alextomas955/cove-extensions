@@ -1,30 +1,15 @@
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Missing;
 
-public sealed partial class WhisparrSync
+/// <summary>Marks the scenes of one studio or performer as monitored or not, or adds them.</summary>
+internal sealed class SceneMarker(AddDefaultsResolver adds, MissingIdentityResolver identities)
 {
-    private static async Task<SceneMarking> ComposeSceneMarkAsync(
-        WhisparrEntityKind owningKind,
-        int owningId,
-        MissingBulkVerb verb,
-        string? checkedAddress,
-        IServiceProvider services,
-        CancellationToken runCt)
-        => await services.GetRequiredService<WhisparrTargets>()
-                .ResolveForRunAsync(checkedAddress, runCt)
-                .ConfigureAwait(false) is { } target
-            ? await ComposeSceneMarkAsync(owningKind, owningId, verb, target, services, runCt)
-                .ConfigureAwait(false)
-            : SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
-
     // How one marking run marks, whether its scenes came from a selection or from a whole catalogue.
     // Marking is a flip of the row the instance already holds wherever its catalogue names one. The
     // rows come from the entity's own catalogue as the instance holds it when the run starts, not
@@ -35,12 +20,11 @@ public sealed partial class WhisparrSync
     // The add carries the scenes the catalogue names no row for, and only a monitoring run carries
     // it: such a scene was never asked for, so an unmonitoring run sends nothing for it. An add that
     // could not be composed stops none of the flips.
-    private static async Task<SceneMarking> ComposeSceneMarkAsync(
+    internal async Task<SceneMarking> ComposeAsync(
         WhisparrEntityKind owningKind,
         int owningId,
         MissingBulkVerb verb,
         WhisparrTarget target,
-        IServiceProvider services,
         CancellationToken runCt)
     {
         if (target.Source is not { } source)
@@ -50,11 +34,11 @@ public sealed partial class WhisparrSync
 
         var monitored = verb == MissingBulkVerb.Monitor;
         var adding = monitored
-            ? await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
+            ? await ComposeAddAsync(owningKind, owningId, target, runCt)
                 .ConfigureAwait(false)
             : default;
 
-        var held = await ReadHeldRowsAsync(owningKind, owningId, source, target, services, runCt)
+        var held = await ReadHeldRowsAsync(owningKind, owningId, source, target, runCt)
             .ConfigureAwait(false);
 
         if (held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead)
@@ -112,16 +96,15 @@ public sealed partial class WhisparrSync
     // draw from. The identifier is resolved as the tab resolves it, by name where the library stores
     // none. An entity neither way identified has no catalogue there, so it answers as one the instance
     // does not hold.
-    private static async Task<Resolved<Dictionary<string, WhisparrCatalogueScene>>>
+    internal async Task<Resolved<Dictionary<string, WhisparrCatalogueScene>>>
         ReadHeldRowsAsync(
             WhisparrEntityKind owning,
             int owningId,
             MetadataSource source,
             WhisparrTarget target,
-            IServiceProvider services,
             CancellationToken runCt)
     {
-        var identity = await services.GetRequiredService<MissingIdentityResolver>()
+        var identity = await identities
             .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
         if (identity.ProviderEntityId is not { Length: > 0 } foreignId)
         {
@@ -158,14 +141,13 @@ public sealed partial class WhisparrSync
     //
     // Composed once for the run rather than once per scene. The agreement is cached per library root,
     // but a per-scene composition would still repeat the counts for every scene in a page.
-    private static async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeSceneAddAsync(
+    private async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeAddAsync(
         WhisparrEntityKind owningKind,
         int owningId,
         WhisparrTarget target,
-        IServiceProvider services,
         CancellationToken runCt)
     {
-        var defaults = await services.GetRequiredService<AddDefaultsResolver>()
+        var defaults = await adds
             .ForEntityInRunAsync(target, new MonitoredEntity(owningKind, owningId), runCt)
             .ConfigureAwait(false);
         if (defaults.Value is not { } composeWith)

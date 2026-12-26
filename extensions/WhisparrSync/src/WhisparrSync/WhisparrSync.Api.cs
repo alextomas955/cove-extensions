@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Jobs;
+using WhisparrSync.Missing;
+using WhisparrSync.Scene;
 
 namespace WhisparrSync;
 
@@ -33,14 +35,14 @@ public sealed partial class WhisparrSync
         MapAddAllMissingEndpoints(Slice());
         MapMonitoringBulkEndpoints(Slice());
         JobStatusEndpoints.Map(Slice());
-        MapMissingEndpoints(Slice());
-        MapMissingBulkEndpoints(Slice());
+        MissingEndpoints.Map(Slice());
+        MissingBulkEndpoints.Map(Slice());
         MapMissingTrackEndpoints(Slice());
-        MapMissingMonitorAllEndpoints(Slice());
-        MapMissingCardEndpoints(Slice());
-        MapSceneEndpoints(Slice());
+        MissingMonitorAllEndpoints.Map(Slice());
+        MissingCardEndpoints.Map(Slice());
+        SceneEndpoints.Map(Slice());
         MapSceneLinkEndpoints(Slice());
-        MapSceneBatchEndpoints(Slice());
+        SceneBatchEndpoints.Map(Slice());
         MapLibraryStatusEndpoints(Slice());
         MapSyncLibraryEndpoints(Slice());
         MapCallbackEndpoints(Slice());
