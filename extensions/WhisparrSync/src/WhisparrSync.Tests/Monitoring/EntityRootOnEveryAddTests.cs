@@ -314,7 +314,46 @@ public sealed class EntityRootOnEveryAddTests
         Assert.Equal(MissingTrackOutcome.NoRootFolderInThisLibraryPath, tracked.Outcome);
         Assert.Equal(MissingSceneActionRefusal.NoRootFolderInThisLibraryPath, card.Refusal);
         Assert.Equal(SceneRefusalKind.NoRootFolderInThisLibraryPath, scene.Refusal);
+        Assert.Equal(
+            Enumerable.Repeat(SecondInstanceRoot, 4),
+            [monitored.LibraryPath, tracked.LibraryPath, card.LibraryPath, scene.LibraryPath]);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public async Task AddMyScenesInALibraryPathWithNoRootFolderNamesThePathAndStartsNoJob()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            studioRead: HeldStudio, instanceRoots: [FirstInstanceRoot]);
+        await fixture.StateTheLibraryPathAsync();
+
+        var answered = await fixture.Host.AddAllMissingViewAsync("studio", fixture.StudioId);
+
+        Assert.Equal(
+            new AddAllMissingEnqueued(
+                null, MonitorRefusalKind.NoRootFolderInThisLibraryPath, SecondInstanceRoot),
+            answered);
+    }
+
+    [Fact]
+    public async Task AJobInALibraryPathWithNoRootFolderNamesThePath()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(instanceRoots: [FirstInstanceRoot]);
+        await fixture.StateTheLibraryPathAsync();
+        var progress = new RecordingJobProgress();
+
+        (await fixture.Host.PostRawAsync(
+            "studio",
+            fixture.StudioId,
+            "missing/bulk-monitor",
+            $$"""{"providerSceneIds":["{{FirstScene}}"],"verb":"monitor"}""")).EnsureSuccessStatusCode();
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => fixture.Host.RunEnqueuedBatchAsync(progress));
+
+        Assert.Equal(
+            $"Nothing was monitored. Whisparr has no root folder for {SecondInstanceRoot}. Add one in "
+                + "Whisparr's Settings → Media Management.",
+            progress.Summaries[^1]);
     }
 
     // Whisparr stores a root folder as it was typed. Where file names ignore case, that can differ

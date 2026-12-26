@@ -72,7 +72,11 @@ public enum MissingTrackOutcome
 }
 
 /// <summary>What the add answered.</summary>
-public sealed record MissingTrackResult(MissingTrackOutcome Outcome);
+/// <remarks>
+/// <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of the
+/// instance in it. It is null beside every other outcome.
+/// </remarks>
+public sealed record MissingTrackResult(MissingTrackOutcome Outcome, string? LibraryPath = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -348,8 +352,12 @@ public sealed record MissingPageView(
 public sealed record MissingCountView(int? Count);
 
 /// <summary>What one card's verb produced.</summary>
+/// <remarks>
+/// <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of the
+/// instance in it. It is null beside every other refusal.
+/// </remarks>
 public sealed record MissingSceneActionResult(
-    MissingSceneState State, MissingSceneActionRefusal Refusal);
+    MissingSceneState State, MissingSceneActionRefusal Refusal, string? LibraryPath = null);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

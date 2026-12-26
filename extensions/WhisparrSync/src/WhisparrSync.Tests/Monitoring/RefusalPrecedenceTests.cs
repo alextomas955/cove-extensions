@@ -168,7 +168,7 @@ public sealed class RefusalPrecedenceTests
             (_, _, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(
                 new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
-            TestContext.Current.CancellationToken)).Refusal;
+            TestContext.Current.CancellationToken)).Refusal.Kind;
 
     private static async Task<MonitorRefusalKind> TheKindALibraryPathWithNoRootFolderProducesAsync()
         => (await EntityRootStep.ComposeAsync(
@@ -177,13 +177,13 @@ public sealed class RefusalPrecedenceTests
             ["G:/Downloads/P"],
             (_, _, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(new AddressedFolder("/downloads", null, coveRoot, [])),
-            TestContext.Current.CancellationToken)).Refusal;
+            TestContext.Current.CancellationToken)).Refusal.Kind;
 
     private static Task<MonitorRefusalKind> TheKindAnEmptyProfileListProducesAsync()
-        => Task.FromResult(AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal);
+        => Task.FromResult(AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal.Kind);
 
     private static Task<MonitorRefusalKind> TheKindAnEmptyRootFolderListProducesAsync()
-        => Task.FromResult(AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal);
+        => Task.FromResult(AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal.Kind);
 
     private static Task<MonitorRefusalKind> TheKindAnAnswerTheInstanceDeclinedProducesAsync()
         => Task.FromResult(WhisparrResponse.OutcomeOf(409));

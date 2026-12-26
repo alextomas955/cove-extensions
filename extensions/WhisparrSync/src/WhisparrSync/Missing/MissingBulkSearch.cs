@@ -1,6 +1,6 @@
 using System.Globalization;
-using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Missing;
 
@@ -33,9 +33,9 @@ internal sealed record MissingBulkSearchRun(
     IReadOnlyCollection<string> Searched,
     int WithoutAnEntry = 0,
     int Excluded = 0,
-    MonitorRefusalKind Refusal = MonitorRefusalKind.None)
+    Refusal Refusal = default)
 {
-    internal static MissingBulkSearchRun NotStarted(MonitorRefusalKind refusal)
+    internal static MissingBulkSearchRun NotStarted(Refusal refusal)
         => new(MissingBulkSearchOutcome.NotStarted, [], Refusal: refusal);
 }
 

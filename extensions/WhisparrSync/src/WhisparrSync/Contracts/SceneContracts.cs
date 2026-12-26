@@ -173,9 +173,13 @@ public sealed record SceneBatchRequest(
 /// did not confirm. It says nothing about a download: no answer here reports a file, a release or a
 /// queue.
 /// </para>
+/// <para>
+/// <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of the
+/// instance in it. It is null beside every other refusal.
+/// </para>
 /// </remarks>
 public sealed record SceneActionResult(
-    SceneRefusalKind Refusal, bool SearchIsWithWhisparr);
+    SceneRefusalKind Refusal, bool SearchIsWithWhisparr, string? LibraryPath = null);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>

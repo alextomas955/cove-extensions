@@ -1,6 +1,7 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -130,7 +131,7 @@ public sealed class EntityRootStepTests
         Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
         Assert.Equal(
             expected is null
-                ? MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                ? new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, "/mnt/data")
                 : MonitorRefusalKind.None,
             resolved.Refusal);
     }

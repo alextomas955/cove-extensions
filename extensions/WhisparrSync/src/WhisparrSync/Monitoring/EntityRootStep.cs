@@ -1,6 +1,7 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -67,7 +68,8 @@ internal static class EntityRootStep
                 chosen, atChosen, agreed, instanceRoots, countUnder, ct).ConfigureAwait(false)
                 is { } rootFolder
             ? AddDefaultsResolution.At(runWide with { RootFolderPath = rootFolder })
-            : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolderInThisLibraryPath);
+            : AddDefaultsResolution.Refused(
+                new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, agreed));
     }
 
     // Files can be in the library root and in none of its root folders: a download for a scene with no

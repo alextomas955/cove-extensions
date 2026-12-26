@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -102,8 +103,7 @@ public sealed partial class WhisparrSync
         }
     }
 
-    private static InvalidOperationException NothingAdded(
-        MonitorRefusalKind refusal, CoreJobProgress progress)
+    private static InvalidOperationException NothingAdded(Refusal refusal, CoreJobProgress progress)
         => NothingDone("Nothing was added. " + RunRefusal.SentenceFor(refusal), progress);
 
     // How a run that did nothing ends. The pages read the summary of a failed run and the host shows

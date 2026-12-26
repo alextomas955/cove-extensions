@@ -6,6 +6,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 // The SDK declares a job-progress interface of its own, and the one the host's job service hands a
@@ -350,12 +351,12 @@ public sealed partial class WhisparrSync
         }
 
         // One reason is stated beside the sum, so two different ones leave none.
-        private static MonitorRefusalKind ReasonFor(MissingBulkRun before, MissingBulkRun run)
+        private static Refusal ReasonFor(MissingBulkRun before, MissingBulkRun run)
             => (before.NotAdded, run.NotAdded) switch
             {
                 (0, _) => run.Refusal,
                 (_, 0) => before.Refusal,
-                _ => before.Refusal == run.Refusal ? run.Refusal : MonitorRefusalKind.None,
+                _ => before.Refusal == run.Refusal ? run.Refusal : default,
             };
 
         // After every entity is linked, for the reason linking waits for every monitor.

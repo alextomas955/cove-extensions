@@ -114,7 +114,10 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
-            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal)));
+            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal.Kind)) with
+            {
+                LibraryPath = defaults.Refusal.LibraryPath,
+            });
         }
 
         var added = await ContainedAsync(

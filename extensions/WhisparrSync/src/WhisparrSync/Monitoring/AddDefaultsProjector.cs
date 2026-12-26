@@ -1,13 +1,14 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-internal sealed record AddDefaultsResolution(AddDefaults? Defaults, MonitorRefusalKind Refusal)
+internal sealed record AddDefaultsResolution(AddDefaults? Defaults, Refusal Refusal)
 {
-    internal static AddDefaultsResolution Refused(MonitorRefusalKind refusal) => new(null, refusal);
+    internal static AddDefaultsResolution Refused(Refusal refusal) => new(null, refusal);
 
     internal static AddDefaultsResolution At(AddDefaults defaults)
         => new(defaults, MonitorRefusalKind.None);

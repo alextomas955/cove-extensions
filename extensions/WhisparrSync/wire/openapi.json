@@ -3523,6 +3523,12 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/MonitorRefusalKind"
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3855,6 +3861,12 @@
             ]
           },
           "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "libraryPath": {
             "type": [
               "null",
               "string"
@@ -4677,6 +4689,12 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/MissingSceneActionRefusal"
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4708,6 +4726,12 @@
         "properties": {
           "outcome": {
             "$ref": "#/components/schemas/MissingTrackOutcome"
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4931,6 +4955,12 @@
           },
           "searchIsWithWhisparr": {
             "type": "boolean"
+          },
+          "libraryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

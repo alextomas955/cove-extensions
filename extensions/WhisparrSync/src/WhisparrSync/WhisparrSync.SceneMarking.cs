@@ -5,6 +5,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -73,7 +74,7 @@ public sealed partial class WhisparrSync
                 return new SceneMarking(StopsTheRun);
         }
 
-        return new SceneMarking(MarkAsync, adding?.Refusal ?? MonitorRefusalKind.None);
+        return new SceneMarking(MarkAsync, adding?.Refusal ?? default);
 
         async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
@@ -166,7 +167,7 @@ public sealed partial class WhisparrSync
     // Add is null where no add could be composed, and Refusal says why.
     private sealed record SceneAdding(
         Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>>? Add,
-        MonitorRefusalKind Refusal);
+        Refusal Refusal);
 
     // Monitored is a scene a reader asked for by name, and its caller answers for the exclusion list.
     // Unmonitored is one of the scenes the library holds, which is left out where a person excluded it.
