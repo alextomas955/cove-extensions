@@ -1,8 +1,9 @@
 using Cove.Extensions.Shared;
 using Cove.Plugins;
-using WhisparrSync.Connection;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
@@ -71,7 +72,8 @@ public sealed partial class WhisparrSync
     {
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
-        if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
+        if (await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, ct)
                 .ConfigureAwait(false) is not { } target)
         {
             return MissingBulkSearchRun.NotStarted(MonitorRefusalKind.NotConfigured);

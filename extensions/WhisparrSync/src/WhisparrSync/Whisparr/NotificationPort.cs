@@ -36,7 +36,7 @@ public sealed record AddressTest(string CallbackAddress, string? Reason);
 /// whose address ends in it is this extension's, whatever it is named.
 /// </remarks>
 internal sealed class NotificationPort(
-    WhisparrClientSource instances, string callbackRoute, ILogger<NotificationPort> log)
+    string callbackRoute, ILogger<NotificationPort> log)
 {
     // The custom header the registration asks the instance to send the secret under, which is what
     // this product's own callbacks are recognised by.
@@ -96,17 +96,14 @@ internal sealed class NotificationPort(
     // because an address the instance cannot reach takes it longer than the transport's bound to give
     // up on, so the whole call stays within one attempt bound beside the reads and the write.
     //
-    // The secret travels in a request header the registration sets, never in the address. The
-    // binding is a parameter rather than held state: the connection is a stored setting, so an
-    // instance obtained ahead of the call would be one bound before that setting was read.
+    // The secret travels in a request header the registration sets, never in the address.
     public async Task<CallbackRegistrationOutcome> RegisterAsync(
-        WhisparrBinding binding, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
+        WhisparrInstance instance, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(instance);
         ArgumentNullException.ThrowIfNull(callbackAddresses);
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
-        var instance = instances(binding);
         var offered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
         if (offered.Outcome is WhisparrOutcome.NoAnswer)
         {
@@ -145,14 +142,13 @@ internal sealed class NotificationPort(
         }
 
         var registered = await WriteAsync(
-            instance, binding, listed, BodyFor(callbackAddresses[reached]), callbackAddresses[reached], secret, ct)
+            instance, listed, BodyFor(callbackAddresses[reached]), callbackAddresses[reached], secret, ct)
             .ConfigureAwait(false);
         return registered with { Tests = tests[..(reached + 1)] };
     }
 
     private async Task<CallbackRegistrationOutcome> WriteAsync(
         WhisparrInstance instance,
-        WhisparrBinding binding,
         JsonObject? listed,
         JsonObject body,
         string callbackAddress,
@@ -166,7 +162,7 @@ internal sealed class NotificationPort(
         // An accepted write is confirmed by the read-back. A refused update leaves the earlier entry,
         // which can hold this same address beside an older secret, so the address alone settles
         // nothing.
-        var readBack = await ReadAsync(binding, ct).ConfigureAwait(false);
+        var readBack = await ReadAsync(instance, ct).ConfigureAwait(false);
         if (readBack.Status is RegistrationStatus.NotCheckedYet)
         {
             return ListNotReturned;
@@ -259,15 +255,15 @@ internal sealed class NotificationPort(
 
     // Whether the instance holds this extension's registration, as it answers now.
     public async Task<CallbackRegistrationOutcome> ReadAsync(
-        WhisparrBinding binding, CancellationToken ct)
+        WhisparrInstance instance, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(instance);
 
         // An answer that is not a list settles nothing and is not an absent registration. A caller
         // recording this reading would otherwise write "not registered" whenever the key was turned
         // down or the route answered an error, which is the reading a registered instance least
         // deserves.
-        if (await ListAsync(instances(binding), ct).ConfigureAwait(false) is not { } list)
+        if (await ListAsync(instance, ct).ConfigureAwait(false) is not { } list)
         {
             return new CallbackRegistrationOutcome(RegistrationStatus.NotCheckedYet, null, false, null);
         }

@@ -2,7 +2,6 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
 
@@ -20,12 +19,12 @@ internal sealed record SetupReading(string? Address, SetupCheckView View);
 /// A warning check reports what it found and never stops the reading being ready.
 /// </remarks>
 internal sealed class SetupCheck(
-    WhisparrAccess whisparr,
+    WhisparrTargets targets,
+    ConnectionWriting stored,
     ConnectionTester tester,
     LibraryPathCheck libraryPaths,
     NotificationPort notifications,
     ProviderEndpointPort providers,
-    OptionsWriteGate gate,
     TimeProvider clock)
 {
     private static readonly SetupCheckKind[] AfterTheConnection =
@@ -43,8 +42,7 @@ internal sealed class SetupCheck(
     public async Task<SetupReading> RunAsync(bool renamerActive, CancellationToken ct)
     {
         var items = new List<SetupCheckItem>();
-        var resolution = await OutboundPair.ResolveAsync(whisparr.Credentials, ct)
-            .ConfigureAwait(false);
+        var resolution = await stored.Credentials.ResolveAsync(ct).ConfigureAwait(false);
         var connection = resolution.Binding is { } binding
             ? await ConnectionReasonAsync(binding, ct).ConfigureAwait(false)
             : SetupFailureReason.NotConfigured;
@@ -56,26 +54,20 @@ internal sealed class SetupCheck(
             return await ReadingAsync(items, null, null).ConfigureAwait(false);
         }
 
-        var connected = resolution.Binding!;
-        var instance = whisparr.Instances(connected);
-
-        // A reinstalled Whisparr answers at the same address and may read the other source.
-        whisparr.Sources.Forget(connected);
-        var source = (await whisparr.Sources.ReadAsync(whisparr.Instances, connected, ct)
-            .ConfigureAwait(false)).Value;
+        var instance = targets.ClientFor(resolution.Binding!);
+        var source = (await targets.ReadSourceAgainAsync(instance, ct).ConfigureAwait(false)).Value;
         items.Add(Item(
             SetupCheckKind.MetadataSource, source is null ? SetupFailureReason.SourceUnread : null));
         items.Add(source is { } read
             ? Warned(SetupCheckKind.MetadataServer, MetadataServerReason(read))
             : NotRun(SetupCheckKind.MetadataServer));
 
-        var roots = await libraryPaths.RootFolderItemsAsync(connected, instance, items, ct)
-            .ConfigureAwait(false);
+        var roots = await libraryPaths.RootFolderItemsAsync(instance, items, ct).ConfigureAwait(false);
 
         // Recorded where the folder section reads it, because a run, which records the same
         // refusals, cannot start while a root fails. Without this the section never offers the path.
         await OutboundRefusalProjector.RecordAsync(
-            gate, whisparr.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
+            stored.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
 
         var naming = (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Value;
         var mediaManagement = (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Value;
@@ -99,7 +91,7 @@ internal sealed class SetupCheck(
 
         items.Add(Item(
             SetupCheckKind.Callback,
-            await CallbackReasonAsync(connected, ct).ConfigureAwait(false)));
+            await CallbackReasonAsync(instance, ct).ConfigureAwait(false)));
 
         items.Add(Warned(
             SetupCheckKind.MonitorNewItems,
@@ -110,7 +102,7 @@ internal sealed class SetupCheck(
         async Task<SetupReading> ReadingAsync(
             IReadOnlyList<SetupCheckItem> read, RenamingFlags? naming, MediaManagementSettings? mediaManagement)
         {
-            var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
+            var options = await stored.Options.Store.LoadAsync(ct).ConfigureAwait(false);
             return new SetupReading(
                 resolution.Address?.ToString(),
                 new SetupCheckView(
@@ -119,7 +111,7 @@ internal sealed class SetupCheck(
                     read,
                     WhisparrRenamingView.From(
                         renamerActive,
-                        stored.Connection?.RenamingTurnedOff,
+                        options.Connection?.RenamingTurnedOff,
                         naming,
                         RenameFoldersReason(mediaManagement) is SetupFailureReason.RenameFoldersOn),
                     WhisparrSync.MaxEntityIdsPerRequest,
@@ -214,20 +206,9 @@ internal sealed class SetupCheck(
         => providers.Resolve(source) is null ? SetupFailureReason.NoMetadataServer : null;
 
     private async Task<SetupFailureReason?> CallbackReasonAsync(
-        WhisparrBinding binding, CancellationToken ct)
+        WhisparrInstance instance, CancellationToken ct)
     {
-        RegistrationStatus status;
-        try
-        {
-            status = (await notifications.ReadAsync(binding, ct).ConfigureAwait(false)).Status;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.SetupReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return SetupFailureReason.RegistrationUnreadable;
-        }
-
+        var status = (await notifications.ReadAsync(instance, ct).ConfigureAwait(false)).Status;
         if (status is RegistrationStatus.NotCheckedYet)
         {
             return SetupFailureReason.RegistrationUnreadable;
@@ -235,17 +216,14 @@ internal sealed class SetupCheck(
 
         // Recorded where the import webhook section reads it, so the section and this check state the
         // same answer. Withheld where a save moved the address while the instance was being asked.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            whisparr.Options,
-            whisparr.Credentials,
-            binding.BaseAddress.ToString(),
-            (stored, stillThere) => stillThere
-                ? stored with
+        await stored.FoldCheckingAddressAsync(
+            instance.Binding.BaseAddress.ToString(),
+            (options, stillThere) => stillThere
+                ? options with
                 {
-                    Connection = stored.ConnectionOrNew(clock.GetUtcNow()) with { CallbackRegistration = status },
+                    Connection = options.ConnectionOrNew(clock.GetUtcNow()) with { CallbackRegistration = status },
                 }
-                : stored,
+                : options,
             ct).ConfigureAwait(false);
 
         return status is RegistrationStatus.Registered ? null : SetupFailureReason.NotRegistered;

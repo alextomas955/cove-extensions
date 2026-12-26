@@ -20,9 +20,9 @@ public sealed partial class WhisparrSync
         endpoints.MapPost(MissingBulkMonitorRoute,
             ([AsParameters] EntityRoute route, MissingBulkRequest request,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
-             BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
+             BackgroundWork work, CredentialPort credentials, CancellationToken ct)
                 => EnqueueMissingBulkMonitorAsync(
-                    route, request, principal, authz, work, whisparr, ct))
+                    route, request, principal, authz, work, credentials, ct))
             .WithName("WhisparrSyncMonitorMissingSelection")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -38,7 +38,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
             BackgroundWork work,
-            WhisparrAccess whisparr,
+            CredentialPort credentials,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -63,7 +63,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)
+        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is null)
         {
             return TypedResults.Ok(
                 new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));

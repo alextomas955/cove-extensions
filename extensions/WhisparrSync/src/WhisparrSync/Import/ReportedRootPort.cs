@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using WhisparrSync.Connection;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -85,8 +84,7 @@ internal sealed class ReportedRootCache(TimeProvider clock)
 /// </para>
 /// </remarks>
 internal sealed class ReportedRootPort(
-    WhisparrClientSource instances,
-    CredentialPort credentials,
+    WhisparrTargets targets,
     ReportedRootCache cache)
 {
     // The roots the configured instance declares, an empty list where it declares none, or null
@@ -100,30 +98,29 @@ internal sealed class ReportedRootPort(
         // Resolved before the cache is consulted, because an entry answers for the instance it was
         // read from. Resolving reads the credential row and makes no outbound request, so a stream
         // of deliveries still costs one call to the instance rather than one per file.
-        var resolution = await OutboundPair
-            .ResolveAsync(credentials, ct).ConfigureAwait(false);
-        if (resolution.Binding is not { } binding)
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return null;
         }
 
-        if (cache.TryHeld(binding.Instance, out var held))
+        var address = instance.Binding.Instance;
+        if (cache.TryHeld(address, out var held))
         {
             return held;
         }
 
-        var answered = await instances(binding).ReadRootFoldersAsync(ct).ConfigureAwait(false);
+        var answered = await instance.ReadRootFoldersAsync(ct).ConfigureAwait(false);
         if (answered.Value is not { } roots)
         {
             // Held, so a burst of deliveries during an outage does not re-pay the client's timeout
             // and retry once per file inside the inbound request pipeline.
-            cache.HoldNothingToRead(binding.Instance);
+            cache.HoldNothingToRead(address);
             return null;
         }
 
         // Held even when empty, so an instance that declares none is asked at the same rate as one
         // that declares several.
-        cache.Hold(binding.Instance, roots);
+        cache.Hold(address, roots);
         return roots;
     }
 }

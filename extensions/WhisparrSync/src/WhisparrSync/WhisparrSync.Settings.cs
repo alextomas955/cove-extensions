@@ -13,6 +13,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -39,9 +40,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(SettingsRoute,
             (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, TimeProvider clock,
-             WhisparrRenaming renaming, CancellationToken ct)
-                => SaveSettingsAsync(request, principal, whisparr, gate, clock, renaming, ct))
+             ConnectionWriting connection, TimeProvider clock, WhisparrRenaming renaming, CancellationToken ct)
+                => SaveSettingsAsync(request, principal, connection, clock, renaming, ct))
             .WithName("WhisparrSyncSaveSettings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -79,10 +79,10 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(FolderMappingsRoute,
             (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, CoveLibraryPort library,
+             WhisparrTargets targets, OptionsWriting options, CoveLibraryPort library,
              FolderAddressPort addressing, CancellationToken ct)
                 => SaveFolderMappingAsync(
-                    request, principal, whisparr, gate, library, addressing, ct))
+                    request, principal, targets, options, library, addressing, ct))
             .WithName("WhisparrSyncSaveFolderMappings")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -132,8 +132,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
-        WhisparrAccess whisparr,
-        OptionsWriteGate gate,
+        ConnectionWriting connection,
         TimeProvider clock,
         WhisparrRenaming renaming,
         CancellationToken ct)
@@ -155,18 +154,18 @@ public sealed partial class WhisparrSync
         // naming one instance while the blob described another.
         var now = clock.GetUtcNow();
         string? addressBefore = null;
-        var persisted = await gate
+        var persisted = await connection.Options.Gate
             .MutateAfterAsync(
-                whisparr.Options,
+                connection.Options.Store,
                 async (_, writeCt) =>
                 {
                     // The address this save replaces, read inside the gate. It decides whether the
                     // blob's record still describes the instance it was written against, so a read
                     // taken before the gate could clear a record the save did not move.
-                    addressBefore = (await whisparr.Credentials.ReadConnectionAsync(writeCt)
+                    addressBefore = (await connection.Credentials.ReadConnectionAsync(writeCt)
                         .ConfigureAwait(false))?.Address;
 
-                    await whisparr.Credentials.ApplyAsync(
+                    await connection.Credentials.ApplyAsync(
                         SettingsProjector.CredentialWriteFor(request.Connection, addressBefore),
                         SettingsProjector.AddressFor(request.Connection, addressBefore),
                         now,
@@ -185,7 +184,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             new WhisparrSyncSettingsSaveResult(
-                await ProjectSettingsAsync(persisted, whisparr.Credentials, ct).ConfigureAwait(false),
+                await ProjectSettingsAsync(persisted, connection.Credentials, ct).ConfigureAwait(false),
                 SettingsProjector.ChoosesFromAnotherWhisparr(request, addressBefore)));
     }
 
@@ -320,8 +319,8 @@ public sealed partial class WhisparrSync
         SaveFolderMappingAsync(
             FolderMappingSaveRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
-            OptionsWriteGate gate,
+            WhisparrTargets targets,
+            OptionsWriting options,
             CoveLibraryPort library,
             FolderAddressPort addressing,
             CancellationToken ct)
@@ -332,7 +331,6 @@ public sealed partial class WhisparrSync
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        var options = whisparr.Options;
 
         // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
         // removed.
@@ -350,15 +348,13 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotConfigured));
         }
 
-        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
         var addressed = await addressing
-            .ProbeSuppliedRootAsync(aimed, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
+            .ProbeSuppliedRootAsync(target.Instance, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
 
         if (addressed.InstancePath is not { } agreed)
         {
@@ -375,8 +371,8 @@ public sealed partial class WhisparrSync
             Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
 
         Task StoreAsync(string root, string? mapping)
-            => gate.MutateAsync(
-                options,
+            => options.Gate.MutateAsync(
+                options.Store,
                 stored => stored with
                 {
                     InstanceSettings = stored.InstanceSettings with

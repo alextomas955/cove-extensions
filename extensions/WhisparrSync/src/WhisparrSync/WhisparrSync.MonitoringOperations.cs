@@ -1,3 +1,4 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
@@ -10,7 +11,7 @@ public sealed partial class WhisparrSync
     private static async Task<EntityMonitoringView> ReadResolvedAsync(
         WhisparrEntityKind kind,
         int coveId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         EntityIdentityPort identities,
         CancellationToken ct)
     {
@@ -22,9 +23,9 @@ public sealed partial class WhisparrSync
         var identity = await IdentityOfAsync(identities, kind, coveId, target, ct)
             .ConfigureAwait(false);
 
-        if (identity.ForeignId is not { } foreignId)
+        if (identity.Value is not { } foreignId)
         {
-            return EntityMonitoringView.Unidentified(kind, identity.Refusal, target.Source);
+            return EntityMonitoringView.Unidentified(kind, identity.Refusal.Kind, target.Source);
         }
 
         var read = target.Counted(
@@ -62,19 +63,19 @@ public sealed partial class WhisparrSync
     // scope write, and is never answered from here: every branch answers what a read reports.
     private static async Task<MonitorResolution> MonitorResolvedAsync(
         MonitoredEntity entity,
-        MonitoringTarget target,
+        WhisparrTarget target,
         EntityIdentityPort identities,
         MonitorScope scope,
-        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
         CancellationToken ct)
     {
         var (kind, coveId) = entity;
         var identity = await IdentityOfAsync(identities, kind, coveId, target, ct)
             .ConfigureAwait(false);
 
-        if (identity.ForeignId is not { } foreignId)
+        if (identity.Value is not { } foreignId)
         {
-            return EntityMonitoringView.Unidentified(kind, identity.Refusal, target.Source);
+            return EntityMonitoringView.Unidentified(kind, identity.Refusal.Kind, target.Source);
         }
 
         var read = target.Counted(
@@ -90,8 +91,8 @@ public sealed partial class WhisparrSync
             return EntityMonitoringView.Refused(kind, Refusal.OfRead(read));
         }
 
-        var defaults = await ReadAddDefaultsAsync(target, composeAdd, ct).ConfigureAwait(false);
-        if (defaults.Defaults is not { } composeWith)
+        var defaults = await readDefaults(ct).ConfigureAwait(false);
+        if (defaults.Value is not { } composeWith)
         {
             return EntityMonitoringView.Refused(kind, defaults.Refusal);
         }
@@ -117,7 +118,7 @@ public sealed partial class WhisparrSync
     private static async Task RequestCatalogueReadAfterAddAsync(
         WhisparrEntityKind kind,
         int? addedId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         CancellationToken ct)
     {
         if (addedId is { } entityId)
@@ -143,7 +144,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         string foreignId,
         MonitorScope scope,
-        MonitoringTarget target,
+        WhisparrTarget target,
         CancellationToken ct)
     {
         var read = target.Counted(
@@ -165,54 +166,55 @@ public sealed partial class WhisparrSync
     private static bool ExpressesAScope(WhisparrEntityKind kind)
         => kind == WhisparrEntityKind.Studio;
 
-    private sealed record HeldEntity(int EntityId, EntityOnInstance State);
-
-    // Held is null on a refusal, and Refusal then says why. Unidentified marks a refusal from
-    // resolving the entity's own links rather than one from the instance.
-    private sealed record HeldEntityReading(
-        HeldEntity? Held, MonitorRefusalKind Refusal, bool Unidentified = false);
-
     // Identity is resolved first, so a refusal costs no outbound request. The instance-side row id is
     // read from the entity's own record rather than substituted: it exists only for an entity the
     // instance holds.
-    private static async Task<HeldEntityReading> ReadHeldEntityAsync(
+    private static async Task<Resolved<HeldEntity>> ReadHeldEntityAsync(
         WhisparrEntityKind kind,
         int coveId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         EntityIdentityPort identities,
         CancellationToken ct)
     {
         var identity = await IdentityOfAsync(identities, kind, coveId, target, ct)
             .ConfigureAwait(false);
 
-        if (identity.ForeignId is not { } named)
+        if (identity.Value is not { } named)
         {
-            return new HeldEntityReading(null, identity.Refusal, Unidentified: true);
+            return identity.Refusal;
         }
 
         var read = target.Counted(
             await target.Instance.ReadEntityAsync(kind, named, ct).ConfigureAwait(false));
         if (read.NotFound)
         {
-            return new HeldEntityReading(null, MonitorRefusalKind.InstanceHoldsNoSuchEntity);
+            return MonitorRefusalKind.InstanceHoldsNoSuchEntity;
         }
 
         if (read.Value is not { } state)
         {
-            return new HeldEntityReading(null, Refusal.OfRead(read));
+            return Refusal.OfRead(read);
         }
 
         return state.EntityId is { } entityId
-            ? new HeldEntityReading(new HeldEntity(entityId, state), MonitorRefusalKind.None)
-            : new HeldEntityReading(null, MonitorRefusalKind.InstanceRefused);
+            ? new HeldEntity(entityId, state)
+            : MonitorRefusalKind.InstanceRefused;
     }
+
+    // A refusal from the entity's own links names the source they were read in.
+    private static EntityMonitoringView NotHeldBecause(
+        WhisparrEntityKind kind, Refusal refusal, WhisparrTarget target)
+        => refusal.Kind is MonitorRefusalKind.NoIdentityInThisNamespace
+            or MonitorRefusalKind.SeveralIdentitiesInThisNamespace
+                ? EntityMonitoringView.Unidentified(kind, refusal.Kind, target.Source)
+                : EntityMonitoringView.Refused(kind, refusal);
 
     // An entity the instance holds no entry for is already not monitored, so that answers the state
     // rather than a refusal.
     private static async Task<EntityMonitoringView> ChangingHeldEntityAsync(
         WhisparrEntityKind kind,
         int coveId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         EntityIdentityPort identities,
         Func<int, bool, CancellationToken, Task<EntityMonitoringView>> change,
         CancellationToken ct)
@@ -222,14 +224,12 @@ public sealed partial class WhisparrSync
 
         return reading switch
         {
-            { Held: { } held } => await change(
+            { Value: { } held } => await change(
                     held.EntityId, held.State.Monitored, ct)
                 .ConfigureAwait(false),
-            { Unidentified: true }
-                => EntityMonitoringView.Unidentified(kind, reading.Refusal, target.Source),
-            { Refusal: MonitorRefusalKind.InstanceHoldsNoSuchEntity }
+            { Refusal.Kind: MonitorRefusalKind.InstanceHoldsNoSuchEntity }
                 => EntityMonitoringView.State(kind, present: false, monitored: false, scope: null),
-            _ => EntityMonitoringView.Refused(kind, reading.Refusal),
+            _ => NotHeldBecause(kind, reading.Refusal, target),
         };
     }
 
@@ -242,7 +242,7 @@ public sealed partial class WhisparrSync
         string foreignId,
         EntityOnInstance held,
         MonitorScope scope,
-        MonitoringTarget target,
+        WhisparrTarget target,
         CancellationToken ct)
     {
         if (held.EntityId is not { } entityId)

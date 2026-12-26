@@ -1,4 +1,4 @@
-using WhisparrSync.Connection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
@@ -50,13 +50,16 @@ internal sealed class SettingChange
     /// </para>
     /// </remarks>
     public Task<SettingChangeOutcome> ApplyAsync(
-        SerialGate<SettingChange> gate, WhisparrAccess whisparr, WhisparrBinding binding, CancellationToken ct)
-        => gate.RunAsync(this, (change, token) => change.ApplyAloneAsync(whisparr, binding, token), ct);
+        SerialGate<SettingChange> gate,
+        WhisparrInstance instance,
+        SetupReadingHold setup,
+        ILogger log,
+        CancellationToken ct)
+        => gate.RunAsync(this, (change, token) => change.ApplyAloneAsync(instance, setup, log, token), ct);
 
     private async Task<SettingChangeOutcome> ApplyAloneAsync(
-        WhisparrAccess whisparr, WhisparrBinding binding, CancellationToken ct)
+        WhisparrInstance instance, SetupReadingHold setup, ILogger log, CancellationToken ct)
     {
-        var instance = whisparr.Instances(binding);
         try
         {
             var answer = await _send(instance, ct).ConfigureAwait(false);
@@ -81,7 +84,7 @@ internal sealed class SettingChange
         }
         finally
         {
-            whisparr.Setup.Drop();
+            setup.Drop();
         }
 
         SettingChangeOutcome NotTaken(WhisparrAnswer answer)
@@ -96,6 +99,6 @@ internal sealed class SettingChange
         }
 
         void NotChanged(string reason)
-            => WhisparrSyncLog.SettingNotChanged(whisparr.Log, binding.BaseAddress.Host, reason);
+            => WhisparrSyncLog.SettingNotChanged(log, instance.Binding.BaseAddress.Host, reason);
     }
 }

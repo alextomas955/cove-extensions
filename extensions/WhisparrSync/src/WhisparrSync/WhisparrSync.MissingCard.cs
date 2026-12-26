@@ -6,10 +6,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Connection;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -22,9 +23,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(MissingSceneMonitorRoute,
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
-             [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
+             [FromServices] IAuthorizationService authz, WhisparrTargets targets,
              MissingEntryAccess entry, CancellationToken ct)
-                => MonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
+                => MonitorMissingSceneAsync(scene, principal, authz, targets, entry, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -32,9 +33,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MissingSceneUnmonitorRoute,
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
-             [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
+             [FromServices] IAuthorizationService authz, WhisparrTargets targets,
              MissingEntryAccess entry, CancellationToken ct)
-                => UnmonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
+                => UnmonitorMissingSceneAsync(scene, principal, authz, targets, entry, ct))
             .WithName("WhisparrSyncUnmonitorMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -42,9 +43,9 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MissingSceneSearchRoute,
             ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
-             [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
+             [FromServices] IAuthorizationService authz, WhisparrTargets targets,
              [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
-                => SearchMissingSceneAsync(addressed, principal, authz, whisparr, cache, ct))
+                => SearchMissingSceneAsync(addressed, principal, authz, targets, cache, ct))
             .WithName("WhisparrSyncSearchMissingScene")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -58,7 +59,7 @@ public sealed partial class WhisparrSync
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             MissingEntryAccess entry,
             CancellationToken ct)
     {
@@ -82,8 +83,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { Source: { } source } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { Source: { } source } target)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
@@ -107,10 +107,10 @@ public sealed partial class WhisparrSync
         }
 
         // The catalogue named no row for this scene, which is what the add registers.
-        var defaults = await ReadAddDefaultsAsync(
-            target, EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId)), ct)
+        var defaults = await AddDefaultsResolver
+            .ForEntityInRequestAsync(scopes, target, new MonitoredEntity(owning, coveId), ct)
             .ConfigureAwait(false);
-        if (defaults.Defaults is not { } composeWith)
+        if (defaults.Value is not { } composeWith)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalFor(defaults.Refusal.Kind)) with
             {
@@ -120,7 +120,7 @@ public sealed partial class WhisparrSync
         }
 
         var added = target.Counted(
-            await AddPastDateGateAsync(target.Instance, providerSceneId, monitored: true, composeWith, ct)
+            await AddPastDateGateAsync(target.Instance, providerSceneId, monitored: true, composeWith, folder: null, ct)
                 .ConfigureAwait(false));
 
         // An add can give the instance a row the held copy does not list, and one whose answer did
@@ -137,7 +137,7 @@ public sealed partial class WhisparrSync
             MissingSceneRoute scene,
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             MissingEntryAccess entry,
             CancellationToken ct)
     {
@@ -159,8 +159,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { Source: { } source } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { Source: { } source } target)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
@@ -184,7 +183,7 @@ public sealed partial class WhisparrSync
         MarkHeldSceneRowAsync(
             OwnedSceneAddress scene,
             bool monitored,
-            MonitoringTarget target,
+            WhisparrTarget target,
             MetadataSource source,
             MissingEntryAccess entry,
             CancellationToken ct)
@@ -249,7 +248,7 @@ public sealed partial class WhisparrSync
             MissingSceneRoute addressed,
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             InstanceCatalogueCache cache,
             CancellationToken ct)
     {
@@ -270,8 +269,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }

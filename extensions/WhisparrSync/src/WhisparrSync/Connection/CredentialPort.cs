@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -45,6 +46,10 @@ public sealed record CredentialWrite
 /// <summary>The stored outbound target, as one value.</summary>
 public sealed record WhisparrStoredConnection(string Address, string ApiKey);
 
+// What one resolution established. Address is the rebuilt form and is present on a refusal the key
+// caused, so that refusal can echo the instance it would have reached.
+internal readonly record struct OutboundResolution(WhisparrBinding? Binding, Uri? Address);
+
 /// <summary>Reads and writes the address and API key this extension holds for the Whisparr instance.</summary>
 /// <remarks>
 /// The key is here rather than in the options blob because Cove's bulk extension-data route returns
@@ -77,6 +82,22 @@ internal sealed class CredentialPort(DbContext db)
             .FirstOrDefaultAsync(credential => credential.Name == Key, ct)
             .ConfigureAwait(false);
         return row is null ? null : new WhisparrStoredConnection(row.Address, row.ApiKey);
+    }
+
+    /// <summary>
+    /// The binding every outbound request is built from, or null where the address or the key is missing.
+    /// </summary>
+    public async Task<WhisparrBinding?> BindingAsync(CancellationToken ct)
+        => (await ResolveAsync(ct).ConfigureAwait(false)).Binding;
+
+    public async Task<OutboundResolution> ResolveAsync(CancellationToken ct)
+    {
+        var held = await ReadConnectionAsync(ct).ConfigureAwait(false);
+        var apiKey = held?.ApiKey;
+
+        return WhisparrBinding.TryReadConnection(held?.Address, apiKey, out var baseAddress)
+            ? new OutboundResolution(new WhisparrBinding(baseAddress, apiKey), baseAddress)
+            : new OutboundResolution(null, baseAddress);
     }
 
     /// <summary>Applies <paramref name="write"/> and <paramref name="address"/> as one commit.</summary>

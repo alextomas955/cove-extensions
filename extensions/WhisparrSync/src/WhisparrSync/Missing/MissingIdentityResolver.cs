@@ -20,12 +20,12 @@ internal sealed class MissingIdentityResolver(
             .ResolveAsync(kind, coveId, source, ct)
             .ConfigureAwait(false);
 
-        if (carried.Refusal == MonitorRefusalKind.SeveralIdentitiesInThisNamespace)
+        if (carried.Refusal.Kind == MonitorRefusalKind.SeveralIdentitiesInThisNamespace)
         {
             return ProviderIdentityLookup.Ambiguous;
         }
 
-        if (carried.ForeignId is { Length: > 0 } held)
+        if (carried.Value is { Length: > 0 } held)
         {
             return ProviderIdentityLookup.Matched(held);
         }

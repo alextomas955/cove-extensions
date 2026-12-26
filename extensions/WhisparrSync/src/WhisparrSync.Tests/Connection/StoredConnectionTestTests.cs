@@ -4,6 +4,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
@@ -139,7 +140,7 @@ public sealed class StoredConnectionTestTests
     [InlineData("http://whisparr:6969", "http://whisparr:6970", false)]
     [InlineData("http://whisparr:6969", "http://whisparr-other:6969", false)]
     public void AnotherSpellingOfOneAddressIsNotAChangeOfAddress(string stored, string typed, bool same)
-        => Assert.Equal(same, ConnectionTester.IsSameAddress(stored, typed));
+        => Assert.Equal(same, WhisparrBinding.IsSameAddress(stored, typed));
 
     // A delivery records its own reading on the same connection while the test waits for its answer.
     [Fact]

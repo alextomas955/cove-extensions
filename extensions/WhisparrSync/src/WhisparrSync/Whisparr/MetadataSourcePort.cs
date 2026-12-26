@@ -33,18 +33,18 @@ internal sealed class MetadataSourcePort
         _locked.TryRemove(binding.Instance, out _);
     }
 
-    /// <summary>The source the instance at <paramref name="binding"/> reads, and whether it answered.</summary>
+    /// <summary>The source <paramref name="instance"/> reads, and whether it answered.</summary>
     /// <remarks>
     /// The source is null for an instance that did not answer, an answer that could not be read, and
     /// a source this product does not read. A caller refuses on it rather than guessing a source,
     /// because a guess would read every scene in the library as missing.
     /// </remarks>
     public async Task<WhisparrAnswer<MetadataSource?>> ReadAsync(
-        WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
+        WhisparrInstance instance, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(instances);
-        ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(instance);
 
+        var binding = instance.Binding;
         if (_locked.TryGetValue(binding.Instance, out var held))
         {
             return new WhisparrAnswer<MetadataSource?>(WhisparrOutcome.Accepted, null, held);
@@ -52,7 +52,7 @@ internal sealed class MetadataSourcePort
 
         var repeated = string.Equals(
             Volatile.Read(ref _unanswered), binding.Instance, StringComparison.OrdinalIgnoreCase);
-        var answered = await instances(binding)
+        var answered = await instance
             .ReadMetadataSourceAsync(repeated ? LogLevel.Debug : LogLevel.Warning, ct)
             .ConfigureAwait(false);
         Volatile.Write(

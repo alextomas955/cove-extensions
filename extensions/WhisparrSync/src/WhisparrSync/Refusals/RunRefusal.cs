@@ -1,7 +1,6 @@
 using WhisparrSync.Contracts;
-using WhisparrSync.Refusals;
 
-namespace WhisparrSync.Monitoring;
+namespace WhisparrSync.Refusals;
 
 // The sentence a run ends on where a refusal kept it from its work. A route answers the refusal
 // itself and the browser words it; a run has only its one line.

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Connection;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
@@ -19,10 +19,10 @@ public sealed partial class WhisparrSync
     private void MapAddAllMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(AddAllMissingRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
              BackgroundWork work, CancellationToken ct)
                 => AddAllMissingEntityAsync(
-                    route, principal, whisparr, identities, work, ct))
+                    route, principal, targets, identities, work, ct))
             .WithName("WhisparrSyncAddAllMissing")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -36,7 +36,7 @@ public sealed partial class WhisparrSync
         AddAllMissingEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
@@ -55,8 +55,7 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(new AddAllMissingEnqueued(null, MonitorRefusalKind.NotConfigured));
         }
@@ -66,9 +65,10 @@ public sealed partial class WhisparrSync
             coveId,
             target,
             identities,
-            EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)),
+            addCt => AddDefaultsResolver.ForEntityInRequestAsync(
+                scopes, target, new MonitoredEntity(entityKind, coveId), addCt),
             ct).ConfigureAwait(false);
-        if (resolved.Aiming is null)
+        if (resolved.Value is null)
         {
             return TypedResults.Ok(new AddAllMissingEnqueued(
                 null,
@@ -84,55 +84,50 @@ public sealed partial class WhisparrSync
                 MonitorRefusalKind.None));
     }
 
-    // Aiming is null on a refusal, and Refusal then says why.
-    private sealed record AddAllMissingResolution(AddAllMissingAiming? Aiming, Refusal Refusal);
-
     // Reached from the route and again when the run starts, minutes apart. The values it reads are
     // the instance's own and may change in between, so both paths resolve through this one method.
-    private static async Task<AddAllMissingResolution> ResolveAddAllMissingAsync(
+    private static async Task<Resolved<AddAllMissingAiming>> ResolveAddAllMissingAsync(
         WhisparrEntityKind kind,
         int coveId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         EntityIdentityPort identities,
-        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
         CancellationToken ct)
     {
         if (target.Source is not { } source)
         {
-            return new AddAllMissingResolution(null, target.SourceRefusal);
+            return target.SourceRefusal;
         }
 
         var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, ct)
             .ConfigureAwait(false);
-        if (reading.Held is not { } held)
+        if (reading.Value is not { } held)
         {
-            return new AddAllMissingResolution(null, reading.Refusal);
+            return reading.Refusal;
         }
 
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        var defaults = await ReadAddDefaultsAsync(target, composeAdd, ct).ConfigureAwait(false);
-        if (defaults.Defaults is not { } composeWith)
+        var defaults = await readDefaults(ct).ConfigureAwait(false);
+        if (defaults.Value is not { } composeWith)
         {
-            return new AddAllMissingResolution(null, defaults.Refusal);
+            return defaults.Refusal;
         }
 
-        return new AddAllMissingResolution(
-            new AddAllMissingAiming(
-                source,
-                async (foreignId, registerCt) =>
-                {
-                    target.Unanswered.ThrowIfStopped();
-                    return (await AddOwnedSceneAsync(target, foreignId, composeWith, registerCt)
-                        .ConfigureAwait(false)).Registration;
-                },
-                async refreshCt =>
-                {
-                    target.Counted(
-                        await target.Instance.RefreshCatalogueAsync(kind, held.EntityId, refreshCt)
-                            .ConfigureAwait(false));
-                }),
-            MonitorRefusalKind.None);
+        return new AddAllMissingAiming(
+            source,
+            async (foreignId, registerCt) =>
+            {
+                target.Unanswered.ThrowIfStopped();
+                return (await AddOwnedSceneAsync(target, foreignId, composeWith, folder: null, registerCt)
+                    .ConfigureAwait(false)).Registration;
+            },
+            async refreshCt =>
+            {
+                target.Counted(
+                    await target.Instance.RefreshCatalogueAsync(kind, held.EntityId, refreshCt)
+                        .ConfigureAwait(false));
+            });
     }
 
     // Exclusive because two entities can name one scene, a video carrying a studio and its

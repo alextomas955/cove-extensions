@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -8,7 +9,7 @@ using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -33,13 +34,13 @@ public sealed partial class WhisparrSync
             throw NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
-        var target = new BatchTarget(checkedAddress);
+        WhisparrTarget? target = null;
         var linked = new LinkTally();
         var run = await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
         try
         {
-            await EndSyncAsync(target.Resolved, run, alsoMonitor, linked, scopes, ct)
+            await EndSyncAsync(target, run, alsoMonitor, linked, scopes, ct)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
@@ -60,7 +61,10 @@ public sealed partial class WhisparrSync
         async Task<SyncLibraryAiming> AimAsync(
             IServiceProvider services, CancellationToken runCt)
         {
-            if (await target.OfAsync(services, runCt).ConfigureAwait(false) is not { } reached)
+            target = await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, runCt)
+                .ConfigureAwait(false);
+            if (target is not { } reached)
             {
                 throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
             }
@@ -77,8 +81,8 @@ public sealed partial class WhisparrSync
 
             // Added unmonitored: these are scenes the library already holds. The reader's monitor
             // choice is applied afterwards, to added and already-held scenes alike.
-            var (adding, _) = await ReadRunWideAddAsync(reached, runCt).ConfigureAwait(false);
-            if (adding.Defaults is not { } runWide)
+            var (adding, _) = await AddDefaultsResolver.ReadRunWideAsync(reached, runCt).ConfigureAwait(false);
+            if (adding.Value is not { } runWide)
             {
                 throw NothingAdded(adding.Refusal, progress);
             }
@@ -103,7 +107,7 @@ public sealed partial class WhisparrSync
     // A scene the instance holds is found by a lookup and sent no add. Where that lookup did not
     // answer, the add's own refusal still tells a held scene from a declined one.
     private static async Task<SyncRegistration> OfferOwnedSceneAsync(
-        MonitoringTarget target,
+        WhisparrTarget target,
         AddDefaults runWide,
         string identity,
         EntityPlacement? placement,
@@ -123,18 +127,15 @@ public sealed partial class WhisparrSync
         return await AddOwnedSceneAsync(
                 target,
                 identity,
-                runWide with
-                {
-                    RootFolderPath = placement.RootFolderPath ?? runWide.RootFolderPath,
-                    EntityFolderPath = placement.EntityFolderPath,
-                },
+                runWide with { RootFolderPath = placement.RootFolderPath ?? runWide.RootFolderPath },
+                placement.EntityFolderPath,
                 ct)
             .ConfigureAwait(false);
     }
 
     // What follows the last offer: the sync is recorded, and the counts are taken again.
     private async Task EndSyncAsync(
-        MonitoringTarget? reached,
+        WhisparrTarget? reached,
         SyncLibraryRun run,
         bool alsoMonitor,
         LinkTally linked,
@@ -176,13 +177,9 @@ public sealed partial class WhisparrSync
     {
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        var whisparr = services.GetRequiredService<WhisparrAccess>();
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
 
-        await ConnectionTester.FoldCheckingAddressAsync(
-            services.GetRequiredService<OptionsWriteGate>(),
-            whisparr.Options,
-            whisparr.Credentials,
+        await services.GetRequiredService<ConnectionWriting>().FoldCheckingAddressAsync(
             aimedAt,
             (stored, stillThere) => stillThere
                 ? stored with
@@ -243,7 +240,7 @@ public sealed partial class WhisparrSync
     // then the move. The row carries the folder the instance records the scene at, which no add
     // answers: an add for a scene already held is refused and says nothing about where it sits.
     private static Func<string, SyncRegistration, EntityPlacement, CancellationToken, Task<TreeRelocation>>
-        RelocatingScenesThrough(MonitoringTarget target)
+        RelocatingScenesThrough(WhisparrTarget target)
     {
         var read = ReadingHeldScenesThrough(target);
         var move = MovingHeldScenesThrough(target);
@@ -257,12 +254,12 @@ public sealed partial class WhisparrSync
     // Null where nothing says whether the instance holds the scene, which is not the instance stating
     // that it holds no entry.
     private static Func<string, CancellationToken, Task<SceneOnInstance?>> ReadingHeldScenesThrough(
-        MonitoringTarget target)
+        WhisparrTarget target)
         => async (remoteId, ct) => target.Counted(
             await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false)).Value;
 
     private static Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>>
-        MovingHeldScenesThrough(MonitoringTarget target)
+        MovingHeldScenesThrough(WhisparrTarget target)
         => async (held, intended, ct) =>
         {
             if (held.InstanceId is not { } sceneId)
@@ -280,7 +277,7 @@ public sealed partial class WhisparrSync
         };
 
     private static Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> ReadingFilesThrough(
-        MonitoringTarget target)
+        WhisparrTarget target)
         => async (path, ct) => target.Counted(
             await target.Instance.ReadFileAsync(path, ct).ConfigureAwait(false));
 
@@ -288,15 +285,15 @@ public sealed partial class WhisparrSync
     // folder under it, so asking per folder costs a request apiece to learn what the root already
     // said.
     private static async Task<(IReadOnlyList<string> Order, IReadOnlyList<string> OutOfReach)>
-        RankedRootsAsync(MonitoringTarget target, IServiceProvider services, CancellationToken ct)
+        RankedRootsAsync(WhisparrTarget target, IServiceProvider services, CancellationToken ct)
     {
-        var agreed = AgreedRootThrough(target, services.GetRequiredService<FolderAddressPort>());
+        var addressing = services.GetRequiredService<FolderAddressPort>();
         var reachable = new List<string>();
         var outOfReach = new List<string>();
 
         foreach (var root in services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots())
         {
-            var addressed = await agreed(root, ct).ConfigureAwait(false);
+            var addressed = await addressing.AgreedRootAsync(target.Instance, root, ct).ConfigureAwait(false);
             (addressed.InstancePath is null ? outOfReach : reachable).Add(root);
         }
 
@@ -342,7 +339,7 @@ public sealed partial class WhisparrSync
     //
     // The row answers the scene's id and folder too, so a held scene is read once.
     private static async Task<SceneOnInstance?> HeldSceneAsync(
-        MonitoringTarget target, string identity, CancellationToken ct)
+        WhisparrTarget target, string identity, CancellationToken ct)
         => (await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false)).Value is { } cards
             ? HeldRowIn(cards, identity)
             : null;
@@ -350,7 +347,7 @@ public sealed partial class WhisparrSync
     // For a scene no root folder can take. No add follows, so a lookup that did not answer is counted
     // toward the stop here.
     private static async Task<SyncRegistration> HeldOrNotAddedAsync(
-        MonitoringTarget target, string identity, CancellationToken ct)
+        WhisparrTarget target, string identity, CancellationToken ct)
     {
         var read = target.CountedWhereRead(
             await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false));
@@ -382,7 +379,7 @@ public sealed partial class WhisparrSync
     // Null unless the reader asked, so monitoring costs only where it was asked for. One request at
     // a time: the instance's command queue is the shared resource.
     private static Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? MonitorFor(
-        bool alsoMonitor, MonitoringTarget target)
+        bool alsoMonitor, WhisparrTarget target)
         => alsoMonitor
             ? (identity, offered, ct) => MonitorOfferedSceneAsync(target, identity, offered, ct)
             : null;
@@ -395,7 +392,7 @@ public sealed partial class WhisparrSync
     // sent no add, so the list is read here for it. A scene that is monitored already gains nothing
     // from the write, so it is not asked about.
     private static async Task<SceneMonitorTally> MonitorOfferedSceneAsync(
-        MonitoringTarget target,
+        WhisparrTarget target,
         string identity,
         SyncRegistration offered,
         CancellationToken ct)

@@ -40,7 +40,7 @@ internal sealed class SceneTreeLinking(
         // request beyond the first folder under each.
         var library = await aim.Address(folder, ct).ConfigureAwait(false);
         var reached = library.InstancePath is { } onInstance
-            ? AddDefaultsProjector.RootReachingFrom(onInstance, rootFolders)
+            ? ReachingRoot.From(onInstance, rootFolders)
             : null;
 
         return await InTreeAsync(folder, remoteId, reached, ct).ConfigureAwait(false)

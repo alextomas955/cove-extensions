@@ -8,9 +8,7 @@ namespace WhisparrSync.Connection;
 /// </summary>
 internal sealed class ConnectionTestRunner(
     ConnectionTester tester,
-    OptionsStore options,
-    OptionsWriteGate gate,
-    CredentialPort credentials,
+    ConnectionWriting connection,
     TimeProvider clock)
 {
     // Tests an address and key supplied with the request. Records no version reading: the instance
@@ -29,13 +27,10 @@ internal sealed class ConnectionTestRunner(
         // Compared against the address stored when the gate is held, not the one read earlier: a
         // settings save committed while the probe was in flight may have moved it, and this result
         // then describes an instance the row no longer names.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            options,
-            credentials,
+        await connection.FoldCheckingAddressAsync(
             address,
-            (stored, stillThere) => stillThere && stored.Connection is { } connection
-                ? stored with { Connection = connection with { LastReachableAtUtc = reachableAt } }
+            (stored, stillThere) => stillThere && stored.Connection is { } tested
+                ? stored with { Connection = tested with { LastReachableAtUtc = reachableAt } }
                 : stored,
             ct).ConfigureAwait(false);
         return view;
@@ -50,7 +45,7 @@ internal sealed class ConnectionTestRunner(
         // to once a save has moved the row the key sits in. The refusal for an unconfigured
         // connection comes from the same resolution, so nothing here could make a request without
         // both settings.
-        var resolution = await OutboundPair.ResolveAsync(credentials, ct).ConfigureAwait(false);
+        var resolution = await connection.Credentials.ResolveAsync(ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
             return ConnectionTestView.NotConfigured(resolution.Address?.ToString());
@@ -71,10 +66,7 @@ internal sealed class ConnectionTestRunner(
         // may have committed to the same record while the instance was being asked. Where that
         // writer moved the address, none of the readings is applied: the view still reports
         // the probe that was actually made, and it is only the record that is withheld.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            options,
-            credentials,
+        await connection.FoldCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => stillThere
                 ? fresh with { Connection = Recording(fresh.ConnectionOrNew(now)) }

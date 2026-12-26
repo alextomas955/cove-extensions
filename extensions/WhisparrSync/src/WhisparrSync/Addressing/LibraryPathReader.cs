@@ -1,7 +1,8 @@
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
@@ -12,11 +13,15 @@ namespace WhisparrSync.Addressing;
 /// nothing, so opening the page neither records a refusal nor clears one.
 /// </remarks>
 internal sealed class LibraryPathReader(
-    WhisparrAccess whisparr, CoveLibraryPort library, FolderAddressPort addressing)
+    OptionsStore options,
+    WhisparrTargets targets,
+    SetupReadingHold setup,
+    CoveLibraryPort library,
+    FolderAddressPort addressing)
 {
     public async Task<FolderAgreementView> ReadAsync(CancellationToken ct)
     {
-        var stored = (await whisparr.Options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings;
+        var stored = (await options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings;
 
         // Two library paths that differ only by a trailing separator are one folder.
         var roots = library.ReadLibraryRoots()
@@ -65,14 +70,12 @@ internal sealed class LibraryPathReader(
     private async Task<IReadOnlyList<AddressedFolder>> ReadingsAsync(
         IReadOnlyList<string> roots, CancellationToken ct)
     {
-        var binding = await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false);
+        var instance = await targets.ClientAsync(ct).ConfigureAwait(false);
 
-        return binding is null || whisparr.Setup.UnreachableAt(binding.BaseAddress.ToString())
+        return instance is null || setup.UnreachableAt(instance.Binding.BaseAddress.ToString())
             ? [.. roots.Select(root => new AddressedFolder(
                 null, FolderAgreementRefusal.ProbeCouldNotBeRead, root, []))]
-            : await addressing.AgreedRootsAsync(
-                new FolderAddressTarget(binding, whisparr.Instances(binding)), roots, ct)
-                .ConfigureAwait(false);
+            : await addressing.AgreedRootsAsync(instance, roots, ct).ConfigureAwait(false);
     }
 
     // asked is whether a check or a run needed the folder's path, or a reader stated one. Several

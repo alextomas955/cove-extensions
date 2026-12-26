@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -149,7 +150,7 @@ public sealed class WhisparrBodyProjectorTests
     public void EveryComposedAddCarriesTheColumnsTheInstanceRequiresAndANonZeroProfile()
     {
         JsonObject[] adds =
-            [.. EveryEntityAdd(), ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: true, Defaults))];
+            [.. EveryEntityAdd(), ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: true, Defaults, folder: null))];
 
         Assert.All(
             adds,
@@ -175,7 +176,7 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, unusable)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable)));
+            () => ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, unusable, folder: null)));
     }
 
     // This product sets no date gate on a performer.
@@ -193,7 +194,7 @@ public sealed class WhisparrBodyProjectorTests
     [Fact]
     public void TheSceneAddNamesItsSceneTheSceneOnlyMonitorTypeAndTheManualAddMethod()
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults));
+        var body = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults, folder: null));
         var addOptions = Assert.IsType<JsonObject>(body["addOptions"]);
 
         Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
@@ -205,25 +206,20 @@ public sealed class WhisparrBodyProjectorTests
     }
 
     // Whisparr takes the root from the path. The root sent beside it says which of its roots was meant.
-    // A studio's resource has no member for a path.
     [Fact]
-    public void OnlyASceneAddNamesAFolderAndOnlyWhereOneWasBuilt()
+    public void ASceneAddNamesAFolderOnlyWhereOneWasBuilt()
     {
         const string Built = "/config/library/.wsync/" + SceneForeignId;
-        var withAFolder = Defaults with { EntityFolderPath = Built };
 
-        var scene = ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, withAFolder));
+        var placed = ComposedBody.Of(
+            WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults, Built));
+        var unplaced = ComposedBody.Of(
+            WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults, folder: null));
+
         Assert.Equal(
             (Built, "/config/library"),
-            (scene["path"]!.GetValue<string>(), scene["rootFolderPath"]!.GetValue<string>()));
-        Assert.All(
-            [
-                ComposedBody.Of(WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults)),
-                ComposedBody.Of(WhisparrBodyProjector.AddStudio(
-                    StudioForeignId, MonitorScope.FutureScenes, withAFolder, Now)),
-                ComposedBody.Of(WhisparrBodyProjector.TrackStudio(StudioForeignId, withAFolder)),
-            ],
-            body => Assert.False(body.ContainsKey("path")));
+            (placed["path"]!.GetValue<string>(), placed["rootFolderPath"]!.GetValue<string>()));
+        Assert.False(unplaced.ContainsKey("path"));
     }
 
     // A payload naming the wrong id member is answered as created and does nothing, so what is

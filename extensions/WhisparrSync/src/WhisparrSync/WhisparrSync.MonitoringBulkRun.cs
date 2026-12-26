@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -35,13 +36,13 @@ public sealed partial class WhisparrSync
         var run = await acting.RunAsync(scopes, progress, ct).ConfigureAwait(false);
         if (run.Outcome == MonitorBulkOutcomeKind.Completed)
         {
-            await acting.Linking.LinkMonitoredAsync(scopes, acting.Target.Resolved, ct)
+            await acting.Linking.LinkMonitoredAsync(scopes, acting.Target, ct)
                 .ConfigureAwait(false);
         }
 
         // The instance the run reached, which is null when nothing resolved. With no instance there
         // are no readings to file.
-        if (acting.Target.Resolved is not null)
+        if (acting.Target is not null)
         {
             await RecordRootReadingsAsync(scopes, acting.Linking.AddressRefusals)
                 .ConfigureAwait(false);
@@ -106,7 +107,8 @@ public sealed partial class WhisparrSync
         string? checkedAddress,
         CoreJobProgress progress)
     {
-        internal BatchTarget Target { get; } = new(checkedAddress);
+        // Resolved on the first entity, and kept for the rest.
+        internal WhisparrTarget? Target { get; private set; }
 
         internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
 
@@ -137,23 +139,27 @@ public sealed partial class WhisparrSync
                 coveIds,
                 ct);
 
-        private async Task<MonitoringBulkJob.MonitorBulkAim> AimOneAsync(
+        private async Task<WhisparrTarget?> TargetAsync(IServiceProvider services, CancellationToken ct)
+            => Target ??= await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, ct)
+                .ConfigureAwait(false);
+
+        private async Task<Resolved<HeldEntity>> AimOneAsync(
             IServiceProvider services, int coveId, CancellationToken entityCt)
         {
-            if (await Target.OfAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
+            if (await TargetAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
             {
-                return new MonitoringBulkJob.MonitorBulkAim(null, MonitorRefusalKind.NotConfigured);
+                return MonitorRefusalKind.NotConfigured;
             }
 
             resolved.Unanswered.ThrowIfStopped();
 
-            var reading = await ReadHeldEntityAsync(
+            return await ReadHeldEntityAsync(
                 batch.Kind,
                 coveId,
                 resolved,
                 services.GetRequiredService<EntityIdentityPort>(),
                 entityCt).ConfigureAwait(false);
-            return new MonitoringBulkJob.MonitorBulkAim(reading.Held?.EntityId, reading.Refusal);
         }
 
         // The instance answers the command, not the ids inside it, so its one answer is every named
@@ -161,7 +167,7 @@ public sealed partial class WhisparrSync
         private async Task<MonitorRefusalKind> SearchNamedAsync(
             IServiceProvider services, IReadOnlyList<int> entityIds, CancellationToken runCt)
         {
-            if (await Target.OfAsync(services, runCt).ConfigureAwait(false) is not { } resolved)
+            if (await TargetAsync(services, runCt).ConfigureAwait(false) is not { } resolved)
             {
                 return MonitorRefusalKind.NotConfigured;
             }
@@ -176,7 +182,7 @@ public sealed partial class WhisparrSync
         private async Task<MonitorRefusalKind> ActOnOneAsync(
             IServiceProvider services, int coveId, CancellationToken entityCt)
         {
-            if (await Target.OfAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
+            if (await TargetAsync(services, entityCt).ConfigureAwait(false) is not { } resolved)
             {
                 return MonitorRefusalKind.NotConfigured;
             }
@@ -214,19 +220,21 @@ public sealed partial class WhisparrSync
         private async Task<MonitorResolution> ActOnResolvedAsync(
             IServiceProvider services,
             int coveId,
-            MonitoringTarget resolved,
+            WhisparrTarget resolved,
             CancellationToken entityCt)
         {
             var identities = services.GetRequiredService<EntityIdentityPort>();
+            var entity = new MonitoredEntity(batch.Kind, coveId);
 
             return batch.Verb switch
             {
                 MonitorBulkVerb.Monitor => await MonitorResolvedAsync(
-                    new MonitoredEntity(batch.Kind, coveId),
+                    entity,
                     resolved,
                     identities,
                     batch.Scope ?? MonitorScope.FutureScenes,
-                    EntityRootIn(services, resolved, FilesOfEntity(batch.Kind, coveId)),
+                    addCt => services.GetRequiredService<AddDefaultsResolver>()
+                        .ForEntityInRunAsync(resolved, entity, addCt),
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
                     batch.Kind, coveId, resolved, identities, entityCt).ConfigureAwait(false),
@@ -302,7 +310,7 @@ public sealed partial class WhisparrSync
         // reach was already decided per entity before it was monitored. The target was read in the
         // monitoring's scope and holds nothing that scope disposes, so it is used in this one.
         internal async Task LinkMonitoredAsync(
-            IExtensionServiceScopeFactory scopes, MonitoringTarget? resolved, CancellationToken ct)
+            IExtensionServiceScopeFactory scopes, WhisparrTarget? resolved, CancellationToken ct)
         {
             if (resolved is null || _monitored.Count == 0)
             {
@@ -360,7 +368,7 @@ public sealed partial class WhisparrSync
         // The instance's settings are read again here, once for the batch: monitoring every entity can
         // take long enough for one of them to change.
         private static async Task<string?> SetupRefusalAsync(
-            MonitoringTarget resolved, IExtensionServiceScopeFactory scopes, CancellationToken ct)
+            WhisparrTarget resolved, IExtensionServiceScopeFactory scopes, CancellationToken ct)
         {
             var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
             if (refused is not null)
@@ -368,7 +376,7 @@ public sealed partial class WhisparrSync
                 return refused;
             }
 
-            return ConnectionTester.IsSameAddress(checkedAddress, resolved.Binding.BaseAddress.ToString())
+            return WhisparrBinding.IsSameAddress(checkedAddress, resolved.Binding.BaseAddress.ToString())
                 ? null
                 : ConnectionChangedException.Reason;
         }

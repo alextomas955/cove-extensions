@@ -33,7 +33,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         {
             var identity = await identities.ResolveAsync(kind, coveId, source, ct)
                 .ConfigureAwait(false);
-            named.Add((coveId, identity.ForeignId));
+            named.Add((coveId, identity.Value));
         }
 
         List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];

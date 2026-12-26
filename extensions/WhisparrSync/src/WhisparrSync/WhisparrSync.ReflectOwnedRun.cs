@@ -1,9 +1,9 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -197,16 +197,15 @@ public sealed partial class WhisparrSync
 
     private Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> LinkAimAt(
         string? checkedAddress, string nothingLinked = NothingLinked)
-        => async (services, ct) => await ResolveTargetAsync(
-                WhisparrAccess.ForRun(services, checkedAddress),
-                ct).ConfigureAwait(false) is { } target
+        => async (services, ct) => await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is { } target
             ? LinkAimingFor(target, services, nothingLinked)
             : null;
 
     // The one statement of an entity's run, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.
     private EntityLinkAiming LinkAimingFor(
-        MonitoringTarget target, IServiceProvider services, string nothingLinked)
+        WhisparrTarget target, IServiceProvider services, string nothingLinked)
     {
         if (target.Source is not { } source)
         {
@@ -235,7 +234,7 @@ public sealed partial class WhisparrSync
     // but the one list read. A list that cannot be read ends the wait rather than holding the run.
     private static async Task WaitForCatalogueReadAsync(
         MonitoredEntity entity,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CoreJobProgress? progress,
         CancellationToken ct)
@@ -246,7 +245,7 @@ public sealed partial class WhisparrSync
             target,
             services.GetRequiredService<EntityIdentityPort>(),
             ct).ConfigureAwait(false);
-        if (reading.Held is not { } held)
+        if (reading.Value is not { } held)
         {
             return;
         }

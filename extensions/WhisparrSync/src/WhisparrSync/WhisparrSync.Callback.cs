@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
@@ -124,9 +123,13 @@ public sealed partial class WhisparrSync
                 return ImportEventOutcome.Ignored;
             }
 
+            // The delivery names the scene under the member of the source the instance reads. Null where
+            // no connection is configured or the instance did not answer, and the file is then imported
+            // without an identifier.
             var reading = WebhookProjector.Read(
-                await DeliverySourceAsync(services.GetRequiredService<WhisparrAccess>(), ct)
-                    .ConfigureAwait(false),
+                (await services.GetRequiredService<WhisparrTargets>()
+                    .ResolveConnectedAsync(ct)
+                    .ConfigureAwait(false))?.Source,
                 body);
 
             // Recorded as a refusal rather than an ignore: this product handles the event and could
@@ -148,17 +151,6 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(new ImportAcknowledgement(outcome));
     }
-
-    // The delivery names the scene under the member of the source the instance reads, so the source
-    // is read before the body is. Null where no connection is configured or the instance did not
-    // answer, and the file is then imported without an identifier.
-    private static async Task<MetadataSource?> DeliverySourceAsync(
-        WhisparrAccess whisparr, CancellationToken ct)
-        => await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
-            is { } binding
-                ? (await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
-                    .ConfigureAwait(false)).Value
-                : null;
 
     // Read into a buffer one byte longer than the cap, so a body past the cap is detected without
     // being materialised. A declared length over the cap is refused before the stream is touched.
@@ -269,9 +261,7 @@ public sealed partial class WhisparrSync
         // product's secret into the instance a save is moving away from. Refused here rather than by
         // handing an empty pair to the port, so an unconfigured connection reaches nothing that
         // could make a request.
-        var resolution = await OutboundPair
-            .ResolveAsync(registering.Credentials, ct).ConfigureAwait(false);
-        if (resolution.Binding is not { } binding)
+        if (await registering.Targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return TypedResults.Ok(
                 ProjectCallback(
@@ -304,7 +294,7 @@ public sealed partial class WhisparrSync
                 host, http.Request.Scheme, http.Connection.LocalPort, registering.MachineAddresses());
 
         var (outcome, reached, persisted) = await registering
-            .RegisterAsync(options, binding, candidates, extensionId, secret, ct).ConfigureAwait(false);
+            .RegisterAsync(instance, candidates, extensionId, secret, ct).ConfigureAwait(false);
         IReadOnlyList<UnreachedAddress> unreached = reached is null
             ? [.. candidates.Zip(outcome.Tests, (candidate, test) => new UnreachedAddress(candidate, test.Reason!))]
             : [];

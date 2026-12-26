@@ -4,7 +4,7 @@ using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Monitoring;
+namespace WhisparrSync.Adding;
 
 // The one place a studio or performer add body's root is composed. The quality profile stays the
 // run-wide value, but the root does not: registering an entity where none of its files sit leaves
@@ -24,7 +24,7 @@ internal static class EntityRootStep
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
     // supplied list names first, which is the host's configured order, so two runs over one
     // configuration choose the same root. No file is moved and nothing is imported into it.
-    internal static async Task<AddDefaultsResolution> ComposeAsync(
+    internal static async Task<Resolved<AddDefaults>> ComposeAsync(
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> rootFolders,
         IReadOnlyList<string> coveRoots,
@@ -54,14 +54,14 @@ internal static class EntityRootStep
 
         if (chosen is null)
         {
-            return AddDefaultsResolution.At(runWide);
+            return runWide;
         }
 
         var addressed = await agreedRoot(chosen, ct).ConfigureAwait(false);
 
         if (addressed.InstancePath is not { } agreed)
         {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
+            return MonitorRefusalKind.NoAgreedRootForThisEntity;
         }
 
         return await AtTheRootFolderHoldingMostAsync(
@@ -73,7 +73,7 @@ internal static class EntityRootStep
     // file is placed at the top of the library root.
     //
     // One count per root folder inside the library root, and none where there is no such folder.
-    private static async Task<AddDefaultsResolution> AtTheRootFolderHoldingMostAsync(
+    private static async Task<Resolved<AddDefaults>> AtTheRootFolderHoldingMostAsync(
         string coveRoot,
         int atCoveRoot,
         string agreed,
@@ -127,14 +127,13 @@ internal static class EntityRootStep
 
         if (most is not null)
         {
-            return AddDefaultsResolution.At(runWide with { RootFolderPath = most });
+            return runWide with { RootFolderPath = most };
         }
 
         var inside = rootFolders.Where(offered => under.Exists(one => one.RootFolder == offered.Path));
 
-        return AddDefaultsProjector.FirstAvailable(inside) is { } taken
-            ? AddDefaultsResolution.At(runWide with { RootFolderPath = taken })
-            : AddDefaultsResolution.Refused(
-                new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed));
+        return OfferedRootFolder.FirstAvailable(inside) is { } taken
+            ? runWide with { RootFolderPath = taken }
+            : new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed);
     }
 }

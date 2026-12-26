@@ -23,7 +23,6 @@ internal sealed record MissingPageRequest(
 // Source is the metadata source the instance identifies scenes by, read once for the operation.
 // PageAddress is where the Open in Whisparr links are built.
 internal sealed record MissingPageContext(
-    WhisparrBinding Binding,
     MetadataSource Source,
     ResolvedProvider? Provider,
     WhisparrInstance Instance,
@@ -326,7 +325,7 @@ internal sealed class MissingPagePlanner(
         CancellationToken ct)
     {
         var listed = await cache.ReadAsync(
-                context.Binding, context.Instance, context.Source, kind, providerEntityId, ct)
+                context.Instance.Binding, context.Instance, context.Source, kind, providerEntityId, ct)
             .ConfigureAwait(false);
         if (listed.Value is not { } scenes)
         {

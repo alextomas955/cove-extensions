@@ -7,6 +7,7 @@ using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Providers;
+using WhisparrSync.Refusals;
 using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Import;
@@ -31,6 +32,14 @@ internal sealed class ImportCore(
 
         return gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
     }
+
+    // Scans what the ingests since the last scan imported. With Renamer active the batch waits its
+    // quiet period instead, so the renames those imports caused run before the scan reads where the
+    // files are.
+    public Task ScanImportedAsync(CancellationToken ct)
+        => followUp.Renamer.IsActive
+            ? followUp.Scan.FlushIfQuietAsync(library, ct)
+            : followUp.Scan.FlushAsync(library, ct);
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
@@ -85,7 +94,7 @@ internal sealed class ImportCore(
         }
 
         var identity = await IdentifyAsync(candidate, ct).ConfigureAwait(false);
-        if (identity is { Resolution.Ambiguous: true })
+        if (identity is { Video.Refusal.Kind: MonitorRefusalKind.SeveralIdentitiesInThisNamespace })
         {
             return await RefusedAsync(
                     candidate,
@@ -102,7 +111,7 @@ internal sealed class ImportCore(
         //
         // Move detection is off on the host's import path, so a byte-identical file at a new path
         // creates a second item unless the item the identifier named is passed here deliberately.
-        var repointedTo = identity?.Resolution.VideoId;
+        var repointedTo = identity?.Video.Value;
 
         // Before the already-held reading, because that reading asks about the path the library
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
@@ -160,7 +169,7 @@ internal sealed class ImportCore(
         if (cause is ImportRefusalCause.AmbiguousCandidates
             || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
             || await IdentifyAsync(candidate, ct).ConfigureAwait(false)
-                is not { Resolution.VideoId: { } video } identity)
+                is not { Video.Value: { } video } identity)
         {
             return null;
         }
@@ -412,7 +421,7 @@ internal sealed class ImportCore(
     }
 
     private sealed record DeliveredIdentity(
-        string Endpoint, string RemoteId, IdentityResolution Resolution)
+        string Endpoint, string RemoteId, Resolved<int?> Video)
     {
         // The registrable domain, which is all a log line is given of the source.
         public string Source { get; } = EndpointMatchGuard.RegistrableDomain(Endpoint);

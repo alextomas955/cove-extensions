@@ -2,6 +2,7 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using WhisparrSync.Contracts;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -69,9 +70,6 @@ public static class MonitoringBulkJob
         return completed ? MonitorBulkRun.Completed(outcomes) : MonitorBulkRun.Cancelled(outcomes);
     }
 
-    // A null EntityId means the entity cannot be named on the instance at all.
-    internal sealed record MonitorBulkAim(int? EntityId, MonitorRefusalKind Refusal);
-
     // For a verb whose instance-side command names an id array rather than one entity.
     // An entity that does not resolve is reported and not sent: the command fails outright on the
     // first id the instance does not hold, so one unheld entity would cost every other entity its
@@ -81,7 +79,7 @@ public static class MonitoringBulkJob
         IReadOnlyList<int> entityIds,
         IExtensionServiceScopeFactory scopes,
         SelectionRun.AllowedSelection reach,
-        Func<IServiceProvider, int, CancellationToken, Task<MonitorBulkAim>> aim,
+        Func<IServiceProvider, int, CancellationToken, Task<Resolved<HeldEntity>>> aim,
         Func<IServiceProvider, IReadOnlyList<int>, CancellationToken, Task<MonitorRefusalKind>> act,
         IJobProgress progress,
         CancellationToken ct)
@@ -123,15 +121,15 @@ public static class MonitoringBulkJob
                     }
 
                     var aimed = await aim(services, coveId, ct).ConfigureAwait(false);
-                    if (aimed.EntityId is { } entityId)
+                    if (aimed.Value is { EntityId: var entityId })
                     {
                         named.Add(entityId);
                         open.Add((coveId, unit));
                         continue;
                     }
 
-                    outcomes.Add(new MonitorBulkOutcome(coveId, aimed.Refusal));
-                    Close(unit, aimed.Refusal);
+                    outcomes.Add(new MonitorBulkOutcome(coveId, aimed.Refusal.Kind));
+                    Close(unit, aimed.Refusal.Kind);
                 }
 
                 var refusal = named.Count == 0

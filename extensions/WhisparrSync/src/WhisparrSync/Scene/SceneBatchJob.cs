@@ -1,7 +1,6 @@
 using Cove.Core.Interfaces;
 using Cove.Plugins;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;

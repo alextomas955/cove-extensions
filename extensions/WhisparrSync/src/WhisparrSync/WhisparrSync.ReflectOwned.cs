@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -17,10 +17,10 @@ public sealed partial class WhisparrSync
     private void MapReflectOwnedEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(ReflectOwnedRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
              BackgroundWork work, CancellationToken ct)
                 => ReflectOwnedEntityAsync(
-                    route, principal, whisparr, identities, work, ct))
+                    route, principal, targets, identities, work, ct))
             .WithName("WhisparrSyncReflectOwned")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -35,7 +35,7 @@ public sealed partial class WhisparrSync
         ReflectOwnedEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
@@ -52,17 +52,16 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
         }
 
         var identity = await IdentityOfAsync(identities, entityKind, coveId, target, ct)
             .ConfigureAwait(false);
-        if (identity.ForeignId is null)
+        if (identity.Value is null)
         {
-            return TypedResults.Ok(Refusing(identity.Refusal));
+            return TypedResults.Ok(Refusing(identity.Refusal.Kind));
         }
 
         return TypedResults.Accepted(

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Connection;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
@@ -22,9 +22,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(MissingTrackRoute,
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, MissingEntryAccess entry,
+             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
              CancellationToken ct)
-                => AddEntityAsync(route, request, principal, whisparr, entry, ct))
+                => AddEntityAsync(route, request, principal, targets, entry, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -39,7 +39,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             MissingEntryRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             MissingEntryAccess entry,
             CancellationToken ct)
     {
@@ -56,8 +56,7 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(TrackAnswer(MonitorRefusalKind.NotConfigured));
         }
@@ -83,19 +82,20 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitorScope scope,
-        MonitoringTarget target,
+        WhisparrTarget target,
         MissingEntryAccess entry,
         CancellationToken ct)
     {
         var (identities, cache, work, _) = entry;
         var (_, scopes, _) = work;
 
+        var entity = new MonitoredEntity(kind, coveId);
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
-            new MonitoredEntity(kind, coveId),
+            entity,
             target,
             identities,
             scope,
-            EntityRootThrough(scopes, target, FilesOfEntity(kind, coveId)),
+            addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
         if (monitoring.Refusal is not MonitorRefusalKind.None)
@@ -148,7 +148,7 @@ public sealed partial class WhisparrSync
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
             int coveId,
-            MonitoringTarget target,
+            WhisparrTarget target,
             MetadataSource source,
             MissingEntryAccess entry,
             CancellationToken ct)
@@ -159,7 +159,7 @@ public sealed partial class WhisparrSync
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
             .ConfigureAwait(false);
-        if (identity.ForeignId is not { Length: > 0 } foreignId)
+        if (identity.Value is not { Length: > 0 } foreignId)
         {
             return TrackAnswer(identity.Refusal);
         }
@@ -184,10 +184,10 @@ public sealed partial class WhisparrSync
             return TrackAnswer(Refusal.OfRead(held));
         }
 
-        var read = await ReadAddDefaultsAsync(
-                target, EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)), ct)
+        var read = await AddDefaultsResolver
+            .ForEntityInRequestAsync(scopes, target, new MonitoredEntity(entityKind, coveId), ct)
             .ConfigureAwait(false);
-        if (read.Defaults is not { } defaults)
+        if (read.Value is not { } defaults)
         {
             return TrackAnswer(read.Refusal);
         }
@@ -215,7 +215,7 @@ public sealed partial class WhisparrSync
     private static async Task<MonitorRefusalKind> TrackHeldEntityAsync(
         WhisparrEntityKind kind,
         EntityOnInstance held,
-        MonitoringTarget target,
+        WhisparrTarget target,
         CancellationToken ct)
     {
         if (held.ReadsCatalogue == true)

@@ -7,10 +7,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -46,8 +46,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SetupSettingRoute,
             (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, SerialGate<SettingChange> gate, CancellationToken ct)
-                => ChangeSetupSettingAsync(request, principal, whisparr, gate, ct))
+             WhisparrTargets targets, SerialGate<SettingChange> gate, SetupReadingHold hold, CancellationToken ct)
+                => ChangeSetupSettingAsync(request, principal, targets, gate, hold, ct))
             .WithName("WhisparrSyncChangeSetupSetting")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
@@ -117,11 +117,12 @@ public sealed partial class WhisparrSync
         }).ConfigureAwait(false));
     }
 
-    private static async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
+    private async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
         SetupSettingRequest request,
         ICurrentPrincipalAccessor principal,
-        WhisparrAccess whisparr,
+        WhisparrTargets targets,
         SerialGate<SettingChange> gate,
+        SetupReadingHold hold,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -135,8 +136,8 @@ public sealed partial class WhisparrSync
             ? SettingChange.MediaManagement(request.Setting, enabled: false)
             : SettingChange.MediaManagement(request.Setting, enabled: true);
         return TypedResults.Ok(new SetupSettingResult(
-            await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is { } binding
-                ? await change.ApplyAsync(gate, whisparr, binding, ct).ConfigureAwait(false)
+            await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
+                ? await change.ApplyAsync(gate, instance, hold, _log, ct).ConfigureAwait(false)
                 : SettingChangeOutcome.NotAnswered));
     }
 

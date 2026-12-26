@@ -2,6 +2,7 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Monitoring;
 
@@ -32,13 +33,13 @@ internal sealed class EntityIdentityPort(DbContext db)
     /// <paramref name="kind"/> is not a kind this product expresses. A kind resolving to another
     /// kind's identity table would aim this extension's credential at an unrelated entity.
     /// </exception>
-    public async Task<IdentityResolution> ResolveAsync(
+    public async Task<Resolved<string>> ResolveAsync(
         WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
     {
         var rows = CarriedBy(kind, coveId);
         if (coveId < 1)
         {
-            return IdentityResolution.Unmatched;
+            return MonitorRefusalKind.NoIdentityInThisNamespace;
         }
 
         var namespaced = IdentityEndpoint.StandardFor(source);
@@ -58,9 +59,11 @@ internal sealed class EntityIdentityPort(DbContext db)
 
         return named.Count switch
         {
-            0 => IdentityResolution.Unmatched,
-            1 => IdentityResolution.At(named[0]),
-            _ => IdentityResolution.Ambiguous,
+            0 => MonitorRefusalKind.NoIdentityInThisNamespace,
+            1 => named[0],
+
+            // Not one of them: which entity the request names would depend on which row was read first.
+            _ => MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
         };
     }
 

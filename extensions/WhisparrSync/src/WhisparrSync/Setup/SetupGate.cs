@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
@@ -101,7 +102,7 @@ internal static class SetupGate
                         NothingChangedSentence + " " + IncompleteSentence(reading.View));
                 }
 
-                services.GetRequiredService<WhisparrAccess>().CheckedAddress = reading.Address;
+                services.GetRequiredService<WhisparrTargets>().CheckedAt(reading.Address);
                 try
                 {
                     return await next(context).ConfigureAwait(false);

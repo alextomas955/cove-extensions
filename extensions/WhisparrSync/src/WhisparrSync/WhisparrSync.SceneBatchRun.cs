@@ -3,7 +3,6 @@ using Cove.Core.Entities;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Scene;
@@ -34,7 +33,8 @@ public sealed partial class WhisparrSync
             throw NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
-        var target = new BatchTarget(checkedAddress);
+        // Resolved on the first scene, and kept for the rest.
+        WhisparrTarget? target = null;
 
         // Read on the first scene an add, a monitor or a search reaches, and kept for the rest.
         WhisparrAnswer<IReadOnlySet<string>>? exclusions = null;
@@ -78,14 +78,16 @@ public sealed partial class WhisparrSync
         async Task<SceneBatchActed> ActOnOneAsync(
             IServiceProvider services, int coveId, CancellationToken sceneCt)
         {
-            if (await target.OfAsync(services, sceneCt).ConfigureAwait(false) is not { } resolved)
+            target ??= await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, sceneCt)
+                .ConfigureAwait(false);
+            if (target is not { } resolved)
             {
                 return SceneRefusalKind.NoInstanceConnected;
             }
 
             resolved.Unanswered.ThrowIfStopped();
 
-            var whisparr = services.GetRequiredService<WhisparrAccess>();
             var sceneCards = services.GetRequiredService<LibraryCardIdentityPort>();
 
             if (verb is SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search)
@@ -111,14 +113,13 @@ public sealed partial class WhisparrSync
             var acted = verb switch
             {
                 SceneBatchVerb.Add => await AddSceneResolvedAsync(
-                    coveId, resolved, exclusions, whisparr, sceneCards, scopes, sceneCt)
+                    coveId, resolved, exclusions, sceneCards, scopes, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Monitor => await SetSceneMonitoringResolvedAsync(
                     monitored: true,
                     coveId,
                     resolved,
                     exclusions,
-                    whisparr,
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
                 SceneBatchVerb.Unmonitor => await SetSceneMonitoringResolvedAsync(
@@ -126,17 +127,16 @@ public sealed partial class WhisparrSync
                     coveId,
                     resolved,
                     selection: null,
-                    whisparr,
                     sceneCards,
                     sceneCt).ConfigureAwait(false),
                 SceneBatchVerb.Search => await SearchSceneResolvedAsync(
-                    coveId, resolved, exclusions, monitoredOnly: true, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, exclusions, monitoredOnly: true, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.Exclude => await ExcludeSceneResolvedAsync(
-                    coveId, resolved, held, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, held, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 SceneBatchVerb.RemoveExclusion => await RemoveSceneExclusionResolvedAsync(
-                    coveId, resolved, whisparr, sceneCards, sceneCt)
+                    coveId, resolved, sceneCards, sceneCt)
                     .ConfigureAwait(false),
                 _ => throw new InvalidOperationException(
                     $"{verb} is not a verb the scene selection carries."),

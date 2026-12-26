@@ -31,13 +31,12 @@ internal sealed class LibraryPathCheck(
     // nothing to do with. The root list and each refused agreement are read again rather than
     // served from the shared readings, so a root fixed in Whisparr shows on the next check.
     internal async Task<RootFolderReading> RootFolderItemsAsync(
-        WhisparrBinding binding,
         WhisparrInstance instance,
         List<SetupCheckItem> items,
         CancellationToken ct)
     {
-        rootCache.Forget(binding.Instance);
-        agreementCache.ForgetRefusals(binding.Instance);
+        rootCache.Forget(instance.Binding.Instance);
+        agreementCache.ForgetRefusals(instance.Binding.Instance);
         var declared = await instanceRoots.ReadAsync(ct).ConfigureAwait(false);
         if (declared is null || declared.Count == 0)
         {
@@ -49,11 +48,10 @@ internal sealed class LibraryPathCheck(
             return new RootFolderReading([], []);
         }
 
-        var target = new FolderAddressTarget(binding, instance);
         var readings = new List<AddressedFolder>();
         foreach (var coveRoot in library.ReadLibraryRoots())
         {
-            readings.Add(await addressing.AgreedRootAsync(target, coveRoot, ct).ConfigureAwait(false));
+            readings.Add(await addressing.AgreedRootAsync(instance, coveRoot, ct).ConfigureAwait(false));
         }
 
         var explaining = new List<AddressedFolder>();

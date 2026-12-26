@@ -10,6 +10,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync;
@@ -22,20 +23,20 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(SyncPreviewRoute,
             (ICurrentPrincipalAccessor principal, BackgroundWork work,
-             WhisparrAccess whisparr,
+             CredentialPort credentials,
              CancellationToken ct)
                 => EnqueueSyncPreviewAsync(
-                    principal, work, whisparr, ct))
+                    principal, work, credentials, ct))
             .WithName("WhisparrSyncStartSyncPreview")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
 
         endpoints.MapGet(SyncPreviewRoute,
             (ICurrentPrincipalAccessor principal, IJobService jobs, SyncPreviewCache counts,
-             WhisparrAccess whisparr,
+             OptionsStore options, CredentialPort credentials,
              CancellationToken ct)
                 => ReadSyncPreviewAsync(
-                    principal, jobs, counts, whisparr, ct))
+                    principal, jobs, counts, options, credentials, ct))
             .WithName("WhisparrSyncGetSyncPreview")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
@@ -58,7 +59,7 @@ public sealed partial class WhisparrSync
     private async Task<Results<Ok<SyncEnqueued>, ForbiddenProblem>> EnqueueSyncPreviewAsync(
         ICurrentPrincipalAccessor principal,
         BackgroundWork work,
-        WhisparrAccess whisparr,
+        CredentialPort credentials,
         CancellationToken ct)
     {
         var (jobs, scopes, _) = work;
@@ -73,7 +74,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(new SyncEnqueued(null, SyncRefusalKind.AlreadyRunning));
         }
 
-        var refused = await SyncRefusalFor(whisparr, ct).ConfigureAwait(false);
+        var refused = await SyncRefusalFor(credentials, ct).ConfigureAwait(false);
         if (refused is not SyncRefusalKind.None)
         {
             return TypedResults.Ok(new SyncEnqueued(null, refused));
@@ -94,7 +95,8 @@ public sealed partial class WhisparrSync
         ICurrentPrincipalAccessor principal,
         IJobService jobs,
         SyncPreviewCache counts,
-        WhisparrAccess whisparr,
+        OptionsStore options,
+        CredentialPort credentials,
         CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -103,7 +105,7 @@ public sealed partial class WhisparrSync
         }
 
         var running = SyncRunInFlight(jobs) is not null;
-        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false)
+        if (await credentials.BindingAsync(ct).ConfigureAwait(false)
             is not { } binding)
         {
             return TypedResults.Ok(
@@ -111,7 +113,7 @@ public sealed partial class WhisparrSync
                     null, SyncRefusalKind.NoInstanceConnected, running, null, false));
         }
 
-        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             new SyncPreviewRead(
                 counts.Held(binding.Instance),
@@ -169,9 +171,9 @@ public sealed partial class WhisparrSync
             && job.Status is JobStatus.Pending or JobStatus.Running);
 
     private static async Task<SyncRefusalKind> SyncRefusalFor(
-        WhisparrAccess whisparr,
+        CredentialPort credentials,
         CancellationToken ct)
-        => await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null
+        => await credentials.BindingAsync(ct).ConfigureAwait(false) is null
             ? SyncRefusalKind.NoInstanceConnected
             : SyncRefusalKind.None;
 }

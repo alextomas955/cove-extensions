@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -21,10 +21,10 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(LibraryStatusRoute,
             (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr,
+             WhisparrTargets targets,
              LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => ReadLibraryStatusAsync(
-                    kind, request, principal, whisparr, cards, sceneCards, ct))
+                    kind, request, principal, targets, cards, sceneCards, ct))
             .WithName("WhisparrSyncGetLibraryStatus")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
@@ -37,7 +37,7 @@ public sealed partial class WhisparrSync
             string kind,
             LibraryStatusRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryStatusPort cards,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
@@ -60,8 +60,7 @@ public sealed partial class WhisparrSync
             ? request.CoveIds.Take(MaxLibraryStatusIds).ToArray()
             : request.CoveIds;
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(
                 new LibraryStatusView(card, [], LibraryStatusRefusalKind.NoInstanceConnected));
@@ -102,7 +101,7 @@ public sealed partial class WhisparrSync
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             LibraryCardIdentityPort sceneCards,
-            MonitoringTarget target,
+            WhisparrTarget target,
             MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)

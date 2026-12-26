@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -96,9 +97,8 @@ public sealed partial class WhisparrSync
 
         async Task<AddAllMissingAiming> AddAimAsync(IServiceProvider services, CancellationToken runCt)
         {
-            if (await ResolveTargetAsync(
-                    WhisparrAccess.ForRun(services, checkedAddress),
-                    runCt).ConfigureAwait(false) is not { } target)
+            if (await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, runCt).ConfigureAwait(false) is not { } target)
             {
                 throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
             }
@@ -108,13 +108,14 @@ public sealed partial class WhisparrSync
                 coveId,
                 target,
                 services.GetRequiredService<EntityIdentityPort>(),
-                EntityRootIn(services, target, FilesOfEntity(kind, coveId)),
+                addCt => services.GetRequiredService<AddDefaultsResolver>()
+                    .ForEntityInRunAsync(target, new MonitoredEntity(kind, coveId), addCt),
                 runCt).ConfigureAwait(false);
 
             // The request that queued the run resolved the same values, so a refusal here is
             // something that changed since or a read that did not arrive. Failed rather than read as
             // a library with no scene to add.
-            return resolved.Aiming ?? throw NothingAdded(resolved.Refusal, progress);
+            return resolved.Value ?? throw NothingAdded(resolved.Refusal, progress);
         }
     }
 

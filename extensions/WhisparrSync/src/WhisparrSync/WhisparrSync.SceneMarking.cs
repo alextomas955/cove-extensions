@@ -1,7 +1,7 @@
 using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
@@ -26,7 +26,8 @@ public sealed partial class WhisparrSync
         string? checkedAddress,
         IServiceProvider services,
         CancellationToken runCt)
-        => await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), runCt)
+        => await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, runCt)
                 .ConfigureAwait(false) is { } target
             ? await ComposeSceneMarkAsync(owningKind, owningId, verb, target, services, runCt)
                 .ConfigureAwait(false)
@@ -46,7 +47,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind owningKind,
         int owningId,
         MissingBulkVerb verb,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken runCt)
     {
@@ -59,7 +60,7 @@ public sealed partial class WhisparrSync
         var adding = monitored
             ? await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
                 .ConfigureAwait(false)
-            : null;
+            : default;
 
         var held = await ReadHeldRowsAsync(owningKind, owningId, source, target, services, runCt)
             .ConfigureAwait(false);
@@ -76,7 +77,7 @@ public sealed partial class WhisparrSync
             return SceneMarking.ScenesNotRead;
         }
 
-        return new SceneMarking(MarkAsync, adding?.Refusal ?? default);
+        return new SceneMarking(MarkAsync, adding.Refusal);
 
         async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
@@ -84,12 +85,12 @@ public sealed partial class WhisparrSync
 
             if (held.Value?.GetValueOrDefault(providerSceneId) is not { InstanceSceneId: { } sceneId } row)
             {
-                if (adding is null)
+                if (!monitored)
                 {
                     return SceneRegistration.NotHeld;
                 }
 
-                return adding.Add is { } add
+                return adding.Value is { } add
                     ? Offered(await add(providerSceneId, markCt).ConfigureAwait(false))
                     : SceneRegistration.NotAdded;
             }
@@ -124,7 +125,7 @@ public sealed partial class WhisparrSync
             WhisparrEntityKind owning,
             int owningId,
             MetadataSource source,
-            MonitoringTarget target,
+            WhisparrTarget target,
             IServiceProvider services,
             CancellationToken runCt)
     {
@@ -161,42 +162,37 @@ public sealed partial class WhisparrSync
         return rows;
     }
 
-    // Add is null where no add could be composed, and Refusal says why.
-    private sealed record SceneAdding(
-        Func<string, CancellationToken, Task<SceneRegistration>>? Add, Refusal Refusal);
-
     // For a scene a reader asked for by name, whose caller answers for the exclusion list.
     //
     // Composed once for the run rather than once per scene. The agreement is cached per library root,
     // but a per-scene composition would still repeat the counts for every scene in a page.
-    private static async Task<SceneAdding> ComposeSceneAddAsync(
+    private static async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeSceneAddAsync(
         WhisparrEntityKind owningKind,
         int owningId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken runCt)
     {
-        var defaults = await ReadAddDefaultsAsync(
-                target,
-                EntityRootIn(services, target, FilesOfEntity(owningKind, owningId)),
-                runCt)
+        var defaults = await services.GetRequiredService<AddDefaultsResolver>()
+            .ForEntityInRunAsync(target, new MonitoredEntity(owningKind, owningId), runCt)
             .ConfigureAwait(false);
+        if (defaults.Value is not { } composeWith)
+        {
+            return defaults.Refusal;
+        }
 
-        return defaults.Defaults is { } composeWith
-            ? new SceneAdding(
-                async (providerSceneId, markCt) => AddAllMissingPlanner.Classify(
-                    target.Counted(
-                        await AddPastDateGateAsync(
-                            target.Instance, providerSceneId, monitored: true, composeWith, markCt).ConfigureAwait(false))),
-                MonitorRefusalKind.None)
-            : new SceneAdding(null, defaults.Refusal);
+        return new Func<string, CancellationToken, Task<SceneRegistration>>(async (providerSceneId, markCt)
+            => AddAllMissingPlanner.Classify(target.Counted(
+                await AddPastDateGateAsync(
+                    target.Instance, providerSceneId, monitored: true, composeWith, folder: null, markCt)
+                    .ConfigureAwait(false))));
     }
 
     // An add Whisparr accepts takes the scene off its exclusion list, so a scene a person excluded is
     // sent none. The entry a date gate made is no person's choice about the scene and does not leave
     // it out. A list that was not read cannot say the scene is not excluded.
     private static async Task<SyncRegistration> AddOwnedSceneAsync(
-        MonitoringTarget target, string foreignId, AddDefaults defaults, CancellationToken ct)
+        WhisparrTarget target, string foreignId, AddDefaults defaults, string? folder, CancellationToken ct)
     {
         var listed = await ReadExclusionBeforeActingAsync(target, foreignId, ct).ConfigureAwait(false);
         if (listed.Value is not { } exclusion)
@@ -211,14 +207,14 @@ public sealed partial class WhisparrSync
 
         return SyncRegistration.Offered(
             target.Counted(
-                await AddPastDateGateAsync(target.Instance, foreignId, monitored: false, defaults, ct)
+                await AddPastDateGateAsync(target.Instance, foreignId, monitored: false, defaults, folder, ct)
                     .ConfigureAwait(false)));
     }
 
     // An answer here does not end a row of unanswered requests: the add or the write after it takes
     // longer, so an instance too busy for that can still answer this and the run would never stop.
     private static async Task<WhisparrAnswer<SceneExclusionLookup>> ReadExclusionBeforeActingAsync(
-        MonitoringTarget target, string foreignId, CancellationToken ct)
+        WhisparrTarget target, string foreignId, CancellationToken ct)
     {
         var listed = await target.Instance.FindSceneExclusionAsync(foreignId, ct).ConfigureAwait(false);
         if (listed.Outcome is WhisparrOutcome.NoAnswer)
@@ -237,9 +233,10 @@ public sealed partial class WhisparrSync
         string foreignId,
         bool monitored,
         AddDefaults defaults,
+        string? folder,
         CancellationToken ct)
     {
-        var answered = await instance.AddSceneAsync(foreignId, monitored, defaults, ct)
+        var answered = await instance.AddSceneAsync(foreignId, monitored, defaults, folder, ct)
             .ConfigureAwait(false);
         if (answered.StatusCode != StatusCodes.Status409Conflict)
         {
@@ -250,7 +247,7 @@ public sealed partial class WhisparrSync
         return listed switch
         {
             { Value.ByDateGate: true }
-                => await instance.AddSceneAsync(foreignId, monitored, defaults, ct).ConfigureAwait(false),
+                => await instance.AddSceneAsync(foreignId, monitored, defaults, folder, ct).ConfigureAwait(false),
             { Outcome: WhisparrOutcome.NoAnswer }
                 => new AddedScene(listed.Outcome, listed.StatusCode, Entry: null, AlreadyHeld: false),
             _ => answered,

@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Setup;
 
@@ -71,7 +72,7 @@ internal sealed class SetupReadingHold(TimeProvider clock)
     public bool UnreachableAt(string address)
         => Volatile.Read(ref _held) is { } held
             && IsLive(held)
-            && ConnectionTester.IsSameAddress(held.Reading.Address, address)
+            && WhisparrBinding.IsSameAddress(held.Reading.Address, address)
             && UnreachableIn(held.Reading.View);
 
     /// <summary>Whether the held reading says the setup is not ready.</summary>
@@ -94,10 +95,10 @@ internal sealed class SetupReadingHold(TimeProvider clock)
         {
             if (!fresh && Volatile.Read(ref _held) is { } held && IsLive(held))
             {
-                var stored = await OutboundPair
-                    .ResolveAsync(services.GetRequiredService<CredentialPort>(), ct)
+                var stored = await services.GetRequiredService<CredentialPort>()
+                    .ResolveAsync(ct)
                     .ConfigureAwait(false);
-                if (ConnectionTester.IsSameAddress(
+                if (WhisparrBinding.IsSameAddress(
                         held.Reading.Address, stored.Address?.ToString()))
                 {
                     return held.Reading;

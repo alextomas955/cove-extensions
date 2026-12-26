@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Whisparr5.Net.Client;
 using Whisparr5.Net.Model;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -166,7 +167,8 @@ internal static class WhisparrBodyProjector
     //
     // A scene the library already holds is added unmonitored: monitored with no file is the state
     // Whisparr downloads, so a monitored add of an owned scene invites a duplicate.
-    internal static MovieResource AddScene(string foreignId, bool monitored, AddDefaults defaults)
+    internal static MovieResource AddScene(
+        string foreignId, bool monitored, AddDefaults defaults, string? folder)
     {
         Require(foreignId, defaults);
 
@@ -182,7 +184,7 @@ internal static class WhisparrBodyProjector
                 addMethod: AddMovieMethod.Manual,
                 searchForMovie: NoAcquisition));
 
-        if (defaults.EntityFolderPath is { } folder)
+        if (folder is not null)
         {
             body.Path = folder;
         }

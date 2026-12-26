@@ -31,6 +31,8 @@ internal sealed partial class WhisparrInstance(
     WhisparrTransport transport,
     ILogger log)
 {
+    internal WhisparrBinding Binding => binding;
+
     // Relative, so they compose onto a base address carrying a URL base (a reverse-proxy subpath).
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";

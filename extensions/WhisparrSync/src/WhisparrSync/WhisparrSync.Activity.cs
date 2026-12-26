@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -15,8 +16,9 @@ public sealed partial class WhisparrSync
     private void MapActivityEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(ActivityRoute,
-            (ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
-                => ReadActivityAsync(principal, whisparr, ct))
+            (ICurrentPrincipalAccessor principal, OptionsStore options, WhisparrTargets targets,
+             CancellationToken ct)
+                => ReadActivityAsync(principal, options, targets, ct))
             .WithName("WhisparrSyncGetActivity")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
@@ -25,20 +27,19 @@ public sealed partial class WhisparrSync
     // The instance's queue status answers counts rather than rows, so the read stays one small
     // object however long the queue is.
     private static async Task<Results<Ok<WhisparrActivityView>, ForbiddenProblem>> ReadActivityAsync(
-        ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
+        ICurrentPrincipalAccessor principal, OptionsStore options, WhisparrTargets targets, CancellationToken ct)
     {
         if (!HasReadPermission(principal))
         {
             return new ForbiddenProblem();
         }
 
-        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var lastImport = stored.Connection?.LastImportAtUtc;
 
-        var binding = await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false);
-        var count = binding is null
-            ? null
-            : (await whisparr.Instances(binding).ReadQueueStatusAsync(ct).ConfigureAwait(false)).Value;
+        var count = await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
+            ? (await instance.ReadQueueStatusAsync(ct).ConfigureAwait(false)).Value
+            : null;
 
         return TypedResults.Ok(new WhisparrActivityView(count, lastImport));
     }

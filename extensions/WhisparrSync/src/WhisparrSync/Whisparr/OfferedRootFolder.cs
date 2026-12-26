@@ -16,4 +16,9 @@ internal sealed record OfferedRootFolder(string Path, bool Available)
                     Text(row, "path") ?? string.Empty, Flag(row, "accessible") is not false))
                 .Where(offered => !string.IsNullOrWhiteSpace(offered.Path))]
             : null;
+
+    // What an add names where no file decides between these root folders. One the instance cannot reach
+    // is named only where it reaches none of them.
+    internal static string? FirstAvailable(IEnumerable<OfferedRootFolder> rootFolders)
+        => rootFolders.OrderByDescending(offered => offered.Available).FirstOrDefault()?.Path;
 }

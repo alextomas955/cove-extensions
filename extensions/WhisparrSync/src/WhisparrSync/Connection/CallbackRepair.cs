@@ -33,13 +33,12 @@ internal sealed class CallbackRepair(
             return false;
         }
 
-        if ((await OutboundPair.ResolveAsync(registering.Credentials, ct).ConfigureAwait(false)).Binding
-            is not { } binding)
+        if (await registering.Targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return false;
         }
 
-        var registered = await registering.Notifications.ReadAsync(binding, ct).ConfigureAwait(false);
+        var registered = await registering.Notifications.ReadAsync(instance, ct).ConfigureAwait(false);
         if (registered.Status is not RegistrationStatus.Registered
             || CallbackAddress.HostPartOf(registered.StoredAddress, extensionId) != stored)
         {
@@ -47,8 +46,7 @@ internal sealed class CallbackRepair(
         }
 
         var registration = await registering.RegisterAsync(
-            addressing.Options,
-            binding,
+            instance,
             CallbackCandidates.For(stored, held.Scheme, held.Port, machine),
             extensionId,
             await addressing.Secrets.EnsureAsync(addressing.Clock.GetUtcNow(), ct).ConfigureAwait(false),

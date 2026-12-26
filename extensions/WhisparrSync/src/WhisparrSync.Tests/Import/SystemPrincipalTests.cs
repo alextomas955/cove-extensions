@@ -47,7 +47,7 @@ public sealed class SystemPrincipalTests
         Assert.Empty(db.Model.FindEntityType(typeof(VideoRemoteId))!.GetDeclaredQueryFilters());
 
         principals.Set(UnderPrivileged());
-        Assert.NotNull((await port.ResolveByRemoteIdAsync(Endpoint, RemoteId, Ct)).VideoId);
+        Assert.NotNull((await port.ResolveByRemoteIdAsync(Endpoint, RemoteId, Ct)).Value);
     }
 
     [Fact]

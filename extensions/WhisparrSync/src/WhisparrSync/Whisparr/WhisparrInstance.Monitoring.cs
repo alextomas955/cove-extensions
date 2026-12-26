@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -206,13 +207,15 @@ internal sealed partial class WhisparrInstance
     /// <remarks>
     /// Non-acquiring: the add composes its own suppression flags. Sent once and never re-issued.
     /// <paramref name="monitored"/> is false for a scene the library already holds.
+    /// <paramref name="folder"/> is the folder this extension built for the scene, as the instance
+    /// spells it, and is null for a scene that has none.
     /// </remarks>
     public async Task<AddedScene> AddSceneAsync(
-        string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
+        string foreignId, bool monitored, AddDefaults defaults, string? folder, CancellationToken ct)
     {
         var answered = await GeneratedSendAsync(
             (WhisparrApi.MovieApi api) => api.PostMovieAsync(
-                WhisparrBodyProjector.AddScene(foreignId, monitored, defaults), ct),
+                WhisparrBodyProjector.AddScene(foreignId, monitored, defaults, folder), ct),
             ct).ConfigureAwait(false);
         return new AddedScene(
             answered.Outcome,

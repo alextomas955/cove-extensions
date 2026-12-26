@@ -1,7 +1,6 @@
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
@@ -30,7 +29,7 @@ public sealed partial class WhisparrSync
     // never by the library. A catalogue that could not be read lists nothing rather than a part.
     private async Task<ReflectOwnedRun> ListPerformersAsync(
         MonitoredEntity entity,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken ct)
     {
@@ -44,7 +43,7 @@ public sealed partial class WhisparrSync
         var identity = await IdentityOfAsync(
                 services.GetRequiredService<EntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
             .ConfigureAwait(false);
-        if (identity.ForeignId is not { } foreignId)
+        if (identity.Value is not { } foreignId)
         {
             return ReflectOwnedJob.Untaken;
         }
@@ -84,10 +83,9 @@ public sealed partial class WhisparrSync
     private async Task ListScenePerformersAsync(
         IServiceProvider services, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
     {
-        var whisparr = services.GetRequiredService<WhisparrAccess>();
-        if ((await whisparr.Options.LoadAsync(ct).ConfigureAwait(false)).PerformersInWhisparr
-                == PerformersInWhisparr.HiddenByWhisparr
-            || await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
+        var stored = await services.GetRequiredService<OptionsStore>().LoadAsync(ct).ConfigureAwait(false);
+        if (stored.PerformersInWhisparr == PerformersInWhisparr.HiddenByWhisparr
+            || await services.GetRequiredService<WhisparrTargets>().ResolveConnectedAsync(ct).ConfigureAwait(false)
                 is not { Source: not null } target)
         {
             return;
@@ -120,7 +118,7 @@ public sealed partial class WhisparrSync
     // A performer that was visible before and is hidden now was hidden by a person, and stays hidden.
     private async Task<(int Listed, bool All)> ListCreditedAsync(
         IEnumerable<WhisparrCatalogueScene> scenes,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken ct)
     {

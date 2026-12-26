@@ -1,5 +1,5 @@
 using Cove.Plugins;
-using WhisparrSync.Connection;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
@@ -81,7 +81,8 @@ public sealed partial class WhisparrSync
         IServiceProvider services,
         CancellationToken runCt)
     {
-        if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), runCt)
+        if (await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, runCt)
                 .ConfigureAwait(false) is not { } target)
         {
             return SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);

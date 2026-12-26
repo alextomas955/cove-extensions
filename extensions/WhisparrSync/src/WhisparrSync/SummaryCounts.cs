@@ -1,5 +1,5 @@
 using System.Globalization;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync;
 

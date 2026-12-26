@@ -1,5 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -41,7 +42,7 @@ public static class SettingsProjector
     /// </remarks>
     internal static ChosenQualityProfile? ChosenAt(WhisparrSyncConnection? connection, string? address)
         => connection?.ChosenQualityProfile is { } chosen
-            && ConnectionTester.IsSameAddress(chosen.Address, address)
+            && WhisparrBinding.IsSameAddress(chosen.Address, address)
                 ? chosen
                 : null;
 
@@ -52,7 +53,7 @@ public static class SettingsProjector
     internal static bool ChoosesFromAnotherWhisparr(
         WhisparrSyncSettingsSaveRequest request, string? addressBefore)
         => request.QualityProfile is not null
-            && !ConnectionTester.IsSameAddress(
+            && !WhisparrBinding.IsSameAddress(
                 request.QualityProfileAddress, AddressFor(request.Connection, addressBefore));
 
     /// <summary>
@@ -81,7 +82,7 @@ public static class SettingsProjector
             Connection = ApplyToConnection(stored.Connection, request, addressBefore, now),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
             WhisparrWebAddress = request.WebAddress is { } web
-                ? ConnectionTester.NormaliseAddress(web)
+                ? WhisparrBinding.NormaliseAddress(web)
                 : stored.WhisparrWebAddress,
             LinkAfterScan = request.LinkAfterScan switch
             {
@@ -102,7 +103,7 @@ public static class SettingsProjector
         WhisparrSyncConnectionSaveRequest? save, string? storedAddress)
         => save is null
             ? storedAddress ?? ""
-            : ConnectionTester.NormaliseAddress(save.Address);
+            : WhisparrBinding.NormaliseAddress(save.Address);
 
     /// <summary>The key write <paramref name="save"/> asks for.</summary>
     /// <remarks>
@@ -125,7 +126,7 @@ public static class SettingsProjector
         };
 
         return write == CredentialWrite.Keep
-            && !ConnectionTester.IsSameAddress(storedAddress, AddressFor(save, storedAddress))
+            && !WhisparrBinding.IsSameAddress(storedAddress, AddressFor(save, storedAddress))
                 ? CredentialWrite.Clear
                 : write;
     }
@@ -157,7 +158,7 @@ public static class SettingsProjector
         // connected. Imports Cove held in between are taken in from there rather than skipped.
         var connected = new WhisparrSyncConnection { BackstopWatermarkUtc = now };
         var address = AddressFor(request.Connection, addressBefore);
-        var kept = ConnectionTester.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
+        var kept = WhisparrBinding.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
         return kept with
         {
             ChosenQualityProfile = ApplyToChosen(ChosenAt(kept, address), request, addressBefore),

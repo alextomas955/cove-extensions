@@ -1,22 +1,9 @@
-using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Paths;
-using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Monitoring;
+namespace WhisparrSync.Linking;
 
-internal sealed record AddDefaultsResolution(AddDefaults? Defaults, Refusal Refusal)
-{
-    internal static AddDefaultsResolution Refused(Refusal refusal) => new(null, refusal);
-
-    internal static AddDefaultsResolution At(AddDefaults defaults)
-        => new(defaults, MonitorRefusalKind.None);
-}
-
-// An empty or unreadable list of either refuses before anything is sent. The instance refuses an
-// add naming quality profile id zero, and a fresh instance declares no library root to name.
-internal static class AddDefaultsProjector
+internal static class ReachingRoot
 {
     /// <summary>
     /// The declared root a file under <paramref name="instanceFolder"/> can be linked into.
@@ -32,7 +19,7 @@ internal static class AddDefaultsProjector
     /// first one the instance can reach.
     /// </para>
     /// </remarks>
-    internal static string? RootReachingFrom(
+    internal static string? From(
         string instanceFolder, IReadOnlyList<OfferedRootFolder> instanceRoots)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
@@ -56,7 +43,7 @@ internal static class AddDefaultsProjector
         }
 
         return PathText.MostSpecificRoot(instanceFolder, [.. nearest.Select(root => root.Path)])
-            ?? FirstAvailable(nearest);
+            ?? OfferedRootFolder.FirstAvailable(nearest);
     }
 
     // Leading path segments the two have in common, compared the way the instance spells its own
@@ -78,33 +65,4 @@ internal static class AddDefaultsProjector
 
         return shared;
     }
-
-    // A chosen profile the instance no longer has is refused rather than replaced by the first one
-    // offered: another profile can download the wrong quality with nothing to show it.
-    internal static AddDefaultsResolution From(
-        OfferedQualityProfiles? profiles, IReadOnlyList<OfferedRootFolder> rootFolders, ChosenQualityProfile? chosen)
-    {
-        if (profiles is not { First: { } firstProfile })
-        {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
-        }
-
-        if (FirstAvailable(rootFolders) is not { } rootFolder)
-        {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
-        }
-
-        if (chosen is not null && !profiles.Offered.Any(held => held.Id == chosen.Id))
-        {
-            return AddDefaultsResolution.Refused(
-                new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, chosen.Name));
-        }
-
-        return AddDefaultsResolution.At(new AddDefaults(chosen?.Id ?? firstProfile.Id, rootFolder));
-    }
-
-    // What an add names where no file decides between these root folders. One the instance cannot reach
-    // is named only where it reaches none of them.
-    internal static string? FirstAvailable(IEnumerable<OfferedRootFolder> rootFolders)
-        => rootFolders.OrderByDescending(offered => offered.Available).FirstOrDefault()?.Path;
 }
