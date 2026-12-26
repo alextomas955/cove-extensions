@@ -31,6 +31,9 @@ const UNRESOLVABLE_SCENES = 2;
 const UNIDENTIFIED_SCENES = 2;
 const IDENTIFIED_SCENES = ALREADY_HELD_SCENES + UNRESOLVABLE_SCENES;
 
+// A run counts the linking after its scenes as one more.
+const THE_LINKING = 1;
+
 const PAGE_BUDGET_MS = 60_000;
 const COUNT_BUDGET_MS = 180_000;
 const RUN_BUDGET_MS = 240_000;
@@ -122,7 +125,7 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   const firstRun = await syncAndWait(page, api);
 
   expect(firstRun.entitiesTotal, "the run did not reach every identified scene").toBe(
-    IDENTIFIED_SCENES,
+    IDENTIFIED_SCENES + THE_LINKING,
   );
   expect(
     firstRun.entitiesPassedOver,
@@ -131,7 +134,7 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   expect(
     { applied: firstRun.entitiesApplied, refused: firstRun.entitiesRefused },
     "the instance no longer refuses exactly the two scenes it cannot resolve",
-  ).toEqual({ applied: 0, refused: UNRESOLVABLE_SCENES });
+  ).toEqual({ applied: THE_LINKING, refused: UNRESOLVABLE_SCENES });
 
   expect(
     await rowsFor(instance, heldScene),
@@ -151,7 +154,7 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   await page.getByRole("switch", { name: ALSO_MONITOR, exact: true }).click();
   const secondRun = await syncAndWait(page, api);
   expect(secondRun.entitiesTotal, "the second run reached a different library").toBe(
-    IDENTIFIED_SCENES,
+    IDENTIFIED_SCENES + THE_LINKING,
   );
 
   const monitored = await pollUntil(
