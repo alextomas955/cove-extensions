@@ -23,6 +23,7 @@ import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
   type AddAllMissingEnqueued,
+  type BulkJobStatus,
 } from "../wire";
 import {
   answers,
@@ -149,10 +150,13 @@ test("a run whose status cannot be read any more says so and has the entity read
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", errorAnswer(404));
+  const gone = Promise.withResolvers<ReturnType<typeof errorAnswer>>();
+  onRoute("GET", "job-status/job-1", () => gone.promise);
   render(studio(1));
 
   await pressReflectOwned(user);
+  await screen.findByText(/^The job is running\./);
+  gone.resolve(errorAnswer(404));
 
   await waitFor(() => {
     expect(reads()).toBe(3);
@@ -286,4 +290,35 @@ test("an action that was carried out has the Missing tab of that entity alone re
     expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true);
   });
   expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
+});
+
+// The follow of a run outlasts the control that started it, so a job of another test is still read here.
+test("a run that ends after its page closed has the entity and its Missing tab read again", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true });
+  answers.job = () => ({ ...STARTED, jobId: "job-of-a-closed-page" });
+  const ended = Promise.withResolvers<Sent<BulkJobStatus>>();
+  onRoute("GET", "job-status/job-of-a-closed-page", () => ended.promise);
+  const client = createSetupQueryClient();
+  const monitoring = whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 1 } });
+  const missing = whisparrSyncGetMissingPageQueryKey({
+    path: { kind: "studio", coveId: 1 },
+    query: { page: 1 },
+  });
+  const { unmount } = render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
+  await pressReflectOwned(user);
+  await waitFor(() => {
+    expect(callsTo("GET", "job-status/job-of-a-closed-page")).toHaveLength(1);
+  });
+  await answered();
+
+  unmount();
+  client.setQueryData(monitoring, monitoringView({ monitored: true }));
+  client.setQueryData(missing, missingPage());
+  ended.resolve(jobStatus("completed"));
+
+  await waitFor(() => {
+    expect(client.getQueryState(monitoring)?.isInvalidated).toBe(true);
+  });
+  expect(client.getQueryState(missing)?.isInvalidated).toBe(true);
 });
