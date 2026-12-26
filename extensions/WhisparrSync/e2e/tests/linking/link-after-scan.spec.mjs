@@ -10,7 +10,7 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
-import { hostJobs, videosIn } from "../../lib/steps.mjs";
+import { followJob, hostJobs, videosIn } from "../../lib/steps.mjs";
 import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
 import {
   changeMediaManagement,
@@ -21,21 +21,19 @@ import {
 // The first scene of the page the metadata service stand-in serves.
 const SCENE_ID = "01a072ae-4d4a-7430-a086-019101c1c7df";
 
-const JOB_BUDGET_MS = 120_000;
+const JOB_START_BUDGET_MS = 120_000;
 
 const linkJobsIn = async (api) =>
   (await hostJobs(api)).filter((job) => job.type === `ext:${EXTENSION_ID}:link-added-files`);
 
-/** Waits until Cove holds `count` link jobs, none of them still going, and answers their summaries. */
-async function linkJobSummaries(api, count, label) {
-  const jobs = await pollUntil(
-    () => linkJobsIn(api),
-    (held) => held.length === count && held.every((job) => job.status === "completed"),
-    { timeoutMs: JOB_BUDGET_MS, label },
+/** Waits for a link job other than the one `earlier` names, and follows it to its end. */
+async function nextLinkJob(api, label, earlier) {
+  const started = await pollUntil(
+    async () => (await linkJobsIn(api)).find((job) => job.id !== earlier),
+    (job) => job !== undefined,
+    { timeoutMs: JOB_START_BUDGET_MS, label },
   );
-  return jobs
-    .toSorted((one, other) => one.startedAt.localeCompare(other.startedAt))
-    .map((job) => job.summary);
+  return await followJob(api, started.id, label);
 }
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
@@ -69,9 +67,10 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   const scan = await api.post("/api/jobs/scan");
   expect(scan.status, `the scan was refused: ${scan.text}`).toBeLessThan(300);
 
-  const unidentified =
-    "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.";
-  expect(await linkJobSummaries(api, 1, "the job the scan starts")).toEqual([unidentified]);
+  const afterScan = await nextLinkJob(api, "the job the scan starts");
+  expect(afterScan.summary).toBe(
+    "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.",
+  );
   expect(await ownedFileRows(instance, entry.id)).toEqual([]);
 
   const video = (await videosIn(api)).find((held) =>
@@ -87,10 +86,9 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   });
   expect(identified.status, `Cove did not save the scene: ${identified.text}`).toBe(200);
 
-  expect(await linkJobSummaries(api, 2, "the job the identified scene starts")).toEqual([
-    unidentified,
-    "1 folder created, 1 file linked, 1 imported by Whisparr.",
-  ]);
+  const afterTagger = await nextLinkJob(api, "the job the identified scene starts", afterScan.id);
+  expect(afterTagger.summary).toBe("1 folder created, 1 file linked, 1 imported by Whisparr.");
+  expect(await linkJobsIn(api), "another link job was started").toHaveLength(2);
   const { settled, value, note } = await fileRowsAfter(instance, entry.id);
   expect(settled, `Whisparr reports no file for the scene; last read: ${note}`).toBe(true);
   expect(value).toHaveLength(1);

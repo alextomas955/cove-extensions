@@ -3,14 +3,13 @@
 // The host matches an action's declared entity types against the spelling its own selection bar
 // passes, which is singular for videos, and resolves the action's handler by exact string. It draws
 // or does nothing, with no error, when either differs.
-import { attemptUntil } from "@cove-extensions/e2e/poll";
-
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
 import {
   cardToggles,
   chooserPanel,
   confirmAction,
+  followJob,
   hostJobs,
   selectFirstCards,
   visit,
@@ -29,7 +28,6 @@ const SEEDED_SCENES = 2;
 
 const BATCH_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
-const JOB_BUDGET_MS = 120_000;
 const ROW_BUDGET_MS = 20_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
@@ -82,24 +80,16 @@ test.describe("scene batch", () => {
     );
     await chooserRow(page, MONITOR).click({ timeout: ROW_BUDGET_MS });
     await confirmAction(page, MONITOR);
-    expect((await enqueued).status(), "the batch route refused the run").toBeLessThan(400);
+    const answered = await enqueued;
+    expect(answered.status(), "the batch route refused the run").toBeLessThan(400);
+    const { jobId } = await answered.json();
+    await followJob(coveApi, jobId, "the scene batch run");
 
-    const {
-      settled,
-      value: runs,
-      note,
-    } = await attemptUntil(
-      async (_signal, record) => {
-        const batch = (await hostJobs(coveApi)).filter((job) => job.type === SCENE_BATCH_JOB_TYPE);
-        record(JSON.stringify(batch));
-        return batch.some((job) => job.status === "completed") ? { value: batch } : null;
-      },
-      { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label: "scene batch job" },
-    );
-    expect(settled, `no scene batch run completed; the host last held ${note}`).toBe(true);
     expect(batchRequests, "one press did not send exactly one request").toEqual(["POST"]);
+    const runs = (await hostJobs(coveApi)).filter((job) => job.type === SCENE_BATCH_JOB_TYPE);
     expect(runs, "one press did not start exactly one run").toHaveLength(1);
     expect(runs[0]).toMatchObject({
+      id: jobId,
       unitsTotal: SEEDED_SCENES,
       unitsSucceeded: SEEDED_SCENES,
       unitsFailed: 0,
