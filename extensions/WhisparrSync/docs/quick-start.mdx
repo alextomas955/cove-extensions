@@ -5,8 +5,7 @@ sidebar_position: 1
 description: Install Whisparr Sync, connect Whisparr, add your library, monitor a studio and see a download arrive in Cove.
 ---
 
-This guide takes you from installing Whisparr Sync to a scene that Whisparr downloads and Cove takes
-into your library.
+Install Whisparr Sync, connect Whisparr, and see a scene that Whisparr downloads arrive in Cove.
 
 ## Before you start
 
@@ -39,11 +38,10 @@ Whisparr Sync then appears under **Extensions** in the settings menu.
    the address your browser opens Whisparr at in **Whisparr web address**.
 3. In **API key**, paste the key from Whisparr's **Settings → General**.
 
-   ![The first setup step, Connect to Whisparr, with the address, API key and web address fields, a note about Cove sign-in, the Connect button and the two steps that follow.](./img/connection.jpg)
+   ![The first setup step, Connect to Whisparr, with the address, API key and web address fields, a warning about Cove's sign-in and the Connect button.](./img/connection.jpg)
 
-4. Select **Connect**. Cove tests the address and key and saves them. Then Whisparr tries the
-   addresses this computer has, and Cove gives Whisparr the import webhook at the first one it
-   reaches.
+4. Select **Connect**. Cove tests the address and key and saves them. Then it gives Whisparr an address
+   to call when a download is imported.
 
 If the page does not change, it says why beside **Connect**. See
 [Test connection fails](./troubleshooting#test-connection-fails).
@@ -68,11 +66,11 @@ If step 2 says _Whisparr could not reach Cove at these addresses:_ instead, see
 ![The Status card, titled Connected to Whisparr, with the passed checks listed.](./img/setup-checks.jpg)
 
 When no check fails, the steps go away and the **Status** card says _Connected to Whisparr_ and the
-version. A check marked **Warning** blocks nothing. Until every check passes, Whisparr Sync makes at
-most two changes in Whisparr that you do not select a button for: it adds the import webhook, and it
-turns Whisparr's own file renaming off if you use the Renamer extension. See [Who names a new
-download](./linking#who-names-a-new-download). [A setup check
+version. A check marked **Warning** blocks nothing. [A setup check
 fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
+
+If you use the Renamer extension, Cove also turns Whisparr's own file renaming off. See [Who names a
+new download](./linking#who-names-a-new-download).
 
 ## 5. Add your library to Whisparr
 

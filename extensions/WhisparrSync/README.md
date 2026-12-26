@@ -34,14 +34,14 @@ The rest of this file is for contributors working on the extension itself.
 
 ## Layout
 
-| Path                                          | Role                                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------- |
-| `src/WhisparrSync/`                           | The extension class library (`IExtension`) - the load manifest and its API.     |
-| `src/WhisparrSync.Ui/`                        | The settings panel bundle (React/TypeScript → `dist/index.mjs`).                |
-| `src/WhisparrSync.Tests/`                     | Unit tests, including the wire-document drift check.                            |
-| `wire/openapi.json`                           | The wire contract, emitted from the shipped registrations - never authored.     |
-| `e2e/`                                        | This extension's Playwright suite (run through the shared `tests/e2e` harness). |
-| `registry/com.alextomas955.whisparrsync.json` | The registry manifest for this extension.                                       |
+| Path                                          | Role                                                                             |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `src/WhisparrSync/`                           | The extension class library (`IExtension`) - the load manifest and its API.      |
+| `src/WhisparrSync.Ui/`                        | The UI bundle: every page, tab and button (React/TypeScript → `dist/index.mjs`). |
+| `src/WhisparrSync.Tests/`                     | Unit tests, including the wire-document drift check.                             |
+| `wire/openapi.json`                           | The wire contract, emitted from the shipped registrations - never authored.      |
+| `e2e/`                                        | This extension's Playwright suite (run through the shared `tests/e2e` harness).  |
+| `registry/com.alextomas955.whisparrsync.json` | The registry manifest for this extension.                                        |
 
 ## Build and test
 
@@ -57,9 +57,9 @@ Run this extension's unit tier:
 dotnet test --project src/WhisparrSync.Tests/WhisparrSync.Tests.csproj
 ```
 
-## Frontend (the settings panel)
+## Frontend
 
-The panel's wire types, its HTTP client and its TanStack Query helpers are generated from the
+The UI's wire types, its HTTP client and its TanStack Query helpers are generated from the
 committed OpenAPI document and gitignored, so generate them from the repo root before the first
 frontend command on a fresh clone:
 
@@ -72,7 +72,7 @@ Then, from `src/WhisparrSync.Ui/`:
 
 ```sh
 npm ci            # first time only
-npm run verify    # typecheck + format:check + check-classes + check-host-imports + tests
+npm run verify    # typecheck + check-classes + check-host-imports + tests
 npm run build     # rebuild dist/index.mjs
 ```
 
