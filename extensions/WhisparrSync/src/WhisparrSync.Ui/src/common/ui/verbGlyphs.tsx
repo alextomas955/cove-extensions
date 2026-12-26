@@ -33,7 +33,7 @@ export type WhisparrVerb =
 // Hidden from assistive technology in the one place a verb becomes a glyph, because every surface
 // states the verb's own name with it.
 function decorative(Icon: typeof Plus): RowIcon {
-  return function VerbGlyph({ className }: Readonly<{ className?: string }>) {
+  return function VerbGlyph({ className }: Readonly<{ className: string }>) {
     return <Icon className={className} aria-hidden="true" />;
   };
 }
@@ -41,7 +41,7 @@ function decorative(Icon: typeof Plus): RowIcon {
 // Drawn as the state itself draws, filled or not, so a verb and its state are one shape.
 function stateMark(state: WhisparrEntityState): RowIcon {
   const iconKey = STATE_VOCABULARY[state].iconKey;
-  return function StateVerbGlyph({ className }: Readonly<{ className?: string }>) {
+  return function StateVerbGlyph({ className }: Readonly<{ className: string }>) {
     return <StateGlyph iconKey={iconKey} className={className} />;
   };
 }

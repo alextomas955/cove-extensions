@@ -145,7 +145,7 @@ export function callerMayNotReach(noun: string): string {
 /**
  * Where Cove edits an entity's Remote IDs.
  *
- * @param noun what the entity is, in the singular: scene, studio, performer or tag
+ * @param noun what the entity is, in the singular: scene, studio or performer
  */
 function editPlaceOf(noun: "scene" | WhisparrEntityKind): string {
   return noun === "scene" ? "the video's Edit tab" : `the ${noun}'s Edit dialog`;
@@ -346,14 +346,9 @@ export function groupThousands(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** How many scenes are ticked. */
-export function selectionCount(n: number): string {
-  return n === 1 ? "1 selected" : `${String(n)} selected`;
-}
-
 /** The name the selection panel announces. Its visible header is the product's name alone. */
 export function selectionPanelName(n: number): string {
-  return `Whisparr, ${selectionCount(n)}`;
+  return `Whisparr, ${String(n)} selected`;
 }
 
 /** A count and what it counts, such as "12 scenes". The noun's plural only adds an "s". */

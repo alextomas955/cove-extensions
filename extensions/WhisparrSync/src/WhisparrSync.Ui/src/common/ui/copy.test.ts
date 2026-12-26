@@ -17,13 +17,3 @@ describe("a count reads the same wherever it is rendered", () => {
     expect(copy.groupThousands(1234567)).toBe("1,234,567");
   });
 });
-
-describe("the selection count reads at zero, one and many", () => {
-  it("names the number and nothing that has to agree with it", () => {
-    // No noun after the number, matching the host selection bar's wording, so there is no plural
-    // form to disagree with the count.
-    expect(copy.selectionCount(0)).toBe("0 selected");
-    expect(copy.selectionCount(1)).toBe("1 selected");
-    expect(copy.selectionCount(2)).toBe("2 selected");
-  });
-});

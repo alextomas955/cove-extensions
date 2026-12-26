@@ -40,9 +40,7 @@ const CONSTANTS: [string, string][] = Object.entries({
   ...monitoringCopy,
   ...sceneCopy,
   ...settingsCopy,
-}).flatMap(([name, value]) =>
-  typeof value === "string" ? [[name, value] as [string, string]] : [],
-);
+}).flatMap<[string, string]>(([name, value]) => (typeof value === "string" ? [[name, value]] : []));
 
 function contains(sentence: string, phrase: string): boolean {
   return new RegExp(`\\b${phrase}`, "i").test(sentence);
