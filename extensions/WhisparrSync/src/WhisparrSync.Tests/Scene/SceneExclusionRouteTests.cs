@@ -1,283 +1,169 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Both halves read the instance's exclusion list before they act. What the instance answers to an
-// exclusion it already holds was never measured against a real build, so the excluding half asks
-// the list first instead of sending and reading the answer.
 public sealed class SceneExclusionRouteTests
 {
-    private const string SceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+    private const string Exclude = "scene/1/exclude";
 
-    // The exclusion row's own identifier, which is what the removing route names.
-    private const int ExclusionOnTheInstance = 57;
+    private const string RemoveExclusion = "scene/1/remove-exclusion";
 
-    private const int SceneOnTheInstance = 41;
-
-    private const string Exclude = "exclude";
-
-    private const string RemoveExclusion = "remove-exclusion";
-
-    // The per-scene route answers a list whether or not the instance holds the scene, so a case
-    // that needs the scene read to establish something answers with one.
-    private const string SceneTheInstanceHolds =
-        """
-        [{"id":41,"monitored":true,"hasFile":false}]
-        """;
-
-    // Whisparr turns down the first add of a scene older than the studio's date and excludes it, so a
-    // reader who removed the exclusion and pressed Add again would meet the same refusal every time.
-    [Fact]
-    public async Task ASceneOlderThanItsStudiosDateIsAddedByOnePress()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExcludingASceneWhisparrDoesNotMonitorSendsTheSceneAndItsTitleInCove(bool held)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "[]"))
-            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, "{}"));
-        host.Client.DateGated.Add(SceneId);
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
 
-        var result = await host.SceneActionAsync(coveId, "add");
+        var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.None, result.Refusal);
-        Assert.Equal(
-            2, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
+        var sent = Assert.Single(host.Whisparr.Writes);
+        Assert.Equal("POST exclusions", sent.ToString());
+        Assert.Equal(ExampleLibrary.OwnedScene, sent.Json!["foreignId"]!.GetValue<string>());
+        Assert.Equal("Scene 3", sent.Json["movieTitle"]!.GetValue<string>());
     }
 
+    // Whisparr downloads a monitored scene that is on the exclusion list too, and the tab offers no
+    // Unmonitor for an excluded one. So the scene is unmonitored first.
     [Fact]
-    public async Task ExcludingASceneTheListAlreadyNamesAnswersAlreadyExcludedAndSendsNothing()
+    public async Task ExcludingAMonitoredSceneUnmonitorsItFirst()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.Excluded[SceneId] = ExclusionOnTheInstance;
-        host.Client.HeldSceneCards[SceneId] = Held(monitored: false);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
 
-        var result = await host.SceneActionAsync(coveId, Exclude);
+        var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.SceneIsAlreadyExcluded, result.Refusal);
-        Assert.False(result.SearchIsWithWhisparr);
-        Assert.Equal([SceneId], host.Client.ExclusionLookups);
-        Assert.Empty(host.Client.Acting);
+        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal([Unmonitors(host), "POST exclusions"], Sent(host));
+        Assert.False(IsMonitored(host));
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExcludingASceneWhisparrDoesNotMonitorSendsOnlyTheSceneIdentifierAndItsCoveTitle(
-        bool whisparrHasIt)
+    [InlineData(true, SceneRefusalKind.None)]
+    [InlineData(false, SceneRefusalKind.SceneIsAlreadyExcluded)]
+    public async Task ExcludingAnExcludedSceneOnlyStopsItsMonitoring(bool monitored, SceneRefusalKind refusal)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        if (whisparrHasIt)
-        {
-            host.Client.HeldSceneCards[SceneId] = Held(monitored: false);
-        }
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
+        host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
 
-        host.Client.Answering(nameof(RecordingWhisparrClient.AddSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
-            MonitorHost.StoredEndpoint, SceneId, "Poolside Afternoon");
+        var said = await PressAsync(host, Exclude);
 
-        var result = await host.SceneActionAsync(coveId, Exclude);
-
-        Assert.Equal(SceneRefusalKind.None, result.Refusal);
-        var sent = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrClient.AddSceneExclusionAsync), sent.Verb);
-        Assert.Equal(SceneId, sent.ForeignId);
-        Assert.Equal("Poolside Afternoon", sent.Title);
-    }
-
-    // Whisparr downloads a monitored scene even while it is on the exclusion list, and the tab offers
-    // no way to unmonitor an excluded one. So the unmonitor goes first.
-    [Fact]
-    public async Task ExcludingAMonitoredSceneUnmonitorsItBeforeItIsExcluded()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(nameof(IWhisparrClient.AddSceneExclusionAsync), RecordingWhisparrClient.Json(201, "{}"));
-        host.Client.HeldSceneCards[SceneId] = Held(monitored: true);
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-
-        var result = await host.SceneActionAsync(coveId, Exclude);
-
-        Assert.Equal(SceneRefusalKind.None, result.Refusal);
-        Assert.Equal(
-            [nameof(IWhisparrClient.SetSceneMonitoredAsync), nameof(IWhisparrClient.AddSceneExclusionAsync)],
-            host.Client.Acting.Select(sent => sent.Verb));
-        Assert.Equal(
-            (SceneOnTheInstance, false),
-            (host.Client.Acting[0].EntityId, host.Client.Acting[0].Monitored));
-    }
-
-    [Fact]
-    public async Task ExcludingAnExcludedSceneThatIsStillMonitoredUnmonitorsItAndCountsAsDone()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.Excluded[SceneId] = ExclusionOnTheInstance;
-        host.Client.HeldSceneCards[SceneId] = Held(monitored: true);
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-
-        var result = await host.SceneActionAsync(coveId, Exclude);
-
-        Assert.Equal(SceneRefusalKind.None, result.Refusal);
-        var sent = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrClient.SetSceneMonitoredAsync), sent.Verb);
-        Assert.Equal((SceneOnTheInstance, false), (sent.EntityId, sent.Monitored));
+        Assert.Equal(refusal, said.Refusal);
+        Assert.Equal(monitored ? [Unmonitors(host)] : [], Sent(host));
+        Assert.False(IsMonitored(host));
     }
 
     [Fact]
     public async Task AMonitoredSceneWhisparrWillNotUnmonitorIsNotExcluded()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(500, "{}"));
-        host.Client.HeldSceneCards[SceneId] = Held(monitored: true);
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
 
-        var result = await host.SceneActionAsync(coveId, Exclude);
+        var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.InstanceRefused, result.Refusal);
+        Assert.Equal(SceneRefusalKind.InstanceRefused, said.Refusal);
+        Assert.Equal([Unmonitors(host)], Sent(host));
+    }
+
+    [Fact]
+    public async Task AnExclusionThatFailsAfterTheUnmonitorIsFinishedByASecondPress()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "exclusions") ? WhisparrDouble.Error() : null;
+        var first = await PressAsync(host, Exclude);
+        host.Whisparr.Answering = null;
+
+        var second = await PressAsync(host, Exclude);
+
         Assert.Equal(
-            [nameof(IWhisparrClient.SetSceneMonitoredAsync)], host.Client.Acting.Select(sent => sent.Verb));
+            (SceneRefusalKind.InstanceRefused, SceneRefusalKind.None), (first.Refusal, second.Refusal));
+        Assert.Equal([Unmonitors(host), "POST exclusions", "POST exclusions"], Sent(host));
     }
 
+    // Whisparr made the entry itself, for the scene's release date. Such a scene is still added by Add
+    // my scenes, so the entry becomes the person's own.
     [Fact]
-    public async Task AnExclusionThatFailsAfterTheUnmonitorIsAFailureAndASecondPressFinishesIt()
+    public async Task ExcludingASceneWhisparrExcludedForItsDateMakesTheEntryThePersonsOwn()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(
-                nameof(IWhisparrClient.AddSceneExclusionAsync),
-                RecordingWhisparrClient.Json(500, "{}"),
-                RecordingWhisparrClient.Json(201, "{}"));
-        host.Client.HeldSceneCards[SceneId] = Held(monitored: true);
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        var entry = host.Whisparr.Excludes(ExampleLibrary.OwnedScene, "studioAfterDate")["id"]!.GetValue<int>();
 
-        var first = await host.SceneActionAsync(coveId, Exclude);
-        host.Client.HeldSceneCards.Remove(SceneId);
-        host.Client.HeldSceneCards.Add(SceneId, Held(monitored: false));
-        var second = await host.SceneActionAsync(coveId, Exclude);
+        var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.InstanceRefused, first.Refusal);
-        Assert.Equal(SceneRefusalKind.None, second.Refusal);
+        Assert.Equal(SceneRefusalKind.None, said.Refusal);
+        Assert.Equal([$"PUT exclusions/{entry}"], Sent(host));
+        var kept = Assert.Single(host.Whisparr.Exclusions);
         Assert.Equal(
-            [
-                nameof(IWhisparrClient.SetSceneMonitoredAsync),
-                nameof(IWhisparrClient.AddSceneExclusionAsync),
-                nameof(IWhisparrClient.AddSceneExclusionAsync),
-            ],
-            host.Client.Acting.Select(sent => sent.Verb));
+            (ExampleLibrary.OwnedScene, "manual"),
+            (kept["foreignId"]!.GetValue<string>(), kept["reason"]!.GetValue<string>()));
     }
 
-    // Excluding the scene and reporting success would leave a monitored one downloading.
+    // To exclude the scene and say that it worked would leave a monitored one downloading.
     [Fact]
-    public async Task AnExcludeThatCannotReadWhetherTheSceneIsMonitoredSendsNothing()
+    public async Task ASceneIsNotExcludedWhereCoveCannotReadWhetherItIsMonitored()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
 
-        var result = await host.SceneActionAsync(coveId, Exclude);
+        var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, result.Refusal);
-        Assert.Empty(host.Client.Acting);
+        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
+    // The entry has an id of its own, which is not the scene's.
     [Fact]
-    public async Task RemovingAnExclusionTheListNamesSendsTheExclusionsOwnIdentifier()
+    public async Task RemovingAnExclusionRemovesTheEntryOfTheScene()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.RemoveSceneExclusionAsync), RecordingWhisparrClient.Json(200, "{}"));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.Excluded[SceneId] = ExclusionOnTheInstance;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        host.Whisparr.Excludes(ExampleLibrary.OtherScene);
+        var entry = host.Whisparr.Excludes(ExampleLibrary.OwnedScene)["id"]!.GetValue<int>();
 
-        var result = await host.SceneActionAsync(coveId, RemoveExclusion);
+        var said = await PressAsync(host, RemoveExclusion);
 
-        Assert.Equal(SceneRefusalKind.None, result.Refusal);
-        var sent = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrClient.RemoveSceneExclusionAsync), sent.Verb);
-        Assert.Equal(ExclusionOnTheInstance, sent.EntityId);
-        Assert.Null(sent.ForeignId);
-        Assert.False(result.SearchIsWithWhisparr);
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal([$"DELETE exclusions/{entry}"], Sent(host));
+        Assert.Equal(
+            ExampleLibrary.OtherScene, Assert.Single(host.Whisparr.Exclusions)["foreignId"]!.GetValue<string>());
     }
 
     [Fact]
-    public async Task RemovingAnExclusionTheListDoesNotNameAnswersNotExcludedAndSendsNothing()
+    public async Task RemovingTheExclusionOfASceneThatHasNoneSendsNothing()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        host.Whisparr.Excludes(ExampleLibrary.OtherScene);
 
-        var result = await host.SceneActionAsync(coveId, RemoveExclusion);
+        var said = await PressAsync(host, RemoveExclusion);
 
-        Assert.Equal(SceneRefusalKind.SceneIsNotExcluded, result.Refusal);
-        Assert.Equal([SceneId], host.Client.ExclusionLookups);
-        Assert.Empty(host.Client.Acting);
+        Assert.Equal(SceneRefusalKind.SceneIsNotExcluded, said.Refusal);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
-    // A list read that produced no whole answer is not a list naming no exclusion. Reporting it as
-    // such would state an absence the instance never stated.
+    // A list that was not read does not say that the scene is not on it.
     [Theory]
     [InlineData(Exclude)]
     [InlineData(RemoveExclusion)]
-    public async Task AListReadThatDidNotCompleteRefusesEitherHalfAndSendsNothing(string verb)
+    public async Task NothingIsSentWhereTheExclusionListWasNotRead(string pressed)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.ExclusionLookupDoesNotArrive = true;
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "exclusions");
 
-        var result = await host.SceneActionAsync(coveId, verb);
+        var said = await PressAsync(host, pressed);
 
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, result.Refusal);
-        Assert.Empty(host.Client.Acting);
+        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, said.Refusal);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
-    // The scene's own row carries no exclusion member, so the list is the only thing that
-    // establishes it. Both directions are asserted, because a read answering a constant would
-    // agree with one.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TheReadReportsWhetherTheInstancesListNamesTheScene(bool onTheList)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(200, SceneTheInstanceHolds));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        if (onTheList)
-        {
-            host.Client.Excluded[SceneId] = ExclusionOnTheInstance;
-        }
+    private static Task<SceneActionResult> PressAsync(WhisparrSyncHost host, string pressed)
+        => host.PostAsync<SceneActionResult>(pressed);
 
-        var view = await host.SceneDetailAsync(coveId);
+    private static bool IsMonitored(WhisparrSyncHost host)
+        => host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["monitored"]!.GetValue<bool>();
 
-        Assert.Equal(SceneRefusalKind.None, view.Refusal);
-        Assert.Equal(onTheList, view.State == WhisparrEntityState.Excluded);
-        Assert.Equal([SceneId], host.Client.ExclusionLookups);
-    }
+    private static string Unmonitors(WhisparrSyncHost host)
+        => $"PATCH movie/{host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["id"]}";
 
-    // Reporting the scene as not excluded would let an excluded scene read as monitored, because
-    // the state vocabulary tests exclusion first.
-    [Fact]
-    public async Task AListReadThatDidNotCompleteRefusesTheRead()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(RecordingWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(200, SceneTheInstanceHolds));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.ExclusionLookupDoesNotArrive = true;
-
-        var view = await host.SceneDetailAsync(coveId);
-
-        Assert.Equal(SceneRefusalKind.DidNotReachWhisparr, view.Refusal);
-        Assert.Equal(WhisparrEntityState.StatusUnknown, view.State);
-    }
-
-    private static WhisparrHeldCard Held(bool monitored)
-        => new(monitored, HasFile: false, InstanceId: SceneOnTheInstance);
+    private static IEnumerable<string> Sent(WhisparrSyncHost host)
+        => host.Whisparr.Writes.Select(sent => sent.ToString());
 }

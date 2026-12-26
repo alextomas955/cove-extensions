@@ -41,7 +41,7 @@ public sealed partial class WhisparrSync
         }
 
         var identity = await IdentityOfAsync(
-                services.GetRequiredService<IEntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
+                services.GetRequiredService<EntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
             .ConfigureAwait(false);
         if (identity.ForeignId is not { } foreignId)
         {
@@ -65,7 +65,7 @@ public sealed partial class WhisparrSync
         {
             scenes = await OwnedAmongAsync(
                     scenes,
-                    services.GetRequiredService<IOwnedScenePort>(),
+                    services.GetRequiredService<OwnedScenePort>(),
                     await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false),
                     ct)
                 .ConfigureAwait(false);
@@ -78,7 +78,7 @@ public sealed partial class WhisparrSync
     // The performers of the scenes whose files the library has just taken. In a scope of its own, so
     // its save commits nothing an import left unsaved. Every failure ends here, because a backstop
     // walk that raised would not store how far it read.
-    internal Task ListScenePerformersAsync(
+    private Task ListScenePerformersAsync(
         IServiceScopeFactory scopes, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
         => ContainedAsync(
             () => RunAsSystem.RunInSystemScopeAsync(
@@ -204,7 +204,7 @@ public sealed partial class WhisparrSync
     // The scenes the library holds, asked one chunk at a time as the missing surface asks them.
     private async Task<IReadOnlyList<WhisparrCatalogueScene>> OwnedAmongAsync(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
-        IOwnedScenePort owned,
+        OwnedScenePort owned,
         string identityEndpoint,
         CancellationToken ct)
     {

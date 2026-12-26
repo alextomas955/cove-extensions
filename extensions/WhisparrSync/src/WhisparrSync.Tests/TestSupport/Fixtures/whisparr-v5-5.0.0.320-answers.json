@@ -1,0 +1,2862 @@
+{
+  "recordedAgainst": "Whisparr 5.0.0.320",
+  "note": "Recorded in this order from an empty instance whose metadata came from a local stub, so every identifier and name is invented. Stack traces, the quality items and the host's credentials are removed. Trace identifiers are replaced by zeros, and the free space by a round number.",
+  "answers": [
+    {
+      "request": "GET /api/v5/config/metadatasource",
+      "status": 200,
+      "response": {
+        "sceneMetadataSource": "stashDb",
+        "movieMetadataSource": "tmdb",
+        "locked": false,
+        "javAvailable": false
+      }
+    },
+    {
+      "request": "PUT /api/v5/config/metadatasource",
+      "body": {
+        "sceneMetadataSource": "stashDb",
+        "movieMetadataSource": "tmdb"
+      },
+      "status": 200,
+      "response": {
+        "sceneMetadataSource": "stashDb",
+        "movieMetadataSource": "tmdb",
+        "locked": true,
+        "javAvailable": false
+      }
+    },
+    {
+      "request": "PUT /api/v5/config/metadatasource",
+      "body": {
+        "sceneMetadataSource": "tpdb",
+        "movieMetadataSource": "tmdb"
+      },
+      "status": 409,
+      "response": {
+        "message": "Metadata sources are locked and cannot be changed",
+        "description": "NzbDrone.Core.Exceptions.NzbDroneClientException: Metadata sources are locked and cannot be changed"
+      }
+    },
+    {
+      "request": "POST /api/v5/rootfolder",
+      "body": {
+        "path": "/config/library"
+      },
+      "status": 201,
+      "response": {
+        "path": "/config/library",
+        "accessible": false,
+        "importFiles": [],
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/rootfolder",
+      "status": 200,
+      "response": [
+        {
+          "path": "/config/library",
+          "accessible": true,
+          "freeSpace": 1000000000,
+          "importFiles": [],
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/qualityprofile",
+      "status": 200,
+      "response": [
+        {
+          "name": "Any",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 20,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 1
+        },
+        {
+          "name": "SD",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 20,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 2
+        },
+        {
+          "name": "HD-720p",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 6,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 3
+        },
+        {
+          "name": "HD-1080p",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 7,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 4
+        },
+        {
+          "name": "Ultra-HD",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 31,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 5
+        },
+        {
+          "name": "HD - 720p/1080p",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 6,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 6
+        },
+        {
+          "name": "VR",
+          "upgradeAllowed": false,
+          "fallback": false,
+          "cutoff": 32,
+          "items": [],
+          "minFormatScore": 0,
+          "cutoffFormatScore": 0,
+          "minUpgradeFormatScore": 1,
+          "formatItems": [],
+          "language": {
+            "id": -1,
+            "name": "Any"
+          },
+          "id": 7
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/config/host",
+      "status": 200,
+      "response": {
+        "bindAddress": "*",
+        "port": 6969,
+        "sslPort": 9898,
+        "enableSsl": false,
+        "launchBrowser": true,
+        "authenticationMethod": "forms",
+        "authenticationRequired": "enabled",
+        "allowedHosts": "",
+        "analyticsEnabled": true,
+        "username": "",
+        "password": "",
+        "passwordConfirmation": "",
+        "oidcAuthority": "",
+        "oidcClientId": "",
+        "oidcClientSecret": "",
+        "oidcUserIdentifier": "",
+        "oidcScopes": "openid profile email",
+        "logLevel": "debug",
+        "logSizeLimit": 1,
+        "consoleLogLevel": "",
+        "branch": "develop",
+        "apiKey": "",
+        "sslCertPath": "",
+        "sslCertPassword": "",
+        "urlBase": "",
+        "trustedNetworks": "",
+        "instanceName": "Whisparr",
+        "applicationUrl": "",
+        "updateAutomatically": false,
+        "updateMechanism": "docker",
+        "updateScriptPath": "",
+        "proxyEnabled": false,
+        "proxyType": "http",
+        "proxyHostname": "",
+        "proxyPort": 8080,
+        "proxyUsername": "",
+        "proxyPassword": "",
+        "proxyBypassFilter": "",
+        "proxyBypassLocalAddresses": true,
+        "certificateValidation": "enabled",
+        "backupFolder": "Backups",
+        "backupInterval": 7,
+        "backupRetention": 28,
+        "trustCgnatIpAddresses": false,
+        "whisparrAlwaysExcludeCollectionsTag": "",
+        "whisparrAlwaysExcludePerformersTag": "",
+        "whisparrAlwaysExcludePerformersAfterTag": "",
+        "whisparrAlwaysExcludeStudiosTag": "",
+        "whisparrAlwaysExcludeStudiosAfterTag": "",
+        "whisparrAlwaysExcludeTagsTag": "",
+        "whisparrAutoMatchOnDate": true,
+        "whisparrCacheExclusionAPI": false,
+        "whisparrCacheMovieAPI": false,
+        "whisparrCachePerformerAPI": false,
+        "whisparrCacheStudioAPI": false,
+        "whisparrCorruptFileDetection": false,
+        "whisparrFuzzyTitleMatchingThreshold": 80,
+        "whisparrMonitorNewItems": true,
+        "whisparrMovieMetadataSource": "tmdb",
+        "whisparrValidateRuntime": false,
+        "whisparrValidateRuntimeLimit": 1,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/health",
+      "status": 200,
+      "response": []
+    },
+    {
+      "request": "GET /api/v5/queue/status",
+      "status": 200,
+      "response": {
+        "totalCount": 0,
+        "count": 0,
+        "unknownCount": 0,
+        "errors": false,
+        "warnings": false,
+        "unknownErrors": false,
+        "unknownWarnings": false
+      }
+    },
+    {
+      "request": "GET /api/v5/queue?page=1&pageSize=20",
+      "status": 200,
+      "response": {
+        "page": 1,
+        "pageSize": 20,
+        "sortKey": "timeleft",
+        "sortDirection": "descending",
+        "totalRecords": 0,
+        "records": []
+      }
+    },
+    {
+      "request": "GET /api/v5/history?page=1&pageSize=20&sortKey=date&sortDirection=descending",
+      "status": 200,
+      "response": {
+        "page": 1,
+        "pageSize": 20,
+        "sortKey": "date",
+        "sortDirection": "descending",
+        "totalRecords": 0,
+        "records": []
+      }
+    },
+    {
+      "request": "GET /api/v5/studio/11111111-1111-4111-8111-111111111111",
+      "status": 404,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "Not Found",
+        "status": 404,
+        "traceId": "00-00000000000000000000000000000000-0000000000000000-00"
+      }
+    },
+    {
+      "request": "POST /api/v5/studio",
+      "body": {
+        "foreignId": "11111111-1111-4111-8111-111111111111",
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "tags": [],
+        "monitored": true,
+        "searchOnAdd": false,
+        "moviesMonitored": false,
+        "whisparrMonitorNewItems": false
+      },
+      "status": 201,
+      "response": {
+        "title": "Example Studio",
+        "sortTitle": "example studio",
+        "foreignId": "11111111-1111-4111-8111-111111111111",
+        "tmdbId": 0,
+        "website": "https://studio.example/",
+        "network": "Example Network",
+        "images": [],
+        "monitored": true,
+        "visibility": "visible",
+        "moviesMonitored": false,
+        "javMonitored": false,
+        "downloadCovers": true,
+        "whisparrMonitorNewItems": false,
+        "status": "active",
+        "afterDate": null,
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "searchOnAdd": false,
+        "aliases": [],
+        "tags": [],
+        "hasMovies": false,
+        "hasScenes": false,
+        "totalMovieCount": 0,
+        "totalSceneCount": 0,
+        "movieCount": 0,
+        "sceneCount": 0,
+        "hasJav": false,
+        "totalJavCount": 0,
+        "javCount": 0,
+        "years": [],
+        "sizeOnDisk": 0,
+        "id": 1
+      }
+    },
+    {
+      "request": "POST /api/v5/studio",
+      "body": {
+        "foreignId": "00000000-0000-4000-8000-000000000000",
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "tags": [],
+        "monitored": true,
+        "searchOnAdd": false,
+        "moviesMonitored": false
+      },
+      "status": 400,
+      "response": [
+        {
+          "propertyName": "StashId",
+          "errorMessage": "A studio with this ID was not found: 00000000-0000-4000-8000-000000000000",
+          "attemptedValue": "00000000-0000-4000-8000-000000000000",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/studio/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "response": {
+        "title": "Example Studio",
+        "sortTitle": "example studio",
+        "foreignId": "11111111-1111-4111-8111-111111111111",
+        "tmdbId": 0,
+        "website": "https://studio.example/",
+        "network": "Example Network",
+        "images": [],
+        "monitored": true,
+        "visibility": "visible",
+        "moviesMonitored": false,
+        "javMonitored": false,
+        "downloadCovers": true,
+        "whisparrMonitorNewItems": false,
+        "status": "active",
+        "afterDate": null,
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "searchOnAdd": false,
+        "aliases": [],
+        "tags": [],
+        "hasMovies": false,
+        "hasScenes": false,
+        "totalMovieCount": 0,
+        "totalSceneCount": 0,
+        "movieCount": 0,
+        "sceneCount": 0,
+        "hasJav": false,
+        "totalJavCount": 0,
+        "javCount": 0,
+        "years": [],
+        "sizeOnDisk": 0,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/performer/22222222-2222-4222-8222-222222222222",
+      "status": 404,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "Not Found",
+        "status": 404,
+        "traceId": "00-00000000000000000000000000000000-0000000000000000-00"
+      }
+    },
+    {
+      "request": "POST /api/v5/performer",
+      "body": {
+        "foreignId": "22222222-2222-4222-8222-222222222222",
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "tags": [],
+        "monitored": true,
+        "searchOnAdd": false,
+        "moviesMonitored": false,
+        "whisparrMonitorNewItems": false
+      },
+      "status": 201,
+      "response": {
+        "fullName": "Example Performer",
+        "name": "Example Performer",
+        "aliases": [],
+        "gender": "female",
+        "country": "",
+        "breastType": "natural",
+        "status": "active",
+        "foreignId": "22222222-2222-4222-8222-222222222222",
+        "tmdbId": 0,
+        "images": [],
+        "monitored": true,
+        "moviesMonitored": false,
+        "javMonitored": false,
+        "whisparrMonitorNewItems": false,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "afterDate": null,
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "searchOnAdd": false,
+        "tags": [],
+        "added": "0001-01-01T00:00:00Z",
+        "hasMovies": false,
+        "hasScenes": false,
+        "movieCount": 0,
+        "totalMovieCount": 0,
+        "totalSceneCount": 0,
+        "sceneCount": 0,
+        "hasJav": false,
+        "totalJavCount": 0,
+        "javCount": 0,
+        "sizeOnDisk": 0,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/performer/22222222-2222-4222-8222-222222222222",
+      "status": 200,
+      "response": {
+        "fullName": "Example Performer",
+        "name": "Example Performer",
+        "aliases": [],
+        "gender": "female",
+        "country": "",
+        "breastType": "natural",
+        "status": "active",
+        "foreignId": "22222222-2222-4222-8222-222222222222",
+        "tmdbId": 0,
+        "images": [],
+        "monitored": true,
+        "moviesMonitored": false,
+        "javMonitored": false,
+        "whisparrMonitorNewItems": false,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "afterDate": null,
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "searchOnAdd": false,
+        "tags": [],
+        "added": "0001-01-01T00:00:00Z",
+        "hasMovies": false,
+        "hasScenes": false,
+        "movieCount": 0,
+        "totalMovieCount": 0,
+        "totalSceneCount": 0,
+        "sceneCount": 0,
+        "hasJav": false,
+        "totalJavCount": 0,
+        "javCount": 0,
+        "sizeOnDisk": 0,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/movie?stashId=33333333-3333-4333-8333-333333333331",
+      "status": 200,
+      "response": []
+    },
+    {
+      "request": "POST /api/v5/movie",
+      "body": {
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "title": "33333333-3333-4333-8333-333333333331",
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "tags": [],
+        "monitored": true,
+        "addOptions": {
+          "monitor": "sceneOnly",
+          "addMethod": "manual",
+          "searchForMovie": false
+        }
+      },
+      "status": 201,
+      "response": {
+        "title": "Example Scene 1",
+        "code": "",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "sortTitle": "example scene 1",
+        "alternateTitles": [],
+        "sizeOnDisk": 0,
+        "status": "released",
+        "overview": "An invented scene.",
+        "releaseDate": "2020-01-01T00:00:00Z",
+        "images": [],
+        "website": "https://studio.example/scene",
+        "year": 2020,
+        "studioTitle": "Example Studio",
+        "studioForeignId": "11111111-1111-4111-8111-111111111111",
+        "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "qualityProfileId": 1,
+        "hasFile": false,
+        "movieFileId": 0,
+        "monitored": true,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "isAvailable": true,
+        "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "runtime": 20,
+        "cleanTitle": "examplescene1",
+        "tmdbId": 0,
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "stashId": "33333333-3333-4333-8333-333333333331",
+        "titleSlug": "33333333-3333-4333-8333-333333333331",
+        "genres": [],
+        "tags": [],
+        "added": "2026-12-26T00:03:43Z",
+        "addOptions": {
+          "searchForMovie": false,
+          "addMethod": "manual",
+          "ignoreEpisodesWithFiles": false,
+          "ignoreEpisodesWithoutFiles": false,
+          "monitor": "sceneOnly"
+        },
+        "ratings": {},
+        "searchCredits": [],
+        "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+        "performerNames": ["Example Performer"],
+        "itemType": "scene",
+        "statistics": {
+          "movieFileCount": 0,
+          "sizeOnDisk": 0,
+          "releaseGroups": []
+        },
+        "id": 1
+      }
+    },
+    {
+      "request": "POST /api/v5/movie",
+      "body": {
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "title": "33333333-3333-4333-8333-333333333331",
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "tags": [],
+        "monitored": true,
+        "addOptions": {
+          "monitor": "sceneOnly",
+          "addMethod": "manual",
+          "searchForMovie": false
+        }
+      },
+      "status": 400,
+      "response": [
+        {
+          "propertyName": "ForeignId",
+          "errorMessage": "This item has already been added",
+          "attemptedValue": "33333333-3333-4333-8333-333333333331",
+          "severity": "error",
+          "errorCode": "MovieExistsValidator",
+          "formattedMessagePlaceholderValues": {
+            "propertyName": "Foreign Id",
+            "propertyValue": "33333333-3333-4333-8333-333333333331",
+            "propertyPath": "ForeignId"
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/movie?stashId=33333333-3333-4333-8333-333333333331",
+      "status": 200,
+      "response": [
+        {
+          "title": "Example Scene 1",
+          "code": "",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "sortTitle": "example scene 1",
+          "alternateTitles": [],
+          "sizeOnDisk": 0,
+          "status": "released",
+          "overview": "An invented scene.",
+          "releaseDate": "2020-01-01T00:00:00Z",
+          "images": [],
+          "website": "https://studio.example/scene",
+          "year": 2020,
+          "studioTitle": "Example Studio",
+          "studioForeignId": "11111111-1111-4111-8111-111111111111",
+          "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "qualityProfileId": 1,
+          "hasFile": false,
+          "movieFileId": 0,
+          "monitored": true,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "isAvailable": true,
+          "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "runtime": 20,
+          "cleanTitle": "examplescene1",
+          "tmdbId": 0,
+          "foreignId": "33333333-3333-4333-8333-333333333331",
+          "stashId": "33333333-3333-4333-8333-333333333331",
+          "titleSlug": "33333333-3333-4333-8333-333333333331",
+          "rootFolderPath": "/config/library",
+          "genres": [],
+          "tags": [],
+          "added": "2026-12-26T00:03:43Z",
+          "addOptions": {
+            "searchForMovie": false,
+            "addMethod": "manual",
+            "ignoreEpisodesWithFiles": false,
+            "ignoreEpisodesWithoutFiles": false,
+            "monitor": "sceneOnly"
+          },
+          "ratings": {},
+          "searchCredits": [],
+          "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+          "performerNames": ["Example Performer"],
+          "itemType": "scene",
+          "statistics": {
+            "movieFileCount": 0,
+            "sizeOnDisk": 0,
+            "releaseGroups": []
+          },
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "PUT /api/v5/studio/editor",
+      "body": {
+        "studioIds": [1],
+        "monitored": false
+      },
+      "status": 202,
+      "response": [
+        {
+          "title": "Example Studio",
+          "sortTitle": "example studio",
+          "foreignId": "11111111-1111-4111-8111-111111111111",
+          "tmdbId": 0,
+          "website": "https://studio.example/",
+          "network": "Example Network",
+          "images": [],
+          "monitored": false,
+          "visibility": "visible",
+          "moviesMonitored": false,
+          "javMonitored": false,
+          "downloadCovers": true,
+          "whisparrMonitorNewItems": false,
+          "status": "active",
+          "afterDate": null,
+          "rootFolderPath": "/config/library",
+          "qualityProfileId": 1,
+          "searchOnAdd": false,
+          "aliases": [],
+          "tags": [],
+          "hasMovies": false,
+          "hasScenes": false,
+          "totalMovieCount": 0,
+          "totalSceneCount": 0,
+          "movieCount": 0,
+          "sceneCount": 0,
+          "hasJav": false,
+          "totalJavCount": 0,
+          "javCount": 0,
+          "sizeOnDisk": 0,
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "PUT /api/v5/studio/editor",
+      "body": {
+        "studioIds": [9999],
+        "monitored": true
+      },
+      "status": 404,
+      "response": {
+        "message": "Studio with ID 9999 does not exist",
+        "description": "NzbDrone.Core.Datastore.ModelNotFoundException: Studio with ID 9999 does not exist"
+      }
+    },
+    {
+      "request": "PUT /api/v5/performer/editor",
+      "body": {
+        "performerIds": [1],
+        "monitored": false
+      },
+      "status": 202,
+      "response": [
+        {
+          "fullName": "Example Performer",
+          "name": "Example Performer",
+          "aliases": [],
+          "gender": "female",
+          "country": "",
+          "breastType": "natural",
+          "status": "active",
+          "foreignId": "22222222-2222-4222-8222-222222222222",
+          "tmdbId": 0,
+          "images": [],
+          "monitored": false,
+          "moviesMonitored": false,
+          "javMonitored": false,
+          "whisparrMonitorNewItems": false,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "afterDate": null,
+          "rootFolderPath": "/config/library",
+          "qualityProfileId": 1,
+          "searchOnAdd": false,
+          "tags": [],
+          "added": "0001-01-01T00:00:00Z",
+          "hasMovies": false,
+          "hasScenes": false,
+          "movieCount": 0,
+          "totalMovieCount": 0,
+          "totalSceneCount": 1,
+          "sceneCount": 0,
+          "hasJav": false,
+          "totalJavCount": 0,
+          "javCount": 0,
+          "sizeOnDisk": 0,
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "POST /api/v5/studio/list",
+      "body": ["11111111-1111-4111-8111-111111111111"],
+      "status": 200,
+      "response": [
+        {
+          "title": "Example Studio",
+          "sortTitle": "example studio",
+          "foreignId": "11111111-1111-4111-8111-111111111111",
+          "tmdbId": 0,
+          "website": "https://studio.example/",
+          "network": "Example Network",
+          "images": [],
+          "monitored": true,
+          "visibility": "visible",
+          "moviesMonitored": false,
+          "javMonitored": false,
+          "downloadCovers": true,
+          "whisparrMonitorNewItems": true,
+          "status": "active",
+          "afterDate": "2026-12-06",
+          "rootFolderPath": "/config/library",
+          "qualityProfileId": 1,
+          "searchOnAdd": false,
+          "aliases": [],
+          "tags": [],
+          "hasMovies": false,
+          "hasScenes": true,
+          "totalMovieCount": 0,
+          "totalSceneCount": 1,
+          "movieCount": 0,
+          "sceneCount": 0,
+          "hasJav": false,
+          "totalJavCount": 0,
+          "javCount": 0,
+          "years": [2020],
+          "sizeOnDisk": 0,
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "POST /api/v5/performer/list",
+      "body": ["22222222-2222-4222-8222-222222222222"],
+      "status": 200,
+      "response": [
+        {
+          "fullName": "Example Performer",
+          "name": "Example Performer",
+          "aliases": [],
+          "gender": "female",
+          "country": "",
+          "breastType": "natural",
+          "status": "active",
+          "foreignId": "22222222-2222-4222-8222-222222222222",
+          "tmdbId": 0,
+          "images": [],
+          "monitored": false,
+          "moviesMonitored": false,
+          "javMonitored": false,
+          "whisparrMonitorNewItems": false,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "afterDate": null,
+          "rootFolderPath": "/config/library",
+          "qualityProfileId": 1,
+          "searchOnAdd": false,
+          "tags": [],
+          "added": "0001-01-01T00:00:00Z",
+          "hasMovies": false,
+          "hasScenes": false,
+          "movieCount": 0,
+          "totalMovieCount": 0,
+          "totalSceneCount": 1,
+          "sceneCount": 0,
+          "hasJav": false,
+          "totalJavCount": 0,
+          "javCount": 0,
+          "sizeOnDisk": 0,
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/studio/1/works",
+      "status": 404,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "Not Found",
+        "status": 404,
+        "traceId": "00-00000000000000000000000000000000-0000000000000000-00"
+      }
+    },
+    {
+      "request": "GET /api/v5/performer/1/works",
+      "status": 404,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "Not Found",
+        "status": 404,
+        "traceId": "00-00000000000000000000000000000000-0000000000000000-00"
+      }
+    },
+    {
+      "request": "GET /api/v5/studio/11111111-1111-4111-8111-111111111111/works",
+      "status": 200,
+      "response": [
+        {
+          "title": "Example Scene 1",
+          "code": "",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "sortTitle": "example scene 1",
+          "alternateTitles": [],
+          "sizeOnDisk": 0,
+          "status": "released",
+          "overview": "An invented scene.",
+          "releaseDate": "2020-01-01T00:00:00Z",
+          "images": [],
+          "website": "https://studio.example/scene",
+          "year": 2020,
+          "studioTitle": "Example Studio",
+          "studioForeignId": "11111111-1111-4111-8111-111111111111",
+          "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "qualityProfileId": 1,
+          "hasFile": false,
+          "movieFileId": 0,
+          "monitored": true,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "isAvailable": true,
+          "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "runtime": 20,
+          "cleanTitle": "examplescene1",
+          "tmdbId": 0,
+          "foreignId": "33333333-3333-4333-8333-333333333331",
+          "stashId": "33333333-3333-4333-8333-333333333331",
+          "titleSlug": "33333333-3333-4333-8333-333333333331",
+          "genres": [],
+          "tags": [],
+          "added": "2026-12-26T00:03:43Z",
+          "ratings": {},
+          "searchCredits": [],
+          "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+          "performerNames": ["Example Performer"],
+          "itemType": "scene",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "POST /api/v5/movie",
+      "body": {
+        "foreignId": "33333333-3333-4333-8333-333333333332",
+        "title": "33333333-3333-4333-8333-333333333332",
+        "rootFolderPath": "/config/library",
+        "qualityProfileId": 1,
+        "tags": [],
+        "monitored": true,
+        "addOptions": {
+          "monitor": "sceneOnly",
+          "addMethod": "manual",
+          "searchForMovie": false
+        }
+      },
+      "status": 409,
+      "response": {
+        "message": "Studio After Date: [Example Studio] has an after date of 2026-12-06. Marking movie as unmonitored."
+      }
+    },
+    {
+      "request": "GET /api/v5/movie/1",
+      "status": 200,
+      "response": {
+        "title": "Example Scene 1",
+        "code": "",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "sortTitle": "example scene 1",
+        "alternateTitles": [],
+        "sizeOnDisk": 0,
+        "status": "released",
+        "overview": "An invented scene.",
+        "releaseDate": "2020-01-01T00:00:00Z",
+        "images": [],
+        "website": "https://studio.example/scene",
+        "year": 2020,
+        "studioTitle": "Example Studio",
+        "studioForeignId": "11111111-1111-4111-8111-111111111111",
+        "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "qualityProfileId": 1,
+        "hasFile": false,
+        "movieFileId": 0,
+        "monitored": true,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "isAvailable": true,
+        "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "runtime": 20,
+        "cleanTitle": "examplescene1",
+        "tmdbId": 0,
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "stashId": "33333333-3333-4333-8333-333333333331",
+        "titleSlug": "33333333-3333-4333-8333-333333333331",
+        "genres": [],
+        "tags": [],
+        "added": "2026-12-26T00:03:43Z",
+        "ratings": {},
+        "searchCredits": [],
+        "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+        "performerNames": ["Example Performer"],
+        "itemType": "scene",
+        "statistics": {
+          "movieFileCount": 0,
+          "sizeOnDisk": 0,
+          "releaseGroups": []
+        },
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/movie/9999",
+      "status": 404,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "Not Found",
+        "status": 404,
+        "traceId": "00-00000000000000000000000000000000-0000000000000000-00"
+      }
+    },
+    {
+      "request": "PATCH /api/v5/movie/1",
+      "body": {
+        "monitored": false
+      },
+      "status": 200,
+      "response": {
+        "title": "Example Scene 1",
+        "code": "",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "sortTitle": "example scene 1",
+        "alternateTitles": [],
+        "sizeOnDisk": 0,
+        "status": "released",
+        "overview": "An invented scene.",
+        "releaseDate": "2020-01-01T00:00:00Z",
+        "images": [],
+        "website": "https://studio.example/scene",
+        "year": 2020,
+        "studioTitle": "Example Studio",
+        "studioForeignId": "11111111-1111-4111-8111-111111111111",
+        "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "qualityProfileId": 1,
+        "hasFile": false,
+        "movieFileId": 0,
+        "monitored": false,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "isAvailable": true,
+        "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "runtime": 20,
+        "cleanTitle": "examplescene1",
+        "tmdbId": 0,
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "stashId": "33333333-3333-4333-8333-333333333331",
+        "titleSlug": "33333333-3333-4333-8333-333333333331",
+        "rootFolderPath": "/config/library",
+        "genres": [],
+        "tags": [],
+        "added": "2026-12-26T00:03:43Z",
+        "ratings": {},
+        "searchCredits": [],
+        "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+        "performerNames": ["Example Performer"],
+        "itemType": "scene",
+        "statistics": {
+          "movieFileCount": 0,
+          "sizeOnDisk": 0,
+          "releaseGroups": []
+        },
+        "id": 1
+      }
+    },
+    {
+      "request": "PATCH /api/v5/movie/9999",
+      "body": {
+        "monitored": false
+      },
+      "status": 404,
+      "response": {
+        "message": "Movie with ID 9999 does not exist",
+        "description": "NzbDrone.Core.Datastore.ModelNotFoundException: Movie with ID 9999 does not exist"
+      }
+    },
+    {
+      "request": "PUT /api/v5/movie/1?moveFiles=false",
+      "body": {
+        "title": "Example Scene 1",
+        "code": "",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "sortTitle": "example scene 1",
+        "alternateTitles": [],
+        "sizeOnDisk": 0,
+        "status": "released",
+        "overview": "An invented scene.",
+        "releaseDate": "2020-01-01T00:00:00Z",
+        "images": [],
+        "website": "https://studio.example/scene",
+        "year": 2020,
+        "studioTitle": "Example Studio",
+        "studioForeignId": "11111111-1111-4111-8111-111111111111",
+        "path": "/config/library/moved/scene",
+        "qualityProfileId": 1,
+        "hasFile": false,
+        "movieFileId": 0,
+        "monitored": true,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "isAvailable": true,
+        "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+        "runtime": 20,
+        "cleanTitle": "examplescene1",
+        "tmdbId": 0,
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "stashId": "33333333-3333-4333-8333-333333333331",
+        "titleSlug": "33333333-3333-4333-8333-333333333331",
+        "rootFolderPath": "/config/library",
+        "genres": [],
+        "tags": [],
+        "added": "2026-12-26T00:03:43Z",
+        "addOptions": {
+          "searchForMovie": false,
+          "addMethod": "manual",
+          "ignoreEpisodesWithFiles": false,
+          "ignoreEpisodesWithoutFiles": false,
+          "monitor": "sceneOnly"
+        },
+        "ratings": {},
+        "searchCredits": [],
+        "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+        "performerNames": ["Example Performer"],
+        "itemType": "scene",
+        "statistics": {
+          "movieFileCount": 0,
+          "sizeOnDisk": 0,
+          "releaseGroups": []
+        },
+        "id": 1
+      },
+      "status": 202,
+      "response": {
+        "title": "Example Scene 1",
+        "code": "",
+        "originalLanguage": {
+          "id": 1,
+          "name": "English"
+        },
+        "sortTitle": "example scene 1",
+        "alternateTitles": [],
+        "sizeOnDisk": 0,
+        "status": "released",
+        "overview": "An invented scene.",
+        "releaseDate": "2020-01-01T00:00:00Z",
+        "images": [],
+        "website": "https://studio.example/scene",
+        "year": 2020,
+        "studioTitle": "Example Studio",
+        "studioForeignId": "11111111-1111-4111-8111-111111111111",
+        "path": "/config/library/moved/scene",
+        "qualityProfileId": 1,
+        "hasFile": false,
+        "movieFileId": 0,
+        "monitored": true,
+        "visibility": "visible",
+        "downloadCovers": true,
+        "isAvailable": true,
+        "folderName": "/config/library/moved/scene",
+        "runtime": 20,
+        "cleanTitle": "examplescene1",
+        "tmdbId": 0,
+        "foreignId": "33333333-3333-4333-8333-333333333331",
+        "stashId": "33333333-3333-4333-8333-333333333331",
+        "titleSlug": "33333333-3333-4333-8333-333333333331",
+        "rootFolderPath": "/config/library",
+        "genres": [],
+        "tags": [],
+        "added": "2026-12-26T00:03:43Z",
+        "addOptions": {
+          "searchForMovie": false,
+          "addMethod": "manual",
+          "ignoreEpisodesWithFiles": false,
+          "ignoreEpisodesWithoutFiles": false,
+          "monitor": "sceneOnly"
+        },
+        "ratings": {},
+        "searchCredits": [],
+        "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+        "performerNames": ["Example Performer"],
+        "itemType": "scene",
+        "statistics": {
+          "movieFileCount": 0,
+          "sizeOnDisk": 0,
+          "releaseGroups": []
+        },
+        "id": 1
+      }
+    },
+    {
+      "request": "POST /api/v5/movie/list",
+      "body": ["33333333-3333-4333-8333-333333333331"],
+      "status": 200,
+      "response": [
+        {
+          "title": "Example Scene 1",
+          "code": "",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "sortTitle": "example scene 1",
+          "alternateTitles": [],
+          "sizeOnDisk": 0,
+          "status": "released",
+          "overview": "An invented scene.",
+          "releaseDate": "2020-01-01T00:00:00Z",
+          "images": [],
+          "website": "https://studio.example/scene",
+          "year": 2020,
+          "studioTitle": "Example Studio",
+          "studioForeignId": "11111111-1111-4111-8111-111111111111",
+          "path": "/config/library/moved/scene",
+          "qualityProfileId": 1,
+          "hasFile": false,
+          "movieFileId": 0,
+          "monitored": true,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "isAvailable": true,
+          "folderName": "/config/library/moved/scene",
+          "runtime": 20,
+          "cleanTitle": "examplescene1",
+          "tmdbId": 0,
+          "foreignId": "33333333-3333-4333-8333-333333333331",
+          "stashId": "33333333-3333-4333-8333-333333333331",
+          "titleSlug": "33333333-3333-4333-8333-333333333331",
+          "rootFolderPath": "/config/library",
+          "genres": [],
+          "tags": [],
+          "added": "2026-12-26T00:03:43Z",
+          "addOptions": {
+            "searchForMovie": false,
+            "addMethod": "manual",
+            "ignoreEpisodesWithFiles": false,
+            "ignoreEpisodesWithoutFiles": false,
+            "monitor": "sceneOnly"
+          },
+          "ratings": {},
+          "searchCredits": [],
+          "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+          "performerNames": ["Example Performer"],
+          "itemType": "scene",
+          "statistics": {
+            "movieFileCount": 0,
+            "sizeOnDisk": 0,
+            "releaseGroups": []
+          },
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/moviefile?movieId=1",
+      "status": 200,
+      "response": []
+    },
+    {
+      "request": "GET /api/v5/manualimport?folder=%2Fconfig%2Flibrary&movieId=1",
+      "status": 200,
+      "response": []
+    },
+    {
+      "request": "GET /api/v5/filesystem?path=%2Fconfig%2Flibrary%2F&includeFiles=true",
+      "status": 200,
+      "response": {
+        "parent": "/config/",
+        "directories": [],
+        "files": []
+      }
+    },
+    {
+      "request": "GET /api/v5/exclusions?stashId=00000000-0000-4000-8000-000000000000",
+      "status": 200,
+      "response": []
+    },
+    {
+      "request": "POST /api/v5/exclusions",
+      "body": {
+        "foreignId": "00000000-0000-4000-8000-000000000000",
+        "movieTitle": "Example Scene 3",
+        "movieYear": 0,
+        "type": "scene"
+      },
+      "status": 201,
+      "response": {
+        "foreignId": "00000000-0000-4000-8000-000000000000",
+        "movieTitle": "Example Scene 3",
+        "type": "scene",
+        "reason": "manual",
+        "id": 2
+      }
+    },
+    {
+      "request": "POST /api/v5/exclusions",
+      "body": {
+        "foreignId": "00000000-0000-4000-8000-000000000000",
+        "movieTitle": "Example Scene 3",
+        "movieYear": 0,
+        "type": "scene"
+      },
+      "status": 400,
+      "response": [
+        {
+          "propertyName": "ForeignId",
+          "errorMessage": "This exclusion has already been added.",
+          "attemptedValue": "00000000-0000-4000-8000-000000000000",
+          "severity": "error",
+          "errorCode": "ImportListExclusionExistsValidator",
+          "formattedMessagePlaceholderValues": {
+            "propertyName": "Foreign Id",
+            "propertyValue": "00000000-0000-4000-8000-000000000000",
+            "propertyPath": "ForeignId"
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/exclusions?stashId=00000000-0000-4000-8000-000000000000",
+      "status": 200,
+      "response": [
+        {
+          "foreignId": "00000000-0000-4000-8000-000000000000",
+          "movieTitle": "Example Scene 3",
+          "type": "scene",
+          "reason": "manual",
+          "id": 2
+        }
+      ]
+    },
+    {
+      "request": "PUT /api/v5/exclusions/2",
+      "body": {
+        "foreignId": "00000000-0000-4000-8000-000000000000",
+        "movieTitle": "Example Scene 3 again",
+        "type": "scene",
+        "reason": "manual",
+        "id": 2
+      },
+      "status": 202,
+      "response": {
+        "foreignId": "00000000-0000-4000-8000-000000000000",
+        "movieTitle": "Example Scene 3 again",
+        "type": "scene",
+        "reason": "manual",
+        "id": 2
+      }
+    },
+    {
+      "request": "DELETE /api/v5/exclusions/2",
+      "status": 200,
+      "response": null
+    },
+    {
+      "request": "DELETE /api/v5/exclusions/2",
+      "status": 404,
+      "response": {
+        "message": "ImportListExclusion with ID 2 does not exist",
+        "description": "NzbDrone.Core.Datastore.ModelNotFoundException: ImportListExclusion with ID 2 does not exist"
+      }
+    },
+    {
+      "request": "POST /api/v5/command",
+      "body": {
+        "name": "RefreshStudios",
+        "studioIds": [1]
+      },
+      "status": 201,
+      "response": {
+        "name": "RefreshStudios",
+        "commandName": "Refresh Studios",
+        "body": {
+          "studioIds": [1],
+          "sendUpdatesToClient": true,
+          "updateScheduledTask": false,
+          "requiresDiskAccess": false,
+          "isExclusive": false,
+          "isTypeExclusive": false,
+          "isLongRunning": false,
+          "name": "RefreshStudios",
+          "trigger": "manual",
+          "suppressMessages": false
+        },
+        "priority": "normal",
+        "status": "started",
+        "result": "unknown",
+        "queued": "2026-12-26T00:03:43Z",
+        "started": "2026-12-26T00:03:43Z",
+        "trigger": "manual",
+        "stateChangeTime": "2026-12-26T00:03:43Z",
+        "sendUpdatesToClient": true,
+        "updateScheduledTask": false,
+        "id": 4
+      }
+    },
+    {
+      "request": "GET /api/v5/command/4",
+      "status": 200,
+      "response": {
+        "name": "RefreshStudios",
+        "commandName": "Refresh Studios",
+        "message": "Updating info for Example Studio",
+        "body": {
+          "studioIds": [1],
+          "sendUpdatesToClient": true,
+          "updateScheduledTask": false,
+          "requiresDiskAccess": false,
+          "isExclusive": false,
+          "isTypeExclusive": false,
+          "isLongRunning": false,
+          "name": "RefreshStudios",
+          "trigger": "manual",
+          "suppressMessages": false
+        },
+        "priority": "normal",
+        "status": "started",
+        "result": "unknown",
+        "queued": "2026-12-26T00:03:43Z",
+        "started": "2026-12-26T00:03:43Z",
+        "trigger": "manual",
+        "stateChangeTime": "2026-12-26T00:03:43Z",
+        "sendUpdatesToClient": true,
+        "updateScheduledTask": false,
+        "id": 4
+      }
+    },
+    {
+      "request": "GET /api/v5/command/999999",
+      "status": 404,
+      "response": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "Not Found",
+        "status": 404,
+        "traceId": "00-00000000000000000000000000000000-0000000000000000-00"
+      }
+    },
+    {
+      "request": "POST /api/v5/command",
+      "body": {
+        "name": "MoviesSearch",
+        "movieIds": [1]
+      },
+      "status": 201,
+      "response": {
+        "name": "MoviesSearch",
+        "commandName": "Movies Search",
+        "body": {
+          "movieIds": [1],
+          "sendUpdatesToClient": true,
+          "updateScheduledTask": true,
+          "requiresDiskAccess": false,
+          "isExclusive": false,
+          "isTypeExclusive": false,
+          "isLongRunning": false,
+          "name": "MoviesSearch",
+          "trigger": "manual",
+          "suppressMessages": false
+        },
+        "priority": "normal",
+        "status": "started",
+        "result": "unknown",
+        "queued": "2026-12-26T00:03:43Z",
+        "started": "2026-12-26T00:03:43Z",
+        "trigger": "manual",
+        "stateChangeTime": "2026-12-26T00:03:43Z",
+        "sendUpdatesToClient": true,
+        "updateScheduledTask": true,
+        "id": 5
+      }
+    },
+    {
+      "request": "POST /api/v5/command",
+      "body": {
+        "name": "StudiosSearch",
+        "studioIds": [1]
+      },
+      "status": 201,
+      "response": {
+        "name": "StudiosSearch",
+        "commandName": "Studios Search",
+        "body": {
+          "studioIds": [1],
+          "years": [],
+          "sendUpdatesToClient": true,
+          "updateScheduledTask": true,
+          "requiresDiskAccess": false,
+          "isExclusive": false,
+          "isTypeExclusive": false,
+          "isLongRunning": false,
+          "name": "StudiosSearch",
+          "trigger": "manual",
+          "suppressMessages": false
+        },
+        "priority": "normal",
+        "status": "queued",
+        "result": "unknown",
+        "queued": "2026-12-26T00:03:43Z",
+        "trigger": "manual",
+        "sendUpdatesToClient": true,
+        "updateScheduledTask": true,
+        "id": 6
+      }
+    },
+    {
+      "request": "POST /api/v5/command",
+      "body": {
+        "name": "NoSuchCommand"
+      },
+      "status": 400,
+      "response": "Unknown command type: NoSuchCommand"
+    },
+    {
+      "request": "POST /api/v5/command",
+      "body": {
+        "name": "RescanMovie",
+        "movieId": 1
+      },
+      "status": 201,
+      "response": {
+        "name": "RescanMovie",
+        "commandName": "Rescan Movie",
+        "body": {
+          "movieId": 1,
+          "sendUpdatesToClient": true,
+          "updateScheduledTask": true,
+          "requiresDiskAccess": false,
+          "isExclusive": false,
+          "isTypeExclusive": false,
+          "isLongRunning": false,
+          "name": "RescanMovie",
+          "trigger": "manual",
+          "suppressMessages": false
+        },
+        "priority": "normal",
+        "status": "queued",
+        "result": "unknown",
+        "queued": "2026-12-26T00:03:43Z",
+        "trigger": "manual",
+        "sendUpdatesToClient": true,
+        "updateScheduledTask": true,
+        "id": 7
+      }
+    },
+    {
+      "request": "POST /api/v5/notification/test",
+      "body": {
+        "onGrab": false,
+        "onDownload": true,
+        "onUpgrade": true,
+        "onRename": false,
+        "onMovieAdded": false,
+        "onMovieDelete": false,
+        "onMovieFileDelete": false,
+        "onMovieFileDeleteForUpgrade": false,
+        "onHealthIssue": false,
+        "includeHealthWarnings": false,
+        "onHealthRestored": false,
+        "onApplicationUpdate": false,
+        "onManualInteractionRequired": false,
+        "supportsOnGrab": true,
+        "supportsOnDownload": true,
+        "supportsOnUpgrade": true,
+        "supportsOnRename": true,
+        "supportsOnMovieAdded": true,
+        "supportsOnMovieDelete": true,
+        "supportsOnMovieFileDelete": true,
+        "supportsOnMovieFileDeleteForUpgrade": true,
+        "supportsOnHealthIssue": true,
+        "supportsOnHealthRestored": true,
+        "supportsOnApplicationUpdate": true,
+        "supportsOnManualInteractionRequired": true,
+        "name": "Cove",
+        "fields": [
+          {
+            "order": 0,
+            "name": "url",
+            "label": "Webhook URL",
+            "type": "url",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false,
+            "value": "http://metadata:8080/hook"
+          },
+          {
+            "order": 1,
+            "name": "method",
+            "label": "Method",
+            "helpText": "Which HTTP method to use submit to the Webservice",
+            "value": 1,
+            "type": "select",
+            "advanced": false,
+            "selectOptions": [
+              {
+                "value": 1,
+                "name": "POST",
+                "order": 1,
+                "dividerAfter": false
+              },
+              {
+                "value": 2,
+                "name": "PUT",
+                "order": 2,
+                "dividerAfter": false
+              }
+            ],
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 2,
+            "name": "username",
+            "label": "Username",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "userName",
+            "isFloat": false
+          },
+          {
+            "order": 3,
+            "name": "password",
+            "label": "Password",
+            "type": "password",
+            "advanced": false,
+            "privacy": "password",
+            "isFloat": false
+          },
+          {
+            "order": 4,
+            "name": "headers",
+            "label": "Headers",
+            "value": [],
+            "type": "keyValueList",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ],
+        "implementationName": "Webhook",
+        "implementation": "Webhook",
+        "configContract": "WebhookSettings",
+        "infoLink": "https://wiki.servarr.com/whisparr/supported#webhook",
+        "tags": [],
+        "presets": []
+      },
+      "status": 200,
+      "response": null
+    },
+    {
+      "request": "POST /api/v5/notification",
+      "body": {
+        "onGrab": false,
+        "onDownload": true,
+        "onUpgrade": true,
+        "onRename": false,
+        "onMovieAdded": false,
+        "onMovieDelete": false,
+        "onMovieFileDelete": false,
+        "onMovieFileDeleteForUpgrade": false,
+        "onHealthIssue": false,
+        "includeHealthWarnings": false,
+        "onHealthRestored": false,
+        "onApplicationUpdate": false,
+        "onManualInteractionRequired": false,
+        "supportsOnGrab": true,
+        "supportsOnDownload": true,
+        "supportsOnUpgrade": true,
+        "supportsOnRename": true,
+        "supportsOnMovieAdded": true,
+        "supportsOnMovieDelete": true,
+        "supportsOnMovieFileDelete": true,
+        "supportsOnMovieFileDeleteForUpgrade": true,
+        "supportsOnHealthIssue": true,
+        "supportsOnHealthRestored": true,
+        "supportsOnApplicationUpdate": true,
+        "supportsOnManualInteractionRequired": true,
+        "name": "Cove",
+        "fields": [
+          {
+            "order": 0,
+            "name": "url",
+            "label": "Webhook URL",
+            "type": "url",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false,
+            "value": "http://metadata:8080/hook"
+          },
+          {
+            "order": 1,
+            "name": "method",
+            "label": "Method",
+            "helpText": "Which HTTP method to use submit to the Webservice",
+            "value": 1,
+            "type": "select",
+            "advanced": false,
+            "selectOptions": [
+              {
+                "value": 1,
+                "name": "POST",
+                "order": 1,
+                "dividerAfter": false
+              },
+              {
+                "value": 2,
+                "name": "PUT",
+                "order": 2,
+                "dividerAfter": false
+              }
+            ],
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 2,
+            "name": "username",
+            "label": "Username",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "userName",
+            "isFloat": false
+          },
+          {
+            "order": 3,
+            "name": "password",
+            "label": "Password",
+            "type": "password",
+            "advanced": false,
+            "privacy": "password",
+            "isFloat": false
+          },
+          {
+            "order": 4,
+            "name": "headers",
+            "label": "Headers",
+            "value": [],
+            "type": "keyValueList",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ],
+        "implementationName": "Webhook",
+        "implementation": "Webhook",
+        "configContract": "WebhookSettings",
+        "infoLink": "https://wiki.servarr.com/whisparr/supported#webhook",
+        "tags": [],
+        "presets": []
+      },
+      "status": 201,
+      "response": {
+        "onGrab": false,
+        "onDownload": true,
+        "onUpgrade": true,
+        "onRename": false,
+        "onMovieAdded": false,
+        "onMovieDelete": false,
+        "onMovieFileDelete": false,
+        "onMovieFileDeleteForUpgrade": false,
+        "onHealthIssue": false,
+        "includeHealthWarnings": false,
+        "onHealthRestored": false,
+        "onApplicationUpdate": false,
+        "onManualInteractionRequired": false,
+        "supportsOnGrab": true,
+        "supportsOnDownload": true,
+        "supportsOnUpgrade": true,
+        "supportsOnRename": true,
+        "supportsOnMovieAdded": true,
+        "supportsOnMovieDelete": true,
+        "supportsOnMovieFileDelete": true,
+        "supportsOnMovieFileDeleteForUpgrade": true,
+        "supportsOnHealthIssue": true,
+        "supportsOnHealthRestored": true,
+        "supportsOnApplicationUpdate": true,
+        "supportsOnManualInteractionRequired": true,
+        "name": "Cove",
+        "fields": [
+          {
+            "order": 0,
+            "name": "url",
+            "label": "Webhook URL",
+            "value": "http://metadata:8080/hook",
+            "type": "url",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 1,
+            "name": "method",
+            "label": "Method",
+            "helpText": "Which HTTP method to use submit to the Webservice",
+            "value": 1,
+            "type": "select",
+            "advanced": false,
+            "selectOptions": [
+              {
+                "value": 1,
+                "name": "POST",
+                "order": 1,
+                "dividerAfter": false
+              },
+              {
+                "value": 2,
+                "name": "PUT",
+                "order": 2,
+                "dividerAfter": false
+              }
+            ],
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 2,
+            "name": "username",
+            "label": "Username",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "userName",
+            "isFloat": false
+          },
+          {
+            "order": 3,
+            "name": "password",
+            "label": "Password",
+            "type": "password",
+            "advanced": false,
+            "privacy": "password",
+            "isFloat": false
+          },
+          {
+            "order": 4,
+            "name": "headers",
+            "label": "Headers",
+            "value": [],
+            "type": "keyValueList",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ],
+        "implementationName": "Webhook",
+        "implementation": "Webhook",
+        "configContract": "WebhookSettings",
+        "infoLink": "https://wiki.servarr.com/whisparr/supported#webhook",
+        "tags": [],
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/notification",
+      "status": 200,
+      "response": [
+        {
+          "onGrab": false,
+          "onDownload": true,
+          "onUpgrade": true,
+          "onRename": false,
+          "onMovieAdded": false,
+          "onMovieDelete": false,
+          "onMovieFileDelete": false,
+          "onMovieFileDeleteForUpgrade": false,
+          "onHealthIssue": false,
+          "includeHealthWarnings": false,
+          "onHealthRestored": false,
+          "onApplicationUpdate": false,
+          "onManualInteractionRequired": false,
+          "supportsOnGrab": true,
+          "supportsOnDownload": true,
+          "supportsOnUpgrade": true,
+          "supportsOnRename": true,
+          "supportsOnMovieAdded": true,
+          "supportsOnMovieDelete": true,
+          "supportsOnMovieFileDelete": true,
+          "supportsOnMovieFileDeleteForUpgrade": true,
+          "supportsOnHealthIssue": true,
+          "supportsOnHealthRestored": true,
+          "supportsOnApplicationUpdate": true,
+          "supportsOnManualInteractionRequired": true,
+          "name": "Cove",
+          "fields": [
+            {
+              "order": 0,
+              "name": "url",
+              "label": "Webhook URL",
+              "value": "http://metadata:8080/hook",
+              "type": "url",
+              "advanced": false,
+              "privacy": "normal",
+              "isFloat": false
+            },
+            {
+              "order": 1,
+              "name": "method",
+              "label": "Method",
+              "helpText": "Which HTTP method to use submit to the Webservice",
+              "value": 1,
+              "type": "select",
+              "advanced": false,
+              "selectOptions": [
+                {
+                  "value": 1,
+                  "name": "POST",
+                  "order": 1,
+                  "dividerAfter": false
+                },
+                {
+                  "value": 2,
+                  "name": "PUT",
+                  "order": 2,
+                  "dividerAfter": false
+                }
+              ],
+              "privacy": "normal",
+              "isFloat": false
+            },
+            {
+              "order": 2,
+              "name": "username",
+              "label": "Username",
+              "type": "textbox",
+              "advanced": false,
+              "privacy": "userName",
+              "isFloat": false
+            },
+            {
+              "order": 3,
+              "name": "password",
+              "label": "Password",
+              "type": "password",
+              "advanced": false,
+              "privacy": "password",
+              "isFloat": false
+            },
+            {
+              "order": 4,
+              "name": "headers",
+              "label": "Headers",
+              "value": [],
+              "type": "keyValueList",
+              "advanced": false,
+              "privacy": "normal",
+              "isFloat": false
+            }
+          ],
+          "implementationName": "Webhook",
+          "implementation": "Webhook",
+          "configContract": "WebhookSettings",
+          "infoLink": "https://wiki.servarr.com/whisparr/supported#webhook",
+          "tags": [],
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "PUT /api/v5/notification/1",
+      "body": {
+        "onGrab": false,
+        "onDownload": true,
+        "onUpgrade": true,
+        "onRename": false,
+        "onMovieAdded": false,
+        "onMovieDelete": false,
+        "onMovieFileDelete": false,
+        "onMovieFileDeleteForUpgrade": false,
+        "onHealthIssue": false,
+        "includeHealthWarnings": false,
+        "onHealthRestored": false,
+        "onApplicationUpdate": false,
+        "onManualInteractionRequired": false,
+        "supportsOnGrab": true,
+        "supportsOnDownload": true,
+        "supportsOnUpgrade": true,
+        "supportsOnRename": true,
+        "supportsOnMovieAdded": true,
+        "supportsOnMovieDelete": true,
+        "supportsOnMovieFileDelete": true,
+        "supportsOnMovieFileDeleteForUpgrade": true,
+        "supportsOnHealthIssue": true,
+        "supportsOnHealthRestored": true,
+        "supportsOnApplicationUpdate": true,
+        "supportsOnManualInteractionRequired": true,
+        "name": "Cove again",
+        "fields": [
+          {
+            "order": 0,
+            "name": "url",
+            "label": "Webhook URL",
+            "value": "http://metadata:8080/hook",
+            "type": "url",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 1,
+            "name": "method",
+            "label": "Method",
+            "helpText": "Which HTTP method to use submit to the Webservice",
+            "value": 1,
+            "type": "select",
+            "advanced": false,
+            "selectOptions": [
+              {
+                "value": 1,
+                "name": "POST",
+                "order": 1,
+                "dividerAfter": false
+              },
+              {
+                "value": 2,
+                "name": "PUT",
+                "order": 2,
+                "dividerAfter": false
+              }
+            ],
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 2,
+            "name": "username",
+            "label": "Username",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "userName",
+            "isFloat": false
+          },
+          {
+            "order": 3,
+            "name": "password",
+            "label": "Password",
+            "type": "password",
+            "advanced": false,
+            "privacy": "password",
+            "isFloat": false
+          },
+          {
+            "order": 4,
+            "name": "headers",
+            "label": "Headers",
+            "value": [],
+            "type": "keyValueList",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ],
+        "implementationName": "Webhook",
+        "implementation": "Webhook",
+        "configContract": "WebhookSettings",
+        "infoLink": "https://wiki.servarr.com/whisparr/supported#webhook",
+        "tags": [],
+        "id": 1
+      },
+      "status": 202,
+      "response": {
+        "onGrab": false,
+        "onDownload": true,
+        "onUpgrade": true,
+        "onRename": false,
+        "onMovieAdded": false,
+        "onMovieDelete": false,
+        "onMovieFileDelete": false,
+        "onMovieFileDeleteForUpgrade": false,
+        "onHealthIssue": false,
+        "includeHealthWarnings": false,
+        "onHealthRestored": false,
+        "onApplicationUpdate": false,
+        "onManualInteractionRequired": false,
+        "supportsOnGrab": true,
+        "supportsOnDownload": true,
+        "supportsOnUpgrade": true,
+        "supportsOnRename": true,
+        "supportsOnMovieAdded": true,
+        "supportsOnMovieDelete": true,
+        "supportsOnMovieFileDelete": true,
+        "supportsOnMovieFileDeleteForUpgrade": true,
+        "supportsOnHealthIssue": true,
+        "supportsOnHealthRestored": true,
+        "supportsOnApplicationUpdate": true,
+        "supportsOnManualInteractionRequired": true,
+        "name": "Cove again",
+        "fields": [
+          {
+            "order": 0,
+            "name": "url",
+            "label": "Webhook URL",
+            "value": "http://metadata:8080/hook",
+            "type": "url",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 1,
+            "name": "method",
+            "label": "Method",
+            "helpText": "Which HTTP method to use submit to the Webservice",
+            "value": 1,
+            "type": "select",
+            "advanced": false,
+            "selectOptions": [
+              {
+                "value": 1,
+                "name": "POST",
+                "order": 1,
+                "dividerAfter": false
+              },
+              {
+                "value": 2,
+                "name": "PUT",
+                "order": 2,
+                "dividerAfter": false
+              }
+            ],
+            "privacy": "normal",
+            "isFloat": false
+          },
+          {
+            "order": 2,
+            "name": "username",
+            "label": "Username",
+            "type": "textbox",
+            "advanced": false,
+            "privacy": "userName",
+            "isFloat": false
+          },
+          {
+            "order": 3,
+            "name": "password",
+            "label": "Password",
+            "type": "password",
+            "advanced": false,
+            "privacy": "password",
+            "isFloat": false
+          },
+          {
+            "order": 4,
+            "name": "headers",
+            "label": "Headers",
+            "value": [],
+            "type": "keyValueList",
+            "advanced": false,
+            "privacy": "normal",
+            "isFloat": false
+          }
+        ],
+        "implementationName": "Webhook",
+        "implementation": "Webhook",
+        "configContract": "WebhookSettings",
+        "infoLink": "https://wiki.servarr.com/whisparr/supported#webhook",
+        "tags": [],
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/config/naming",
+      "status": 200,
+      "response": {
+        "renameMovies": false,
+        "renameScenes": false,
+        "replaceIllegalCharacters": true,
+        "colonReplacementFormat": "smart",
+        "standardMovieFormat": "{Movie Title} {(Release Year)} {[Quality Title]}",
+        "movieFolderFormat": "movies/{Studio CleanNetwork}/{Studio CleanTitle}/{Movie Title} {(Release Year)}",
+        "standardSceneFormat": "{Studio CleanTitleSlug} - {Release-Date} - {Scene CleanTitle} {[Quality Title]}",
+        "sceneFolderFormat": "scenes/{Studio CleanNetwork}/{Studio CleanTitle}/{Release Date} - {Scene CleanTitle} {[Scene ForeignId]}",
+        "renameJav": true,
+        "standardJavFormat": "{Scene Code} - {Scene CleanTitle} {[Quality Title]}",
+        "javFolderFormat": "jav/{Studio CleanTitle}/{Scene Code}",
+        "sceneImportFolderFormat": "import/",
+        "maxFolderPathLength": 255,
+        "maxFilePathLength": 255,
+        "id": 1
+      }
+    },
+    {
+      "request": "PUT /api/v5/config/naming",
+      "body": {
+        "renameMovies": false,
+        "renameScenes": true,
+        "replaceIllegalCharacters": true,
+        "colonReplacementFormat": "smart",
+        "standardMovieFormat": "{Movie Title} {(Release Year)} {[Quality Title]}",
+        "movieFolderFormat": "movies/{Studio CleanNetwork}/{Studio CleanTitle}/{Movie Title} {(Release Year)}",
+        "standardSceneFormat": "{Studio CleanTitleSlug} - {Release-Date} - {Scene CleanTitle} {[Quality Title]}",
+        "sceneFolderFormat": "scenes/{Studio CleanNetwork}/{Studio CleanTitle}/{Release Date} - {Scene CleanTitle} {[Scene ForeignId]}",
+        "renameJav": true,
+        "standardJavFormat": "{Scene Code} - {Scene CleanTitle} {[Quality Title]}",
+        "javFolderFormat": "jav/{Studio CleanTitle}/{Scene Code}",
+        "sceneImportFolderFormat": "import/",
+        "maxFolderPathLength": 255,
+        "maxFilePathLength": 255,
+        "id": 1
+      },
+      "status": 202,
+      "response": {
+        "renameMovies": false,
+        "renameScenes": true,
+        "replaceIllegalCharacters": true,
+        "colonReplacementFormat": "smart",
+        "standardMovieFormat": "{Movie Title} {(Release Year)} {[Quality Title]}",
+        "movieFolderFormat": "movies/{Studio CleanNetwork}/{Studio CleanTitle}/{Movie Title} {(Release Year)}",
+        "standardSceneFormat": "{Studio CleanTitleSlug} - {Release-Date} - {Scene CleanTitle} {[Quality Title]}",
+        "sceneFolderFormat": "scenes/{Studio CleanNetwork}/{Studio CleanTitle}/{Release Date} - {Scene CleanTitle} {[Scene ForeignId]}",
+        "renameJav": true,
+        "standardJavFormat": "{Scene Code} - {Scene CleanTitle} {[Quality Title]}",
+        "javFolderFormat": "jav/{Studio CleanTitle}/{Scene Code}",
+        "sceneImportFolderFormat": "import/",
+        "maxFolderPathLength": 255,
+        "maxFilePathLength": 255,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/config/mediamanagement",
+      "status": 200,
+      "response": {
+        "autoUnmonitorPreviouslyDownloadedMovies": false,
+        "recycleBin": "",
+        "recycleBinCleanupDays": 7,
+        "downloadPropersAndRepacks": "preferAndUpgrade",
+        "createEmptyMovieFolders": false,
+        "deleteEmptyFolders": false,
+        "fileDate": "none",
+        "rescanAfterRefresh": "afterManual",
+        "autoRenameFolders": false,
+        "pathsDefaultStatic": false,
+        "setPermissionsLinux": false,
+        "chmodFolder": "755",
+        "chownGroup": "",
+        "skipFreeSpaceCheckWhenGrabbing": false,
+        "skipFreeSpaceCheckWhenImporting": false,
+        "minimumFreeSpaceWhenImporting": 100,
+        "copyUsingHardlinks": true,
+        "useScriptImport": false,
+        "scriptImportPath": "",
+        "importExtraFiles": false,
+        "extraFileExtensions": "srt",
+        "enableMediaInfo": true,
+        "enablePerceptualHashing": true,
+        "whisparrFolderLimit": 100,
+        "defaultDownloadMovieCovers": true,
+        "defaultDownloadSceneCovers": true,
+        "defaultDownloadJavCovers": true,
+        "defaultDownloadStudioCovers": true,
+        "defaultDownloadPerformerCovers": true,
+        "id": 1
+      }
+    },
+    {
+      "request": "PUT /api/v5/config/mediamanagement",
+      "body": {
+        "autoUnmonitorPreviouslyDownloadedMovies": false,
+        "recycleBin": "",
+        "recycleBinCleanupDays": 7,
+        "downloadPropersAndRepacks": "preferAndUpgrade",
+        "createEmptyMovieFolders": false,
+        "deleteEmptyFolders": false,
+        "fileDate": "none",
+        "rescanAfterRefresh": "afterManual",
+        "autoRenameFolders": false,
+        "pathsDefaultStatic": false,
+        "setPermissionsLinux": false,
+        "chmodFolder": "755",
+        "chownGroup": "",
+        "skipFreeSpaceCheckWhenGrabbing": false,
+        "skipFreeSpaceCheckWhenImporting": false,
+        "minimumFreeSpaceWhenImporting": 100,
+        "copyUsingHardlinks": true,
+        "useScriptImport": false,
+        "scriptImportPath": "",
+        "importExtraFiles": false,
+        "extraFileExtensions": "srt",
+        "enableMediaInfo": true,
+        "enablePerceptualHashing": true,
+        "whisparrFolderLimit": 100,
+        "defaultDownloadMovieCovers": true,
+        "defaultDownloadSceneCovers": true,
+        "defaultDownloadJavCovers": true,
+        "defaultDownloadStudioCovers": true,
+        "defaultDownloadPerformerCovers": true,
+        "id": 1
+      },
+      "status": 202,
+      "response": {
+        "autoUnmonitorPreviouslyDownloadedMovies": false,
+        "recycleBin": "",
+        "recycleBinCleanupDays": 7,
+        "downloadPropersAndRepacks": "preferAndUpgrade",
+        "createEmptyMovieFolders": false,
+        "deleteEmptyFolders": false,
+        "fileDate": "none",
+        "rescanAfterRefresh": "afterManual",
+        "autoRenameFolders": false,
+        "pathsDefaultStatic": false,
+        "setPermissionsLinux": false,
+        "chmodFolder": "755",
+        "chownGroup": "",
+        "skipFreeSpaceCheckWhenGrabbing": false,
+        "skipFreeSpaceCheckWhenImporting": false,
+        "minimumFreeSpaceWhenImporting": 100,
+        "copyUsingHardlinks": true,
+        "useScriptImport": false,
+        "scriptImportPath": "",
+        "importExtraFiles": false,
+        "extraFileExtensions": "srt",
+        "enableMediaInfo": true,
+        "enablePerceptualHashing": true,
+        "whisparrFolderLimit": 100,
+        "defaultDownloadMovieCovers": true,
+        "defaultDownloadSceneCovers": true,
+        "defaultDownloadJavCovers": true,
+        "defaultDownloadStudioCovers": true,
+        "defaultDownloadPerformerCovers": true,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/system/status (a wrong key)",
+      "status": 401,
+      "response": ""
+    },
+    {
+      "request": "GET /api/v5/filesystem?path=%2Fconfig%2Flibrary%2Fnew%2F&includeFiles=true&allowFoldersWithoutTrailingSlashes=true",
+      "status": 200,
+      "response": {
+        "parent": "/config/library/",
+        "directories": [],
+        "files": [
+          {
+            "type": "file",
+            "name": "example.studio.20.01.01.example.scene.1.1080p.mp4",
+            "path": "/config/library/new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+            "extension": ".mp4",
+            "size": 2308,
+            "lastModified": "2026-12-25T18:38:01Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /api/v5/manualimport?folder=%2Fconfig%2Flibrary%2Fnew%2Fexample.studio.20.01.01.example.scene.1.1080p.mp4&filterExistingFiles=false",
+      "status": 200,
+      "response": [
+        {
+          "path": "/config/library/new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+          "relativePath": "example.studio.20.01.01.example.scene.1.1080p.mp4",
+          "name": "example.studio.20.01.01.example.scene.1.1080p",
+          "size": 2308,
+          "movie": {
+            "title": "Example Scene 1",
+            "code": "",
+            "originalLanguage": {
+              "id": 1,
+              "name": "English"
+            },
+            "sortTitle": "example scene 1",
+            "alternateTitles": [],
+            "sizeOnDisk": 0,
+            "status": "released",
+            "overview": "An invented scene.",
+            "releaseDate": "2020-01-01T00:00:00Z",
+            "images": [],
+            "website": "https://studio.example/scene",
+            "year": 2020,
+            "studioTitle": "Example Studio",
+            "studioForeignId": "11111111-1111-4111-8111-111111111111",
+            "path": "/config/library/moved/scene",
+            "qualityProfileId": 1,
+            "movieFileId": 0,
+            "monitored": true,
+            "visibility": "visible",
+            "downloadCovers": true,
+            "isAvailable": true,
+            "folderName": "/config/library/moved/scene",
+            "runtime": 20,
+            "cleanTitle": "examplescene1",
+            "tmdbId": 0,
+            "foreignId": "33333333-3333-4333-8333-333333333331",
+            "stashId": "33333333-3333-4333-8333-333333333331",
+            "titleSlug": "33333333-3333-4333-8333-333333333331",
+            "genres": [],
+            "tags": [],
+            "added": "2026-12-26T00:03:43Z",
+            "ratings": {},
+            "searchCredits": [
+              {
+                "uniqueId": "22222222-2222-4222-8222-222222222222",
+                "personName": "Example Performer",
+                "movieMetadataId": 1,
+                "images": [],
+                "performerForeignId": "22222222-2222-4222-8222-222222222222",
+                "character": "Example Performer",
+                "order": 0,
+                "type": "cast",
+                "performer": {
+                  "id": 1,
+                  "name": "Example Performer",
+                  "foreignId": "22222222-2222-4222-8222-222222222222",
+                  "tmdbId": 0,
+                  "gender": "female",
+                  "images": [],
+                  "monitored": false,
+                  "moviesMonitored": false,
+                  "javMonitored": false,
+                  "downloadCovers": true,
+                  "visibility": "visible"
+                },
+                "id": 1
+              }
+            ],
+            "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+            "performerNames": ["Example Performer"],
+            "itemType": "scene",
+            "id": 1
+          },
+          "quality": {
+            "quality": {
+              "id": 3,
+              "name": "WEBDL-1080p",
+              "source": "web",
+              "resolution": 1080
+            },
+            "revision": {
+              "version": 1,
+              "real": 0,
+              "isRepack": false
+            }
+          },
+          "languages": [
+            {
+              "id": 1,
+              "name": "English"
+            }
+          ],
+          "qualityWeight": 19,
+          "customFormats": [],
+          "customFormatScore": 0,
+          "indexerFlags": 0,
+          "rejections": [
+            {
+              "reason": "No audio tracks detected",
+              "type": "permanent"
+            },
+            {
+              "reason": "Sample",
+              "type": "permanent"
+            }
+          ],
+          "fingerprintCandidates": [],
+          "id": 120009047
+        }
+      ]
+    },
+    {
+      "request": "POST /api/v5/command",
+      "body": {
+        "name": "ManualImport",
+        "importMode": "copy",
+        "files": [
+          {
+            "path": "/config/library/new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+            "movieId": 1,
+            "quality": {
+              "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "web",
+                "resolution": 1080
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "releaseGroup": "",
+            "indexerFlags": 0
+          }
+        ]
+      },
+      "status": 201,
+      "response": {
+        "name": "ManualImport",
+        "commandName": "Manual Import",
+        "body": {
+          "files": [
+            {
+              "path": "/config/library/new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+              "quality": {
+                "quality": {
+                  "id": 3,
+                  "name": "WEBDL-1080p",
+                  "source": "web",
+                  "resolution": 1080
+                },
+                "revision": {
+                  "version": 1,
+                  "real": 0,
+                  "isRepack": false
+                }
+              },
+              "languages": [
+                {
+                  "id": 1,
+                  "name": "English"
+                }
+              ],
+              "releaseGroup": "",
+              "indexerFlags": 0,
+              "movieId": 1
+            }
+          ],
+          "sendUpdatesToClient": true,
+          "requiresDiskAccess": true,
+          "importMode": "copy",
+          "updateScheduledTask": true,
+          "isExclusive": false,
+          "isTypeExclusive": false,
+          "isLongRunning": false,
+          "name": "ManualImport",
+          "trigger": "manual",
+          "suppressMessages": false
+        },
+        "priority": "normal",
+        "status": "started",
+        "result": "unknown",
+        "queued": "2026-12-26T00:06:36Z",
+        "started": "2026-12-26T00:06:36Z",
+        "trigger": "manual",
+        "stateChangeTime": "2026-12-26T00:06:36Z",
+        "sendUpdatesToClient": true,
+        "updateScheduledTask": true,
+        "id": 12
+      }
+    },
+    {
+      "request": "GET /api/v5/moviefile?movieId=1",
+      "status": 200,
+      "response": [
+        {
+          "movieId": 1,
+          "relativePath": "ExampleStudio - 2020-01-01 - Example Scene 1 [WEBDL-1080p].mp4",
+          "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]/ExampleStudio - 2020-01-01 - Example Scene 1 [WEBDL-1080p].mp4",
+          "size": 2308,
+          "dateAdded": "2026-12-26T00:06:36Z",
+          "releaseGroup": "",
+          "edition": "",
+          "languages": [
+            {
+              "id": 1,
+              "name": "English"
+            }
+          ],
+          "quality": {
+            "quality": {
+              "id": 3,
+              "name": "WEBDL-1080p",
+              "source": "web",
+              "resolution": 1080
+            },
+            "revision": {
+              "version": 1,
+              "real": 0,
+              "isRepack": false
+            }
+          },
+          "customFormats": [],
+          "customFormatScore": 0,
+          "indexerFlags": 0,
+          "mediaInfo": {
+            "audioBitrate": 0,
+            "audioChannels": 0,
+            "audioCodec": "",
+            "audioLanguages": "",
+            "audioStreamCount": 0,
+            "videoBitDepth": 8,
+            "videoBitrate": 11248,
+            "videoCodec": "h264",
+            "videoFps": 5,
+            "videoDynamicRange": "",
+            "videoDynamicRangeType": "",
+            "resolution": "1920x1080",
+            "runTime": "0:01",
+            "scanType": "Progressive",
+            "subtitles": ""
+          },
+          "originalFilePath": "new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+          "qualityCutoffNotMet": false,
+          "osHash": "b8703d7663fcd9b3",
+          "matchTier": "manual",
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/history?page=1&pageSize=20&sortKey=date&sortDirection=descending&includeMovie=true",
+      "status": 200,
+      "response": {
+        "page": 1,
+        "pageSize": 20,
+        "sortKey": "date",
+        "sortDirection": "descending",
+        "totalRecords": 1,
+        "records": [
+          {
+            "movieId": 1,
+            "sourceTitle": "example.studio.20.01.01.example.scene.1.1080p",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "web",
+                "resolution": 1080
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "customFormats": [],
+            "customFormatScore": 0,
+            "qualityCutoffNotMet": false,
+            "date": "2026-12-26T00:06:36Z",
+            "eventType": "downloadFolderImported",
+            "data": {
+              "fileId": "1",
+              "droppedPath": "/config/library/new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+              "importedPath": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]/ExampleStudio - 2020-01-01 - Example Scene 1 [WEBDL-1080p].mp4",
+              "downloadClient": null,
+              "downloadClientName": null,
+              "releaseGroup": "",
+              "customFormatScore": "0",
+              "size": "2308",
+              "indexerFlags": "0"
+            },
+            "movie": {
+              "title": "Example Scene 1",
+              "code": "",
+              "originalLanguage": {
+                "id": 1,
+                "name": "English"
+              },
+              "sortTitle": "example scene 1",
+              "alternateTitles": [],
+              "sizeOnDisk": 0,
+              "status": "released",
+              "overview": "An invented scene.",
+              "releaseDate": "2020-01-01T00:00:00Z",
+              "images": [],
+              "website": "https://studio.example/scene",
+              "year": 2020,
+              "studioTitle": "Example Studio",
+              "studioForeignId": "11111111-1111-4111-8111-111111111111",
+              "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+              "qualityProfileId": 1,
+              "movieFileId": 1,
+              "monitored": true,
+              "visibility": "visible",
+              "downloadCovers": true,
+              "isAvailable": true,
+              "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+              "runtime": 20,
+              "cleanTitle": "examplescene1",
+              "tmdbId": 0,
+              "foreignId": "33333333-3333-4333-8333-333333333331",
+              "stashId": "33333333-3333-4333-8333-333333333331",
+              "titleSlug": "33333333-3333-4333-8333-333333333331",
+              "genres": [],
+              "tags": [],
+              "added": "2026-12-26T00:03:43Z",
+              "ratings": {},
+              "searchCredits": [],
+              "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+              "performerNames": ["Example Performer"],
+              "itemType": "scene",
+              "id": 1
+            },
+            "id": 1
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /api/v5/movie?stashId=33333333-3333-4333-8333-333333333331",
+      "status": 200,
+      "response": [
+        {
+          "title": "Example Scene 1",
+          "code": "",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "sortTitle": "example scene 1",
+          "alternateTitles": [],
+          "sizeOnDisk": 2308,
+          "status": "released",
+          "overview": "An invented scene.",
+          "releaseDate": "2020-01-01T00:00:00Z",
+          "images": [],
+          "website": "https://studio.example/scene",
+          "year": 2020,
+          "studioTitle": "Example Studio",
+          "studioForeignId": "11111111-1111-4111-8111-111111111111",
+          "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "qualityProfileId": 1,
+          "hasFile": true,
+          "movieFileId": 1,
+          "monitored": true,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "isAvailable": true,
+          "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "runtime": 20,
+          "cleanTitle": "examplescene1",
+          "tmdbId": 0,
+          "foreignId": "33333333-3333-4333-8333-333333333331",
+          "stashId": "33333333-3333-4333-8333-333333333331",
+          "titleSlug": "33333333-3333-4333-8333-333333333331",
+          "rootFolderPath": "/config/library",
+          "genres": [],
+          "tags": [],
+          "added": "2026-12-26T00:03:43Z",
+          "ratings": {},
+          "movieFile": {
+            "movieId": 1,
+            "relativePath": "ExampleStudio - 2020-01-01 - Example Scene 1 [WEBDL-1080p].mp4",
+            "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]/ExampleStudio - 2020-01-01 - Example Scene 1 [WEBDL-1080p].mp4",
+            "size": 2308,
+            "dateAdded": "2026-12-26T00:06:36Z",
+            "releaseGroup": "",
+            "edition": "",
+            "languages": [
+              {
+                "id": 1,
+                "name": "English"
+              }
+            ],
+            "quality": {
+              "quality": {
+                "id": 3,
+                "name": "WEBDL-1080p",
+                "source": "web",
+                "resolution": 1080
+              },
+              "revision": {
+                "version": 1,
+                "real": 0,
+                "isRepack": false
+              }
+            },
+            "indexerFlags": 0,
+            "mediaInfo": {
+              "audioBitrate": 0,
+              "audioChannels": 0,
+              "audioCodec": "",
+              "audioLanguages": "",
+              "audioStreamCount": 0,
+              "videoBitDepth": 8,
+              "videoBitrate": 11248,
+              "videoCodec": "h264",
+              "videoFps": 5,
+              "videoDynamicRange": "",
+              "videoDynamicRangeType": "",
+              "resolution": "1920x1080",
+              "runTime": "0:01",
+              "scanType": "Progressive",
+              "subtitles": ""
+            },
+            "originalFilePath": "new/example.studio.20.01.01.example.scene.1.1080p.mp4",
+            "qualityCutoffNotMet": false,
+            "osHash": "b8703d7663fcd9b3",
+            "matchTier": "manual",
+            "id": 1
+          },
+          "searchCredits": [],
+          "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+          "performerNames": ["Example Performer"],
+          "itemType": "scene",
+          "statistics": {
+            "movieFileCount": 1,
+            "sizeOnDisk": 2308,
+            "releaseGroups": []
+          },
+          "id": 1
+        }
+      ]
+    },
+    {
+      "request": "GET /api/v5/studio/11111111-1111-4111-8111-111111111111/works",
+      "status": 200,
+      "response": [
+        {
+          "title": "Example Scene 1",
+          "code": "",
+          "originalLanguage": {
+            "id": 1,
+            "name": "English"
+          },
+          "sortTitle": "example scene 1",
+          "alternateTitles": [],
+          "sizeOnDisk": 2308,
+          "status": "released",
+          "overview": "An invented scene.",
+          "releaseDate": "2020-01-01T00:00:00Z",
+          "images": [],
+          "website": "https://studio.example/scene",
+          "year": 2020,
+          "studioTitle": "Example Studio",
+          "studioForeignId": "11111111-1111-4111-8111-111111111111",
+          "path": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "qualityProfileId": 1,
+          "hasFile": true,
+          "movieFileId": 1,
+          "monitored": true,
+          "visibility": "visible",
+          "downloadCovers": true,
+          "isAvailable": true,
+          "folderName": "/config/library/scenes/Example Network/Example Studio/2020-01-01 - Example Scene 1 [33333333-3333-4333-8333-333333333331]",
+          "runtime": 20,
+          "cleanTitle": "examplescene1",
+          "tmdbId": 0,
+          "foreignId": "33333333-3333-4333-8333-333333333331",
+          "stashId": "33333333-3333-4333-8333-333333333331",
+          "titleSlug": "33333333-3333-4333-8333-333333333331",
+          "genres": [],
+          "tags": [],
+          "added": "2026-12-26T00:03:43Z",
+          "ratings": {},
+          "searchCredits": [],
+          "performerForeignIds": ["22222222-2222-4222-8222-222222222222"],
+          "performerNames": ["Example Performer"],
+          "itemType": "scene",
+          "id": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
@@ -9,8 +9,6 @@ namespace WhisparrSync.Tests.Options;
 public sealed class FolderMappingOptionsTests
 {
     private const string CoveRoot = "G:/Downloads/P";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     [Fact]
     public void ThePathsOneEntryKeepsAreBoundedByTheNamedConstant()
@@ -35,64 +33,54 @@ public sealed class FolderMappingOptionsTests
     }
 
     [Fact]
-    public async Task ARoundTripThroughTheStoreReturnsAnEqualRecord()
+    public async Task ARoundTripThroughTheStoreReturnsAnEqualRecordAndSpellsTheReason()
     {
-        var store = new FakeStore();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         var saved = Populated();
 
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(saved, TestCt);
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync(TestCt);
+        await host.StoreOptionsAsync(saved);
+        var loaded = await host.StoredOptionsAsync();
 
         Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
         Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals.Count);
         Assert.Equal(2, loaded.InstanceSettings.OutboundRefusals[0].PathsTried.Count);
         Assert.Equal("/data", Assert.Single(loaded.InstanceSettings.OutboundMappings).InstanceRoot);
+        Assert.Contains("\"nothingResolved\"", await host.StoredBlobAsync(), StringComparison.Ordinal);
     }
 
+    // A property initialiser runs only for an absent key, so a blob naming the member as null binds it
+    // as null.
     [Fact]
-    public async Task TheRefusalReasonRoundTripsAsAString()
+    public async Task ABlobNamingEitherCollectionAsNullIsServedAsEmpty()
     {
-        var store = new FakeStore();
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync("""{"instanceSettings":{"outboundRefusals":null,"outboundMappings":null}}""");
 
-        await new OptionsStore(store, NullLogger.Instance).SaveAsync(Populated(), TestCt);
+        var served = await host.GetAsync<FolderAgreementView>("addressing/folder-mappings");
 
-        var blob = await store.GetAsync(OptionsStore.Key, TestCt);
-        Assert.Contains("\"nothingResolved\"", blob, StringComparison.Ordinal);
-    }
-
-    // The accessor is what does this. A property initialiser runs only for an absent key, and a
-    // blob naming the member as null binds it as null.
-    [Fact]
-    public async Task ABlobNamingEitherCollectionAsNullBindsItAsEmpty()
-    {
-        var store = new FakeStore();
-        await store.SetAsync(
-            OptionsStore.Key,
-            """{"instanceSettings":{"outboundRefusals":null,"outboundMappings":null}}""",
-            TestCt);
-
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync(TestCt);
-
-        Assert.Empty(loaded.InstanceSettings.OutboundRefusals);
-        Assert.Empty(loaded.InstanceSettings.OutboundMappings);
+        Assert.Empty(served.Roots);
     }
 
     // The outer non-null restore does not descend into a collection's elements.
     [Fact]
-    public async Task ABlobNamingOneEntrysPathsAsNullBindsThemAsEmpty()
+    public async Task ABlobNamingOneEntrysPathsAsNullIsServedWithNone()
     {
-        var store = new FakeStore();
-        await store.SetAsync(
-            OptionsStore.Key,
-            """
-            {"instanceSettings":{"outboundRefusals":[
-              {"root":"/shared","refusal":"nothingResolved","pathsTried":null}]}}
-            """,
-            TestCt);
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        var folder = host.AddLibraryFolder();
+        await host.StoreBlobAsync(
+            $$"""
+            {
+              "instanceSettings": {
+                "outboundRefusals": [
+                  { "root": "{{folder}}", "refusal": "nothingResolved", "pathsTried": null }
+                ]
+              }
+            }
+            """);
 
-        var loaded = await new OptionsStore(store, NullLogger.Instance).LoadAsync(TestCt);
+        var served = await host.GetAsync<FolderAgreementView>("addressing/folder-mappings");
 
-        Assert.Empty(Assert.Single(loaded.InstanceSettings.OutboundRefusals).PathsTried);
+        Assert.Empty(Assert.Single(served.Roots).PathsTried);
     }
 
     private static WhisparrSyncOptions Populated()

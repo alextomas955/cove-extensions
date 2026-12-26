@@ -10,7 +10,6 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
-using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -95,8 +94,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
             CallbackRoute,
             services.GetRequiredService<ILogger<NotificationPort>>()));
         services.AddScoped(_ => NewOptionsStore());
-        services.AddScoped<IEntityIdentityPort, EntityIdentityPort>();
-        services.AddScoped<IEntityFolderPort, EntityFolderPort>();
+        services.AddScoped<EntityIdentityPort>();
+        services.AddScoped<EntityFolderPort>();
         services.AddScoped<EntitySceneIdentityPort>();
 
         // Singletons because each holds state spanning more than one request. Per scope the write
@@ -108,12 +107,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<MetadataSourcePort>();
         services.AddSingleton<ReportedRootCache>();
         services.AddSingleton<SyncPreviewCache>();
-        services.AddScoped<IImportPathPort, ImportPathPort>();
         services.AddScoped<ReportedRootPort>();
 
         // Both host services are optional: a container that cannot produce one still builds the
         // port, and the ingest reports the refusal instead of failing to resolve.
-        services.AddScoped<ICoveLibraryPort>(services => new CoveLibraryPort(
+        services.AddScoped(services => new CoveLibraryPort(
             services.GetRequiredService<DbContext>(),
             services.GetService<IScanService>(),
             services.GetService<IMetadataServerService>(),
@@ -136,10 +134,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
             services.GetRequiredService<ReportedRootPort>(),
-            services.GetRequiredService<ICoveLibraryPort>(),
-            new ImportFilesystem(
-                services.GetRequiredService<IImportPathPort>(),
-                services.GetRequiredService<ITreeLinkPort>()),
+            services.GetRequiredService<CoveLibraryPort>(),
             services.GetRequiredService<OptionsWriting>(),
             services.GetRequiredService<ImportFollowUp>(),
             services.GetRequiredService<ProviderEndpointPort>(),
@@ -147,28 +142,24 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
         services.AddScoped<ListedPerformerPort>();
         services.AddScoped<LibraryStatusPort>();
-        services.AddScoped<ILibraryCardIdentityPort, LibraryCardIdentityPort>();
-        services.AddScoped<ILibrarySceneIdentityPort, LibrarySceneIdentityPort>();
+        services.AddScoped<LibraryCardIdentityPort>();
+        services.AddScoped<LibrarySceneIdentityPort>();
 
         // One reading serves every folder under a root, so a cache held per scope would take the
         // reading again on every request.
         services.AddSingleton<FolderAgreementCache>();
-        services.AddScoped<ISampleFilePort, SampleFilePort>();
+        services.AddScoped<SampleFilePort>();
         services.AddScoped<FolderAddressPort>();
         services.AddScoped<LibraryPathReader>();
         services.AddScoped<QualityProfileReader>();
 
-        // Holds nothing between calls: each one reaches the filesystem.
-        services.AddSingleton<ITreeLinkPort, TreeLinkPort>();
         services.AddSingleton<RenamerPresence>();
         services.AddScoped<WhisparrRenaming>();
 
-        // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
         services.AddScoped<SetupCheck>();
         services.AddScoped<LibraryPathCheck>();
-        services.AddSingleton(new SetupChecking(
-            (elevated, ct) => elevated.GetRequiredService<SetupCheck>().RunAsync(
-                elevated.GetRequiredService<RenamerPresence>().IsActive(), ct)));
+
+        // A singleton holding one reading, so gated requests that follow it within a minute reuse it.
         services.AddSingleton<SetupReadingHold>();
 
         services.AddMissingProviders();

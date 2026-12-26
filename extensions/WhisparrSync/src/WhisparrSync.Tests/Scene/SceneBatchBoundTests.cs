@@ -1,233 +1,107 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
-using Cove.Core.Auth;
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Every refusal is asserted against the job service too, so a route that refused a caller and
-// enqueued the run anyway fails here.
+// What the route takes a selection for, and what the job checks again when it starts.
 public sealed class SceneBatchBoundTests
 {
-    // The spelling the host's selection bar passes for a video selection.
-    private const string Videos = "video";
+    private static readonly string[] EveryVerb
+        = ["add", "monitor", "unmonitor", "search", "exclude", "removeExclusion"];
 
-    private const int Bound = 1000;
-
-    // The search verb takes a lower bound, because its cost multiplies outside Cove.
-    private const int SearchBound = 100;
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // The selection is over both bounds, so a route that read the size first answers a bound code
-    // instead and fails here.
-    [Fact]
-    public async Task ABodyNamingNoVerbIsRefusedBeforeTheSizeOfTheSelectionMatters()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostSceneBatchAsync(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $$"""{"entityType":"{{Videos}}","coveIds":{{Ids(Bound + 1)}}}"""));
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("MISSING_VERB", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    [Fact]
-    public async Task ABodyNamingNoIdsAtAllIsRefused()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostSceneBatchAsync(
-            $$"""{"entityType":"{{Videos}}","verb":"monitor"}""");
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("MISSING_ENTITY_IDS", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // An empty run in the Job Drawer reads as work that happened.
-    [Fact]
-    public async Task ASelectionOfNoScenesIsRefusedAsNothingSelected()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostSceneBatchAsync(BodyFor("monitor", 0));
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("NOTHING_SELECTED", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
+    // The selections are too large as well, so what is missing is said before the size.
     [Theory]
-    [InlineData("add")]
-    [InlineData("monitor")]
-    [InlineData("unmonitor")]
-    [InlineData("exclude")]
-    [InlineData("removeExclusion")]
-    public async Task ASelectionOverTheThousandBoundIsRefusedNamingItAndEnqueuesNothing(string verb)
+    [InlineData("video", null, 1001, "MISSING_VERB")]
+    [InlineData("video", "monitor", null, "MISSING_ENTITY_IDS")]
+    [InlineData("video", "monitor", 0, "NOTHING_SELECTED")]
+    [InlineData("videos", "monitor", 2, "UNSUPPORTED_ENTITY_TYPE")]
+    [InlineData("studios", "monitor", 2, "UNSUPPORTED_ENTITY_TYPE")]
+    [InlineData("performers", "monitor", 2, "UNSUPPORTED_ENTITY_TYPE")]
+    public async Task ARequestThatNamesNothingToDoStartsNoJob(string type, string? verb, int? scenes, string code)
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await ExampleLibrary.StartAsync(held: false);
 
-        var answered = await host.PostSceneBatchAsync(BodyFor(verb, Bound + 1));
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("TOO_MANY_IDS", refusal!.Code);
-        Assert.Equal(Bound, refusal.Max);
+        Assert.Equal(code, (await RefusedAsync(host, type, verb, scenes)).Code);
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    // The browser chooses its sentence on the code, so one code for both bounds leaves the lower
-    // one undescribable.
+    // A search asks every indexer Whisparr has for each scene, so fewer scenes are taken for it.
     [Fact]
-    public async Task ASearchSelectionOverItsOwnBoundIsRefusedUnderItsOwnCodeAndEnqueuesNothing()
+    public async Task ASelectionIsTakenUpToTheMostItsVerbAllows()
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await ExampleLibrary.StartAsync(held: false);
 
-        var answered = await host.PostSceneBatchAsync(BodyFor("search", SearchBound + 1));
+        foreach (var verb in EveryVerb)
+        {
+            var (most, code) = verb == "search" ? (100, "TOO_MANY_SEARCH_IDS") : (1000, "TOO_MANY_IDS");
+            var refused = await RefusedAsync(host, "video", verb, most + 1);
+            Assert.Equal((code, most), (refused.Code, refused.Max));
+            Assert.Empty(host.Jobs.Enqueued);
 
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("TOO_MANY_SEARCH_IDS", refusal!.Code);
-        Assert.Equal(SearchBound, refusal.Max);
-        Assert.Empty(host.Jobs.Enqueued);
+            Assert.Equal(HttpStatusCode.Accepted, (await PressAsync(host, "video", verb, most)).StatusCode);
+            host.Jobs.Enqueued.Clear();
+        }
     }
 
-    // A route holding one bound for every verb passes the refusal above and fails here.
-    [Fact]
-    public async Task ASelectionOverTheSearchBoundIsAcceptedForANonGrabbingVerb()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostSceneBatchAsync(BodyFor("add", SearchBound + 1));
-
-        Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
-        var accepted = await answered.Content.ReadFromJsonAsync<JobEnqueued>(TestCt);
-        Assert.False(string.IsNullOrWhiteSpace(accepted!.JobId));
-        Assert.Single(host.Jobs.Enqueued);
-    }
-
-    // The refusal above is about the size, not about the verb.
-    [Fact]
-    public async Task ASearchSelectionAtItsOwnBoundIsEnqueued()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostSceneBatchAsync(BodyFor("search", SearchBound));
-
-        Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
-        var enqueued = Assert.Single(host.Jobs.Enqueued);
-        Assert.True(enqueued.Exclusive);
-        Assert.Equal("ext:" + host.ExtensionId + ":scene-batch", enqueued.Type);
-    }
-
-    // The selection bar normalizes the plural to the singular before it matches, so only the
-    // singular is addressed.
-    [Theory]
-    [InlineData("videos")]
-    [InlineData("studios")]
-    [InlineData("performers")]
-    public async Task ASelectionTypeThisRouteDoesNotAddressIsRefused(string entityType)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostSceneBatchAsync(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $$"""{"entityType":"{{entityType}}","verb":"monitor","coveIds":[1,2]}"""));
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("UNSUPPORTED_ENTITY_TYPE", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // The caller holds the tier the scene's own read sits at, so the refusal is the configure gate
-    // and not an absent permission.
-    [Fact]
-    public async Task TheRouteRefusesACallerWithoutTheConfigureTierAndEnqueuesNothing()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var answered = await host.PostSceneBatchAsync(BodyFor("monitor", 2));
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // The job list shows only the description, so it names the row the reader chose.
+    // Two jobs over the same scenes must not run at the same time.
     [Theory]
     [InlineData("add", 3, "[Whisparr Sync] Add, 3 scenes")]
     [InlineData("monitor", 3, "[Whisparr Sync] Monitor, 3 scenes")]
     [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor, 3 scenes")]
-    [InlineData("search", 3, "[Whisparr Sync] Search, 3 scenes")]
     [InlineData("search", 1, "[Whisparr Sync] Search, 1 scene")]
     [InlineData("exclude", 3, "[Whisparr Sync] Exclude, 3 scenes")]
     [InlineData("removeExclusion", 3, "[Whisparr Sync] Remove exclusion, 3 scenes")]
-    public async Task TheJobDescriptionNamesTheVerbAndTheSelectionSize(
-        string verb, int ids, string description)
+    public async Task TheJobIsNamedForItsVerbAndItsSizeAndRunsAlone(string verb, int scenes, string named)
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await ExampleLibrary.StartAsync(held: false);
 
-        var answered = await host.PostSceneBatchAsync(BodyFor(verb, ids));
+        (await PressAsync(host, "video", verb, scenes)).EnsureSuccessStatusCode();
 
-        Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
-        Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
+        var job = Assert.Single(host.Jobs.Enqueued);
+        Assert.Equal(
+            ("ext:" + host.Extension.Id + ":scene-batch", named, true), (job.Type, job.Description, job.Exclusive));
     }
 
     // The job can wait behind others for a long time after the route checked the setup.
-    [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
+    [Theory]
+    [InlineData(
+        false,
+        "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. Finish the "
+            + "setup in Settings → Extensions → Whisparr Sync.")]
+    [InlineData(
+        true, "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.")]
+    public async Task AJobThatFindsTheSetupNoLongerReadyChangesNothingAndSaysWhy(bool whisparrIsOff, string said)
     {
-        var progress = new RecordingJobProgress();
-        await using var host = await MonitorHost.CreateAsync();
-        (await host.PostSceneBatchAsync(BodyFor("monitor", 2))).EnsureSuccessStatusCode();
-        host.Client.Verbs.Clear();
-        host.Setup = MonitorHost.NotReady;
+        await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false);
+        (await PressAsync(host, "video", "monitor", 1)).EnsureSuccessStatusCode();
+        host.Whisparr.Notifications.Clear();
+        host.Whisparr.Unreachable = whisparrIsOff;
+        host.Whisparr.Forget();
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
+        var ran = await host.RunJobsAsync();
 
-        Assert.Empty(host.Client.Verbs);
-        Assert.Equal(
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-                + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
-            Assert.Single(progress.Summaries));
-        Assert.Equal(progress.Summaries[^1], failure.Message);
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(said, Assert.Single(ran.Summaries));
+        var job = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
     }
 
-    [Fact]
-    public async Task ARunThatStartsWhileWhisparrIsOffSaysThatWhisparrDidNotAnswer()
+    private static async Task<ExtensionProblemDetails> RefusedAsync(
+        WhisparrSyncHost host, string type, string? verb, int? scenes)
     {
-        var progress = new RecordingJobProgress();
-        await using var host = await MonitorHost.CreateAsync();
-        (await host.PostSceneBatchAsync(BodyFor("monitor", 2))).EnsureSuccessStatusCode();
-        host.Setup = MonitorHost.Unreachable;
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
-
-        Assert.Equal(
-            "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
-            Assert.Single(progress.Summaries));
+        var answered = await PressAsync(host, type, verb, scenes);
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        return (await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(
+            TestContext.Current.CancellationToken))!;
     }
 
-    private static string BodyFor(string verb, int ids)
-        => string.Create(
-            CultureInfo.InvariantCulture,
-            $$"""{"entityType":"{{Videos}}","verb":"{{verb}}","coveIds":{{Ids(ids)}}}""");
-
-    private static string Ids(int count)
-        => "[" + string.Join(',', Enumerable.Range(1, count)) + "]";
+    private static Task<HttpResponseMessage> PressAsync(
+        WhisparrSyncHost host, string type, string? verb, int? scenes)
+        => host.Http.PostAsJsonAsync(
+            host.Route("scenes/batch"),
+            new { entityType = type, verb, coveIds = scenes is { } count ? Enumerable.Range(1, count) : null },
+            TestContext.Current.CancellationToken);
 }

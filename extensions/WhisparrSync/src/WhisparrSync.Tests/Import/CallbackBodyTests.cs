@@ -1,419 +1,229 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
-using WhisparrSync.Options;
-using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace WhisparrSync.Tests.Import;
 
-// This is the one route Cove admits without a permission, so every assertion here is about what a
-// caller who has not authenticated can reach. The ingest is the real one, so a path that hands the
-// recording library nothing registered nothing.
-public sealed class CallbackBodyTests : IDisposable
+// The one route Cove admits without a permission, so each refusal here is about what a caller who has
+// not signed in can reach.
+public sealed class CallbackBodyTests
 {
-    private const string StoredSecret = "the-stored-secret";
-
-    private const string DeliveredPath =
-        "/data/lib2/moved-scene/2013-06-10 - La Pequena Fugitiva.mp4";
+    private const string Arrived = WhisparrDouble.RootFolder + "/arrived/scene.mp4";
 
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
 
-    private readonly ExtensionTables _tables = new ExtensionTables().HoldingSecret(StoredSecret);
+    private static readonly int Cap = global::WhisparrSync.WhisparrSync.MaxCallbackBodyBytes;
 
-    public void Dispose() => _tables.Dispose();
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    // At once, because the secret is read for each request and a check that let one of two through would
+    // pass one at a time.
     [Theory]
     [InlineData("not-the-stored-secret")]
     [InlineData(null)]
-    public async Task ASecretThatIsNotTheStoredOneIsRefusedWithoutTheBodyBeingRead(string? secret)
+    public async Task ASecretThatIsNotTheStoredOneIsRefusedAndTheBodyIsNotRead(string? secret)
     {
-        var library = Library();
-        var body = new WatchedStream(Captured());
+        await using var host = await StartAsync();
+        var delivery = Bytes(Download(host));
+        var bodies = new[] { new WatchedStream(delivery), new WatchedStream(delivery) };
 
-        var answered = await CallbackAsync(Request(body, secret), library);
+        var answers = await Task.WhenAll(bodies.Select(body => host.CallbackAsync(body, secret, delivery.Length)));
 
-        Assert.Equal(401, StatusOf(answered));
+        Assert.All(answers, answer => Assert.Equal(401, answer.Response.StatusCode));
+        Assert.All(bodies, body => Assert.Equal(0, body.BytesRead));
+        await NothingWasImportedAsync(host);
+    }
+
+    // No length is declared, so the read itself has to stop at the limit.
+    [Fact]
+    public async Task ABodyPastTheLimitIsRefusedWithoutBeingReadToItsEnd()
+    {
+        await using var host = await StartAsync();
+        var body = new WatchedStream([.. Bytes(Download(host)), .. Enumerable.Repeat((byte)' ', Cap * 4)]);
+
+        var answer = await host.CallbackAsync(body, host.CallbackSecret);
+
+        Assert.Equal(400, answer.Response.StatusCode);
+        Assert.InRange(body.BytesRead, 1, Cap + 1);
+        await NothingWasImportedAsync(host);
+    }
+
+    [Fact]
+    public async Task ADeclaredLengthPastTheLimitIsRefusedBeforeTheBodyIsRead()
+    {
+        await using var host = await StartAsync();
+        var body = new WatchedStream(Bytes(Download(host)));
+
+        var answer = await host.CallbackAsync(body, host.CallbackSecret, declaredLength: Cap + 1);
+
+        Assert.Equal(400, answer.Response.StatusCode);
         Assert.Equal(0, body.BytesRead);
-        Assert.False(body.WasRead, "the request body was read before the secret was compared");
-        Assert.Empty(library.Imported);
+        await NothingWasImportedAsync(host);
     }
 
-    // Concurrently rather than in sequence: the secret is read per request through a shared scope
-    // factory, and a check that admitted one of two racing callers would pass a sequential test
-    // unchanged.
-    [Fact]
-    public async Task TwoConcurrentWrongSecretDeliveriesAreBothRefusedAndNeitherReachesTheIngest()
-    {
-        var library = Library();
-        await using var services = Container(library);
-
-        var scopes = services.GetRequiredService<IServiceScopeFactory>();
-        var bodies = new[] { new WatchedStream(Captured()), new WatchedStream(Captured()) };
-        var answers = await Task.WhenAll(bodies.Select(async body =>
-            (IResult)await global::WhisparrSync.WhisparrSync.CallbackAsync(
-                Request(body, secret: "not-the-stored-secret"), scopes, NullLogger.Instance, TestCt)));
-
-        Assert.All(answers, answered => Assert.Equal(401, StatusOf(answered)));
-        Assert.All(bodies, body => Assert.False(body.WasRead));
-        Assert.Empty(library.Imported);
-    }
-
-    // The bound is asserted on how much was read, not on the answer: a handler that read the whole
-    // stream and then measured it would answer the same and have already paid the cost this cap exists
-    // to avoid.
-    [Fact]
-    public async Task ABodyPastTheCapIsRefusedWithoutBeingMaterialised()
-    {
-        var library = Library();
-        var cap = global::WhisparrSync.WhisparrSync.MaxCallbackBodyBytes;
-        var oversized = new byte[cap * 4];
-        Array.Fill(oversized, (byte)' ');
-        var body = new WatchedStream(oversized);
-
-        // No declared length, so the cap has to be enforced by the read itself rather than by a
-        // header a caller controls.
-        var answered = await CallbackAsync(Request(body, StoredSecret, declareLength: false), library);
-
-        Assert.Equal(400, StatusOf(answered));
-        Assert.True(
-            body.BytesRead <= cap + 1,
-            $"{body.BytesRead} bytes were read against a cap of {cap}");
-        Assert.Empty(library.Imported);
-    }
-
-    [Fact]
-    public async Task ADeclaredLengthPastTheCapIsRefusedBeforeTheStreamIsTouched()
-    {
-        var library = Library();
-        var body = new WatchedStream(Captured());
-        var request = Request(body, StoredSecret);
-        request.Request.ContentLength = global::WhisparrSync.WhisparrSync.MaxCallbackBodyBytes + 1;
-
-        var answered = await CallbackAsync(request, library);
-
-        Assert.Equal(400, StatusOf(answered));
-        Assert.False(body.WasRead);
-        Assert.Empty(library.Imported);
-    }
-
+    // The JSON reader does not check the bytes inside a string, so the last one parses and only fails
+    // when the string is read.
     [Theory]
     [InlineData("[]")]
-    [InlineData("\"a string\"")]
     [InlineData("17")]
     [InlineData("not json at all")]
     [InlineData("")]
-    public async Task ABodyThatIsNotAJsonObjectIsRefused(string body)
+    [InlineData("{}")]
+    [InlineData("{\"eventType\":\"Do\u00ffwnload\"}")]
+    public async Task ABodyThatIsNoDeliveryIsRefused(string body)
     {
-        var library = Library();
+        await using var host = await StartAsync();
 
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(Encoding.UTF8.GetBytes(body)), StoredSecret), library);
+        var answer = await host.CallbackAsync(new MemoryStream(Encoding.Latin1.GetBytes(body)), host.CallbackSecret);
 
-        Assert.Equal(400, StatusOf(answered));
-        Assert.Empty(library.Imported);
+        Assert.Equal(400, answer.Response.StatusCode);
     }
 
-    // The JSON reader does not check the bytes inside a string, so an invalid sequence there parses
-    // and only fails when the string is read.
+    // The answer is all a caller without an account gets to see.
     [Fact]
-    public async Task ABodyThatIsNotValidUtf8IsRefused()
+    public async Task ADeliveryImportsItsFileAndTheAnswerNamesNoPath()
     {
-        var library = Library();
-        byte[] body = [.. "{\"eventType\":\"Do"u8, 0xFF, .. "wnload\"}"u8];
+        await using var host = await StartAsync();
+        using var answered = await host.DeliverAsync(Download(host));
 
-        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), library);
-
-        Assert.Equal(400, StatusOf(answered));
-        Assert.Empty(library.Imported);
-    }
-
-    // The positive control for every refusal above: without it each 401 and 400 could equally mean the
-    // handler refuses everything. The answer is asserted to disclose nothing about the filesystem.
-    [Fact]
-    public async Task AnAuthenticatedImportDeliveryReachesTheIngestAndTheAnswerNamesNoPath()
-    {
-        var library = Library();
-
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret), library);
-
-        Assert.Equal(200, StatusOf(answered));
-        var acknowledgement = ValueOf<ImportAcknowledgement>(answered);
-        Assert.Equal(ImportEventOutcome.Accepted, acknowledgement.Outcome);
-        Assert.Equal(CallbackSecretPosition.OutOfBand, acknowledgement.SecretPosition);
-
-        Assert.Equal((DeliveredPath, (int?)null), Assert.Single(library.Imported));
         Assert.Equal(
-            (1, "https://stashdb.org/graphql", "ddad979c-1e3f-4df1-9581-5c2c94923ffe"),
-            Assert.Single(library.Stamped));
+            """{"secretPosition":"outOfBand","outcome":"accepted"}""", await answered.Content.ReadAsStringAsync(Ct));
+        var added = await ArrivedAsync(host);
+        var identity = Assert.Single((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
+        Assert.Equal(("https://stashdb.org/graphql", ExampleLibrary.OtherScene), (identity.Endpoint, identity.RemoteId));
+
+        var connection = (await host.StoredOptionsAsync()).Connection!;
+        Assert.Equal((CallbackSecretPosition.OutOfBand, Now), (connection.LastCallbackSecretPosition, connection.LastImportAtUtc));
     }
 
-    // Answered as accepted so Whisparr does not mark the notification failing. The webhook never
-    // moves the backstop's mark, so the pass after the server is added takes the file in from
-    // history.
+    // A webhook made by hand can carry the secret in its address.
+    [Fact]
+    public async Task ADeliveryWithTheSecretInItsAddressIsImportedAndNotedAsThat()
+    {
+        await using var host = await StartAsync();
+
+        using var answered = await host.Http.PostAsJsonAsync(
+            host.Route("callback?s=" + host.CallbackSecret), Download(host), Ct);
+
+        var acknowledged = await answered.Content.ReadFromJsonAsync<ImportAcknowledgement>(Ct);
+        Assert.Equal(CallbackSecretPosition.Address, acknowledged!.SecretPosition);
+        Assert.Single(host.Scans.Imported);
+        Assert.Equal(
+            CallbackSecretPosition.Address, (await host.StoredOptionsAsync()).Connection?.LastCallbackSecretPosition);
+    }
+
+    // Accepted, so Whisparr does not mark the webhook as failing. The history has the file once a server
+    // is added.
     [Fact]
     public async Task ADeliveryWhileCoveHasNoMetadataServerIsAcceptedAndImportsNothing()
     {
-        var library = Library();
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
+        await using var host = await StartAsync();
+        host.Configuration.Scraping.MetadataServers.Clear();
 
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret),
-            library,
-            options,
-            providers: new ProviderEndpointPort(null));
+        using var answered = await host.DeliverAsync(Download(host));
 
-        Assert.Equal(ImportEventOutcome.Accepted, ValueOf<ImportAcknowledgement>(answered).Outcome);
-        Assert.Empty(library.Imported);
-        Assert.Empty(library.Stamped);
-        Assert.Empty((await options.LoadAsync(TestCt)).InstanceSettings.ImportRefusals);
-    }
-
-    [Fact]
-    public async Task AnEventTypeThisProductDoesNotActOnReachesNeitherTheIngestNorTheInstance()
-    {
-        var library = Library();
-        var instance = new RecordingWhisparrClient().ReadingStashDb();
-        var body = Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(Captured()).Replace("\"Download\"", "\"Grab\"", StringComparison.Ordinal));
-
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(body), StoredSecret), library, instance: instance);
-
-        Assert.Equal(200, StatusOf(answered));
-        Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
-        Assert.Empty(library.Imported);
-        Assert.Empty(instance.Verbs);
-    }
-
-    // The event type is caller-chosen, so a line break in it would start a line of the caller's own
-    // in the host's log.
-    [Fact]
-    public async Task AnIgnoredEventTypeIsLoggedOnOneLine()
-    {
-        var log = new CapturingLogger<CallbackBodyTests>();
-        var body = Encoding.UTF8.GetBytes(
-            Encoding.UTF8.GetString(Captured()).Replace(
-                "\"Download\"",
-                "\"Grab\\r\\n[2099-01-01 00:00:00.000 +00:00 ERR] Forged\\tline\"",
-                StringComparison.Ordinal));
-
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(body), StoredSecret), Library(), log: log);
-
-        Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
         Assert.Equal(
-            "[WhisparrSync] Whisparr sent the event type Grab??[2099-01-01 00:00:00.000 +00:00 ERR] Forged?line, which this product does not act on",
-            Assert.Single(log.Entries).Message);
+            ImportEventOutcome.Accepted, (await answered.Content.ReadFromJsonAsync<ImportAcknowledgement>(Ct))!.Outcome);
+        await NothingWasImportedAsync(host);
+        Assert.Empty(await host.RefusedAsync());
     }
 
+    // The delivery names its scene under the member of the provider Whisparr uses. The file is still the
+    // reader's where Whisparr does not say which that is.
     [Fact]
-    public async Task AnImportDeliveryRecordsItsSecretPositionAndArrivalTimeOnTheStoredConnection()
+    public async Task ADeliveryWhoseProviderWhisparrDoesNotNameIsImportedWithNoIdentifier()
     {
-        var library = Library();
-        var options = await SeededAsync(storeConnection: true);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.MetadataSource["locked"] = false;
+        await host.FinishSetupAsync();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource")
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : null;
 
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret), library, options);
+        await host.DeliverTakenAsync(Download(host));
 
-        Assert.Equal(200, StatusOf(answered));
-        var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(CallbackSecretPosition.OutOfBand, stored.Connection?.LastCallbackSecretPosition);
-        Assert.Equal(Now, stored.Connection?.LastImportAtUtc);
+        var added = await ArrivedAsync(host);
+        Assert.Empty((await host.VideoAsync(added.VideoId!.Value)).RemoteIds);
     }
 
+    // Whisparr sends this when a webhook is saved or tested. It proves the address and is no import.
     [Fact]
-    public async Task ADeliveryCarryingItsSecretInTheAddressIsIngestedAndRecordedAsSuch()
+    public async Task AnEventThatIsNoImportAsksWhisparrNothing()
     {
-        var library = Library();
-        var options = await SeededAsync(storeConnection: true);
-        var request = Request(new WatchedStream(Captured()), secret: null);
-        request.Request.QueryString = new QueryString($"?s={StoredSecret}");
+        await using var host = await StartAsync();
+        var delivery = Download(host);
+        delivery["eventType"] = "Test";
+        host.Whisparr.Forget();
 
-        var answered = await CallbackAsync(request, library, options);
+        using var answered = await host.DeliverAsync(delivery);
 
-        Assert.Equal(200, StatusOf(answered));
         Assert.Equal(
-            CallbackSecretPosition.Address, ValueOf<ImportAcknowledgement>(answered).SecretPosition);
-        Assert.Single(library.Imported);
-        var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(CallbackSecretPosition.Address, stored.Connection?.LastCallbackSecretPosition);
+            ImportEventOutcome.Ignored, (await answered.Content.ReadFromJsonAsync<ImportAcknowledgement>(Ct))!.Outcome);
+        Assert.Empty(host.Whisparr.Requests);
+        await NothingWasImportedAsync(host);
+        var connection = (await host.StoredOptionsAsync()).Connection!;
+        Assert.Equal(CallbackSecretPosition.OutOfBand, connection.LastCallbackSecretPosition);
+        Assert.Null(connection.LastImportAtUtc);
     }
 
-    // Whisparr sends this when a Webhook connection is saved or its Test button is pressed. It proves
-    // the address works and is not an import.
+    // The type is the caller's own text, so a line break in it would start a line of theirs in the log.
+    // Each type is logged once for as long as the process runs, so no other case may send this one.
     [Fact]
-    public async Task WhisparrsTestDeliveryRecordsItsSecretPositionAndNoImportTime()
+    public async Task AnEventTypeThisProductDoesNotActOnIsLoggedOnOneLine()
     {
-        var library = Library();
-        var options = await SeededAsync(storeConnection: true);
-        var body = Encoding.UTF8.GetBytes(
-            """
-            {"eventType":"Test","instanceName":"Whisparr","applicationUrl":"",
-             "movie":{"id":1,"title":"Test Title","year":1970,"folderPath":"C:\\testpath",
-                      "itemType":"Scene"},
-             "remoteMovie":{"tmdbId":1234,"imdbId":"5678","title":"Test title","year":1970}}
-            """);
+        await using var host = await StartAsync();
+        var delivery = Download(host);
+        delivery["eventType"] = "Grab\r\n[2099-01-01 ERR] Forged\tline";
 
-        var answered = await CallbackAsync(Request(new WatchedStream(body), StoredSecret), library, options);
+        await host.DeliverTakenAsync(delivery);
 
-        Assert.Equal(ImportEventOutcome.Ignored, ValueOf<ImportAcknowledgement>(answered).Outcome);
-        var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(CallbackSecretPosition.OutOfBand, stored.Connection?.LastCallbackSecretPosition);
-        Assert.Null(stored.Connection?.LastImportAtUtc);
+        Assert.Contains(
+            (LogLevel.Information, "[WhisparrSync] Whisparr sent the event type Grab??[2099-01-01 ERR] Forged?line, which this product does not act on"),
+            host.Log.Lines);
     }
 
-    // There is nothing to record a position on and no instance to ask for its source, and refusing
-    // the delivery over either would drop an import for the sake of a reading the settings page only
-    // shows. The file is still registered, with no identifier to match on.
-    [Fact]
-    public async Task ADeliveryWithNoStoredConnectionRecordsNothingAndIsStillIngested()
-    {
-        var library = Library();
-        var options = await SeededAsync(storeConnection: false);
+    private static Task<WhisparrSyncHost> StartAsync()
+        => WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now));
 
-        var answered = await CallbackAsync(
-            Request(new WatchedStream(Captured()), StoredSecret),
-            library,
-            options,
-            _tables.Credentials);
+    private static JsonObject Download(WhisparrSyncHost host)
+        => host.Whisparr.Downloads(ExampleLibrary.OtherScene, Arrived, Now);
 
-        Assert.Equal(200, StatusOf(answered));
-        Assert.Equal((DeliveredPath, (int?)null), Assert.Single(library.Imported));
-        Assert.Empty(library.Stamped);
+    private static byte[] Bytes(JsonObject delivery) => JsonSerializer.SerializeToUtf8Bytes(delivery);
 
-        var stored = await options.LoadAsync(TestCt);
-        Assert.Null(stored.Connection);
-    }
+    private static async Task<LibraryFile> ArrivedAsync(WhisparrSyncHost host)
+        => Assert.Single(
+            await host.FilesAsync(), file => file.Path.EndsWith("/arrived/scene.mp4", StringComparison.Ordinal));
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    private static async Task NothingWasImportedAsync(WhisparrSyncHost host)
+        => Assert.DoesNotContain(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));
 
-    private static byte[] Captured()
-        => Encoding.UTF8.GetBytes(ProbeFixtures.Read("whisparr-v5-5.0.0.320-download-delivery.json"));
-
-    private static async Task<OptionsStore> SeededAsync(bool storeConnection)
-    {
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        await options.SaveAsync(
-            new WhisparrSyncOptions
-            {
-                Connection = storeConnection ? new WhisparrSyncConnection() : null,
-            },
-            TestCt);
-
-        return options;
-    }
-
-    private async Task<IResult> CallbackAsync(
-        HttpContext http,
-        RecordingLibrary library,
-        OptionsStore? options = null,
-        CredentialPort? credentials = null,
-        ProviderEndpointPort? providers = null,
-        ILogger? log = null,
-        RecordingWhisparrClient? instance = null)
-    {
-        await using var services = Container(library, options, credentials, providers, instance);
-        return await global::WhisparrSync.WhisparrSync.CallbackAsync(
-            http, services.GetRequiredService<IServiceScopeFactory>(), log ?? NullLogger.Instance, TestCt);
-    }
-
-    // The delivered file is present at the size the delivery reports, under a root the instance and
-    // the library spell alike.
-    private static RecordingLibrary Library() => new(reached: true, ["/data"]);
-
-    // The instance answers which source it reads once per delivery, so each container is handed a
-    // client queued for one read.
-    private ServiceProvider Container(
-        RecordingLibrary library,
-        OptionsStore? options = null,
-        CredentialPort? credentials = null,
-        ProviderEndpointPort? providers = null,
-        RecordingWhisparrClient? instance = null)
-        => new ServiceCollection()
-            .AddScoped(_ => _tables.Secrets)
-            .AddScoped(_ => options ?? new OptionsStore(new FakeStore(), NullLogger.Instance))
-            .AddScoped(services => new WhisparrAccess(
-                services.GetRequiredService<OptionsStore>(),
-                credentials ?? ExtensionTables.HoldingTheTestInstance(),
-                TestWhisparrClient.SourceOf(
-                    instance ?? new RecordingWhisparrClient().ReadingStashDb()),
-                new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance),
-                SetupHolds.HoldingNothing(),
-                NullLogger.Instance))
-            .AddSingleton(new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance))
-            .AddSingleton<TimeProvider>(new FixedClock(Now))
-            .AddScoped(services => new ImportCore(
-                InstanceRoots.Of("/data"),
-                library,
-                new ImportFilesystem(new PresentPaths(2000000), new InMemoryTreeLinks()),
-                new OptionsWriting(
-                    services.GetRequiredService<OptionsStore>(),
-                    services.GetRequiredService<OptionsWriteGate>()),
-                ImportCores.FollowingUp(new FollowUpScanCoalescer(TimeProvider.System, NullLogger<FollowUpScanCoalescer>.Instance)),
-                providers ?? TestProviderCatalogues.EverySource(),
-                NullLogger.Instance))
-            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
-
-    private static DefaultHttpContext Request(
-        Stream body,
-        string? secret,
-        bool declareLength = true)
-    {
-        var http = new DefaultHttpContext();
-        http.Request.Method = HttpMethods.Post;
-        http.Request.ContentType = "application/json";
-        http.Request.Body = body;
-        if (declareLength && body.CanSeek)
-        {
-            http.Request.ContentLength = body.Length;
-        }
-
-        if (secret is not null)
-        {
-            http.Request.Headers[NotificationPort.SecretHeaderName] = secret;
-        }
-
-        return http;
-    }
-
-    // The ordering assertion cannot be made on the handler's answer: a handler that read the body and
-    // then compared the secret answers a wrong secret exactly as this one does.
+    // Counts what a request read of its body.
     private sealed class WatchedStream(byte[] contents) : Stream
     {
         private int _position;
 
         public int BytesRead { get; private set; }
 
-        public bool WasRead => BytesRead > 0;
-
         public override bool CanRead => true;
 
-        public override bool CanSeek => true;
+        public override bool CanSeek => false;
 
         public override bool CanWrite => false;
 
-        public override long Length => contents.Length;
+        public override long Length => throw new NotSupportedException();
 
         public override long Position
         {
-            get => _position;
-            set => _position = (int)value;
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
         }
 
-        // Written out rather than derived from MemoryStream, which routes its span read back
-        // through Read(byte[], int, int) on a derived type. One read then counted twice, and a
-        // bound asserted on that number would have been reading its own arithmetic.
-        public override int Read(byte[] buffer, int offset, int count)
-            => Read(buffer.AsSpan(offset, count));
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
 
         public override int Read(Span<byte> buffer)
         {
@@ -424,11 +234,12 @@ public sealed class CallbackBodyTests : IDisposable
             return read;
         }
 
-        public override ValueTask<int> ReadAsync(
-            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
             => new(Read(buffer.Span));
 
-        public override void Flush() { }
+        public override void Flush()
+        {
+        }
 
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 

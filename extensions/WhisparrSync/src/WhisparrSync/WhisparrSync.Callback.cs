@@ -67,7 +67,7 @@ public sealed partial class WhisparrSync
     // delivery. The body is read only after the secret matches, so an unauthenticated delivery
     // reaches no allocation, no filesystem probe, no host call and no request to the instance. The answer names no path and does
     // not say whether a file was found, which would make this a filesystem probe.
-    internal static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> CallbackAsync(
+    private static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> CallbackAsync(
         HttpContext http,
         IServiceScopeFactory scopes,
         ILogger log,
@@ -239,7 +239,7 @@ public sealed partial class WhisparrSync
     // An entered address contributes only its scheme, host, port and path prefix, and is the only one
     // tested. With none entered, Whisparr tests each address CallbackCandidates finds. The route and
     // the secret are always this product's own.
-    internal static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> RegisterCallbackAsync(
+    private static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> RegisterCallbackAsync(
         RegisterCallbackRequest request,
         HttpContext http,
         ICurrentPrincipalAccessor principal,
@@ -319,14 +319,14 @@ public sealed partial class WhisparrSync
                 unreached));
     }
 
-    internal const string NotAFullAddress = "not a full address with http:// or https:// at the start";
+    private const string NotAFullAddress = "not a full address with http:// or https:// at the start";
 
     // The status is the one a registration or a setup check last recorded. This read asks Whisparr
     // nothing.
     //
     // The secret is minted on the first read that needs one, so an address can be shown before any
     // registration exists.
-    internal static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> ReadCallbackStatusAsync(
+    private static async Task<Results<Ok<CallbackView>, ForbiddenProblem>> ReadCallbackStatusAsync(
         HttpContext http,
         ICurrentPrincipalAccessor principal,
         string extensionId,

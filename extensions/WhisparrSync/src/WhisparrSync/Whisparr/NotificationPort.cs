@@ -175,7 +175,7 @@ internal sealed class NotificationPort(
     // one the instance reaches. Any other failure reaches the caller: it is the instance itself not
     // answering, which no address changes.
     private async Task<AddressTest> TestAsync(
-        IWhisparrClient instance, string callbackAddress, JsonObject body, string secret, CancellationToken ct)
+        WhisparrInstance instance, string callbackAddress, JsonObject body, string secret, CancellationToken ct)
     {
         string? reason;
         try
@@ -262,7 +262,7 @@ internal sealed class NotificationPort(
     }
 
     private async Task<JsonObject?> ReadWebhookSchemaAsync(
-        IWhisparrClient instance, CancellationToken ct)
+        WhisparrInstance instance, CancellationToken ct)
     {
         var answered = await instance.ReadNotificationSchemaAsync(ct).ConfigureAwait(false);
         return (Parsed(answered) as JsonArray)?

@@ -9,9 +9,9 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Addressing;
 
 /// <summary>Which instance a folder is being addressed on, and how to ask it.</summary>
-public sealed record FolderAddressTarget(
+internal sealed record FolderAddressTarget(
     WhisparrBinding Binding,
-    IWhisparrClient Filesystem);
+    WhisparrInstance Filesystem);
 
 /// <summary>How one folder is spelled on the connected instance, or why it is not.</summary>
 /// <remarks>
@@ -110,8 +110,8 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
 /// </para>
 /// </remarks>
 internal sealed class FolderAddressPort(
-    ISampleFilePort samples,
-    ICoveLibraryPort library,
+    SampleFilePort samples,
+    CoveLibraryPort library,
     ReportedRootPort instanceRoots,
     OptionsStore options,
     FolderAgreementCache cache,

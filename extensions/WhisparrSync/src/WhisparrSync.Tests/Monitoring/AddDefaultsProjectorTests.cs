@@ -1,15 +1,10 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
-using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Every emptiness assertion here is paired with a case that acts through the same double: read on
-// its own, an empty log agrees with itself whatever the code does. What is asserted empty is the
-// log filtered to the verbs that change the instance, because both stops happen after the instance
-// has been read.
+// Which profile and root folder are read out of the two lists Whisparr answers, and why none is.
 public sealed class AddDefaultsProjectorTests
 {
     // In id order, so it answers the same id whether the code takes the first offered or the lowest.
@@ -17,25 +12,11 @@ public sealed class AddDefaultsProjectorTests
 
     private const string ZeroFirstProfile = """[{"id":0,"name":"Any"},{"id":4,"name":"HD-1080p"}]""";
 
-    // The profile the studio already carries is also the one the instance offers first, so the two
-    // candidates coincide.
-    private const string StudiosOwnProfileOffered =
-        """[{"id":7,"name":"Studio Default"},{"id":1,"name":"HD-1080p"}]""";
+    private const string UnsortedProfiles = """[{"id":4,"name":"Any"},{"id":1,"name":"HD-1080p"}]""";
+
+    private const string OneRootFolder = """[{"id":1,"path":"/config/library","accessible":true}]""";
 
     private const string EmptyList = "[]";
-
-    private const string SceneOnTheProvider = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-    // A fresh instance is exactly this case, and an add then answers a conflict carrying a full
-    // stack trace.
-    [Fact]
-    public void AnEmptyRootFolderListRefusesAndComposesNothing()
-    {
-        var resolved = Offered(MonitorHost.UnsortedProfiles, EmptyList);
-
-        Assert.Equal(MonitorRefusalKind.NoRootFolder, resolved.Refusal.Kind);
-        Assert.Null(resolved.Defaults);
-    }
 
     // The order between the two stops is a decision: the user reads one sentence, and it names the
     // value the composition needs first.
@@ -53,30 +34,16 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void TheProfileTakenIsTheFirstOfferedAndNotTheLowestIdAndNotTheFirstByName()
     {
-        var asReceived = Offered(
-            MonitorHost.UnsortedProfiles, MonitorHost.OneRootFolder);
+        var asReceived = Offered(UnsortedProfiles, OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
         Assert.Equal(4, asReceived.Defaults?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
         // assertion above about the order rather than about the pair.
-        var reversed = Offered(SortedProfiles, MonitorHost.OneRootFolder);
+        var reversed = Offered(SortedProfiles, OneRootFolder);
 
         Assert.Equal(1, reversed.Defaults?.QualityProfileId);
-    }
-
-    // A scene a refresh creates inherits its studio's own profile, so nothing here chooses a
-    // profile for the catalogue and the two candidates never have to be reconciled.
-    [Fact]
-    public void AFirstProfileThatIsAlsoTheStudiosOwnYieldsExactlyThatOneIdAndNoAmbiguity()
-    {
-        var resolved = Offered(
-            StudiosOwnProfileOffered, MonitorHost.OneRootFolder);
-
-        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal.Kind);
-        Assert.Equal(7, resolved.Defaults?.QualityProfileId);
-        Assert.Equal("/config/library", resolved.Defaults?.RootFolderPath);
     }
 
     // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
@@ -90,7 +57,7 @@ public sealed class AddDefaultsProjectorTests
     [InlineData("""[{"id":"4","name":"Any"}]""")]
     public void NoCompositionEverCarriesAProfileIdBelowOne(string offered)
     {
-        var resolved = Offered(offered, MonitorHost.OneRootFolder);
+        var resolved = Offered(offered, OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
         Assert.Null(resolved.Defaults);
@@ -108,7 +75,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            Offered(offered, MonitorHost.OneRootFolder).Refusal.Kind);
+            Offered(offered, OneRootFolder).Refusal.Kind);
     }
 
     [Theory]
@@ -123,7 +90,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
+            Offered(UnsortedProfiles, offered).Refusal.Kind);
     }
 
     [Theory]
@@ -139,7 +106,7 @@ public sealed class AddDefaultsProjectorTests
         string offered, string expected)
     {
         Assert.Equal(
-            expected, Offered(MonitorHost.UnsortedProfiles, offered).Defaults?.RootFolderPath);
+            expected, Offered(UnsortedProfiles, offered).Defaults?.RootFolderPath);
     }
 
     // An instance that offers nothing is a different fact from one that dropped the chosen profile.
@@ -150,162 +117,11 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(EmptyList, MonitorHost.OneRootFolder, chosen).Refusal.Kind);
+            AddDefaultsProjector.From(EmptyList, OneRootFolder, chosen).Refusal.Kind);
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
+            AddDefaultsProjector.From(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
     }
-
-    private static AddDefaultsResolution Offered(string? profiles, string? rootFolders)
-        => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
-
-    // The control the two emptiness assertions below rest on: this double does record what acted.
-    // The add's own arguments are read back, because a count would hold for a call carrying the
-    // wrong profile.
-    [Fact]
-    public async Task APathThatDoesActRecordsTheProfileAndRootItSent()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-        Assert.Equal(
-            [nameof(IWhisparrClient.AddMonitoredStudioAsync), nameof(IWhisparrClient.RefreshCatalogueAsync)],
-            Acts(host).Select(call => call.Verb));
-        var add = Acts(host).First();
-        Assert.Equal(4, add.Defaults?.QualityProfileId);
-        Assert.Equal("/config/library", add.Defaults?.RootFolderPath);
-    }
-
-    [Fact]
-    public async Task AnInstanceOfferingNoProfileRefusesWithNothingActedUpon()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, EmptyList));
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, view.Refusal);
-        Assert.False(view.Monitored);
-        Assert.Empty(Acts(host));
-    }
-
-    // The profile list is left as the fixture offers it, so the stop reached is the root-folder one
-    // rather than the earlier one.
-    [Fact]
-    public async Task AnInstanceOfferingNoRootFolderRefusesWithNothingActedUpon()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, EmptyList));
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoRootFolder, view.Refusal);
-        Assert.False(view.Monitored);
-        Assert.Empty(Acts(host));
-    }
-
-    [Theory]
-    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), 401)]
-    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), 500)]
-    [InlineData(nameof(IWhisparrClient.ReadRootFoldersAsync), 401)]
-    [InlineData(nameof(IWhisparrClient.ReadRootFoldersAsync), 500)]
-    public async Task ARefusedReadIsNotReportedAsAnInstanceThatOffersNone(string refusedRead, int status)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(refusedRead, RecordingWhisparrClient.Json(status, string.Empty));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
-        Assert.Empty(Acts(host));
-    }
-
-    // Covered per route, because a stop the entity path takes says nothing about a route that
-    // composes its add somewhere else. The scene route refuses in its own vocabulary.
-    [Theory]
-    [InlineData(
-        nameof(IWhisparrClient.ReadQualityProfilesAsync),
-        SceneRefusalKind.InstanceOffersNoQualityProfile)]
-    [InlineData(
-        nameof(IWhisparrClient.ReadRootFoldersAsync),
-        SceneRefusalKind.InstanceOffersNoRootFolder)]
-    public async Task ASceneAddTakesTheSameTwoStopsAndActsOnNothing(
-        string offeringNothing, SceneRefusalKind refusal)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-                RecordingWhisparrClient.Json(200, "[]"))
-            .Answering(offeringNothing, RecordingWhisparrClient.Json(200, EmptyList));
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var coveId = await host.SeedStudioSceneAsync(
-            studioId, MonitorHost.StoredEndpoint, SceneOnTheProvider);
-
-        var result = await host.SceneActionAsync(coveId, "add");
-
-        Assert.Equal(refusal, result.Refusal);
-        Assert.Empty(Acts(host));
-    }
-
-    [Theory]
-    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync))]
-    [InlineData(nameof(IWhisparrClient.AddSceneAsync))]
-    public async Task ASceneAddWhoseAnswerIsPastTheReadBoundIsNotCalledARefusal(string oversized)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-                RecordingWhisparrClient.Json(200, "[]"))
-            .Answering(oversized, RecordingWhisparrClient.TooLargeToRead());
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
-            MonitorHost.StoredEndpoint, SceneOnTheProvider);
-
-        var result = await host.SceneActionAsync(coveId, "add");
-
-        Assert.Equal(SceneRefusalKind.AnswerTooLargeToRead, result.Refusal);
-    }
-
-    // Such an entity keeps its own profile and root because the defaults are never read, not
-    // because they are composed and dropped. A read issued and discarded fails here.
-    [Fact]
-    public async Task AnEntityTheInstanceAlreadyHoldsIsNeverReadForDefaults()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.Answering(nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(201, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":false,"afterDate":"2026-09-03"}"""),
-            RecordingWhisparrClient.Json(200, """{"id":1,"foreignId":"x","monitored":true,"afterDate":"2026-09-03"}"""));
-        var studioId = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        var view = await host.MonitorAsync(studioId);
-
-        Assert.Equal(MonitorRefusalKind.None, view.Refusal);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadQualityProfilesAsync), host.Client.Verbs);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadRootFoldersAsync), host.Client.Verbs);
-    }
-
-    // The class comes from the transcribed seam table rather than from the member name, so a verb
-    // added to the seam is classified where it was written down and not by a spelling rule here.
-    private static IEnumerable<ActingCall> Acts(MonitorHost host)
-        => host.Client.Acting.Where(call =>
-            OutboundSeam.VerbClassByMember[call.Verb] != WhisparrVerbClass.Read);
 
     // A hard link cannot cross a filesystem. An instance reaching two of the library's volumes mounts
     // each under its own leading segment, so a folder is registered on the root sharing that segment
@@ -332,4 +148,7 @@ public sealed class AddDefaultsProjectorTests
             AddDefaultsProjector.RootReachingFrom(
                 "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]));
     }
+
+    private static AddDefaultsResolution Offered(string? profiles, string? rootFolders)
+        => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
 }

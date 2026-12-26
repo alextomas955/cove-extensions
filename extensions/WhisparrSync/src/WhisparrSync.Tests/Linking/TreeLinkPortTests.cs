@@ -15,8 +15,6 @@ public sealed class TreeLinkPortTests : IDisposable
     private readonly string _root = Path.Combine(
         Path.GetTempPath(), "whisparrsync-linking-" + Guid.NewGuid().ToString("n"));
 
-    private readonly TreeLinkPort _port = new();
-
     public TreeLinkPortTests() => Directory.CreateDirectory(_root);
 
     [Fact]
@@ -25,11 +23,11 @@ public sealed class TreeLinkPortTests : IDisposable
         var file = Place("scene.mp4");
         var link = At("link.mp4");
 
-        Assert.Equal(LinkOutcome.Linked, _port.Link(file, link));
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(file, link));
 
-        var probed = _port.Identify(file);
+        var probed = TreeLinkPort.Identify(file);
         Assert.NotNull(probed);
-        Assert.Equal(probed.Identity, _port.Identify(link)?.Identity);
+        Assert.Equal(probed.Identity, TreeLinkPort.Identify(link)?.Identity);
     }
 
     [Fact]
@@ -38,18 +36,18 @@ public sealed class TreeLinkPortTests : IDisposable
         var file = Place("scene.mp4");
         var copy = Place("copy.mp4");
 
-        Assert.NotEqual(_port.Identify(file)?.Identity, _port.Identify(copy)?.Identity);
+        Assert.NotEqual(TreeLinkPort.Identify(file)?.Identity, TreeLinkPort.Identify(copy)?.Identity);
     }
 
     [Fact]
     public void AFileReportsOneNameUntilASecondIsMade()
     {
         var file = Place("scene.mp4");
-        Assert.Equal(1, _port.Identify(file)?.Names);
+        Assert.Equal(1, TreeLinkPort.Identify(file)?.Names);
 
-        Assert.Equal(LinkOutcome.Linked, _port.Link(file, At("link.mp4")));
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(file, At("link.mp4")));
 
-        Assert.Equal(2, _port.Identify(file)?.Names);
+        Assert.Equal(2, TreeLinkPort.Identify(file)?.Names);
     }
 
     [Fact]
@@ -57,13 +55,13 @@ public sealed class TreeLinkPortTests : IDisposable
     {
         var file = Place("scene.mp4");
         var link = At("link.mp4");
-        Assert.Equal(LinkOutcome.Linked, _port.Link(file, link));
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(file, link));
 
-        Assert.Equal(NameRemoval.Removed, _port.Remove(_root, link));
+        Assert.Equal(NameRemoval.Removed, TreeLinkPort.Remove(_root, link));
 
         Assert.Equal(Bytes, File.ReadAllBytes(file));
-        Assert.Equal(1, _port.Identify(file)?.Names);
-        Assert.Null(_port.Identify(link));
+        Assert.Equal(1, TreeLinkPort.Identify(file)?.Names);
+        Assert.Null(TreeLinkPort.Identify(link));
     }
 
     [Fact]
@@ -73,10 +71,10 @@ public sealed class TreeLinkPortTests : IDisposable
         var taken = At("taken.mp4");
         File.WriteAllText(taken, "something else");
 
-        Assert.Equal(LinkOutcome.NameAlreadyThere, _port.Link(file, taken));
+        Assert.Equal(LinkOutcome.NameAlreadyThere, TreeLinkPort.Link(file, taken));
 
         Assert.Equal("something else", File.ReadAllText(taken));
-        Assert.NotEqual(_port.Identify(file)?.Identity, _port.Identify(taken)?.Identity);
+        Assert.NotEqual(TreeLinkPort.Identify(file)?.Identity, TreeLinkPort.Identify(taken)?.Identity);
     }
 
     [Fact]
@@ -84,7 +82,7 @@ public sealed class TreeLinkPortTests : IDisposable
     {
         var link = At("link.mp4");
 
-        Assert.Equal(LinkOutcome.SourceNotThere, _port.Link(At("absent.mp4"), link));
+        Assert.Equal(LinkOutcome.SourceNotThere, TreeLinkPort.Link(At("absent.mp4"), link));
 
         Assert.False(File.Exists(link));
     }
@@ -104,9 +102,9 @@ public sealed class TreeLinkPortTests : IDisposable
             Assert.Skip("the platform does not let this account make a symbolic link");
         }
 
-        Assert.Equal(LinkOutcome.Linked, _port.Link(symbolic, At("link.mp4")));
+        Assert.Equal(LinkOutcome.Linked, TreeLinkPort.Link(symbolic, At("link.mp4")));
 
-        Assert.Equal(2, _port.Identify(file)?.Names);
+        Assert.Equal(2, TreeLinkPort.Identify(file)?.Names);
         Assert.Null(new FileInfo(At("link.mp4")).LinkTarget);
     }
 
@@ -120,12 +118,12 @@ public sealed class TreeLinkPortTests : IDisposable
 
         var file = Place("scene.mp4");
         Assert.SkipWhen(
-            _port.Identify(file)?.Identity.Volume == _port.Identify(sharedMemory)?.Identity.Volume,
+            TreeLinkPort.Identify(file)?.Identity.Volume == TreeLinkPort.Identify(sharedMemory)?.Identity.Volume,
             "the temporary directory and /dev/shm are one device");
 
         var link = Path.Combine(sharedMemory, Path.GetFileName(_root) + ".mp4");
 
-        Assert.Equal(LinkOutcome.OnAnotherDevice, _port.Link(file, link));
+        Assert.Equal(LinkOutcome.OnAnotherDevice, TreeLinkPort.Link(file, link));
 
         Assert.False(File.Exists(link));
     }
@@ -135,8 +133,8 @@ public sealed class TreeLinkPortTests : IDisposable
     {
         Directory.CreateDirectory(At("made-earlier"));
 
-        Assert.Equal(FolderEnsured.AlreadyThere, _port.EnsureFolder(At("made-earlier")));
-        Assert.Equal(FolderEnsured.Created, _port.EnsureFolder(At("made-now")));
+        Assert.Equal(FolderEnsured.AlreadyThere, TreeLinkPort.EnsureFolder(At("made-earlier")));
+        Assert.Equal(FolderEnsured.Created, TreeLinkPort.EnsureFolder(At("made-now")));
         Assert.True(Directory.Exists(At("made-now")));
     }
 
@@ -154,8 +152,8 @@ public sealed class TreeLinkPortTests : IDisposable
         File.SetUnixFileMode(_root, Shared);
         var tree = At("tree");
 
-        Assert.True(_port.WriteIgnore(tree));
-        Assert.Equal(FolderEnsured.Created, _port.EnsureFolder(Path.Combine(tree, "scene")));
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
+        Assert.Equal(FolderEnsured.Created, TreeLinkPort.EnsureFolder(Path.Combine(tree, "scene")));
 
         Assert.Equal(Shared, File.GetUnixFileMode(tree));
         Assert.Equal(Shared, File.GetUnixFileMode(Path.Combine(tree, "scene")));
@@ -166,11 +164,11 @@ public sealed class TreeLinkPortTests : IDisposable
     {
         Place("scene.mp4");
         Place("other.mp4");
-        Assert.Equal(FolderEnsured.Created, _port.EnsureFolder(At("below")));
+        Assert.Equal(FolderEnsured.Created, TreeLinkPort.EnsureFolder(At("below")));
         File.WriteAllBytes(Path.Combine(At("below"), "buried.mp4"), Bytes);
 
-        Assert.Equal(["below", "other.mp4", "scene.mp4"], _port.NamesIn(_root).Order(StringComparer.Ordinal));
-        Assert.Empty(_port.NamesIn(At("absent")));
+        Assert.Equal(["below", "other.mp4", "scene.mp4"], TreeLinkPort.NamesIn(_root).Order(StringComparer.Ordinal));
+        Assert.Empty(TreeLinkPort.NamesIn(At("absent")));
     }
 
     [Fact]
@@ -178,7 +176,7 @@ public sealed class TreeLinkPortTests : IDisposable
     {
         var file = Place("scene.mp4");
 
-        Assert.Equal(NameRemoval.Refused, _port.Remove(At("tree"), file));
+        Assert.Equal(NameRemoval.Refused, TreeLinkPort.Remove(At("tree"), file));
 
         Assert.True(File.Exists(file));
     }
@@ -187,7 +185,7 @@ public sealed class TreeLinkPortTests : IDisposable
     public void TheIgnoreFileIsWrittenOnceAndNotRewritten()
     {
         var tree = At("tree");
-        Assert.True(_port.WriteIgnore(tree));
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
 
         var ignoreFile = Path.Combine(tree, ".coveignore");
         Assert.Equal("*\n", File.ReadAllText(ignoreFile));
@@ -197,7 +195,7 @@ public sealed class TreeLinkPortTests : IDisposable
         var stamped = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(ignoreFile, stamped);
 
-        Assert.True(_port.WriteIgnore(tree));
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
         Assert.Equal(stamped, File.GetLastWriteTimeUtc(ignoreFile));
     }
 

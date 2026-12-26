@@ -11,14 +11,14 @@ internal sealed class SettingChange
     // background worker and any number of requests make them.
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
-    private readonly Func<IWhisparrClient, CancellationToken, Task<WhisparrResponse>> _send;
+    private readonly Func<WhisparrInstance, CancellationToken, Task<WhisparrResponse>> _send;
 
     // Null where the settings could not be read back.
-    private readonly Func<IWhisparrClient, CancellationToken, Task<bool?>> _stands;
+    private readonly Func<WhisparrInstance, CancellationToken, Task<bool?>> _stands;
 
     private SettingChange(
-        Func<IWhisparrClient, CancellationToken, Task<WhisparrResponse>> send,
-        Func<IWhisparrClient, CancellationToken, Task<bool?>> stands)
+        Func<WhisparrInstance, CancellationToken, Task<WhisparrResponse>> send,
+        Func<WhisparrInstance, CancellationToken, Task<bool?>> stands)
     {
         _send = send;
         _stands = stands;

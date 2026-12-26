@@ -1,8 +1,5 @@
 using System.Text.Json;
 using Cove.Plugins;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Setup;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -30,23 +27,6 @@ internal static class WhisparrSyncFixture
         var extension = new global::WhisparrSync.WhisparrSync();
         ((IManifestAware)extension).ApplyManifest(Manifest);
         return extension;
-    }
-
-    // What the extension itself registers as taking a setup reading.
-    internal static SetupChecking ShippedSetupChecking()
-    {
-        var services = new ServiceCollection().AddLogging();
-        Create().ConfigureServices(
-            services,
-            new ExtensionContext
-            {
-                Configuration = new ConfigurationBuilder().Build(),
-                DataDirectory = string.Empty,
-                CoveVersion = string.Empty,
-            });
-        return Assert.IsType<SetupChecking>(
-            services.Single(service => service.ServiceType == typeof(SetupChecking))
-                .ImplementationInstance);
     }
 
     private static ExtensionManifestFile LoadManifest()

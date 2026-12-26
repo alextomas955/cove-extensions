@@ -200,7 +200,7 @@ public static class ReflectOwnedJob
         {
             await aimed.WaitForCatalogue(entity, progress, ct).ConfigureAwait(false);
 
-            await foreach (var row in services.GetRequiredService<ILibrarySceneIdentityPort>()
+            await foreach (var row in services.GetRequiredService<LibrarySceneIdentityPort>()
                 .SceneIdentitiesByFolder(aimed.Source, [], entity, ct)
                 .WithCancellation(ct)
                 .ConfigureAwait(false))
@@ -260,7 +260,7 @@ public static class ReflectOwnedJob
                 return RootsUnread;
             }
 
-            var cards = services.GetRequiredService<ILibraryCardIdentityPort>();
+            var cards = services.GetRequiredService<LibraryCardIdentityPort>();
             var total = new LinkTally();
             foreach (var scene in linking)
             {
@@ -297,7 +297,7 @@ public static class ReflectOwnedJob
     private static async Task<bool> LinkSceneAsync(
         EntityLinkAiming aimed,
         IReadOnlyList<string> instanceRoots,
-        ILibraryCardIdentityPort cards,
+        LibraryCardIdentityPort cards,
         SceneToLink scene,
         LinkTally tally,
         CancellationToken ct)
@@ -324,7 +324,7 @@ public static class ReflectOwnedJob
 
     // Null where the library no longer has the file, or has none of the scene's.
     private static async Task<ScenePlace?> PlaceOfAsync(
-        ILibraryCardIdentityPort cards, SceneToLink scene, CancellationToken ct)
+        LibraryCardIdentityPort cards, SceneToLink scene, CancellationToken ct)
     {
         if (scene.FileId is { } fileId)
         {
@@ -391,7 +391,7 @@ public static class ReflectOwnedJob
                 return (Untaken, null);
             }
 
-            var lastRow = await services.GetRequiredService<ILibraryCardIdentityPort>()
+            var lastRow = await services.GetRequiredService<LibraryCardIdentityPort>()
                 .LastIdentifierRowAsync(ct).ConfigureAwait(false);
             readingThrough(lastRow);
             if (after.IdentifiedAfterRow is null)
@@ -410,7 +410,7 @@ public static class ReflectOwnedJob
             var scenes = new SceneTreeLinking(
                 aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
             var linking = new AddedFilesLinking(
-                services.GetRequiredService<ILibraryCardIdentityPort>(),
+                services.GetRequiredService<LibraryCardIdentityPort>(),
                 aimed,
                 scenes,
                 tally,
@@ -448,7 +448,7 @@ public static class ReflectOwnedJob
     // What both passes of one run share. HandedOver is the videos either has handed over. SteppedPast
     // is what the run no longer stops at, and holds at most what its pages can fail on.
     private sealed record AddedFilesLinking(
-        ILibraryCardIdentityPort Cards,
+        LibraryCardIdentityPort Cards,
         EntityLinkAiming Aimed,
         SceneTreeLinking Scenes,
         LinkTally Tally,

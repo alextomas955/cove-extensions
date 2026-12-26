@@ -21,7 +21,7 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
     }
 
-    internal static Results<Ok<AccessView>, ForbiddenProblem> ReadAccess(ICurrentPrincipalAccessor principal)
+    private static Results<Ok<AccessView>, ForbiddenProblem> ReadAccess(ICurrentPrincipalAccessor principal)
         => HasReadPermission(principal)
             ? TypedResults.Ok(new AccessView(
                 HasConfigurePermission(principal),

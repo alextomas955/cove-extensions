@@ -49,7 +49,7 @@ public static class SyncPreviewJob
                 return null;
             }
 
-            var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();
+            var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
             var counted = await CompareScenesAsync(identities, aimed, ct).ConfigureAwait(false);
 
             services.GetRequiredService<SyncPreviewCache>().Hold(aimed.Instance, counted);
@@ -78,7 +78,7 @@ public static class SyncPreviewJob
     }
 
     private static async Task<SyncPreviewView> CompareScenesAsync(
-        ILibrarySceneIdentityPort identities,
+        LibrarySceneIdentityPort identities,
         SyncPreviewAiming aimed,
         CancellationToken ct)
     {

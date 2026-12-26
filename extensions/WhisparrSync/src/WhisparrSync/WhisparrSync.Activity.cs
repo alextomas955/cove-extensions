@@ -27,7 +27,7 @@ public sealed partial class WhisparrSync
 
     // The instance's queue status answers counts rather than rows, so the read stays one small
     // object however long the queue is.
-    internal static async Task<Results<Ok<WhisparrActivityView>, ForbiddenProblem>> ReadActivityAsync(
+    private static async Task<Results<Ok<WhisparrActivityView>, ForbiddenProblem>> ReadActivityAsync(
         ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
     {
         if (!HasReadPermission(principal))

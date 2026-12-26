@@ -12,7 +12,7 @@ namespace WhisparrSync.Addressing;
 /// nothing, so opening the page neither records a refusal nor clears one.
 /// </remarks>
 internal sealed class LibraryPathReader(
-    WhisparrAccess whisparr, ICoveLibraryPort library, FolderAddressPort addressing)
+    WhisparrAccess whisparr, CoveLibraryPort library, FolderAddressPort addressing)
 {
     public async Task<FolderAgreementView> ReadAsync(CancellationToken ct)
     {

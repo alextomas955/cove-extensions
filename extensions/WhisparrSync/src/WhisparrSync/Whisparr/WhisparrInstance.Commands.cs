@@ -16,6 +16,20 @@ internal sealed partial class WhisparrInstance
 
     private sealed record CommandBody(IReadOnlyList<int>? StudioIds, IReadOnlyList<int>? PerformerIds);
 
+    /// <summary>
+    /// Whether the instance has a catalogue read queued or running for the
+    /// <paramref name="kind"/> entity it numbers <paramref name="entityId"/>.
+    /// </summary>
+    /// <remarks>
+    /// A read with no side effect: it lists the instance's commands and never posts a refresh. The
+    /// list holds one row per scene while a catalogue read runs, so it is read as it arrives and each
+    /// row is dropped before the next. A read naming every entity at once is not one for this
+    /// entity. Null where the list did not arrive or could not be read, which claims nothing about
+    /// what the instance is doing.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="kind"/> is not a kind the instance reads a catalogue for.
+    /// </exception>
     // Hand-composed and streamed rather than sent through the generated client: the generated read
     // deserializes the whole list, and the list holds one row per scene while a catalogue read runs.
     public async Task<bool?> IsCatalogueReadPendingAsync(

@@ -31,7 +31,7 @@ public sealed partial class WhisparrSync
 
     // Answers the run id immediately. A selection is a page of scenes and each one is a request to a
     // third party, so waiting for the run would hold the browser open for its whole length.
-    internal async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>>
         EnqueueMissingBulkMonitorAsync(
             EntityRoute route,
             MissingBulkRequest request,

@@ -6,14 +6,33 @@ using WhisparrSync.Options;
 
 namespace WhisparrSync.Monitoring;
 
+/// <summary>
+/// Reads the identifier an entity is known by in the connected instance's metadata namespace.
+/// </summary>
+/// <remarks>
+/// The only source of an outbound identifier. No caller supplies one, so aiming this extension's
+/// credential at an entity of the caller's choosing is not expressible.
+/// </remarks>
 // Binds the base DbContext because this extension compiles against the host's entity assembly but
 // not against the assembly its context lives in, and the host registers that context resolvable as
 // the base type.
 //
 // Every read is a query narrowed on the indexed identifier column, never a navigation walk: a
 // filter applied after loading is linear in the library.
-internal sealed class EntityIdentityPort(DbContext db, OptionsStore options) : IEntityIdentityPort
+internal sealed class EntityIdentityPort(DbContext db, OptionsStore options)
 {
+    /// <summary>
+    /// What the <paramref name="kind"/> entity <paramref name="coveId"/> names is known as in
+    /// <paramref name="source"/>'s namespace.
+    /// </summary>
+    /// <remarks>
+    /// The two sources identify entities in namespaces neither shares, so a row in one is no
+    /// identity in the other.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="kind"/> is not a kind this product expresses. A kind resolving to another
+    /// kind's identity table would aim this extension's credential at an unrelated entity.
+    /// </exception>
     public async Task<IdentityResolution> ResolveAsync(
         WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
     {

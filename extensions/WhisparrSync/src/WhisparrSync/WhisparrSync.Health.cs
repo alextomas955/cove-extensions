@@ -25,7 +25,7 @@ public sealed partial class WhisparrSync
 
     // Nothing is cached: the instance re-runs its checks on its own schedule, and the page states
     // what it reports at the moment of the read.
-    internal static async Task<Results<Ok<WhisparrHealthView>, ForbiddenProblem>> ReadHealthAsync(
+    private static async Task<Results<Ok<WhisparrHealthView>, ForbiddenProblem>> ReadHealthAsync(
         ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
     {
         if (!HasReadPermission(principal))

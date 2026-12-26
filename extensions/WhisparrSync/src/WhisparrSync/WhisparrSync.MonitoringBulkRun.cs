@@ -150,7 +150,7 @@ public sealed partial class WhisparrSync
                 batch.Kind,
                 coveId,
                 resolved,
-                services.GetRequiredService<IEntityIdentityPort>(),
+                services.GetRequiredService<EntityIdentityPort>(),
                 owner._log,
                 entityCt).ConfigureAwait(false);
             return new MonitoringBulkJob.MonitorBulkAim(reading.Held?.EntityId, reading.Refusal);
@@ -219,7 +219,7 @@ public sealed partial class WhisparrSync
             MonitoringTarget resolved,
             CancellationToken entityCt)
         {
-            var identities = services.GetRequiredService<IEntityIdentityPort>();
+            var identities = services.GetRequiredService<EntityIdentityPort>();
 
             return batch.Verb switch
             {

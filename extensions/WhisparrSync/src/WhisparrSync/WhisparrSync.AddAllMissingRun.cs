@@ -106,7 +106,7 @@ public sealed partial class WhisparrSync
                 kind,
                 coveId,
                 target,
-                services.GetRequiredService<IEntityIdentityPort>(),
+                services.GetRequiredService<EntityIdentityPort>(),
                 EntityRootIn(services, target, FilesOfEntity(kind, coveId)),
                 runCt).ConfigureAwait(false);
 

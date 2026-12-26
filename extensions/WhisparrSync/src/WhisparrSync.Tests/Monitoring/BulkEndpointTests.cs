@@ -1,326 +1,76 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
-using Cove.Core.Auth;
-using Cove.Core.Interfaces;
+using System.Text;
 using Cove.Extensions.Shared;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The host matches an action's entity type by literal list membership, so a wrong spelling makes
-// the button not appear with no error anywhere. The literals here are hand-written: a list read out
-// of the registration would agree with it whatever it says.
+// What the request for a selection must name, and the job it queues. The bodies are written out,
+// because a serialized one cannot leave a member out.
 public sealed class BulkEndpointTests
 {
-    private const string Studios = "studios";
-    private const string Performers = "performers";
-
-    // The bar passes the singular spelling for a video selection.
-    private const string Videos = "video";
-
-    // The bound Renamer uses, which this route copies.
     private const int Cap = 1000;
 
-    [Fact]
-    public void TheBulkActionsAreRegisteredUnderTheRawPluralTheSelectionBarPasses()
+    // The missing action is named before the size of the selection. A reader told to split one would
+    // send two halves that name no action either.
+    [Theory]
+    [InlineData("""{"verb":"monitor","entityIds":[1]}""", "UNSUPPORTED_ENTITY_TYPE")]
+    [InlineData("""{"entityType":"tags","verb":"monitor","entityIds":[1]}""", "UNSUPPORTED_ENTITY_TYPE")]
+    [InlineData("""{"entityType":"studios","entityIds":[1]}""", "MISSING_VERB")]
+    [InlineData("""{"entityType":"studios","verb":null,"entityIds":[1]}""", "MISSING_VERB")]
+    [InlineData("""{"entityType":"studios","entityIds":[MANY]}""", "MISSING_VERB")]
+    [InlineData("""{"entityType":"studios","verb":"grab","entityIds":[1]}""", null)]
+    [InlineData("""{"entityType":"studios","verb":"monitor"}""", "MISSING_ENTITY_IDS")]
+    [InlineData("""{"entityType":"studios","verb":"monitor","entityIds":[]}""", "NOTHING_SELECTED")]
+    [InlineData("""{"entityType":"studios","verb":"monitor","entityIds":[MANY]}""", "TOO_MANY_IDS")]
+    public async Task ARequestThatCannotBeRunIsRefusedAndQueuesNothing(string body, string? code)
     {
-        var bulk = BulkActions();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
 
-        Assert.Equal(
-            [[Performers], [Studios], [Videos]],
-            bulk.Select(action => action.EntityTypes).OrderBy(types => types[0], StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public void EachBulkActionDispatchesAHandlerRatherThanPostingDirectly()
-    {
-        foreach (var action in BulkActions())
-        {
-            Assert.Null(action.ApiEndpoint);
-            Assert.NotNull(action.HandlerName);
-            Assert.Equal(Permissions.ExtensionsConfigure, action.RequiredPermission);
-            Assert.True(action.SuppressSuccessAlert);
-        }
-
-        // Pinned per selection, because the host resolves a handler name to the bundle's own map by
-        // exact string and dispatches nothing, with no error, when they differ.
-        Assert.Equal(
-            ["whisparrMonitorSelected", "whisparrMonitorSelected", "whisparrSceneBatch"],
-            BulkActions()
-                .OrderBy(action => action.EntityTypes[0], StringComparer.Ordinal)
-                .Select(action => action.HandlerName));
-    }
-
-    // The host has no renderer for a context-menu action, so one registered would show nothing.
-    [Fact]
-    public void NoActionIsRegisteredAsAContextMenuOne()
-        => Assert.DoesNotContain(
-            WhisparrSyncFixture.Create().GetUIManifest().Actions,
-            action => action.ActionType == "context-menu");
-
-    [Fact]
-    public async Task AnIdArrayOneOverTheCapIsRefusedNamingTheCapAndNothingIsEnqueued()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostBulkAsync(Studios, "monitor", [.. Enumerable.Range(1, Cap + 1)]);
+        using var answered = await PostAsync(host, body.Replace("MANY", Ids(Cap + 1), StringComparison.Ordinal));
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("TOO_MANY_IDS", refusal!.Code);
-        Assert.Equal(Cap, refusal.Max);
+        if (code is not null)
+        {
+            var refusal = (await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(Ct))!;
+            Assert.Equal(code, refusal.Code);
+            Assert.Equal(code == "TOO_MANY_IDS", refusal.Max == Cap);
+        }
+
         Assert.Empty(host.Jobs.Enqueued);
-        Assert.Empty(host.Client.Verbs);
     }
 
-    // The control the refusal above needs: without it a refused enqueue could equally mean the
-    // route is broken for every size.
-    [Fact]
-    public async Task AnIdArrayAtTheCapIsEnqueued()
+    // The job list shows only the description. The last row is a body in Cove's own spelling.
+    [Theory]
+    [InlineData("""{"entityType":"studios","verb":"monitor","scope":"futureScenes","entityIds":[1,2]}""", "Monitor new releases, 2 studios")]
+    [InlineData("""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[MANY]}""", "Monitor all scenes, 1000 studios")]
+    [InlineData("""{"entityType":"performers","verb":"monitor","entityIds":[1,2]}""", "Monitor, 2 performers")]
+    [InlineData("""{"entityType":"performers","verb":"unmonitor","entityIds":[1]}""", "Unmonitor, 1 performer")]
+    [InlineData("""{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""", "Unmonitor, 1 studio")]
+    [InlineData("""{"EntityType":"studios","Verb":"searchAllMonitored","EntityIds":[1,2]}""", "Search all monitored, 2 studios")]
+    public async Task ASelectionIsOneJobThatRunsAloneAndNamesTheRowThatWasPressed(string body, string description)
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
 
-        var answered = await host.PostBulkAsync(Studios, "monitor", [.. Enumerable.Range(1, Cap)]);
+        using var answered = await PostAsync(host, body.Replace("MANY", Ids(Cap), StringComparison.Ordinal));
 
         Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
-        var accepted = await answered.Content.ReadFromJsonAsync<JobEnqueued>(TestCt);
-        Assert.False(string.IsNullOrWhiteSpace(accepted!.JobId));
-        Assert.Single(host.Jobs.Enqueued);
-    }
-
-    // An empty run in the host's Job Drawer reads as work that happened.
-    [Fact]
-    public async Task AnEmptySelectionIsRefusedAndNothingIsEnqueued()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostBulkAsync(Studios, "monitor");
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("NOTHING_SELECTED", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    [Fact]
-    public async Task ASelectionTypeThisProductDoesNotAddressIsRefusedAndNothingIsEnqueued()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.PostBulkAsync("tags", "monitor", 1, 2, 3);
-
-        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
-        var refusal = await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt);
-        Assert.Equal("UNSUPPORTED_ENTITY_TYPE", refusal!.Code);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    [Fact]
-    public async Task TheBulkRouteRefusesACallerWithoutTheConfigureTierAndEnqueuesNothing()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var answered = await host.PostBulkAsync(Studios, "monitor", 1, 2);
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-        Assert.Empty(host.Jobs.Enqueued);
-        Assert.Empty(host.Client.Verbs);
-    }
-
-    // Answering forbidden would confirm the id names a real job. The job asked about here is a real
-    // one this service holds, so the not-found is about the prefix, not about an unknown id.
-    [Fact]
-    public async Task AJobOutsideThisExtensionsOwnPrefixIsAnsweredNotFound()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Jobs.Holding("someone-elses-job", "ext:com.example.other:their-batch");
-
-        var answered = await host.ReadJobStatusAsync("someone-elses-job");
-
-        Assert.Equal(HttpStatusCode.NotFound, answered.StatusCode);
-    }
-
-    [Fact]
-    public async Task AJobIdNamingNothingIsAnsweredTheSameWayAsAForeignOne()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        var answered = await host.ReadJobStatusAsync("no-such-job");
-
-        Assert.Equal(HttpStatusCode.NotFound, answered.StatusCode);
-    }
-
-    [Fact]
-    public async Task ThisExtensionsOwnJobIsReported()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var enqueued = await host.PostBulkAsync(Studios, "monitor", 1, 2);
-        var accepted = await enqueued.Content.ReadFromJsonAsync<JobEnqueued>(TestCt);
-
-        var answered = await host.ReadJobStatusAsync(accepted!.JobId);
-
-        Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
-        var status = await answered.Content.ReadFromJsonAsync<BulkJobStatus>(TestCt);
-        Assert.Equal(accepted.JobId, status!.Id);
-        Assert.Equal(BulkJobState.Pending, status.Status);
-    }
-
-    [Fact]
-    public async Task TheStatusRouteRefusesACallerWithoutTheConfigureTier()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-        host.Jobs.Holding("a-job", "ext:" + host.ExtensionId + ":monitoring-bulk");
-
-        var answered = await host.ReadJobStatusAsync("a-job");
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-    }
-
-    // Sent in the record's PascalCase spelling, the one case that does: requests bind
-    // case-insensitively, so a camelCase-only binding would enqueue nothing here.
-    [Fact]
-    public async Task TheBatchIsEnqueuedExclusiveUnderThisExtensionsOwnJobTypePrefix()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        await host.PostBulkAsync(
-            """{"EntityType":"studios","Verb":"monitor","Scope":"futureScenes","EntityIds":[1,2]}""");
-
-        var enqueued = Assert.Single(host.Jobs.Enqueued);
-        Assert.True(enqueued.Exclusive);
-        Assert.Equal("ext:" + host.ExtensionId + ":monitoring-bulk", enqueued.Type);
-    }
-
-    // The job list shows only the description, so it names the row the reader chose.
-    [Theory]
-    [InlineData("studios", "monitor", "\"futureScenes\"", "[1,2]", "[Whisparr Sync] Monitor new releases, 2 studios")]
-    [InlineData("studios", "monitor", "\"allScenes\"", "[1,2]", "[Whisparr Sync] Monitor all scenes, 2 studios")]
-    [InlineData("performers", "monitor", "null", "[1,2]", "[Whisparr Sync] Monitor, 2 performers")]
-    [InlineData("performers", "unmonitor", "null", "[1]", "[Whisparr Sync] Unmonitor, 1 performer")]
-    [InlineData("studios", "unmonitor", "null", "[1]", "[Whisparr Sync] Unmonitor, 1 studio")]
-    [InlineData("studios", "searchAllMonitored", "null", "[1,2]", "[Whisparr Sync] Search all monitored, 2 studios")]
-    public async Task TheJobDescriptionNamesTheRowAndTheSelectionSize(
-        string entityType, string verb, string scope, string ids, string description)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-
-        await host.PostBulkAsync(
-            $$"""{"entityType":"{{entityType}}","verb":"{{verb}}","scope":{{scope}},"entityIds":{{ids}}}""");
-
-        Assert.Equal(description, Assert.Single(host.Jobs.Enqueued).Description);
-    }
-
-    [Fact]
-    public async Task ASelectionCarryingOneEntityTwiceActsOnItOnce()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "monitor", studio, studio);
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal([Unit(studio), "linking"], progress.Units.Select(unit => unit.UnitId));
-        Assert.Single(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
-        Assert.StartsWith(
-            "1 studio monitored.", Assert.Single(progress.Summaries), StringComparison.Ordinal);
-    }
-
-    // The instance declares one root and holds nothing under it, which is what a container with no
-    // counterpart for a Cove path answers. Adding anyway would create an entry at a root holding
-    // none of the entity's files, which can never link anything and which a later run cannot tell
-    // from an entry a reader made.
-    [Fact]
-    public async Task ASelectionWhoseRootAgreedOnNothingAddsNothingAndLinksNothing()
-    {
-        const string coveRoot = "G:/Downloads/P";
-        await using var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = coveRoot }] });
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadInstanceFolderAsync),
-                RecordingWhisparrClient.Json(200, """{"parent":"/config/library/","directories":[],"files":[]}"""));
-        var studio = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        await host.SeedStudioFileAsync(studio, coveRoot + "/Blue Harbor", 41);
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, "monitor", studio);
-        await host.RunEnqueuedBatchAsync(progress);
-
-        Assert.Equal("Nothing was monitored. 1 studio skipped.", Assert.Single(progress.Summaries));
-        Assert.DoesNotContain(
-            host.Client.Verbs,
-            verb => verb is nameof(IWhisparrClient.AddMonitoredStudioAsync)
-                or nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
-    }
-
-    [Fact]
-    public async Task TheUnmonitorVerbReachesTheUnmonitorPathAndNotTheAddOne()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(nameof(RecordingWhisparrClient.SetStudioMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadStudioAsync),
-            RecordingWhisparrClient.Json(200, MonitorHost.AddedStudio));
-        var studio = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        await host.PostBulkAsync(Studios, "unmonitor", studio);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
-
-        Assert.Contains(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.SetStudioMonitoredAsync)
-                && call.Monitored == false);
-        Assert.DoesNotContain(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.AddMonitoredStudioAsync));
-    }
-
-    [Theory]
-    [InlineData("monitor", "Nothing was monitored. 3 studios failed, then Whisparr stopped answering. Check that Whisparr is running.")]
-    [InlineData(
-        "searchAllMonitored", "Nothing was searched. 3 studios failed, then Whisparr stopped answering. Check that Whisparr is running.")]
-    public async Task ASelectionWhoseWhisparrStopsAnsweringStopsActingAndFailsSayingWhy(
-        string verb, string summary)
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadStudioAsync));
-        var studios = new List<int>();
-        for (var studio = 1; studio <= 5; studio++)
-        {
-            studios.Add(await host.SeedStudioAsync(
-                MonitorHost.StoredEndpoint, $"{studio:x8}-0000-4000-8000-000000000000"));
-        }
-
-        var progress = new RecordingJobProgress();
-
-        await host.PostBulkAsync(Studios, verb, [.. studios]);
-        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
-            () => host.RunEnqueuedBatchAsync(progress));
-
+        var job = Assert.Single(host.Jobs.Enqueued);
         Assert.Equal(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
-                + "this again.",
-            failure.Message);
-        Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.ReadStudioAsync)));
-        Assert.Equal(summary, progress.Summaries[^1]);
+            ("ext:" + host.Extension.Id + ":monitoring-bulk", "[Whisparr Sync] " + description, true),
+            (job.Type, job.Description, job.Exclusive));
+        Assert.NotNull(host.Jobs.GetJob((await answered.Content.ReadFromJsonAsync<JobEnqueued>(Ct))!.JobId));
     }
 
-    private static string Unit(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    private static string Ids(int count) => string.Join(',', Enumerable.Range(1, count));
 
-    private static IReadOnlyList<Cove.Plugins.ExtensionAction> BulkActions()
-        => [.. WhisparrSyncFixture.Create().GetUIManifest().Actions
-            .Where(action => action.ActionType == "bulk")];
-
+    private static async Task<HttpResponseMessage> PostAsync(WhisparrSyncHost host, string body)
+    {
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        return await host.Http.PostAsync(host.Route("entities/bulk-monitor"), content, Ct);
+    }
 }

@@ -1,5 +1,5 @@
-using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using WhisparrApi = Whisparr5.Net.Api;
@@ -14,29 +14,26 @@ public sealed class TargetBudgetTests
     private const string SomeStudioIdentifier = "a30bc641-6afe-4c80-9c73-ecb68104a68d";
 
     private static readonly Uri SomeAddress = new("http://whisparr:6969");
-    private static readonly TimeSpan LongerThanTheSlowAnswer = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan ShorterThanTheSlowAnswer = TimeSpan.FromMilliseconds(50);
-    private static readonly TimeSpan TheSlowAnswer = TimeSpan.FromMilliseconds(400);
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
     // Over a registry built the way ConfigureServices builds one, so what bounds the send is the
-    // target's budget and nothing a case supplied.
-    [Fact]
-    public async Task AnAnswerSlowerThanTheTargetsBudgetIsGivenUpOn()
+    // target's budget and nothing a case supplied. The message names the timeout that ran out, which
+    // tells the target's own number from the default of HttpClient.
+    [Theory]
+    [InlineData(50)]
+    [InlineData(100)]
+    public async Task AnAnswerThatDoesNotComeIsGivenUpOnAtTheTargetsOwnBudget(int milliseconds)
     {
-        using var registry = TestWhisparrClient.RegistryOver(() => new SlowHandler(TheSlowAnswer));
+        var budget = TimeSpan.FromMilliseconds(milliseconds);
+        using var registry = new GeneratedClientRegistry(
+            target => WhisparrTransport.Register(target, () => new SilentHandler()));
+        using var apis = registry.Reach(new WhisparrTarget(SomeAddress, SomeKey, budget));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => ReadAsync(registry, ShorterThanTheSlowAnswer));
-    }
+        var stopped = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => apis.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(TestCt));
 
-    [Fact]
-    public async Task TheSameAnswerIsWaitedForWhereTheTargetAsksForLonger()
-    {
-        using var registry = TestWhisparrClient.RegistryOver(() => new SlowHandler(TheSlowAnswer));
-
-        Assert.Equal(HttpStatusCode.OK, await ReadAsync(registry, LongerThanTheSlowAnswer));
+        Assert.Contains($" {budget.TotalSeconds} ", stopped.Message, StringComparison.Ordinal);
     }
 
     // Driving the real timeout would mean waiting out the per-item budget. A registration is held
@@ -48,16 +45,10 @@ public sealed class TargetBudgetTests
     {
         using var budgets = new BudgetProbe();
 
-        await budgets.Client.ReadStudioAsync(SomeStudioIdentifier, TestCt);
+        await budgets.Client.ReadEntityAsync(WhisparrEntityKind.Studio, SomeStudioIdentifier, TestCt);
 
         Assert.False(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.RequestTimeout));
         Assert.True(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.LibraryReadTimeout));
-    }
-
-    private static async Task<HttpStatusCode> ReadAsync(GeneratedClientRegistry registry, TimeSpan budget)
-    {
-        using var apis = registry.Reach(new WhisparrTarget(SomeAddress, SomeKey, budget));
-        return (await apis.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(TestCt)).StatusCode;
     }
 
     private sealed class BudgetProbe : IDisposable
@@ -67,17 +58,15 @@ public sealed class TargetBudgetTests
 
         public BudgetProbe()
         {
-            var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-            var http = new HttpClient(handler);
-            WhisparrTransport.Configure(http);
-            _registry = TestWhisparrClient.RegistryOver(() =>
+            var whisparr = new WhisparrDouble();
+            _registry = new(target => WhisparrTransport.Register(target, () =>
             {
                 _handlersAskedFor++;
-                return handler;
-            });
+                return whisparr;
+            }));
             Client = new WhisparrInstance(
                 new WhisparrBinding(SomeAddress, SomeKey),
-                new WhisparrTransport(http, _registry, NullLogger<WhisparrTransport>.Instance),
+                new WhisparrTransport(new HttpClient(whisparr), _registry, NullLogger<WhisparrTransport>.Instance),
                 NullLogger.Instance);
         }
 
@@ -96,16 +85,13 @@ public sealed class TargetBudgetTests
         public void Dispose() => _registry.Dispose();
     }
 
-    private sealed class SlowHandler(TimeSpan delay) : HttpMessageHandler
+    private sealed class SilentHandler : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
-            };
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException("This wait has no end.");
         }
     }
 }

@@ -63,7 +63,7 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
     }
 
-    internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
+    private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAsync(
         ICurrentPrincipalAccessor principal,
         SetupReadingHold hold,
         IServiceScopeFactory scopes,
@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
             ? TypedResults.Ok((await hold.ReadAsync(scopes, ct).ConfigureAwait(false)).View)
             : new ForbiddenProblem();
 
-    internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
+    private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> CheckSetupAsync(
         ICurrentPrincipalAccessor principal,
         WhisparrRenaming renaming,
         SetupReadingHold hold,
@@ -94,7 +94,7 @@ public sealed partial class WhisparrSync
                 : view);
     }
 
-    internal static async Task<Results<Ok<RenamingActionResult>, ForbiddenProblem>> ActOnRenamingAsync(
+    private static async Task<Results<Ok<RenamingActionResult>, ForbiddenProblem>> ActOnRenamingAsync(
         RenamingActionRequest request,
         ICurrentPrincipalAccessor principal,
         WhisparrRenaming renaming,
@@ -115,7 +115,7 @@ public sealed partial class WhisparrSync
         }).ConfigureAwait(false));
     }
 
-    internal static async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
+    private static async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
         SetupSettingRequest request,
         ICurrentPrincipalAccessor principal,
         WhisparrAccess whisparr,
@@ -137,7 +137,7 @@ public sealed partial class WhisparrSync
                 : SettingChangeOutcome.NotAnswered));
     }
 
-    internal static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
+    private static async Task<Results<Ok<SetupCheckView>, ForbiddenProblem>> ReadSetupAgainAsync(
         ICurrentPrincipalAccessor principal,
         SetupReadingHold hold,
         IServiceScopeFactory scopes,

@@ -54,7 +54,7 @@ internal sealed record TreeBuild(
 /// is bounded by the configured root count.
 /// </para>
 /// </remarks>
-internal sealed class TreeReconcileStep(ITreeLinkPort links)
+internal sealed class TreeReconcileStep
 {
     private readonly HashSet<string> _ignored = new(StringComparer.OrdinalIgnoreCase);
 
@@ -90,14 +90,14 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
         // Before anything is linked, and at the tree root rather than in the entity folder: the
         // file keeps the host's scan out of everything below it, and a link that landed first
         // could be discovered as a second copy of a file the library already holds.
-        if (!_ignored.Contains(treeRoot) && !links.WriteIgnore(treeRoot))
+        if (!_ignored.Contains(treeRoot) && !TreeLinkPort.WriteIgnore(treeRoot))
         {
             return TreeBuild.Nothing;
         }
 
         _ignored.Add(treeRoot);
 
-        var folder = links.EnsureFolder(entityFolder);
+        var folder = TreeLinkPort.EnsureFolder(entityFolder);
         if (folder is FolderEnsured.NotThere)
         {
             return TreeBuild.Nothing;
@@ -114,7 +114,7 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (links.Identify(libraryFile) is not { } file
+                if (TreeLinkPort.Identify(libraryFile) is not { } file
                     || TreePathGuard.LinkPathIn(entityFolder, file.Identity, libraryFile)
                         is not { } linkPath)
                 {
@@ -124,7 +124,7 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
 
                 var outcome = file.Names > 1 && AlreadyLinked(entityFolder, linkPath, file.Identity)
                     ? LinkOutcome.NameAlreadyThere
-                    : links.Link(libraryFile, linkPath);
+                    : TreeLinkPort.Link(libraryFile, linkPath);
                 switch (outcome)
                 {
                     case LinkOutcome.Linked:
@@ -158,11 +158,11 @@ internal sealed class TreeReconcileStep(ITreeLinkPort links)
             refused);
     }
 
-    private bool AlreadyLinked(string entityFolder, string linkPath, FileIdentity identity)
-        => links.NamesIn(entityFolder).Any(name =>
+    private static bool AlreadyLinked(string entityFolder, string linkPath, FileIdentity identity)
+        => TreeLinkPort.NamesIn(entityFolder).Any(name =>
             TreePathGuard.IsComposedName(name, identity)
             && string.Equals(
                 Path.GetExtension(name), Path.GetExtension(linkPath), StringComparison.OrdinalIgnoreCase)
             && PathCandidateGuard.CandidateUnder(entityFolder, name) is { } path
-            && links.Identify(path)?.Identity == identity);
+            && TreeLinkPort.Identify(path)?.Identity == identity);
 }

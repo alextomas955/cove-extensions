@@ -18,7 +18,7 @@ public sealed partial class WhisparrSync
     private void MapMonitoringEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(MonitoringReadRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => ReadEntityMonitoringAsync(
                     route, principal, whisparr, identities, ct))
@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MonitorRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => MonitorEntityAsync(
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncMonitor")
@@ -37,7 +37,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
 
         endpoints.MapPost(UnmonitorRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => UnmonitorEntityAsync(
                     route, principal, whisparr, identities, ct))
@@ -47,7 +47,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
 
         endpoints.MapPost(SearchAllMonitoredRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => SearchAllMonitoredEntityAsync(
                     route, principal, whisparr, identities, ct))
@@ -58,7 +58,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MonitorScopeRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => SetMonitorScopeAsync(
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncSetMonitorScope")
@@ -71,12 +71,12 @@ public sealed partial class WhisparrSync
     // table growing with the library.
     //
     // The read tier, checked before the store, so a principal without it causes no read.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         ReadEntityMonitoringAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -113,13 +113,13 @@ public sealed partial class WhisparrSync
     // holds keeps its own add defaults and reading them would invite sending them over a user's
     // values; then the defaults. An accepted monitor enqueues the reflect-owned run rather than
     // awaiting it, which would make the click as long as the entity.
-    internal async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         MonitorEntityAsync(
             EntityRoute route,
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {
@@ -152,8 +152,6 @@ public sealed partial class WhisparrSync
         // connection rather than through a second one.
         var scope = request.Scope ?? target.DefaultMonitorScope;
 
-        // No scope reaches the performer arm: the field a future-only scope is expressed through
-        // exists on the studio resource and on no other.
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(entityKind, coveId),
             target,
@@ -183,12 +181,12 @@ public sealed partial class WhisparrSync
     // Setting the flag false governs what a later catalogue addition does and retracts nothing
     // already wanted. An entity the instance does not hold is already not monitored, so that answers
     // the current state rather than a refusal and nothing is sent.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         UnmonitorEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -223,7 +221,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         ILogger log,
         CancellationToken ct)
     {
@@ -233,7 +231,7 @@ public sealed partial class WhisparrSync
         return new MonitorResolution(view, ListedScenesUnmarked: false, alreadyUnmonitored);
 
         async Task<EntityMonitoringView> Unmonitoring(
-            HeldActing acting, int entityId, bool monitored, CancellationToken changeCt)
+            int entityId, bool monitored, CancellationToken changeCt)
         {
             // Present in both arms: this runs only where the read above classified the entity as
             // held.
@@ -244,7 +242,11 @@ public sealed partial class WhisparrSync
             }
 
             var flipped = await ContainedAsync(
-                () => acting.SetMonitored(entityId, false, changeCt), target, log, changeCt)
+                () => target.Instance.SetEntityMonitoredAsync(
+                    kind, entityId, monitored: false, changeCt),
+                target,
+                log,
+                changeCt)
                 .ConfigureAwait(false);
 
             if (flipped is null)
@@ -259,18 +261,16 @@ public sealed partial class WhisparrSync
         }
     }
 
-    // The only route that spends the reader's bandwidth and disk, and the only place
-    // IWhisparrSearchGrabbing is obtained. It takes no body, so no field can bind to a permissive
+    // Spends the reader's bandwidth and disk. It takes no body, so no field can bind to a permissive
     // default; the entity comes from the route segment and the instance's id from the stored
-    // identity row. It has its own path rather than the delegate seam the monitor verbs use, which
-    // can express no grabbing verb. The entity is read first, so one the instance does not hold
-    // refuses instead of sending.
-    internal static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    // identity row. The entity is read first, so one the instance does not hold refuses instead of
+    // sending.
+    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         SearchAllMonitoredEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -340,13 +340,13 @@ public sealed partial class WhisparrSync
     //
     // A monitored studio set to its whole back catalogue starts the run a monitor at that scope
     // starts, because the instance leaves the scenes it already lists unmonitored either way.
-    internal async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         SetMonitorScopeAsync(
             EntityRoute route,
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {
@@ -392,16 +392,11 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(view);
 
         async Task<EntityMonitoringView> Scoping(
-            HeldActing acting, int entityId, bool monitored, CancellationToken changeCt)
+            int entityId, bool monitored, CancellationToken changeCt)
         {
-            if (acting.SetScope is not { } setScope)
-            {
-                throw new InvalidOperationException(
-                    $"A {entityKind} expresses no monitor scope, so this route must not reach it.");
-            }
-
             var applied = await ContainedAsync(
-                () => setScope(entityId, scope, changeCt), target, log, changeCt).ConfigureAwait(false);
+                () => target.Instance.SetStudioScopeAsync(entityId, scope, changeCt), target, log, changeCt)
+                .ConfigureAwait(false);
 
             // The scope just applied, not one read back. An entity nothing monitors has no scope in
             // force whatever was written, so that answers none.

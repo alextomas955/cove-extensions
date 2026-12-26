@@ -43,7 +43,7 @@ public sealed partial class WhisparrSync
 
     // Answered from the stored connection alone. Nothing outbound is sent, so the choice opens at the
     // same speed whatever the instance is doing.
-    internal static async Task<Results<Ok<MissingEntryOffer>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingEntryOffer>, BadRequest, ForbiddenProblem>>
         ReadMissingEntryOfferAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
@@ -84,7 +84,7 @@ public sealed partial class WhisparrSync
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    internal async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
             MissingEntryRequest? request,
@@ -238,8 +238,8 @@ public sealed partial class WhisparrSync
             return new MissingTrackResult(MissingTrackOutcome.NoIdentifier);
         }
 
-        var acting = HeldActingFor(entityKind, target)(foreignId);
-        var held = await ContainedAsync(() => acting.ReadEntity(ct), target, log, ct)
+        var held = await ContainedAsync(
+            () => target.Instance.ReadEntityAsync(entityKind, foreignId, ct), target, log, ct)
             .ConfigureAwait(false);
         if (held is null)
         {
@@ -251,7 +251,7 @@ public sealed partial class WhisparrSync
         {
             case MonitoringProjector.EntityReading.Held:
                 var outcome = await TrackHeldEntityAsync(
-                        entityKind, held.Body, target, acting, log, ct)
+                        entityKind, held.Body, target, log, ct)
                     .ConfigureAwait(false);
                 cache.Forget();
                 if (outcome is MissingTrackOutcome.Added)
@@ -279,11 +279,9 @@ public sealed partial class WhisparrSync
         WhisparrResponse answered;
         try
         {
-            answered = entityKind == WhisparrEntityKind.Studio
-                ? await target.Instance.TrackStudioCatalogueAsync(foreignId, defaults, ct)
-                    .ConfigureAwait(false)
-                : await target.Instance.TrackPerformerCatalogueAsync(foreignId, defaults, ct)
-                    .ConfigureAwait(false);
+            answered = await target.Instance
+                .TrackCatalogueAsync(entityKind, foreignId, defaults, ct)
+                .ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -316,7 +314,6 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         string body,
         MonitoringTarget target,
-        HeldActing acting,
         ILogger log,
         CancellationToken ct)
     {
@@ -330,7 +327,8 @@ public sealed partial class WhisparrSync
             return MissingTrackOutcome.Refused;
         }
 
-        var answered = await ContainedAsync(() => acting.Track(entityId, ct), target, log, ct)
+        var answered = await ContainedAsync(
+            () => target.Instance.TrackHeldEntityAsync(kind, entityId, ct), target, log, ct)
             .ConfigureAwait(false);
         var tracked = answered?.Outcome() switch
         {

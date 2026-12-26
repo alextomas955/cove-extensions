@@ -24,7 +24,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
     }
 
-    internal Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(
+    private Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> BulkMonitorEnqueue(
         MonitorBulkRequest request,
         ICurrentPrincipalAccessor principal,
         BackgroundWork work)

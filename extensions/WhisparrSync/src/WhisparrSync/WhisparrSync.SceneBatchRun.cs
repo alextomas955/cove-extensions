@@ -85,7 +85,7 @@ public sealed partial class WhisparrSync
             resolved.Unanswered.ThrowIfStopped();
 
             var whisparr = services.GetRequiredService<WhisparrAccess>();
-            var sceneCards = services.GetRequiredService<ILibraryCardIdentityPort>();
+            var sceneCards = services.GetRequiredService<LibraryCardIdentityPort>();
 
             if (verb is SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search)
             {

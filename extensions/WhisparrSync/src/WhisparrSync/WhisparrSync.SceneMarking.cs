@@ -243,7 +243,7 @@ public sealed partial class WhisparrSync
     // monitored from, and puts the scene on its exclusion list as it does. It accepts an add for a
     // scene that is on the list and takes it off, so the same add sent again is the one that lands.
     private static async Task<WhisparrResponse> AddPastDateGateAsync(
-        IWhisparrClient instance,
+        WhisparrInstance instance,
         string foreignId,
         bool monitored,
         AddDefaults defaults,

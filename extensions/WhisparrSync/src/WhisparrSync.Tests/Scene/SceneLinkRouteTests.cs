@@ -1,257 +1,167 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
-// Driven through the shipped registration. The library root is spelled the same in Cove and on
-// the instance, so where the scene is placed is the tree's own doing.
+// Link my file on the scene's own tab: a link to the file in a folder of the scene's own, which
+// Whisparr's entry then points at.
 public sealed class SceneLinkRouteTests
 {
-    private const string CoveRoot = "/config/library";
-
-    private const string SceneId = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
-    private const string HeldWithNoFile =
-        """[{"id":31,"monitored":true,"hasFile":false,"path":"/config/library/elsewhere"}]""";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task TheReadReportsAFileCoveHoldsThatWhisparrDoesNot(bool coveHoldsAFile)
+    [Fact]
+    public async Task TheFileIsLinkedInAFolderOfItsOwnAndWhisparrTakesItThere()
     {
-        await using var host = await LinkingHost();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        if (coveHoldsAFile)
-        {
-            await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-        }
+        await using var host = await ExampleLibrary.StartAsync(held: true);
 
-        var view = await host.SceneDetailAsync(coveId);
+        var ran = await PressAndRunAsync(host);
 
-        Assert.Equal(SceneRefusalKind.None, view.Refusal);
-        Assert.Equal(coveHoldsAFile, view.CoveFileNotInWhisparr);
+        Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
+        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", Assert.Single(ran.Summaries));
+        var library = host.LibraryFolder;
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(library));
+        Assert.True(WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
+        var scene = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene);
+        var inWhisparr = WhisparrDouble.RootFolder + link[library.Length..];
+        Assert.Equal(inWhisparr[..inWhisparr.LastIndexOf('/')], scene["path"]!.GetValue<string>());
+        Assert.Equal(inWhisparr, scene["movieFile"]!["path"]!.GetValue<string>());
+        Assert.DoesNotContain(host.Whisparr.Scenes, other => other != scene && other["hasFile"]!.GetValue<bool>());
     }
 
     [Fact]
-    public async Task TheSceneEntryIsMovedIntoItsOwnFolderAndItsFileAttachedToThatEntry()
+    public async Task TheJobIsNamedForTheSceneAndRunsAlone()
     {
-        await using var host = await LinkingHost();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        var file = await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        await using var host = await ExampleLibrary.StartAsync(held: true);
 
-        var line = await RunAsync(host, coveId);
+        await PressAsync(host);
 
-        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", line);
-        var moved = Assert.Single(Calls(host, nameof(IWhisparrClient.MoveEntityFolderAsync)));
-        Assert.Equal(31, moved.EntityId);
-        Assert.Equal(FolderOf(SceneId), moved.EntityFolder);
-        Assert.Equal([file], host.TreeLinks.Links.Values);
-        var attached = Assert.Single(
-            Calls(host, nameof(RecordingWhisparrClient.AttachOwnedFilesAsync))
-                .SelectMany(call => call.Body!.AsArray())
-                .OfType<JsonObject>());
-        Assert.Equal(31, attached["movieId"]!.GetValue<int>());
+        var job = Assert.Single(host.Jobs.Enqueued);
+        Assert.Equal(("[Whisparr Sync] Link my file, Scene 3", true), (job.Description, job.Exclusive));
     }
 
+    // Link never adds a scene, so one that was left out of Whisparr stays out.
     [Fact]
-    public async Task TheRunIsNamedForItsSceneInCovesJobList()
+    public async Task ASceneThatIsNotInWhisparrIsNotLinkedAndNotAdded()
     {
-        await using var host = await LinkingHost();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
-            MonitorHost.StoredEndpoint, SceneId, title: "Poolside Afternoon");
+        await using var host = await ExampleLibrary.StartAsync(held: false);
 
-        await LinkAsync(host, coveId);
+        var ran = await PressAndRunAsync(host);
 
         Assert.Equal(
-            "[Whisparr Sync] Link my file, Poolside Afternoon",
-            Assert.Single(host.Jobs.Enqueued).Description);
-    }
-
-    // The run never adds an entry, so a scene left out of Whisparr stays out.
-    [Fact]
-    public async Task ASceneWhisparrHoldsNoEntryForIsLinkedNowhereAndTheRunSaysWhy()
-    {
-        await using var host = await LinkingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync), RecordingWhisparrClient.Json(200, "[]"));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-
-        await LinkAsync(host, coveId);
-        var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
-
-        Assert.Equal(
-            "Some files were not linked. Whisparr does not have their scenes.",
-            Assert.Single(progress.Summaries));
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.Empty(host.TreeLinks.Links);
-        Assert.DoesNotContain(
-            host.Client.Verbs,
-            verb => verb is nameof(IWhisparrClient.AddSceneAsync)
-                or nameof(IWhisparrClient.MoveEntityFolderAsync)
-                or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
+            "Some files were not linked. Whisparr does not have their scenes.", Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     // The scene tab reads the status of the job, and nothing was linked.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsIsRecordedAsFailedAndSaysWhy()
+    public async Task AJobThatFindsTheSetupNoLongerReadyLinksNothingAndFails()
     {
-        await using var host = await LinkingHost();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-        await LinkAsync(host, coveId);
-        host.Client.Verbs.Clear();
-        host.Setup = MonitorHost.NotReady;
-        var progress = new RecordingJobProgress();
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        await PressAsync(host);
+        host.Whisparr.Notifications.Clear();
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
+        var ran = await host.RunJobsAsync();
 
+        var job = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal(JobStatus.Failed, job.Status);
         Assert.StartsWith(
-            "Nothing was changed. Whisparr Sync setup is not finished.",
-            failure.Message,
-            StringComparison.Ordinal);
-        Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.Empty(host.Client.Verbs);
+            "Nothing was changed. Whisparr Sync setup is not finished.", job.Error, StringComparison.Ordinal);
+        Assert.Equal(job.Error, Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
+        AssertNothingWasDone(host);
     }
 
+    // The source is read once for the setup and once for the job itself. An unlocked source is not
+    // kept, so the job asks.
     [Fact]
-    public async Task ARunThatCannotReadTheMetadataSourceSaysNoFilesWereLinked()
+    public async Task AJobThatCannotReadTheMetadataSourceLinksNothingAndSaysSo()
     {
-        await using var host = await LinkingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync),
-            RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await LinkAsync(host, coveId);
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        host.Whisparr.MetadataSource["locked"] = false;
+        await PressAsync(host);
+        var asked = 0;
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "config/metadatasource") && ++asked > 1
+            ? WhisparrDouble.Lost()
+            : null;
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+        await host.RunJobsAsync();
 
+        var job = Assert.Single(host.Jobs.GetAllJobs());
         Assert.Equal(
-            "No files were linked. Cove could not read which metadata source Whisparr uses.",
-            failure.Message);
+            (JobStatus.Failed, "No files were linked. Cove could not read which metadata source Whisparr uses."),
+            (job.Status, job.Error));
+        AssertNothingWasDone(host);
     }
 
     [Fact]
-    public async Task ARunWhoseFolderWhisparrRefusedReportsAFailure()
+    public async Task AFolderWhisparrRefusesIsAFailureAndItsFileIsNotOffered()
     {
-        await using var host = await LinkingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.MoveEntityFolderAsync), RecordingWhisparrClient.Json(400, "[]"));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-        await host.ShareTheLibraryMountAsync();
-        await LinkAsync(host, coveId);
-        var progress = new RecordingJobProgress();
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put
+            && sent.Route.StartsWith("movie/", StringComparison.Ordinal)
+                ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+                : null;
 
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var ran = await PressAndRunAsync(host);
 
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Equal(
             "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.",
-            Assert.Single(progress.Summaries));
+            Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
+        Assert.Empty(host.Whisparr.SceneFiles);
     }
 
-    // Cove knows the library path in Whisparr, so the setup is ready. The file gets its link and
-    // Whisparr cannot take it.
+    // Cove knows the path in Whisparr, so the setup is ready. The file gets its link and Whisparr
+    // cannot take it.
     [Fact]
-    public async Task ASceneInALibraryPathWithNoRootFolderReportsAFailureAndNamesThePath()
+    public async Task ASceneInALibraryPathWithNoRootFolderIsAFailureThatNamesThePath()
     {
-        await using var host = await LinkingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync),
-            RecordingWhisparrClient.Json(200, """[{"id":1,"path":"/media","accessible":true}]"""));
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
-        await host.ShareTheLibraryMountAsync();
-        Assert.Null((await host.SaveFolderMappingAsync(CoveRoot, CoveRoot)).Refusal);
-        await LinkAsync(host, coveId);
-        var progress = new RecordingJobProgress();
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var other = host.AddLibraryFolder("/data2");
+        var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(other + "/other/scene.mp4", scene);
+        await host.PutAsync<JsonNode>("addressing/folder-mappings", new { coveRoot = other, instancePath = "/data2" });
 
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var ran = await PressAndRunAsync(host, scene);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr. Whisparr has no root folder for "
-                + "/config/library. Add one in Whisparr's Settings → Media Management.",
-            Assert.Single(progress.Summaries));
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+            "1 folder created, 1 file linked, 0 imported by Whisparr. Whisparr has no root folder for /data2. "
+                + "Add one in Whisparr's Settings → Media Management.",
+            Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
+        Assert.Single(WhisparrSyncHost.LinksIn(other));
     }
 
     [Fact]
-    public async Task ASceneCarryingNoIdentityIsRefusedAndStartsNoRun()
+    public async Task ASceneWithNoLinkToTheSourceIsRefusedAndStartsNoJob()
     {
-        await using var host = await LinkingHost();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(null, null);
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scene = await host.Library.SceneAsync();
 
-        var enqueued = await LinkAsync(host, coveId);
-
-        Assert.Equal(SceneRefusalKind.NoIdentityInThisNamespace, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
+        Assert.Equal(
+            new SceneLinkEnqueued(null, SceneRefusalKind.NoIdentityInThisNamespace), await PressAsync(host, scene));
         Assert.Empty(host.Jobs.Enqueued);
     }
 
-    [Fact]
-    public async Task ACallerHoldingOnlyReadIsRefused()
+    private static async Task<SceneLinkEnqueued> PressAsync(WhisparrSyncHost host, int scene = 1)
     {
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var answered = await host.PostSceneAsync(1, "link-file");
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
+        var said = await host.PostAsync<SceneLinkEnqueued>($"scene/{scene}/link-file");
+        host.Whisparr.Forget();
+        return said;
     }
 
-    private static async Task<SceneLinkEnqueued> LinkAsync(MonitorHost host, int coveId)
+    private static async Task<RecordingJobProgress> PressAndRunAsync(WhisparrSyncHost host, int scene = 1)
     {
-        var answered = await host.PostSceneAsync(coveId, "link-file");
-        answered.EnsureSuccessStatusCode();
-        return (await answered.Content.ReadFromJsonAsync<SceneLinkEnqueued>(TestCt))!;
+        Assert.Equal(new SceneLinkEnqueued("job-1", SceneRefusalKind.None), await PressAsync(host, scene));
+        return await host.RunJobsAsync();
     }
 
-    private static async Task<string> RunAsync(MonitorHost host, int coveId)
+    private static void AssertNothingWasDone(WhisparrSyncHost host)
     {
-        await host.ShareTheLibraryMountAsync();
-
-        var enqueued = await LinkAsync(host, coveId);
-        Assert.NotNull(enqueued.JobId);
-
-        var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
-        Assert.Empty(host.Client.UnexpectedCalls);
-
-        return progress.Summaries[^1];
-    }
-
-    private static IEnumerable<ActingCall> Calls(MonitorHost host, string verb)
-        => host.Client.Acting.Where(call => call.Verb == verb);
-
-    private static string FolderOf(string remoteId)
-        => TreePathGuard.EntityFolderIn(TreePathGuard.TreeRootUnder(CoveRoot)!, remoteId)!;
-
-    private static async Task<MonitorHost> LinkingHost()
-    {
-        var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
-        host.Client
-            .AnsweringThatScenesAreHeldElsewhere()
-            .Answering(
-                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-                RecordingWhisparrClient.Json(200, HeldWithNoFile));
-        return host;
+        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.Empty(host.Whisparr.Writes);
     }
 }

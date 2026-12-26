@@ -1,307 +1,188 @@
-using System.Net;
-using System.Text.Json.Nodes;
-using Microsoft.Extensions.DependencyInjection;
+using System.Globalization;
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Library;
 
+// The count a reader sees before a sync. It is taken by a job and read back by the page.
 public sealed class SyncPreviewJobTests
 {
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // Seeded past the batch size, so the flush of the final partial batch is exercised. A run that
-    // only asked about full batches would silently drop the remainder.
     [Fact]
-    public async Task EachIdentifierIsClassifiedAndThePartialFinalBatchIsAskedAboutToo()
+    public async Task TheCountComparesEachSceneWithWhisparrAndTheJobSaysTheSame()
     {
-        var identifiers = Identifiers(SyncPreviewJob.ChunkSize + 3);
-        var instance = new HeldScenes(identifiers.Take(10));
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 6);
+        await host.Library.SceneAsync();
+        await host.Library.SceneAsync(Id(1), endpoint: IdentityEndpoint.ThePornDb);
+        host.Whisparr.HoldsFile(
+            host.Whisparr.Holds(host.Whisparr.Knows(Id(1))), "/config/library/scene.mp4", 1);
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(2)));
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(3)));
 
-        var counted = await RunAsync(identifiers, instance);
+        var said = await CountAsync(host);
 
-        Assert.NotNull(counted);
-        Assert.Equal(10, counted.AlreadyThere);
-        Assert.Equal(identifiers.Count - 10, counted.NotYetThere);
-        Assert.Equal(2, instance.Asked.Count);
-        Assert.Equal(SyncPreviewJob.ChunkSize, instance.Asked[0].Count);
-        Assert.Equal(3, instance.Asked[1].Count);
-    }
-
-    // The transport refuses an answer past its read bound outright rather than truncating it, so a
-    // batch whose every identifier is held could answer nothing at all, and the count would fail on
-    // a library that is simply already synced. Each answered row is the one a real instance sent.
-    [Fact]
-    public async Task AFullBatchOfHeldScenesIsReadWithinTheTransportBound()
-    {
-        var identifiers = Identifiers(SyncPreviewJob.ChunkSize);
-        var recorded = JsonNode.Parse(ProbeFixtures.Read(RecordedMovie))!["response"]![0]!;
-        var rows = new JsonArray([.. identifiers.Select(id =>
-        {
-            var row = recorded.DeepClone().AsObject();
-            row["foreignId"] = id;
-            row["stashId"] = id;
-            return (JsonNode)row;
-        })]);
-        var reading = TestWhisparrClient.Over(
-            BodyRecordingHandler.Answering(HttpStatusCode.OK, rows.ToJsonString()));
-        await using var provider = Scopes(
-            StubLibraryIdentities.OfScenes(identifiers, UnidentifiedScenes),
-            new SyncPreviewCache(TimeProvider.System));
-
-        var counted = await SyncPreviewJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(
-                    InstanceKey, MetadataSource.StashDb, IdentityEndpoint.StashDb, reading.ReadHeldSceneCardsAsync)),
-            TestCt);
-
-        Assert.NotNull(counted);
-        Assert.Equal(identifiers.Count, counted.AlreadyThere);
-    }
-
-    // A partial count written to the slot would be answered to the page as a complete one, and the
-    // reader would act on a figure that is a fraction of the truth.
-    [Fact]
-    public async Task ABatchTheInstanceDidNotAnswerEndsTheRunAndHoldsNoCount()
-    {
-        var identifiers = Identifiers(SyncPreviewJob.ChunkSize + 3);
-        var cache = new SyncPreviewCache(TimeProvider.System);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunAsync(identifiers, new HeldScenes([], failOnCall: 2), cache));
-
-        Assert.Null(cache.Held(InstanceKey));
-    }
-
-    // The instance can hold an entry with no file recorded against it, so "already there" alone
-    // would report a library whose files never arrived as synced.
-    [Fact]
-    public async Task AFullyRegisteredLibraryStillCountsTheScenesRecordingNoFile()
-    {
-        var identifiers = Identifiers(5);
-        var instance = new HeldScenes(identifiers, recordingNoFile: identifiers.Take(2));
-
-        var counted = await RunAsync(identifiers, instance);
-
-        Assert.NotNull(counted);
-        Assert.Equal(0, counted.NotYetThere);
-        Assert.Equal(5, counted.AlreadyThere);
-        Assert.Equal(2, counted.WithNoFileRecorded);
-    }
-
-    [Fact]
-    public async Task ASceneTheInstanceDoesNotHoldIsNotCountedAsRecordingNoFile()
-    {
-        var identifiers = Identifiers(5);
-        var instance = new HeldScenes(identifiers.Take(1), recordingNoFile: identifiers);
-
-        var counted = await RunAsync(identifiers, instance);
-
-        Assert.NotNull(counted);
-        Assert.Equal(1, counted.AlreadyThere);
-        Assert.Equal(1, counted.WithNoFileRecorded);
-    }
-
-    // A count derived from Cove's own rows would report the same figure after a run as before it,
-    // and the reader could not tell a sync that worked from one that did nothing.
-    [Fact]
-    public async Task ASecondCountAfterTheInstanceTookScenesReportsFewerLeftToSend()
-    {
-        var identifiers = Identifiers(5);
-        var instance = new HeldScenes([]);
-
-        var first = await RunAsync(identifiers, instance);
-        instance.NowHolds(identifiers.Take(3));
-        var second = await RunAsync(identifiers, instance);
-
-        Assert.NotNull(first);
-        Assert.NotNull(second);
-        Assert.Equal(5, first.NotYetThere);
-        Assert.Equal(2, second.NotYetThere);
-        Assert.Equal(3, second.AlreadyThere);
-    }
-
-    [Fact]
-    public async Task TheCountsThreeNumbersAreWhatTheSlotThenHolds()
-    {
-        var cache = new SyncPreviewCache(TimeProvider.System);
-        var identifiers = Identifiers(4);
-
-        var counted = await RunAsync(identifiers, new HeldScenes(identifiers.Take(1)), cache);
-
-        Assert.Equal(counted, cache.Held(InstanceKey));
-    }
-
-    [Fact]
-    public async Task ACountThatCouldNotBeAimedHoldsNothing()
-    {
-        var cache = new SyncPreviewCache(TimeProvider.System);
-        await using var provider = Scopes(StubLibraryIdentities.OfScenes([], unidentified: 0), cache);
-
-        var counted = await SyncPreviewJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncPreviewAiming?>(null),
-            TestCt);
-
-        Assert.Null(counted);
-        Assert.Null(cache.Held(InstanceKey));
-    }
-
-    [Fact]
-    public async Task TheSceneComparisonsThirdCountIsUnchanged()
-    {
-        var identifiers = Identifiers(4);
-
-        var counted = await RunAsync(identifiers, new HeldScenes(identifiers.Take(1)));
-
-        Assert.NotNull(counted);
-        Assert.Equal(UnidentifiedScenes, counted.Skipped);
-    }
-
-    [Fact]
-    public async Task TheCountNamesTheSourceTheLibraryWasReadIn()
-    {
-        var identifiers = Identifiers(2);
-
-        var counted = await RunAsync(
-            identifiers, new HeldScenes(identifiers.Take(1)), source: MetadataSource.ThePornDb);
-
-        Assert.NotNull(counted);
-        Assert.Equal(MetadataSource.ThePornDb, counted.Source);
-    }
-
-    // A timeout arrives in the shape a host stop does, so it reaches neither containment unless it
-    // is named. Walked past, it would leave a count short by a whole batch and reading exactly
-    // like a complete one.
-    [Fact]
-    public async Task AReadThatTimedOutLeavesNoCountAndSaysTheCountDidNotFinish()
-    {
-        var cache = new SyncPreviewCache(TimeProvider.System);
-        var timedOut = new TaskCanceledException("the read timed out");
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RunInterruptedAsync(timedOut, cache));
-
-        Assert.Null(cache.Held(InstanceKey));
-    }
-
-    [Fact]
-    public async Task AHostStopInsideTheComparisonPropagatesAsAStop()
-    {
-        using var stopping = new CancellationTokenSource();
-        var cache = new SyncPreviewCache(TimeProvider.System);
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => RunInterruptedAsync(null, cache, stopping));
-    }
-
-    private const string InstanceKey = "http://whisparr:6969";
-
-    private const string RecordedMovie = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
-
-    private const int UnidentifiedScenes = 7;
-
-    // Transcribed by hand. A line composed from the job's own clauses would agree with itself and
-    // report nothing. The count is what a reader reads in the job list, so it states the figure
-    // that says a run still has files to hand over.
-    [Fact]
-    public void TheJobLineStatesEachFigureAndTheOneDrawnFromAnother()
-    {
+        var read = await ReadAsync(host);
         Assert.Equal(
+            (NotYetThere: 3, AlreadyThere: 3, WithNoFileRecorded: 2, Skipped: 2),
+            (read.View!.NotYetThere, read.View.AlreadyThere, read.View.WithNoFileRecorded, read.View.Skipped));
+        Assert.Equal(MetadataSource.StashDb, read.View.Source);
+        Assert.False(read.RecountFailed);
+        Assert.Equal(
+            "3 not yet in Whisparr, 3 already in Whisparr (2 with no file recorded), 2 skipped with no StashDB ID.",
+            said);
+    }
+
+    // Read from Whisparr each time. A count of Cove's own rows would say the same before a sync and after.
+    [Fact]
+    public async Task ASecondCountSaysWhatWhisparrTookSinceTheFirst()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 3);
+        await CountAsync(host);
+        Assert.Equal(3, (await ReadAsync(host)).View!.NotYetThere);
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(1)));
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(2)));
+
+        await CountAsync(host);
+
+        var view = (await ReadAsync(host)).View!;
+        Assert.Equal((1, 2), (view.NotYetThere, view.AlreadyThere));
+    }
+
+    [Fact]
+    public async Task TheCountIsOfTheSourceWhisparrTakesItsScenesFrom()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.TakeScenesFromThePornDb();
+        await host.Library.SceneAsync(Id(1));
+        await host.Library.SceneAsync(Id(2), endpoint: IdentityEndpoint.ThePornDb);
+
+        var said = await CountAsync(host);
+
+        var view = (await ReadAsync(host)).View!;
+        Assert.Equal((1, 1), (view.NotYetThere, view.Skipped));
+        Assert.Equal(MetadataSource.ThePornDb, view.Source);
+        Assert.EndsWith("1 skipped with no ThePornDB ID.", said, StringComparison.Ordinal);
+    }
+
+    // The library is asked about in parts. A full part is as large as an answer gets, because Whisparr
+    // holds every scene in it with its file, and an answer over the size limit is refused. The last part is not full.
+    [Fact]
+    public async Task ALibraryLargerThanOnePartIsCountedToItsEnd()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncPreviewJob.ChunkSize + 3);
+        for (var held = 1; held <= SyncPreviewJob.ChunkSize; held++)
+        {
+            host.Whisparr.HoldsFile(
+                host.Whisparr.Holds(host.Whisparr.Knows(Id(held))), $"/config/library/{Id(held)}/scene.mp4", 1);
+        }
+
+        await CountAsync(host);
+
+        var view = (await ReadAsync(host)).View!;
+        Assert.Equal((3, SyncPreviewJob.ChunkSize), (view.NotYetThere, view.AlreadyThere));
+        Assert.Equal(
+            [SyncPreviewJob.ChunkSize, 3],
+            host.Whisparr.Requests.Where(IsPart).Select(sent => sent.Json!.AsArray().Count));
+    }
+
+    // The first part is counted by then. A reader would take the count of one part for the whole.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APartWhisparrDidNotAnswerFailsTheJobAndNoCountIsShown(bool timedOut)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncPreviewJob.ChunkSize + 3);
+        host.Whisparr.Answering = _ => (host.Whisparr.Requests.Count(IsPart) < 2, timedOut) switch
+        {
+            (true, _) => null,
+            (_, true) => throw new TaskCanceledException("The request timed out."),
+            _ => WhisparrDouble.CutShort(),
+        };
+
+        await CountAsync(host);
+
+        var job = host.Jobs.GetAllJobs()[^1];
+        Assert.Equal(JobStatus.Failed, job.Status);
+        Assert.Equal("The count could not be finished, so no count was held.", job.Error);
+        Assert.Null((await ReadAsync(host)).View);
+    }
+
+    [Fact]
+    public async Task ACountThatIsStoppedIsNotAFailedOneAndNoCountIsShown()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, SyncPreviewJob.ChunkSize + 3);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => IsPart(sent) ? stopping.CancelAsync() : Task.CompletedTask;
+
+        await CountAsync(host, stopping);
+
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Null((await ReadAsync(host)).View);
+    }
+
+    [Fact]
+    public async Task ACountWhoseConnectionWasRemovedBeforeItRanShowsNoCount()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 1);
+        await host.PostAsync<SyncEnqueued>("sync/preview");
+        await using (var db = host.NewContext())
+        {
+            await db.Set<WhisparrCredentialEntity>().ExecuteDeleteAsync(Ct);
+        }
+
+        var ran = await host.RunJobsAsync();
+
+        Assert.Empty(ran.Summaries);
+        Assert.Empty(host.Whisparr.Requests);
+        Assert.Equal(SyncRefusalKind.NoInstanceConnected, (await ReadAsync(host)).Refusal);
+        Assert.Null((await ReadAsync(host)).View);
+    }
+
+    [Fact]
+    public void TheJobLineSeparatesThousands()
+        => Assert.Equal(
             "1,200 not yet in Whisparr, 3,400 already in Whisparr (56 with no file recorded), "
                 + "7 skipped with no StashDB ID.",
-            SyncPreviewJob.SummaryOf(
-                new SyncPreviewView(
-                    1200, 3400, 7, 56, DateTimeOffset.UtcNow, MetadataSource.StashDb, IdentityEndpoint.StashDb)));
-    }
+            SyncPreviewJob.SummaryOf(new SyncPreviewView(
+                1200, 3400, 7, 56, DateTimeOffset.UnixEpoch, MetadataSource.StashDb, IdentityEndpoint.StashDb)));
 
-    private static List<string> Identifiers(int count)
-        => [.. Enumerable.Range(1, count).Select(Identity)];
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string Identity(int n) => $"{n:x8}-0000-4000-8000-000000000000";
+    private static string Id(int number)
+        => number.ToString("x8", CultureInfo.InvariantCulture) + "-0000-4000-8000-000000000000";
 
-    // Seeded past the batch size so a stop signalled on the first batch is met by the walk rather
-    // than by the end of the library.
-    private static Task<SyncPreviewView?> RunInterruptedAsync(
-        Exception? failure,
-        SyncPreviewCache cache,
-        CancellationTokenSource? stopping = null)
+    // Saved together, because a case fills more than one part.
+    private static async Task AddScenesAsync(WhisparrSyncHost host, int count)
     {
-        var provider = Scopes(
-            StubLibraryIdentities.OfScenes(Identifiers(SyncPreviewJob.ChunkSize + 2), UnidentifiedScenes),
-            cache);
-
-        Task<IReadOnlyDictionary<string, WhisparrHeldCard>> HeldAsync(
-            IReadOnlyList<string> asked, CancellationToken batchCt)
+        await using var db = host.NewContext();
+        db.AddRange(Enumerable.Range(1, count).Select(number => new Video
         {
-            stopping?.Cancel();
-            return failure is null
-                ? Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(
-                    new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal))
-                : Task.FromException<IReadOnlyDictionary<string, WhisparrHeldCard>>(failure);
-        }
-
-        return SyncPreviewJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(InstanceKey, MetadataSource.StashDb, IdentityEndpoint.StashDb, HeldAsync)),
-            stopping?.Token ?? TestCt);
+            Title = "Scene",
+            RemoteIds = [new VideoRemoteId { Endpoint = LibrarySeed.StashDb, RemoteId = Id(number) }],
+        }));
+        await db.SaveChangesAsync(Ct);
     }
 
-    private static Task<SyncPreviewView?> RunAsync(
-        IReadOnlyList<string> identifiers,
-        HeldScenes instance,
-        SyncPreviewCache? cache = null,
-        MetadataSource source = MetadataSource.StashDb)
+    // The last thing the job said, or nothing where it did not finish.
+    private static async Task<string?> CountAsync(WhisparrSyncHost host, CancellationTokenSource? stopping = null)
     {
-        var provider = Scopes(
-            StubLibraryIdentities.OfScenes(identifiers, UnidentifiedScenes),
-            cache ?? new SyncPreviewCache(TimeProvider.System));
-
-        return SyncPreviewJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncPreviewAiming?>(
-                new SyncPreviewAiming(InstanceKey, source, IdentityEndpoint.StashDb, instance.AskAsync)),
-            TestCt);
+        Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/preview")).JobId);
+        return (await host.RunJobsAsync(stopping)).Summaries.LastOrDefault();
     }
 
-    private static ServiceProvider Scopes(
-        ILibrarySceneIdentityPort identities, SyncPreviewCache cache)
-        => new ServiceCollection()
-            .AddSingleton(identities)
-            .AddSingleton(cache)
-            .BuildServiceProvider();
+    private static Task<SyncPreviewRead> ReadAsync(WhisparrSyncHost host)
+        => host.GetAsync<SyncPreviewRead>("sync/preview");
 
-    private sealed class HeldScenes(
-        IEnumerable<string> held,
-        int? failOnCall = null,
-        IEnumerable<string>? recordingNoFile = null)
-    {
-        private readonly HashSet<string> _held = new(held, StringComparer.OrdinalIgnoreCase);
-
-        private readonly HashSet<string> _recordingNoFile =
-            new(recordingNoFile ?? [], StringComparer.OrdinalIgnoreCase);
-
-        public List<IReadOnlyCollection<string>> Asked { get; } = [];
-
-        public void NowHolds(IEnumerable<string> more) => _held.UnionWith(more);
-
-        public Task<IReadOnlyDictionary<string, WhisparrHeldCard>> AskAsync(
-            IReadOnlyList<string> foreignIds, CancellationToken ct)
-        {
-            ct.ThrowIfCancellationRequested();
-            Asked.Add([.. foreignIds]);
-            return Asked.Count == failOnCall
-                ? throw new HttpRequestException("nothing answered")
-                : Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(
-                    foreignIds.Where(_held.Contains).Distinct(StringComparer.Ordinal).ToDictionary(
-                        id => id,
-                        id => new WhisparrHeldCard(null, !_recordingNoFile.Contains(id)),
-                        StringComparer.Ordinal));
-        }
-    }
+    private static bool IsPart(SentRequest sent) => sent.Is(HttpMethod.Post, "movie/list");
 }
