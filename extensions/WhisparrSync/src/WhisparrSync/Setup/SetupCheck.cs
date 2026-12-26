@@ -65,7 +65,8 @@ internal sealed class SetupCheck(
             ? Warned(SetupCheckKind.MetadataServer, MetadataServerReason(read))
             : NotRun(SetupCheckKind.MetadataServer));
 
-        var roots = await libraryPaths.RootFolderItemsAsync(instance, items, ct).ConfigureAwait(false);
+        var roots = await libraryPaths.ReadAsync(instance, ct).ConfigureAwait(false);
+        items.AddRange(roots.Items);
 
         // Recorded where the folder section reads it, because a run, which records the same
         // refusals, cannot start while a root fails. Without this the section never offers the path.
@@ -74,10 +75,27 @@ internal sealed class SetupCheck(
 
         var naming = (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Value;
         var mediaManagement = (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Value;
-        items.Add(RenameFoldersReason(mediaManagement) is { } movesFiles
+
+        // With the automatic rename of folders on, each refresh of a scene moves its file to the folder
+        // the instance composes, which takes a linked name out of the folder this product made for it.
+        // It does so with both naming flags off.
+        items.Add(FlagReason(
+                mediaManagement?.RenamesFolders,
+                wanted: false,
+                SetupFailureReason.RenameFoldersOn,
+                SetupFailureReason.RenameFoldersUnreadable) is { } movesFiles
             ? Item(SetupCheckKind.Renaming, movesFiles)
             : Warned(SetupCheckKind.Renaming, RenamingReason(renamerActive, naming)));
-        items.Add(Item(SetupCheckKind.HardLinks, HardLinkReason(mediaManagement)));
+
+        // Without hard links every attached file is copied in full: the import mode that links is
+        // labelled a copy, copies when it cannot link, and reports no distinct outcome for it.
+        items.Add(Item(
+            SetupCheckKind.HardLinks,
+            FlagReason(
+                mediaManagement?.LinksIntoPlace,
+                wanted: true,
+                SetupFailureReason.HardLinksOff,
+                SetupFailureReason.HardLinksUnreadable)));
 
         if (roots.Agreed.Count == 0)
         {
@@ -96,9 +114,15 @@ internal sealed class SetupCheck(
             SetupCheckKind.Callback,
             await CallbackReasonAsync(instance, ct).ConfigureAwait(false)));
 
+        // With Monitor New Items off, the instance adds the new scenes it finds for a monitored studio or
+        // performer unmonitored, so they never download.
         items.Add(Warned(
             SetupCheckKind.MonitorNewItems,
-            MonitorNewItemsReason((await instance.ReadHostSettingsAsync(ct).ConfigureAwait(false)).Value)));
+            FlagReason(
+                (await instance.ReadHostSettingsAsync(ct).ConfigureAwait(false)).Value,
+                wanted: true,
+                SetupFailureReason.MonitorNewItemsOff,
+                SetupFailureReason.MonitorNewItemsUnreadable)));
 
         return await ReadingAsync(items, naming, mediaManagement).ConfigureAwait(false);
 
@@ -116,54 +140,22 @@ internal sealed class SetupCheck(
                         renamerActive,
                         stored.Connection?.RenamingTurnedOff,
                         naming,
-                        RenameFoldersReason(mediaManagement) is SetupFailureReason.RenameFoldersOn),
+                        mediaManagement is { RenamesFolders: true }),
                     SelectionInput.MaxEntityIdsPerRequest,
                     SelectionInput.MaxSceneSearchIdsPerRequest));
         }
     }
 
-    /// <summary>Why the instance's Monitor New Items setting warns, or null where it is on.</summary>
-    /// <remarks>
-    /// With it off, the instance adds the new scenes it finds for a monitored studio or performer
-    /// unmonitored, so they never download.
-    /// </remarks>
-    private static SetupFailureReason? MonitorNewItemsReason(bool? monitorsNewItems)
-        => monitorsNewItems switch
+    // Null where the setting is as wanted. One that could not be read is a reason of its own, which is
+    // stricter than the instance's defaults: acting on a setting nobody read is how a silent full copy
+    // of the library happens.
+    private static SetupFailureReason? FlagReason(
+        bool? read, bool wanted, SetupFailureReason otherwise, SetupFailureReason unread)
+        => read switch
         {
-            true => null,
-            false => SetupFailureReason.MonitorNewItemsOff,
-            null => SetupFailureReason.MonitorNewItemsUnreadable,
-        };
-
-    /// <summary>Why the instance's hard-link setting fails the check, or null where it links.</summary>
-    /// <remarks>
-    /// Without the setting on, every attached file is copied in full: the import mode that links is
-    /// labelled a copy, copies when it cannot link, and reports no distinct outcome for it. An
-    /// unreadable setting therefore fails, which is stricter than the instance's default; acting on
-    /// a setting nobody read is how a silent full copy happens.
-    /// </remarks>
-    private static SetupFailureReason? HardLinkReason(MediaManagementSettings? settings)
-        => settings?.LinksIntoPlace switch
-        {
-            true => null,
-            false => SetupFailureReason.HardLinksOff,
-            null => SetupFailureReason.HardLinksUnreadable,
-        };
-
-    /// <summary>
-    /// Why the instance's automatic folder rename fails the check, or null where it is off.
-    /// </summary>
-    /// <remarks>
-    /// With it on, each refresh of a scene moves its file to the folder the instance composes, which
-    /// takes a linked name out of the folder this product made for it. It does so with both naming
-    /// flags off.
-    /// </remarks>
-    internal static SetupFailureReason? RenameFoldersReason(MediaManagementSettings? settings)
-        => settings?.RenamesFolders switch
-        {
-            true => SetupFailureReason.RenameFoldersOn,
-            false => null,
-            null => SetupFailureReason.RenameFoldersUnreadable,
+            null => unread,
+            { } flag when flag == wanted => null,
+            _ => otherwise,
         };
 
     /// <summary>
