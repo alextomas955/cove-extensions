@@ -251,20 +251,6 @@ export function cardStatusRefusalFor(kind: LibraryCardKind): LibraryPageRefusal 
   return refusals.get(kind) ?? "none";
 }
 
-/**
- * Why the page could not be answered for, or that it could, read across every kind.
- *
- * For the toolbar control only, which does not read which list page it is on. Every other surface
- * has a kind and reads `cardStatusRefusalFor`. A kind with no card on screen is left out, because its
- * reason belongs to a page the reader has left.
- */
-export function cardStatusRefusal(): LibraryPageRefusal {
-  for (const [kind, refusal] of refusals) {
-    if (refusal !== "none" && registeredCardCountFor(kind) > 0) return refusal;
-  }
-  return "none";
-}
-
 /** The source the cards of `kind` were last looked up in, or null before any answer named one. */
 export function cardStatusSource(kind: LibraryCardKind): MetadataSource | null {
   return sources.get(kind) ?? null;
@@ -283,11 +269,4 @@ export function readAnsweredCardStatuses(kind: LibraryCardKind): (LibraryCardRea
 /** How many cards of `kind` have registered an identifier. */
 export function registeredCardCountFor(kind: LibraryCardKind): number {
   return coalescers.get(kind)?.registered() ?? 0;
-}
-
-/** How many cards have registered an identifier, across every kind. */
-export function registeredCardCount(): number {
-  let held = 0;
-  for (const coalescer of coalescers.values()) held += coalescer.registered();
-  return held;
 }

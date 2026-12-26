@@ -6,7 +6,7 @@
  *
  * `enabled` gates the count the way it gates a badge's read.
  */
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { LibraryCardKind, MetadataSource } from "../wire";
 import {
@@ -26,6 +26,8 @@ export interface LibraryTallyState {
   readonly registered: number;
   /** How many of them the read has answered for. */
   readonly answered: number;
+  /** Whether the cards of the page have had the time to mount their badges. */
+  readonly settled: boolean;
   /** The source the cards were looked up in, or null before an answer named one. */
   readonly source: MetadataSource | null;
   /** Why the page could not be answered for, or "none" where it was. */
@@ -36,6 +38,7 @@ const NOTHING: LibraryTallyState = {
   tally: tallyReadings([]),
   registered: 0,
   answered: 0,
+  settled: false,
   source: null,
   refusal: "none",
 };
@@ -44,6 +47,18 @@ export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): Librar
   // Subscribed over the version rather than over the answers. A snapshot of the answers is a fresh
   // array on every read, which the subscription cannot compare and so re-renders forever.
   useSyncExternalStore(subscribeCardStatus, cardStatusVersion);
+
+  // A badge registers in its own effect, so a count read as the status turns on is the count of
+  // badges that had not mounted yet.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const settle = setTimeout(() => {
+      setSettled(enabled);
+    });
+    return () => {
+      clearTimeout(settle);
+    };
+  }, [enabled]);
 
   if (!enabled) {
     return NOTHING;
@@ -56,6 +71,7 @@ export function useLibraryTally(kind: LibraryCardKind, enabled: boolean): Librar
     tally: tallyReadings(answers),
     registered: registeredCardCountFor(kind),
     answered: answers.length,
+    settled,
     source: cardStatusSource(kind),
     refusal: cardStatusRefusalFor(kind),
   };

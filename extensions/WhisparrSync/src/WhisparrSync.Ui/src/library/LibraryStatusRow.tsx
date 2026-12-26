@@ -41,7 +41,6 @@ import {
 } from "./libraryTallyLogic";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useLibraryTally } from "./useLibraryTally";
-import { useRegistrationsSettled } from "./WhisparrLibraryToggle";
 
 const SENTENCE_CLASS = "text-xs text-secondary";
 
@@ -96,8 +95,7 @@ function LibraryStatusRow({
   listKey,
 }: Props & { kind: LibraryCardKind }) {
   const on = useLibraryStatusOn();
-  const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
-  const settled = useRegistrationsSettled(on);
+  const { tally, registered, answered, settled, source, refusal } = useLibraryTally(kind, on);
   const setupAgain = useSetupReadAgain();
   const [helpOpen, setHelpOpen] = useState(false);
 

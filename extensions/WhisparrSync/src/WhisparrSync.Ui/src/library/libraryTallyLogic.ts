@@ -24,8 +24,8 @@ import type { LibraryPageRefusal } from "./cardStatusStore";
 
 /**
  * What the library surfaces read of the list context the host spreads as top-level props. A list
- * inside a detail page passes its key and no loading flag, because the host draws its toolbar only
- * once the list has loaded. A list page passes the flag and no key.
+ * inside a detail page passes its list key and no loading flag, because the host draws its toolbar
+ * only once the list has loaded. A list page passes the flag and no list key.
  */
 export interface ListContext {
   readonly totalCount: number;
@@ -103,14 +103,12 @@ export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boole
 };
 
 /**
- * Where the status shows, while the host reports cards on the page and none of them mounted a badge.
+ * Where the status shows, for a page on which no card mounted a badge while the host reports some.
  * That is a display mode with no card slot, or a group with no video among its items. Null on any
  * other page, and on a page with no cards, such as a filter that matched nothing.
  */
-export function noCardSlotSentence(
-  page: ListContext & { readonly registered: number },
-): string | null {
-  if (page.registered > 0 || page.isLoading === true || page.totalCount === 0) return null;
+export function noCardSlotSentence(page: ListContext): string | null {
+  if (page.isLoading === true || page.totalCount === 0) return null;
   return page.listKey === "groupitems"
     ? NO_PLACE_FOR_A_GROUP_ITEM_STATUS_HERE
     : NO_PLACE_FOR_A_CARD_STATUS_HERE;
