@@ -51,7 +51,8 @@ public static class SyncPreviewJob
             }
 
             var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
-            var counted = await CompareScenesAsync(identities, aimed, ct).ConfigureAwait(false);
+            var counted = await CompareScenesAsync(
+                identities, aimed, services.GetRequiredService<TimeProvider>(), ct).ConfigureAwait(false);
 
             services.GetRequiredService<SyncPreviewCache>().Hold(aimed.Instance, counted);
             return counted;
@@ -81,6 +82,7 @@ public static class SyncPreviewJob
     private static async Task<SyncPreviewView> CompareScenesAsync(
         LibrarySceneIdentityPort identities,
         SyncPreviewAiming aimed,
+        TimeProvider clock,
         CancellationToken ct)
     {
         var notYetThere = 0;
@@ -120,7 +122,7 @@ public static class SyncPreviewJob
             alreadyThere,
             await identities.CountUnidentifiedAsync(aimed.Source, ct).ConfigureAwait(false),
             withNoFileRecorded,
-            DateTimeOffset.UtcNow,
+            clock.GetUtcNow(),
             aimed.Source,
             aimed.Endpoint);
 
