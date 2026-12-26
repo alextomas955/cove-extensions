@@ -34,7 +34,7 @@ import {
   SEARCH_ALL_MONITORED_DETAIL,
   searchAllMonitoredConfirmation,
 } from "./monitoringCopy";
-import { describeMonitorRefusal } from "./monitorRefusalLogic";
+import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
 import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
 import { membersOf } from "../common/lib/totalTableLogic";
 

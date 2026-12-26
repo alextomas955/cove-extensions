@@ -252,6 +252,20 @@ export const TRY_AGAIN = "Try again";
 export const INSTANCE_REFUSED =
   "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 
+/** An action on a studio or performer page that Whisparr declined. */
+export const CHANGE_WAS_REFUSED =
+  "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
+
+/** Whisparr answered, and its answer does not say which metadata source it uses. */
+export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
+
+/** The instance answered, and holds no such entry. */
+export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
+
+/** The change was accepted, and the read taken straight after it does not report it. */
+export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
+  "Whisparr accepted the change but does not show it yet. Reload the page.";
+
 /** Whisparr answered a read with a refusal. */
 export const WHISPARR_REFUSED_THE_READ =
   "Whisparr refused the request. The reason is in Whisparr's System → Log Files.";

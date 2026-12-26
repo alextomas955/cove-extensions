@@ -74,10 +74,6 @@ export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
 /** The result line after Whisparr took a search for everything it monitors for one entity. */
 export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";
 
-/** An action on a studio or performer page that Whisparr declined. */
-export const CHANGE_WAS_REFUSED =
-  "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
-
 export const ACTION_ADD_ALL_MISSING = "Add my scenes";
 
 export const ACTION_REFLECT_OWNED = "Link my files";
@@ -94,16 +90,6 @@ export const LINK_MY_FILES_DETAIL =
 
 /** What a Search all monitored row does, on every surface that offers it. */
 export const SEARCH_ALL_MONITORED_DETAIL = "Whisparr searches now and downloads what it finds.";
-
-/** Whisparr answered, and its answer does not say which metadata source it uses. */
-export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
-
-/** The instance answered, and holds no such entry. */
-export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
-
-/** The change was accepted, and the read taken straight after it does not report it. */
-export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
-  "Whisparr accepted the change but does not show it yet. Reload the page.";
 
 /**
  * A chosen row and the selection it covers, heading its confirmation and its result. The scope and
