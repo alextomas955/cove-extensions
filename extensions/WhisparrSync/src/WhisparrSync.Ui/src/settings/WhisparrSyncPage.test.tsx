@@ -853,6 +853,40 @@ test("the Import webhook row tries the address typed into it, and keeps the addr
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("an edited webhook URL stays while its part and its row are closed, until a registration at a new address", async () => {
+  const user = await openPage();
+  const url = () => screen.getByLabelText<HTMLInputElement>("Webhook URL");
+  const openRow = () => user.click(screen.getByRole("button", { name: "Change Import webhook" }));
+  const pressByHand = () => user.click(screen.getByRole("button", { name: BY_HAND }));
+  await openRow();
+  await pressByHand();
+  const typed = "http://proxy/callback";
+  await user.clear(url());
+  expect(url().value).toBe("");
+  await user.type(url(), typed);
+
+  await pressByHand();
+  await pressByHand();
+  expect(url().value).toBe(typed);
+
+  await user.click(screen.getByRole("button", { name: "Close Import webhook" }));
+  await openRow();
+  await pressByHand();
+  expect(url().value).toBe(typed);
+
+  onRoute("POST", "callback/register", CALLBACK);
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
+  await screen.findByText("Whisparr reaches Cove at http://cove:5073.");
+  expect(url().value).toBe(typed);
+
+  const moved = "http://moved:5073/callback";
+  onRoute("POST", "callback/register", { ...CALLBACK, registeredAddress: moved });
+  await user.click(screen.getByRole("button", { name: "Try this address" }));
+  await waitFor(() => {
+    expect(url().value).toBe(moved);
+  });
+});
+
 test("the Import webhook row says that Whisparr reaches Cove once the address works, until another is typed", async () => {
   const reached = "Whisparr reaches Cove at http://cove:5073.";
   onRoute("POST", "callback/register", CALLBACK);

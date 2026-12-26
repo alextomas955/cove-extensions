@@ -29,6 +29,8 @@ function form(overrides: Partial<UseRegistration> = {}, connectionReason: string
       readFailed: false,
       address: null,
       editAddress: () => undefined,
+      typedUrl: null,
+      editUrl: () => undefined,
       discardAddress: () => undefined,
       press: { kind: "atRest" },
       answer: null,
@@ -129,18 +131,6 @@ test("with no clipboard a copy reports the failure beside its control, and shows
   ).toBeDefined();
   // The answer asks the reader to select the value, so the value has to be there to select.
   expect(within(rowOf("Copy header value")).getByText(REGISTERED.secret)).toBeDefined();
-});
-
-test("an edited URL gives way to the address of a new registration", async () => {
-  const { rerender } = render(form());
-  await openByHand();
-  const url = () => screen.getByLabelText<HTMLInputElement>("Webhook URL").value;
-  await userEvent.type(screen.getByLabelText("Webhook URL"), "x");
-  expect(url()).toBe(`${REGISTERED.registeredAddress}x`);
-
-  rerender(form({ view: { ...REGISTERED, registeredAddress: "http://moved:5073/callback" } }));
-
-  expect(url()).toBe("http://moved:5073/callback");
 });
 
 test("the header a webhook added by hand needs is shown with its value masked and a control to copy it", async () => {

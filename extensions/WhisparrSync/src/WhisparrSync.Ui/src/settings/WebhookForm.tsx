@@ -16,7 +16,6 @@ import {
   VALUE_MONO_CLASS,
 } from "@cove-extensions/ui-shared";
 
-import type { CallbackView } from "../wire";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
@@ -148,8 +147,12 @@ export function WebhookForm({
             )}
           </Field>
           <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
-            {/* Its own part per address, so an edit of the URL does not outlast a new address. */}
-            <ByHand key={view?.registeredAddress} view={view} whisparrBase={whisparrBase} />
+            {/* Its own part per address, so what a copy came to does not outlast a new address. */}
+            <ByHand
+              key={view?.registeredAddress}
+              registration={registration}
+              whisparrBase={whisparrBase}
+            />
           </Disclosure>
         </>
       )}
@@ -164,10 +167,11 @@ interface CopyResult {
 }
 
 function ByHand({
-  view,
+  registration,
   whisparrBase,
-}: Readonly<{ view: CallbackView | null; whisparrBase: string }>) {
-  const [url, setUrl] = useState(view?.registeredAddress ?? "");
+}: Readonly<{ registration: UseRegistration; whisparrBase: string }>) {
+  const { view, typedUrl, editUrl } = registration;
+  const url = typedUrl ?? view?.registeredAddress ?? "";
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
   // Without a clipboard the reader copies the value from the page, so it has to be on the page.
   const secretShown = copyResult?.target === "secret" && !copyResult.copied;
@@ -197,7 +201,7 @@ function ByHand({
                 describedBy={describedBy}
                 value={url}
                 onChange={(next) => {
-                  setUrl(next);
+                  editUrl(next);
                   // The outcome is about the URL that was copied.
                   setCopyResult(null);
                 }}

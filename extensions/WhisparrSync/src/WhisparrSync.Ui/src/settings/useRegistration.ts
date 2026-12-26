@@ -30,6 +30,8 @@ export function useRegistration() {
 
   // Null until the field is edited. Once it is, a later answer must not type over it.
   const [typedAddress, setTypedAddress] = useState<string | null>(null);
+  // The same for the URL to add by hand. It is about the address registered while it was typed.
+  const [typedUrl, setTypedUrl] = useState<string | null>(null);
   // Kept across the next request, so the addresses already tried stay listed while another runs.
   const [answer, setAnswer] = useState<CallbackView | null>(null);
 
@@ -41,6 +43,7 @@ export function useRegistration() {
       // A registration that took is stored, so the answer's address is authoritative again.
       // One that did not is not stored, and what was typed stays to be corrected.
       if (isStored(answered)) setTypedAddress(null);
+      if (answered.registeredAddress !== query.data?.registeredAddress) setTypedUrl(null);
       queryClient.setQueryData(whisparrSyncGetCallbackStatusQueryKey(), answered);
     },
     // The server drops its held setup reading once the registration has answered, whatever it
@@ -65,6 +68,9 @@ export function useRegistration() {
     /** The address typed to try, or null until the field is edited. */
     address: typedAddress,
     editAddress: setTypedAddress,
+    /** The webhook URL typed over the one to add by hand, or null until it is edited. */
+    typedUrl,
+    editUrl: setTypedUrl,
     /** Puts back the address Cove holds, and drops the answer to the last registration. */
     discardAddress: () => {
       setTypedAddress(null);
