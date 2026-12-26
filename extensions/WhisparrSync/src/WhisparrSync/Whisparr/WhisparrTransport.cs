@@ -206,7 +206,7 @@ internal sealed class WhisparrTransport(
             using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
             return new WhisparrResponse(
                 (int)response.StatusCode,
-                response.Content.Headers.ContentType?.ToString(),
+                ContentType: null,
                 await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
         });
 
