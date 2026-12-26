@@ -81,7 +81,9 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // After a failure too: Exclude can unmonitor the scene and then get no answer. Not awaited: the
     // controls are released when the verb is answered, not when the read lands.
     onSettled: markStale,
-    onError: rereadSetup,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
   });
 
   const link = useMutation({
@@ -94,7 +96,9 @@ export function useSceneDetail(coveId: number): SceneDetail {
       if (started === null) return;
       whenFollowedRunEnds(queryClient, started, markStale);
     },
-    onError: rereadSetup,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
   });
   const jobId = link.data?.jobId ?? null;
 

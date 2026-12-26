@@ -151,9 +151,6 @@ export const ADDING_SCENES_DOWNLOADS_NOTHING = "This does not monitor or downloa
 /** The control that asks Whisparr for the scenes of an entity it already has. */
 export const ADD_ALL_SCENES_TO_WHISPARR = "Add all scenes to Whisparr";
 
-/** The request did not take, said beside the control that sent it. */
-export const LIST_EVERY_SCENE_DID_NOT_TAKE = "Whisparr did not add the scenes. Try again.";
-
 /** Heads the notice while Whisparr adds the entity's scenes. */
 export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
 
@@ -189,15 +186,6 @@ export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
  */
 export function addsWithoutMonitoring(entity: string): string {
   return `Whisparr adds ${entity} and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded.`;
-}
-
-/** The instance declares no profile or no root, so no add could be composed. */
-export const WHISPARR_HOLDS_NO_ADD_DEFAULTS =
-  "Whisparr needs a quality profile and a root folder. Add them in Whisparr's Settings → Profiles and Whisparr's Settings → Media Management.";
-
-/** The add was sent and did not take, said on the control that sent it. */
-export function entityWasNotAdded(entity: string): string {
-  return `Whisparr did not add ${entity}. Nothing was changed. Try again.`;
 }
 
 /** Whisparr took the change, and the read after it did not show the entity as monitored. */

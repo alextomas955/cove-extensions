@@ -92,7 +92,9 @@ export function useSyncLibrary() {
     onSuccess: (enqueued) => {
       if (enqueued.jobId !== null) void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
     },
-    onError: rereadSetup,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
   });
   const syncJob = startRun.data?.jobId ?? null;
 

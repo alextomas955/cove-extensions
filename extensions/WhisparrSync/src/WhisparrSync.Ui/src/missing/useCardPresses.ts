@@ -63,7 +63,7 @@ export function useCardPresses(
       cardIs(providerSceneId, { kind: "answered", sent: verb, answer });
     },
     onError: (error, { verb, providerSceneId }) => {
-      rereadSetup(error);
+      void rereadSetup(error);
       cardIs(providerSceneId, failedPressOf(verb, error));
     },
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.

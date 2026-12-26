@@ -66,7 +66,7 @@ export function useMissingRun(
       if (answer.jobId !== null) whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
     },
     onError: (error, run) => {
-      rereadSetup(error);
+      void rereadSetup(error);
       dispatch({ type: "runPress", press: failedPressOf(run, error) });
     },
   });
