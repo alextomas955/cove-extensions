@@ -126,6 +126,22 @@ public sealed class AddDefaultsProjectorTests
             Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
     }
 
+    [Theory]
+    [InlineData(
+        """[{"path":"/gone","accessible":false},{"path":"/films","accessible":true},{"path":"/more","accessible":true}]""",
+        "/films")]
+    [InlineData(
+        """[{"path":"/films","accessible":true},{"path":"/more","accessible":true}]""", "/films")]
+    [InlineData(
+        """[{"path":"/gone","accessible":false},{"path":"/away","accessible":false}]""", "/gone")]
+    [InlineData("""[{"path":"/films"},{"path":"/more","accessible":true}]""", "/films")]
+    public void TheRootFolderTakenIsTheFirstAvailableOneAndTheFirstOneWhereNoneIs(
+        string offered, string expected)
+    {
+        Assert.Equal(
+            expected, Offered(MonitorHost.UnsortedProfiles, offered).Defaults?.RootFolderPath);
+    }
+
     // An instance that offers nothing is a different fact from one that dropped the chosen profile.
     [Fact]
     public void AnEmptyListIsTheSameStopWhateverWasChosen()

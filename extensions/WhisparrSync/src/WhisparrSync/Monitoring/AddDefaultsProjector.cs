@@ -90,7 +90,7 @@ internal static class AddDefaultsProjector
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
         }
 
-        if (FirstRootFolderIn(rootFolders) is not { } rootFolder)
+        if (RootFolderIn(rootFolders) is not { } rootFolder)
         {
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
         }
@@ -105,12 +105,18 @@ internal static class AddDefaultsProjector
         return AddDefaultsResolution.At(new AddDefaults(chosen?.Id ?? firstProfile.Id, rootFolder));
     }
 
-    // What an add names where no file decides a root folder, in the order the instance lists them.
-    private static string? FirstRootFolderIn(string? body)
-        => WhisparrPayloadReader.ArrayIn(body) is { Count: > 0 } offered
-            && offered[0] is JsonObject row
-            && WhisparrPayloadReader.Text(row, "path") is { } path
-            && !string.IsNullOrWhiteSpace(path)
-                ? path
-                : null;
+    // What an add names where no file decides a root folder, in the order the instance lists them. One
+    // the instance cannot reach is named only where it reaches none of them.
+    private static string? RootFolderIn(string? body)
+    {
+        var offered = (WhisparrPayloadReader.ArrayIn(body) ?? [])
+            .OfType<JsonObject>()
+            .Where(row => !string.IsNullOrWhiteSpace(WhisparrPayloadReader.Text(row, "path")))
+            .ToList();
+
+        var taken = offered.Find(row => WhisparrPayloadReader.Flag(row, "accessible") is not false)
+            ?? offered.FirstOrDefault();
+
+        return taken is null ? null : WhisparrPayloadReader.Text(taken, "path");
+    }
 }
