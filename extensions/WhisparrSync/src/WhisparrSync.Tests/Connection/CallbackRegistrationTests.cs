@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WhisparrSync.Connection;
@@ -189,6 +190,27 @@ public sealed class CallbackRegistrationTests
         Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal("", await StoredHostAsync(host));
+    }
+
+    // The key can be cleared between the setup check of the route and the registration. An answer
+    // without a refusal reads as a webhook that Whisparr has.
+    [Fact]
+    public async Task ARegistrationThatFindsNoConnectionSaysThatNothingWasSent()
+    {
+        await using var host = await StartAsync();
+        await RegisterAsync(host, ThirdOfMachine);
+        await host.GetAsync<SetupCheckView>("setup");
+        await using (var db = host.NewContext())
+        {
+            await db.Set<WhisparrCredentialEntity>().ExecuteUpdateAsync(
+                row => row.SetProperty(stored => stored.ApiKey, ""), Ct);
+        }
+
+        host.Whisparr.Forget();
+        var view = await RegisterAsync(host, FirstOfMachine);
+
+        Assert.Equal(new(RegistrationRefusalKind.NotSent, null, false), view.Refusal);
+        Assert.Empty(host.Whisparr.Requests);
     }
 
     [Fact]

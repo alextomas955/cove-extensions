@@ -50,9 +50,9 @@ internal sealed record TreeBuild(
 /// about two moments, and the link itself already refuses to overwrite.
 /// </para>
 /// <para>
-/// One instance per run, which is one per scope. It remembers which tree roots it has written the host's ignore file at, so
-/// a run over an entity per scene writes one per library root rather than one per entity. The set
-/// is bounded by the configured root count.
+/// One instance per run, which is one per scope. It remembers which tree roots it has written the
+/// host's ignore file at, so a run over an entity per scene writes one per library root rather than
+/// one per entity. The set is bounded by the configured root count.
 /// </para>
 /// </remarks>
 internal sealed class TreeReconcileStep(LibraryRoots libraryRoots, FileRefusalLog refusals)

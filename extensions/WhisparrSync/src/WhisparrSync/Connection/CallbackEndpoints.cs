@@ -63,7 +63,10 @@ internal static class CallbackEndpoints
         // request.
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
-            return TypedResults.Ok(before);
+            return TypedResults.Ok(before with
+            {
+                Refusal = new RegistrationRefusal(RegistrationRefusalKind.NotSent, null, false),
+            });
         }
 
         var candidates = registrar.CandidatesFor(

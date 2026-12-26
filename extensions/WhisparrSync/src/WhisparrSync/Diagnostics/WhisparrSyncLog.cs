@@ -24,7 +24,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2102, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a callback registration on Whisparr answered {WriteStatus} and the notification read back differently")]
+        Message = "[WhisparrSync] a callback registration on Whisparr answered {WriteStatus} and was not confirmed")]
     internal static partial void CallbackRegistrationDidNotTake(
         ILogger logger,
         int writeStatus);

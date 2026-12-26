@@ -7,7 +7,7 @@ namespace WhisparrSync.Linking;
 /// <summary>Logs why the file system refused what this extension asked of it.</summary>
 /// <remarks>
 /// One for each run, delivery and setup reading. A run over a library can be refused at every file, so
-/// each cause is logged once. The folder is one this extension composed, and no file name is logged.
+/// each cause is logged once, with the first folder it was met in. No file name is logged.
 /// </remarks>
 internal sealed class FileRefusalLog(ILogger<FileRefusalLog> log)
 {
