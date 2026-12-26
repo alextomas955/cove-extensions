@@ -45,7 +45,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         HttpClient http,
         ProviderEndpointPort endpoints,
         ProviderPacer pacer,
-        ILogger log)
+        ILogger<ThePornDbCatalogue> log)
     {
         _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;

@@ -76,6 +76,18 @@ public sealed class ProviderNameLookupTests
         }
     }
 
+    // The address is a setting, so another server can answer there.
+    [Theory]
+    [InlineData("[]", MissingRefusalKind.ProviderUnreachable)]
+    [InlineData("""{"data":{"queryPerformers":null}}""", MissingRefusalKind.NoProviderIdForEntity)]
+    public async Task ASearchOnStashDbThatIsAnsweredWithNoListRefuses(string answer, MissingRefusalKind refusal)
+    {
+        await using var host = await StartAsync(false, WhisparrEntityKind.Performer, "Mia Malkova");
+        host.Whisparr.Answering = sent => IsLookup(sent) ? WhisparrDouble.Json(HttpStatusCode.OK, answer) : null;
+
+        Assert.Equal(refusal, await RefusalAsync(host, WhisparrEntityKind.Performer));
+    }
+
     // Removed in Cove while its page was open.
     [Fact]
     public async Task AStudioThatIsNoLongerInCoveIsNotLookedUp()

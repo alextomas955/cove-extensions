@@ -77,6 +77,8 @@ public sealed class ProviderCountTests
     [InlineData(false, """{"data":{"queryScenes":{"count":null}}}""")]
     [InlineData(false, """{"data":{"queryScenes":null}}""")]
     [InlineData(false, """{"data":{"queryScenes":{"count":3000000000}}}""")]
+    [InlineData(false, "[]")]
+    [InlineData(false, "null")]
     [InlineData(true, """{"data":[]}""")]
     [InlineData(true, """{"data":[],"meta":{"total":null}}""")]
     [InlineData(true, """{"data":[],"meta":{"total":12.5}}""")]

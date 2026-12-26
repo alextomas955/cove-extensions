@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
@@ -21,22 +20,12 @@ internal static class ProviderServiceRegistration
         // everywhere.
         services
             .AddHttpClient<StashDbCatalogue>(client => client.Timeout = WhisparrTransport.RequestTimeout)
-            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler)
-            .AddTypedClient((client, provider) => new StashDbCatalogue(
-                client,
-                provider.GetRequiredService<ProviderEndpointPort>(),
-                provider.GetRequiredService<ProviderPacer>(),
-                provider.GetRequiredService<ILogger<StashDbCatalogue>>()));
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
 
         services
             .AddHttpClient<ThePornDbCatalogue>(client =>
                 client.Timeout = WhisparrTransport.RequestTimeout)
-            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler)
-            .AddTypedClient((client, provider) => new ThePornDbCatalogue(
-                client,
-                provider.GetRequiredService<ProviderEndpointPort>(),
-                provider.GetRequiredService<ProviderPacer>(),
-                provider.GetRequiredService<ILogger<ThePornDbCatalogue>>()));
+            .ConfigurePrimaryHttpMessageHandler(WhisparrTransport.CreateHandler);
 
         // The interface itself is not registered: a catalogue is asked for by source rather than
         // injected, so no call site can hold one before the instance's source has been read.
