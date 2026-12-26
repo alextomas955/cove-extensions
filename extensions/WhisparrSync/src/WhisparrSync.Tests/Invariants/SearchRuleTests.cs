@@ -56,6 +56,7 @@ public sealed class SearchRuleTests
             ["studio", "performer", "movie"],
             added => Assert.Contains(sent, one => one.Write.Is(HttpMethod.Post, added)
                 && SearchFlags.Any(flag => Flags(one.Write.Json, flag).Any())));
+        Assert.Contains(sent, one => ShowsPerformers(one.Write));
     }
 
     // What Cove or Whisparr starts, with nobody at the screen: a finished download, a library scan,
@@ -76,7 +77,8 @@ public sealed class SearchRuleTests
         await host.AddFileAsync(
             folder + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene, studio));
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
-        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
+        host.Whisparr.Holds(host.Whisparr.Knows(
+            ExampleLibrary.OtherScene, ExampleLibrary.Studio, [ExampleLibrary.Performer]));
         host.Whisparr.Answering = sent =>
         {
             if (sent.Is(HttpMethod.Get, "history"))
@@ -108,6 +110,8 @@ public sealed class SearchRuleTests
         // The worker reports a step that failed and goes on to the next.
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);
 
+        Assert.Contains(host.Whisparr.Writes, ShowsPerformers);
+
         Assert.DoesNotContain(host.Whisparr.Writes, IsSearch);
         Assert.All(host.Whisparr.Writes, write => Assert.False(AsksForASearch(write.Json), write.Body));
     }
@@ -119,9 +123,7 @@ public sealed class SearchRuleTests
     private static IEnumerable<(bool Held, bool Monitored, RouteCase Case, string Kind)> EveryRequest()
         => from holding in new (bool Held, bool Monitored)[] { (false, false), (true, true), (true, false) }
            from route in MountedRoutes.Cases
-           from kind in route.Route.Contains("{kind}", StringComparison.Ordinal)
-               ? new[] { "studio", "performer" }
-               : ["studio"]
+           from kind in route.Kinds
            select (holding.Held, holding.Monitored, route, kind);
 
     private static async Task DeliverAsync(WhisparrSyncHost host, string folder)
@@ -146,6 +148,10 @@ public sealed class SearchRuleTests
 
     private static bool IsSearch(SentRequest write)
         => CommandOf(write)?.EndsWith("Search", StringComparison.Ordinal) is true;
+
+    // The write that puts hidden performers on Whisparr's lists. A refresh of them follows it.
+    private static bool ShowsPerformers(SentRequest write)
+        => write.Is(HttpMethod.Put, "performer/editor") && write.Json!["visibility"] is not null;
 
     private static string? CommandOf(SentRequest write)
         => write.Is(HttpMethod.Post, "command") ? write.Json!["name"]!.GetValue<string>() : null;
