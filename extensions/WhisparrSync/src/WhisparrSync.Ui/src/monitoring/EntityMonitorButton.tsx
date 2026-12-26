@@ -19,7 +19,7 @@ import {
   type ChoiceRow,
   type RowIcon,
 } from "../common/ui/ChoiceOverlay";
-import { nameWithReason, OPEN_IN_WHISPARR, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { nameWithReason, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import {
   MONITOR_SCOPE_FACT,
   MONITOR_SCOPE_VALUE,
@@ -272,7 +272,6 @@ function EntityMonitorControl({
   const noticeRef = useRef<HTMLDivElement>(null);
 
   const view = monitoring.view;
-  const whisparrUrl = view?.whisparrUrl ?? null;
   const monitored = view?.monitored === true;
   const region = deriveAsyncRegionState(monitoring.read);
   const name = controlName(view, region.status === "failed");
@@ -329,11 +328,7 @@ function EntityMonitorControl({
           name={name}
           state={monitoring.readRefused ? null : menuState(view, region.status === "failed")}
           rows={openMenu.items.map((item, index, items) => choiceOf(item, index, items))}
-          links={
-            whisparrUrl === null
-              ? []
-              : [{ key: "whisparr", label: OPEN_IN_WHISPARR, href: whisparrUrl }]
-          }
+          whisparrUrl={view?.whisparrUrl}
           notice={menuNotice(openMenu.reason, outcome)}
           tryAgain={
             openMenu.offersReadAgain
