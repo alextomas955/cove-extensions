@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,8 +9,8 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
-using WhisparrSync.Missing;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -17,52 +18,50 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Monitoring;
 
 /// <summary>The routes that read and change whether Whisparr monitors one studio or performer.</summary>
-internal static class MonitoringEndpoints
+internal sealed class MonitoringEndpoints(
+    WhisparrTargets targets,
+    EntityMonitoring monitoring,
+    HeldEntityReader entities,
+    EntityJobs jobs,
+    IExtensionServiceScopeFactory scopes)
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/entity/{kind}/{coveId}/monitoring",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityMonitoring monitoring,
-             CancellationToken ct)
-                => ReadEntityMonitoringAsync(
-                    route, principal, targets, monitoring, ct))
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
+             MonitoringEndpoints routes, CancellationToken ct)
+                => routes.ReadAsync(route, principal, ct))
             .WithName("WhisparrSyncGetMonitoring")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
         endpoints.MapPost("/entity/{kind}/{coveId}/monitor",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
-             EntityMonitoring monitoring, CancellationToken ct)
-                => MonitorEntityAsync(
-                    route, request, principal, targets, entry, monitoring, ct))
+             ICurrentPrincipalAccessor principal, MonitoringEndpoints routes, CancellationToken ct)
+                => routes.MonitorAsync(route, request, principal, ct))
             .WithName("WhisparrSyncMonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/unmonitor",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityMonitoring monitoring,
-             CancellationToken ct)
-                => UnmonitorEntityAsync(
-                    route, principal, targets, monitoring, ct))
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
+             MonitoringEndpoints routes, CancellationToken ct)
+                => routes.UnmonitorAsync(route, principal, ct))
             .WithName("WhisparrSyncUnmonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/search-all-monitored",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, HeldEntityReader entities,
-             CancellationToken ct)
-                => SearchAllMonitoredEntityAsync(
-                    route, principal, targets, entities, ct))
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
+             MonitoringEndpoints routes, CancellationToken ct)
+                => routes.SearchAllMonitoredAsync(route, principal, ct))
             .WithName("WhisparrSyncSearchAllMonitored")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/scope",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
-             EntityMonitoring monitoring, CancellationToken ct)
-                => SetMonitorScopeAsync(
-                    route, request, principal, targets, entry, monitoring, ct))
+             ICurrentPrincipalAccessor principal, MonitoringEndpoints routes, CancellationToken ct)
+                => routes.SetScopeAsync(route, request, principal, ct))
             .WithName("WhisparrSyncSetMonitorScope")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -72,12 +71,10 @@ internal static class MonitoringEndpoints
     // table growing with the library.
     //
     // The read tier, checked before the store, so a principal without it causes no read.
-    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        ReadEntityMonitoringAsync(
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+        ReadAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -110,14 +107,11 @@ internal static class MonitoringEndpoints
     // holds keeps its own add defaults and reading them would invite sending them over a user's
     // values; then the defaults. An accepted monitor enqueues the reflect-owned run rather than
     // awaiting it, which would make the click as long as the entity.
-    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        MonitorEntityAsync(
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+        MonitorAsync(
             EntityRoute route,
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            MissingEntryAccess entry,
-            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -144,7 +138,7 @@ internal static class MonitoringEndpoints
             entity,
             target,
             request.Scope ?? MonitorScope.FutureScenes,
-            addCt => AddDefaultsResolver.ForEntityInRequestAsync(entry.Scopes, target, entity, addCt),
+            addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
         // Enqueued here and not in the resolved member the bulk path also reaches: a selection of a
@@ -154,7 +148,7 @@ internal static class MonitoringEndpoints
             view = view with
             {
                 JobId = await LinkEntityFilesJob.EnqueueAsync(
-                    entry.Jobs, entityKind, coveId, listedScenesUnmarked, ct).ConfigureAwait(false),
+                    jobs, entityKind, coveId, listedScenesUnmarked, ct).ConfigureAwait(false),
             };
         }
 
@@ -167,12 +161,10 @@ internal static class MonitoringEndpoints
     // Setting the flag false governs what a later catalogue addition does and retracts nothing
     // already wanted. An entity the instance does not hold is already not monitored, so that answers
     // the current state rather than a refusal and nothing is sent.
-    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        UnmonitorEntityAsync(
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+        UnmonitorAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -201,12 +193,10 @@ internal static class MonitoringEndpoints
     // default; the entity comes from the route segment and the instance's id from the stored
     // identity row. The entity is read first, so one the instance does not hold refuses instead of
     // sending.
-    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        SearchAllMonitoredEntityAsync(
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+        SearchAllMonitoredAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            HeldEntityReader entities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -258,14 +248,11 @@ internal static class MonitoringEndpoints
     //
     // A monitored studio set to its whole back catalogue starts the run a monitor at that scope
     // starts, because the instance leaves the scenes it already lists unmonitored either way.
-    private static async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
-        SetMonitorScopeAsync(
+    private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
+        SetScopeAsync(
             EntityRoute route,
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            MissingEntryAccess entry,
-            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -299,7 +286,7 @@ internal static class MonitoringEndpoints
             view = view with
             {
                 JobId = await LinkEntityFilesJob.EnqueueAsync(
-                    entry.Jobs, entityKind, coveId, markListed: true, ct).ConfigureAwait(false),
+                    jobs, entityKind, coveId, markListed: true, ct).ConfigureAwait(false),
             };
         }
 

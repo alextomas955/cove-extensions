@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
-using WhisparrSync.Missing;
+using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 
@@ -21,9 +22,8 @@ internal static class AddAllMissingEndpoints
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/add-all-missing",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             MissingEntryAccess entry, HeldEntityReader entities, CancellationToken ct)
-                => AddAllMissingEntityAsync(
-                    route, principal, targets, entry, entities, ct))
+             HeldEntityReader entities, EntityJobs jobs, IExtensionServiceScopeFactory scopes, CancellationToken ct)
+                => AddAllMissingEntityAsync(route, principal, targets, entities, jobs, scopes, ct))
             .WithName("WhisparrSyncAddAllMissing")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -37,8 +37,9 @@ internal static class AddAllMissingEndpoints
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
-            MissingEntryAccess entry,
             HeldEntityReader entities,
+            EntityJobs jobs,
+            IExtensionServiceScopeFactory scopes,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -64,7 +65,7 @@ internal static class AddAllMissingEndpoints
             target,
             entities,
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(
-                entry.Scopes, target, new MonitoredEntity(entityKind, coveId), addCt),
+                scopes, target, new MonitoredEntity(entityKind, coveId), addCt),
             ct).ConfigureAwait(false);
         if (resolved.Value is null)
         {
@@ -78,7 +79,7 @@ internal static class AddAllMissingEndpoints
         return TypedResults.Accepted(
             (string?)null,
             new AddAllMissingEnqueued(
-                await entry.Jobs.EnqueueAsync<AddMyScenesJob>(
+                await jobs.EnqueueAsync<AddMyScenesJob>(
                     new MonitoredEntity(entityKind, coveId),
                     AddAllMissingJob.JobId,
                     "Add my scenes",

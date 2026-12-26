@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -10,6 +11,7 @@ using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
@@ -19,15 +21,20 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Missing;
 
 /// <summary>The route that adds one studio or performer from its Missing tab.</summary>
-internal static class MissingTrackEndpoints
+internal sealed class MissingTrackEndpoints(
+    WhisparrTargets targets,
+    EntityIdentityPort identities,
+    EntityMonitoring monitoring,
+    EntityJobs jobs,
+    IExtensionServiceScopeFactory scopes,
+    InstanceCatalogueCache cache)
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
-             EntityMonitoring monitoring, CancellationToken ct)
-                => AddEntityAsync(route, request, principal, targets, entry, monitoring, ct))
+             ICurrentPrincipalAccessor principal, MissingTrackEndpoints routes, CancellationToken ct)
+                => routes.AddEntityAsync(route, request, principal, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -36,14 +43,11 @@ internal static class MissingTrackEndpoints
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    private static async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
             MissingEntryRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrTargets targets,
-            MissingEntryAccess entry,
-            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -72,26 +76,22 @@ internal static class MissingTrackEndpoints
 
         return TypedResults.Ok(
             request.Mode is MissingEntryMode.TrackOnly
-                ? await TrackEntityAsync(entityKind, coveId, target, source, entry, ct)
+                ? await TrackEntityAsync(entityKind, coveId, target, source, ct)
                     .ConfigureAwait(false)
                 : await MonitorEntityForItsCatalogueAsync(
-                    entityKind, coveId, ScopeOf(request.Mode), target, entry, monitoring, ct)
+                    entityKind, coveId, ScopeOf(request.Mode), target, ct)
                     .ConfigureAwait(false));
     }
 
     // The same operation the entity monitor button is carried out by, followed by the same
     // reflect-owned run, so the two cannot come to behave differently for one gesture.
-    private static async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
+    private async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
         WhisparrEntityKind kind,
         int coveId,
         MonitorScope scope,
         WhisparrTarget target,
-        MissingEntryAccess entry,
-        EntityMonitoring monitoring,
         CancellationToken ct)
     {
-        var (_, jobs, scopes, cache, _) = entry;
-
         var entity = new MonitoredEntity(kind, coveId);
         var (view, listedScenesUnmarked, _) = await monitoring.MonitorAsync(
             entity,
@@ -151,17 +151,14 @@ internal static class MissingTrackEndpoints
     // the root that holds most of its files, as every other add is. An entity the instance already
     // holds is turned into a tracked one where it stands. Either way the files the library already
     // holds are then linked, so the instance does not list the scenes the person owns as missing.
-    private static async Task<MissingTrackResult>
+    private async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
             int coveId,
             WhisparrTarget target,
             MetadataSource source,
-            MissingEntryAccess entry,
             CancellationToken ct)
     {
-        var (identities, jobs, scopes, cache, _) = entry;
-
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
             .ConfigureAwait(false);
