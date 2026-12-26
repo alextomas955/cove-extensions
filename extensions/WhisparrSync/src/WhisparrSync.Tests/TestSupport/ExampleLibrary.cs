@@ -14,8 +14,9 @@ internal static class ExampleLibrary
 
     public const string OtherScene = "33333333-3333-4333-8333-333333333332";
 
-    /// <param name="held">Whether Whisparr already holds and monitors all of it.</param>
-    public static async Task<WhisparrSyncHost> StartAsync(bool held)
+    /// <param name="held">Whether Whisparr already holds all of it.</param>
+    /// <param name="monitored">Whether Whisparr monitors what it holds.</param>
+    public static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)
     {
         var host = await WhisparrSyncHost.StartAsync();
         var folder = await host.FinishSetupAsync();
@@ -28,10 +29,10 @@ internal static class ExampleLibrary
         var other = host.Whisparr.Knows(OtherScene, Studio, [Performer], "Other Scene");
         if (held)
         {
-            host.Whisparr.HoldsStudio(Studio);
-            host.Whisparr.HoldsPerformer(Performer);
-            host.Whisparr.Holds(owned);
-            host.Whisparr.Holds(other);
+            host.Whisparr.HoldsStudio(Studio, monitored);
+            host.Whisparr.HoldsPerformer(Performer, monitored);
+            host.Whisparr.Holds(owned, monitored);
+            host.Whisparr.Holds(other, monitored);
         }
 
         return host;

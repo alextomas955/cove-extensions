@@ -26,7 +26,7 @@ public sealed class SearchRuleTests
         var failed = new ConcurrentBag<string>();
         await Parallel.ForEachAsync(EveryRequest(), Ct, async (drive, _) =>
         {
-            await using var host = await ExampleLibrary.StartAsync(drive.Held);
+            await using var host = await ExampleLibrary.StartAsync(drive.Held, drive.Monitored);
             using var request = drive.Case.Request(host, drive.Kind);
             using var answered = await host.Http.SendAsync(request, Ct);
             await host.RunJobsAsync();
@@ -114,15 +114,15 @@ public sealed class SearchRuleTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // Against a Whisparr that holds nothing yet and one that holds it all, because each skips what
-    // the other sends.
-    private static IEnumerable<(bool Held, RouteCase Case, string Kind)> EveryRequest()
-        => from held in new[] { false, true }
+    // Against a Whisparr that holds nothing yet, one that monitors it all and one that holds it all
+    // unmonitored, because each skips what another sends.
+    private static IEnumerable<(bool Held, bool Monitored, RouteCase Case, string Kind)> EveryRequest()
+        => from holding in new (bool Held, bool Monitored)[] { (false, false), (true, true), (true, false) }
            from route in MountedRoutes.Cases
            from kind in route.Route.Contains("{kind}", StringComparison.Ordinal)
                ? new[] { "studio", "performer" }
                : ["studio"]
-           select (held, route, kind);
+           select (holding.Held, holding.Monitored, route, kind);
 
     private static async Task DeliverAsync(WhisparrSyncHost host, string folder)
     {
