@@ -364,7 +364,7 @@ export async function chooseUpgradeBehavior(api, behavior) {
   expect(saved.status, `saving the upgrade behaviour failed: ${saved.text.slice(0, 300)}`).toBe(
     200,
   );
-  return saved.json?.upgradeBehavior;
+  return saved.json?.settings.upgradeBehavior;
 }
 
 /** Stops and starts the extension, which makes the background worker run again. */
