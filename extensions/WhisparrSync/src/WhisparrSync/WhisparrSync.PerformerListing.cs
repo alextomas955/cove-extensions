@@ -41,7 +41,7 @@ public sealed partial class WhisparrSync
         }
 
         var identity = await IdentityOfAsync(
-                services.GetRequiredService<IEntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
+                services.GetRequiredService<EntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
             .ConfigureAwait(false);
         if (identity.ForeignId is not { } foreignId)
         {
@@ -65,7 +65,7 @@ public sealed partial class WhisparrSync
         {
             scenes = await OwnedAmongAsync(
                     scenes,
-                    services.GetRequiredService<IOwnedScenePort>(),
+                    services.GetRequiredService<OwnedScenePort>(),
                     await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false),
                     ct)
                 .ConfigureAwait(false);
@@ -204,7 +204,7 @@ public sealed partial class WhisparrSync
     // The scenes the library holds, asked one chunk at a time as the missing surface asks them.
     private async Task<IReadOnlyList<WhisparrCatalogueScene>> OwnedAmongAsync(
         IReadOnlyList<WhisparrCatalogueScene> scenes,
-        IOwnedScenePort owned,
+        OwnedScenePort owned,
         string identityEndpoint,
         CancellationToken ct)
     {

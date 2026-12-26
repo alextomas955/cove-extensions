@@ -7,10 +7,16 @@ using WhisparrSync.Monitoring;
 namespace WhisparrSync.Missing;
 
 /// <summary>How many of an entity's videos carry no identifier from one source, out of how many.</summary>
-public sealed record VideosWithoutSourceId(int Count, int Total);
+internal sealed record VideosWithoutSourceId(int Count, int Total);
 
 /// <summary>What the library holds of the scenes one entity's catalogue lists.</summary>
-public interface IOwnedScenePort
+// Binds the base DbContext rather than the host's own context type: this extension compiles against
+// the host's entity assembly but not against the assembly that type lives in, and the host
+// registers its context resolvable as the base type.
+//
+// The query is narrowed on the page's own identifiers, so what one page costs does not grow with
+// what the library holds. There is no row cap: a cap truncates with no error.
+internal sealed class OwnedScenePort(DbContext db)
 {
     /// <summary>
     /// Which of <paramref name="providerSceneIds"/> the library holds under
@@ -24,28 +30,6 @@ public interface IOwnedScenePort
     /// provider's identifier reads as missing, and there is no bridge between the two.
     /// </para>
     /// </remarks>
-    Task<IReadOnlySet<string>> ReadOwnedAsync(
-        string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct);
-
-    /// <summary>
-    /// How many of the entity's videos carry no identifier from <paramref name="identityEndpoint"/>,
-    /// so none of them can be matched to a scene.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="kind"/> is neither a studio nor a performer.
-    /// </exception>
-    Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
-        WhisparrEntityKind kind, int coveId, string identityEndpoint, CancellationToken ct);
-}
-
-// Binds the base DbContext rather than the host's own context type: this extension compiles against
-// the host's entity assembly but not against the assembly that type lives in, and the host
-// registers its context resolvable as the base type.
-//
-// The query is narrowed on the page's own identifiers, so what one page costs does not grow with
-// what the library holds. There is no row cap: a cap truncates with no error.
-internal sealed class OwnedScenePort(DbContext db) : IOwnedScenePort
-{
     public async Task<IReadOnlySet<string>> ReadOwnedAsync(
         string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
     {
@@ -82,6 +66,13 @@ internal sealed class OwnedScenePort(DbContext db) : IOwnedScenePort
             .ToHashSet(StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// How many of the entity's videos carry no identifier from <paramref name="identityEndpoint"/>,
+    /// so none of them can be matched to a scene.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="kind"/> is neither a studio nor a performer.
+    /// </exception>
     public async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
         WhisparrEntityKind kind, int coveId, string identityEndpoint, CancellationToken ct)
     {

@@ -47,7 +47,7 @@ internal sealed class BackstopPass(
     ImportCore core,
     TimeProvider clock,
     ImportFollowUp followUp,
-    ICoveLibraryPort library,
+    CoveLibraryPort library,
     BackstopRefusalTrail trail)
 {
     // Caps one response, not the walk. The walk's bound is the stored mark: capping the page count

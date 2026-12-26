@@ -156,7 +156,7 @@ internal sealed class SceneTreeLinking(
         var scene = new RegisteredScene(entityId, addressed.OnInstance);
         var linked = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
         var inLibrary = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-        var names = tree.Links.NamesIn(addressed.EntityFolder).ToList();
+        var names = TreeLinkPort.NamesIn(addressed.EntityFolder).ToList();
         var recorded = names.Contains(heldFile, StringComparer.Ordinal);
         foreach (var (name, file) in ComposedLinks(addressed.EntityFolder, names, onlyFile))
         {
@@ -202,14 +202,14 @@ internal sealed class SceneTreeLinking(
         return unread;
     }
 
-    private IEnumerable<(string Name, ProbedLink File)> ComposedLinks(
+    private static IEnumerable<(string Name, ProbedLink File)> ComposedLinks(
         string folder, IReadOnlyList<string> names, string? onlyFile)
     {
-        var only = onlyFile is null ? null : tree.Links.Identify(onlyFile);
+        var only = onlyFile is null ? null : TreeLinkPort.Identify(onlyFile);
         foreach (var name in names)
         {
             if (PathCandidateGuard.CandidateUnder(folder, name) is { } path
-                && tree.Links.Identify(path) is { } file
+                && TreeLinkPort.Identify(path) is { } file
                 && TreePathGuard.IsComposedName(name, file.Identity)
                 && (onlyFile is null || file.Equals(only)))
             {

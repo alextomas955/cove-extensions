@@ -19,7 +19,7 @@ public sealed partial class WhisparrSync
     private void MapAddAllMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(AddAllMissingRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              BackgroundWork work, CancellationToken ct)
                 => AddAllMissingEntityAsync(
                     route, principal, whisparr, identities, work, ct))
@@ -37,7 +37,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {
@@ -94,7 +94,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {

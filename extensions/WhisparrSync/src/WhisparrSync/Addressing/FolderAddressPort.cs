@@ -110,8 +110,8 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
 /// </para>
 /// </remarks>
 internal sealed class FolderAddressPort(
-    ISampleFilePort samples,
-    ICoveLibraryPort library,
+    SampleFilePort samples,
+    CoveLibraryPort library,
     ReportedRootPort instanceRoots,
     OptionsStore options,
     FolderAgreementCache cache,

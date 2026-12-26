@@ -121,7 +121,7 @@ public sealed partial class WhisparrSync
 
             await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
-                var library = services.GetRequiredService<ICoveLibraryPort>();
+                var library = services.GetRequiredService<CoveLibraryPort>();
                 foreach (var download in downloads)
                 {
                     if (!ct.IsCancellationRequested

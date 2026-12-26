@@ -330,11 +330,10 @@ public sealed class SetupCheckTests
         await using var host = await WhisparrSyncHost.StartAsync();
         var folder = host.AddLibraryFolder();
         await host.AddFileAsync(folder + "/held/scene.mp4");
-        var links = new TreeLinkPort();
         var tree = TreePathGuard.TreeRootUnder(folder)!;
-        Assert.True(links.WriteIgnore(tree));
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
         var ignoreFile = TreePathGuard.IgnoreFileIn(tree)!;
-        for (var names = 1; links.Link(ignoreFile, $"{tree}/{names}") is LinkOutcome.Linked; names++)
+        for (var names = 1; TreeLinkPort.Link(ignoreFile, $"{tree}/{names}") is LinkOutcome.Linked; names++)
         {
             Assert.SkipWhen(names == 100_000, "this disk gives one file any number of names");
         }

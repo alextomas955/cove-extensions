@@ -19,7 +19,7 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost(SceneLinkFileRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, BackgroundWork work, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, BackgroundWork work, CancellationToken ct)
                 => LinkSceneFileAsync(
                     coveId, principal, whisparr, sceneCards, work, ct))
             .WithName("WhisparrSyncLinkSceneFile")
@@ -35,7 +35,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             BackgroundWork work,
             CancellationToken ct)
     {
@@ -79,7 +79,7 @@ public sealed partial class WhisparrSync
     // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run
     // for its studio or one of its performers.
     private async Task<string> EnqueueSceneLinkAsync(
-        BackgroundWork work, ILibraryCardIdentityPort sceneCards, int coveId, string remoteId,
+        BackgroundWork work, LibraryCardIdentityPort sceneCards, int coveId, string remoteId,
         CancellationToken ct)
     {
         var (jobs, scopes, _) = work;

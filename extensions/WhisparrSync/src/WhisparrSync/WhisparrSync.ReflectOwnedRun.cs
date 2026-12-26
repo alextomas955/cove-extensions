@@ -243,7 +243,7 @@ public sealed partial class WhisparrSync
             entity.Kind,
             entity.CoveId,
             target,
-            services.GetRequiredService<IEntityIdentityPort>(),
+            services.GetRequiredService<EntityIdentityPort>(),
             _log,
             ct).ConfigureAwait(false);
         if (reading.Held is not { } held)

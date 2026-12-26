@@ -19,7 +19,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             IServiceScopeFactory scopes,
             CancellationToken ct)
     {
@@ -47,7 +47,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget? known,
         SceneExclusionReading? selection,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         IServiceScopeFactory scopes,
         CancellationToken ct)
     {
@@ -103,7 +103,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -128,7 +128,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -156,7 +156,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -182,7 +182,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget? known,
         IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -240,7 +240,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -263,7 +263,7 @@ public sealed partial class WhisparrSync
         int coveId,
         MonitoringTarget? known,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -300,7 +300,7 @@ public sealed partial class WhisparrSync
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -329,7 +329,7 @@ public sealed partial class WhisparrSync
         SceneExclusionReading? selection,
         bool monitoredOnly,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;

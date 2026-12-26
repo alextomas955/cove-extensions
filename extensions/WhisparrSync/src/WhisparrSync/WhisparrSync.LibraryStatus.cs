@@ -22,7 +22,7 @@ public sealed partial class WhisparrSync
         endpoints.MapPost(LibraryStatusRoute,
             (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
              WhisparrAccess whisparr,
-             LibraryStatusPort cards, ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => ReadLibraryStatusAsync(
                     kind, request, principal, whisparr, cards, sceneCards, ct))
             .WithName("WhisparrSyncGetLibraryStatus")
@@ -39,7 +39,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             LibraryStatusPort cards,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasReadPermission(principal))
@@ -102,7 +102,7 @@ public sealed partial class WhisparrSync
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
             LibraryStatusPort cards,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             MonitoringTarget target,
             MetadataSource source,
             IReadOnlyList<int> coveIds,

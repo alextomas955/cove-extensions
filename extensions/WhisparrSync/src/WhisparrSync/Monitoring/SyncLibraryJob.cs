@@ -16,7 +16,6 @@ namespace WhisparrSync.Monitoring;
 internal sealed record TreeAiming(
     IReadOnlyList<string> CoveRoots,
     TreeReconcileStep Build,
-    ITreeLinkPort Links,
     Func<string, string, CancellationToken, IAsyncEnumerable<string>> FilesOfScene);
 
 /// <summary>One entity's folder in the tree, as both systems spell it.</summary>
@@ -94,7 +93,7 @@ public static class SyncLibraryJob
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             var aimed = await aiming(services, ct).ConfigureAwait(false);
-            var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();
+            var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
 
             // A folder is linked as the walk leaves it, so files attach from the first folder
             // rather than after the whole library is offered, and a stop keeps what it linked.
@@ -111,7 +110,7 @@ public static class SyncLibraryJob
             // of no library file answering to it, which only a walk that reached the end of the
             // library establishes.
             aimed.Tally.Add(ReportedSweep(aimed.Sweep.Over(
-                services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
+                services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
                 registered.Outcome
                     is not (SyncLibraryRunOutcome.Cancelled or SyncLibraryRunOutcome.StoppedAnswering),
                 ct)));
@@ -309,7 +308,7 @@ public static class SyncLibraryJob
 
     private static async Task<SyncLibraryRun> RegisterAsync(
         SyncLibraryAiming aimed,
-        ILibrarySceneIdentityPort identities,
+        LibrarySceneIdentityPort identities,
         FolderLinking linking,
         IReadOnlyList<string> rootOrder,
         IJobProgress progress,

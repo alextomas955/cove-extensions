@@ -84,7 +84,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(FolderMappingsRoute,
             (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, ICoveLibraryPort library,
+             WhisparrAccess whisparr, OptionsWriteGate gate, CoveLibraryPort library,
              FolderAddressPort addressing, CancellationToken ct)
                 => SaveFolderMappingAsync(
                     request, principal, whisparr, gate, library, addressing, ct))
@@ -339,7 +339,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             OptionsWriteGate gate,
-            ICoveLibraryPort library,
+            CoveLibraryPort library,
             FolderAddressPort addressing,
             CancellationToken ct)
     {

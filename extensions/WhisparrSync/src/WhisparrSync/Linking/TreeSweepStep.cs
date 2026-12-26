@@ -44,7 +44,7 @@ internal sealed record TreeSweep(
 /// that name's own reading, which is one call about one name.
 /// </para>
 /// </remarks>
-internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
+internal sealed class TreeSweepStep(TimeProvider clock)
 {
     /// <summary>Takes back the names in every tree under <paramref name="coveRoots"/>.</summary>
     /// <remarks>
@@ -100,7 +100,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
     private TreeSweep Swept(string treeRoot, CancellationToken ct)
     {
         var swept = TreeSweep.Nothing;
-        foreach (var folder in links.FoldersIn(treeRoot))
+        foreach (var folder in TreeLinkPort.FoldersIn(treeRoot))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -113,7 +113,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
         return swept;
     }
 
-    // One name at a time, straight off the seam's listing: the name is decided from its own
+    // One name at a time, straight off the listing: the name is decided from its own
     // identity reading and dropped, so a folder holding a library's worth of names costs the same
     // per name as a folder holding one.
     //
@@ -134,8 +134,8 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
 
         // A name this pass can settle nothing about is left where it is and not retried inside the
         // pass: one the composition would put outside the folder, one whose identity could not be
-        // read, one the library still names elsewhere, and one the seam declined to remove.
-        foreach (var name in links.NamesIn(entityFolder))
+        // read, one the library still names elsewhere, and one whose removal was refused.
+        foreach (var name in TreeLinkPort.NamesIn(entityFolder))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -145,7 +145,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
             }
 
             var kept = TreeLinkRemovalGuard.Decide(
-                entityFolder, namePath, links.Identify(namePath), now);
+                entityFolder, namePath, TreeLinkPort.Identify(namePath), now);
 
             switch (kept)
             {
@@ -164,7 +164,7 @@ internal sealed class TreeSweepStep(ITreeLinkPort links, TimeProvider clock)
             // A name nothing holds by the time the removal is issued is not counted with what this
             // pass freed: the listing and the removal are two moments, and only the first of them is
             // this pass's own work.
-            if (links.Remove(treeRoot, namePath) is NameRemoval.Removed)
+            if (TreeLinkPort.Remove(treeRoot, namePath) is NameRemoval.Removed)
             {
                 removed++;
             }

@@ -4,10 +4,42 @@ using WhisparrSync.Import;
 
 namespace WhisparrSync.Linking;
 
+/// <summary>
+/// The one class through which this extension changes the host's filesystem.
+/// </summary>
+/// <remarks>
+/// Narrow on purpose. It copies nothing, moves nothing, renames nothing, opens no file's contents
+/// and walks nothing below the folder it was given, so no call site can express any of those.
+/// <para>
+/// A file reaches a second folder by being given a second name there, never by being copied: a copy
+/// is a second set of a reader's bytes on their disk, and the two then drift apart. That is why
+/// there is no copy member and why a link across devices is refused rather than served some other
+/// way.
+/// </para>
+/// <para>
+/// Nothing here renames, because a name this extension made carries the identity of the file it
+/// names, and that identity does not change. A file needing a different name needs a new one made
+/// and the old one removed, which are two acts a caller has to write out.
+/// </para>
+/// <para>
+/// The listing answers the names directly inside one folder and never descends, so no caller can
+/// walk a reader's library with this class, and it is streamed so that a folder's contents are
+/// never held whole.
+/// </para>
+/// <para>
+/// Every path handed in is one <see cref="Import.PathCandidateGuard"/> composed. A removal takes
+/// the tree root beside the path and is refused outside it, checked here as well as at the call
+/// site, because a removal is the one act here that cannot be undone.
+/// </para>
+/// <para>
+/// Members answer rather than throw. A path that cannot be read and a path with nothing at it are
+/// the same thing to act on.
+/// </para>
+/// </remarks>
 // Interop on both platforms, because the runtime offers neither act: System.IO can create a
 // symbolic link and not a hard one, and it reports no file identity at all. A symbolic link is not
 // a substitute; it points at a name, so it dangles the moment the reader renames the file.
-internal sealed partial class TreeLinkPort : ITreeLinkPort
+internal static partial class TreeLinkPort
 {
     // The one line the host's scan needs to leave everything below the tree alone.
     private const string IgnoreEverything = "*\n";
@@ -41,7 +73,13 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
     private const int MacChangedSecondsOffset = 48;
     private const int MacChangedNanosecondsOffset = 56;
 
-    public ProbedLink? Identify(string path)
+    /// <summary>What the file at <paramref name="path"/> is, or null where nothing could be read.</summary>
+    /// <remarks>
+    /// One call, because the identity and the number of names it carries have to describe one
+    /// moment: a second reading for the count would answer about a file that may have gained or
+    /// lost a name since.
+    /// </remarks>
+    public static ProbedLink? Identify(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -55,7 +93,14 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
         }
     }
 
-    public LinkOutcome Link(string existingPath, string newPath)
+    /// <summary>
+    /// Gives the file at <paramref name="existingPath"/> a second name at <paramref name="newPath"/>.
+    /// </summary>
+    /// <remarks>
+    /// Never overwrites: a name already held answers <see cref="LinkOutcome.NameAlreadyThere"/> and
+    /// whatever holds it is left alone. The folder above the new name has to be there already.
+    /// </remarks>
+    public static LinkOutcome Link(string existingPath, string newPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(existingPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(newPath);
@@ -79,7 +124,13 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
         }
     }
 
-    public FolderEnsured EnsureFolder(string path)
+    /// <summary>Makes the folder at <paramref name="path"/>, and answers whether it is there after.</summary>
+    /// <remarks>
+    /// A folder already there is not an error. It answers <see cref="FolderEnsured.AlreadyThere"/>,
+    /// so a run counts only the folders it made.
+    /// A folder it makes gets the permissions of the folder above it.
+    /// </remarks>
+    public static FolderEnsured EnsureFolder(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -99,21 +150,39 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
         }
     }
 
-    public IEnumerable<string> NamesIn(string folder)
+    /// <summary>The names directly inside <paramref name="folder"/>.</summary>
+    /// <remarks>
+    /// Leaf names rather than paths, streamed as the platform answers them, and empty for a folder
+    /// that is not there or cannot be read.
+    /// </remarks>
+    public static IEnumerable<string> NamesIn(string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
         return Streamed(() => Directory.EnumerateFileSystemEntries(folder));
     }
 
-    public IEnumerable<string> FoldersIn(string folder)
+    /// <summary>The folders directly inside <paramref name="folder"/>.</summary>
+    /// <remarks>
+    /// Leaf names rather than paths, streamed as the platform answers them, and empty for a folder
+    /// that is not there or cannot be read. Folders alone, because a tree root holds the file that
+    /// keeps the host's scan out beside the folders the entities are kept in, and a pass over the
+    /// entities has no business with the file.
+    /// </remarks>
+    public static IEnumerable<string> FoldersIn(string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
         return Streamed(() => Directory.EnumerateDirectories(folder));
     }
 
-    public NameRemoval Remove(string treeRoot, string path)
+    /// <summary>Removes the name at <paramref name="path"/>, which must be below <paramref name="treeRoot"/>.</summary>
+    /// <remarks>
+    /// Removes a name and never a file: the bytes survive as long as another name points at them.
+    /// A path that is not below the root answers <see cref="NameRemoval.Refused"/> with nothing
+    /// touched.
+    /// </remarks>
+    public static NameRemoval Remove(string treeRoot, string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -139,7 +208,12 @@ internal sealed partial class TreeLinkPort : ITreeLinkPort
         }
     }
 
-    public bool WriteIgnore(string treeRoot)
+    /// <summary>Writes the file that keeps the host's own scan out of the tree at <paramref name="treeRoot"/>.</summary>
+    /// <remarks>
+    /// Answers whether that file is there afterwards. A file already saying what it should is left
+    /// untouched, so a run does not rewrite a reader's disk to change nothing.
+    /// </remarks>
+    public static bool WriteIgnore(string treeRoot)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
 

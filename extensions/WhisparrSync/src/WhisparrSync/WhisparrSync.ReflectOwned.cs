@@ -17,7 +17,7 @@ public sealed partial class WhisparrSync
     private void MapReflectOwnedEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(ReflectOwnedRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              BackgroundWork work, CancellationToken ct)
                 => ReflectOwnedEntityAsync(
                     route, principal, whisparr, identities, work, ct))
@@ -36,7 +36,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {

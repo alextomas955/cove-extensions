@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync.Missing;
 
@@ -12,8 +13,8 @@ internal static class MissingServiceRegistration
         // tab and the page under it are one read of the instance.
         services.AddSingleton<InstanceCatalogueCache>();
         services.AddScoped<MissingEntryAccess>();
-        services.AddScoped<IOwnedScenePort, OwnedScenePort>();
-        services.AddScoped<IEntityNamePort, EntityNamePort>();
+        services.AddScoped<OwnedScenePort>();
+        services.AddScoped<EntityNamePort>();
         services.AddScoped<MissingIdentityResolver>();
         services.AddScoped<MissingPagePlanner>();
         return services;

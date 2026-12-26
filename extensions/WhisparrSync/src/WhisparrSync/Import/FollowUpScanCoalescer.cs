@@ -45,7 +45,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
     }
 
     // Starts the batch here only at the ceiling. Every other batch is started by a flush.
-    public async Task NoteImportedAsync(int fileId, ICoveLibraryPort library, CancellationToken ct)
+    public async Task NoteImportedAsync(int fileId, CoveLibraryPort library, CancellationToken ct)
     {
         int[] full;
         lock (_gate)
@@ -64,10 +64,10 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
 
     // Starts the scans over everything pending, whatever the quiet period says: a pass boundary is a
     // batch boundary.
-    public Task FlushAsync(ICoveLibraryPort library, CancellationToken ct)
+    public Task FlushAsync(CoveLibraryPort library, CancellationToken ct)
         => StartAsync(Take(), library, ct);
 
-    public async Task FlushIfQuietAsync(ICoveLibraryPort library, CancellationToken ct)
+    public async Task FlushIfQuietAsync(CoveLibraryPort library, CancellationToken ct)
     {
         int[] batch;
         lock (_gate)
@@ -117,7 +117,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         return batch;
     }
 
-    private async Task StartAsync(int[] batch, ICoveLibraryPort library, CancellationToken ct)
+    private async Task StartAsync(int[] batch, CoveLibraryPort library, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(library);
 

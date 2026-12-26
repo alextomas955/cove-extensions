@@ -18,7 +18,7 @@ public sealed partial class WhisparrSync
     private void MapMonitoringEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet(MonitoringReadRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => ReadEntityMonitoringAsync(
                     route, principal, whisparr, identities, ct))
@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MonitorRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => MonitorEntityAsync(
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncMonitor")
@@ -37,7 +37,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
 
         endpoints.MapPost(UnmonitorRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => UnmonitorEntityAsync(
                     route, principal, whisparr, identities, ct))
@@ -47,7 +47,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
 
         endpoints.MapPost(SearchAllMonitoredRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => SearchAllMonitoredEntityAsync(
                     route, principal, whisparr, identities, ct))
@@ -58,7 +58,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(MonitorScopeRoute,
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => SetMonitorScopeAsync(
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncSetMonitorScope")
@@ -76,7 +76,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -119,7 +119,7 @@ public sealed partial class WhisparrSync
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {
@@ -188,7 +188,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -223,7 +223,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         ILogger log,
         CancellationToken ct)
     {
@@ -270,7 +270,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -346,7 +346,7 @@ public sealed partial class WhisparrSync
             MonitorEntityRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {

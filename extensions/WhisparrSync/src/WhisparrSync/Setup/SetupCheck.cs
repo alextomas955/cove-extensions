@@ -104,7 +104,7 @@ internal sealed class SetupCheck(
         else
         {
             items.AddRange(roots.Agreed.Select(coveRoot =>
-                Item(SetupCheckKind.LibraryWritable, libraryPaths.WritableReason(coveRoot)) with
+                Item(SetupCheckKind.LibraryWritable, LibraryPathCheck.WritableReason(coveRoot)) with
                 {
                     Subject = coveRoot,
                 }));

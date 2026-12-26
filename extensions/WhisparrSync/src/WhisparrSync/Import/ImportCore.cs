@@ -13,8 +13,7 @@ namespace WhisparrSync.Import;
 // classification, the refusals and the bookkeeping have one writer.
 internal sealed class ImportCore(
     ReportedRootPort reportedRoots,
-    ICoveLibraryPort library,
-    ImportFilesystem filesystem,
+    CoveLibraryPort library,
     OptionsWriting writing,
     ImportFollowUp followUp,
     ProviderEndpointPort providers,
@@ -61,7 +60,7 @@ internal sealed class ImportCore(
         }
 
         var resolution = PathCandidateGuard.Resolve(
-            [.. reading.Candidates.Select(path => new ProbedCandidate(path, filesystem.Paths.Probe(path)))],
+            [.. reading.Candidates.Select(path => new ProbedCandidate(path, ImportPathPort.Probe(path)))],
             candidate.ReportedSize);
         if (resolution.Path is not { } path)
         {
@@ -84,7 +83,7 @@ internal sealed class ImportCore(
         // The root is cleared rather than left alone. It named a path this product could read and
         // account for, which is the same evidence a working root gives on any other delivery.
         if (HandedOverLinkGuard.NamesALinkComposedHere(
-                path, library.ReadLibraryRoots(), filesystem.Links.Identify))
+                path, library.ReadLibraryRoots(), TreeLinkPort.Identify))
         {
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.AlreadyHeldUnderTheReadersOwnName;
@@ -182,7 +181,7 @@ internal sealed class ImportCore(
     }
 
     // Null where there is no file to size.
-    private long? SizeAt(string path) => filesystem.Paths.Probe(path).Size;
+    private static long? SizeAt(string path) => ImportPathPort.Probe(path).Size;
 
     // How far the instance's clock and Cove's can be apart. A replacement for a damaged file arrives
     // later than this after it.
@@ -211,9 +210,9 @@ internal sealed class ImportCore(
             repointedTo is { } item && TreePathGuard.IsInsideATree(path, library.ReadLibraryRoots())
                 ? await library.HeldNamesOfAsync(item, ct).ConfigureAwait(false)
                 : [];
-        if (held.Count > 0 && filesystem.Links.Identify(path) is { } arrival)
+        if (held.Count > 0 && TreeLinkPort.Identify(path) is { } arrival)
         {
-            if (held.FirstOrDefault(name => arrival.Equals(filesystem.Links.Identify(name.Path)))
+            if (held.FirstOrDefault(name => arrival.Equals(TreeLinkPort.Identify(name.Path)))
                 is { } sameFile)
             {
                 return new HeldFiles(sameFile, null);
@@ -234,7 +233,7 @@ internal sealed class ImportCore(
     // Where the library keeps a new file, or null where it cannot be placed.
     private Task<string?> PlacedAsync(string path, string? beside, CancellationToken ct)
         => ArrivalPlacementStep.PlaceAsync(
-            path, library.ReadLibraryRoots(), _ => Task.FromResult(beside), filesystem.Links, ct);
+            path, library.ReadLibraryRoots(), _ => Task.FromResult(beside), ct);
 
     private async Task SettleAsync(
         PathCandidateReading reading,
@@ -345,7 +344,7 @@ internal sealed class ImportCore(
                         Path.GetDirectoryName(name.Path),
                         Path.GetDirectoryName(arrived),
                         FilesystemPaths.PathComparison)
-                    && !filesystem.Paths.Probe(name.Path).Exists)
+                    && !ImportPathPort.Probe(name.Path).Exists)
                 .Select(name => name.FileId)]
             : [];
 

@@ -11,7 +11,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         ILogger log,
         CancellationToken ct)
     {
@@ -78,7 +78,7 @@ public sealed partial class WhisparrSync
     private static async Task<MonitorResolution> MonitorResolvedAsync(
         MonitoredEntity entity,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         ILogger log,
         MonitorScope scope,
         Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
@@ -223,7 +223,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         ILogger log,
         CancellationToken ct)
     {
@@ -257,7 +257,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         ILogger log,
         Func<HeldActing, int, bool, CancellationToken, Task<EntityMonitoringView>> change,
         CancellationToken ct)

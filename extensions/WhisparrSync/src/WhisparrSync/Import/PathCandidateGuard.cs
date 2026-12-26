@@ -80,7 +80,7 @@ public sealed record PathResolution
 /// a single library root to strip under so exactly one tail is produced.
 /// <para>
 /// Pure, and performs no I/O. Whether a candidate is really that file is a separate reading, taken
-/// through <see cref="IImportPathPort"/> inbound and through the instance outbound.
+/// through <see cref="ImportPathPort"/> inbound and through the instance outbound.
 /// </para>
 /// <para>
 /// The path handed onward is always one this class constructed by joining a tail under a host

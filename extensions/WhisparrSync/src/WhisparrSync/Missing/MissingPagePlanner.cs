@@ -37,7 +37,7 @@ internal sealed record MissingPageContext(
 internal sealed class MissingPagePlanner(
     MissingIdentityResolver identities,
     ProviderCatalogueSource catalogues,
-    IOwnedScenePort owned,
+    OwnedScenePort owned,
     InstanceCatalogueCache cache)
 {
     // The source holds every caller to a number of requests a minute and each cover is one request,

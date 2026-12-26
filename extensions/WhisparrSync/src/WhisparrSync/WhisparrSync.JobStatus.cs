@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Missing;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync;
 
@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
     // How a run over one entity is named in Cove's job list: by the name the library gives it, or by
     // its kind where the library holds no such entity.
     private static async Task<string> OneEntityAsync(
-        IEntityNamePort names, WhisparrEntityKind kind, int coveId, CancellationToken ct)
+        EntityNamePort names, WhisparrEntityKind kind, int coveId, CancellationToken ct)
     {
         if ((await names.ReadNameAsync(kind, coveId, ct).ConfigureAwait(false))?.Name
             is { Length: > 0 } name)

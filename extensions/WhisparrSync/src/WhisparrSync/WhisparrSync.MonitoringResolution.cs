@@ -56,7 +56,7 @@ public sealed partial class WhisparrSync
     // The identity a verb names the entity by, in the target's source. A target whose source was not
     // read answers why, which every verb already reports.
     private static async Task<Monitoring.IdentityResolution> IdentityOfAsync(
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
@@ -151,12 +151,12 @@ public sealed partial class WhisparrSync
             SetScope: null,
             MonitorAt: null);
 
-    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
+    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
         WhisparrEntityKind kind, int coveId)
         => (files, coveRoot, ignoreCase, ct)
             => files.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
 
-    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
+    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
         int videoId)
         => (files, coveRoot, ignoreCase, ct)
             => files.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
@@ -170,7 +170,7 @@ public sealed partial class WhisparrSync
         EntityRootThrough(
             IServiceScopeFactory scopes,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => async (runWide, rootFolders, ct) =>
         {
             var readings = new List<AddressedFolder>();
@@ -195,7 +195,7 @@ public sealed partial class WhisparrSync
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => (runWide, rootFolders, ct) =>
             ComposeWithEntityRootAsync(
                 services, target, countUnder, runWide, rootFolders, observe: null, ct);
@@ -207,20 +207,20 @@ public sealed partial class WhisparrSync
     private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
-        Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
+        Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> rootFolders,
         Action<AddressedFolder>? observe,
         CancellationToken ct)
     {
-        var files = services.GetRequiredService<IEntityFolderPort>();
+        var files = services.GetRequiredService<EntityFolderPort>();
         var agreedRoot = AgreedRootThrough(
             target, services.GetRequiredService<FolderAddressPort>());
 
         return EntityRootStep.ComposeAsync(
             runWide,
             rootFolders,
-            services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
+            services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
             (folder, ignoreCase, countCt) => countUnder(files, folder, ignoreCase, countCt),
             observe is null
                 ? agreedRoot
