@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -27,7 +25,6 @@ internal sealed record MissingPageRequest(
 // Source is the metadata source the instance identifies scenes by, read once for the operation.
 // PageAddress is where the Open in Whisparr links are built.
 internal sealed record MissingPageContext(
-    WhisparrBinding Binding,
     MetadataSource Source,
     ResolvedProvider? Provider,
     WhisparrInstance Instance,
@@ -53,7 +50,7 @@ internal sealed class MissingPagePlanner(
     internal string ProviderName(MetadataSource source) => catalogues(source).ProviderName;
 
     internal async Task<MissingPageView> PlanAsync(
-        MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
+        MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
         // Chosen once for the whole plan. A page composed against two catalogues would carry one
         // source's scenes under the other's orderings.
@@ -64,7 +61,7 @@ internal sealed class MissingPagePlanner(
             cache.Forget();
         }
 
-        var derived = await RemainingForAsync(request, context, log, ct).ConfigureAwait(false);
+        var derived = await RemainingForAsync(request, context, ct).ConfigureAwait(false);
         if (derived is not
             {
                 Remaining: { } remaining,
@@ -94,19 +91,17 @@ internal sealed class MissingPagePlanner(
         // Asked for the page's own scenes after the slice, so the read is bounded by one page whatever
         // the catalogue holds. The catalogue itself may be held from an earlier page, and the queue
         // is read fresh on every page.
-        var downloads = await SceneDownloadReading.ReadAsync(
-                context.Instance,
-                context.Binding,
-                [.. page.Scenes.Select(scene => scene.InstanceSceneId).OfType<int>()],
-                log,
-                ct)
-            .ConfigureAwait(false);
+        // An answer that names no stage states no download, and the page stands without it.
+        var downloads = (await context.Instance
+                .ReadDownloadsAsync([.. page.Scenes.Select(scene => scene.InstanceSceneId).OfType<int>()], ct)
+                .ConfigureAwait(false))
+            .Value;
 
         List<MissingCard> cards =
         [
             .. page.Scenes.Select(scene => CardFor(scene, catalogue) with
             {
-                Download = scene.InstanceSceneId is { } sceneId ? downloads.GetValueOrDefault(sceneId) : null,
+                Download = scene.InstanceSceneId is { } sceneId ? downloads?.GetValueOrDefault(sceneId) : null,
                 WhisparrUrl = scene.InstanceSceneId is null
                     ? null
                     : WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId),
@@ -175,11 +170,11 @@ internal sealed class MissingPagePlanner(
     }
 
 
-    private static MissingRefusalKind RefusalFor(WhisparrCatalogueRefusal refusal)
-        => refusal switch
+    private static MissingRefusalKind RefusalFor(WhisparrAnswer catalogue)
+        => catalogue switch
         {
-            WhisparrCatalogueRefusal.EntityNotHeld => MissingRefusalKind.EntityNotInWhisparr,
-            WhisparrCatalogueRefusal.TooLargeToRead => MissingRefusalKind.WhisparrCatalogueTooLarge,
+            { NotFound: true } => MissingRefusalKind.EntityNotInWhisparr,
+            { Outcome: WhisparrOutcome.TooLarge } => MissingRefusalKind.WhisparrCatalogueTooLarge,
             _ => MissingRefusalKind.WhisparrCatalogueNotRead,
         };
 
@@ -217,7 +212,7 @@ internal sealed class MissingPagePlanner(
     {
         // Derived the way the page under the tab derives it, so the figure cannot count a scene the
         // page does not show. A figure the reader cannot reconcile with the list is worse than none.
-        var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)
+        var derived = await RemainingForAsync(request, context, ct)
             .ConfigureAwait(false);
 
         // A number beside the tab reads as the whole answer, which a list the tab itself states is
@@ -242,7 +237,7 @@ internal sealed class MissingPagePlanner(
         var held = await context.Instance
             .ReadEntityAsync(entity.Kind, entity.ProviderEntityId, ct)
             .ConfigureAwait(false);
-        if (MonitoringProjector.ReadsCatalogueIn(held.Body) != false)
+        if (held.Value?.ReadsCatalogue != false)
         {
             return false;
         }
@@ -257,9 +252,9 @@ internal sealed class MissingPagePlanner(
     // rather than page by page. Null where the set could not be derived whole, which includes an
     // exclusion list that did not arrive: the set would then carry the scenes the reader excluded.
     internal async Task<IReadOnlyList<string>?> NarrowedSceneIdsAsync(
-        MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
+        MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
-        if (await RemainingForAsync(request, context, log, ct).ConfigureAwait(false)
+        if (await RemainingForAsync(request, context, ct).ConfigureAwait(false)
             is not { Refusal: MissingRefusalKind.None, Remaining: { } remaining })
         {
             return null;
@@ -289,7 +284,7 @@ internal sealed class MissingPagePlanner(
     // The page, the count and the monitor-all set pass the same gates before the set is derived, so
     // a gate cannot apply to one of them and not the others.
     private async Task<MissingSet> RemainingForAsync(
-        MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
+        MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
         if (context.Provider is not { } provider)
         {
@@ -312,7 +307,7 @@ internal sealed class MissingPagePlanner(
         }
 
         var remaining = await RemainingAsync(
-            request.Kind, providerEntityId, provider, context, log, ct).ConfigureAwait(false);
+            request.Kind, providerEntityId, provider, context, ct).ConfigureAwait(false);
 
         return remaining with { Provider = provider, ProviderEntityId = providerEntityId };
     }
@@ -324,54 +319,40 @@ internal sealed class MissingPagePlanner(
         string providerEntityId,
         ResolvedProvider provider,
         MissingPageContext context,
-        ILogger log,
         CancellationToken ct)
     {
         var listed = await cache.ReadAsync(
-                context.Binding, context.Instance, context.Source, kind, providerEntityId, log, ct)
+                context.Instance.Binding, context.Instance, context.Source, kind, providerEntityId, ct)
             .ConfigureAwait(false);
-        if (listed.Scenes is not { } scenes)
+        if (listed.Value is not { } scenes)
         {
-            return new MissingSet(null, RefusalFor(listed.Refusal));
+            return new MissingSet(null, RefusalFor(listed));
         }
 
         var missing = await MissingAmongAsync(provider.IdentityEndpoint, scenes, ct)
             .ConfigureAwait(false);
-        var excluded = await ReadExcludedAsync(context, missing, ct).ConfigureAwait(false);
+
+        // The instance narrows its exclusion list by one identifier at most, so a page reads the
+        // whole list, reduced to this set's own identifiers as it arrives. Nothing missing is nothing
+        // to subtract, and asks nothing.
+        var excluded = await context.Instance
+            .ReduceExclusionsAsync([.. missing.Select(scene => scene.ProviderSceneId)], ct)
+            .ConfigureAwait(false);
 
         // An exclusion list that did not arrive whole answers the set without the subtraction, under
         // the refusal naming what could not be read. The scenes this reader excluded are back in it,
         // so the surface says so rather than presenting the list as the missing set.
-        if (!excluded.ReadCompleted)
+        if (excluded.Value is not { } named)
         {
             return new MissingSet(
                 missing, MissingRefusalKind.WhisparrExclusionsNotRead, scenes.Count);
         }
 
-        List<WhisparrCatalogueScene> kept = excluded.Excluded.Count == 0
+        List<WhisparrCatalogueScene> kept = named.Count == 0
             ? missing
-            : [.. missing.Where(scene => !excluded.Excluded.Contains(scene.ProviderSceneId))];
+            : [.. missing.Where(scene => !named.Contains(scene.ProviderSceneId))];
         return new MissingSet(
             kept, MissingRefusalKind.None, scenes.Count, missing.Count - kept.Count);
-    }
-
-    // Nothing kept is nothing to subtract, so no request is issued and the answer is a complete
-    // reading of none rather than one that did not arrive.
-    private static async Task<SceneExclusionReading> ReadExcludedAsync(
-        MissingPageContext context, List<WhisparrCatalogueScene> kept, CancellationToken ct)
-    {
-        if (kept.Count == 0)
-        {
-            return SceneExclusionReading.Naming(new HashSet<string>(StringComparer.Ordinal));
-        }
-
-        // The instance narrows its exclusion list by one identifier at most, so a page reads the
-        // whole list.
-        // It is consumed as it arrives and each row is reduced to whether it names one of this
-        // page's own identifiers, so nothing kept here grows with what the instance holds.
-        return await context.Instance
-            .ReduceExclusionsAsync([.. kept.Select(scene => scene.ProviderSceneId)], ct)
-            .ConfigureAwait(false);
     }
 
     // Every card came off an entry the instance holds, so its state is the row's own monitored flag

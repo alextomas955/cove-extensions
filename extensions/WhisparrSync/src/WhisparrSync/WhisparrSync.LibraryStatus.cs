@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -6,10 +7,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -22,10 +23,10 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost("/library/{kind}/status",
             (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr,
+             WhisparrTargets targets,
              LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => ReadLibraryStatusAsync(
-                    kind, request, principal, whisparr, cards, sceneCards, ct))
+                    kind, request, principal, targets, cards, sceneCards, ct))
             .WithName("WhisparrSyncGetLibraryStatus")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
@@ -37,7 +38,7 @@ public sealed partial class WhisparrSync
             string kind,
             LibraryStatusRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryStatusPort cards,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
@@ -60,8 +61,7 @@ public sealed partial class WhisparrSync
             ? request.CoveIds.Take(MaxLibraryStatusIds).ToArray()
             : request.CoveIds;
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(
                 new LibraryStatusView(card, [], LibraryStatusRefusalKind.NoInstanceConnected));
@@ -72,17 +72,16 @@ public sealed partial class WhisparrSync
         if (target.Source is not { } source)
         {
             return TypedResults.Ok(
-                new LibraryStatusView(card, [], LibraryStatusPort.RefusalOf(target.SourceStatus)));
+                new LibraryStatusView(card, [], LibraryStatusPort.RefusalOf(target.SourceRead)));
         }
 
         var answered = card == LibraryCardKind.Video
-            ? await ReadSceneCardsAsync(cards, sceneCards, target, source, asked, ct)
+            ? await ReadSceneCardsAsync(sceneCards, target, source, asked, ct)
                 .ConfigureAwait(false)
             : await cards
                 .ReadEntityCardsAsync(
                     target.Instance,
                     EntityKindOf(card),
-                    target.Binding,
                     source,
                     asked,
                     ct)
@@ -101,9 +100,8 @@ public sealed partial class WhisparrSync
     // carries a null reading.
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
-            LibraryStatusPort cards,
             LibraryCardIdentityPort sceneCards,
-            MonitoringTarget target,
+            WhisparrTarget target,
             MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
@@ -111,9 +109,8 @@ public sealed partial class WhisparrSync
         var identities = await sceneCards.ResolveAsync(coveIds, source, ct)
             .ConfigureAwait(false);
 
-        var answered = await cards.ReadSceneCardsAsync(
+        var answered = await LibraryStatusPort.ReadSceneCardsAsync(
                 target.Instance,
-                target.Binding,
                 identities,
                 ct)
             .ConfigureAwait(false);
@@ -153,7 +150,7 @@ public sealed partial class WhisparrSync
         {
             LibraryCardKind.Studio => WhisparrEntityKind.Studio,
             LibraryCardKind.Performer => WhisparrEntityKind.Performer,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(card), card, "This card kind names no entity this product monitors."),
+            LibraryCardKind.Video => throw new ArgumentException("A video card names no entity.", nameof(card)),
+            _ => throw new UnreachableException(),
         };
 }

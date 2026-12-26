@@ -10,33 +10,31 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance
 {
     /// <summary>Reads the notification schema, which declares what a connection can be told.</summary>
-    /// <exception cref="HttpRequestException">
-    /// The request produced no response, or one that ended before the length it declared.
-    /// </exception>
-    /// <exception cref="TaskCanceledException">The request outlived the bound on one attempt.</exception>
-    public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
-        => GeneratedReadAsync((WhisparrApi.NotificationApi api) => api.GetNotificationSchemaAsync(ct));
+    public Task<WhisparrAnswer<string>> ReadNotificationSchemaAsync(CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.NotificationApi api) => api.GetNotificationSchemaAsync(ct), ct, about: Connections);
 
     /// <summary>Reads every notification the instance holds.</summary>
-    /// <inheritdoc cref="ReadNotificationSchemaAsync" path="/exception"/>
-    public Task<WhisparrResponse> ListNotificationsAsync(CancellationToken ct)
-        => GeneratedReadAsync((WhisparrApi.NotificationApi api) => api.GetNotificationAsync(ct));
+    public Task<WhisparrAnswer<string>> ListNotificationsAsync(CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.NotificationApi api) => api.GetNotificationAsync(ct), ct, about: Connections);
 
     /// <summary>Creates one notification.</summary>
     /// <remarks>
     /// Never re-issued on a failure. The instance refuses a duplicate name, but that refusal cannot
     /// be told from a real one, so no second attempt is made.
     /// </remarks>
-    public Task<WhisparrResponse> CreateNotificationAsync(JsonNode body, CancellationToken ct)
-        => ActAsync(HttpMethod.Post, NotificationPath, body, ct);
+    public Task<WhisparrAnswer<string>> CreateNotificationAsync(JsonNode body, CancellationToken ct)
+        => ActAsync(HttpMethod.Post, NotificationPath, body, Connections, ct);
 
     /// <summary>Replaces the notification with <paramref name="id"/>.</summary>
     /// <inheritdoc cref="CreateNotificationAsync" path="/remarks"/>
-    public Task<WhisparrResponse> UpdateNotificationAsync(int id, JsonNode body, CancellationToken ct)
+    public Task<WhisparrAnswer<string>> UpdateNotificationAsync(int id, JsonNode body, CancellationToken ct)
         => ActAsync(
             HttpMethod.Put,
             string.Create(CultureInfo.InvariantCulture, $"{NotificationPath}/{id}"),
             body,
+            Connections,
             ct);
 
     /// <summary>
@@ -48,6 +46,6 @@ internal sealed partial class WhisparrInstance
     /// failures when the address answered with an error, and 500 with a message when it made no
     /// connection to the address.
     /// </remarks>
-    public Task<WhisparrResponse> TestNotificationAsync(JsonNode body, CancellationToken ct)
-        => ActAsync(HttpMethod.Post, NotificationPath + "/test", body, ct);
+    public Task<WhisparrAnswer<string>> TestNotificationAsync(JsonNode body, CancellationToken ct)
+        => ActAsync(HttpMethod.Post, NotificationPath + "/test", body, Connections, ct);
 }

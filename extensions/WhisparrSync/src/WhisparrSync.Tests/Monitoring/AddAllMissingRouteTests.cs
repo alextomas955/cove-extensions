@@ -148,8 +148,8 @@ public sealed class AddAllMissingRouteTests
         var progress = await RunAsync(host);
 
         Assert.StartsWith(
-            "2 scenes added, 1 already in Whisparr, 1 excluded in Whisparr, 3 refused by Whisparr, "
-                + "2 not confirmed by Whisparr. ",
+            "3 scenes added, 1 already in Whisparr, 1 excluded in Whisparr, 3 refused by Whisparr, "
+                + "1 not confirmed by Whisparr. ",
             progress.Summaries[^1],
             StringComparison.Ordinal);
         Assert.Equal(

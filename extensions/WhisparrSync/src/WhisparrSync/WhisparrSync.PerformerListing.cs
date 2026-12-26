@@ -1,7 +1,6 @@
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -31,7 +30,7 @@ public sealed partial class WhisparrSync
     // never by the library. A catalogue that could not be read lists nothing rather than a part.
     private async Task<ReflectOwnedRun> ListPerformersAsync(
         MonitoredEntity entity,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken ct)
     {
@@ -45,15 +44,14 @@ public sealed partial class WhisparrSync
         var identity = await IdentityOfAsync(
                 services.GetRequiredService<EntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
             .ConfigureAwait(false);
-        if (identity.ForeignId is not { } foreignId)
+        if (identity.Value is not { } foreignId)
         {
             return ReflectOwnedJob.Untaken;
         }
 
-        var catalogue = await ContainedAsync(
-                () => target.Instance.ReadEntityCatalogueAsync(entity.Kind, foreignId, ct), target, _log, ct)
-            .ConfigureAwait(false);
-        if (catalogue?.Scenes is not { } scenes)
+        var catalogue = target.Counted(
+            await target.Instance.ReadEntityCatalogueAsync(entity.Kind, foreignId, ct).ConfigureAwait(false));
+        if (catalogue.Value is not { } scenes)
         {
             return NotAllListed(0);
         }
@@ -86,10 +84,9 @@ public sealed partial class WhisparrSync
     private async Task ListScenePerformersAsync(
         IServiceProvider services, IReadOnlyCollection<string> remoteIds, CancellationToken ct)
     {
-        var whisparr = services.GetRequiredService<WhisparrAccess>();
-        if ((await whisparr.Options.LoadAsync(ct).ConfigureAwait(false)).PerformersInWhisparr
-                == PerformersInWhisparr.HiddenByWhisparr
-            || await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
+        var stored = await services.GetRequiredService<OptionsStore>().LoadAsync(ct).ConfigureAwait(false);
+        if (stored.PerformersInWhisparr == PerformersInWhisparr.HiddenByWhisparr
+            || await services.GetRequiredService<WhisparrTargets>().ResolveConnectedAsync(ct).ConfigureAwait(false)
                 is not { Source: not null } target)
         {
             return;
@@ -100,17 +97,15 @@ public sealed partial class WhisparrSync
         {
             // An instance that did not answer for one scene is not asked about the rest: each would
             // hold the worker for the whole time limit.
-            if (await ContainedAsync(
-                    () => target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct), target, _log, ct)
-                .ConfigureAwait(false) is not { } answered)
+            var answered = await target.Instance.ReadCatalogueSceneAsync(remoteId, ct).ConfigureAwait(false);
+            if (answered.Outcome is WhisparrOutcome.NoAnswer)
             {
                 return;
             }
 
-            if (answered.Outcome() is MonitorRefusalKind.None
-                && WhisparrPayloadReader.ArrayIn(answered.Body) is { } rows)
+            if (answered.Value is { } listed)
             {
-                scenes.AddRange(rows.Select(CatalogueSceneProjector.Scene).OfType<WhisparrCatalogueScene>());
+                scenes.AddRange(listed);
             }
             else
             {
@@ -124,7 +119,7 @@ public sealed partial class WhisparrSync
     // A performer that was visible before and is hidden now was hidden by a person, and stays hidden.
     private async Task<(int Listed, bool All)> ListCreditedAsync(
         IEnumerable<WhisparrCatalogueScene> scenes,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken ct)
     {
@@ -140,13 +135,10 @@ public sealed partial class WhisparrSync
         var listed = 0;
         foreach (var chunk in credited.Chunk(PerformerListChunk))
         {
-            var held = await ContainedAsync(
-                    () => target.Instance.ReadHeldEntitiesAsync(WhisparrEntityKind.Performer, chunk, ct),
-                    target,
-                    _log,
-                    ct)
-                .ConfigureAwait(false);
-            if (held is null)
+            var read = target.CountedWhereRead(
+                await target.Instance.ReadHeldEntitiesAsync(WhisparrEntityKind.Performer, chunk, ct)
+                    .ConfigureAwait(false));
+            if (read.Value is not { } held)
             {
                 return (listed, false);
             }
@@ -165,12 +157,11 @@ public sealed partial class WhisparrSync
                 .Chunk(PerformerWriteChunk))
             {
                 int[] ids = [.. written.Select(entry => entry.Value.InstanceId!.Value)];
-                var shown = await ContainedAsync(
-                        () => target.Instance.ListPerformersAsync(ids, ct), target, _log, ct)
-                    .ConfigureAwait(false);
-                if (shown?.Outcome() is not MonitorRefusalKind.None)
+                var shown = target.Counted(
+                    await target.Instance.ListPerformersAsync(ids, ct).ConfigureAwait(false));
+                if (!shown.Taken)
                 {
-                    if (shown is not null)
+                    if (shown.Outcome is not WhisparrOutcome.NoAnswer)
                     {
                         WhisparrSyncLog.PerformersRefused(_log, target.Binding.BaseAddress.Host);
                     }
@@ -183,9 +174,8 @@ public sealed partial class WhisparrSync
 
                 // A refresh the instance did not take leaves the performer listed with the name and
                 // photo its scene carried, which is not a reason to stop listing the rest.
-                await ContainedAsync(
-                        () => target.Instance.RefreshPerformersAsync(ids, ct), target, _log, ct)
-                    .ConfigureAwait(false);
+                target.Counted(
+                    await target.Instance.RefreshPerformersAsync(ids, ct).ConfigureAwait(false));
             }
         }
 

@@ -35,7 +35,7 @@ internal sealed partial class WhisparrInstance
     // projected scenes alone. The bytes read and the scenes held each have their own bound, and an
     // answer past either is refused whole rather than listed in part. Re-issued once, as every read
     // is, when no whole answer arrived.
-    public Task<WhisparrEntityCatalogue> ReadEntityCatalogueAsync(
+    public Task<WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>> ReadEntityCatalogueAsync(
         WhisparrEntityKind kind, string foreignId, CancellationToken ct)
     {
         var route = kind switch
@@ -46,33 +46,37 @@ internal sealed partial class WhisparrInstance
         };
         var path = $"api/v5/{route}/{Uri.EscapeDataString(Named(foreignId))}/works";
 
-        return WhisparrTransport.ReadAsync(() => transport.StreamAsync(
-            binding,
-            path,
-            WhisparrTransport.LibraryReadTimeout,
-            ReadWorksAsync,
-            ct));
+        return ContainedAsync(
+            () => WhisparrTransport.ReadAsync(() => transport.StreamAsync(
+                binding,
+                path,
+                WhisparrTransport.LibraryReadTimeout,
+                ReadWorksAsync,
+                ct)),
+            RequestLost(EntityScenes),
+            ct);
     }
 
-    private async Task<WhisparrEntityCatalogue> ReadWorksAsync(
+    private async Task<WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>> ReadWorksAsync(
         HttpResponseMessage response, CancellationToken ct)
     {
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.EntityNotHeld);
-        }
-
+        var status = (int)response.StatusCode;
         if (!response.IsSuccessStatusCode)
         {
-            NoUsableAnswer(EntityScenes, $"answered {(int)response.StatusCode}");
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
+            // A not-found is the instance stating that it holds no such entity.
+            if (response.StatusCode != HttpStatusCode.NotFound)
+            {
+                RequestLost(EntityScenes)($"answered {status}");
+            }
+
+            return With(WhisparrAnswer.OutcomeOf(status));
         }
 
         var scenes = new List<WhisparrCatalogueScene>();
         var stream = new BoundedReadStream(
             await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false),
             WhisparrTransport.MaxWorksResponseBytes,
-            (int)response.StatusCode);
+            status);
         await using (stream.ConfigureAwait(false))
         {
             try
@@ -86,7 +90,7 @@ internal sealed partial class WhisparrInstance
 
                     if (scenes.Count == MaxCatalogueScenes)
                     {
-                        throw new AnswerTooLargeException((int)response.StatusCode);
+                        throw new AnswerTooLargeException(status);
                     }
 
                     scenes.Add(scene);
@@ -95,8 +99,8 @@ internal sealed partial class WhisparrInstance
             catch (JsonException failure)
             {
                 // Not a list of rows at all, which establishes nothing about the catalogue.
-                NoUsableAnswer(EntityScenes, WhisparrSyncLog.Classify(failure));
-                return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
+                RequestLost(EntityScenes)(WhisparrSyncLog.Classify(failure));
+                return With(WhisparrOutcome.Unreadable);
             }
             catch (AnswerTooLargeException)
             {
@@ -105,11 +109,15 @@ internal sealed partial class WhisparrInstance
                     binding.BaseAddress.Host,
                     WhisparrTransport.MaxWorksResponseBytes,
                     MaxCatalogueScenes);
-                return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.TooLargeToRead);
+                return With(WhisparrOutcome.TooLarge);
             }
         }
 
-        return WhisparrEntityCatalogue.Listing(scenes);
+        return With(WhisparrOutcome.Accepted, scenes);
+
+        WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> With(
+            WhisparrOutcome outcome, IReadOnlyList<WhisparrCatalogueScene>? listed = null)
+            => new(outcome, status, listed);
     }
 
     /// <summary>Reads which of <paramref name="foreignIds"/> the instance holds, and how.</summary>
@@ -123,28 +131,22 @@ internal sealed partial class WhisparrInstance
     /// and report the rest as absent, with nothing saying so.
     /// </para>
     /// </remarks>
-    /// <exception cref="HttpRequestException">
-    /// Nothing whole arrived, or the answer could not be read. Raised rather than answered as an
-    /// empty set: an empty set reports every identifier asked about as one the instance holds none
-    /// of, which is the opposite of the truth. It carries a status code only where the instance
-    /// answered.
-    /// </exception>
     // One list route per kind, and neither answers for the other.
-    public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
+    public async Task<WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
         if (foreignIds.Count == 0)
         {
-            return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
+            return NoneAsked;
         }
 
         List<string> wanted = [.. foreignIds];
         var answered = await (kind switch
         {
             WhisparrEntityKind.Studio => GeneratedReadAsync(
-                (WhisparrApi.StudioApi api) => api.PostStudioListAsync(wanted, ct)),
+                (WhisparrApi.StudioApi api) => api.PostStudioListAsync(wanted, ct), ct),
             WhisparrEntityKind.Performer => GeneratedReadAsync(
-                (WhisparrApi.PerformerApi api) => api.PostPerformerListAsync(wanted, ct)),
+                (WhisparrApi.PerformerApi api) => api.PostPerformerListAsync(wanted, ct), ct),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false);
 
@@ -156,53 +158,72 @@ internal sealed partial class WhisparrInstance
     /// The file reading rides the same answer rather than a read per scene, whose cost would grow
     /// with the library. A caller counting its whole library asks one bounded batch at a time.
     /// </remarks>
-    /// <inheritdoc cref="ReadHeldEntitiesAsync" path="/exception"/>
-    public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
+    public async Task<WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
         if (foreignIds.Count == 0)
         {
-            return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
+            return NoneAsked;
         }
 
         List<string> wanted = [.. foreignIds];
         var answered = await GeneratedReadAsync(
-                (WhisparrApi.MovieApi api) => api.PostMovieListAsync(wanted, ct))
+                (WhisparrApi.MovieApi api) => api.PostMovieListAsync(wanted, ct), ct)
             .ConfigureAwait(false);
 
         return HeldIn(answered, foreignIds);
     }
 
-    // Raised rather than reduced to an empty set: a caller comparing its library against an empty
-    // set would report every scene it asked about as one the instance does not hold. The status is
-    // carried because a request that reached nothing raises the same type with none.
-    private static IReadOnlyDictionary<string, WhisparrHeldCard> HeldIn(
-        WhisparrResponse answered, IReadOnlyCollection<string> asked)
+    private static WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>> NoneAsked
+        => new(
+            WhisparrOutcome.Accepted, null, new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal));
+
+    // No value rather than an empty set where the answer names no entries: a caller comparing its
+    // library against an empty set would report every scene it asked about as one the instance does not
+    // hold.
+    private WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>> HeldIn(
+        WhisparrAnswer<string> answered, IReadOnlyCollection<string> asked)
     {
-        if (answered.Outcome() is not MonitorRefusalKind.None)
+        var held = answered.Read(body => HeldCardProjector.ByForeignId(body, asked));
+        if (held is { StatusCode: { } status, Value: null })
         {
-            throw new HttpRequestException(
-                "The instance did not answer what it holds for the cards asked about.",
-                inner: null,
-                (HttpStatusCode)answered.StatusCode);
+            RequestLost(Entities)($"answered {status} with no list it could read");
         }
 
-        return HeldCardProjector.ByForeignId(answered.Body, asked)
-            ?? throw new HttpRequestException(
-                "The instance's answer could not be read as the entries it holds.",
-                inner: null,
-                (HttpStatusCode)answered.StatusCode);
+        return held;
     }
 
     /// <summary>What the instance holds for the scene <paramref name="remoteId"/> names.</summary>
     /// <remarks>
-    /// Answers zero rows or exactly one. The identifier travels as a single-valued query on the one
-    /// key that narrows.
+    /// A scene the instance holds no entry for is an answer, and reads as not added. No value where the
+    /// answer establishes nothing about the scene.
     /// </remarks>
-    // The instance matches the stash id query against each row's foreign id, which is the identifier
-    // in whichever source it reads, so the query names a scene in either source.
-    public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
+    public async Task<WhisparrAnswer<SceneOnInstance>> ReadSceneByRemoteIdAsync(
+        string remoteId, CancellationToken ct)
+    {
+        var answered = await SceneRowsAsync(remoteId, ct).ConfigureAwait(false);
+
+        // The route answers a held scene and an unheld one alike with a list, so a not-found is the
+        // instance stating an absence too.
+        return answered.StatusCode is (int)HttpStatusCode.NotFound
+            ? new WhisparrAnswer<SceneOnInstance>(
+                WhisparrOutcome.Accepted, answered.StatusCode, SceneOnInstance.NotAdded)
+            : answered.Read(SceneRowProjector.SceneIn);
+    }
+
+    /// <summary>The scene <paramref name="remoteId"/> names, as an entity's catalogue lists it.</summary>
+    public async Task<WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>> ReadCatalogueSceneAsync(
+        string remoteId, CancellationToken ct)
+        => (await SceneRowsAsync(remoteId, ct).ConfigureAwait(false)).Read<IReadOnlyList<WhisparrCatalogueScene>>(
+            body => WhisparrPayloadReader.ArrayIn(body) is { } rows
+                ? [.. rows.Select(CatalogueSceneProjector.Scene).OfType<WhisparrCatalogueScene>()]
+                : null);
+
+    // Zero rows or exactly one. The instance matches the stash id query against each row's foreign id,
+    // which is the identifier in whichever source it reads, so the query names a scene in either source.
+    private Task<WhisparrAnswer<string>> SceneRowsAsync(string remoteId, CancellationToken ct)
         => GeneratedReadAsync(
             (WhisparrApi.MovieApi api) => api.GetMovieAsync(
-                stashId: Named(remoteId), cancellationToken: ct));
+                stashId: Named(remoteId), cancellationToken: ct),
+            ct);
 }

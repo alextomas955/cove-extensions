@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
@@ -80,11 +79,11 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        var (context, _) = await ResolveMissingContextAsync(
-                WhisparrAccess.ForRun(services, checkedAddress),
-                services.GetRequiredService<ProviderEndpointPort>(),
-                ct)
-            .ConfigureAwait(false);
+        var (context, _) = MissingContextOf(
+            await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, ct)
+                .ConfigureAwait(false),
+            services.GetRequiredService<ProviderEndpointPort>());
         if (context is null)
         {
             return null;
@@ -118,7 +117,7 @@ public sealed partial class WhisparrSync
         {
             return await services
                 .GetRequiredService<MissingPagePlanner>()
-                .NarrowedSceneIdsAsync(request, context, log, ct)
+                .NarrowedSceneIdsAsync(request, context, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))

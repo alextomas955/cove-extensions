@@ -2,6 +2,7 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Monitoring;
 
@@ -28,7 +29,7 @@ internal sealed class EntityIdentityPort(DbContext db)
     /// <paramref name="kind"/> is not a kind this product expresses. A kind resolving to another
     /// kind's identity table would aim this extension's credential at an unrelated entity.
     /// </exception>
-    public async Task<IdentityResolution> ResolveAsync(
+    public async Task<Resolved<string>> ResolveAsync(
         WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
         => (await ResolveEachAsync(kind, [coveId], source, ct).ConfigureAwait(false))[coveId];
 
@@ -40,7 +41,7 @@ internal sealed class EntityIdentityPort(DbContext db)
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="kind"/> is not a kind this product expresses.
     /// </exception>
-    public async Task<IReadOnlyDictionary<int, IdentityResolution>> ResolveEachAsync(
+    public async Task<IReadOnlyDictionary<int, Resolved<string>>> ResolveEachAsync(
         WhisparrEntityKind kind, IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
@@ -58,12 +59,14 @@ internal sealed class EntityIdentityPort(DbContext db)
 
     // Distinct values rather than matching rows: two spellings of one source carrying the same
     // identifier are no ambiguity.
-    private static IdentityResolution ResolutionOf(IEnumerable<string> remoteIds)
+    private static Resolved<string> ResolutionOf(IEnumerable<string> remoteIds)
         => remoteIds.Distinct(StringComparer.Ordinal).ToList() switch
         {
-            [] => IdentityResolution.Unmatched,
-            [var only] => IdentityResolution.At(only),
-            _ => IdentityResolution.Ambiguous,
+            [] => MonitorRefusalKind.NoIdentityInThisNamespace,
+            [var only] => only,
+
+            // Not one of them: which entity the request names would depend on which row was read first.
+            _ => MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
         };
 
     // Each kind has its own identity table and indexed column; no table is reachable from another

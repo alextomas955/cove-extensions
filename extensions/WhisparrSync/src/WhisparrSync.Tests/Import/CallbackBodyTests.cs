@@ -170,6 +170,20 @@ public sealed class CallbackBodyTests
         Assert.Null(connection.LastImportAtUtc);
     }
 
+    // Accepted, so Whisparr does not mark the webhook as failing.
+    [Fact]
+    public async Task ADeliveryThatNamesNoPathIsAcceptedAndLoggedOnce()
+    {
+        await using var host = await StartAsync();
+        var delivery = Download(host);
+        delivery["movieFile"]!.AsObject().Remove("path");
+
+        await host.DeliverTakenAsync(delivery);
+
+        await NothingWasImportedAsync(host);
+        Assert.Single(host.Log.Lines, line => line.Message.Contains("named no path", StringComparison.Ordinal));
+    }
+
     // The type is the caller's own text, so a line break in it would start a line of theirs in the log.
     // Each type is logged once for as long as the process runs, so no other case may send this one.
     [Fact]

@@ -13,7 +13,7 @@ internal sealed class ArrivedFiles(
         string reportedPath, CancellationToken ct)
     {
         var declared = await reportedRoots.ReadAsync(ct).ConfigureAwait(false);
-        return (ReadingOf(reportedPath, declared ?? []), declared is not null);
+        return (ReadingOf(reportedPath, [.. (declared ?? []).Select(root => root.Path)]), declared is not null);
     }
 
     // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder

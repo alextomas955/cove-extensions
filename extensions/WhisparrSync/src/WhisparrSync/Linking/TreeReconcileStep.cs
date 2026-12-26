@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -134,9 +135,12 @@ internal sealed class TreeReconcileStep
                     case LinkOutcome.OnAnotherDevice:
                         onAnotherDevice++;
                         break;
-                    default:
+                    case LinkOutcome.SourceNotThere:
+                    case LinkOutcome.Refused:
                         refused++;
                         break;
+                    default:
+                        throw new UnreachableException();
                 }
             }
         }

@@ -1,7 +1,7 @@
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Api;
 
@@ -69,7 +69,7 @@ public sealed class SettingsEndpointTests
         var view = (await SaveAsync(host, Saving(address, KeyWriteSignal.Keep, null))).Settings;
 
         Assert.Equal((true, Version), (view.Connection.KeyIsSet, view.Connection.RecordedVersion));
-        Assert.True(ConnectionTester.IsSameAddress(WhisparrDouble.Address, view.Connection.Address));
+        Assert.True(WhisparrBinding.IsSameAddress(WhisparrDouble.Address, view.Connection.Address));
     }
 
     [Theory]

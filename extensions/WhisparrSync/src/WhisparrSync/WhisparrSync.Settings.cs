@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
@@ -15,6 +16,7 @@ using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -77,10 +79,10 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(FolderMappingsRoute,
             (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriter options, LibraryRoots libraryRoots,
+             WhisparrTargets targets, OptionsWriter options, LibraryRoots libraryRoots,
              FolderAddressPort addressing, CancellationToken ct)
                 => SaveFolderMappingAsync(
-                    request, principal, whisparr, options, libraryRoots, addressing, ct))
+                    request, principal, targets, options, libraryRoots, addressing, ct))
             .WithName("WhisparrSyncSaveFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
@@ -280,12 +282,11 @@ public sealed partial class WhisparrSync
             return Answering(
                 outcome switch
                 {
-                    ImportOutcome.Imported
-                        or ImportOutcome.AlreadyHeld
-                        or ImportOutcome.AlreadyHeldUnderTheReadersOwnName
-                        => ImportRetryOutcome.InLibrary,
+                    ImportOutcome.InLibrary => ImportRetryOutcome.InLibrary,
                     ImportOutcome.HeldForMetadataServer => ImportRetryOutcome.Held,
-                    _ => ImportRetryOutcome.Refused,
+                    ImportOutcome.RootFoldersNotRead or ImportOutcome.Refused or ImportOutcome.Failed
+                        => ImportRetryOutcome.Refused,
+                    _ => throw new UnreachableException(),
                 },
                 await options.LoadAsync(ct).ConfigureAwait(false));
         }).ConfigureAwait(false));
@@ -314,7 +315,7 @@ public sealed partial class WhisparrSync
         SaveFolderMappingAsync(
             FolderMappingSaveRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             OptionsWriter options,
             LibraryRoots libraryRoots,
             FolderAddressPort addressing,
@@ -343,15 +344,13 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotConfigured));
         }
 
-        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
         var addressed = await addressing
-            .ProbeSuppliedRootAsync(aimed, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
+            .ProbeSuppliedRootAsync(target.Instance, coveRoot, request.InstancePath, ct).ConfigureAwait(false);
 
         if (addressed.InstancePath is not { } agreed)
         {

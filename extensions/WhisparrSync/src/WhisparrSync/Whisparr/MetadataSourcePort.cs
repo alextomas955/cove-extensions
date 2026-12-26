@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Whisparr;
@@ -17,7 +15,7 @@ namespace WhisparrSync.Whisparr;
 /// asked again on the next one.
 /// </para>
 /// </remarks>
-internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
+internal sealed class MetadataSourcePort
 {
     // Keyed by address. A binding is built only from the stored connection, so the set holds the
     // addresses that connection has named.
@@ -34,95 +32,34 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         _locked.TryRemove(binding.Instance, out _);
     }
 
-    /// <summary>The source the instance at <paramref name="binding"/> reads, and whether it answered.</summary>
+    /// <summary>The source <paramref name="instance"/> reads, and whether it answered.</summary>
     /// <remarks>
     /// The source is null for an instance that did not answer, an answer that could not be read, and
     /// a source this product does not read. A caller refuses on it rather than guessing a source,
     /// because a guess would read every scene in the library as missing.
     /// </remarks>
-    public async Task<MetadataSourceReading> ReadAsync(
-        WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
+    public async Task<WhisparrAnswer<MetadataSource?>> ReadAsync(
+        WhisparrInstance instance, CancellationToken ct)
     {
+        var binding = instance.Binding;
         if (_locked.TryGetValue(binding.Instance, out var held))
         {
-            return new MetadataSourceReading(held, Answered: true);
+            return new WhisparrAnswer<MetadataSource?>(WhisparrOutcome.Accepted, null, held);
         }
 
-        WhisparrResponse answered;
-        try
+        var repeated = string.Equals(
+            Volatile.Read(ref _unanswered), binding.Instance, StringComparison.OrdinalIgnoreCase);
+        var answered = await instance
+            .ReadMetadataSourceAsync(repeated ? LogLevel.Debug : LogLevel.Warning, ct)
+            .ConfigureAwait(false);
+        Volatile.Write(
+            ref _unanswered, answered.Outcome is WhisparrOutcome.NoAnswer ? binding.Instance : null);
+
+        if (answered.Value is { Locked: true } stated)
         {
-            answered = await instances(binding).ReadMetadataSourceAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            var repeated = string.Equals(
-                Interlocked.Exchange(ref _unanswered, binding.Instance),
-                binding.Instance,
-                StringComparison.OrdinalIgnoreCase);
-            var classified = WhisparrSyncLog.Classify(failure);
-            WhisparrSyncLog.NoUsableAnswer(
-                log,
-                repeated ? LogLevel.Debug : LogLevel.Warning,
-                "its metadata source",
-                binding.BaseAddress.Host,
-                classified);
-            return new MetadataSourceReading(null, Answered: false);
+            _locked[binding.Instance] = stated.Source;
         }
 
-        Volatile.Write(ref _unanswered, null);
-        if (MetadataSourceIn(answered) is not { } reading)
-        {
-            return new MetadataSourceReading(null, Answered: true)
-            {
-                StatusCode = answered.StatusCode,
-            };
-        }
-
-        if (reading.Locked)
-        {
-            _locked[binding.Instance] = reading.Source;
-        }
-
-        return new MetadataSourceReading(reading.Source, Answered: true);
+        return answered.Read(MetadataSource? (read) => read.Source);
     }
-
-    // The scene source a metadata source answer names, and whether the instance has locked it.
-    // Null where the answer is not one, or names a source this product does not read.
-    private static (MetadataSource Source, bool Locked)? MetadataSourceIn(WhisparrResponse answered)
-    {
-        if (answered.Outcome() is not MonitorRefusalKind.None
-            || WhisparrPayloadReader.ObjectIn(answered.Body) is not { } body)
-        {
-            return null;
-        }
-
-        var locked = WhisparrPayloadReader.Flag(body, "locked") == true;
-        return SourceNamed(WhisparrPayloadReader.Text(body, "sceneMetadataSource")) is { } source ? (source, locked) : null;
-    }
-
-    private static MetadataSource? SourceNamed(string? named)
-    {
-        if (string.Equals(named, "stashDb", StringComparison.OrdinalIgnoreCase))
-        {
-            return MetadataSource.StashDb;
-        }
-
-        return string.Equals(named, "tpdb", StringComparison.OrdinalIgnoreCase)
-            ? MetadataSource.ThePornDb
-            : null;
-    }
-}
-
-/// <summary>A metadata source read: the source, and whether the instance answered at all.</summary>
-/// <remarks>
-/// Answered is false only where no whole answer arrived, which a caller reports as the instance not
-/// being reached rather than as the instance refusing. StatusCode is the status of an answer that
-/// named no source. KeyRejected is true where the instance answered that it does not accept the
-/// stored key.
-/// </remarks>
-internal sealed record MetadataSourceReading(MetadataSource? Source, bool Answered)
-{
-    public int? StatusCode { get; init; }
-
-    public bool KeyRejected => WhisparrResponse.KeyRejectedBy(StatusCode);
 }

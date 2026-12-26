@@ -1,7 +1,7 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
-using WhisparrSync.Refusals;
 
-namespace WhisparrSync.Monitoring;
+namespace WhisparrSync.Refusals;
 
 // The sentence a run ends on where a refusal kept it from its work. A route answers the refusal
 // itself and the browser words it; a run has only its one line.
@@ -18,8 +18,6 @@ internal static class RunRefusal
     // The heading in the settings under which the path of a Cove folder in Whisparr is entered.
     private const string LibraryPathsCard = "Library paths";
 
-    // Every member a run can be refused with is named, so one added without a sentence throws rather
-    // than arriving under another's.
     internal static string SentenceFor(Refusal refusal)
         => refusal.Kind switch
         {
@@ -53,7 +51,10 @@ internal static class RunRefusal
             MonitorRefusalKind.MetadataSourceNotRead => SourceNotRead,
             MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 => "Whisparr does not have this studio or performer.",
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal.Kind, "This refusal has no run sentence written down for it."),
+            MonitorRefusalKind.None
+                or MonitorRefusalKind.CallerMayNotReachThisEntity
+                or MonitorRefusalKind.InstanceDidNotReportTheChange
+                => throw new ArgumentException($"No run ends on {refusal.Kind}.", nameof(refusal)),
+            _ => throw new UnreachableException(),
         };
 }

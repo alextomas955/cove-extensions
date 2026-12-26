@@ -15,11 +15,11 @@ public sealed class TreeRelocationStepTests
 
     // Every move the step sends, with what it was sent. Recorded rather than counted: what the
     // caller has to know is that nothing left where nothing should.
-    private sealed class RecordingMove(WhisparrResponse? answer)
+    private sealed class RecordingMove(WhisparrAnswer<RegisteredScene> answer)
     {
         internal List<(string Root, string? Folder)> Sent { get; } = [];
 
-        internal Func<string, string?, CancellationToken, Task<WhisparrResponse?>> Act
+        internal Func<string, string?, CancellationToken, Task<WhisparrAnswer<RegisteredScene>>> Act
             => (root, folder, _) =>
             {
                 Sent.Add((root, folder));
@@ -27,9 +27,10 @@ public sealed class TreeRelocationStepTests
             };
     }
 
-    private static WhisparrResponse Accepted { get; } = new(202, null, string.Empty);
+    private static WhisparrAnswer<RegisteredScene> Accepted { get; }
+        = new(WhisparrOutcome.Accepted, 202, new RegisteredScene(7, NewFolder));
 
-    private static WhisparrResponse Declined { get; } = new(400, null, string.Empty);
+    private static WhisparrAnswer<RegisteredScene> Declined { get; } = new(WhisparrOutcome.Refused, 400, null);
 
     [Fact]
     public async Task AnEntityTheInstanceAlreadyHoldsAtTheIntendedFolderIssuesNothing()
@@ -110,7 +111,7 @@ public sealed class TreeRelocationStepTests
     [Fact]
     public async Task AMoveNothingAnsweredIsCountedAsRefused()
     {
-        var move = new RecordingMove(null);
+        var move = new RecordingMove(new(WhisparrOutcome.NoAnswer, null, null));
 
         var relocated = await TreeRelocationStep.RelocateAsync(
             OldRoot + "/.wsync/scene-1",

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -23,9 +24,9 @@ public sealed partial class WhisparrSync
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/bulk-monitor",
             ([AsParameters] EntityRoute route, MissingBulkRequest request,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
-             EntityJobs jobs, WhisparrAccess whisparr, CancellationToken ct)
+             EntityJobs jobs, CredentialPort credentials, CancellationToken ct)
                 => EnqueueMissingBulkMonitorAsync(
-                    route, request, principal, authz, jobs, whisparr, ct))
+                    route, request, principal, authz, jobs, credentials, ct))
             .WithName("WhisparrSyncMonitorMissingSelection")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -40,7 +41,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
             EntityJobs jobs,
-            WhisparrAccess whisparr,
+            CredentialPort credentials,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -53,7 +54,6 @@ public sealed partial class WhisparrSync
         // Bounded to one page of scenes: a longer body is one no page of this surface can produce,
         // and the run's cost grows with what it carries.
         if (!TryReadEntity(route, out var entityKind)
-            || !Enum.IsDefined(request.Verb)
             || request is not { ProviderSceneIds.Count: > 0 }
             || request.ProviderSceneIds.Count > MaxMissingPerPage
             || !request.ProviderSceneIds.All(IsBoundedSceneId))
@@ -66,7 +66,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)
+        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is null)
         {
             return TypedResults.Ok(
                 new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));
@@ -93,6 +93,7 @@ public sealed partial class WhisparrSync
         {
             MissingBulkVerb.Monitor => "Monitor",
             MissingBulkVerb.Search => "Search",
-            _ => "Unmonitor",
+            MissingBulkVerb.Unmonitor => "Unmonitor",
+            _ => throw new UnreachableException(),
         };
 }

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
+using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
@@ -11,14 +11,15 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private async Task<SceneMarking> ComposeSceneMarkAsync(
+    private static async Task<SceneMarking> ComposeSceneMarkAsync(
         WhisparrEntityKind owningKind,
         int owningId,
         MissingBulkVerb verb,
         string? checkedAddress,
         IServiceProvider services,
         CancellationToken runCt)
-        => await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), runCt)
+        => await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, runCt)
                 .ConfigureAwait(false) is { } target
             ? await ComposeSceneMarkAsync(owningKind, owningId, verb, target, services, runCt)
                 .ConfigureAwait(false)
@@ -34,11 +35,11 @@ public sealed partial class WhisparrSync
     // The add carries the scenes the catalogue names no row for, and only a monitoring run carries
     // it: such a scene was never asked for, so an unmonitoring run sends nothing for it. An add that
     // could not be composed stops none of the flips.
-    private async Task<SceneMarking> ComposeSceneMarkAsync(
+    private static async Task<SceneMarking> ComposeSceneMarkAsync(
         WhisparrEntityKind owningKind,
         int owningId,
         MissingBulkVerb verb,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken runCt)
     {
@@ -51,35 +52,37 @@ public sealed partial class WhisparrSync
         var adding = monitored
             ? await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
                 .ConfigureAwait(false)
-            : null;
+            : default;
 
-        var (rows, refusal) = await ReadHeldRowsAsync(owningKind, owningId, source, target, services, runCt)
+        var held = await ReadHeldRowsAsync(owningKind, owningId, source, target, services, runCt)
             .ConfigureAwait(false);
-        switch (refusal)
-        {
-            case WhisparrCatalogueRefusal.TooLargeToRead:
-                return SceneMarking.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead);
 
-            // A catalogue that was not read says nothing about which scenes the instance holds, so
-            // the run marks none.
-            case WhisparrCatalogueRefusal.NotReached:
-                return SceneMarking.ScenesNotRead;
+        if (held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead)
+        {
+            return SceneMarking.NotStarted(held.Refusal);
         }
 
-        return new SceneMarking(MarkAsync, adding?.Refusal ?? default);
+        // A catalogue that was not read says nothing about which scenes the instance holds, so the run
+        // marks none. An entity the instance does not hold has no rows, and every scene is an add.
+        if (held.Refusal.Kind is MonitorRefusalKind.DidNotReachWhisparr)
+        {
+            return SceneMarking.ScenesNotRead;
+        }
+
+        return new SceneMarking(MarkAsync, adding.Refusal);
 
         async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
             target.Unanswered.ThrowIfStopped();
 
-            if (rows?.GetValueOrDefault(providerSceneId) is not { InstanceSceneId: { } sceneId } row)
+            if (held.Value?.GetValueOrDefault(providerSceneId) is not { InstanceSceneId: { } sceneId } row)
             {
-                if (adding is null)
+                if (!monitored)
                 {
                     return SceneRegistration.NotHeld;
                 }
 
-                return adding.Add is { } add
+                return adding.Value is { } add
                     ? Offered(await add(providerSceneId, markCt).ConfigureAwait(false))
                     : SceneRegistration.NotAdded;
             }
@@ -92,13 +95,9 @@ public sealed partial class WhisparrSync
             }
 
             return SceneRegistrar.Classify(
-                await ContainedAsync(
-                        () => target.Instance.SetSceneMonitoredAsync(
-                            sceneId, monitored, markCt),
-                        target,
-                        _log,
-                        markCt)
-                    .ConfigureAwait(false));
+                target.Counted(
+                    await target.Instance.SetSceneMonitoredAsync(sceneId, monitored, markCt)
+                        .ConfigureAwait(false)));
         }
 
         // An add Whisparr turns down because it already holds the scene neither reads nor sets that
@@ -108,17 +107,17 @@ public sealed partial class WhisparrSync
     }
 
     // The rows the instance holds under one entity's catalogue, by provider id, as the instance
-    // holds them when the run starts rather than as the page was drawn. Null where no catalogue was
-    // read, and the refusal says why. The identifier is resolved as the tab resolves it, by name
-    // where the library stores none. An entity neither way identified has no catalogue there, so it
-    // answers as one the instance does not hold.
-    private async Task<(Dictionary<string, WhisparrCatalogueScene>? Rows,
-            WhisparrCatalogueRefusal Refusal)>
+    // holds them when the run starts rather than as the page was drawn: a held copy can predate a row the
+    // instance gained since. What a writer read predates its own writes, so it is not held for a page to
+    // draw from. The identifier is resolved as the tab resolves it, by name where the library stores
+    // none. An entity neither way identified has no catalogue there, so it answers as one the instance
+    // does not hold.
+    private static async Task<Resolved<Dictionary<string, WhisparrCatalogueScene>>>
         ReadHeldRowsAsync(
             WhisparrEntityKind owning,
             int owningId,
             MetadataSource source,
-            MonitoringTarget target,
+            WhisparrTarget target,
             IServiceProvider services,
             CancellationToken runCt)
     {
@@ -126,17 +125,21 @@ public sealed partial class WhisparrSync
             .ResolveAsync(owning, owningId, source, runCt).ConfigureAwait(false);
         if (identity.ProviderEntityId is not { Length: > 0 } foreignId)
         {
-            return (null, identity.WasReached
-                ? WhisparrCatalogueRefusal.EntityNotHeld
-                : WhisparrCatalogueRefusal.NotReached);
+            return identity.WasReached
+                ? MonitorRefusalKind.InstanceHoldsNoSuchEntity
+                : MonitorRefusalKind.DidNotReachWhisparr;
         }
 
-        var catalogue = await InstanceCatalogueCache
-            .ReadUnheldAsync(target.Binding, target.Instance, owning, foreignId, _log, runCt)
+        var catalogue = await target.Instance.ReadEntityCatalogueAsync(owning, foreignId, runCt)
             .ConfigureAwait(false);
-        if (catalogue.Scenes is not { } scenes)
+        if (catalogue.Value is not { } scenes)
         {
-            return (null, catalogue.Refusal);
+            return catalogue switch
+            {
+                { NotFound: true } => MonitorRefusalKind.InstanceHoldsNoSuchEntity,
+                { Outcome: WhisparrOutcome.TooLarge } => MonitorRefusalKind.AnswerTooLargeToRead,
+                _ => MonitorRefusalKind.DidNotReachWhisparr,
+            };
         }
 
         var rows = new Dictionary<string, WhisparrCatalogueScene>(StringComparer.Ordinal);
@@ -148,38 +151,32 @@ public sealed partial class WhisparrSync
             }
         }
 
-        return (rows, WhisparrCatalogueRefusal.None);
+        return rows;
     }
-
-    // Add is null where no add could be composed, and Refusal says why.
-    private sealed record SceneAdding(
-        Func<string, CancellationToken, Task<SceneRegistration>>? Add, Refusal Refusal);
 
     // For a scene a reader asked for by name, whose caller answers for the exclusion list.
     //
     // Composed once for the run rather than once per scene. The agreement is cached per library root,
     // but a per-scene composition would still repeat the counts for every scene in a page.
-    private async Task<SceneAdding> ComposeSceneAddAsync(
+    private static async Task<Resolved<Func<string, CancellationToken, Task<SceneRegistration>>>> ComposeSceneAddAsync(
         WhisparrEntityKind owningKind,
         int owningId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CancellationToken runCt)
     {
-        var defaults = await ReadAddDefaultsAsync(
-                target,
-                _log,
-                services.GetRequiredService<EntityRoot>()
-                    .InThisScope(target.Folders, EntityRoot.FilesOfEntity(owningKind, owningId)),
-                runCt)
+        var defaults = await services.GetRequiredService<AddDefaultsResolver>()
+            .ForEntityInRunAsync(target, new MonitoredEntity(owningKind, owningId), runCt)
             .ConfigureAwait(false);
+        if (defaults.Value is not { } composeWith)
+        {
+            return defaults.Refusal;
+        }
 
-        return defaults.Defaults is { } composeWith
-            ? new SceneAdding(
-                async (providerSceneId, markCt) => SceneRegistrar.Classify(
-                    await target.Registrar(_log).AddAsync(providerSceneId, monitored: true, composeWith, markCt)
-                        .ConfigureAwait(false)),
-                MonitorRefusalKind.None)
-            : new SceneAdding(null, defaults.Refusal);
+        var registrar = new SceneRegistrar(target);
+        return new Func<string, CancellationToken, Task<SceneRegistration>>(async (providerSceneId, markCt)
+            => SceneRegistrar.Classify(
+                await registrar.AddAsync(providerSceneId, monitored: true, composeWith, folder: null, markCt)
+                    .ConfigureAwait(false)));
     }
 }

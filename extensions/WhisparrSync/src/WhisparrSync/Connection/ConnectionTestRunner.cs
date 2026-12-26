@@ -30,8 +30,8 @@ internal sealed class ConnectionTestRunner(
         // then describes an instance the row no longer names.
         await options.MutateCheckingAddressAsync(
             address,
-            (stored, stillThere) => stillThere && stored.Connection is { } connection
-                ? stored with { Connection = connection with { LastReachableAtUtc = reachableAt } }
+            (stored, stillThere) => stillThere && stored.Connection is { } tested
+                ? stored with { Connection = tested with { LastReachableAtUtc = reachableAt } }
                 : stored,
             ct).ConfigureAwait(false);
         return view;
@@ -46,7 +46,7 @@ internal sealed class ConnectionTestRunner(
         // to once a save has moved the row the key sits in. The refusal for an unconfigured
         // connection comes from the same resolution, so nothing here could make a request without
         // both settings.
-        var resolution = await OutboundPair.ResolveAsync(credentials, ct).ConfigureAwait(false);
+        var resolution = await credentials.ResolveAsync(ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
             return ConnectionTestView.NotConfigured(resolution.Address?.ToString());

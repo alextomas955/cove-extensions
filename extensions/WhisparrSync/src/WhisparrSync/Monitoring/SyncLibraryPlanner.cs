@@ -1,7 +1,7 @@
+using System.Diagnostics;
 using System.Globalization;
 using Cove.Core.Interfaces;
 using WhisparrSync.Adding;
-using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Whisparr;
@@ -17,12 +17,12 @@ internal readonly record struct SceneMonitorTally(int Monitored, int Refused, in
 
     internal static SceneMonitorTally Excluded => new(0, 0, LeftOut: 1);
 
-    // An answer nothing could be read out of counts as refused. Reporting a flag as set that was
-    // not leaves a reader believing the instance is watching for a scene it is not.
-    internal static SceneMonitorTally For(WhisparrResponse? answer)
-        => answer?.Outcome() is MonitorRefusalKind.None
-                ? new SceneMonitorTally(1, 0)
-                : new SceneMonitorTally(0, 1);
+    // Counts as refused where nothing says the flag was set. Reporting a flag as set that was not
+    // leaves a reader believing the instance is watching for a scene it is not.
+    internal static SceneMonitorTally NotMonitored => new(0, 1);
+
+    internal static SceneMonitorTally For(WhisparrAnswer answer)
+        => answer.Taken ? new SceneMonitorTally(1, 0) : NotMonitored;
 
     internal SceneMonitorTally Plus(SceneMonitorTally other)
         => new(Monitored + other.Monitored, Refused + other.Refused, LeftOut + other.LeftOut);
@@ -80,9 +80,8 @@ internal sealed record SyncLibraryWalk(
 // second run creates no duplicate. A refusal never ends the run; every identifier is offered once
 // and refusals are counted.
 //
-// The classification rides on SyncRegistration. The scene pass composes it through
-// SceneRegistrar.Classify, reused rather than restated: the error code is transcribed from
-// what one instance answered, and a second transcription could drift while both files stayed green.
+// The classification rides on SyncRegistration. SceneRegistrar.Classify makes it, as it does for
+// every other add.
 internal static class SyncLibraryPlanner
 {
     // The host requires this order: count, declaration, units, summary last. A declaration after a
@@ -289,6 +288,9 @@ internal static class SyncLibraryPlanner
         SceneRegistration.AlreadyHeld
             or SceneRegistration.Excluded
             or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
-        _ => JobUnitOutcome.Failed,
+        SceneRegistration.NotAdded
+            or SceneRegistration.Refused
+            or SceneRegistration.Unanswered => JobUnitOutcome.Failed,
+        _ => throw new UnreachableException(),
     };
 }

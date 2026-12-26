@@ -9,6 +9,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -101,25 +102,26 @@ public sealed partial class WhisparrSync
 
             async Task<AddAllMissingAiming> AimAsync()
             {
-                if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
+                if (await services.GetRequiredService<WhisparrTargets>()
+                        .ResolveForRunAsync(checkedAddress, ct)
                         .ConfigureAwait(false) is not { } target)
                 {
                     throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
                 }
 
-                var resolved = await owner.ResolveAddAllMissingAsync(
+                var resolved = await ResolveAddAllMissingAsync(
                     kind,
                     coveId,
                     target,
                     services.GetRequiredService<EntityIdentityPort>(),
-                    services.GetRequiredService<EntityRoot>()
-                        .InThisScope(target.Folders, EntityRoot.FilesOfEntity(kind, coveId)),
+                    addCt => services.GetRequiredService<AddDefaultsResolver>()
+                        .ForEntityInRunAsync(target, new MonitoredEntity(kind, coveId), addCt),
                     ct).ConfigureAwait(false);
 
                 // The request that queued the run resolved the same values, so a refusal here is
                 // something that changed since or a read that did not arrive. Failed rather than read as
                 // a library with no scene to add.
-                return resolved.Aiming ?? throw NothingAdded(resolved.Refusal, progress);
+                return resolved.Value ?? throw NothingAdded(resolved.Refusal, progress);
             }
         }
     }

@@ -86,6 +86,26 @@ public sealed class FolderMappingRouteTests
         Assert.Equal(expected, Assert.Single(await ReadAsync(host)).State);
     }
 
+    // One odd row takes nothing from the rows beside it.
+    [Theory]
+    [InlineData("rootfolder", """[{"path":7},{"path":"/config/library","accessible":true}]""")]
+    [InlineData("filesystem", """{"files":[{"path":7,"size":1},{"path":"/config/library/held/scene.mp4","size":SIZE}]}""")]
+    public async Task ARowWithANumberAsItsPathLeavesTheOtherRowsRead(string route, string answer)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var library = await AddLibraryAsync(host, WhisparrDouble.RootFolder);
+        var size = new FileInfo(library + "/held/scene.mp4").Length;
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, route)
+            ? WhisparrDouble.Json(
+                HttpStatusCode.OK,
+                answer.Replace("SIZE", $"{size}", StringComparison.Ordinal))
+            : null;
+
+        var line = Assert.Single(await ReadAsync(host));
+
+        Assert.Equal((LibraryPathState.Found, WhisparrDouble.RootFolder), (line.State, line.InstancePath));
+    }
+
     // Each request to a Whisparr that is off waits out the same timeout, so one folder is enough. The
     // stated paths make each folder ask for itself and not for the root folder list they share.
     [Fact]

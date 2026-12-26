@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
@@ -123,7 +124,8 @@ internal sealed class SelectionRun(IAuthorizationService authorization)
             {
                 JobUnitOutcome.Succeeded => counts with { Succeeded = counts.Succeeded + 1 },
                 JobUnitOutcome.Skipped => counts with { Skipped = counts.Skipped + 1 },
-                _ => counts with { Failed = counts.Failed + 1 },
+                JobUnitOutcome.Failed => counts with { Failed = counts.Failed + 1 },
+                _ => throw new UnreachableException(),
             };
             unit.Complete(outcome, answered.Equals(default(TAnswer)) ? null : answered.ToString());
             unit.Dispose();

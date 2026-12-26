@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Missing;
@@ -19,42 +18,40 @@ public sealed partial class WhisparrSync
 {
     private const string MissingCountRoute = "/entity/{kind}/{coveId}/missing/count";
 
-    private static void MapMissingEndpoints(IEndpointRouteBuilder endpoints)
+    private void MapMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/entity/{kind}/{coveId}/missing",
             ([AsParameters] EntityRoute route, [AsParameters] MissingNarrowing narrowing,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+             ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              ProviderEndpointPort endpoints, MissingPagePlanner planner, CancellationToken ct)
                 => ReadMissingPageAsync(
-                    route, narrowing, principal, whisparr, endpoints, planner, ct))
+                    route, narrowing, principal, targets, endpoints, planner, ct))
             .WithName("WhisparrSyncGetMissingPage")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
         endpoints.MapGet(MissingCountRoute,
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, ProviderEndpointPort endpoints, MissingPagePlanner planner,
+             WhisparrTargets targets, ProviderEndpointPort endpoints, MissingPagePlanner planner,
              CancellationToken ct)
-                => ReadMissingCountAsync(route, principal, whisparr, endpoints, planner, ct))
+                => ReadMissingCountAsync(route, principal, targets, endpoints, planner, ct))
             .WithName("WhisparrSyncGetMissingCount")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
     // The sort, the title search and every facet selection travel to the provider unchanged, so
     // they narrow the catalogue rather than the page that happened to load.
-    private static async Task<Results<Ok<MissingPageView>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingPageView>, BadRequest, ForbiddenProblem>>
         ReadMissingPageAsync(
             EntityRoute route,
             MissingNarrowing narrowing,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             ProviderEndpointPort endpoints,
             MissingPagePlanner planner,
             CancellationToken ct)
     {
         var (_, coveId) = route;
         var (page, perPage, sort, q, filters, menusHeld, fresh) = narrowing;
-
-        var log = whisparr.Log;
 
         if (!RoutePermissions.MayRead(principal))
         {
@@ -67,9 +64,8 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        var (context, refusal) = await ResolveMissingContextAsync(
-                whisparr, endpoints, ct)
-            .ConfigureAwait(false);
+        var (context, refusal) = MissingContextOf(
+            await targets.ResolveAsync(ct).ConfigureAwait(false), endpoints);
         if (context is null)
         {
             return TypedResults.Ok(RefusedPage(refusal, providerName: null));
@@ -88,11 +84,11 @@ public sealed partial class WhisparrSync
 
         try
         {
-            return TypedResults.Ok(await planner.PlanAsync(request, context, log, ct).ConfigureAwait(false));
+            return TypedResults.Ok(await planner.PlanAsync(request, context, ct).ConfigureAwait(false));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
+            WhisparrSyncLog.CatalogueReadContained(_log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(
                 RefusedPage(
                     MissingRefusalKind.ProviderUnreachable, planner.ProviderName(context.Source)));
@@ -100,18 +96,16 @@ public sealed partial class WhisparrSync
     }
 
     // A figure that cannot be answered is null, so the host draws no badge.
-    private static async Task<Results<Ok<MissingCountView>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<MissingCountView>, BadRequest, ForbiddenProblem>>
         ReadMissingCountAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             ProviderEndpointPort endpoints,
             MissingPagePlanner planner,
             CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        var log = whisparr.Log;
 
         if (!RoutePermissions.MayRead(principal))
         {
@@ -123,9 +117,8 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        var (context, _) = await ResolveMissingContextAsync(
-                whisparr, endpoints, ct)
-            .ConfigureAwait(false);
+        var (context, _) = MissingContextOf(
+            await targets.ResolveAsync(ct).ConfigureAwait(false), endpoints);
         if (context is null)
         {
             return TypedResults.Ok(NoCount);
@@ -147,7 +140,7 @@ public sealed partial class WhisparrSync
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            WhisparrSyncLog.CatalogueReadContained(log, WhisparrSyncLog.Classify(failure));
+            WhisparrSyncLog.CatalogueReadContained(_log, WhisparrSyncLog.Classify(failure));
             return TypedResults.Ok(NoCount);
         }
     }
@@ -157,36 +150,17 @@ public sealed partial class WhisparrSync
 
     // Null beside the refusal where no connection is configured, or where the instance did not say
     // which metadata source it reads: without the source no identifier can be resolved.
-    private static async Task<(MissingPageContext? Context, MissingRefusalKind Refusal)>
-        ResolveMissingContextAsync(
-            WhisparrAccess whisparr,
-            ProviderEndpointPort endpoints,
-            CancellationToken ct)
-    {
-        var (options, credentials, instances, _, _, _) = whisparr;
-
-        var binding = await OutboundPair.BindingAsync(credentials, ct).ConfigureAwait(false);
-        if (binding is null)
+    private static (MissingPageContext? Context, MissingRefusalKind Refusal) MissingContextOf(
+        WhisparrTarget? target, ProviderEndpointPort endpoints)
+        => target switch
         {
-            return (null, MissingRefusalKind.NoInstanceConnected);
-        }
-
-        if ((await whisparr.SourceAsync(binding, ct).ConfigureAwait(false)).Source
-            is not { } source)
-        {
-            return (null, MissingRefusalKind.WhisparrCatalogueNotRead);
-        }
-
-        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        return (
-            new MissingPageContext(
-                binding,
-                source,
-                endpoints.Resolve(source),
-                instances(binding),
-                WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding)),
-            MissingRefusalKind.None);
-    }
+            null => (null, MissingRefusalKind.NoInstanceConnected),
+            { Source: { } source } => (
+                new MissingPageContext(
+                    source, endpoints.Resolve(source), target.Instance, target.PageAddress),
+                MissingRefusalKind.None),
+            _ => (null, MissingRefusalKind.WhisparrCatalogueNotRead),
+        };
 
     private static MissingPageView RefusedPage(MissingRefusalKind refusal, string? providerName)
         => new(

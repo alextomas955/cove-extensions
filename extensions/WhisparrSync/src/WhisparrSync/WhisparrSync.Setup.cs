@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -6,16 +7,16 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private static void MapSetupEndpoints(IEndpointRouteBuilder endpoints)
+    private void MapSetupEndpoints(IEndpointRouteBuilder endpoints)
     {
         // The read tier: every page whose controls change Whisparr reads it to say why they are off.
         endpoints.MapGet("/setup",
@@ -42,8 +43,8 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost("/setup/setting",
             (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, SerialGate<SettingChange> gate, CancellationToken ct)
-                => ChangeSetupSettingAsync(request, principal, whisparr, gate, ct))
+             WhisparrTargets targets, SerialGate<SettingChange> gate, SetupReadingHold hold, CancellationToken ct)
+                => ChangeSetupSettingAsync(request, principal, targets, gate, hold, ct))
             .WithName("WhisparrSyncChangeSetupSetting")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
@@ -105,15 +106,17 @@ public sealed partial class WhisparrSync
         {
             RenamingAction.TurnBackOn => renaming.TurnBackOnAsync(ct),
             RenamingAction.LeaveOff => renaming.LeaveOffAsync(ct),
-            _ => renaming.AcknowledgeAsync(ct),
+            RenamingAction.Acknowledge => renaming.AcknowledgeAsync(ct),
+            _ => throw new UnreachableException(),
         }).ConfigureAwait(false));
     }
 
-    private static async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
+    private async Task<Results<Ok<SetupSettingResult>, ForbiddenProblem>> ChangeSetupSettingAsync(
         SetupSettingRequest request,
         ICurrentPrincipalAccessor principal,
-        WhisparrAccess whisparr,
+        WhisparrTargets targets,
         SerialGate<SettingChange> gate,
+        SetupReadingHold hold,
         CancellationToken ct)
     {
         if (!RoutePermissions.MayConfigure(principal))
@@ -124,11 +127,11 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(request);
 
         var change = request.Setting is SetupSetting.RenameFolders
-            ? SettingChange.MediaManagement(SetupCheck.RenameFoldersSetting, enabled: false)
-            : SettingChange.MediaManagement(SetupCheck.HardLinkSetting, enabled: true);
+            ? SettingChange.MediaManagement(request.Setting, enabled: false)
+            : SettingChange.MediaManagement(request.Setting, enabled: true);
         return TypedResults.Ok(new SetupSettingResult(
-            await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is { } binding
-                ? await change.ApplyAsync(gate, whisparr, binding, ct).ConfigureAwait(false)
+            await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
+                ? await change.ApplyAsync(gate, instance, hold, _log, ct).ConfigureAwait(false)
                 : SettingChangeOutcome.NotAnswered));
     }
 

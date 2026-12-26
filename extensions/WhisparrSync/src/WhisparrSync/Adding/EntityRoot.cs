@@ -1,7 +1,4 @@
 using Cove.Core.Entities;
-using Cove.Extensions.Shared;
-using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -10,13 +7,6 @@ using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
-
-/// <summary>The library's files of what is being added.</summary>
-internal delegate IQueryable<VideoFile> FilesToAdd(EntityFolderPort files);
-
-/// <summary>What an add names, with its root folder chosen among the offered ones.</summary>
-internal delegate Task<AddDefaultsResolution> ChooseRoot(
-    AddDefaults runWide, IReadOnlyList<OfferedRootFolder> offered, CancellationToken ct);
 
 /// <summary>The root folder that an add names, chosen from the files of what is being added.</summary>
 /// <remarks>
@@ -35,61 +25,20 @@ internal delegate Task<AddDefaultsResolution> ChooseRoot(
 /// the first one inside it where none is available. The library root's own path is never named.
 /// </para>
 /// </remarks>
-internal sealed class EntityRoot(
-    EntityFolderPort files,
-    FolderAddressPort addressing,
-    LibraryRoots libraryRoots,
-    IExtensionServiceScopeFactory scopes)
+internal sealed class EntityRoot(FolderAddressPort addressing, LibraryRoots libraryRoots)
 {
-    internal static FilesToAdd FilesOfEntity(WhisparrEntityKind kind, int coveId)
-        => files => files.FilesOf(kind, coveId);
-
-    internal static FilesToAdd FilesOfVideo(int videoId) => files => files.FilesOf(videoId);
-
-    // For a request. Cove's per-principal query filters answer a reader with the rows that reader can
-    // see, so a count taken as the caller would report an entity that holds files as holding none, and
-    // the add would go to the wrong root with no error.
-    // The refusals are recorded because the settings page asks for a folder's path, or for a scanned
-    // video in it, only where a check or an add needed the folder.
-    internal ChooseRoot InASystemScope(FolderAddressTarget target, FilesToAdd filesOf)
-        => async (runWide, offered, ct) =>
-        {
-            var readings = new List<AddressedFolder>();
-            var composed = await RunAsSystem.RunInSystemScopeAsync(
-                scopes,
-                services => services.GetRequiredService<EntityRoot>()
-                    .ComposeAsync(target, filesOf, runWide, offered, readings, ct))
-                .ConfigureAwait(false);
-
-            await OutboundRefusalProjector.RecordAsync(
-                scopes,
-                [.. readings
-                    .Where(reading => reading.Refusal is not null)
-                    .Select(reading => new FolderAddressRefusal(
-                        reading.CoveRoot, reading.Refusal!.Value, reading.Tried))])
-                .ConfigureAwait(false);
-
-            return composed;
-        };
-
-    // For a job, which reads as System already. Its root readings are not filed: an add-all-missing
-    // run's roots were filed when the route enqueued it, and a bulk monitor files what its own linking
-    // pass reads. A selection's run and a whole-catalogue run file none.
-    internal ChooseRoot InThisScope(FolderAddressTarget target, FilesToAdd filesOf)
-        => (runWide, offered, ct) => ComposeAsync(target, filesOf, runWide, offered, readings: null, ct);
-
     // The root holding most of the entity's files, with no threshold. A tie takes the root the host's
     // configured order names first, so two runs over one configuration choose the same root. No file
     // is moved and nothing is imported into it.
-    private async Task<AddDefaultsResolution> ComposeAsync(
-        FolderAddressTarget target,
-        FilesToAdd filesOf,
+    //
+    // NotReached is the library root the files are in, where Whisparr opens it at no known path.
+    internal async Task<(Resolved<AddDefaults> Defaults, FolderAddressRefusal? NotReached)> ComposeAsync(
+        WhisparrInstance instance,
+        IQueryable<VideoFile> toAdd,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> offered,
-        List<AddressedFolder>? readings,
         CancellationToken ct)
     {
-        var toAdd = filesOf(files);
         string? chosen = null;
         var atChosen = 0;
         foreach (var coveRoot in libraryRoots.Read())
@@ -106,27 +55,30 @@ internal sealed class EntityRoot(
 
         if (chosen is null)
         {
-            return AddDefaultsResolution.At(runWide);
+            return (runWide, null);
         }
 
-        var addressed = await addressing.AgreedRootAsync(target, chosen, ct).ConfigureAwait(false);
-        readings?.Add(addressed);
-
+        var addressed = await addressing.AgreedRootAsync(instance, chosen, ct).ConfigureAwait(false);
         if (addressed.InstancePath is not { } agreed)
         {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
+            return (
+                MonitorRefusalKind.NoAgreedRootForThisEntity,
+                addressed.Refusal is { } refusal
+                    ? new FolderAddressRefusal(addressed.CoveRoot, refusal, addressed.Tried)
+                    : null);
         }
 
-        return await AtTheRootFolderHoldingMostAsync(
-                chosen, atChosen, agreed, runWide, offered, toAdd, ct)
-            .ConfigureAwait(false);
+        return (
+            await AtTheRootFolderHoldingMostAsync(chosen, atChosen, agreed, runWide, offered, toAdd, ct)
+                .ConfigureAwait(false),
+            null);
     }
 
     // Files can be in the library root and in none of its root folders: a download for a scene with no
     // file is placed at the top of the library root.
     //
     // One count per root folder inside the library root, and none where there is no such folder.
-    private static async Task<AddDefaultsResolution> AtTheRootFolderHoldingMostAsync(
+    private static async Task<Resolved<AddDefaults>> AtTheRootFolderHoldingMostAsync(
         string coveRoot,
         int atCoveRoot,
         string agreed,
@@ -182,14 +134,13 @@ internal sealed class EntityRoot(
 
         if (most is not null)
         {
-            return AddDefaultsResolution.At(runWide with { RootFolderPath = most });
+            return runWide with { RootFolderPath = most };
         }
 
         var inside = offered.Where(folder => under.Exists(one => one.RootFolder == folder.Path));
 
-        return AddDefaultsProjector.FirstAvailable(inside) is { } taken
-            ? AddDefaultsResolution.At(runWide with { RootFolderPath = taken })
-            : AddDefaultsResolution.Refused(
-                new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed));
+        return OfferedRootFolder.FirstAvailable(inside) is { } taken
+            ? runWide with { RootFolderPath = taken }
+            : new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed);
     }
 }

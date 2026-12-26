@@ -25,7 +25,7 @@ internal sealed record ConnectionObservation(
 
     /// <summary>A request was made and something answered it.</summary>
     public static ConnectionObservation Answered(
-        int statusCode,
+        int? statusCode,
         string? contentType,
         WhisparrStatusDocument? document)
         => new(false, statusCode, contentType, document);
@@ -52,7 +52,7 @@ internal static class ConnectionFailureClassifier
         }
 
         // Runs before the content-type test.
-        if (WhisparrResponse.KeyRejectedBy(observation.StatusCode))
+        if (observation.StatusCode is { } status && WhisparrAnswer.OutcomeOf(status) is WhisparrOutcome.KeyRejected)
         {
             return ConnectionFailureKind.KeyRejected;
         }

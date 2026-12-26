@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
@@ -41,7 +40,7 @@ public sealed class ReflectOwnedPlannerTests
             Read);
 
         Assert.Equal(
-            @"E:\media\videos\a.mp4", Assert.Single(Assert.Single(parts).Entries!)!["path"]!.GetValue<string>());
+            @"E:\media\videos\a.mp4", Assert.Single(Assert.Single(parts).Entries!).Path);
     }
 
     // Whisparr takes about a second to read a file. A part is sent while the rest is still to be read,
@@ -55,7 +54,11 @@ public sealed class ReflectOwnedPlannerTests
             number => $"scene {number}.mp4", number => new RegisteredScene(number + 1, "/one/scenes"));
 
         await foreach (var part in ReflectOwnedPlanner.ComposedFilesAsync(
-            "/one/videos", files, ["/one"], (file, _) => Task.FromResult(Read(file, ++reads)), Ct))
+            "/one/videos", files, ["/one"], (file, _) =>
+            {
+                reads++;
+                return Task.FromResult(Read(file));
+            }, Ct))
         {
             readsAtEachPart.Add(reads);
             Assert.Equal(readsAtEachPart.Count < 3 ? 100 : 50, part.Entries!.Count);
@@ -135,7 +138,7 @@ public sealed class ReflectOwnedPlannerTests
         string folder,
         Dictionary<string, RegisteredScene> files,
         string[] rootFolders,
-        Func<string, WhisparrResponse?> read)
+        Func<string, WhisparrAnswer<FileReading>> read)
     {
         var parts = new List<PlannedFiles>();
         await foreach (var part in ReflectOwnedPlanner.ComposedFilesAsync(
@@ -147,14 +150,6 @@ public sealed class ReflectOwnedPlannerTests
         return parts;
     }
 
-    private static WhisparrResponse? Read(string path) => Read(path, 1);
-
-    private static WhisparrResponse? Read(string path, int row)
-        => new(200, null, new JsonArray(new JsonObject
-        {
-            ["id"] = row,
-            ["path"] = path,
-            ["quality"] = new JsonObject { ["quality"] = new JsonObject { ["id"] = 7 } },
-            ["languages"] = new JsonArray(new JsonObject { ["id"] = 1 }),
-        }).ToJsonString());
+    private static WhisparrAnswer<FileReading> Read(string path)
+        => new(WhisparrOutcome.Accepted, 200, new FileReading([], []));
 }

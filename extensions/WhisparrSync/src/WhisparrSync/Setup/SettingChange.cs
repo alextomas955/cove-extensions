@@ -1,4 +1,4 @@
-using WhisparrSync.Connection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
@@ -8,14 +8,13 @@ namespace WhisparrSync.Setup;
 /// <summary>One change to the settings of an instance, and the read that says whether it stands.</summary>
 internal sealed class SettingChange
 {
-    private readonly Func<WhisparrInstance, CancellationToken, Task<WhisparrResponse>> _send;
+    private readonly Func<WhisparrInstance, CancellationToken, Task<WhisparrAnswer>> _send;
 
-    // Null where the settings could not be read back.
-    private readonly Func<WhisparrInstance, CancellationToken, Task<bool?>> _stands;
+    private readonly Func<WhisparrInstance, CancellationToken, Task<WhisparrAnswer<bool?>>> _stands;
 
     private SettingChange(
-        Func<WhisparrInstance, CancellationToken, Task<WhisparrResponse>> send,
-        Func<WhisparrInstance, CancellationToken, Task<bool?>> stands)
+        Func<WhisparrInstance, CancellationToken, Task<WhisparrAnswer>> send,
+        Func<WhisparrInstance, CancellationToken, Task<WhisparrAnswer<bool?>>> stands)
     {
         _send = send;
         _stands = stands;
@@ -24,20 +23,19 @@ internal sealed class SettingChange
     public static SettingChange Renaming(RenamingFlags members, bool enabled)
         => new(
             (instance, ct) => instance.SetRenamingAsync(members, enabled, ct),
-            async (instance, ct) => RenamingFlags.In(
-                (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Body) is { } read
-                    ? (!members.Movies || read.Movies == enabled)
-                        && (!members.Scenes || read.Scenes == enabled)
-                    : null);
+            async (instance, ct) =>
+                (await instance.ReadNamingSettingsAsync(ct).ConfigureAwait(false)).Read(
+                    bool? (now) => (!members.Movies || now?.Movies == enabled)
+                        && (!members.Scenes || now?.Scenes == enabled)));
 
-    public static SettingChange MediaManagement(string member, bool enabled)
+    public static SettingChange MediaManagement(SetupSetting setting, bool enabled)
         => new(
-            (instance, ct) => instance.SetMediaManagementAsync(member, enabled, ct),
-            async (instance, ct) => WhisparrPayloadReader.ObjectIn(
-                (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Body) is { } read
-                && WhisparrPayloadReader.Flag(read, member) is { } now
-                    ? now == enabled
-                    : null);
+            (instance, ct) => instance.SetMediaManagementAsync(setting, enabled, ct),
+            async (instance, ct) =>
+                (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Read(
+                    bool? (now) => setting is SetupSetting.RenameFolders
+                        ? now.RenamesFolders == enabled
+                        : now.LinksIntoPlace == enabled));
 
     /// <summary>Sends the change and reads it back. Logs one line where it did not land.</summary>
     /// <remarks>
@@ -52,25 +50,31 @@ internal sealed class SettingChange
     /// </para>
     /// </remarks>
     public Task<SettingChangeOutcome> ApplyAsync(
-        SerialGate<SettingChange> gate, WhisparrAccess whisparr, WhisparrBinding binding, CancellationToken ct)
-        => gate.RunAsync(this, (change, token) => change.ApplyAloneAsync(whisparr, binding, token), ct);
+        SerialGate<SettingChange> gate,
+        WhisparrInstance instance,
+        SetupReadingHold setup,
+        ILogger log,
+        CancellationToken ct)
+        => gate.RunAsync(this, (change, token) => change.ApplyAloneAsync(instance, setup, log, token), ct);
 
     private async Task<SettingChangeOutcome> ApplyAloneAsync(
-        WhisparrAccess whisparr, WhisparrBinding binding, CancellationToken ct)
+        WhisparrInstance instance, SetupReadingHold setup, ILogger log, CancellationToken ct)
     {
-        var instance = whisparr.Instances(binding);
         try
         {
             var answer = await _send(instance, ct).ConfigureAwait(false);
-            if (answer.Outcome() is not MonitorRefusalKind.None)
+            if (!answer.Taken)
             {
-                NotChanged($"answered {answer.StatusCode}");
-                return WhisparrResponse.NotAnswered(answer)
-                    ? SettingChangeOutcome.NotAnswered
-                    : SettingChangeOutcome.Refused;
+                return NotTaken(answer);
             }
 
-            if (await _stands(instance, ct).ConfigureAwait(false) is false)
+            var standing = await _stands(instance, ct).ConfigureAwait(false);
+            if (standing.Outcome is WhisparrOutcome.NoAnswer)
+            {
+                return NotTaken(standing);
+            }
+
+            if (standing.Value is false)
             {
                 NotChanged("accepted the change and kept its settings");
                 return SettingChangeOutcome.Refused;
@@ -78,17 +82,23 @@ internal sealed class SettingChange
 
             return SettingChangeOutcome.Done;
         }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            NotChanged(WhisparrSyncLog.Classify(failure));
-            return SettingChangeOutcome.NotAnswered;
-        }
         finally
         {
-            whisparr.Setup.Drop();
+            setup.Drop();
+        }
+
+        SettingChangeOutcome NotTaken(WhisparrAnswer answer)
+        {
+            // The request that brought no answer has its own line already.
+            if (answer.StatusCode is { } status)
+            {
+                NotChanged($"answered {status}");
+            }
+
+            return answer.NotAnswered ? SettingChangeOutcome.NotAnswered : SettingChangeOutcome.Refused;
         }
 
         void NotChanged(string reason)
-            => WhisparrSyncLog.SettingNotChanged(whisparr.Log, binding.BaseAddress.Host, reason);
+            => WhisparrSyncLog.SettingNotChanged(log, instance.Binding.BaseAddress.Host, reason);
     }
 }

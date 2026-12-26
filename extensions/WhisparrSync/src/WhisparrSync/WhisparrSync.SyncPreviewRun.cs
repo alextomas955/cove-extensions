@@ -1,8 +1,9 @@
-using WhisparrSync.Connection;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -32,8 +33,9 @@ public sealed partial class WhisparrSync
     private static async Task<SyncPreviewAiming?> AimSyncPreviewAsync(
         IServiceProvider services, CancellationToken ct)
     {
-        var whisparr = WhisparrAccess.ForRun(services);
-        var target = await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false);
+        var target = await services.GetRequiredService<WhisparrTargets>()
+            .ResolveConnectedAsync(ct)
+            .ConfigureAwait(false);
 
         if (target is null)
         {

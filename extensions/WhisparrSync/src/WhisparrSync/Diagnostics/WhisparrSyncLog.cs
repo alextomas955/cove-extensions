@@ -42,11 +42,16 @@ internal static partial class WhisparrSyncLog
     // configured instance's own answer.
     [LoggerMessage(
         EventId = 2103, Level = LogLevel.Information,
-        Message = "[WhisparrSync] an import from Whisparr under {Root} registered nothing ({Outcome})")]
+        Message = "[WhisparrSync] an import from Whisparr under {Root} registered nothing ({Cause})")]
     internal static partial void ImportRefused(
         ILogger logger,
-        ImportOutcome outcome,
+        ImportRefusalCause cause,
         string root);
+
+    [LoggerMessage(
+        EventId = 2162, Level = LogLevel.Information,
+        Message = "[WhisparrSync] an import from Whisparr named no path that could be read, so nothing was registered")]
+    internal static partial void ImportUnreadable(ILogger logger);
 
     [LoggerMessage(
         EventId = 2104, Level = LogLevel.Information,
@@ -200,7 +205,7 @@ internal static partial class WhisparrSyncLog
     [LoggerMessage(
         EventId = 2139, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
-    internal static partial void NotificationAnswerUnreadable(ILogger logger, int status);
+    internal static partial void NotificationAnswerUnreadable(ILogger logger, int? status);
 
     [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,

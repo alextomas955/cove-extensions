@@ -125,15 +125,15 @@ public sealed class EveryAddTests
         Assert.Empty(Adds(host));
     }
 
-    // The settings page lists a library folder once something was refused for it, and the refusal sends
-    // the reader there.
+    // The settings page asks for the path of a library folder once something was refused for it, and the
+    // refusal sends the reader there.
     [Theory]
     [InlineData(Adder.MonitorStudio)]
     [InlineData(Adder.TrackStudio)]
     [InlineData(Adder.MissingCard)]
     [InlineData(Adder.AddAllMyScenes)]
     [InlineData(Adder.SceneTab)]
-    public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsListedOnTheSettingsPage(Adder adder)
+    public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsAskedForOnTheSettingsPage(Adder adder)
     {
         await using var host = await StartAsync(adder);
         host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
@@ -143,7 +143,8 @@ public sealed class EveryAddTests
 
         Assert.Empty(Adds(host));
         var listed = await host.GetAsync<FolderAgreementView>("addressing/folder-mappings");
-        Assert.NotNull(Assert.Single(listed.Roots, root => root.Root == "/unseen").Refusal);
+        Assert.Equal(
+            LibraryPathState.NeedsPath, Assert.Single(listed.Roots, root => root.Root == "/unseen").State);
     }
 
     [Theory]
@@ -167,7 +168,6 @@ public sealed class EveryAddTests
     [InlineData("no quality profile", "instanceOffersNoQualityProfile")]
     [InlineData("no root folder", "instanceOffersNoRootFolder")]
     [InlineData("GET qualityprofile", "answerTooLargeToRead")]
-    [InlineData("POST movie", "answerTooLargeToRead")]
     public async Task TheSceneTabNamesTheReasonItsAddWasNotMade(string wrong, string refusal)
     {
         await using var host = await StartAsync(Adder.SceneTab);
@@ -184,7 +184,23 @@ public sealed class EveryAddTests
         host.Whisparr.Answering = sent => sent.ToString() == wrong ? WhisparrDouble.TooLong() : null;
 
         Assert.Equal(refusal, await MakeAsync(host, Adder.SceneTab));
-        Assert.Equal(wrong == "POST movie" ? 1 : 0, Adds(host).Count);
+        Assert.Empty(Adds(host));
+    }
+
+    // The status says the add was made, however long its answer is.
+    [Theory]
+    [InlineData(Adder.SceneTab, "none")]
+    [InlineData(Adder.MonitorStudio, "0 imported by Whisparr.")]
+    [InlineData(Adder.TrackStudio, "none")]
+    public async Task AnAddWithAnAnswerTooLongToReadIsMade(Adder adder, string said)
+    {
+        await using var host = await StartAsync(adder);
+        host.Whisparr.AnsweringAfter = sent => sent.ToString() is "POST movie" or "POST studio"
+            ? WhisparrDouble.TooLong(HttpStatusCode.Created)
+            : null;
+
+        Assert.Equal(said, await MakeAsync(host, adder));
+        Assert.Single(Adds(host));
     }
 
     // A studio with one scene that has no file, against an instance that holds neither.

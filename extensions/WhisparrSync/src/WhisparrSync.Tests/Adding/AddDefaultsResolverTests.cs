@@ -1,11 +1,13 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Refusals;
+using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Adding;
 
 // Which profile and root folder are read out of the two lists Whisparr answers, and why none is.
-public sealed class AddDefaultsProjectorTests
+public sealed class AddDefaultsResolverTests
 {
     // In id order, so it answers the same id whether the code takes the first offered or the lowest.
     private const string SortedProfiles = """[{"id":1,"name":"HD-1080p"},{"id":4,"name":"Any"}]""";
@@ -26,7 +28,7 @@ public sealed class AddDefaultsProjectorTests
         var resolved = Offered(EmptyList, EmptyList);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
-        Assert.Null(resolved.Defaults);
+        Assert.Null(resolved.Value);
     }
 
     // The fixture is ordered so the candidate answers differ: first as received is 4, lowest id is
@@ -37,13 +39,13 @@ public sealed class AddDefaultsProjectorTests
         var asReceived = Offered(UnsortedProfiles, OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
-        Assert.Equal(4, asReceived.Defaults?.QualityProfileId);
+        Assert.Equal(4, asReceived.Value?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
         // assertion above about the order rather than about the pair.
         var reversed = Offered(SortedProfiles, OneRootFolder);
 
-        Assert.Equal(1, reversed.Defaults?.QualityProfileId);
+        Assert.Equal(1, reversed.Value?.QualityProfileId);
     }
 
     // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
@@ -60,18 +62,17 @@ public sealed class AddDefaultsProjectorTests
         var resolved = Offered(offered, OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
-        Assert.Null(resolved.Defaults);
+        Assert.Null(resolved.Value);
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("not json")]
     [InlineData("{}")]
     [InlineData("""{"profiles":[{"id":4}]}""")]
     [InlineData("[4]")]
-    public void AnUnreadableProfileListIsTheSameStopAsAnEmptyOne(string? offered)
+    public void AnUnreadableProfileListIsTheSameStopAsAnEmptyOne(string offered)
     {
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
@@ -79,14 +80,13 @@ public sealed class AddDefaultsProjectorTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("{}")]
     [InlineData("""[{"path":""}]""")]
     [InlineData("""[{"path":"   "}]""")]
     [InlineData("""[{"id":1,"accessible":true}]""")]
-    public void AnUnreadableRootFolderListIsTheSameStopAsAnEmptyOne(string? offered)
+    public void AnUnreadableRootFolderListIsTheSameStopAsAnEmptyOne(string offered)
     {
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
@@ -106,7 +106,7 @@ public sealed class AddDefaultsProjectorTests
         string offered, string expected)
     {
         Assert.Equal(
-            expected, Offered(UnsortedProfiles, offered).Defaults?.RootFolderPath);
+            expected, Offered(UnsortedProfiles, offered).Value?.RootFolderPath);
     }
 
     // An instance that offers nothing is a different fact from one that dropped the chosen profile.
@@ -117,38 +117,14 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(EmptyList, OneRootFolder, chosen).Refusal.Kind);
+            Offered(EmptyList, OneRootFolder, chosen).Refusal.Kind);
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
+            Offered(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
     }
 
-    // A hard link cannot cross a filesystem. An instance reaching two of the library's volumes mounts
-    // each under its own leading segment, so a folder is registered on the root sharing that segment
-    // rather than on whichever root the instance happened to list first.
-    [Fact]
-    public void AFolderIsRegisteredOnTheRootThatReachesItsOwnVolume()
-    {
-        string[] roots = ["/i/cove-dev/whisparr/library", "/g/tmp/whisparr-library"];
-
-        Assert.Equal(
-            "/g/tmp/whisparr-library",
-            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots));
-        Assert.Equal(
-            "/i/cove-dev/whisparr/library",
-            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots));
-    }
-
-    // A folder on a volume no declared root sits on answers none, so nothing is registered where a
-    // link would copy the file instead.
-    [Fact]
-    public void AFolderNoRootReachesAnswersNone()
-    {
-        Assert.Null(
-            AddDefaultsProjector.RootReachingFrom(
-                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]));
-    }
-
-    private static AddDefaultsResolution Offered(string? profiles, string? rootFolders)
-        => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
+    private static Resolved<AddDefaults> Offered(
+        string profiles, string rootFolders, ChosenQualityProfile? chosen = null)
+        => AddDefaultsResolver.RunWide(
+            QualityProfileProjector.ListIn(profiles), OfferedRootFolder.ListIn(rootFolders) ?? [], chosen);
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using Cove.Sdk;
@@ -5,17 +6,15 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -25,9 +24,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, MissingEntryAccess entry,
+             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
              CancellationToken ct)
-                => AddEntityAsync(route, request, principal, whisparr, entry, ct))
+                => AddEntityAsync(route, request, principal, targets, entry, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -41,13 +40,11 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             MissingEntryRequest request,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             MissingEntryAccess entry,
             CancellationToken ct)
     {
         var (_, coveId) = route;
-
-        var log = whisparr.Log;
 
         if (!RoutePermissions.MayConfigure(principal))
         {
@@ -60,8 +57,7 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(TrackAnswer(MonitorRefusalKind.NotConfigured));
         }
@@ -74,10 +70,10 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             request.Mode is MissingEntryMode.TrackOnly
-                ? await TrackEntityAsync(entityKind, coveId, target, source, entry, log, ct)
+                ? await TrackEntityAsync(entityKind, coveId, target, source, entry, ct)
                     .ConfigureAwait(false)
                 : await MonitorEntityForItsCatalogueAsync(
-                    entityKind, coveId, ScopeOf(request.Mode), target, entry, log, ct)
+                    entityKind, coveId, ScopeOf(request.Mode), target, entry, ct)
                     .ConfigureAwait(false));
     }
 
@@ -87,20 +83,19 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitorScope scope,
-        MonitoringTarget target,
+        WhisparrTarget target,
         MissingEntryAccess entry,
-        ILogger log,
         CancellationToken ct)
     {
-        var (identities, jobs, roots, cache, _) = entry;
+        var (identities, jobs, scopes, cache, _) = entry;
 
+        var entity = new MonitoredEntity(kind, coveId);
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
-            new MonitoredEntity(kind, coveId),
+            entity,
             target,
             identities,
-            log,
             scope,
-            roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(kind, coveId)),
+            addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
         if (monitoring.Refusal is not MonitorRefusalKind.None)
@@ -129,21 +124,26 @@ public sealed partial class WhisparrSync
         {
             MissingEntryMode.MonitorNewReleases => MonitorScope.FutureScenes,
             MissingEntryMode.MonitorAllScenes => MonitorScope.AllScenes,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(mode), mode, "This mode names no monitor scope."),
+            MissingEntryMode.TrackOnly
+                => throw new ArgumentException("Tracking names no monitor scope.", nameof(mode)),
+            _ => throw new UnreachableException(),
         };
 
     private static MissingTrackResult TrackAnswer(Refusal refusal)
         => new(
-            refusal.Kind switch
-            {
-                MonitorRefusalKind.None => MissingTrackOutcome.Added,
-                MonitorRefusalKind.InstanceDidNotReportTheChange => MissingTrackOutcome.NotConfirmed,
-                _ => MissingTrackOutcome.NotAdded,
-            },
-            refusal.Kind,
-            refusal.GoneQualityProfile,
-            refusal.LibraryPath);
+            TrackOutcomeOf(refusal.Kind), refusal.Kind, refusal.GoneQualityProfile, refusal.LibraryPath);
+
+    private static MissingTrackOutcome TrackOutcomeOf(MonitorRefusalKind refusal)
+    {
+        if (refusal is MonitorRefusalKind.None)
+        {
+            return MissingTrackOutcome.Added;
+        }
+
+        return refusal is MonitorRefusalKind.InstanceDidNotReportTheChange
+            ? MissingTrackOutcome.NotConfirmed
+            : MissingTrackOutcome.NotAdded;
+    }
 
     // Adds the entity so the instance tracks its catalogue, wanting none of it. It is registered at
     // the root that holds most of its files, as every other add is. An entity the instance already
@@ -153,80 +153,58 @@ public sealed partial class WhisparrSync
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
             int coveId,
-            MonitoringTarget target,
+            WhisparrTarget target,
             MetadataSource source,
             MissingEntryAccess entry,
-            ILogger log,
             CancellationToken ct)
     {
-        var (identities, jobs, roots, cache, _) = entry;
+        var (identities, jobs, scopes, cache, _) = entry;
 
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
             .ConfigureAwait(false);
-        if (identity.ForeignId is not { Length: > 0 } foreignId)
+        if (identity.Value is not { Length: > 0 } foreignId)
         {
             return TrackAnswer(identity.Refusal);
         }
 
-        var held = await ContainedAsync(
-            () => target.Instance.ReadEntityAsync(entityKind, foreignId, ct), target, log, ct)
-            .ConfigureAwait(false);
-        if (held is null)
+        var held = target.Counted(
+            await target.Instance.ReadEntityAsync(entityKind, foreignId, ct).ConfigureAwait(false));
+        if (held.Value is { } state)
         {
-            return TrackAnswer(MonitorRefusalKind.DidNotReachWhisparr);
-        }
-
-        var answer = MonitoringProjector.Classify(held);
-        switch (answer.Reading)
-        {
-            case MonitoringProjector.EntityReading.Held:
-                var refusal = await TrackHeldEntityAsync(
-                        entityKind, held.Body, target, log, ct)
+            var refusal = await TrackHeldEntityAsync(entityKind, state, target, ct).ConfigureAwait(false);
+            cache.Forget();
+            if (refusal is MonitorRefusalKind.None)
+            {
+                await EnqueueReflectOwnedAsync(jobs, entityKind, coveId, markListed: false, ct)
                     .ConfigureAwait(false);
-                cache.Forget();
-                if (refusal is MonitorRefusalKind.None)
-                {
-                    await EnqueueReflectOwnedAsync(jobs, entityKind, coveId, markListed: false, ct)
-                        .ConfigureAwait(false);
-                }
+            }
 
-                return TrackAnswer(refusal);
-            case MonitoringProjector.EntityReading.NotHeld:
-                break;
-            default:
-                return TrackAnswer(RefusalIn(answer));
+            return TrackAnswer(refusal);
         }
 
-        var read = await ReadAddDefaultsAsync(
-                target,
-                log,
-                roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(entityKind, coveId)),
-                ct)
+        if (!held.NotFound)
+        {
+            return TrackAnswer(Refusal.OfRead(held));
+        }
+
+        var read = await AddDefaultsResolver
+            .ForEntityInRequestAsync(scopes, target, new MonitoredEntity(entityKind, coveId), ct)
             .ConfigureAwait(false);
-        if (read.Defaults is not { } defaults)
+        if (read.Value is not { } defaults)
         {
             return TrackAnswer(read.Refusal);
         }
 
-        var answered = await Containment.AnswerOrNullAsync(
-            () => target.Instance.TrackCatalogueAsync(entityKind, foreignId, defaults, ct),
-            "the add of a studio or performer",
-            target.Binding,
-            log,
-            ct).ConfigureAwait(false);
-        if (answered is null)
-        {
-            return TrackAnswer(MonitorRefusalKind.DidNotReachWhisparr);
-        }
-
-        if (answered.StatusCode is < 200 or > 299)
-        {
-            return TrackAnswer(MonitorRefusalKind.InstanceRefused);
-        }
-
-        await RequestCatalogueReadAfterAddAsync(entityKind, answered.Body, target, log, ct)
+        var answered = await target.Instance
+            .TrackCatalogueAsync(entityKind, foreignId, defaults, ct)
             .ConfigureAwait(false);
+        if (!answered.Taken)
+        {
+            return TrackAnswer(Refusal.OfWrite(answered));
+        }
+
+        await RequestCatalogueReadAfterAddAsync(entityKind, answered.Value, target, ct).ConfigureAwait(false);
 
         // What was held predates the entity, so the next read reaches the instance rather than
         // answering that it still holds nothing.
@@ -240,31 +218,28 @@ public sealed partial class WhisparrSync
     // asked to read it now.
     private static async Task<MonitorRefusalKind> TrackHeldEntityAsync(
         WhisparrEntityKind kind,
-        string body,
-        MonitoringTarget target,
-        ILogger log,
+        EntityOnInstance held,
+        WhisparrTarget target,
         CancellationToken ct)
     {
-        if (MonitoringProjector.ReadsCatalogueIn(body) == true)
+        if (held.ReadsCatalogue == true)
         {
             return MonitorRefusalKind.None;
         }
 
-        if (MonitoringProjector.EntityIdIn(body) is not { } entityId)
+        if (held.EntityId is not { } entityId)
         {
             return MonitorRefusalKind.InstanceRefused;
         }
 
-        var answered = await ContainedAsync(
-            () => target.Instance.TrackHeldEntityAsync(kind, entityId, ct), target, log, ct)
-            .ConfigureAwait(false);
-        var refusal = answered?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr;
+        var answered = target.Counted(
+            await target.Instance.TrackHeldEntityAsync(kind, entityId, ct).ConfigureAwait(false));
+        var refusal = Refusal.OfWrite(answered);
         if (refusal is MonitorRefusalKind.None)
         {
             // Its answer is not read: the instance's daily refresh reads the catalogue anyway.
-            await ContainedAsync(
-                () => target.Instance.RefreshCatalogueAsync(kind, entityId, ct), target, log, ct)
-                .ConfigureAwait(false);
+            target.Counted(
+                await target.Instance.RefreshCatalogueAsync(kind, entityId, ct).ConfigureAwait(false));
         }
 
         return refusal;

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Whisparr5.Net.Client;
 using Whisparr5.Net.Model;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -15,31 +16,28 @@ namespace WhisparrSync.Whisparr;
 // value answers a raw database message, not a validation failure. Both are always present.
 internal static class WhisparrBodyProjector
 {
-    internal const bool NoAcquisition = false;
+    private const bool NoAcquisition = false;
 
     // The spelling the instance was measured accepting an add-time date gate in. It reads the same
     // value back in a date-only spelling, so a later comparison compares dates, not strings.
-    internal const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    private const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     // How the editor resource spells a gate to remove.
     private const string NoDateGate = "";
 
     // The three search commands are the verbs that download.
-    internal const string StudiosSearchCommand = "StudiosSearch";
+    private const string StudiosSearchCommand = "StudiosSearch";
 
-    internal const string PerformersSearchCommand = "PerformersSearch";
+    private const string PerformersSearchCommand = "PerformersSearch";
 
     // The spelling the instance was measured accepting, together with the id-array member below
     // that it honours. A name the instance does not register is refused outright, and an id
     // member it does not declare is dropped, leaving the command to run over nothing.
-    internal const string ScenesSearchCommand = "MoviesSearch";
+    private const string ScenesSearchCommand = "MoviesSearch";
 
-    internal const string SceneIdsProperty = "movieIds";
+    private const string SceneIdsProperty = "movieIds";
 
     internal const string RefreshStudiosCommand = "RefreshStudios";
-
-    // What the instance answers for a file it could read no quality from.
-    private const int UnknownQualityId = 0;
 
     internal const string RefreshPerformersCommand = "RefreshPerformers";
 
@@ -169,7 +167,8 @@ internal static class WhisparrBodyProjector
     //
     // A scene the library already holds is added unmonitored: monitored with no file is the state
     // Whisparr downloads, so a monitored add of an owned scene invites a duplicate.
-    internal static MovieResource AddScene(string foreignId, bool monitored, AddDefaults defaults)
+    internal static MovieResource AddScene(
+        string foreignId, bool monitored, AddDefaults defaults, string? folder)
     {
         Require(foreignId, defaults);
 
@@ -185,7 +184,7 @@ internal static class WhisparrBodyProjector
                 addMethod: AddMovieMethod.Manual,
                 searchForMovie: NoAcquisition));
 
-        if (defaults.EntityFolderPath is { } folder)
+        if (folder is not null)
         {
             body.Path = folder;
         }
@@ -197,37 +196,16 @@ internal static class WhisparrBodyProjector
     // written and no file is moved, and it is what replaces the file record a relocation rewrites
     // without reading: straight after a move the instance reports a file at the old name under the
     // new folder, which is a path nothing holds, and this is the call that corrects it.
-    internal const string RescanSceneCommand = "RescanMovie";
+    private const string RescanSceneCommand = "RescanMovie";
 
     // A scalar id. The command declares no id array: one sent is dropped, and the command then
     // rescans every scene in the library.
-    internal const string RescanSceneIdProperty = "movieId";
+    private const string RescanSceneIdProperty = "movieId";
 
     internal static (string Name, JsonObject Payload) RescanScene(int sceneId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sceneId, 1);
         return (RescanSceneCommand, new JsonObject { [RescanSceneIdProperty] = sceneId });
-    }
-
-    // The resource the instance answered, changed in place. Rebuilding through the generated model
-    // would name a fixed member set and drop the tags, the flags and whatever a later instance
-    // build adds. Nothing here instructs a transfer: whether files move is a parameter of the
-    // request, not of this body.
-    //
-    // Null where the answer names no path as text, which leaves the caller sending nothing.
-    internal static JsonObject? MovedSceneFolder(
-        JsonObject held, string instanceRoot, string? entityFolderPath)
-    {
-        if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
-        {
-            return null;
-        }
-
-        var (path, root) = MovedEntityFolder.Composed(heldPath, instanceRoot, entityFolderPath);
-        var body = (JsonObject)held.DeepClone();
-        body["path"] = path;
-        body["rootFolderPath"] = root;
-        return body;
     }
 
     // An id array, which the refresh commands bind.
@@ -278,8 +256,28 @@ internal static class WhisparrBodyProjector
     // The import mode is the one that links when it can, which the instance labels a copy. The only
     // other mode moves the file out of the library, and is never composed. Whether a link is
     // possible is the reflect-owned planner's decision, made before it composes this.
-    internal static (string Name, JsonObject Payload) AttachFiles(JsonNode files)
-        => ("ManualImport", new JsonObject { ["files"] = files, ["importMode"] = "copy" });
+    internal static (string Name, JsonObject Payload) AttachFiles(IReadOnlyList<FileToAttach> files)
+        => (
+            "ManualImport",
+            new JsonObject
+            {
+                ["files"] = new JsonArray([.. files.Select(AttachedFile)]),
+                ["importMode"] = "copy",
+            });
+
+    // The instance addresses a scene by its own movie id and needs nothing else, so the entry the
+    // library identified is complete without anything the instance matched.
+    private static JsonObject AttachedFile(FileToAttach file)
+        => new()
+        {
+            ["path"] = file.Path,
+            ["folderName"] = file.FolderName,
+            ["quality"] = file.Reading.Quality.DeepClone(),
+            ["languages"] = file.Reading.Languages.DeepClone(),
+            ["releaseGroup"] = string.Empty,
+            ["indexerFlags"] = 0,
+            ["movieId"] = file.EntityId,
+        };
 
     internal static (string Name, JsonObject Payload) Command(
         string name, string idsProperty, int entityId)
@@ -399,10 +397,4 @@ internal static class WhisparrBodyProjector
         ArgumentException.ThrowIfNullOrWhiteSpace(defaults.RootFolderPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(defaults.QualityProfileId, 1);
     }
-
-    // The submit that attaches a file requires a quality, and the unknown one states nothing.
-    internal static bool StatesAQuality(JsonObject quality)
-        => quality["quality"] is JsonObject named
-            && WhisparrPayloadReader.WholeNumber(named, "id") is { } id
-            && id != UnknownQualityId;
 }

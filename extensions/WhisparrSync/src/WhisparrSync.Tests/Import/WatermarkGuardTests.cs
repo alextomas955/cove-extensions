@@ -158,8 +158,8 @@ public sealed class WatermarkGuardTests
             [Noon.AddMinutes(-1), Noon.AddMinutes(-2), Noon.AddMinutes(-3), Noon.AddMinutes(-4)],
             Noon.AddMinutes(-30),
             Noon,
-            previous: new WalkedPage([Noon, Noon.AddMinutes(-2)], ["31", "30", "29", "28"]),
-            ids: ["29", "28", "27", "26"]);
+            previous: new WalkedPage([Noon, Noon.AddMinutes(-2)], [31, 30, 29, 28]),
+            ids: [29, 28, 27, 26]);
 
         Assert.False(reading.Refused);
         Assert.Equal(2, reading.Skip);
@@ -176,8 +176,8 @@ public sealed class WatermarkGuardTests
             Descending(3),
             Noon.AddMinutes(-30),
             Noon,
-            previous: new WalkedPage([Noon.AddMinutes(-5), Noon.AddMinutes(-10)], ["31", "30", "29"]),
-            ids: ["28", "27", "26"]);
+            previous: new WalkedPage([Noon.AddMinutes(-5), Noon.AddMinutes(-10)], [31, 30, 29]),
+            ids: [28, 27, 26]);
 
         Assert.True(reading.Refused);
         Assert.Equal(0, reading.Take);
@@ -188,7 +188,7 @@ public sealed class WatermarkGuardTests
     [Fact]
     public void APageCarryingEveryRecordOfTheOneBeforeItIsRefused()
     {
-        string[] sameRecords = ["31", "30", "29"];
+        long[] sameRecords = [31, 30, 29];
 
         var reading = Read(
             [Noon, Noon, Noon],
@@ -212,8 +212,8 @@ public sealed class WatermarkGuardTests
             [Noon, Noon, Noon],
             Noon.AddMinutes(-30),
             Noon,
-            previous: new WalkedPage([Noon, Noon], ["31", "30", "29"]),
-            ids: ["28", "27", "26"]);
+            previous: new WalkedPage([Noon, Noon], [31, 30, 29]),
+            ids: [28, 27, 26]);
 
         Assert.False(reading.Refused);
         Assert.Equal(0, reading.Skip);
@@ -236,7 +236,7 @@ public sealed class WatermarkGuardTests
         DateTimeOffset mark,
         DateTimeOffset? newest = null,
         WalkedPage? previous = null,
-        IReadOnlyList<string>? ids = null)
+        IReadOnlyList<long>? ids = null)
         => WatermarkGuard.Read(new WalkedPage(instants, ids), mark, newest, previous);
 
     private static DateTimeOffset[] Descending(int count)

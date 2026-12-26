@@ -1,5 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Jobs;
 
@@ -129,7 +130,8 @@ internal static class SummaryCounts
             RunEnding.Cancelled => ", then cancelled.",
             RunEnding.StoppedAnswering
                 => ", then Whisparr stopped answering. " + RunRefusal.CheckThatItIsRunning,
-            _ => ".",
+            RunEnding.Reached => ".",
+            _ => throw new UnreachableException(),
         };
 
     internal static string AfterASentence(string sentence, RunEnding ending)
@@ -138,6 +140,7 @@ internal static class SummaryCounts
             RunEnding.Cancelled => " " + JobWasCancelled,
             RunEnding.StoppedAnswering
                 => " Whisparr stopped answering. " + RunRefusal.CheckThatItIsRunning,
-            _ => string.Empty,
+            RunEnding.Reached => string.Empty,
+            _ => throw new UnreachableException(),
         };
 }

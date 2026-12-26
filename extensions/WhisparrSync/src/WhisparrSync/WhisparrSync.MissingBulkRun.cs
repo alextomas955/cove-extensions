@@ -1,6 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
@@ -14,8 +14,7 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private sealed class MissingSelectionJob(
-        WhisparrSync owner, IServiceProvider services, SetupRecheck setup)
+    private sealed class MissingSelectionJob(IServiceProvider services, SetupRecheck setup)
     {
         internal async Task RunAsync(MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
         {
@@ -112,13 +111,14 @@ public sealed partial class WhisparrSync
         private async Task<SceneMarking> ComposeSelectionMarkAsync(
             MissingBulkBatch batch, string? checkedAddress, CancellationToken runCt)
         {
-            if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), runCt)
+            if (await services.GetRequiredService<WhisparrTargets>()
+                    .ResolveForRunAsync(checkedAddress, runCt)
                     .ConfigureAwait(false) is not { } target)
             {
                 return SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
             }
 
-            var marking = await owner.ComposeSceneMarkAsync(
+            var marking = await ComposeSceneMarkAsync(
                     batch.Kind, batch.CoveId, batch.Verb, target, services, runCt)
                 .ConfigureAwait(false);
             if (marking.Mark is not { } mark || batch.Verb != MissingBulkVerb.Monitor)
@@ -126,16 +126,16 @@ public sealed partial class WhisparrSync
                 return marking;
             }
 
-            var exclusions = await owner.ReadExclusionsAsync(target, batch.ProviderSceneIds, runCt)
+            var exclusions = await target.Instance.ReduceExclusionsAsync(batch.ProviderSceneIds, runCt)
                 .ConfigureAwait(false);
-            if (!exclusions.ReadCompleted)
+            if (exclusions.Value is not { } excluded)
             {
                 return SceneMarking.ScenesNotRead;
             }
 
             return marking with
             {
-                Mark = (providerSceneId, markCt) => exclusions.Excluded.Contains(providerSceneId)
+                Mark = (providerSceneId, markCt) => excluded.Contains(providerSceneId)
                     ? Task.FromResult(SceneRegistration.Excluded)
                     : mark(providerSceneId, markCt),
             };
@@ -150,7 +150,8 @@ public sealed partial class WhisparrSync
         {
             List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
-            if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
+            if (await services.GetRequiredService<WhisparrTargets>()
+                    .ResolveForRunAsync(checkedAddress, ct)
                     .ConfigureAwait(false) is not { } target)
             {
                 return MissingBulkSearchRun.NotStarted(MonitorRefusalKind.NotConfigured);
@@ -161,56 +162,51 @@ public sealed partial class WhisparrSync
                 return MissingBulkSearchRun.NotStarted(target.SourceRefusal);
             }
 
-            var (rows, refusal) = await owner.ReadHeldRowsAsync(
-                    batch.Kind, batch.CoveId, source, target, services, ct)
+            var held = await ReadHeldRowsAsync(batch.Kind, batch.CoveId, source, target, services, ct)
                 .ConfigureAwait(false);
-            if (rows is null)
+            if (held.Value is not { } rows)
             {
-                return refusal switch
+                if (held.Refusal.Kind is MonitorRefusalKind.InstanceHoldsNoSuchEntity)
                 {
-                    WhisparrCatalogueRefusal.EntityNotHeld => new MissingBulkSearchRun(
-                        MissingBulkSearchOutcome.NothingToSearch, [], selected.Count),
-                    WhisparrCatalogueRefusal.TooLargeToRead
-                        => MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead),
-                    _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []),
-                };
+                    return new MissingBulkSearchRun(MissingBulkSearchOutcome.NothingToSearch, [], selected.Count);
+                }
+
+                return held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead
+                    ? MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead)
+                    : new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
             }
 
-            var exclusions = await owner.ReadExclusionsAsync(target, selected, ct).ConfigureAwait(false);
-            if (!exclusions.ReadCompleted)
+            var exclusions = await target.Instance.ReduceExclusionsAsync(selected, ct).ConfigureAwait(false);
+            if (exclusions.Value is not { } listed)
             {
                 return new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
             }
 
             List<string> known = [.. selected.Where(rows.ContainsKey)];
-            List<string> held = [.. known.Where(
-                providerSceneId => !exclusions.Excluded.Contains(providerSceneId))];
+            List<string> searched = [.. known.Where(providerSceneId => !listed.Contains(providerSceneId))];
             var withoutAnEntry = selected.Count - known.Count;
-            var excluded = known.Count - held.Count;
-            if (held.Count == 0)
+            var excluded = known.Count - searched.Count;
+            if (searched.Count == 0)
             {
                 return new MissingBulkSearchRun(
                     MissingBulkSearchOutcome.NothingToSearch, [], withoutAnEntry, excluded);
             }
 
-            List<int> named = [.. held.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
-            return await SearchScenesConfirmedAsync(target, named, owner._log, ct).ConfigureAwait(false) switch
+            List<int> named =
+                [.. searched.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
+            return await SearchScenesConfirmedAsync(target, named, ct).ConfigureAwait(false) switch
             {
                 SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
-                    MissingBulkSearchOutcome.Searching, held, withoutAnEntry, excluded),
+                    MissingBulkSearchOutcome.Searching, searched, withoutAnEntry, excluded),
                 SceneSearchOutcome.Unconfirmed => new MissingBulkSearchRun(
-                    MissingBulkSearchOutcome.Unconfirmed, held, withoutAnEntry, excluded),
+                    MissingBulkSearchOutcome.Unconfirmed, searched, withoutAnEntry, excluded),
                 SceneSearchOutcome.DidNotReach
                     => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
-                _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
+                // NoEntry comes from a scene's own row, and this command names only scenes the instance holds.
+                SceneSearchOutcome.Declined or SceneSearchOutcome.NoEntry
+                    => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
+                _ => throw new UnreachableException(),
             };
         }
     }
-
-    private async Task<SceneExclusionReading> ReadExclusionsAsync(
-        MonitoringTarget target, IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
-        => await ContainedAsync(
-                () => target.Instance.ReduceExclusionsAsync(providerSceneIds, ct), target, _log, ct)
-            .ConfigureAwait(false)
-            ?? SceneExclusionReading.DidNotComplete;
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Interfaces;
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
@@ -72,7 +73,12 @@ internal sealed record MissingBulkRun(
         {
             MissingBulkRunOutcome.Cancelled => RunEnding.Cancelled,
             MissingBulkRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
+            MissingBulkRunOutcome.Completed
+                or MissingBulkRunOutcome.NothingToMark
+                or MissingBulkRunOutcome.EverySceneFailed
+                or MissingBulkRunOutcome.NotStarted
+                or MissingBulkRunOutcome.ScenesNotRead => RunEnding.Reached,
+            _ => throw new UnreachableException(),
         };
 
     // No scene was marked, because each one failed or because the run was kept from starting.

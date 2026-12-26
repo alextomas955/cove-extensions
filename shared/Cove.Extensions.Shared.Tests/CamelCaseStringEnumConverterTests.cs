@@ -51,6 +51,14 @@ public sealed class CamelCaseStringEnumConverterTests
         Assert.Equal(ToyStatus.SkipTooLong, JsonSerializer.Deserialize<ToyStatus>(json));
     }
 
+    [Theory]
+    [InlineData("7")]
+    [InlineData("\"7\"")]
+    public void ANumber_IsNotRead(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ToyStatus>(json));
+    }
+
     // The documented precedence, which is why no extension declares an equivalent converter on an
     // options object: one there outranks the attribute instead of duplicating it, so a copy that
     // drifted would win without a word.

@@ -5,8 +5,10 @@ using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Diagnostics;
+using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Paths;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Import;
 
@@ -281,7 +283,7 @@ internal sealed class CoveLibraryPort(
     /// row stored under another spelling of the same source is found. Two videos carrying it is
     /// answered as such and never as the first of them.
     /// </remarks>
-    public async Task<IdentityResolution> ResolveByRemoteIdAsync(
+    public async Task<Resolved<int?>> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
@@ -304,9 +306,9 @@ internal sealed class CoveLibraryPort(
 
         return videoIds.Count switch
         {
-            0 => IdentityResolution.Unmatched,
-            1 => IdentityResolution.At(videoIds[0]),
-            _ => IdentityResolution.TooMany,
+            0 => MonitorRefusalKind.NoIdentityInThisNamespace,
+            1 => videoIds[0],
+            _ => MonitorRefusalKind.SeveralIdentitiesInThisNamespace,
         };
     }
 

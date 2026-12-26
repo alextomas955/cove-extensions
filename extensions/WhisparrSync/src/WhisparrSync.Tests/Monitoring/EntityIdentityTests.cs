@@ -10,15 +10,16 @@ public sealed class EntityIdentityTests
 {
     private const string AnotherSpelling = "https://www.stashdb.org/graphql";
 
-    // The studio carries an id Whisparr knows, stored as an id of the other source.
+    // The studio carries an id Whisparr knows, stored as an id of the other source. An answer about
+    // the state of the studio names the source that has no link.
     [Theory]
-    [InlineData("monitor")]
-    [InlineData("unmonitor")]
-    [InlineData("scope")]
-    [InlineData("search-all-monitored")]
-    [InlineData("add-all-missing")]
-    [InlineData("reflect-owned")]
-    public async Task APressOnAStudioWithNoLinkToTheSourceOfWhisparrSendsNothing(string verb)
+    [InlineData("monitor", "stashDb")]
+    [InlineData("unmonitor", "stashDb")]
+    [InlineData("scope", "stashDb")]
+    [InlineData("search-all-monitored", "stashDb")]
+    [InlineData("add-all-missing", null)]
+    [InlineData("reflect-owned", null)]
+    public async Task APressOnAStudioWithNoLinkToTheSourceOfWhisparrSendsNothing(string verb, string? source)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         var studio = await host.Library.StudioAsync(ExampleLibrary.Studio, IdentityEndpoint.ThePornDb);
@@ -27,6 +28,7 @@ public sealed class EntityIdentityTests
             $"entity/studio/{studio}/{verb}", new { scope = "futureScenes" });
 
         Assert.Equal("noIdentityInThisNamespace", answered["refusal"]!.GetValue<string>());
+        Assert.Equal(source, answered["source"]?.GetValue<string>());
         Assert.Empty(host.Whisparr.Requests);
         Assert.Empty(host.Jobs.Enqueued);
     }

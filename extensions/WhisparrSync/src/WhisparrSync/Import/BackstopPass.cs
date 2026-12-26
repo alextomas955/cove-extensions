@@ -1,6 +1,5 @@
-using System.Text.Json.Nodes;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
@@ -40,13 +39,13 @@ internal sealed record BackstopPassResult(
 // One walk back through a Whisparr instance's import history. No method it reaches can make the
 // instance search for, download, move or delete anything.
 internal sealed class BackstopPass(
-    WhisparrAccess whisparr,
+    WhisparrTargets targets,
     OptionsWriter options,
     ImportCore core,
     TimeProvider clock,
     ImportFollowUp followUp,
-    CoveLibraryPort library,
-    BackstopRefusalTrail trail)
+    BackstopRefusalTrail trail,
+    ILogger<BackstopPass> log)
 {
     // Caps one response, not the walk. The walk's bound is the stored mark: capping the page count
     // would drop history the mark says is unread and then move the mark past it.
@@ -54,7 +53,7 @@ internal sealed class BackstopPass(
 
     public async Task<BackstopPassResult> RunAsync(CancellationToken ct)
     {
-        if (await MarkAndBindingAsync(ct).ConfigureAwait(false) is not (var mark, { } binding))
+        if (await MarkAndInstanceAsync(ct).ConfigureAwait(false) is not (var mark, { } instance))
         {
             // A connection set again later is a new start, so its first refusal is not a repeat.
             trail.Ends();
@@ -63,21 +62,21 @@ internal sealed class BackstopPass(
 
         // Every record is identified in the source the instance reads, so a pass that cannot learn
         // it reads nothing and leaves the mark where it was.
-        var sourceReading = await whisparr.Sources.ReadAsync(whisparr.Instances, binding, ct)
-            .ConfigureAwait(false);
+        var sourceReading = await targets.ReadSourceAsync(instance, ct).ConfigureAwait(false);
 
         // The identity the walk is recorded under is the one it contacted, not the one the blob
         // describes, so the two cannot disagree. It is captured before the walk rather than read
         // back after it: a save committed while the walk runs moves the stored address, and the fold
         // has to know whether the record is still this instance.
-        var walkedAddress = binding.BaseAddress.ToString();
+        var walkedAddress = instance.Binding.BaseAddress.ToString();
+        var host = instance.Binding.BaseAddress.Host;
 
         // The mark is a position in the history of the instance this record was written against, and
         // a save that moves the address replaces the record it wrote. So a mark that is here belongs
         // to the instance the row now names, and no comparison is made at this point.
-        var walk = sourceReading.Source is { } read
+        var walk = sourceReading.Value is { } read
             ? await WalkAsync(
-                    binding,
+                    instance,
                     read,
                     mark,
                     ct)
@@ -96,72 +95,77 @@ internal sealed class BackstopPass(
         if (walk.Outcome == BackstopPassOutcome.HeldForMetadataServer)
         {
             WhisparrSyncLog.BackstopPassHeld(
-                whisparr.Log,
-                trail.Starts(walk.Outcome, binding.BaseAddress.Host)
+                log,
+                trail.Starts(walk.Outcome, host)
                     ? LogLevel.Information
                     : LogLevel.Debug,
-                binding.BaseAddress.Host);
+                host);
         }
         else if (IsRefusal(walk.Outcome))
         {
             WhisparrSyncLog.BackstopPassRefused(
-                whisparr.Log,
-                trail.Starts(walk.Outcome, binding.BaseAddress.Host)
+                log,
+                trail.Starts(walk.Outcome, host)
                     ? LogLevel.Warning
                     : LogLevel.Debug,
                 walk.Outcome,
-                binding.BaseAddress.Host);
+                host);
         }
         else if (trail.Ends())
         {
-            WhisparrSyncLog.BackstopPassReadAgain(whisparr.Log, binding.BaseAddress.Host);
+            WhisparrSyncLog.BackstopPassReadAgain(log, host);
         }
 
-        // The pass boundary is a batch boundary: one scan covers whatever this walk imported. With
-        // Renamer active the batch waits its quiet period instead, so the renames this walk caused run
-        // before the scan reads where the files are.
-        await (followUp.Renamer.IsActive
-                ? followUp.Scan.FlushIfQuietAsync(library, ct)
-                : followUp.Scan.FlushAsync(library, ct))
-            .ConfigureAwait(false);
+        // The pass boundary is a batch boundary: one scan covers whatever this walk imported.
+        await core.ScanImportedAsync(ct).ConfigureAwait(false);
         return walk;
     }
 
-    // The mark and the binding are read under one hold of the gate a settings save writes both
+    // The mark and the address are read under one hold of the gate a settings save writes both
     // under. Read apart, a save landing between them pairs the previous instance's mark with the new
     // instance, and the walk skips the new history before that mark for good.
     //
     // A missing record is made here, before the walk, so a pass that Whisparr refuses still leaves the
     // mark the next one reads back to.
-    private async Task<(BackstopMark Mark, WhisparrBinding? Binding)> MarkAndBindingAsync(
+    private async Task<(BackstopMark Mark, WhisparrInstance? Instance)> MarkAndInstanceAsync(
         CancellationToken ct)
     {
-        WhisparrBinding? binding = null;
+        WhisparrInstance? instance = null;
         BackstopMark mark = default;
         await options.MutateAfterAsync(
-            async (_, readCt) => binding = await OutboundPair
-                .BindingAsync(whisparr.Credentials, readCt)
-                .ConfigureAwait(false),
+            async (_, readCt) => instance = await targets.ClientAsync(readCt).ConfigureAwait(false),
             stored =>
             {
-                if (binding is null)
+                if (instance is null)
                 {
                     return stored;
                 }
 
-                var connection = stored.ConnectionOrNew(clock.GetUtcNow());
-                mark = new BackstopMark(
-                    connection.BackstopWatermarkUtc, connection.BackstopNewestRecordId);
-                return stored with { Connection = connection };
+                var walked = stored.ConnectionOrNew(clock.GetUtcNow());
+                mark = new BackstopMark(walked.BackstopWatermarkUtc, walked.BackstopNewestRecordId);
+                return stored with { Connection = walked };
             },
             ct).ConfigureAwait(false);
-        return (mark, binding);
+        return (mark, instance);
     }
 
-    private static BackstopPassOutcome SourceRefusal(MetadataSourceReading reading)
-        => reading.KeyRejected
+    private static BackstopPassOutcome SourceRefusal(WhisparrAnswer reading)
+        => reading.Outcome is WhisparrOutcome.KeyRejected
             ? BackstopPassOutcome.RefusedKeyRejected
             : BackstopPassOutcome.RefusedUnreachable;
+
+    private static BackstopPassOutcome HistoryRefusal(WhisparrAnswer reading)
+        => reading.Outcome switch
+        {
+            WhisparrOutcome.NoAnswer => BackstopPassOutcome.RefusedUnreachable,
+            WhisparrOutcome.KeyRejected => BackstopPassOutcome.RefusedKeyRejected,
+            WhisparrOutcome.Accepted
+                or WhisparrOutcome.Refused
+                or WhisparrOutcome.Failed
+                or WhisparrOutcome.TooLarge
+                or WhisparrOutcome.Unreadable => BackstopPassOutcome.RefusedUnreadableAnswer,
+            _ => throw new UnreachableException(),
+        };
 
     private static bool IsRefusal(BackstopPassOutcome outcome)
         => outcome is BackstopPassOutcome.RefusedPageOrder
@@ -174,12 +178,11 @@ internal sealed class BackstopPass(
 
     // Nothing held across an iteration grows with the walk: counters, instants, and one page.
     private async Task<BackstopPassResult> WalkAsync(
-        WhisparrBinding binding,
+        WhisparrInstance instance,
         MetadataSource source,
         BackstopMark mark,
         CancellationToken ct)
     {
-        var instance = whisparr.Instances(binding);
         var contained = 0;
         var refused = false;
         var number = 1;
@@ -191,13 +194,14 @@ internal sealed class BackstopPass(
 
         while (true)
         {
-            var read = await ReadHistoryPageAsync(instance, number, ct).ConfigureAwait(false);
-            if (read is not { Records: { } records, Instants: { } instants })
+            // A pass that ends on a read is logged once, as the pass.
+            var read = await instance.ReadHistoryAsync(number, PageSize, LogLevel.Debug, ct).ConfigureAwait(false);
+            if (read.Value is not { Records: { } records, Ids: var ids })
             {
-                return Ended(read.Refusal ?? BackstopPassOutcome.RefusedUnreadableAnswer);
+                return Ended(HistoryRefusal(read));
             }
 
-            var page = new WalkedPage(instants, HistoryProjector.IdsIn(records));
+            var page = new WalkedPage([.. records.Select(record => record.At)], ids);
             var reading = WatermarkGuard.Read(page, mark.At, newest, previous);
             newest = reading.Newest;
             if (reading.Refused)
@@ -206,7 +210,7 @@ internal sealed class BackstopPass(
             }
 
             var ingested = await IngestPageAsync(
-                    source, records, instants, mark, reading, refused, ct)
+                    source, records, mark, reading, refused, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
             refused |= ingested.Refused;
@@ -236,45 +240,6 @@ internal sealed class BackstopPass(
     private readonly record struct IngestedPage(
         int Contained, bool Refused, long? NewestRecordId, BackstopPassOutcome? Stopped);
 
-    // One page of history, or the refusal that stands in its place. Records and Instants are both
-    // set exactly when Refusal is null.
-    private readonly record struct HistoryPage(
-        BackstopPassOutcome? Refusal, JsonArray? Records, IReadOnlyList<DateTimeOffset>? Instants);
-
-    private static async Task<HistoryPage> ReadHistoryPageAsync(
-        WhisparrInstance instance, int page, CancellationToken ct)
-    {
-        if (await ReadPageAsync(instance, page, ct).ConfigureAwait(false) is not { } answer)
-        {
-            return new HistoryPage(BackstopPassOutcome.RefusedUnreachable, null, null);
-        }
-
-        if (WhisparrResponse.KeyRejectedBy(answer.StatusCode))
-        {
-            return new HistoryPage(BackstopPassOutcome.RefusedKeyRejected, null, null);
-        }
-
-        return HistoryProjector.RecordsIn(answer.Body) is { } records
-            && HistoryProjector.InstantsIn(records) is { } instants
-                ? new HistoryPage(null, records, instants)
-                : new HistoryPage(BackstopPassOutcome.RefusedUnreadableAnswer, null, null);
-    }
-
-    // Null where the instance could not be reached, which the walk reports as a refusal rather than
-    // raising: a pass that cannot read is not a pass that failed.
-    private static async Task<WhisparrResponse?> ReadPageAsync(
-        WhisparrInstance instance, int page, CancellationToken ct)
-    {
-        try
-        {
-            return await instance.ReadHistoryAsync(page, PageSize, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            return null;
-        }
-    }
-
     // A record this product handles and could not read a path from is logged as a refusal, as the
     // webhook logs the same shape, and is not counted: it never reached the ingest. A record an
     // earlier pass could not take was counted by that pass.
@@ -289,8 +254,7 @@ internal sealed class BackstopPass(
     // own path.
     private async Task<IngestedPage> IngestPageAsync(
         MetadataSource source,
-        JsonArray records,
-        IReadOnlyList<DateTimeOffset> instants,
+        IReadOnlyList<HistoryRecord> records,
         BackstopMark mark,
         WatermarkReading reading,
         bool newerPageRefused,
@@ -301,22 +265,20 @@ internal sealed class BackstopPass(
         long? newestRecordId = null;
         for (var index = reading.Skip + reading.Take - 1; index >= reading.Skip; index--)
         {
-            var id = WhisparrPayloadReader.WholeNumber(records[index] as JsonObject, "id");
-            newestRecordId = Higher(newestRecordId, id);
-            var read = HistoryProjector.Read(source, records[index] as JsonObject);
-            if (read.Outcome == HistoryProjectionOutcome.NoReadablePath)
+            var record = records[index];
+            newestRecordId = Higher(newestRecordId, record.Id);
+            if (record.Import is { Path: null })
             {
-                WhisparrSyncLog.ImportRefused(
-                    whisparr.Log,
-                    ImportOutcome.RefusedUnreadablePayload,
-                    ImportRefusalProjector.NoReportedRoot);
+                WhisparrSyncLog.ImportUnreadable(log);
             }
-            else if (read is { Outcome: HistoryProjectionOutcome.Projected, Candidate: { } candidate })
+            else if (record.Import is { Path: { } path } import)
             {
-                var again = instants[index] == mark.At && id <= mark.NewestRecordId;
+                var again = record.At == mark.At && record.Id <= mark.NewestRecordId;
                 var outcome = await IngestRecordAsync(
-                        candidate with
+                        new ImportCandidate(source, path, null, import.RemoteId)
                         {
+                            RecordedSize = import.Size,
+                            RecordedAt = record.At,
                             ReadByAnEarlierPass = again,
                             FollowsANewerRefusal = newerPageRefused,
                         },
@@ -327,19 +289,19 @@ internal sealed class BackstopPass(
                     case ImportOutcome.HeldForMetadataServer:
                         return new IngestedPage(
                             contained, refused, newestRecordId, BackstopPassOutcome.HeldForMetadataServer);
-                    case ImportOutcome.RefusedReportedRootsUnread:
+                    case ImportOutcome.RootFoldersNotRead:
                         return new IngestedPage(
                             contained, refused, newestRecordId, BackstopPassOutcome.RefusedUnreachable);
-                    case null:
+                    case ImportOutcome.Failed:
                         contained += again ? 0 : 1;
                         break;
-                    case ImportOutcome.Imported
-                        or ImportOutcome.AlreadyHeld
-                        or ImportOutcome.AlreadyHeldUnderTheReadersOwnName:
+                    case ImportOutcome.InLibrary:
                         break;
-                    default:
+                    case ImportOutcome.Refused:
                         refused = true;
                         break;
+                    default:
+                        throw new UnreachableException();
                 }
             }
         }
@@ -349,8 +311,8 @@ internal sealed class BackstopPass(
 
     // Guarded per record: one record the ingest cannot take must not stop the mark being written. A
     // walk that ends in a throw leaves the mark where it was, so every later pass reads the same
-    // page and throws again. Null where the ingest could not take the record.
-    private async Task<ImportOutcome?> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
+    // page and throws again.
+    private async Task<ImportOutcome> IngestRecordAsync(ImportCandidate candidate, CancellationToken ct)
     {
         try
         {
@@ -358,8 +320,8 @@ internal sealed class BackstopPass(
         }
         catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
         {
-            WhisparrSyncLog.BackstopRecordContained(whisparr.Log, WhisparrSyncLog.Classify(failure));
-            return null;
+            WhisparrSyncLog.BackstopRecordContained(log, WhisparrSyncLog.Classify(failure));
+            return ImportOutcome.Failed;
         }
     }
 
@@ -393,18 +355,18 @@ internal sealed class BackstopPass(
     {
         if (walk.Watermark is not { } reached
             || !stillThere
-            || stored.Connection is not { } connection
-            || connection.BackstopWatermarkUtc > reached)
+            || stored.Connection is not { } walked
+            || walked.BackstopWatermarkUtc > reached)
         {
             return stored;
         }
 
         return stored with
         {
-            Connection = connection with
+            Connection = walked with
             {
                 BackstopWatermarkUtc = reached,
-                BackstopNewestRecordId = Higher(connection.BackstopNewestRecordId, walk.NewestRecordId),
+                BackstopNewestRecordId = Higher(walked.BackstopNewestRecordId, walk.NewestRecordId),
             },
         };
     }

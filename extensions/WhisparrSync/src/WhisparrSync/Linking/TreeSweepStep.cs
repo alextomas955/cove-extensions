@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
@@ -147,10 +148,14 @@ internal sealed class TreeSweepStep(TimeProvider clock)
                 case TreeNameKept.WaitingToSettle:
                     waitingToSettle++;
                     continue;
-                case { }:
+                case TreeNameKept.StillNamedElsewhere:
+                case TreeNameKept.OutsideTheEntityFolder:
+                case TreeNameKept.IdentityCouldNotBeRead:
                     continue;
-                default:
+                case null:
                     break;
+                default:
+                    throw new UnreachableException();
             }
 
             // A name nothing holds by the time the removal is issued is not counted with what this

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
@@ -5,6 +6,7 @@ using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
+using WhisparrSync.Refusals;
 using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Import;
@@ -26,6 +28,14 @@ internal sealed class ImportCore(
     public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
         => gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
 
+    // Scans what the ingests since the last scan imported. With Renamer active the batch waits its
+    // quiet period instead, so the renames those imports caused run before the scan reads where the
+    // files are.
+    public Task ScanImportedAsync(CancellationToken ct)
+        => followUp.Renamer.IsActive
+            ? followUp.Scan.FlushIfQuietAsync(library, ct)
+            : followUp.Scan.FlushAsync(library, ct);
+
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
         // Before anything is read or recorded.
@@ -41,26 +51,20 @@ internal sealed class ImportCore(
             return await RefusedAsync(
                 candidate,
                 reading,
-                rootsRead ? OutcomeOf(refusal) : ImportOutcome.RefusedReportedRootsUnread,
-                RecordedCauseOf(refusal, rootsRead),
+                CauseOf(refusal, rootsRead),
                 ct).ConfigureAwait(false);
         }
 
         var resolution = PathCandidateGuard.Resolve(
             [.. reading.Candidates.Select(path => new ProbedCandidate(path, ImportPathPort.Probe(path)))],
             candidate.ReportedSize);
-        if (resolution.Path is not { } path)
+        if (resolution.Cause is { } unresolved)
         {
-            return await HeldUnderAnotherNameAsync(candidate, reading, resolution.Cause, ct)
-                .ConfigureAwait(false) ?? await RefusedAsync(
-                candidate,
-                reading,
-                resolution.Cause == ImportRefusalCause.AmbiguousCandidates
-                    ? ImportOutcome.RefusedAmbiguous
-                    : ImportOutcome.RefusedNotFound,
-                resolution.Cause,
-                ct).ConfigureAwait(false);
+            return await HeldUnderAnotherNameAsync(candidate, reading, unresolved, ct).ConfigureAwait(false)
+                ?? await RefusedAsync(candidate, reading, unresolved, ct).ConfigureAwait(false);
         }
+
+        var path = resolution.Path!;
 
         // Before the identity read and before the placement, because neither has anything to settle
         // here. The instance is reporting back a name this extension gave it for a file the library
@@ -72,16 +76,15 @@ internal sealed class ImportCore(
         if (files.IsALinkComposedHere(path))
         {
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
-            return ImportOutcome.AlreadyHeldUnderTheReadersOwnName;
+            return ImportOutcome.InLibrary;
         }
 
         var identity = await IdentifyAsync(candidate, ct).ConfigureAwait(false);
-        if (identity is { Resolution.Ambiguous: true })
+        if (identity is { Video.Refusal.Kind: MonitorRefusalKind.SeveralIdentitiesInThisNamespace })
         {
             return await RefusedAsync(
                     candidate,
                     reading,
-                    ImportOutcome.RefusedAmbiguousIdentity,
                     ImportRefusalCause.AmbiguousIdentity,
                     ct)
                 .ConfigureAwait(false);
@@ -93,7 +96,7 @@ internal sealed class ImportCore(
         //
         // Move detection is off on the host's import path, so a byte-identical file at a new path
         // creates a second item unless the item the identifier named is passed here deliberately.
-        var repointedTo = identity?.Resolution.VideoId;
+        var repointedTo = identity?.Video.Value;
 
         // Before the already-held reading, because that reading asks about the path the library
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
@@ -105,7 +108,6 @@ internal sealed class ImportCore(
             return await RefusedAsync(
                 candidate,
                 reading,
-                ImportOutcome.RefusedArrivalNotPlaced,
                 ImportRefusalCause.NotPlacedInLibrary,
                 ct).ConfigureAwait(false);
         }
@@ -129,14 +131,13 @@ internal sealed class ImportCore(
             return await RefusedAsync(
                 candidate,
                 reading,
-                ImportOutcome.RefusedHostRefusedFile,
                 ImportRefusalCause.Unreadable,
                 ct).ConfigureAwait(false);
         }
 
         await SettleAsync(reading, imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
-        return ImportOutcome.Imported;
+        return ImportOutcome.InLibrary;
     }
 
     // A file renamed or moved since it was imported leaves nothing at the path the delivery names. It
@@ -145,13 +146,13 @@ internal sealed class ImportCore(
     private async Task<ImportOutcome?> HeldUnderAnotherNameAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
-        ImportRefusalCause? cause,
+        ImportRefusalCause cause,
         CancellationToken ct)
     {
         if (cause is ImportRefusalCause.AmbiguousCandidates
             || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
             || await IdentifyAsync(candidate, ct).ConfigureAwait(false)
-                is not { Resolution.VideoId: { } video } identity)
+                is not { Video.Value: { } video } identity)
         {
             return null;
         }
@@ -326,27 +327,13 @@ internal sealed class ImportCore(
     }
 
     private sealed record DeliveredIdentity(
-        string Endpoint, string RemoteId, IdentityResolution Resolution)
+        string Endpoint, string RemoteId, Resolved<int?> Video)
     {
         // The registrable domain, which is all a log line is given of the source.
         public string Source { get; } = EndpointMatchGuard.RegistrableDomain(Endpoint);
     }
 
-    private static ImportOutcome OutcomeOf(PathCandidateRefusal refusal)
-        => refusal switch
-        {
-            PathCandidateRefusal.NoReportedPath => ImportOutcome.RefusedUnreadablePayload,
-            PathCandidateRefusal.NoReportedRoots => ImportOutcome.RefusedNoReportedRoots,
-            PathCandidateRefusal.PathOutsideEveryReportedRoot
-                => ImportOutcome.RefusedPathOutsideEveryReportedRoot,
-            PathCandidateRefusal.NoLibraryRoots => ImportOutcome.RefusedNoLibraryRoots,
-            PathCandidateRefusal.EveryCandidateEscapedItsRoot => ImportOutcome.RefusedNotFound,
-            _ => ImportOutcome.RefusedUnreadablePayload,
-        };
-
-    // Null for a delivery that named no path, which leaves no file to list. Both channels refuse
-    // that shape before it reaches the ingest.
-    private static ImportRefusalCause? RecordedCauseOf(PathCandidateRefusal refusal, bool rootsRead)
+    private static ImportRefusalCause CauseOf(PathCandidateRefusal refusal, bool rootsRead)
         => refusal switch
         {
             PathCandidateRefusal.NoReportedRoots => rootsRead
@@ -357,7 +344,9 @@ internal sealed class ImportCore(
             PathCandidateRefusal.NoLibraryRoots => ImportRefusalCause.NoLibraryFolders,
             PathCandidateRefusal.EveryCandidateEscapedItsRoot
                 => ImportRefusalCause.NotFoundUnderAnyRoot,
-            _ => null,
+            PathCandidateRefusal.NoReportedPath => throw new ArgumentException(
+                "Both channels refuse a delivery that names no path.", nameof(refusal)),
+            _ => throw new UnreachableException(),
         };
 
     // Null where the library holds no file for this delivery and the ingest carries on.
@@ -383,7 +372,6 @@ internal sealed class ImportCore(
                 return await RefusedAsync(
                         candidate,
                         reading,
-                        ImportOutcome.RefusedHeldByAnotherVideo,
                         ImportRefusalCause.HeldByAnotherVideo,
                         ct)
                     .ConfigureAwait(false);
@@ -409,7 +397,7 @@ internal sealed class ImportCore(
             }
 
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
-            return ImportOutcome.AlreadyHeld;
+            return ImportOutcome.InLibrary;
         }
 
         // A row the Replace behaviour left behind. The host attaches the row to the item it is
@@ -419,7 +407,6 @@ internal sealed class ImportCore(
             ? await RefusedAsync(
                     candidate,
                     reading,
-                    ImportOutcome.RefusedDetachedFileWithoutIdentity,
                     ImportRefusalCause.HeldWithoutScene,
                     ct)
                 .ConfigureAwait(false)
@@ -431,18 +418,15 @@ internal sealed class ImportCore(
     private async Task<ImportOutcome> RefusedAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
-        ImportOutcome outcome,
-        ImportRefusalCause? cause,
+        ImportRefusalCause cause,
         CancellationToken ct)
     {
-        WhisparrSyncLog.ImportRefused(log, outcome, reading.RefusalRoot);
+        WhisparrSyncLog.ImportRefused(log, cause, reading.RefusalRoot);
+        await RecordAsync(reading.RefusalRoot, candidate, cause, ct).ConfigureAwait(false);
 
-        if (cause is { } recorded)
-        {
-            await RecordAsync(reading.RefusalRoot, candidate, recorded, ct).ConfigureAwait(false);
-        }
-
-        return outcome;
+        return cause is ImportRefusalCause.WhisparrRootFoldersNotRead
+            ? ImportOutcome.RootFoldersNotRead
+            : ImportOutcome.Refused;
     }
 
     private async Task RecordAsync(

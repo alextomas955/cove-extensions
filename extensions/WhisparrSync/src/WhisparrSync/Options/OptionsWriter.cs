@@ -1,4 +1,5 @@
 using WhisparrSync.Connection;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Options;
 
@@ -39,7 +40,7 @@ internal sealed class OptionsWriter(OptionsStore store, OptionsWriteGate gate, C
             async (_, readCt) =>
             {
                 var held = await credentials.ReadConnectionAsync(readCt).ConfigureAwait(false);
-                stillThere = ConnectionTester.IsSameAddress(held?.Address, probedAddress);
+                stillThere = WhisparrBinding.IsSameAddress(held?.Address, probedAddress);
             },
             stored => fold(stored, stillThere),
             ct);

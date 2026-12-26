@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -11,7 +10,6 @@ using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
-using WhisparrSync.Missing;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
@@ -23,12 +21,12 @@ namespace WhisparrSync.Monitoring;
 // Resolved when the run starts, not when it was enqueued.
 internal sealed record ReflectOwnedAiming(
     Func<string, CancellationToken, Task<AddressedFolder>> Address,
-    Func<JsonArray, CancellationToken, Task<WhisparrResponse?>> Attach,
-    Func<int, CancellationToken, Task<WhisparrResponse?>> ReadRecordedFiles);
+    Func<IReadOnlyList<FileToAttach>, CancellationToken, Task<WhisparrAnswer>> Attach,
+    Func<int, CancellationToken, Task<WhisparrAnswer<IReadOnlySet<string>>>> ReadRecordedFiles);
 
 // One entity's run, aimed once per run or once per selection. Source is the metadata source the
 // instance identifies scenes by. ReadHeld reads the instance's entry for one scene by its
-// identifier; Relocate moves that entry to the folder the run built for it. WaitForCatalogue holds
+// identifier, and answers null where nothing says whether there is one; Relocate moves that entry to the folder the run built for it. WaitForCatalogue holds
 // the run while the instance is still reading the entity's catalogue, which is where its entries
 // come from. ListPerformers is the run's last step, which lists in the instance the performers
 // credited on the entity's scenes.
@@ -36,9 +34,9 @@ internal sealed record EntityLinkAiming(
     MetadataSource Source,
     ReflectOwnedAiming Link,
     TreeAiming Tree,
-    Func<string, CancellationToken, Task<SceneOnInstance>> ReadHeld,
+    Func<string, CancellationToken, Task<SceneOnInstance?>> ReadHeld,
     Func<SceneOnInstance, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> ReadFile,
+    Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> ReadFile,
     Func<MonitoredEntity, IJobProgress?, CancellationToken, Task> WaitForCatalogue,
     Func<MonitoredEntity, CancellationToken, Task<ReflectOwnedRun>> ListPerformers)
 {
@@ -274,7 +272,7 @@ internal static class ReflectOwnedJob
     // False where Whisparr gave no answer that says what it did with the scene.
     private static async Task<bool> LinkSceneAsync(
         EntityLinkAiming aimed,
-        IReadOnlyList<string> instanceRoots,
+        IReadOnlyList<OfferedRootFolder> instanceRoots,
         LibraryCardIdentityPort cards,
         SceneToLink scene,
         LinkTally tally,
@@ -677,7 +675,11 @@ internal static class ReflectOwnedJob
         CancellationToken ct,
         string? onlyFile = null)
     {
-        var held = await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false);
+        if (await aimed.ReadHeld(remoteId, ct).ConfigureAwait(false) is not { } held)
+        {
+            return (Untaken with { FoldersRefused = 1 }, remoteId);
+        }
+
         if (held.State is MissingSceneState.NotAdded)
         {
             return (Untaken with { ScenesWithoutAnEntry = 1 }, null);
@@ -685,9 +687,7 @@ internal static class ReflectOwnedJob
 
         if (held.InstanceId is not { } entityId)
         {
-            return (
-                Untaken with { FoldersRefused = 1 },
-                held.State is MissingSceneState.StatusUnknown ? remoteId : null);
+            return (Untaken with { FoldersRefused = 1 }, null);
         }
 
         var placed = await scenes.PlaceAsync(folder, remoteId, ct).ConfigureAwait(false);
@@ -712,10 +712,7 @@ internal static class ReflectOwnedJob
         {
             return (
                 Untaken with { FoldersRefused = 1 },
-                relocated.Act is RelocationAct.Declined
-                    && WhisparrResponse.NotAnswered(relocated.Answer)
-                        ? remoteId
-                        : null);
+                relocated.Answer is { NotAnswered: true } ? remoteId : null);
         }
 
         // Read before the move, so it names a file in this folder only where nothing moved.

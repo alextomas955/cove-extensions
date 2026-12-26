@@ -44,25 +44,11 @@ public sealed partial class WhisparrSync : FullExtensionBase
         // The host stands the AddHttpClient stack up before this call.
         WhisparrTransport.Register(services);
 
-        // The address and key are a stored setting read per request, so an instance registered here
-        // would predate the connection it describes.
-        services.AddTransient<WhisparrClientSource>(services =>
-        {
-            var transport = services.GetRequiredService<WhisparrTransport>();
-            var log = services.GetRequiredService<ILogger<WhisparrInstance>>();
-            return binding => new WhisparrInstance(binding, transport, log);
-        });
-
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(_ => Identity);
 
-        services.AddScoped(services => new WhisparrAccess(
-            services.GetRequiredService<OptionsStore>(),
-            services.GetRequiredService<CredentialPort>(),
-            services.GetRequiredService<WhisparrClientSource>(),
-            services.GetRequiredService<MetadataSourcePort>(),
-            services.GetRequiredService<SetupReadingHold>(),
-            _log));
+        services.AddScoped<WhisparrTargets>();
+        services.AddScoped<AddDefaultsResolver>();
         services.AddSingleton<JobQueue>();
         services.AddScoped<EntityJobs>();
         services.AddScoped<SetupRecheck>();

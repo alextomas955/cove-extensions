@@ -1,7 +1,9 @@
-using WhisparrSync.Connection;
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
+using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
 
@@ -12,11 +14,15 @@ namespace WhisparrSync.Addressing;
 /// nothing, so opening the page neither records a refusal nor clears one.
 /// </remarks>
 internal sealed class LibraryPathReader(
-    WhisparrAccess whisparr, LibraryRoots libraryRoots, FolderAddressPort addressing)
+    OptionsStore options,
+    WhisparrTargets targets,
+    SetupReadingHold setup,
+    LibraryRoots libraryRoots,
+    FolderAddressPort addressing)
 {
     public async Task<FolderAgreementView> ReadAsync(CancellationToken ct)
     {
-        var stored = (await whisparr.Options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings;
+        var stored = (await options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings;
 
         // Two library paths that differ only by a trailing separator are one folder.
         var roots = libraryRoots.Read()
@@ -65,14 +71,12 @@ internal sealed class LibraryPathReader(
     private async Task<IReadOnlyList<AddressedFolder>> ReadingsAsync(
         IReadOnlyList<string> roots, CancellationToken ct)
     {
-        var binding = await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false);
+        var instance = await targets.ClientAsync(ct).ConfigureAwait(false);
 
-        return binding is null || whisparr.Setup.UnreachableAt(binding.BaseAddress.ToString())
+        return instance is null || setup.UnreachableAt(instance.Binding.BaseAddress.ToString())
             ? [.. roots.Select(root => new AddressedFolder(
                 null, FolderAgreementRefusal.ProbeCouldNotBeRead, root, []))]
-            : await addressing.AgreedRootsAsync(
-                new FolderAddressTarget(binding, whisparr.Instances(binding)), roots, ct)
-                .ConfigureAwait(false);
+            : await addressing.AgreedRootsAsync(instance, roots, ct).ConfigureAwait(false);
     }
 
     // asked is whether a check or a run needed the folder's path, or a reader stated one. Several
@@ -86,6 +90,10 @@ internal sealed class LibraryPathReader(
             FolderAgreementRefusal.NoFileToProbeWith => asked
                 ? LibraryPathState.NeedsScannedVideo
                 : LibraryPathState.NoScannedVideo,
-            _ => asked ? LibraryPathState.NeedsPath : LibraryPathState.NotFoundInWhisparr,
+            FolderAgreementRefusal.InstanceDeclaresNoRoot
+                or FolderAgreementRefusal.NothingResolved
+                or FolderAgreementRefusal.FolderUnderNoLibraryRoot
+                => asked ? LibraryPathState.NeedsPath : LibraryPathState.NotFoundInWhisparr,
+            _ => throw new UnreachableException(),
         };
 }

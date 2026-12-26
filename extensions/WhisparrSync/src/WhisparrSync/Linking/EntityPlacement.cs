@@ -1,4 +1,4 @@
-namespace WhisparrSync.Whisparr;
+namespace WhisparrSync.Linking;
 
 /// <summary>Where one entity is to be registered on the instance.</summary>
 /// <remarks>

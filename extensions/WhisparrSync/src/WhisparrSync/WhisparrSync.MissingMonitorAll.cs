@@ -23,10 +23,10 @@ public sealed partial class WhisparrSync
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/monitor-all",
             ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
-             EntityJobs jobs, WhisparrAccess whisparr, CancellationToken ct)
+             EntityJobs jobs, CredentialPort credentials, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
                     route, new MissingMarkAll(narrowing, MissingBulkVerb.Monitor),
-                    principal, authz, jobs, whisparr, ct))
+                    principal, authz, jobs, credentials, ct))
             .WithName("WhisparrSyncMonitorAllMissing")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -34,10 +34,10 @@ public sealed partial class WhisparrSync
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/unmonitor-all",
             ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
-             EntityJobs jobs, WhisparrAccess whisparr, CancellationToken ct)
+             EntityJobs jobs, CredentialPort credentials, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
                     route, new MissingMarkAll(narrowing, MissingBulkVerb.Unmonitor),
-                    principal, authz, jobs, whisparr, ct))
+                    principal, authz, jobs, credentials, ct))
             .WithName("WhisparrSyncUnmonitorAllMissing")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -51,7 +51,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             IAuthorizationService authz,
             EntityJobs jobs,
-            WhisparrAccess whisparr,
+            CredentialPort credentials,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null)
+        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is null)
         {
             return TypedResults.Ok(
                 new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));

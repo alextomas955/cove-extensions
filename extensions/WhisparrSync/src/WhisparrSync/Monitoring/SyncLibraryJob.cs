@@ -1,7 +1,7 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
-using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
@@ -57,7 +57,7 @@ internal sealed record SyncLibraryAiming(
     Func<string, SyncRegistration, EntityPlacement, CancellationToken, Task<TreeRelocation>> Relocate,
     Func<string, IReadOnlyDictionary<string, RegisteredScene>, CancellationToken,
         Task<IReadOnlyDictionary<string, RegisteredScene>>> IdentifyFiles,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> ReadFile);
+    Func<string, CancellationToken, Task<WhisparrAnswer<FileReading>>> ReadFile);
 
 /// <summary>The figures a run's linking half gathers, carried across the whole walk.</summary>
 /// <remarks>
@@ -225,16 +225,12 @@ internal static class SyncLibraryJob
     // not move has no answer naming its entry. Its row names it, and is used only where the row
     // records no file.
     private static RegisteredScene? EntryToAttachTo(SyncRegistration answered)
-    {
-        if (MonitoringProjector.EntityIdIn(answered.Answer?.Body) is { } entityId)
+        => answered switch
         {
-            return new RegisteredScene(entityId, MonitoringProjector.PathIn(answered.Answer?.Body));
-        }
-
-        return answered.Held is { HasFile: false, InstanceId: { } heldId } held
-            ? new RegisteredScene(heldId, held.Path)
-            : null;
-    }
+            { Entry: { } entry } => entry,
+            { Held: { HasFile: false, InstanceId: { } heldId } held } => new RegisteredScene(heldId, held.Path),
+            _ => null,
+        };
 
     /// <summary>What one entity's build did, as the run's own tally carries it.</summary>
     /// <remarks>
@@ -262,16 +258,17 @@ internal static class SyncLibraryJob
             RelocationAct.Moved => answered with
             {
                 Registration = SceneRegistration.Moved,
-                Answer = relocated.Answer,
+                Entry = relocated.Answer?.Value,
             },
             RelocationAct.Declined => answered with
             {
-                Registration = relocated.Answer?.Outcome() is MonitorRefusalKind.InstanceRefused
-                    ? SceneRegistration.Refused
-                    : SceneRegistration.Unanswered,
-                Answer = relocated.Answer,
+                Registration = relocated.Answer?.Outcome is WhisparrOutcome.NoAnswer or WhisparrOutcome.TooLarge
+                    ? SceneRegistration.Unanswered
+                    : SceneRegistration.Refused,
+                Entry = null,
             },
-            _ => answered,
+            RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered,
+            _ => throw new UnreachableException(),
         };
 
     // The figures of the pass a reader can act on. What was left still named elsewhere is every

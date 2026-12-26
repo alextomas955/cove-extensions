@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Paths;
@@ -175,6 +176,10 @@ internal static class FolderAgreement
             PathCandidateRefusal.NoLibraryRoots => FolderAgreementRefusal.InstanceDeclaresNoRoot,
             PathCandidateRefusal.EveryCandidateEscapedItsRoot
                 => FolderAgreementRefusal.NothingResolved,
-            _ => FolderAgreementRefusal.NoFileToProbeWith,
+            PathCandidateRefusal.NoReportedPath
+                or PathCandidateRefusal.NoReportedRoots
+                or PathCandidateRefusal.PathOutsideEveryReportedRoot
+                => FolderAgreementRefusal.NoFileToProbeWith,
+            _ => throw new UnreachableException(),
         };
 }

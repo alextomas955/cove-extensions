@@ -7,24 +7,24 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapAddAllMissingEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapAddAllMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/add-all-missing",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              MissingEntryAccess entry, CancellationToken ct)
                 => AddAllMissingEntityAsync(
-                    route, principal, whisparr, entry, ct))
+                    route, principal, targets, entry, ct))
             .WithName("WhisparrSyncAddAllMissing")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -33,11 +33,11 @@ public sealed partial class WhisparrSync
     // Takes no body: the entity comes from the route and every outbound value is read from the
     // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
     // caller holds a request thread for the length of an entity's catalogue.
-    private async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
         AddAllMissingEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             MissingEntryAccess entry,
             CancellationToken ct)
     {
@@ -53,8 +53,7 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return TypedResults.Ok(new AddAllMissingEnqueued(null, MonitorRefusalKind.NotConfigured));
         }
@@ -64,9 +63,10 @@ public sealed partial class WhisparrSync
             coveId,
             target,
             entry.Identities,
-            entry.Roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(entityKind, coveId)),
+            addCt => AddDefaultsResolver.ForEntityInRequestAsync(
+                entry.Scopes, target, new MonitoredEntity(entityKind, coveId), addCt),
             ct).ConfigureAwait(false);
-        if (resolved.Aiming is null)
+        if (resolved.Value is null)
         {
             return TypedResults.Ok(new AddAllMissingEnqueued(
                 null,
@@ -87,57 +87,50 @@ public sealed partial class WhisparrSync
                 MonitorRefusalKind.None));
     }
 
-    // Aiming is null on a refusal, and Refusal then says why.
-    private sealed record AddAllMissingResolution(AddAllMissingAiming? Aiming, Refusal Refusal);
-
     // Reached from the route and again when the run starts, minutes apart. The values it reads are
     // the instance's own and may change in between, so both paths resolve through this one method.
-    private async Task<AddAllMissingResolution> ResolveAddAllMissingAsync(
+    private static async Task<Resolved<AddAllMissingAiming>> ResolveAddAllMissingAsync(
         WhisparrEntityKind kind,
         int coveId,
-        MonitoringTarget target,
+        WhisparrTarget target,
         EntityIdentityPort identities,
-        ChooseRoot chooseRoot,
+        Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
         CancellationToken ct)
     {
         if (target.Source is not { } source)
         {
-            return new AddAllMissingResolution(null, target.SourceRefusal);
+            return target.SourceRefusal;
         }
 
-        var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, _log, ct)
+        var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, ct)
             .ConfigureAwait(false);
-        if (reading.Held is not { } held)
+        if (reading.Value is not { } held)
         {
-            return new AddAllMissingResolution(null, reading.Refusal);
+            return reading.Refusal;
         }
 
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        var defaults = await ReadAddDefaultsAsync(target, _log, chooseRoot, ct).ConfigureAwait(false);
-        if (defaults.Defaults is not { } composeWith)
+        var defaults = await readDefaults(ct).ConfigureAwait(false);
+        if (defaults.Value is not { } composeWith)
         {
-            return new AddAllMissingResolution(null, defaults.Refusal);
+            return defaults.Refusal;
         }
 
-        return new AddAllMissingResolution(
-            new AddAllMissingAiming(
-                source,
-                async (foreignId, registerCt) =>
-                {
-                    target.Unanswered.ThrowIfStopped();
-                    return (await target.Registrar(_log).AddOwnedAsync(foreignId, composeWith, registerCt)
-                        .ConfigureAwait(false)).Registration;
-                },
-                async refreshCt =>
-                {
-                    await ContainedAsync(
-                        () => target.Instance.RefreshCatalogueAsync(
-                            kind, held.EntityId, refreshCt),
-                        target,
-                        _log,
-                        refreshCt).ConfigureAwait(false);
-                }),
-            MonitorRefusalKind.None);
+        var registrar = new SceneRegistrar(target);
+        return new AddAllMissingAiming(
+            source,
+            async (foreignId, registerCt) =>
+            {
+                target.Unanswered.ThrowIfStopped();
+                return (await registrar.AddOwnedAsync(foreignId, composeWith, folder: null, registerCt)
+                    .ConfigureAwait(false)).Registration;
+            },
+            async refreshCt =>
+            {
+                target.Counted(
+                    await target.Instance.RefreshCatalogueAsync(kind, held.EntityId, refreshCt)
+                        .ConfigureAwait(false));
+            });
     }
 }

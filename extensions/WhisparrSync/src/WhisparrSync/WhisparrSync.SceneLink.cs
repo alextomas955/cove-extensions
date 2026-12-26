@@ -6,12 +6,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -20,10 +20,10 @@ public sealed partial class WhisparrSync
     private static void MapSceneLinkEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/scene/{coveId}/link-file",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, JobQueue jobs, CancellationToken ct)
                 => LinkSceneFileAsync(
-                    coveId, principal, whisparr, sceneCards, jobs, ct))
+                    coveId, principal, targets, sceneCards, jobs, ct))
             .WithName("WhisparrSyncLinkSceneFile")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -35,7 +35,7 @@ public sealed partial class WhisparrSync
         LinkSceneFileAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             JobQueue jobs,
             CancellationToken ct)
@@ -50,31 +50,19 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        var (resolved, refusal) = await ResolveSceneAsync(
+            coveId, await targets.ResolveAsync(ct).ConfigureAwait(false), sceneCards, ct).ConfigureAwait(false);
+        if (resolved is null)
         {
-            return TypedResults.Ok(Refusing(SceneRefusalKind.NoInstanceConnected));
-        }
-
-        if (target.Source is not { } source)
-        {
-            return TypedResults.Ok(Refusing(SceneRefusalKind.DidNotReachWhisparr));
-        }
-
-        var identity = await sceneCards.ResolveOneAsync(coveId, source, ct).ConfigureAwait(false);
-        if (identity.RemoteId is not { } remoteId)
-        {
-            return TypedResults.Ok(Refusing(identity.Refusal));
+            return TypedResults.Ok(new SceneLinkEnqueued(null, refusal));
         }
 
         return TypedResults.Accepted(
             (string?)null,
             new SceneLinkEnqueued(
-                await EnqueueSceneLinkAsync(jobs, sceneCards, coveId, remoteId, ct)
+                await EnqueueSceneLinkAsync(jobs, sceneCards, coveId, resolved.RemoteId, ct)
                     .ConfigureAwait(false),
                 SceneRefusalKind.None));
-
-        static SceneLinkEnqueued Refusing(SceneRefusalKind refusal) => new(null, refusal);
     }
 
     // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run

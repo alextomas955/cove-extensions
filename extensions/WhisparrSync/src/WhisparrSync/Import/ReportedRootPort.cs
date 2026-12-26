@@ -1,7 +1,3 @@
-using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -21,14 +17,14 @@ internal sealed class ReportedRootCache(TimeProvider clock)
     // request's timeout, so a burst during an outage cannot re-probe per delivery.
     internal static readonly TimeSpan NothingToReadLifetime = TimeSpan.FromSeconds(30);
 
-    private readonly ExpiringStore<string, IReadOnlyList<string>?> _roots = new(clock);
+    private readonly ExpiringStore<string, IReadOnlyList<OfferedRootFolder>?> _roots = new(clock);
 
     // The roots are null on a held reading nothing could be established from, which is a different
     // fact from an instance declaring none.
-    internal bool TryHeld(string instance, out IReadOnlyList<string>? roots)
+    internal bool TryHeld(string instance, out IReadOnlyList<OfferedRootFolder>? roots)
         => _roots.TryGet(instance, out roots);
 
-    internal void Hold(string instance, IReadOnlyList<string>? roots)
+    internal void Hold(string instance, IReadOnlyList<OfferedRootFolder>? roots)
         => _roots.Set(instance, roots, roots is null ? NothingToReadLifetime : Lifetime);
 
     // For a reader asking about the roots because they may just have changed them.
@@ -48,10 +44,8 @@ internal sealed class ReportedRootCache(TimeProvider clock)
 /// </para>
 /// </remarks>
 internal sealed class ReportedRootPort(
-    WhisparrClientSource instances,
-    CredentialPort credentials,
-    ReportedRootCache cache,
-    ILogger<ReportedRootPort> log)
+    WhisparrTargets targets,
+    ReportedRootCache cache)
 {
     // The roots the configured instance declares, an empty list where it declares none, or null
     // where the list could not be established at all. Null rather than throwing on an unreachable
@@ -59,43 +53,28 @@ internal sealed class ReportedRootPort(
     // exception it has to classify. Null is distinct from empty. Empty is the instance declaring no
     // root; null says nothing was established, and a caller can draw no containment conclusion from
     // a list nobody read.
-    public async Task<IReadOnlyList<string>?> ReadAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<OfferedRootFolder>?> ReadAsync(CancellationToken ct)
     {
         // Resolved before the cache is consulted, because an entry answers for the instance it was
         // read from. Resolving reads the credential row and makes no outbound request, so a stream
         // of deliveries still costs one call to the instance rather than one per file.
-        var resolution = await OutboundPair
-            .ResolveAsync(credentials, ct).ConfigureAwait(false);
-        if (resolution.Binding is not { } binding)
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return null;
         }
 
-        if (cache.TryHeld(binding.Instance, out var held))
+        var address = instance.Binding.Instance;
+        if (cache.TryHeld(address, out var held))
         {
             return held;
         }
 
-        var response = await Containment.AnswerOrNullAsync(
-            () => instances(binding).ReadRootFoldersAsync(ct), "its root folders", binding, log, ct)
-            .ConfigureAwait(false);
-
         // Held whatever it says. An instance that declares none is asked at the same rate as one that
         // declares several, and a burst of deliveries during an outage does not re-pay the client's
         // timeout and retry once per file inside the inbound request pipeline.
-        var roots = response is null ? null : RootsIn(response);
-        cache.Hold(binding.Instance, roots);
+        var roots = (await instance.ReadRootFoldersAsync(ct).ConfigureAwait(false)).Value;
+        cache.Hold(address, roots);
+
         return roots;
     }
-
-    // Null where the answer is not a list of roots. A body that is not an array establishes nothing
-    // about what the instance declares, which is not the same as declaring none.
-    private static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
-        => WhisparrPayloadReader.ArrayIn(response.Body) is not { } declared
-            ? null
-            : [.. declared
-                .OfType<JsonObject>()
-                .Select(root => (root["path"] as JsonValue)?.GetValue<string>())
-                .Where(path => !string.IsNullOrWhiteSpace(path))
-                .Select(path => path!)];
 }

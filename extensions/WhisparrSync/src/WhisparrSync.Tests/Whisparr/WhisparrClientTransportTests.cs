@@ -272,7 +272,7 @@ public sealed class WhisparrClientTransportTests
 
         var answered = await PostAsync(shipped, server.Address, WhisparrTransport.RequestTimeout);
 
-        Assert.Equal((301, MonitorRefusalKind.InstanceRefused), (answered.StatusCode, answered.Outcome()));
+        Assert.Equal((301, WhisparrOutcome.Refused), (answered.StatusCode, answered.Outcome));
     }
 
     // Behind a reverse proxy Whisparr is served below a path, which a person types with or without the
@@ -380,7 +380,7 @@ public sealed class WhisparrClientTransportTests
         return services.BuildServiceProvider();
     }
 
-    private static Task<WhisparrResponse> PostAsync(IServiceProvider shipped, Uri address, TimeSpan budget)
+    private static Task<WhisparrAnswer<string>> PostAsync(IServiceProvider shipped, Uri address, TimeSpan budget)
         => shipped.GetRequiredService<WhisparrTransport>().SendAsync(
             new WhisparrBinding(address, WhisparrDouble.ApiKey),
             HttpMethod.Post,

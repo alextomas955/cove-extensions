@@ -26,7 +26,7 @@ internal sealed record CallbackAddressing(
 /// </remarks>
 internal sealed record CallbackRegistering(
     OptionsWriter Options,
-    CredentialPort Credentials,
+    WhisparrTargets Targets,
     NotificationPort Notifications,
     SerialGate<NotificationPort> Registrations,
     MachineAddressSource MachineAddresses,
@@ -37,7 +37,7 @@ internal sealed record CallbackRegistering(
     /// callback host.
     /// </summary>
     public async Task<CallbackRegistration> RegisterAsync(
-        WhisparrBinding binding,
+        WhisparrInstance instance,
         IReadOnlyList<string> candidates,
         string extensionId,
         string secret,
@@ -50,7 +50,7 @@ internal sealed record CallbackRegistering(
         var outcome = await Registrations.RunAsync(
             Notifications,
             (notifications, token) => notifications.RegisterAsync(
-                binding,
+                instance,
                 [.. candidates.Select(candidate => CallbackAddress.WithoutSecret(candidate, extensionId))],
                 secret,
                 token),
@@ -71,7 +71,7 @@ internal sealed record CallbackRegistering(
         // delivers to.
         var keptHost = outcome.Refusal is null ? reached : null;
         var persisted = await Options.MutateCheckingAddressAsync(
-            binding.BaseAddress.ToString(),
+            instance.Binding.BaseAddress.ToString(),
             (fresh, stillThere) => fresh with
             {
                 CallbackHost = keptHost ?? fresh.CallbackHost,

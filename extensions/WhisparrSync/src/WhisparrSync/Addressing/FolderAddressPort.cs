@@ -1,18 +1,10 @@
-using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
-using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
-
-/// <summary>Which instance a folder is being addressed on, and how to ask it.</summary>
-internal sealed record FolderAddressTarget(
-    WhisparrBinding Binding,
-    WhisparrInstance Filesystem);
 
 /// <summary>How one folder is spelled on the connected instance, or why it is not.</summary>
 /// <remarks>
@@ -63,19 +55,19 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
         _readings = new(clock);
 
     internal FolderAgreementReading? Held(
-        FolderAddressTarget target, string coveRoot, string? stated)
-        => _readings.TryGet(KeyFor(target, coveRoot), out var held)
+        WhisparrInstance instance, string coveRoot, string? stated)
+        => _readings.TryGet(KeyFor(instance, coveRoot), out var held)
             && string.Equals(held.Stated, stated, StringComparison.Ordinal)
                 ? held.Reading
                 : null;
 
     internal void Hold(
-        FolderAddressTarget target,
+        WhisparrInstance instance,
         string coveRoot,
         string? stated,
         FolderAgreementReading reading)
         => _readings.Set(
-            KeyFor(target, coveRoot),
+            KeyFor(instance, coveRoot),
             (stated, reading),
             reading.Refusal is null ? Lifetime : RefusedLifetime);
 
@@ -86,8 +78,8 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
     // Keyed on the instance the reading came from, because what it holds is that instance's own
     // root, and on the Cove root it was read for.
     private static (string Instance, string CoveRoot) KeyFor(
-        FolderAddressTarget target, string coveRoot)
-        => (target.Binding.Instance, coveRoot);
+        WhisparrInstance instance, string coveRoot)
+        => (instance.Binding.Instance, coveRoot);
 }
 
 /// <summary>Turns a folder the library names into the path the instance can open.</summary>
@@ -104,18 +96,17 @@ internal sealed class FolderAddressPort(
     LibraryRoots libraryRoots,
     ReportedRootPort instanceRoots,
     OptionsStore options,
-    FolderAgreementCache cache,
-    ILogger<FolderAddressPort> log)
+    FolderAgreementCache cache)
 {
     private static readonly FolderAgreementReading NotAsked =
         new(null, FolderAgreementRefusal.ProbeCouldNotBeRead, []) { Unanswered = true };
 
     private WhisparrSyncOptions? _stored;
 
-    /// <summary><paramref name="folder"/> as <paramref name="target"/> spells it.</summary>
+    /// <summary><paramref name="folder"/> as <paramref name="instance"/> spells it.</summary>
     /// <exception cref="ArgumentException"><paramref name="folder"/> is blank.</exception>
     public async Task<AddressedFolder> AddressAsync(
-        FolderAddressTarget target, string folder, CancellationToken ct)
+        WhisparrInstance instance, string folder, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
@@ -128,7 +119,7 @@ internal sealed class FolderAddressPort(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);
         }
 
-        var root = await AgreedRootAsync(target, coveRoot, ct).ConfigureAwait(false);
+        var root = await AgreedRootAsync(instance, coveRoot, ct).ConfigureAwait(false);
         if (root.InstancePath is not { } agreed)
         {
             return root;
@@ -157,18 +148,18 @@ internal sealed class FolderAddressPort(
     /// <paramref name="coveRoot"/> or <paramref name="supplied"/> is blank.
     /// </exception>
     public async Task<AddressedFolder> ProbeSuppliedRootAsync(
-        FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
+        WhisparrInstance instance, string coveRoot, string supplied, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(supplied);
 
-        var reading = await ReadAgreementAsync(target, coveRoot, supplied, ct).ConfigureAwait(false);
+        var reading = await ReadAgreementAsync(instance, coveRoot, supplied, ct).ConfigureAwait(false);
 
         if (reading.InstanceRoot is not null)
         {
             // Held under the spelling the probe answered to, not the one that was typed: that is
             // what the caller stores and what the next run reads.
-            cache.Hold(target, coveRoot, reading.InstanceRoot, reading);
+            cache.Hold(instance, coveRoot, reading.InstanceRoot, reading);
         }
 
         return Addressed(coveRoot, reading);
@@ -176,7 +167,7 @@ internal sealed class FolderAddressPort(
 
     /// <summary>
     /// What instance root <paramref name="coveRoot"/> itself agrees with on
-    /// <paramref name="target"/>.
+    /// <paramref name="instance"/>.
     /// </summary>
     /// <remarks>
     /// Uses the same held reading every folder under that root is addressed through.
@@ -185,7 +176,7 @@ internal sealed class FolderAddressPort(
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
     public async Task<AddressedFolder> AgreedRootAsync(
-        FolderAddressTarget target, string coveRoot, CancellationToken ct)
+        WhisparrInstance instance, string coveRoot, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
@@ -193,8 +184,8 @@ internal sealed class FolderAddressPort(
 
         return Addressed(
             coveRoot,
-            cache.Held(target, coveRoot, stated)
-                ?? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false));
+            cache.Held(instance, coveRoot, stated)
+                ?? await EstablishAsync(instance, coveRoot, stated, ct).ConfigureAwait(false));
     }
 
     /// <summary>What each of <paramref name="coveRoots"/> agrees with, in the same order.</summary>
@@ -204,17 +195,17 @@ internal sealed class FolderAddressPort(
     /// the next reader asks about them.
     /// </remarks>
     public async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(
-        FolderAddressTarget target, IReadOnlyList<string> coveRoots, CancellationToken ct)
+        WhisparrInstance instance, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
         var agreed = new List<AddressedFolder>(coveRoots.Count);
         var answers = true;
         foreach (var coveRoot in coveRoots)
         {
             var stated = await StatedForAsync(coveRoot, ct).ConfigureAwait(false);
-            if (cache.Held(target, coveRoot, stated) is not { } reading)
+            if (cache.Held(instance, coveRoot, stated) is not { } reading)
             {
                 reading = answers
-                    ? await EstablishAsync(target, coveRoot, stated, ct).ConfigureAwait(false)
+                    ? await EstablishAsync(instance, coveRoot, stated, ct).ConfigureAwait(false)
                     : NotAsked;
                 answers = !reading.Unanswered;
             }
@@ -239,13 +230,13 @@ internal sealed class FolderAddressPort(
             coveRoot);
 
     private async Task<FolderAgreementReading> EstablishAsync(
-        FolderAddressTarget target, string coveRoot, string? stated, CancellationToken ct)
+        WhisparrInstance instance, string coveRoot, string? stated, CancellationToken ct)
     {
-        var reading = await ReadAgreementAsync(target, coveRoot, stated, ct).ConfigureAwait(false);
+        var reading = await ReadAgreementAsync(instance, coveRoot, stated, ct).ConfigureAwait(false);
 
         // Held whether it agreed or not, so a root the instance cannot see is asked about at the
         // refusal rate rather than once per folder under it.
-        cache.Hold(target, coveRoot, stated, reading);
+        cache.Hold(instance, coveRoot, stated, reading);
         return reading;
     }
 
@@ -258,7 +249,7 @@ internal sealed class FolderAddressPort(
     // Under a supplied mapping the instance's declared roots are not read: that outbound request
     // has no part in a root an operator has settled.
     private async Task<FolderAgreementReading> ReadAgreementAsync(
-        FolderAddressTarget target, string coveRoot, string? mapping, CancellationToken ct)
+        WhisparrInstance instance, string coveRoot, string? mapping, CancellationToken ct)
     {
         var sample = await samples.ReadSampleFileAsync(coveRoot, ct).ConfigureAwait(false);
         if (sample is null)
@@ -276,7 +267,8 @@ internal sealed class FolderAddressPort(
                 null, FolderAgreementRefusal.ProbeCouldNotBeRead, []);
         }
 
-        var candidates = FolderAgreement.CandidatesFor(sample.Path, coveRoot, declared, mapping);
+        var candidates = FolderAgreement.CandidatesFor(
+            sample.Path, coveRoot, [.. declared.Select(root => root.Path)], mapping);
         if (candidates.Refusal is { } refused)
         {
             return new FolderAgreementReading(null, refused, candidates.Candidates);
@@ -285,7 +277,7 @@ internal sealed class FolderAddressPort(
         var probed = new List<ProbedCandidate>(candidates.Candidates.Count);
         foreach (var candidate in candidates.Candidates)
         {
-            var (found, unanswered) = await ProbeAsync(target, candidate, ct).ConfigureAwait(false);
+            var (found, unanswered) = await ProbeAsync(instance, candidate, ct).ConfigureAwait(false);
             if (found is null)
             {
                 return new FolderAgreementReading(
@@ -303,53 +295,23 @@ internal sealed class FolderAddressPort(
 
     // Found is null where the instance could not be read. The instance answers an empty listing for
     // a path it cannot open rather than failing, which makes the question a definite yes or no.
-    private async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
-        FolderAddressTarget target, string candidate, CancellationToken ct)
+    private static async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
+        WhisparrInstance instance, string candidate, CancellationToken ct)
     {
         if (PathText.FolderOf(candidate) is not { } folder)
         {
             return (null, false);
         }
 
-        var answer = await Containment.AnswerOrNullAsync(
-            () => target.Filesystem.ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct),
-            "a folder of the library",
-            target.Binding,
-            log,
-            ct).ConfigureAwait(false);
+        var listed = await instance
+            .ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct)
+            .ConfigureAwait(false);
 
-        return answer is null
-            ? (null, true)
-            : (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
-    }
-
-    // Returns null where the body is not a listing: an answer past the client's read bound, an
-    // unreadable body and another shape all establish nothing. A listing that names no such file
-    // is an answer, and reads as no file there.
-    private static ProbedPath? FileIn(string body, string candidate)
-    {
-        if (WhisparrPayloadReader.ObjectIn(body) is not { } listing
-            || listing["files"] is not JsonArray files)
-        {
-            return null;
-        }
-
-        foreach (var file in files.OfType<JsonObject>())
-        {
-            if ((file["path"] as JsonValue)?.GetValue<string>() is not { } path
-                || !string.Equals(
-                    PathText.Normalize(path),
-                    PathText.Normalize(candidate),
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            return new ProbedPath(
-                true,
-                (file["size"] as JsonValue)?.TryGetValue<long>(out var size) == true ? size : null);
-        }
-
-        return new ProbedPath(false, null);
+        // A listing that names no such file is an answer, and reads as no file there.
+        var found = listed.Value?.FirstOrDefault(file => string.Equals(
+            PathText.Normalize(file.Path), PathText.Normalize(candidate), StringComparison.OrdinalIgnoreCase));
+        return (
+            listed.Value is null ? null : new ProbedPath(found is not null, found?.Size),
+            listed.NotAnswered);
     }
 }

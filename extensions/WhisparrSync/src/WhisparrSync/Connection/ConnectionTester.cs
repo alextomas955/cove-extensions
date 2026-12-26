@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
@@ -19,7 +18,7 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
 
     public async Task<ConnectionTestView> TestAsync(string? address, string? apiKey, CancellationToken ct)
     {
-        if (!TryReadConnection(address, apiKey, out var baseAddress))
+        if (!WhisparrBinding.TryReadConnection(address, apiKey, out var baseAddress))
         {
             return ConnectionTestView.NotConfigured(baseAddress?.ToString());
         }
@@ -31,8 +30,8 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
                 .ReadStatusAsync(new WhisparrBinding(baseAddress, apiKey), ct).ConfigureAwait(false);
             observation = ConnectionObservation.Answered(
                 response.StatusCode,
-                response.ContentType,
-                WhisparrStatusDocument.Parse(response.Body));
+                response.Value?.ContentType,
+                WhisparrStatusDocument.Parse(response.Value?.Body));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -45,29 +44,6 @@ internal sealed class ConnectionTester(WhisparrTransport transport, ILogger<Conn
 
         return Describe(observation, baseAddress);
     }
-
-    // baseAddress is still set on a refusal the key caused, so that refusal can echo the address it
-    // would have used.
-    internal static bool TryReadConnection(
-        string? address,
-        [NotNullWhen(true)] string? apiKey,
-        [NotNullWhen(true)] out Uri? baseAddress)
-        => WhisparrBinding.TryReadAddress(address, out baseAddress) && !string.IsNullOrWhiteSpace(apiKey);
-
-    // Strips surrounding space and trailing separators only. Nothing is added: an address with no
-    // scheme is left without one, so it is refused rather than guessed at.
-    internal static string NormaliseAddress(string? address)
-        => (address ?? "").Trim().TrimEnd('/');
-
-    // A trailing separator, letter case and a scheme's default port do not count as an edit, so none
-    // of them discards a reading taken against the address before it. A binding holds its address
-    // without the default port, and the stored text is as it was typed.
-    internal static bool IsSameAddress(string? left, string? right)
-        => string.Equals(Comparable(left), Comparable(right), StringComparison.OrdinalIgnoreCase);
-
-    private static string Comparable(string? address)
-        => NormaliseAddress(
-            WhisparrBinding.TryReadAddress(address, out var read) ? read.ToString() : address);
 
     private static ConnectionTestView Describe(ConnectionObservation observation, Uri baseAddress)
     {

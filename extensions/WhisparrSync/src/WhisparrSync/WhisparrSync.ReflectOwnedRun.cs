@@ -1,13 +1,14 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -199,15 +200,15 @@ public sealed partial class WhisparrSync
 
     private async Task<EntityLinkAiming?> LinkAimAtAsync(
         IServiceProvider services, string? checkedAddress, string nothingLinked, CancellationToken ct)
-        => await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
-                .ConfigureAwait(false) is { } target
+        => await services.GetRequiredService<WhisparrTargets>()
+                .ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is { } target
             ? LinkAimingFor(target, services, nothingLinked)
             : null;
 
     // The one statement of an entity's run, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.
     private EntityLinkAiming LinkAimingFor(
-        MonitoringTarget target, IServiceProvider services, string nothingLinked)
+        WhisparrTarget target, IServiceProvider services, string nothingLinked)
     {
         if (target.Source is not { } source)
         {
@@ -234,9 +235,9 @@ public sealed partial class WhisparrSync
     // that read ends finds no entry for the scenes it has not reached yet. This only reads the
     // command list: it never starts a read, so an entity the instance already holds costs nothing
     // but the one list read. A list that cannot be read ends the wait rather than holding the run.
-    private async Task WaitForCatalogueReadAsync(
+    private static async Task WaitForCatalogueReadAsync(
         MonitoredEntity entity,
-        MonitoringTarget target,
+        WhisparrTarget target,
         IServiceProvider services,
         CoreJobProgress? progress,
         CancellationToken ct)
@@ -246,16 +247,15 @@ public sealed partial class WhisparrSync
             entity.CoveId,
             target,
             services.GetRequiredService<EntityIdentityPort>(),
-            _log,
             ct).ConfigureAwait(false);
-        if (reading.Held is not { } held)
+        if (reading.Value is not { } held)
         {
             return;
         }
 
         var clock = services.GetRequiredService<TimeProvider>();
-        while (await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
-                   .ConfigureAwait(false) is true)
+        while ((await target.Instance.IsCatalogueReadPendingAsync(entity.Kind, held.EntityId, ct)
+                   .ConfigureAwait(false)).Value.GetValueOrDefault())
         {
             progress?.Report(0d, WaitingForCatalogueSentence(entity.Kind));
             await Task.Delay(CatalogueReadPoll, clock, ct).ConfigureAwait(false);

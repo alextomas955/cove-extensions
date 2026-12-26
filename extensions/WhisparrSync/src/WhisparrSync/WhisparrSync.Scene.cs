@@ -1,16 +1,14 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
+using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Adding;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
-using WhisparrSync.Missing;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -22,64 +20,64 @@ public sealed partial class WhisparrSync
     private static void MapSceneEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/scene/{coveId}",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => SceneDetailAsync(
-                    coveId, principal, whisparr, sceneCards, ct))
+                    coveId, principal, targets, sceneCards, ct))
             .WithName("WhisparrSyncGetSceneDetail")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
         endpoints.MapPost("/scene/{coveId}/add",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             LibraryCardIdentityPort sceneCards, EntityRoot roots,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
+             LibraryCardIdentityPort sceneCards, IExtensionServiceScopeFactory scopes,
              CancellationToken ct)
                 => AddSceneAsync(
-                    coveId, principal, whisparr, sceneCards, roots, ct))
+                    coveId, principal, targets, sceneCards, scopes, ct))
             .WithName("WhisparrSyncAddScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/scene/{coveId}/monitor",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => MonitorSceneAsync(
-                    coveId, principal, whisparr, sceneCards, ct))
+                    coveId, principal, targets, sceneCards, ct))
             .WithName("WhisparrSyncMonitorScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/scene/{coveId}/unmonitor",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => UnmonitorSceneAsync(
-                    coveId, principal, whisparr, sceneCards, ct))
+                    coveId, principal, targets, sceneCards, ct))
             .WithName("WhisparrSyncUnmonitorScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/scene/{coveId}/exclude",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => ExcludeSceneAsync(
-                    coveId, principal, whisparr, sceneCards, ct))
+                    coveId, principal, targets, sceneCards, ct))
             .WithName("WhisparrSyncExcludeScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/scene/{coveId}/remove-exclusion",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => RemoveSceneExclusionAsync(
-                    coveId, principal, whisparr, sceneCards, ct))
+                    coveId, principal, targets, sceneCards, ct))
             .WithName("WhisparrSyncRemoveSceneExclusion")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/scene/{coveId}/search",
-            (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
+            (int coveId, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
              LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => SearchSceneNowAsync(
-                    coveId, principal, whisparr, sceneCards, ct))
+                    coveId, principal, targets, sceneCards, ct))
             .WithName("WhisparrSyncSearchScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -93,12 +91,10 @@ public sealed partial class WhisparrSync
         SceneDetailAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
+            WhisparrTargets targets,
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        var log = whisparr.Log;
-
         if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
@@ -109,67 +105,38 @@ public sealed partial class WhisparrSync
             return TypedResults.BadRequest();
         }
 
-        if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
-            is not { } target)
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
+        var (resolved, refusal) = await ResolveSceneAsync(coveId, connected, sceneCards, ct).ConfigureAwait(false);
+        if (resolved is not (var target, var remoteId))
         {
-            return TypedResults.Ok(NothingWasSent(SceneRefusalKind.NoInstanceConnected));
+            return TypedResults.Ok(NothingWasSent(refusal) with { Source = connected?.Source });
         }
 
-        if (target.Source is not { } source)
-        {
-            return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
-        }
-
-        var identity = await sceneCards.ResolveOneAsync(coveId, source, ct)
-            .ConfigureAwait(false);
-        if (identity.RemoteId is not { } remoteId)
-        {
-            return TypedResults.Ok(NothingWasSent(identity.Refusal) with { Source = source });
-        }
-
-        var answered = await ContainedAsync(
-            () => target.Instance.ReadSceneByRemoteIdAsync(
-                remoteId, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-        if (answered is null)
-        {
-            return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
-        }
-
-        var excluded = await FindExclusionAsync(
-            new SceneVerbTarget(target, remoteId), log, ct).ConfigureAwait(false);
-        if (!excluded.ReadCompleted)
+        if (await ReadSceneRowAsync(resolved, ct).ConfigureAwait(false) is not { } row
+            || (await FindExclusionAsync(resolved, ct).ConfigureAwait(false)).Value is not { } exclusion)
         {
             return TypedResults.Ok(NothingWasSent(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         // A profile read that answers nothing is not a failed tab: the scene's own facts stand.
-        var profiles = await ContainedAsync(
-            () => target.Instance.ReadQualityProfilesAsync(ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
+        var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
 
         var coveFolder = await sceneCards.FolderOfAsync(coveId, ct).ConfigureAwait(false);
         var view = SceneDetailProjector.Project(
-            answered,
+            row,
             profiles,
-            excluded: excluded.ExclusionId is not null,
+            excluded: exclusion.ExclusionId is not null,
             coveHoldsAFile: coveFolder is not null);
-        if (view.Refusal is not SceneRefusalKind.None
-            || SceneRowProjector.ReadRow(answered).InstanceId is not { } sceneId)
+        if (row.InstanceId is not { } sceneId)
         {
             return TypedResults.Ok(view);
         }
 
-        var downloads = await SceneDownloadReading.ReadAsync(
-            target.Instance, target.Binding, [sceneId], log, ct).ConfigureAwait(false);
+        var downloads = await target.Instance.ReadDownloadsAsync([sceneId], ct).ConfigureAwait(false);
 
         return TypedResults.Ok(view with
         {
-            Download = downloads.GetValueOrDefault(sceneId),
+            Download = downloads.Value?.GetValueOrDefault(sceneId),
             WhisparrUrl = WhisparrWebPage.Scene(target.PageAddress, remoteId),
         });
     }
