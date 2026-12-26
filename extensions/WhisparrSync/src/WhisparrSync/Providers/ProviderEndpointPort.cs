@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Providers;
 
@@ -18,11 +17,8 @@ internal sealed class ProviderEndpointPort(CoveConfiguration? config)
 {
     // Matched on the source, not on the string: the host resolves an endpoint to a source by
     // registrable domain, so two spellings of one provider are one source.
-    internal ResolvedProvider? Resolve(
-        MetadataSource source, MetadataProviderEndpoints preferred)
+    internal ResolvedProvider? Resolve(MetadataSource source)
     {
-        ArgumentNullException.ThrowIfNull(preferred);
-
         var servers = config?.Scraping?.MetadataServers;
         if (servers is null || servers.Count == 0)
         {
@@ -30,7 +26,7 @@ internal sealed class ProviderEndpointPort(CoveConfiguration? config)
         }
 
         var identityEndpoint = IdentityEndpoint.Resolve(
-            source, preferred, [.. servers.Select(server => server.Endpoint)]);
+            source, [.. servers.Select(server => server.Endpoint)]);
 
         var matched = servers.FirstOrDefault(
             server => EndpointMatchGuard.SameSource(server.Endpoint, identityEndpoint));

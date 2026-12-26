@@ -44,7 +44,7 @@ public sealed partial class WhisparrSync
         return new SyncPreviewAiming(
             target.Binding.Instance,
             source,
-            await IdentityEndpoint.NamespacedAsync(whisparr.Options, source, ct).ConfigureAwait(false),
+            IdentityEndpoint.StandardFor(source),
             target.Instance.ReadHeldSceneCardsAsync);
     }
 }

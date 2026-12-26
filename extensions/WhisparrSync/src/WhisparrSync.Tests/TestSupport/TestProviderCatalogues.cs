@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -29,7 +28,6 @@ internal static class TestProviderCatalogues
         => new(
             http,
             new ProviderEndpointPort(Configured(endpoint)),
-            new OptionsStore(new FakeStore(), NullLogger.Instance),
             new ProviderPacer(),
             NullLogger.Instance);
 
@@ -38,7 +36,6 @@ internal static class TestProviderCatalogues
         => new(
             http,
             new ProviderEndpointPort(Configured(endpoint, apiKey)),
-            new OptionsStore(new FakeStore(), NullLogger.Instance),
             new ProviderPacer(),
             NullLogger.Instance);
 }

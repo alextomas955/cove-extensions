@@ -210,18 +210,6 @@ public sealed record RenamingTurnedOff
     }
 }
 
-/// <summary>The address of each metadata source configured in Cove, where it is not the standard one.</summary>
-/// <remarks>
-/// A blank slot means the source's standard address. Only a Cove whose provider sits at a
-/// non-standard address needs one filled in.
-/// </remarks>
-public sealed record MetadataProviderEndpoints
-{
-    public string StashDb { get; init; } = "";
-
-    public string ThePornDb { get; init; } = "";
-}
-
 /// <summary>What the backstop pass could not take, as state rather than as a journal.</summary>
 /// <remarks>
 /// A fixed member set: a thousand passes leave this the same size as one. The settings page's import
@@ -477,10 +465,6 @@ public sealed record WhisparrSyncOptions
     /// this is set to.
     /// </remarks>
     public MonitorScope DefaultMonitorScope { get; init; } = MonitorScope.FutureScenes;
-
-    /// <summary>Where each metadata source is configured in Cove.</summary>
-    /// <remarks>Both slots blank by default, meaning each source's standard address.</remarks>
-    public MetadataProviderEndpoints MetadataProviderEndpoints { get; init; } = new();
 
     /// <summary>The host the callback address is built on before a registration exists.</summary>
     /// <remarks>

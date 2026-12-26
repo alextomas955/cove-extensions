@@ -74,9 +74,7 @@ internal sealed class SetupCheck(
         items.Add(Item(
             SetupCheckKind.MetadataSource, source is null ? SetupFailureReason.SourceUnread : null));
         items.Add(source is { } read
-            ? Warned(
-                SetupCheckKind.MetadataServer,
-                await MetadataServerReasonAsync(read, ct).ConfigureAwait(false))
+            ? Warned(SetupCheckKind.MetadataServer, MetadataServerReason(read))
             : NotRun(SetupCheckKind.MetadataServer));
 
         var roots = await libraryPaths.RootFolderItemsAsync(connected, instance, items, ct)
@@ -236,14 +234,8 @@ internal sealed class SetupCheck(
 
     // Without a server and its key, an import reaches Cove with no metadata merged into it, and no
     // provider catalogue can be read.
-    private async Task<SetupFailureReason?> MetadataServerReasonAsync(
-        MetadataSource source, CancellationToken ct)
-    {
-        var stored = await whisparr.Options.LoadAsync(ct).ConfigureAwait(false);
-        return providers.Resolve(source, stored.MetadataProviderEndpoints) is null
-            ? SetupFailureReason.NoMetadataServer
-            : null;
-    }
+    private SetupFailureReason? MetadataServerReason(MetadataSource source)
+        => providers.Resolve(source) is null ? SetupFailureReason.NoMetadataServer : null;
 
     private async Task<SetupFailureReason?> CallbackReasonAsync(
         WhisparrBinding binding, CancellationToken ct)

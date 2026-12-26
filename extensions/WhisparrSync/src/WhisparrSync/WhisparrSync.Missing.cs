@@ -180,7 +180,7 @@ public sealed partial class WhisparrSync
             new MissingPageContext(
                 binding,
                 source,
-                endpoints.Resolve(source, stored.MetadataProviderEndpoints),
+                endpoints.Resolve(source),
                 instances(binding),
                 WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding)),
             MissingRefusalKind.None);

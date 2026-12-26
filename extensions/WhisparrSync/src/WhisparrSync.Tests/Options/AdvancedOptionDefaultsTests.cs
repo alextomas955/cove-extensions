@@ -12,16 +12,6 @@ public sealed class AdvancedOptionDefaultsTests
     public void TheDefaultMonitorScopeIsFutureScenes()
         => Assert.Equal(MonitorScope.FutureScenes, new WhisparrSyncOptions().DefaultMonitorScope);
 
-    // A blank endpoint means the provider's standard address.
-    [Fact]
-    public void BothMetadataProviderEndpointsAreBlankByDefault()
-    {
-        var endpoints = new WhisparrSyncOptions().MetadataProviderEndpoints;
-
-        Assert.Equal("", endpoints.StashDb);
-        Assert.Equal("", endpoints.ThePornDb);
-    }
-
     [Fact]
     public void TheCallbackHostIsBlankByDefault()
         => Assert.Equal("", new WhisparrSyncOptions().CallbackHost);
@@ -68,7 +58,6 @@ public sealed class AdvancedOptionDefaultsTests
         var configured = (await host.StoredOptionsAsync()) with
         {
             DefaultMonitorScope = MonitorScope.AllScenes,
-            MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
             PerformersInWhisparr = PerformersInWhisparr.InEveryScene,

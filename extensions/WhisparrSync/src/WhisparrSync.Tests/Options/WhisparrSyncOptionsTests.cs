@@ -488,11 +488,6 @@ public sealed class WhisparrSyncOptionsTests
             ChosenQualityProfile = new() { Address = WhisparrDouble.Address, Id = 4, Name = "HD-1080p" },
         },
         DefaultMonitorScope = MonitorScope.AllScenes,
-        MetadataProviderEndpoints = new()
-        {
-            StashDb = "http://provider.invalid/graphql",
-            ThePornDb = "http://another.invalid/graphql",
-        },
         CallbackHost = "https://media.example.com/cove",
         UpgradeBehavior = UpgradeBehavior.Replace,
         PerformersInWhisparr = PerformersInWhisparr.InEveryScene,

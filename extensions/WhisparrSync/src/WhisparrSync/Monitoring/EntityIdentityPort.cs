@@ -2,7 +2,6 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Monitoring;
 
@@ -19,7 +18,7 @@ namespace WhisparrSync.Monitoring;
 //
 // Every read is a query narrowed on the indexed identifier column, never a navigation walk: a
 // filter applied after loading is linear in the library.
-internal sealed class EntityIdentityPort(DbContext db, OptionsStore options)
+internal sealed class EntityIdentityPort(DbContext db)
 {
     /// <summary>
     /// What the <paramref name="kind"/> entity <paramref name="coveId"/> names is known as in
@@ -42,8 +41,7 @@ internal sealed class EntityIdentityPort(DbContext db, OptionsStore options)
             return IdentityResolution.Unmatched;
         }
 
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
-            .ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
 
         var carried = await rows.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 

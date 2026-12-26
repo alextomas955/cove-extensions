@@ -6,7 +6,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Providers;
 
@@ -39,19 +38,16 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
     private readonly ProviderExchange _exchange;
     private readonly ProviderEndpointPort _endpoints;
-    private readonly OptionsStore _options;
     private readonly ILogger _log;
 
     public ThePornDbCatalogue(
         HttpClient http,
         ProviderEndpointPort endpoints,
-        OptionsStore options,
         ProviderPacer pacer,
         ILogger log)
     {
         _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
-        _options = options;
         _log = log;
     }
 
@@ -72,8 +68,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
         }
@@ -95,8 +90,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // read that established nothing, which the card renders the same placeholder for.
     public async Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct)
     {
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
         }
@@ -146,8 +140,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     {
         ArgumentNullException.ThrowIfNull(aliases);
 
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return ProviderIdentityLookup.NotReached;
         }
@@ -194,12 +187,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         }
 
         return composed.ToString();
-    }
-
-    private async Task<ResolvedProvider?> ResolveProviderAsync(CancellationToken ct)
-    {
-        var stored = await _options.LoadAsync(ct).ConfigureAwait(false);
-        return _endpoints.Resolve(MetadataSource.ThePornDb, stored.MetadataProviderEndpoints);
     }
 
     // Null where the entity has no identifier the scene route accepts, which is an answer about this

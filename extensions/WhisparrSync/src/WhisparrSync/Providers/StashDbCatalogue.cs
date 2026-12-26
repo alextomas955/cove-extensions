@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Providers;
 
@@ -16,19 +15,16 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 {
     private readonly ProviderExchange _exchange;
     private readonly ProviderEndpointPort _endpoints;
-    private readonly OptionsStore _options;
     private readonly ILogger _log;
 
     public StashDbCatalogue(
         HttpClient http,
         ProviderEndpointPort endpoints,
-        OptionsStore options,
         ProviderPacer pacer,
         ILogger log)
     {
         _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
-        _options = options;
         _log = log;
     }
 
@@ -195,10 +191,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     private async Task<JsonElement?> AskAsync(
         string query, JsonObject variables, CancellationToken ct)
     {
-        var stored = await _options.LoadAsync(ct).ConfigureAwait(false);
-        var resolved = _endpoints.Resolve(
-            MetadataSource.StashDb, stored.MetadataProviderEndpoints);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.StashDb) is not { } resolved)
         {
             return null;
         }

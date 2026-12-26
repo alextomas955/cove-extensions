@@ -55,7 +55,7 @@ internal readonly record struct SceneCardIdentity(string? RemoteId, SceneRefusal
 // that a video the host treats as identified carries no identity.
 // A video whose matching rows name different scenes is answered for by nothing, because which one an
 // outbound request would name depends on row order.
-internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options)
+internal sealed class LibraryCardIdentityPort(DbContext db)
 {
     /// <summary>
     /// The identifier each of <paramref name="coveIds"/> is known by, for the ones that have exactly
@@ -236,8 +236,7 @@ internal sealed class LibraryCardIdentityPort(DbContext db, OptionsStore options
     private async Task<Dictionary<int, IReadOnlyList<string>>> NamedIn(
         IReadOnlyList<int> wanted, MetadataSource source, CancellationToken ct)
     {
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
-            .ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
 
         var carried = await db.Set<VideoRemoteId>()
             .AsNoTracking()

@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -111,9 +110,7 @@ public sealed partial class WhisparrSync
             context = context with
             {
                 Provider = new ResolvedProvider(
-                    await IdentityEndpoint.NamespacedAsync(
-                            services.GetRequiredService<OptionsStore>(), context.Source, ct)
-                        .ConfigureAwait(false),
+                    IdentityEndpoint.StandardFor(context.Source),
                     ApiKey: string.Empty,
                     MaxRequestsPerMinute: 0),
             };
