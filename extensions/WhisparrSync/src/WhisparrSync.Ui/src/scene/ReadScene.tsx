@@ -19,7 +19,7 @@ import { SCENE_LINK_MY_FILE, SCENE_PROFILE_NOT_READ } from "./sceneCopy";
 import { actionLine, fileLinkLine, linkUnderWay } from "./scenePressLogic";
 import { fileNotice, isHeld, sceneControls, type SceneControls } from "./sceneControlLogic";
 import type { SceneDetail } from "./useSceneDetail";
-import { Problem } from "./SceneProblem";
+import { SceneProblem } from "./SceneProblem";
 import { Download, SceneFacts } from "./SceneDetails";
 
 const QUIET_BUTTON_CLASS =
@@ -61,9 +61,11 @@ export function ReadScene({
       {offered.explanation !== null && (
         <p className="text-sm text-secondary">{offered.explanation}</p>
       )}
-      {unread !== null && <Problem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />}
+      {unread !== null && (
+        <SceneProblem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />
+      )}
       {canChange && setup.sentence !== null && !checkingSetup && (
-        <Problem reason={setup.sentence} coveLinks={coveLinks} />
+        <SceneProblem reason={setup.sentence} coveLinks={coveLinks} />
       )}
       {file !== null && (
         <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>

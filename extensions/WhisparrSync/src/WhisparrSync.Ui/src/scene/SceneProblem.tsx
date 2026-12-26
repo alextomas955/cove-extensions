@@ -3,7 +3,7 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { TRY_AGAIN } from "../common/ui/copy";
 
-export function Problem({
+export function SceneProblem({
   reason,
   coveLinks,
   onTryAgain = null,

@@ -1,6 +1,6 @@
 /**
  * Pure rules for the scene tab: which controls a scene offers, what they can download, and what the
- * tab says of a refusal, a download or a file Whisparr lacks.
+ * tab says of a download or a file Whisparr lacks.
  *
  * A control that can never act in a state is not offered in it.
  */

@@ -29,7 +29,7 @@ import {
 import { sceneMark, type SceneMark } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 import { sceneReadRefusal } from "./sceneRefusalLogic";
-import { Problem } from "./SceneProblem";
+import { SceneProblem } from "./SceneProblem";
 import { ReadScene } from "./ReadScene";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -75,7 +75,7 @@ function Scene({
   const view = scene.view;
   const mark = sceneMark(view, region.status === "reading");
   const couldNotBeRead = (
-    <Problem
+    <SceneProblem
       reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
       coveLinks={coveLinks}
       onTryAgain={scene.readRefused ? null : scene.readAgain}
@@ -157,7 +157,7 @@ function SceneSurface({
   return (
     <>
       {stale && (
-        <Problem
+        <SceneProblem
           reason={staleReason}
           coveLinks={coveLinks}
           onTryAgain={scene.readRefused ? null : scene.readAgain}
@@ -173,7 +173,7 @@ function SceneSurface({
           tryAgain={tryAgain}
         />
       ) : (
-        <Problem
+        <SceneProblem
           reason={refusal}
           coveLinks={coveLinks}
           // Every other refusal answers the same way when asked again.
