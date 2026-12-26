@@ -8,6 +8,7 @@ import {
   SETUP_IS_BEING_CHECKED,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
+import { monitoringView } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   bulkMonitorActions,
@@ -86,14 +87,7 @@ function noticeAfter(
 function view(
   over: Partial<EntityMonitoringView> & { kind: SelectableKind },
 ): EntityMonitoringView & { kind: SelectableKind } {
-  return {
-    present: over.monitored === true,
-    monitored: false,
-    refusal: "none",
-    scope: null,
-    source: null,
-    ...over,
-  };
+  return { ...monitoringView({ present: over.monitored === true }), ...over };
 }
 
 function secondaries(items: readonly MonitorMenuItem[]): readonly SecondaryAction[] {

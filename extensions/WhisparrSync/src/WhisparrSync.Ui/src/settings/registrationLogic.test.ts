@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { callbackView } from "../common/lib/testAnswers";
 import type { CallbackView, RegistrationStatus } from "../wire";
 import {
   LESS_PRIVATE_FORM_NOTE,
@@ -25,20 +26,7 @@ const REGISTERED = `${HOST}${ROUTE}`;
 const NOW = Date.parse("2026-12-12T09:30:00Z");
 
 function callback(overrides: Partial<CallbackView>): CallbackView {
-  return {
-    status: "notCheckedYet",
-    secretHeader: "X-Cove-Whisparr-Sync-Secret",
-    secret: "6d1f3a9c88b24e07",
-    registeredAddress: REGISTERED,
-    lastEventSecretPosition: null,
-    lastImportAtUtc: null,
-    refusal: null,
-    // A Cove registering would not lock down. The tests below set this false for the refusal case.
-    registrationIsSafe: true,
-    coveAddress: "http://cove:5073",
-    unreached: [],
-    ...overrides,
-  };
+  return callbackView({ status: "notCheckedYet", registeredAddress: REGISTERED, ...overrides });
 }
 
 describe("the three status values", () => {

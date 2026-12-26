@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { missingCard } from "../common/lib/testMissing";
+import { missingCard } from "../common/lib/testAnswers";
 import type { MissingCard as MissingCardView, MissingSceneState } from "../wire";
 import {
   STATE_MONITORED,

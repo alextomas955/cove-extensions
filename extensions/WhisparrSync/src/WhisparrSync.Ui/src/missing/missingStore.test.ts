@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { missingCard, missingPage } from "../common/lib/testAnswers";
 import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
-import type { MissingPageView } from "../wire";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
 
 // One card, named after its page so one landing can be told apart from another.
 const answerFor = (page: number) =>
-  ({ cards: [{ providerSceneId: `scene-on-page-${String(page)}` }] }) as never;
+  missingPage({ cards: [missingCard({ providerSceneId: `scene-on-page-${String(page)}` })] });
 
 describe("createMissingStore", () => {
   it("resets what the presses claimed when a different entity mounts", () => {
@@ -95,7 +95,7 @@ describe("what the selection's own verb leaves behind", () => {
     store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
-    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" } as never);
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
 
     store.landed(STUDIO, answerFor(1), 0);
@@ -165,7 +165,7 @@ describe("what the selection's own verb leaves behind", () => {
   it("stops saying Whisparr is searching once the card has a download", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    const page: MissingPageView = answerFor(1);
+    const page = answerFor(1);
     store.landed(STUDIO, page, 0);
     const [card] = page.cards;
     store.beginCardAction(STUDIO, card.providerSceneId, "search");

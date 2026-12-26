@@ -13,26 +13,16 @@ import {
   KEY_IS_SET,
   KEY_WILL_BE_REMOVED_ON_SAVE,
 } from "./settingsCopy";
+import { CONNECTED, STORED_SETTINGS, WHISPARR_VERSION } from "../common/lib/testAnswers";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionControls } from "./ConnectionSection";
 import type { TransientTest } from "./connectLogic";
 import type { SettingsDraft } from "./settingsDraftLogic";
 
-const STORED: WhisparrSyncConnectionSettingsView = {
-  address: "http://whisparr:6969",
-  keyIsSet: true,
-  recordedVersion: null,
-  lastReachableAtUtc: null,
-};
+const STORED = STORED_SETTINGS.connection;
 
 function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrSyncSettingsView {
-  return {
-    upgradeBehavior: "add",
-    webAddress: "",
-    linkAfterScan: false,
-    performersInWhisparr: "inScenesYouOwn",
-    connection,
-  };
+  return { ...STORED_SETTINGS, connection };
 }
 
 const NO_DRAFT: SettingsDraft = {
@@ -127,14 +117,7 @@ test("a connected test names the version Whisparr reported, and nothing else", (
     section({
       test: {
         phase: "answered",
-        result: {
-          kind: "connected",
-          version: "5.0.0.1450",
-          branch: "develop",
-          otherApplication: null,
-          address: "http://whisparr:6969",
-          missingSetting: null,
-        },
+        result: { ...CONNECTED, branch: "develop" },
       },
     }),
   );
@@ -142,7 +125,7 @@ test("a connected test names the version Whisparr reported, and nothing else", (
   const line = [...host.querySelectorAll("span")].find((span) =>
     span.textContent.startsWith("Connected to"),
   );
-  expect(line?.textContent).toBe("Connected to Whisparr 5.0.0.1450.");
+  expect(line?.textContent).toBe(`Connected to Whisparr ${WHISPARR_VERSION}.`);
 });
 
 test.each([
@@ -165,14 +148,7 @@ test.each([
       section({
         test: {
           phase: "answered",
-          result: {
-            kind,
-            version: null,
-            branch: null,
-            otherApplication: null,
-            address: "http://whisparr:6969",
-            missingSetting: null,
-          },
+          result: { ...CONNECTED, kind, version: null },
         },
       }),
     );
@@ -192,14 +168,7 @@ test("after a refused key the key field says where the key is, and draws no stor
     section({
       test: {
         phase: "answered",
-        result: {
-          kind: "keyRejected",
-          version: null,
-          branch: null,
-          otherApplication: null,
-          address: "http://whisparr:6969",
-          missingSetting: null,
-        },
+        result: { ...CONNECTED, kind: "keyRejected", version: null },
       },
     }),
   );

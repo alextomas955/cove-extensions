@@ -5,22 +5,14 @@ import { createElement } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEBHOOK_ADDRESS_COPIED, WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED } from "./settingsCopy";
-import type { CallbackView } from "../wire";
+import { callbackView } from "../common/lib/testAnswers";
 import type { UseRegistration } from "./useRegistration";
 import { WebhookForm } from "./WebhookForm";
 
-const REGISTERED: CallbackView = {
-  status: "registered",
-  secretHeader: "X-Cove-Whisparr-Sync-Secret",
-  secret: "6d1f3a9c88b24e07",
-  registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
+const REGISTERED = callbackView({
   lastEventSecretPosition: "outOfBand",
   lastImportAtUtc: "2026-12-12T09:20:00Z",
-  refusal: null,
-  registrationIsSafe: true,
-  coveAddress: "http://cove:5073",
-  unreached: [],
-};
+});
 
 // The form as the Import webhook row draws it.
 function form(overrides: Partial<UseRegistration> = {}, connectionReason: string | null = null) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SceneDetailView, SceneRefusalKind, WhisparrEntityState } from "../wire";
+import { sceneDetail } from "../common/lib/testAnswers";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   callerMayNotReach,
@@ -31,17 +32,7 @@ function view(
   state: WhisparrEntityState,
   over: Partial<Omit<SceneDetailView, "state">> = {},
 ): SceneDetailView {
-  return {
-    refusal: "none",
-    qualityName: null,
-    qualityProfileName: null,
-    cutoffName: null,
-    profileReadDidNotComplete: false,
-    source: null,
-    coveFileNotInWhisparr: false,
-    state,
-    ...over,
-  };
+  return sceneDetail({ ...over, state });
 }
 
 const drawn = (answered: SceneDetailView) =>

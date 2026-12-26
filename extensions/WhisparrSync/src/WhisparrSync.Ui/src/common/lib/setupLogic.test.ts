@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { connectionBlockReason, setupBlockReason } from "./setupLogic";
-import { SETUP_READY, setupFailing } from "./testSetup";
+import { SETUP_READY, setupFailing } from "./testAnswers";
 
 // Copied from the copy table, so a reason naming the wrong check reads differently.
 const CONNECTION_FAILED =

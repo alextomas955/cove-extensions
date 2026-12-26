@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { missingCard } from "../common/lib/testMissing";
+import { missingCard } from "../common/lib/testAnswers";
+import { membersOf } from "../common/lib/totalTableLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -97,14 +98,10 @@ describe("what is stated beneath the action row", () => {
   };
 
   it("reads every outcome as the sentence copy declares for it", () => {
-    for (const [refusal, expected] of Object.entries(EXPECTED)) {
-      expect(
-        cardActionLine({
-          ...CARD_ACTION_AT_REST,
-          refusal: refusal as MissingSceneActionRefusal,
-        }),
-        refusal,
-      ).toEqual(expected);
+    for (const refusal of membersOf(EXPECTED)) {
+      expect(cardActionLine({ ...CARD_ACTION_AT_REST, refusal }), refusal).toEqual(
+        EXPECTED[refusal],
+      );
     }
   });
 

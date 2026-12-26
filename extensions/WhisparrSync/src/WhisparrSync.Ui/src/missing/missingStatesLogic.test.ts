@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { missingCard, missingPage } from "../common/lib/testMissing";
+import { missingCard, missingPage } from "../common/lib/testAnswers";
 import type { MissingCard, MissingPageView, MissingRefusalKind } from "../wire";
 import { deriveGridState, type MissingGridSituation } from "./missingStatesLogic";
 
