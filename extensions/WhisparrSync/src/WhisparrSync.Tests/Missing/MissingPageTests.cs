@@ -76,13 +76,16 @@ public sealed class MissingPageTests
     [InlineData(MissingRefusalKind.NoMetadataProviderConfigured, "StashDB")]
     [InlineData(MissingRefusalKind.NoProviderIdForEntity, "StashDB")]
     [InlineData(MissingRefusalKind.ProviderUnreachable, "StashDB")]
+    [InlineData(MissingRefusalKind.ProviderRefusedKey, "StashDB")]
     [InlineData(MissingRefusalKind.EntityNotInWhisparr, "StashDB")]
     [InlineData(MissingRefusalKind.WhisparrCatalogueNotRead, "StashDB")]
     public async Task AListThatCannotBeMadeSaysWhyAndIsNotCounted(MissingRefusalKind refusal, string? provider)
     {
         await using var host = await StartAsync(
             connected: refusal != MissingRefusalKind.NoInstanceConnected,
-            identified: refusal is not (MissingRefusalKind.NoProviderIdForEntity or MissingRefusalKind.ProviderUnreachable),
+            identified: refusal is not (MissingRefusalKind.NoProviderIdForEntity
+                or MissingRefusalKind.ProviderUnreachable
+                or MissingRefusalKind.ProviderRefusedKey),
             "a");
         switch (refusal)
         {
@@ -90,6 +93,9 @@ public sealed class MissingPageTests
                 host.Configuration.Scraping.MetadataServers.Clear();
                 break;
             case MissingRefusalKind.ProviderUnreachable:
+                host.Whisparr.Answering = sent => sent.Address.Host == "stashdb.org" ? WhisparrDouble.Lost() : null;
+                break;
+            case MissingRefusalKind.ProviderRefusedKey:
                 host.Configuration.Scraping.MetadataServers.Single().ApiKey = "a-key-it-refuses";
                 break;
             case MissingRefusalKind.EntityNotInWhisparr:

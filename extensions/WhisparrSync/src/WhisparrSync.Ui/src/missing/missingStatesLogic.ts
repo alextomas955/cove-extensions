@@ -59,6 +59,7 @@ const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
   // Reading again needs the same permission, so nothing on the tab can answer.
   listNotPermitted: { failed: true, noAnswerIsPossible: true },
   providerUnreachable: { failed: true },
+  providerRefusedKey: { noAnswerIsPossible: true },
   noMetadataProviderConfigured: { noAnswerIsPossible: true },
   noProviderIdForEntity: { noAnswerIsPossible: true },
   severalProviderIdsForEntity: { noAnswerIsPossible: true },

@@ -15,13 +15,13 @@ internal static class ProviderLookup
         foreach (var candidate in Candidates(name, aliases))
         {
             var found = await ask(candidate).ConfigureAwait(false);
-            if (!found.WasReached || found.IsAmbiguous || found.ProviderEntityId is not null)
+            if (found.Outcome is not ProviderLookupOutcome.Unmatched)
             {
                 return found;
             }
         }
 
-        return ProviderIdentityLookup.Unmatched;
+        return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
     }
 
     // The name first, then each alias, skipping blanks.

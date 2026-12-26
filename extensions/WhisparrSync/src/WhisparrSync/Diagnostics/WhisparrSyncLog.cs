@@ -185,6 +185,12 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] {Provider} refused the catalogue query; no catalogue was read")]
     internal static partial void ProviderRefusedTheQuery(ILogger logger, string provider);
 
+    [LoggerMessage(
+        EventId = 2123,
+        Message = "[WhisparrSync] {Provider} answered {Status}; no catalogue was read")]
+    internal static partial void ProviderAnsweredWith(
+        ILogger logger, LogLevel level, string provider, int status);
+
     // Without these two lines a provider that cannot be reached reads as an empty catalogue.
     [LoggerMessage(
         EventId = 2140, Level = LogLevel.Warning,

@@ -87,6 +87,8 @@ export const GRID_SENTENCE = {
     "Your Cove account cannot read this list. It needs the Videos view permission.",
   providerUnreachable: ({ provider }) =>
     `Cove could not reach ${provider}. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
+  providerRefusedKey: ({ provider }) =>
+    `${provider} refused Cove's API key. Check it in Settings → Data Sources & Data → Metadata Servers.`,
   noMetadataProviderConfigured: ({ provider }) =>
     `Add ${provider} in Settings → Data Sources & Data → Metadata Servers.`,
   noProviderIdForEntity: ({ provider, entity }) =>

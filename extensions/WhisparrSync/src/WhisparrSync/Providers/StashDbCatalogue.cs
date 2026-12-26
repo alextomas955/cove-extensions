@@ -33,6 +33,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     // body, so a client sending one reads as reaching a catalogue that is always empty.
     internal const string ApiKeyHeader = "ApiKey";
 
+    // The message of the error it refuses a key with inside a success.
+    private const string NotAuthorized = "not authorized";
+
     // Where StashDB shows a scene to a reader, which is not where it serves its API.
     internal const string SiteBase = "https://stashdb.org";
 
@@ -82,7 +85,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         ProviderCatalogueRequest request, CancellationToken ct)
     {
         var answered = await AskAsync(CountQuery, Scope(request), ct).ConfigureAwait(false);
-        return answered is { } data && data.TryGetProperty("queryScenes", out var result)
+        return answered.Body is { } data && data.TryGetProperty("queryScenes", out var result)
             ? ProviderLookup.Number(result, "count")
             : null;
     }
@@ -124,16 +127,16 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     {
         var answered = await AskAsync(StudioByNameQuery, new JsonObject { ["name"] = name }, ct)
             .ConfigureAwait(false);
-        if (answered is null)
+        if (answered.Body is not { } data)
         {
-            return ProviderIdentityLookup.NotReached;
+            return ProviderIdentityLookup.NotFoundOut(answered);
         }
 
-        return answered.Value.TryGetProperty("findStudio", out var found)
+        return data.TryGetProperty("findStudio", out var found)
             && found.ValueKind == JsonValueKind.Object
             && ProviderLookup.Text(found, "id") is { Length: > 0 } id
                 ? ProviderIdentityLookup.Matched(id)
-                : ProviderIdentityLookup.Unmatched;
+                : new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
     }
 
     private async Task<ProviderIdentityLookup> PerformerByNameAsync(
@@ -150,17 +153,17 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         };
 
         var answered = await AskAsync(PerformersQuery, variables, ct).ConfigureAwait(false);
-        if (answered is null)
+        if (answered.Body is not { } data)
         {
-            return ProviderIdentityLookup.NotReached;
+            return ProviderIdentityLookup.NotFoundOut(answered);
         }
 
-        if (!answered.Value.TryGetProperty("queryPerformers", out var result)
+        if (!data.TryGetProperty("queryPerformers", out var result)
             || result.ValueKind != JsonValueKind.Object
             || !result.TryGetProperty("performers", out var rows)
             || rows.ValueKind != JsonValueKind.Array)
         {
-            return ProviderIdentityLookup.Unmatched;
+            return new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched);
         }
 
         var matched = new List<string>();
@@ -176,34 +179,24 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         return matched.Count switch
         {
             1 => ProviderIdentityLookup.Matched(matched[0]),
-            > 1 => ProviderIdentityLookup.Ambiguous,
-            _ => ProviderIdentityLookup.Unmatched,
+            > 1 => new ProviderIdentityLookup(ProviderLookupOutcome.Ambiguous),
+            _ => new ProviderIdentityLookup(ProviderLookupOutcome.Unmatched),
         };
     }
 
-    // Null where no catalogue arrived: no whole answer, a status that is not a success, or a body
-    // carrying the provider's own errors. The provider answers an authentication failure with 200,
-    // so the body is what decides.
-    private async Task<JsonElement?> AskAsync(
-        string query, JsonObject variables, CancellationToken ct)
+    // No body where no catalogue arrived: no whole answer, a status that is not a success, or a body
+    // carrying the provider's own errors.
+    private Task<ProviderSend> AskAsync(string query, JsonObject variables, CancellationToken ct)
     {
         if (_endpoints.Resolve(MetadataSource.StashDb) is not { } resolved)
         {
-            return null;
+            return Task.FromResult(ProviderSend.Nothing);
         }
 
         var body = new JsonObject { ["query"] = query, ["variables"] = variables }.ToJsonString();
 
-        var sent = await _exchange.AskAsync(
-                resolved.MaxRequestsPerMinute,
-                () => Compose(resolved, body),
-                (response, answered) => response.IsSuccessStatusCode
-                    ? Parse(answered)
-                    : ProviderSend.From(response.StatusCode),
-                ct)
-            .ConfigureAwait(false);
-
-        return sent.Body;
+        return _exchange.AskAsync(
+            resolved.MaxRequestsPerMinute, () => Compose(resolved, body), Parse, ct);
     }
 
     // The address is the configured endpoint read per request, so a source the host is reconfigured
@@ -244,7 +237,10 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 && errors.GetArrayLength() > 0)
             {
                 WhisparrSyncLog.ProviderRefusedTheQuery(_log, ProviderName);
-                return ProviderSend.Refused;
+                return errors.EnumerateArray().Any(
+                    error => ProviderLookup.Text(error, "message") == NotAuthorized)
+                        ? ProviderSend.KeyRefused
+                        : ProviderSend.Refused;
             }
 
             return root.TryGetProperty("data", out var data)

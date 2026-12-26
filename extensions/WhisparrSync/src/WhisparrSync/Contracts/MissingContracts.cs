@@ -118,6 +118,9 @@ public enum MissingRefusalKind
     /// <summary>The provider was asked and no whole answer arrived.</summary>
     ProviderUnreachable,
 
+    /// <summary>The provider does not accept the key Cove holds for it.</summary>
+    ProviderRefusedKey,
+
     /// <summary>
     /// The connected instance holds no entry for this entity, so it lists no scenes under it.
     /// </summary>
