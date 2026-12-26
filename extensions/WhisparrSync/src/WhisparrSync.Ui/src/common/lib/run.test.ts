@@ -43,7 +43,11 @@ describe("the run a job status names", () => {
         summary: "Nothing was added. Whisparr refused all 2 scenes.",
         error: "Whisparr stopped.",
       }),
-      { kind: "stopped", cancelled: false, line: "Nothing was added. Whisparr refused all 2 scenes." },
+      {
+        kind: "stopped",
+        cancelled: false,
+        line: "Nothing was added. Whisparr refused all 2 scenes.",
+      },
     ],
     [
       "a failed job with an error alone",
