@@ -25,6 +25,7 @@
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { COVE_SHARED } from "../../lib/contract.mjs";
 import { fileOf, runLibrary } from "../../lib/steps.mjs";
 import {
   changedLongAgo,
@@ -38,9 +39,6 @@ import {
   renameOnDisk,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
-
-/** The volume both containers reach, which the installation already declares as a library root. */
-const COVE_SHARED = "/shared";
 
 /** A second folder under the same root, so a move stays on one drive as a rename does. */
 const MOVED_TO = `${COVE_SHARED}/moved`;

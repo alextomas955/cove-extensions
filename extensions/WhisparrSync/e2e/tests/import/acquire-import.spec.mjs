@@ -19,6 +19,8 @@ import { cleanupStack, expect, test } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   CALLBACK_STATUS_ROUTE,
+  COVE_ROOTS,
+  COVE_SHARED,
   IMPORT_BANNER_ROUTE,
 } from "../../lib/contract.mjs";
 import { startFakeIndexer } from "../../lib/fake-indexer.mjs";
@@ -35,8 +37,6 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
 const WHISPARR_DOWNLOADS = `${WHISPARR_DATA_MOUNT}/downloads`;
 
-/** The same volume as the Cove container reaches it. */
-const COVE_SHARED = "/shared";
 const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 
 const DOWNLOAD_BUDGET_MS = 180_000;
@@ -71,7 +71,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
 
     // The same directory as Whisparr's root. Without it the reported path re-roots under /shared
     // and misses the file by one directory.
-    await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, ["/data", "/data2", COVE_SHARED]);
+    await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
 
     // The address is given because the default comes from this request, and localhost inside the
     // Whisparr container is Whisparr.

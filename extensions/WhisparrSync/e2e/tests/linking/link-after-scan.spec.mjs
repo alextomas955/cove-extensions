@@ -8,7 +8,7 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { COVE_SHARED, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import { hostJobs, videosIn } from "../../lib/steps.mjs";
 import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
@@ -17,8 +17,6 @@ import {
   fileRowsAfter,
   ownedFileRows,
 } from "../../lib/whisparr-instance.mjs";
-
-const COVE_SHARED = "/shared";
 
 // The first scene of the page the metadata service stand-in serves.
 const SCENE_ID = "01a072ae-4d4a-7430-a086-019101c1c7df";

@@ -1,12 +1,11 @@
 // A library file that changes drive. A hard link cannot cross a filesystem, so the link made before
 // the move keeps the old bytes on the first drive until the next run takes that name back.
 //
-// /data2 is a tmpfs mount. Two Docker named volumes share one host filesystem, so a move between
-// them would be an ordinary rename. Only Cove mounts /data2, so Whisparr agrees no root there and
-// no tree is built on it.
+// Only Cove mounts the other drive, so Whisparr agrees no root there and no tree is built on it.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { COVE_SHARED, OTHER_DRIVE } from "../../lib/contract.mjs";
 import { fileOf, runLibrary } from "../../lib/steps.mjs";
 import {
   changedLongAgo,
@@ -17,12 +16,6 @@ import {
   sharedBetweenBothProducts,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
-
-/** The volume both containers reach, which the installation already declares as a library root. */
-const COVE_SHARED = "/shared";
-
-/** The installation's second library root, on a device of its own. */
-const OTHER_DRIVE = "/data2";
 
 const MOVED_TO = `${OTHER_DRIVE}/moved`;
 

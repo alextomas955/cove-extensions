@@ -62,8 +62,20 @@ export const BACKSTOP_FLOOR_VARIABLE = "WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS";
  */
 export const WHISPARR_ROOT = "/whisparr-media";
 
-/** The Cove library root the compose file declares. */
+/** The library root inside Cove's own container, which no other container reaches. */
 export const COVE_ROOT = "/data";
+
+/** The library root on the volume that Whisparr mounts too, as Cove spells it. */
+export const COVE_SHARED = "/shared";
+
+/**
+ * The library root on a device of its own, which only Cove mounts. It is a tmpfs mount: Docker's named
+ * volumes share one host filesystem, so a move between two of them would be an ordinary rename.
+ */
+export const OTHER_DRIVE = "/data2";
+
+/** Every library root of a fresh installation. */
+export const COVE_ROOTS = [COVE_ROOT, OTHER_DRIVE, COVE_SHARED];
 
 const FIXTURES = join(
   import.meta.dirname,

@@ -17,18 +17,20 @@ import {
   ROW_CHANGE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
+import {
+  COVE_ROOTS,
+  COVE_SHARED,
+  SETTINGS_PAGE_PATH,
+  SETUP_CHECK_ROUTE,
+} from "../../lib/contract.mjs";
 import { followJob, monitoredMenu, visit } from "../../lib/steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
 import { monitorStudio } from "../../lib/page-steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
 
-/** The library root the seeded file sits under, and the directory the instance's root also names. */
-const COVE_SHARED = "/shared";
+/** The one directory the instance's root names, as each product spells it. */
 const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
 const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
-
-const COVE_ROOTS = ["/data", "/data2", COVE_SHARED];
 
 const WRONG_MOUNT = "/nowhere/at/all";
 

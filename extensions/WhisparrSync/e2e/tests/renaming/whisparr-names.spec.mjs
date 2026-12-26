@@ -11,13 +11,12 @@ import {
   SPEC_BUDGET_MS,
   test,
 } from "../../lib/connected-fixture.mjs";
-import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { linkMyFiles, videoDetail, videosIn } from "../../lib/steps.mjs";
 import { identityOf, libraryMediaUnder, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { commandsNamed, fileRowsAfter, namingSettings } from "../../lib/whisparr-instance.mjs";
 import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
-const COVE_SHARED = "/shared";
 const IMPORT_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
