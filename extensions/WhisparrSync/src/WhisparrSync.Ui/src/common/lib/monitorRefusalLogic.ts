@@ -1,12 +1,16 @@
 /** Pure rule for how a refused read or a refused action of a studio or performer reads. */
-import type { EntityMonitoringView, MonitorRefusalKind } from "../wire";
+import type { EntityMonitoringView, MonitorRefusalKind } from "../../wire";
 import {
+  CHANGE_WAS_REFUSED,
   CHOSEN_QUALITY_PROFILE_GONE,
   COULD_NOT_REACH_WHISPARR,
   fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  INSTANCE_DID_NOT_REPORT_THE_CHANGE,
+  INSTANCE_HOLDS_NO_SUCH_ENTRY,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
+  METADATA_SOURCE_NOT_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_ROOT_FOLDER_FOR_THE_PATH,
   callerMayNotRead,
@@ -16,13 +20,7 @@ import {
   type RefusalNames,
   severalLinksFromTheInstanceSource,
   WHISPARR_REFUSED_THE_READ,
-} from "../common/ui/copy";
-import {
-  CHANGE_WAS_REFUSED,
-  INSTANCE_DID_NOT_REPORT_THE_CHANGE,
-  INSTANCE_HOLDS_NO_SUCH_ENTRY,
-  METADATA_SOURCE_NOT_READ,
-} from "./monitoringCopy";
+} from "../ui/copy";
 
 /**
  * What each refusal of an action reads as.

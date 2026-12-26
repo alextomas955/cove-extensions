@@ -3,12 +3,26 @@ import type { UseQueryResult } from "@tanstack/react-query";
 
 import type { BulkJobStatus } from "../../wire";
 import {
+  PRESS_WAS_REFUSED,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
   RUN_RESULT_NOT_READ,
+  RUN_START_NOT_CONFIRMED,
   RUN_WAS_CANCELLED,
-  SEARCH_RUN_WAS_CANCELLED,
+  RUN_WAS_NOT_STARTED,
 } from "../ui/copy";
+import type { FailedPress } from "./pressLogic";
+
+/** What a press that starts a run says where no answer named a job. */
+export function startFailure(press: FailedPress<unknown>): {
+  readonly kind: "error" | "warning";
+  readonly sentence: string;
+} {
+  if (press.kind === "refused") return { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] };
+  return press.notTaken === true
+    ? { kind: "error", sentence: RUN_WAS_NOT_STARTED }
+    : { kind: "warning", sentence: RUN_START_NOT_CONFIRMED };
+}
 
 /** A run that is over. Its line is the job's own, or ours where the job wrote none. */
 export type EndedRun = { readonly line: string } & (
@@ -26,7 +40,7 @@ export type EndedRun = { readonly line: string } & (
 export type Run = { readonly kind: "underWay"; readonly queued: boolean } | EndedRun;
 
 /** @param status what Cove answers for the job, or null where it no longer answers for it */
-export function runOf(status: BulkJobStatus | null, isSearch = false): Run {
+export function runOf(status: BulkJobStatus | null): Run {
   switch (status?.status) {
     case undefined:
       return { kind: "unknown", line: RUN_RESULT_NOT_READ };
@@ -46,10 +60,7 @@ export function runOf(status: BulkJobStatus | null, isSearch = false): Run {
       return {
         kind: "stopped",
         cancelled: true,
-        line:
-          status.summary ??
-          status.error ??
-          (isSearch ? SEARCH_RUN_WAS_CANCELLED : RUN_WAS_CANCELLED),
+        line: status.summary ?? status.error ?? RUN_WAS_CANCELLED,
       };
   }
 }
@@ -71,11 +82,10 @@ function completedRun(
 export function followedRun(
   jobId: string | null,
   { data, isError }: Pick<UseQueryResult<BulkJobStatus, unknown>, "data" | "isError">,
-  isSearch = false,
 ): Run | null {
   if (jobId === null) return null;
   if (isError) return runOf(null);
-  return data === undefined ? { kind: "underWay", queued: false } : runOf(data, isSearch);
+  return data === undefined ? { kind: "underWay", queued: false } : runOf(data);
 }
 
 /** How an ended run went wrong, or null where it did not. Red is for a run that failed alone. */

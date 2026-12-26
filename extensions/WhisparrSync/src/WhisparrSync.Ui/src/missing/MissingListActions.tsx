@@ -37,7 +37,7 @@ export function MissingListActions({
   setupReason,
   running,
 }: Readonly<{
-  refreshRef?: Ref<HTMLButtonElement>;
+  refreshRef: Ref<HTMLButtonElement>;
   onRefresh: () => void;
   /** Marks everything the narrowing in the address covers, once the reader has confirmed. */
   onMarkAll: (verb: MarkAllVerb) => void;

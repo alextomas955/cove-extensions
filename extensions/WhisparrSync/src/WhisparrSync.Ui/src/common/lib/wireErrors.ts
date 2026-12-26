@@ -38,6 +38,11 @@ client.interceptors.error.use(
   }),
 );
 
+/** Whether Cove answered that it did not take the request. A server that broke down says neither. */
+export function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.status < 500;
+}
+
 /**
  * Whether Cove refused the request for want of a permission. Reading again needs the same
  * permission, so a surface offers no retry for it.

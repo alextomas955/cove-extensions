@@ -4,7 +4,12 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
-import { missingPage, setupFailing, setupIncomplete } from "../common/lib/testAnswers";
+import {
+  missingPage,
+  permissionDenial,
+  setupFailing,
+  setupIncomplete,
+} from "../common/lib/testAnswers";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import type { MissingPageView, MissingSceneActionResult } from "../wire";
 import { CARD, MISSING, NEIGHBOUR, tabOver } from "./testMissingTab";
@@ -55,46 +60,6 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   ).toBeDefined();
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(pressed)).toBeNull();
-});
-
-test("a card's add refused because the chosen quality profile is gone names that profile", async () => {
-  tabOver(missingPage({ cards: [CARD] }));
-  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
-    state: "notAdded",
-    refusal: "chosenQualityProfileGone",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: "Any 1080p",
-    libraryPath: null,
-  });
-
-  const card = await screen.findByRole("article");
-  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
-
-  await waitFor(() => {
-    expect(card.textContent).toContain(
-      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-    );
-  });
-});
-
-test("a card's add in a library path with no root folder names the path", async () => {
-  tabOver(missingPage({ cards: [CARD] }));
-  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
-    state: "notAdded",
-    refusal: "noRootFolderInThisLibraryPath",
-    searchIsWithWhisparr: false,
-    goneQualityProfile: null,
-    libraryPath: "/archive",
-  });
-
-  const card = await screen.findByRole("article");
-  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
-
-  expect(
-    await within(card).findByText(
-      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
-    ),
-  ).toBeDefined();
 });
 
 test("a card draws what its press answered until the page is read again, then what that read says", async () => {
@@ -199,4 +164,29 @@ test("a card press refused for the setup reads it again, and the tab names the f
   await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
 
   expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+  expect(
+    within(card).getByText("Nothing was changed. Whisparr Sync setup is not finished.", {
+      exact: false,
+    }).textContent,
+  ).toBe(
+    "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+  );
+});
+
+test("a card press refused for a permission says on the card which one is missing", async () => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute(
+    "POST",
+    `${MISSING}/${CARD.providerSceneId}/monitor`,
+    errorAnswer(403, permissionDenial("extensions.configure")),
+  );
+  const card = await screen.findByRole("article");
+
+  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
+
+  expect(
+    await within(card).findByText(
+      "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+    ),
+  ).toBeDefined();
 });

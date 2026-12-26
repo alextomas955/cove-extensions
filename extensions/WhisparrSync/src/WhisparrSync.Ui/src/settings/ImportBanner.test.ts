@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
-import { bannerLineFor, bannerOf } from "../common/lib/testAnswers";
+import { bannerLineFor, bannerOf, permissionDenial } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../wire";
 import { ImportBanner } from "./ImportBanner";
@@ -332,12 +332,14 @@ test("a dismiss that got no answer says so on the card, until a file is tried ag
   await user.click(await screen.findByRole("button", { name: "Dismiss all" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
   const card = screen.getByRole("region", { name: CARD });
-  expect(await within(card).findByText("Cove could not finish this. Try again.")).toBeTruthy();
+  expect(
+    await within(card).findByText("Cove could not finish the change. Try again."),
+  ).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Try again /media/a.mp4" }));
 
   expect(await within(card).findByText(IMPORTED)).toBeTruthy();
-  expect(within(card).queryByText("Cove could not finish this. Try again.")).toBeNull();
+  expect(within(card).queryByText("Cove could not finish the change. Try again.")).toBeNull();
 });
 
 const RETRYABLE = listing(refused("/media/a.mp4", "notFoundUnderAnyRoot"));
@@ -379,8 +381,26 @@ test("a Try again that got no answer says so under the file", async () => {
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
 
   const row = within(screen.getByRole("listitem"));
-  expect(await row.findByText("Cove could not finish this. Try again.")).toBeTruthy();
+  expect(await row.findByText("Cove could not finish the change. Try again.")).toBeTruthy();
   expect(row.getByRole("status").querySelector("svg")?.style.color).toBe("var(--color-amber-400)");
+});
+
+test("a file the account may not import and a list it may not clear say which permission is missing", async () => {
+  const denied = errorAnswer(403, permissionDenial("extensions.configure"));
+  onRoute("POST", "import/banner/retry", denied);
+  onRoute("POST", "import/banner/dismiss", denied);
+  const user = mount(RETRYABLE);
+  const said =
+    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
+  expect(await within(screen.getByRole("listitem")).findByText(said)).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Dismiss all" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all" }));
+  await waitFor(() => {
+    expect(screen.getAllByText(said)).toHaveLength(2);
+  });
 });
 
 test("the last file taken in takes the card away and leaves one line", async () => {

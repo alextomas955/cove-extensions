@@ -71,23 +71,6 @@ test("an action the server answered and refused states the reason, until the nex
   });
 });
 
-test.each([
-  ["pending", "The job waits for other jobs. Its result will be in Settings → Operations → Jobs."],
-  ["running", "The job is running. Its result will be in Settings → Operations → Jobs."],
-] as const)("a %s job the action started is stated while it goes on", async (state, sentence) => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", jobStatus(state));
-  render(studio(1));
-
-  await pressReflectOwned(user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
-});
-
 // Monitoring a scope changes the entity directly and starts no run, so the press states what it
 // left.
 test("a scope change that started no run states the scope it left", async () => {

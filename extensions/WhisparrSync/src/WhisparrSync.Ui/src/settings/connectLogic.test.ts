@@ -44,10 +44,11 @@ test.each<
     { address: WHISPARR, version: "2.2.0.231" },
     "That address is Whisparr 2.2.0.231. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
   ],
+  ["versionNotManaged", {}, "That address is not Whisparr v5. Enter the Whisparr v5 address."],
   [
     "versionNotManaged",
-    {},
-    "That address is Whisparr an unnamed version. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+    { address: WHISPARR, otherApplication: "Sonarr" },
+    "That address is Sonarr. Enter the Whisparr v5 address.",
   ],
   [
     "versionNotManaged",

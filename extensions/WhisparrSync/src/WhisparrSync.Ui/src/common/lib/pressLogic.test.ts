@@ -33,9 +33,18 @@ test.each([
   [
     "a problem of another kind",
     new ProblemError(400, "", "/setup/renaming", "INVALID_REQUEST"),
-    { kind: "unanswered", sent },
+    { kind: "unanswered", sent, notTaken: true },
   ],
-  ["a request that never arrived", new TypeError("Failed to fetch"), { kind: "unanswered", sent }],
+  [
+    "a server that broke down",
+    new ApiError(500, "", "/setup/renaming"),
+    { kind: "unanswered", sent, notTaken: false },
+  ],
+  [
+    "a request that never arrived",
+    new TypeError("Failed to fetch"),
+    { kind: "unanswered", sent, notTaken: false },
+  ],
 ])("a press that failed on %s says so", (_name, error, press) => {
   expect(pressOf({ status: "error", variables: sent, error })).toEqual(press);
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { MonitorRefusalKind } from "../wire";
-import { membersOf } from "../common/lib/totalTableLogic";
+import type { MonitorRefusalKind } from "../../wire";
+import { membersOf } from "./totalTableLogic";
 import { describeMonitorRefusal } from "./monitorRefusalLogic";
 
 // What each kind states about a studio whose answer named no source, after an action, transcribed

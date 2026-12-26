@@ -39,8 +39,8 @@ export async function visit(
     const rendered = await present
       .waitFor({ state: "visible", timeout: budgetMs })
       .then(() => true)
-      .catch((failure) => {
-        lastFailure = failure;
+      .catch((error_) => {
+        lastFailure = error_;
         return false;
       });
     if (rendered) return;

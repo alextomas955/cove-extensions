@@ -103,8 +103,10 @@ async function seedLongNamedProfile(api) {
 
 /** The member paths at which two resources differ. */
 function differingPaths(before, after, path = "") {
-  const shape = (value) =>
-    value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  const shape = (value) => {
+    if (value === null) return "null";
+    return Array.isArray(value) ? "array" : typeof value;
+  };
   if (shape(before) !== shape(after)) return [path];
   if (shape(before) === "object" || shape(before) === "array") {
     const members = [...new Set([...Object.keys(before), ...Object.keys(after)])];

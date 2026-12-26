@@ -57,7 +57,9 @@ export function useSettingFix(address: string): UseSettingFix {
   const change = useMutation({
     ...whisparrSyncChangeSetupSettingMutation(),
     meta: OWN_FEEDBACK,
-    onError: rereadSetup,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
     // Read again whatever came back, because Whisparr can take a change whose answer is lost. Awaited,
     // so the button stays busy until the card shows what holds now.
     onSettled: async (_data, _error, { body: { setting } }) => {

@@ -2,24 +2,21 @@
  * Pure rules for adding an entity: which rows the panel has, what each one is called and says, which
  * of them asks for confirmation, and why an add did not take.
  */
+import { describeMonitorRefusal } from "../common/lib/monitorRefusalLogic";
 import type { Press } from "../common/lib/pressLogic";
 import {
   allScenesConfirmation,
   ALL_SCENES_DETAIL,
   CHANGE_DID_NOT_FINISH,
-  CHOSEN_QUALITY_PROFILE_GONE,
-  fillRefusal,
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   newReleasesConfirmation,
-  NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_ROOT_FOLDER_FOR_THE_PATH,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
 } from "../common/ui/copy";
 import type {
+  MetadataSource,
   MissingEntryMode,
   MissingTrackResult,
-  MonitorRefusalKind,
   WhisparrEntityKind,
 } from "../wire";
 import {
@@ -27,7 +24,6 @@ import {
   ADD_TO_WHISPARR_WITHOUT_MONITORING,
   addsWithoutMonitoring,
   GRID_SENTENCE,
-  WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   type ListNames,
 } from "./missingCopy";
 
@@ -89,45 +85,41 @@ export function missingEntryRows(kind: WhisparrEntityKind): readonly MissingEntr
 
 export type AddPress = Press<MissingEntryMode, MissingTrackResult>;
 
-// Null is a refusal that says no more than that the add did not take. Total by type, so a kind added
-// to the wire enum fails this build.
-const ADD_REFUSAL: Record<MonitorRefusalKind, ((names: ListNames) => string) | null> = {
-  none: null,
-  notConfigured: null,
-  callerMayNotReachThisEntity: null,
-  noIdentityInThisNamespace: GRID_SENTENCE.noProviderIdForEntity,
-  severalIdentitiesInThisNamespace: GRID_SENTENCE.noProviderIdForEntity,
-  noQualityProfile: () => WHISPARR_HOLDS_NO_ADD_DEFAULTS,
-  noRootFolder: () => WHISPARR_HOLDS_NO_ADD_DEFAULTS,
-  noAgreedRootForThisEntity: () => NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: () => NO_ROOT_FOLDER_FOR_THE_PATH,
-  chosenQualityProfileGone: () => CHOSEN_QUALITY_PROFILE_GONE,
-  didNotReachWhisparr: () => CHANGE_DID_NOT_FINISH,
-  instanceRefused: null,
-  answerTooLargeToRead: null,
-  metadataSourceNotRead: null,
-  instanceHoldsNoSuchEntity: null,
-  instanceDidNotReportTheChange: () => ADD_TO_WHISPARR_NOT_CONFIRMED,
-};
+/** What an add that did not take is told against. */
+export interface AddAbout {
+  readonly kind: WhisparrEntityKind;
+  /** The source Whisparr identifies the entity by, or null where its last read named none. */
+  readonly source: MetadataSource | null;
+  readonly names: ListNames;
+  /** The tab says why nothing can be sent to Whisparr, which is why Cove did not take the add. */
+  readonly refusalIsStated: boolean;
+}
 
-/**
- * Why the last add did not take, or null where it did or has not answered.
- *
- * @param notAdded what an add that was not made says where nothing says why
- */
-export function addFailure(press: AddPress, names: ListNames, notAdded: string): string | null {
+/** Why the last add did not take, or null where it did, has not answered or the tab says why. */
+export function addFailure(press: AddPress, about: AddAbout): string | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
       return null;
     case "refused":
-      return notAdded;
+      return about.refusalIsStated ? null : CHANGE_DID_NOT_FINISH;
     case "unanswered":
       return CHANGE_DID_NOT_FINISH;
-    case "answered": {
-      if (press.answer.outcome === "added") return null;
-      const why = ADD_REFUSAL[press.answer.refusal];
-      return why === null ? notAdded : fillRefusal(why(names), press.answer);
-    }
+    case "answered":
+      return answeredFailure(press.answer, about);
+  }
+}
+
+function answeredFailure(answer: MissingTrackResult, about: AddAbout): string | null {
+  switch (answer.refusal) {
+    // As the grid says it.
+    case "noIdentityInThisNamespace":
+      return GRID_SENTENCE.noProviderIdForEntity(about.names);
+    case "didNotReachWhisparr":
+      return CHANGE_DID_NOT_FINISH;
+    case "instanceDidNotReportTheChange":
+      return ADD_TO_WHISPARR_NOT_CONFIRMED;
+    default:
+      return describeMonitorRefusal(answer, about, "action");
   }
 }

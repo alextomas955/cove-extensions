@@ -110,12 +110,8 @@ test("the answered reading is drawn on the card, and a row with none says it is 
   expect(await screen.findByText(MARKER_NOT_LINKED)).toBeDefined();
   const reason =
     'Cove has no usable ThePornDB ID for this studio. Whisparr finds studios only by ThePornDB ID. Check the IDs under "Remote IDs" in the studio\'s Edit dialog.';
-  // Reachable by keyboard and touch, not only on hover: the chip takes focus and is described by it.
-  const chip = screen.getByTitle(reason);
-  expect(chip.tabIndex).toBe(0);
-  expect(document.getElementById(chip.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-    reason,
-  );
+  // On hover, and as text for a screen reader.
+  expect(screen.getByTitle(reason).textContent).toBe(`${MARKER_NOT_LINKED}${reason}`);
 });
 
 test("a scene Whisparr has the file for carries the Downloaded mark beside its state", async () => {

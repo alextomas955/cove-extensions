@@ -52,7 +52,8 @@ export function objectFilterOf(filters: MissingView["filters"]): Record<string, 
 export function filtersOf(objectFilter: Record<string, unknown>): MissingView["filters"] {
   const filters: Record<string, string> = {};
   for (const [key, criterion] of Object.entries(objectFilter)) {
-    const value = (criterion as { value?: unknown } | undefined)?.value;
+    if (typeof criterion !== "object" || criterion === null || !("value" in criterion)) continue;
+    const { value } = criterion;
     if (typeof value === "string" && value !== "") filters[key] = value;
   }
   return filters;
