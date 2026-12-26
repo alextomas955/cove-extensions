@@ -1,8 +1,10 @@
 import type {
   FolderAgreementRefusal,
   FolderAgreementRootLine,
+  FolderMappingSaveRequest,
   FolderMappingSaveResult,
 } from "../wire";
+import type { Press } from "../common/lib/pressLogic";
 import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../common/ui/copy";
 import {
   folderAgreementTriedSentence,
@@ -31,14 +33,11 @@ import {
 // The wire type admits null for a folder whose stated path is working.
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;
 
-export type FolderSaveAnswer =
-  | {
-      readonly kind: "answered";
-      /** The path the save sent. */
-      readonly path: string;
-      readonly result: FolderMappingSaveResult;
-    }
-  | { readonly kind: "didNotReach" };
+/** A save of the path of one folder. A blank path takes the one in force off the folder. */
+export type FolderPress = Press<
+  { readonly body: FolderMappingSaveRequest },
+  FolderMappingSaveResult
+>;
 
 // Keyed by the wire enum, so a refusal added to it fails this build until it gets a sentence.
 const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, string> = {
@@ -151,12 +150,12 @@ export function summaryOf(
   return says(found === 0 ? LIBRARY_PATHS_NONE_FOUND : libraryPathsFound(found, held.length));
 }
 
-export function saveAnswerSentence(answer: FolderSaveAnswer, checkAgainOffered: boolean): string {
-  if (answer.kind === "didNotReach") {
-    return FOLDER_SAVE_DID_NOT_REACH;
-  }
+/** What a save came to, or null before it ends. */
+export function saveAnswerSentence(press: FolderPress, checkAgainOffered: boolean): string | null {
+  if (press.kind === "atRest" || press.kind === "inFlight") return null;
+  if (press.kind !== "answered") return FOLDER_SAVE_DID_NOT_REACH;
 
-  const { outcome, refusal, tried } = answer.result;
+  const { outcome, refusal, tried } = press.answer;
   switch (outcome) {
     case "stored":
       return FOLDER_SAVE_STORED;
@@ -171,20 +170,17 @@ export function saveAnswerSentence(answer: FolderSaveAnswer, checkAgainOffered: 
       // settled outcomes carry none.
       if (refusal === null) return folderAgreementTriedSentence(tried);
       return refusal === "nothingResolved"
-        ? folderNotAtPath(answer.path)
+        ? folderNotAtPath(press.sent.body.instancePath)
         : refusalSentence(refusal, checkAgainOffered);
   }
 }
 
-/** Whether the answer is that a set path was taken off its folder. */
-export function pathRemoved(answer: FolderSaveAnswer | undefined): boolean {
-  return answer?.kind === "answered" && answer.result.outcome === "removed";
+/** Whether the save took a set path off its folder. */
+export function pathRemoved(press: FolderPress | undefined): boolean {
+  return press?.kind === "answered" && press.answer.outcome === "removed";
 }
 
 /** Whether the save settled the folder, so the folders are worth reading again. */
-export function saveSettled(answer: FolderSaveAnswer): boolean {
-  return (
-    answer.kind === "answered" &&
-    (answer.result.outcome === "stored" || answer.result.outcome === "removed")
-  );
+export function saveSettled(press: FolderPress | undefined): boolean {
+  return pathRemoved(press) || (press?.kind === "answered" && press.answer.outcome === "stored");
 }

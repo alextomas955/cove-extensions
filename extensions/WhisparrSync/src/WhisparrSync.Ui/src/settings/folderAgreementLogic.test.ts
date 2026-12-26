@@ -20,7 +20,7 @@ import {
   saveAnswerSentence,
   saveSettled,
   summaryOf,
-  type FolderSaveAnswer,
+  type FolderPress,
 } from "./folderAgreementLogic";
 
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;
@@ -48,8 +48,10 @@ function settledLineFor(root: string, mapping: string): FolderAgreementRootLine 
   return { root, state: "found", instancePath: mapping, refusal: null, pathsTried: [], mapping };
 }
 
-function answered(result: FolderMappingSaveResult): FolderSaveAnswer {
-  return { kind: "answered", path: "/wrong/media", result };
+const SENT = { body: { coveRoot: "/media", instancePath: "/wrong/media" } };
+
+function answered(answer: FolderMappingSaveResult): FolderPress {
+  return { kind: "answered", sent: SENT, answer };
 }
 
 const inState = (state: FolderAgreementRootLine["state"], mapping: string | null = null) => ({
@@ -240,7 +242,7 @@ describe("what one save came to", () => {
   });
 
   it("has its own sentence where the save never reached Cove", () => {
-    const answer: FolderSaveAnswer = { kind: "didNotReach" };
+    const answer: FolderPress = { kind: "unanswered", sent: SENT };
 
     expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_DID_NOT_REACH);
     expect(saveSettled(answer)).toBe(false);

@@ -16,54 +16,36 @@ import {
   whisparrSyncGetFolderMappingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncSaveFolderMappingsMutation,
-  type FolderAgreementView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import { saveSettled, type FolderSaveAnswer } from "./folderAgreementLogic";
+import { pressOf } from "../common/lib/pressLogic";
+import { saveSettled, type FolderPress } from "./folderAgreementLogic";
 
-export interface UseFolderAgreement {
-  readonly read: AsyncRead;
-  readonly view: FolderAgreementView | null;
-  /** The path typed under each folder, keyed by folder. A folder nobody edited has none. */
-  readonly drafts: Readonly<Partial<Record<string, string>>>;
-  /** The folder whose save is in flight, or null when none is. */
-  readonly saving: string | null;
-  /** What the last save under each folder came to, keyed by folder. */
-  readonly answers: Readonly<Partial<Record<string, FolderSaveAnswer>>>;
-  /** Whether the field under `root` is open: by a press, or because it holds an edit. */
-  readonly isOpen: (root: string) => boolean;
-  /** Opens the field under `root`. */
-  readonly open: (root: string) => void;
-  /** Closes it, and drops what is typed in it and the answer to a save of it. */
-  readonly close: (root: string) => void;
-  /** Types a path, which drops the answer to a save that settled the one before it. */
-  readonly editPath: (root: string, next: string) => void;
-  readonly save: (root: string, path: string) => void;
-  /** Takes the path in force off `root`, ignoring what is typed under it. */
-  readonly withdraw: (root: string) => void;
-  /** Reads the folders again. */
-  readonly reread: () => void;
-}
+export type UseFolderAgreement = ReturnType<typeof useFolderAgreement>;
 
-function without<T>(held: Record<string, T>, root: string): Record<string, T> {
+/** What is held for some of the folders, keyed by folder. */
+type ByFolder<T> = Readonly<Partial<Record<string, T>>>;
+
+function without<T>(held: ByFolder<T>, root: string): ByFolder<T> {
   return Object.fromEntries(Object.entries(held).filter(([key]) => key !== root));
 }
 
-export function useFolderAgreement(): UseFolderAgreement {
+export function useFolderAgreement() {
   const queryClient = useQueryClient();
   const query = useQuery(whisparrSyncGetFolderMappingsOptions());
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [answers, setAnswers] = useState<Record<string, FolderSaveAnswer>>({});
-  const [opened, setOpened] = useState<Record<string, true>>({});
+  const [drafts, setDrafts] = useState<ByFolder<string>>({});
+  // One per folder, because each row keeps the answer to its own last save.
+  const [answers, setAnswers] = useState<ByFolder<FolderPress>>({});
+  const [opened, setOpened] = useState<ByFolder<true>>({});
 
   const putting = useMutation({
     ...whisparrSyncSaveFolderMappingsMutation(),
     meta: OWN_FEEDBACK,
     // A removal sends a blank path over whatever the field holds.
     onMutate: ({ body }) => drafts[body.coveRoot],
-    onSuccess: (result, { body }, typed) => {
-      const answer: FolderSaveAnswer = { kind: "answered", path: body.instancePath, result };
+    onSuccess: (result, sent, typed) => {
+      const { body } = sent;
+      const answer: FolderPress = pressOf({ status: "success", variables: sent, data: result });
       setAnswers((held) => ({ ...held, [body.coveRoot]: answer }));
       if (saveSettled(answer)) {
         // Not returned, so the row's save ends before the re-read does.
@@ -85,8 +67,9 @@ export function useFolderAgreement(): UseFolderAgreement {
           );
       }
     },
-    onError: (_err, { body }) => {
-      setAnswers((held) => ({ ...held, [body.coveRoot]: { kind: "didNotReach" } }));
+    onError: (error, sent) => {
+      const answer: FolderPress = pressOf({ status: "error", variables: sent, error });
+      setAnswers((held) => ({ ...held, [sent.body.coveRoot]: answer }));
     },
     // The server drops its held setup reading once the save has answered, whatever it answered.
     onSettled: () => {
@@ -107,24 +90,31 @@ export function useFolderAgreement(): UseFolderAgreement {
       hasContent: query.data !== undefined,
     },
     view: query.data ?? null,
+    /** The path typed under each folder, keyed by folder. A folder nobody edited has none. */
     drafts,
-    saving: putting.isPending ? putting.variables.body.coveRoot : null,
+    /** The last save. One runs at a time. */
+    press: pressOf(putting),
+    /** The last save under each folder that ended, keyed by folder. */
     answers,
-    isOpen: (root) => root in opened || root in drafts,
-    open: (root) => {
+    /** Whether the field under `root` is open: by a press, or because it holds an edit. */
+    isOpen: (root: string) => root in opened || root in drafts,
+    open: (root: string) => {
       setOpened((held) => ({ ...held, [root]: true }));
     },
-    close: (root) => {
+    /** Closes the field, and drops what is typed in it and the answer to a save of it. */
+    close: (root: string) => {
       setOpened((held) => without(held, root));
       setDrafts((held) => without(held, root));
       setAnswers((held) => without(held, root));
     },
-    editPath: (root, next) => {
+    /** Types a path, which drops the answer to a save that settled the one before it. */
+    editPath: (root: string, next: string) => {
       setDrafts((held) => ({ ...held, [root]: next }));
-      setAnswers((held) => (root in held && saveSettled(held[root]) ? without(held, root) : held));
+      setAnswers((held) => (saveSettled(held[root]) ? without(held, root) : held));
     },
     save: put,
-    withdraw: (root) => {
+    /** Takes the path in force off `root`, ignoring what is typed under it. */
+    withdraw: (root: string) => {
       put(root, "");
     },
     reread: () => {

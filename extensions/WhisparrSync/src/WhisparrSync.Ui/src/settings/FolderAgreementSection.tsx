@@ -55,7 +55,7 @@ import {
   saveSettled,
   wordsForNoPath,
   type FolderNeed,
-  type FolderSaveAnswer,
+  type FolderPress,
 } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 
@@ -371,7 +371,7 @@ function Withdraw({
       nameSuffix={root}
       variant={className === undefined ? "ghost" : "plain"}
       className={className}
-      reason={folders.saving === null ? null : FOLDER_AGREEMENT_SAVE_IS_RUNNING}
+      reason={folders.press.kind === "inFlight" ? FOLDER_AGREEMENT_SAVE_IS_RUNNING : null}
       onClick={() => {
         folders.withdraw(root);
       }}
@@ -381,9 +381,10 @@ function Withdraw({
 
 function PathField({ folders, line, answerId }: Readonly<FolderProps & WithAnswer>) {
   const { root, mapping, state } = line;
+  const { press } = folders;
   const path = folders.drafts[root] ?? pathInForce(line) ?? "";
   // One save runs at a time, so another folder's save holds this one too.
-  const running = folders.saving === null ? null : FOLDER_AGREEMENT_SAVE_IS_RUNNING;
+  const running = press.kind === "inFlight" ? FOLDER_AGREEMENT_SAVE_IS_RUNNING : null;
   return (
     <div>
       {/* The column's head or the line's own word names the field, so it draws no label. */}
@@ -415,7 +416,7 @@ function PathField({ folders, line, answerId }: Readonly<FolderProps & WithAnswe
               nameSuffix={root}
               variant="ghost"
               reason={running ?? pathSaveRefusal(line, path)}
-              busy={folders.saving === root}
+              busy={press.kind === "inFlight" && press.sent.body.coveRoot === root}
               onClick={() => {
                 folders.save(root, path);
               }}
@@ -469,12 +470,12 @@ function AnswerLine({
   checkAgainOffered,
 }: Readonly<{
   id?: string;
-  answer: FolderSaveAnswer | undefined;
+  answer: FolderPress | undefined;
   /** Whether the control that was pressed goes away once the save has settled the folder. */
   gone: boolean;
   checkAgainOffered: boolean;
 }>) {
-  const settled = answer !== undefined && saveSettled(answer);
+  const settled = saveSettled(answer);
   const place = useKeptFocus(settled && gone, settled);
   return (
     <div id={id} ref={place} tabIndex={-1} className="outline-none">

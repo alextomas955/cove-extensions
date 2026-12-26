@@ -509,6 +509,25 @@ test("a save that did not resolve leaves the prompt standing and says what was t
   expect(page.prompts().length).toBe(1);
 });
 
+test("each folder keeps the answer to its own last save", async () => {
+  reads = [viewOf(lineFor("/media"), lineFor("/archive"))];
+  saves = {
+    "/media": { outcome: "refused", refusal: "nothingResolved", tried: ["/first/media"] },
+    "/archive": { outcome: "refused", refusal: "nothingResolved", tried: ["/second/archive"] },
+  };
+
+  const page = await mount();
+  await typeInto(page, "/media", "/first");
+  await press(page.user, page.saveFor("/media"));
+  await screen.findByText(/files at \/first\./);
+  await typeInto(page, "/archive", "/second");
+  await press(page.user, page.saveFor("/archive"));
+
+  await screen.findByText(/files at \/second\./);
+  expect(page.promptFor("/media")?.textContent).toContain("files at /first.");
+  expect(page.promptFor("/archive")?.textContent).toContain("files at /second.");
+});
+
 test("a stored path reads as a success, and Change then opens the field holding it", async () => {
   reads = [viewOf(lineFor("/media")), viewOf(settledLineFor("/media", "/data/media"))];
   saves = { "/media": { outcome: "stored", refusal: null, tried: ["/data/media"] } };
