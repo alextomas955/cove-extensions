@@ -37,10 +37,10 @@ internal static class MissingJobs
     /// <summary>Queues the job. A route for every listed scene takes no scenes and has its own verb.</summary>
     public static async Task QueueAsync(WhisparrSyncHost host, string route, string verb, params string[] ticked)
     {
-        var queued = await host.PostAsync<MissingBulkEnqueued>(
+        var queued = await host.PostAsync<JobEnqueued>(
             $"entity/studio/1/missing/{RouteFor(route, verb)}",
             route == Ticked ? new { providerSceneIds = ticked, verb } : null);
-        Assert.Equal((host.Jobs.GetAllJobs()[^1].Id, MissingRefusalKind.None), (queued.JobId, queued.Refusal));
+        Assert.Equal(host.Jobs.GetAllJobs()[^1].Id, queued.JobId);
         host.Whisparr.Forget();
     }
 

@@ -1,11 +1,8 @@
 /** The background run this tab started: which cards it covers, and what the tab says of it. */
-import type { MissingBulkEnqueued, MissingBulkVerb } from "../wire";
+import type { JobEnqueued, MissingBulkVerb } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import { problemIn, startFailure, unshownResult, type Run } from "../common/lib/run";
-import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import type { StatusOutcome } from "../common/ui/OutcomeLine";
-import type { ListNames } from "./missingCopy";
-import { reasonSentence } from "./missingStatesLogic";
 import type { MissingView } from "./missingUrlLogic";
 
 /** The part of a view that decides which scenes are in the list. */
@@ -24,19 +21,18 @@ export type MissingRun =
   | { readonly kind: "everything"; readonly verb: MarkAllVerb; readonly narrowing: RunNarrowing };
 
 /** The press that starts a run, from the request to the answer that names the job. */
-export type RunPress = Press<MissingRun, MissingBulkEnqueued>;
+export type RunPress = Press<MissingRun, JobEnqueued>;
 
 /** Whether the press is over and no job came of it. */
 export function startedNothing(press: RunPress): boolean {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
+    case "answered":
       return false;
     case "refused":
     case "unanswered":
       return true;
-    case "answered":
-      return press.answer.jobId === null;
   }
 }
 
@@ -51,11 +47,7 @@ export function runningOf(press: RunPress, run: Run | null): MissingRun | null {
 }
 
 /** Why the last press started nothing, or else what its run left the cards not showing. */
-export function runOutcome(
-  press: RunPress,
-  run: Run | null,
-  names: ListNames,
-): StatusOutcome | null {
+export function runOutcome(press: RunPress, run: Run | null): StatusOutcome | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
@@ -64,11 +56,6 @@ export function runOutcome(
     case "unanswered":
       return startFailure(press);
     case "answered": {
-      const { jobId, refusal } = press.answer;
-      if (refusal !== "none") {
-        return { kind: "error", sentence: reasonSentence({ kind: refusal }, names) };
-      }
-      if (jobId === null) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
       const result = unshownResult(run, press.sent.verb === "search");
       return result === null ? null : { kind: problemIn(result) ?? "muted", sentence: result.line };
     }

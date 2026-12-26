@@ -12,7 +12,6 @@ import {
   missingPage,
   PERFORMER,
   SETUP_READY,
-  SOURCE_UNREACHABLE,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
   nameWithReason,
@@ -244,25 +243,27 @@ for (const [width, height] of [
   [1280, 720],
   [390, 844],
 ]) {
-  test(`a refused selection button is answered in view after a scroll, ${String(width)} wide`, async ({
+  test(`a selection whose job fails is answered in view after a scroll, ${String(width)} wide`, async ({
     page,
     baseUrl,
     api,
   }) => {
+    const summary = "Nothing was changed. Whisparr is not connected.";
     await page.setViewportSize({ width, height });
     const studio = await openTheTab(page, baseUrl, api, { pageSize: 40 });
     await answerRoute(
       page,
       "POST",
       `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
-      () => SOURCE_UNREACHABLE,
+      () => ({ jobId: "job-1" }),
     );
+    await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("failed", { summary }));
 
     await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();
     await page.getByRole("button", { name: "Monitor", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
 
-    await expect(page.getByText(/Select Refresh to try again\.$/)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText(summary, { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(missingCards(page).first()).not.toBeInViewport();
   });
 }
@@ -278,7 +279,7 @@ test("the tab of another studio that lists the same scenes shows no run and no t
     page,
     "POST",
     `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
-    () => ({ jobId: "job-1", refusal: /** @type {const} */ ("none") }),
+    () => ({ jobId: "job-1" }),
   );
   await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("running"));
   const cards = missingCards(page);

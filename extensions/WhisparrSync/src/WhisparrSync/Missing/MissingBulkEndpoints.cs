@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
@@ -16,8 +15,7 @@ using WhisparrSync.Setup;
 namespace WhisparrSync.Missing;
 
 /// <summary>The routes that start a job over the scenes of the Missing tab.</summary>
-internal sealed class MissingBulkEndpoints(
-    IAuthorizationService authz, EntityJobs jobs, CredentialPort credentials)
+internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJobs jobs)
 {
     internal static void MapSelection(IEndpointRouteBuilder endpoints)
         => endpoints.MapPost("/entity/{kind}/{coveId}/missing/bulk-monitor",
@@ -50,7 +48,7 @@ internal sealed class MissingBulkEndpoints(
     //
     // One job for the whole selection: a job per scene would put a page of rows in the host's job list
     // for one gesture.
-    private Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>> StartSelectionAsync(
+    private Task<Results<Ok<JobEnqueued>, BadRequest, ForbiddenProblem>> StartSelectionAsync(
         EntityRoute route,
         MissingBulkRequest request,
         ICurrentPrincipalAccessor principal,
@@ -84,7 +82,7 @@ internal sealed class MissingBulkEndpoints(
         }
     }
 
-    private Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>> StartListAsync(
+    private Task<Results<Ok<JobEnqueued>, BadRequest, ForbiddenProblem>> StartListAsync(
         EntityRoute route,
         MissingListNarrowing narrowing,
         MissingBulkVerb verb,
@@ -123,7 +121,7 @@ internal sealed class MissingBulkEndpoints(
 
     // Answers the run id immediately: each scene is a request to a third party, so waiting for the run
     // would hold the browser open for its whole length.
-    private async Task<Results<Ok<MissingBulkEnqueued>, BadRequest, ForbiddenProblem>> StartAsync(
+    private async Task<Results<Ok<JobEnqueued>, BadRequest, ForbiddenProblem>> StartAsync(
         EntityRoute route,
         ICurrentPrincipalAccessor principal,
         bool readable,
@@ -145,15 +143,7 @@ internal sealed class MissingBulkEndpoints(
             return new ForbiddenProblem();
         }
 
-        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is null)
-        {
-            return TypedResults.Ok(
-                new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));
-        }
-
         return TypedResults.Ok(
-            new MissingBulkEnqueued(
-                await enqueue(new MonitoredEntity(kind, route.CoveId)).ConfigureAwait(false),
-                MissingRefusalKind.None));
+            new JobEnqueued(await enqueue(new MonitoredEntity(kind, route.CoveId)).ConfigureAwait(false)));
     }
 }

@@ -11,7 +11,6 @@ import {
   monitoringView,
   SETUP_READY,
   setupFailing,
-  SOURCE_UNREACHABLE,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
@@ -192,9 +191,9 @@ test("why a run did not start stays while Whisparr is still adding scenes", asyn
   fakeClock();
   const user = userEvent.setup();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340, providerName: "a source" }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, SOURCE_UNREACHABLE);
+  onRoute("POST", `${MISSING}/bulk-monitor`, errorAnswer(404));
   await monitorTheSelection(user);
-  const reason = "Cove could not reach a source. Select Refresh to try again.";
+  const reason = "Cove could not start the job. Try again.";
   await within(selectionBar()).findByText(reason);
   const reads = callsTo("GET", MISSING).length;
 
@@ -313,7 +312,7 @@ test("the window getting focus reads the entity again and leaves the list as it 
 test("the list is not read by itself while a run is under way", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await monitorTheSelection(userEvent.setup());
   await waitFor(() => {

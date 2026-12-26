@@ -23,11 +23,11 @@ public sealed class MissingJobRouteTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
 
-        var queued = await host.PostAsync<MissingBulkEnqueued>(
+        var queued = await host.PostAsync<JobEnqueued>(
             $"entity/{entity}/missing/{route}", verb is null ? null : Body(verb, ticked));
 
         var job = Assert.Single(host.Jobs.Enqueued);
-        Assert.Equal(new MissingBulkEnqueued("job-1", MissingRefusalKind.None), queued);
+        Assert.Equal(new JobEnqueued("job-1"), queued);
         Assert.Equal(("[Whisparr Sync] " + description, true), (job.Description, job.Exclusive));
         Assert.Equal(
             $"ext:{host.Extension.Id}:" + (verb is null ? "missing-monitor-all" : "missing-bulk"), job.Type);

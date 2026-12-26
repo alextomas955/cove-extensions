@@ -305,11 +305,3 @@ public enum MissingBulkVerb
 public sealed record MissingBulkRequest(
     IReadOnlyList<string> ProviderSceneIds,
     [property: JsonRequired] MissingBulkVerb Verb);
-
-/// <summary>What asking for a selection to be marked produced.</summary>
-/// <remarks>
-/// Exactly one of the two carries the answer: a refusal taken before anything was sent, or the id of
-/// the run that was started. It carries no count, because what the run did is a line in the host's
-/// job list rather than a number read before the run had offered anything.
-/// </remarks>
-public sealed record MissingBulkEnqueued(string? JobId, MissingRefusalKind Refusal);

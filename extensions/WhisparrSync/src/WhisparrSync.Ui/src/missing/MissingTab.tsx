@@ -73,7 +73,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     kind,
     entity: `this ${kind}`,
   };
-  const outcome = runOutcome(presses.run, run, names);
+  const outcome = runOutcome(presses.run, run);
   const ticks = useTicks(page, running === null && outcome === null);
   const adding = entryAdd.press.kind === "inFlight";
   const addFailed = addFailure(entryAdd.press, {

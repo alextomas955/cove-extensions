@@ -199,7 +199,7 @@ public sealed class MissingJobTests
         }
 
         var page = await host.MissingPageAsync(query: narrowing);
-        await host.PostAsync<MissingBulkEnqueued>("entity/studio/1/missing/monitor-all" + narrowing);
+        await host.PostAsync<JobEnqueued>("entity/studio/1/missing/monitor-all" + narrowing);
         host.Whisparr.Forget();
         var progress = await host.RunJobsAsync();
 

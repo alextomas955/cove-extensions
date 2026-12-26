@@ -59,11 +59,11 @@ test("no run covers nothing", () => {
   expect(runCovers(null, "scene-a", WHOLE_LIST)).toBe(false);
 });
 
-const answered = (
-  jobId: string | null,
-  refusal: "none" | "providerUnreachable" = "none",
-  sent: MissingRun = TICKED,
-): RunPress => ({ kind: "answered", sent, answer: { jobId, refusal } });
+const answered = (sent: MissingRun = TICKED): RunPress => ({
+  kind: "answered",
+  sent,
+  answer: { jobId: "job-1" },
+});
 
 const UNDER_WAY: Run = { kind: "underWay", queued: false };
 const DONE: Run = { kind: "done", line: "2 scenes monitored." };
@@ -108,27 +108,11 @@ test.each<
     true,
     { kind: "error", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
   ],
-  [
-    "a refusal, with the source named",
-    answered(null, "providerUnreachable"),
-    null,
-    null,
-    true,
-    { kind: "error", sentence: "Cove could not reach StashDB. Select Refresh to try again." },
-  ],
-  [
-    "an answer with no job and no refusal",
-    answered(null),
-    null,
-    null,
-    true,
-    { kind: "error", sentence: RUN_WAS_NOT_STARTED },
-  ],
-  ["a job under way", answered("job-1"), UNDER_WAY, TICKED, false, null],
-  ["a job that changed every scene", answered("job-1"), DONE, null, false, null],
+  ["a job under way", answered(), UNDER_WAY, TICKED, false, null],
+  ["a job that changed every scene", answered(), DONE, null, false, null],
   [
     "a job Whisparr refused a scene of",
-    answered("job-1"),
+    answered(),
     PARTLY,
     null,
     false,
@@ -136,7 +120,7 @@ test.each<
   ],
   [
     "a job that skipped a scene",
-    answered("job-1"),
+    answered(),
     SKIPPED,
     null,
     false,
@@ -144,7 +128,7 @@ test.each<
   ],
   [
     "a search, whose result no card shows",
-    answered("job-1", "none", { ...TICKED, verb: "search" }),
+    answered({ ...TICKED, verb: "search" }),
     { kind: "done", line: "Whisparr is searching for 2 scenes." },
     null,
     false,
@@ -153,7 +137,5 @@ test.each<
 ])("%s", (_, press, run, running, nothing, outcome) => {
   expect(runningOf(press, run)).toEqual(running);
   expect(startedNothing(press)).toBe(nothing);
-  expect(
-    runOutcome(press, run, { provider: "StashDB", kind: "studio", entity: "this studio" }),
-  ).toEqual(outcome);
+  expect(runOutcome(press, run)).toEqual(outcome);
 });

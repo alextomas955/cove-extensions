@@ -1822,7 +1822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingBulkEnqueued"
+                  "$ref": "#/components/schemas/JobEnqueued"
                 }
               }
             }
@@ -2006,7 +2006,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingBulkEnqueued"
+                  "$ref": "#/components/schemas/JobEnqueued"
                 }
               }
             }
@@ -2097,7 +2097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingBulkEnqueued"
+                  "$ref": "#/components/schemas/JobEnqueued"
                 }
               }
             }
@@ -4231,24 +4231,6 @@
           "thePornDb",
           null
         ]
-      },
-      "MissingBulkEnqueued": {
-        "required": [
-          "jobId",
-          "refusal"
-        ],
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "refusal": {
-            "$ref": "#/components/schemas/MissingRefusalKind"
-          }
-        }
       },
       "MissingBulkRequest": {
         "required": [
