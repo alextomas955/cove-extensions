@@ -11,14 +11,8 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const STATUS = "library/studio/status";
 
-const {
-  cardStatusRefusalFor,
-  cardStatusSettled,
-  readCardStatus,
-  registeredCardCountFor,
-  requestCardStatus,
-  subscribeCardStatus,
-} = await import("./cardStatusStore");
+const { cardStatusOf, pageStatusOf, requestCardStatus, subscribeCardStatus } =
+  await import("./cardStatusStore");
 
 // Held so each test leaves the module-scope store empty.
 let releases: (() => void)[] = [];
@@ -51,9 +45,9 @@ function answering(view: Partial<Sent<LibraryStatusView>>): void {
 }
 
 test("a card nobody registered has no reading, so the badges are silent until asked for", () => {
-  expect(readCardStatus("studio", 1)).toBeNull();
-  expect(cardStatusSettled("studio", 1)).toBe(false);
-  expect(registeredCardCountFor("studio")).toBe(0);
+  expect(cardStatusOf("studio", 1).reading).toBeNull();
+  expect(cardStatusOf("studio", 1).settled).toBe(false);
+  expect(pageStatusOf("studio").registered).toBe(0);
 });
 
 test("a row carrying no reading answers null, which is a card with no badge", async () => {
@@ -62,9 +56,9 @@ test("a row carrying no reading answers null, which is a card with no badge", as
   register(1);
   await settle();
 
-  expect(readCardStatus("studio", 1)).toBeNull();
+  expect(cardStatusOf("studio", 1).reading).toBeNull();
   expect(
-    cardStatusSettled("studio", 1),
+    cardStatusOf("studio", 1).settled,
     "the read answered and the card still reads as loading",
   ).toBe(true);
 });
@@ -76,7 +70,7 @@ test("a row carrying a reading answers it unchanged", async () => {
   register(2);
   await settle();
 
-  expect(readCardStatus("studio", 2)).toEqual(reading);
+  expect(cardStatusOf("studio", 2).reading).toEqual(reading);
 });
 
 test("one request carries every card registered in the same tick", async () => {
@@ -93,7 +87,7 @@ test("one request carries every card registered in the same tick", async () => {
   await settle();
 
   expect(hostCalls, "two cards on one page cost two requests").toHaveLength(1);
-  expect(registeredCardCountFor("studio")).toBe(2);
+  expect(pageStatusOf("studio").registered).toBe(2);
 
   const [sent] = hostCalls;
   expect(sent.route).toBe(STATUS);
@@ -112,8 +106,11 @@ test("the page's own reason is readable with no card carrying one", async () => 
   register(5);
   await settle();
 
-  expect(cardStatusRefusalFor("studio")).toBe("instanceUnreachable");
-  expect(readCardStatus("studio", 5), "the reason reached a card as well as the page").toBeNull();
+  expect(pageStatusOf("studio").refusal).toBe("instanceUnreachable");
+  expect(
+    cardStatusOf("studio", 5).reading,
+    "the reason reached a card as well as the page",
+  ).toBeNull();
   expect(told, "the reason arrived and nothing was told about it").toBeGreaterThan(0);
 
   unsubscribe();
@@ -131,11 +128,11 @@ test("a request that never answered is stated on the page rather than left silen
   await settle();
 
   expect(
-    cardStatusRefusalFor("studio"),
+    pageStatusOf("studio").refusal,
     "a failed request left the page with no reason at all",
   ).toBe("statusCouldNotBeRead");
-  expect(readCardStatus("studio", 6), "a failed request left a reading behind").toBeNull();
-  expect(cardStatusSettled("studio", 6)).toBe(true);
+  expect(cardStatusOf("studio", 6).reading, "a failed request left a reading behind").toBeNull();
+  expect(cardStatusOf("studio", 6).settled).toBe(true);
   expect(told, "the failure arrived and nothing was told about it").toBeGreaterThan(0);
 
   unsubscribe();
@@ -145,7 +142,7 @@ test("a retry that failed states its own reason rather than the one before it", 
   answering({ rows: [{ coveId: 7, reading: null }], refusal: "instanceUnreachable" });
   register(7);
   await settle();
-  expect(cardStatusRefusalFor("studio")).toBe("instanceUnreachable");
+  expect(pageStatusOf("studio").refusal).toBe("instanceUnreachable");
 
   // The card that read leaves the screen, so the reason describes nothing still on it.
   for (const release of releases) release();
@@ -156,7 +153,7 @@ test("a retry that failed states its own reason rather than the one before it", 
   await settle();
 
   expect(
-    cardStatusRefusalFor("studio"),
+    pageStatusOf("studio").refusal,
     "the page kept stating the reason from the batch before it",
   ).toBe("statusCouldNotBeRead");
 });
@@ -165,7 +162,7 @@ test("a page whose cards all answered states no reason after a page that failed"
   onRoute("POST", STATUS, () => Promise.reject(new Error("nothing answered")));
   register(500);
   await settle();
-  expect(cardStatusRefusalFor("studio")).toBe("statusCouldNotBeRead");
+  expect(pageStatusOf("studio").refusal).toBe("statusCouldNotBeRead");
 
   // The reader turned the page, so every card the failed read covered left the screen.
   for (const release of releases) release();
@@ -178,8 +175,8 @@ test("a page whose cards all answered states no reason after a page that failed"
   register(501);
   await settle();
 
-  expect(readCardStatus("studio", 501)).not.toBeNull();
-  expect(cardStatusRefusalFor("studio"), "the new page carried the previous page's reason").toBe(
+  expect(cardStatusOf("studio", 501).reading).not.toBeNull();
+  expect(pageStatusOf("studio").refusal, "the new page carried the previous page's reason").toBe(
     "none",
   );
 });
@@ -220,9 +217,9 @@ test("a page holding more cards than one answer carries reaches every one of the
   expect(idsSent(0)).toEqual(coveIds);
   expect(idsSent(1)).toEqual([coveIds[40]]);
 
-  const silent = coveIds.filter((coveId) => readCardStatus("studio", coveId) === null);
+  const silent = coveIds.filter((coveId) => cardStatusOf("studio", coveId).reading === null);
   expect(silent, "a card the route did not answer for first time round drew no badge").toEqual([]);
-  expect(cardStatusRefusalFor("studio"), "a page whose every card answered stated a reason").toBe(
+  expect(pageStatusOf("studio").refusal, "a page whose every card answered stated a reason").toBe(
     "none",
   );
 });
@@ -243,7 +240,7 @@ test("a reason the instance established is not displaced by a request that never
 
   expect(hostCalls).toHaveLength(2);
   expect(
-    cardStatusRefusalFor("studio"),
+    pageStatusOf("studio").refusal,
     "the browser's own reason displaced the one the instance gave",
   ).toBe("instanceUnreachable");
 });
@@ -256,7 +253,7 @@ test("a card that mounts while a failed page is still on screen leaves its reaso
 
   for (const coveId of coveIds) register(coveId);
   await settle();
-  expect(cardStatusRefusalFor("studio"), "the failed request established no reason to hold").toBe(
+  expect(pageStatusOf("studio").refusal, "the failed request established no reason to hold").toBe(
     "statusCouldNotBeRead",
   );
 
@@ -265,15 +262,15 @@ test("a card that mounts while a failed page is still on screen leaves its reaso
   await settle();
 
   expect(
-    readCardStatus("studio", 341),
+    cardStatusOf("studio", 341).reading,
     "the card that mounted was not asked about on its own",
   ).not.toBeNull();
   expect(
-    coveIds.filter((coveId) => readCardStatus("studio", coveId) !== null),
+    coveIds.filter((coveId) => cardStatusOf("studio", coveId).reading !== null),
     "a card the failed request covered drew a badge after all",
   ).toEqual([]);
   expect(
-    cardStatusRefusalFor("studio"),
+    pageStatusOf("studio").refusal,
     "the card that mounted mid-read took away the reason the page had established",
   ).toBe("statusCouldNotBeRead");
 });
@@ -286,7 +283,7 @@ test("a change to cards on another page leaves this page's reason standing", asy
   announceCardsChanged("studio", [900]);
   await settle();
 
-  expect(cardStatusRefusalFor("studio")).toBe("instanceUnreachable");
+  expect(pageStatusOf("studio").refusal).toBe("instanceUnreachable");
   expect(callsTo("POST", STATUS)).toHaveLength(1);
 });
 
@@ -300,7 +297,7 @@ test("a change to one card of a page that could not be read has the whole page r
   announceCardsChanged("studio", [710]);
   await settle();
 
-  expect(cardStatusRefusalFor("studio")).toBe("none");
-  expect(readCardStatus("studio", 710)).not.toBeNull();
-  expect(readCardStatus("studio", 711)).not.toBeNull();
+  expect(pageStatusOf("studio").refusal).toBe("none");
+  expect(cardStatusOf("studio", 710).reading).not.toBeNull();
+  expect(cardStatusOf("studio", 711).reading).not.toBeNull();
 });

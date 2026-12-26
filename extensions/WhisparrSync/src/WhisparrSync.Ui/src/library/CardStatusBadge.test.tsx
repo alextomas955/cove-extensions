@@ -12,7 +12,7 @@ import {
   WhisparrStudioCardBadge,
   WhisparrVideoCardBadge,
 } from "./CardStatusBadge";
-import { cardStatusSettled, registerStatusRow, requestCardStatus } from "./cardStatusStore";
+import { cardStatusOf, registerStatusRow, requestCardStatus } from "./cardStatusStore";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -162,7 +162,7 @@ test("a card on a list page keeps an empty line until its status arrives, and af
   });
   fail(new Error("nothing answered"));
   await waitFor(() => {
-    expect(cardStatusSettled("video", 7)).toBe(true);
+    expect(cardStatusOf("video", 7).settled).toBe(true);
   });
   expect(container.childElementCount).toBe(1);
   expect(container.textContent).toBe("");
@@ -181,7 +181,7 @@ test.each([
 
   const { container } = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />);
   await waitFor(() => {
-    expect(cardStatusSettled("video", 7)).toBe(true);
+    expect(cardStatusOf("video", 7).settled).toBe(true);
   });
 
   expect(container.childElementCount).toBe(0);
@@ -196,7 +196,7 @@ test("a card whose status could not be read draws Unknown, the word the row coun
 
   const { container } = render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);
   await waitFor(() => {
-    expect(cardStatusSettled("studio", 7)).toBe(true);
+    expect(cardStatusOf("studio", 7).settled).toBe(true);
   });
 
   expect(container.textContent).toBe(STATE_STATUS_UNKNOWN);

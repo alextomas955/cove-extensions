@@ -25,7 +25,7 @@ import {
 import type { LibraryCardKind, LibraryCardReading, LibraryStatusRefusalKind } from "../wire";
 
 import { WhisparrStudioCardBadge, WhisparrVideoCardBadge } from "./CardStatusBadge";
-import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
+import { cardStatusOf, requestCardStatus } from "./cardStatusStore";
 import { WhisparrStudioLibraryRow, WhisparrVideoLibraryRow } from "./LibraryStatusRow";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
@@ -63,7 +63,7 @@ function answering(
 
 async function answered(kind: LibraryCardKind, coveIds: number[]): Promise<void> {
   await waitFor(() => {
-    expect(coveIds.every((coveId) => cardStatusSettled(kind, coveId))).toBe(true);
+    expect(coveIds.every((coveId) => cardStatusOf(kind, coveId).settled)).toBe(true);
   });
 }
 
