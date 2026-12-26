@@ -3,27 +3,21 @@
 // folder of its own that holds a second name for each of its files.
 //
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import {
-  expect,
-  ownFile,
-  setUpForSync,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { ownFile, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
   deliver,
   deliveryNaming,
-  hostJobs,
-  importRefusals,
-  runLibrary,
   sizeOnDisk,
-  videosIn,
   whisparrCaller,
-} from "../../lib/steps.mjs";
+} from "../../lib/delivery-steps.mjs";
+import { importRefusals } from "../../lib/extension-state.mjs";
+import { hostJobs, runLibrary } from "../../lib/job-steps.mjs";
 import {
   distinctMediaUnder,
   IGNORE_FILE,

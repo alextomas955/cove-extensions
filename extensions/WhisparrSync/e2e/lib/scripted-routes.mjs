@@ -13,14 +13,14 @@ import { extensionRoute } from "./contract.mjs";
  * @param {Page} page
  * @param {M} method
  * @param {Route} path the path after the extension's own prefix, with no query, such as `settings`
- * @param {(query: URLSearchParams) => AnswerOf<M, Route>} answer
+ * @param {(query: URLSearchParams) => AnswerOf<M, Route> | Promise<AnswerOf<M, Route>>} answer
  */
 export async function answerRoute(page, method, path, answer) {
   await page.route(
     (url) => url.pathname === extensionRoute(path),
-    (route) =>
+    async (route) =>
       route.request().method() === method
-        ? route.fulfill({ json: answer(new URL(route.request().url()).searchParams) })
+        ? route.fulfill({ json: await answer(new URL(route.request().url()).searchParams) })
         : route.fallback(),
   );
 }

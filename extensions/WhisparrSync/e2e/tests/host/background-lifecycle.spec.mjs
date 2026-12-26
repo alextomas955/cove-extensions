@@ -5,17 +5,18 @@
 // Cove cancels the worker's token and then blocks on the worker's task, so a worker that ignores the
 // token hangs shutdown, disable and rebuild. The disable below carries its own bound, so that hang is
 // reported as one.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_STATUS_ROUTE, DISABLE_ROUTE, ENABLE_ROUTE } from "../../lib/contract.mjs";
 import {
   callbackSecret,
   deliver,
   deliveryNaming,
-  hostJobs,
   placeForDelivery,
   whisparrCaller,
-} from "../../lib/steps.mjs";
+} from "../../lib/delivery-steps.mjs";
+import { hostJobs } from "../../lib/job-steps.mjs";
 
 const STOP_BUDGET_MS = 20_000;
 

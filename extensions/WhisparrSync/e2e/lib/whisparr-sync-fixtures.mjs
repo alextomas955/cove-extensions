@@ -1,5 +1,6 @@
 // Whisparr Sync's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension`
-// fixture option with this extension's own build paths, and re-exports the shared helpers.
+// fixture option with this extension's own build paths, connects a Whisparr, and seeds what a spec
+// needs in Cove and in that Whisparr.
 //
 // This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
 // caller's own module URL.
@@ -35,8 +36,6 @@ export const test = baseTest.extend({
   extension: [WHISPARR_SYNC_EXTENSION, { scope: "worker", option: true }],
 });
 
-export { expect } from "@cove-extensions/e2e";
-
 /**
  * Points this extension at one started Whisparr instance, by its in-network address: the request
  * leaves Cove's own process, which has no route to the host-published port.
@@ -57,9 +56,18 @@ export async function connectWhisparr(api, whisparr) {
   return saved.json;
 }
 
-/** Creates one Cove studio, optionally carrying the identity rows the connected instance reads. */
-export async function seedCoveStudio(api, { name, remoteIds = [] }) {
-  return created(await api.post("/api/studios", { name, remoteIds }), "POST /api/studios");
+/**
+ * Creates one Cove studio, optionally carrying the identity rows the connected instance reads.
+ *
+ * @param {ApiClient} api
+ * @param {{name: string, remoteIds?: {endpoint: string, remoteId: string}[], parentId?: number}} studio
+ *   `parentId` names the studio this one is part of, which its page then links to
+ */
+export async function seedCoveStudio(api, { name, remoteIds = [], parentId }) {
+  return created(
+    await api.post("/api/studios", { name, remoteIds, parentId }),
+    "POST /api/studios",
+  );
 }
 
 /**
@@ -130,9 +138,6 @@ export async function seedScene(api, label, { whisparr, ...entry } = {}) {
   });
   return { id, title, remoteId };
 }
-
-/** The file paths of one video as Cove answers it, in one order. */
-export const pathsOf = (video) => video.files.map((file) => file.path).toSorted();
 
 function created(response, what) {
   if (response.status >= 300) {

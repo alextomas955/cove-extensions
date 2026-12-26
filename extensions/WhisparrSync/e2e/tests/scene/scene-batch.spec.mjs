@@ -3,17 +3,18 @@
 // The host matches an action's declared entity types against the spelling its own selection bar
 // passes, which is singular for videos, and resolves the action's handler by exact string. It draws
 // or does nothing, with no error, when either differs.
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, extensionRoute, SETTLE_DWELL_MS } from "../../lib/contract.mjs";
+import { followJob, hostJobs } from "../../lib/job-steps.mjs";
 import {
   cardToggles,
   chooserPanel,
   confirmAction,
-  followJob,
-  hostJobs,
   selectFirstCards,
   visit,
-} from "../../lib/steps.mjs";
+} from "../../lib/page-steps.mjs";
 import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 

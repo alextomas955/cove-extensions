@@ -12,21 +12,21 @@
 // and register that one.
 import { randomUUID } from "node:crypto";
 
+import { expect } from "@cove-extensions/e2e";
 import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_APP_USER, WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import { cleanupStack, expect, test } from "../../lib/connected-fixture.mjs";
+import { cleanupStack, registerWebhook, test } from "../../lib/connected-fixture.mjs";
 import {
-  CALLBACK_REGISTER_ROUTE,
   CALLBACK_STATUS_ROUTE,
   COVE_ROOTS,
   COVE_SHARED,
   IMPORT_BANNER_ROUTE,
 } from "../../lib/contract.mjs";
-import { videoPathsIn } from "../../lib/steps.mjs";
+import { videoPathsIn } from "../../lib/cove-videos.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { entryPath, ownedEntryHoldsFile } from "../../lib/whisparr-instance.mjs";
 
@@ -110,15 +110,7 @@ test("a grab downloads through a real engine, imports, and reaches Cove on Whisp
     // and misses the file by one directory.
     await addCoveLibraryRoot(api, COVE_MEDIA_ROOT, COVE_ROOTS);
 
-    // The address is given because the default comes from this request, and localhost inside the
-    // Whisparr container is Whisparr.
-    const registered = await api.post(CALLBACK_REGISTER_ROUTE, {
-      callbackAddress: isolatedCove.internalBaseUrl,
-    });
-    expect(
-      registered.json?.status,
-      `the callback did not register: ${registered.status} ${registered.text?.slice(0, 300)}`,
-    ).toBe("registered");
+    await registerWebhook(api, isolatedCove);
 
     // Whisparr refuses a root folder that does not exist, and an import into a folder it cannot
     // write reports success and attaches no file.

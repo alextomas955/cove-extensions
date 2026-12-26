@@ -2,17 +2,20 @@
 // the move keeps the old bytes on the first drive until the next run takes that name back.
 //
 // Only Cove mounts the other drive, so Whisparr agrees no root there and no tree is built on it.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE } from "../../lib/contract.mjs";
-import { fileOf, runLibrary } from "../../lib/steps.mjs";
+import { fileOf } from "../../lib/cove-videos.mjs";
+import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,
   distinctMediaUnder,
   identityOf,
   mediaUnder,
   namesIn,
+  openOtherDrive,
   sharedBetweenBothProducts,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
@@ -31,16 +34,9 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  // The mount is root-owned after the restart the install performs, so Cove cannot write to it.
-  await sharedBetweenBothProducts(cove, OTHER_DRIVE);
+  await openOtherDrive(cove);
   await cove.exec(["mkdir", "-p", MOVED_TO], { user: "root" });
   await sharedBetweenBothProducts(cove, MOVED_TO);
-
-  const [here, there] = [await identityOf(cove, COVE_SHARED), await identityOf(cove, OTHER_DRIVE)];
-  expect(
-    here?.device === there?.device,
-    `the premise did not hold: ${COVE_SHARED} and ${OTHER_DRIVE} are one device (${String(here?.device)}), so nothing below is a cross-drive move`,
-  ).toBe(false);
 
   const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 

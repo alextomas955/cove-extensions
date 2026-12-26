@@ -2,11 +2,13 @@
 // second name for each of its library files, and a run takes away the name of a file that is gone.
 //
 // The tree is read through a shell, because the ignore file at its root hides it from Cove.
+import { expect } from "@cove-extensions/e2e";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED } from "../../lib/contract.mjs";
-import { fileOf, runLibrary } from "../../lib/steps.mjs";
+import { fileOf } from "../../lib/cove-videos.mjs";
+import { runLibrary } from "../../lib/job-steps.mjs";
 import {
   changedLongAgo,
   distinctMediaUnder,

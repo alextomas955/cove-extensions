@@ -3,6 +3,7 @@
 //
 // Files are compared by identity rather than by name: a second name for one file and a second copy of
 // it look alike in a listing.
+import { COVE_SHARED, OTHER_DRIVE } from "./contract.mjs";
 
 /**
  * What the folder at the top of a library root holding this extension's tree is called. Transcribed,
@@ -34,6 +35,20 @@ async function shell(container, line) {
  */
 export async function sharedBetweenBothProducts(container, root) {
   await shell(container, `chmod -R a+rwX '${root}'`);
+}
+
+/**
+ * Lets Cove write the library root on its other drive, which a restart of Cove leaves to root, and
+ * refuses a drive that is the same filesystem as the shared root.
+ */
+export async function openOtherDrive(container) {
+  await sharedBetweenBothProducts(container, OTHER_DRIVE);
+  const { device } = await identityOf(container, OTHER_DRIVE);
+  if (device === (await identityOf(container, COVE_SHARED)).device) {
+    throw new Error(
+      `tree-steps: ${COVE_SHARED} and ${OTHER_DRIVE} are one filesystem, device ${device}`,
+    );
+  }
 }
 
 /** Renames `path` to `to`, as a reader or the Renamer does within one drive. */

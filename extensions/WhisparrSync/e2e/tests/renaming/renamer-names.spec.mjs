@@ -1,34 +1,23 @@
 // Downloads into a library where the Renamer names every file by itself. Whisparr's root folder is
 // the library folder, so a first download lands in the library, where the Renamer takes the name
 // Whisparr recorded, and an upgrade of a linked scene lands in the tree.
+import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { ROUTE as RENAMER_ROUTE } from "../../../../Renamer/e2e/lib/renamer-fixtures.mjs";
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import {
-  cleanupStack,
-  expect,
-  ownFile,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { cleanupStack, ownFile, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
-import {
-  linkMyFiles,
-  readOptions,
-  restartWorker,
-  storedConnection,
-  videoDetail,
-  videosIn,
-} from "../../lib/steps.mjs";
-import { identityOf, libraryMediaUnder, sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
+import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
+import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
+import { linkMyFiles } from "../../lib/job-steps.mjs";
+import { libraryMediaUnder, openOtherDrive } from "../../lib/tree-steps.mjs";
 import {
   historyRows,
   instanceState,
   ownedEntryHoldsFile,
   rescan,
 } from "../../lib/whisparr-instance.mjs";
-import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const RENAME_BUDGET_MS = 90_000;
 const PASS_BUDGET_MS = 60_000;
@@ -36,15 +25,6 @@ const PASS_BUDGET_MS = 60_000;
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ stashdbStub: true, renamer: "enabled" });
-
-/** Lets Cove write the other drive, which its restart leaves to root, and insists it is another. */
-async function openOtherDrive(cove) {
-  await sharedBetweenBothProducts(cove, OTHER_DRIVE);
-  const [here, there] = [await identityOf(cove, COVE_SHARED), await identityOf(cove, OTHER_DRIVE)];
-  expect(there.device, `${COVE_SHARED} and ${OTHER_DRIVE} are one filesystem`).not.toBe(
-    here.device,
-  );
-}
 
 /** Makes the Renamer name every updated video after its title, in `folderRoot` where one is given. */
 async function renameAutomatically(api, folderRoot = "") {

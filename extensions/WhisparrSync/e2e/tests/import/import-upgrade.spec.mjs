@@ -2,21 +2,21 @@
 // upgrade behavior, and a file an earlier upgrade detached.
 import { randomUUID } from "node:crypto";
 
-import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { expect } from "@cove-extensions/e2e";
+
+import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
-import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
+import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
 import {
   callbackSecret,
-  chooseUpgradeBehavior,
   deliver,
   deliveredRemoteId,
   deliveryNaming,
   placeForDelivery,
-  videoDetail,
-  videosIn,
   whisparrCaller,
-} from "../../lib/steps.mjs";
-import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
+} from "../../lib/delivery-steps.mjs";
+import { chooseUpgradeBehavior } from "../../lib/extension-state.mjs";
+import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 

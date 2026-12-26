@@ -2,6 +2,7 @@
 // folder in the instance's spelling, which it works out from a stated path or from a library path
 // that names the same directory as the instance's root. A path the instance cannot open links nothing
 // and the run still completes, so the evidence is the instance's own file rows.
+import { expect } from "@cove-extensions/e2e";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
@@ -16,16 +17,16 @@ import {
   LIBRARY_PATHS_SHOW,
   ROW_CHANGE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOTS,
   COVE_SHARED,
   SETTINGS_PAGE_PATH,
   SETUP_CHECK_ROUTE,
 } from "../../lib/contract.mjs";
-import { followJob, monitoredMenu, visit } from "../../lib/steps.mjs";
+import { followJob } from "../../lib/job-steps.mjs";
+import { monitoredMenu, monitorStudio, visit } from "../../lib/page-steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
-import { monitorStudio } from "../../lib/page-steps.mjs";
 import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
 
 /** The one directory the instance's root names, as each product spells it. */
