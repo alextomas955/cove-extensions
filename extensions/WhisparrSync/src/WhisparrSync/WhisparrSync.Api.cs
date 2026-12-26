@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
@@ -32,6 +33,8 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(endpoints);
 
         SettingsEndpoints.Map(Slice());
+        ImportBannerEndpoints.Map(Slice());
+        FolderMappingEndpoints.Map(Slice());
         QualityProfileEndpoints.Map(Slice());
         SetupEndpoints.Map(Slice());
         AccessEndpoints.Map(Slice());

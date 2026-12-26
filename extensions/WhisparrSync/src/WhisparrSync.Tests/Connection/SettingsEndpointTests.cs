@@ -3,7 +3,7 @@ using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
-namespace WhisparrSync.Tests.Api;
+namespace WhisparrSync.Tests.Connection;
 
 // What a save of the settings page keeps and what it clears.
 public sealed class SettingsEndpointTests

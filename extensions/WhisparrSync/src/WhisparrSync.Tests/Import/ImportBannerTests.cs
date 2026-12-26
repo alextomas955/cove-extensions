@@ -7,7 +7,7 @@ using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Api;
+namespace WhisparrSync.Tests.Import;
 
 // The files that were not imported, as the settings page lists them, dismisses them and tries them again.
 public sealed class ImportBannerTests

@@ -3,7 +3,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Api;
+namespace WhisparrSync.Tests.Addressing;
 
 // What the settings page says about each library path, and what it stores of the path a reader states.
 public sealed class FolderMappingRouteTests
