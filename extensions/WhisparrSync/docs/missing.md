@@ -23,8 +23,8 @@ is how many scenes you are missing. See [What the number means](#what-the-number
 **From Whisparr.** The tab asks Whisparr which scenes it has for that entity, and takes out the
 ones your library already has. The metadata source is not asked for a scene list at all.
 
-Whisparr has a studio's or a performer's scenes only after the entity is added to it, which the tab
-offers to do; see below.
+Whisparr has a studio's or a performer's scenes only after the entity is added to it. The tab offers
+to add it. See [An entity Whisparr does not have yet](#an-entity-whisparr-does-not-have-yet).
 
 Whisparr uses one metadata source, StashDB or ThePornDB, and the tab follows it. That source is
 what says which scene in Whisparr is which video in your library, so Cove must also have it
@@ -34,9 +34,9 @@ Cove's settings. Otherwise, ask an administrator to add the metadata server.
 
 ## An entity Whisparr does not have yet
 
-Whisparr has scenes only for an entity it has, so a studio or performer that is not in Whisparr has
-no list to compare against. The tab says, for example, _Whisparr does not have this studio. Add it to
-see which of its scenes you do not have._ and offers **Add to Whisparr…**.
+For a studio or performer that is not in Whisparr, the tab says, for example, _Whisparr does not
+have this studio. Add it to see which of its scenes you do not have._ and offers **Add to
+Whisparr…**.
 
 Select it and a panel opens under the button, with one row per way Whisparr can add the entity.
 Each row states what it does. Nothing is sent until you select a row. Press Escape or Tab, or select
@@ -56,9 +56,9 @@ in the Whisparr root folder that holds most of its files. If Cove cannot use tha
 no root folder, nothing is sent and the tab says why. See [Which root folder an add
 uses](./settings#which-root-folder-an-add-uses).
 
-A row Whisparr cannot carry out for this entity is left out of the panel. A studio gets all
-three. A performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers no
-new-releases scope for a performer.
+A row Whisparr cannot carry out for this entity is left out of the panel. A studio gets all three. A
+performer gets **Add without monitoring** and **Monitor all scenes**, because Whisparr Sync offers
+no new-releases scope for a performer.
 
 **Monitor all scenes asks you to confirm.** The confirmation says that new and older scenes that you do
 not have download when your indexers offer them, and that scenes on Whisparr's exclusion list stay
@@ -69,16 +69,14 @@ excluded. For a studio it also says that **Monitor new releases** does not stop 
 **Monitor new releases asks you to confirm too.** Whisparr adds every older scene to its exclusion
 list, and selecting **Monitor all scenes** later does not remove them.
 
-After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection. The two
-monitor rows do the same thing as the Whisparr button beside **Edit**; see
-[Monitor a studio or a performer](./monitoring).
+After **Add without monitoring** you monitor what you choose, one scene at a time or as a selection.
+The two monitor rows do the same thing as the Whisparr button beside **Edit**. See [Monitor a studio
+or a performer](./monitoring).
 
-After **Add without monitoring**, that Whisparr button is named **Whisparr: Unmonitored**, because
-Whisparr has the entity and monitors none of its scenes. Monitoring the entity from the button makes
-Whisparr want the scenes its catalog brings in from then on, and **Monitor all scenes** also
-monitors the scenes it already has. Without monitoring it, the button's menu still offers
-[Link my files](./monitoring#link-my-files), to link files you added since, and **Search all
-monitored**, to search for the scenes you monitored.
+After **Add without monitoring**, that button is named **Whisparr: Unmonitored**, because Whisparr
+has the entity and does not monitor it. Its menu still offers [Link my
+files](./monitoring#link-my-files), to link files you added since, and **Search all monitored**, to
+search for the scenes you monitored yourself.
 
 If Cove has no ID for the entity from the metadata source Whisparr uses, the tab says that instead:
 Whisparr cannot be told which entity it is, so there is nothing to add. Add the ID under **Remote
@@ -141,8 +139,9 @@ videos, a line above the cards counts them, such as _40 of your 153 videos have 
 
 ## What each card says
 
-Each card carries the scene's cover, title, release date, studio, performers and description. A row the source gave no value for is left out rather
-than drawn empty. A scene with no cover gets a placeholder tile carrying the title.
+Each card carries the scene's cover, title, release date, studio, performers and description. A row
+the source gave no value for is left out. A scene with no cover gets a placeholder tile carrying the
+title.
 
 The pill at the bottom left of each card says what Whisparr has for that scene:
 
@@ -184,8 +183,9 @@ queue does not answer, each card shows **Monitored** or **Unmonitored**.
 The cover and the title are links. Select either and the scene opens at the metadata source, in a
 new tab. The checkbox and the buttons act on the card where they are.
 
-A card for a scene Whisparr has also carries a link icon, the last one at the bottom right. Select it
-to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in Whisparr_. It uses the **Whisparr web address** from the [settings](./settings#connection).
+A card for a scene Whisparr has also carries a link icon, the last one at the bottom right. Select
+it to open the scene's own page in Whisparr, in a new tab. Its name is _Open \<title\> in Whisparr_.
+It uses the **Whisparr web address** from the [settings](./settings#connection).
 
 This works on both sources. Each one shows its scenes only to a reader signed in to it, so if you
 open a link without an account there, you land on that site's sign-in page instead of the scene.
@@ -220,8 +220,8 @@ search, but Cove could not confirm it._, look in Whisparr before you search agai
 accepted a search that Cove could not
 confirm](./troubleshooting#whisparr-accepted-a-search-that-cove-could-not-confirm).
 
-If you select **Search** on a scene Whisparr does not have, the card says _Monitor this scene first._
-rather than reporting a failure. The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
+If you select **Search** on a scene Whisparr does not have, the card says _Monitor this scene
+first._ The card reads **Not added**, and the scene leaves the list once the tab has read Whisparr
 again.
 
 **Monitor** and **Search** send nothing for a scene you excluded in Whisparr. The card says _This
@@ -315,9 +315,8 @@ keyboard focus to it, for the reason.
 
 Where the cards stay on screen under a reason, **Monitor all listed** stays available.
 
-The run works from the search and the filters in force, not from the page you are on, so it
-covers every page of the narrowed list. Your browser sends no list of scenes: Cove works out the same
-set on the server that it drew for you.
+The run works from the search and the filters in force, not from the page you are on, so it covers
+every page of the narrowed list.
 
 It runs in the background, one job, named such as **[Whisparr Sync] Monitor every listed scene,
 Vixen**. It reports the same counts a selection's run reports. While it runs, every card in that
@@ -334,10 +333,10 @@ the scenes you excluded. The job is recorded as failed and its result reads _Not
 Cove could not read the list of scenes. Try again._ Select **Monitor all listed** again once the
 list reads.
 
-**Unmonitor all listed**, beside it, undoes **Monitor all listed**. It stops Whisparr wanting every scene the list
-currently shows. The scenes stay in Whisparr and nothing is deleted. It asks you to confirm the same
-way, covers the same scenes, is unavailable at the same times, and reports the same counts with
-"unmonitored".
+**Unmonitor all listed**, beside it, undoes **Monitor all listed**. It stops Whisparr wanting every
+scene the list currently shows. The scenes stay in Whisparr and nothing is deleted. It asks you to
+confirm the same way, covers the same scenes, is unavailable at the same times, and reports the same
+counts with "unmonitored".
 
 ## Narrow the list
 

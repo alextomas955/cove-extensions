@@ -20,8 +20,8 @@ it, and after each action.
 
 ## What the tab says
 
-The scene's state is at the top right: Monitored, Unmonitored, Not added, Excluded or Unknown. When
-Whisparr has the scene, the tab shows these facts:
+The scene's state is at the top right: **Monitored**, **Unmonitored**, **Not added**, **Excluded**,
+**Unknown** or **No usable ID**. When Whisparr has the scene, the tab shows these facts:
 
 | Fact                | What it is                                                                |
 | ------------------- | ------------------------------------------------------------------------- |
@@ -33,9 +33,9 @@ A fact with nothing to show is left out. Without **File quality**, Whisparr has 
 A **Quality profile** with no **Upgrades until** does not allow upgrades.
 
 While the scene is in Whisparr's download queue, the tab shows its progress, such as **Downloading**
-and **45%** over a bar, or **Queued**. The [Missing tab](./missing#what-each-card-says) lists what each
-word means. **Search** is not shown during that time, except after
-**Download failed** or **Import failed**.
+and **45%** over a bar, or **Queued**. The [Missing tab](./missing#what-each-card-says) lists what
+each word means. **Search** is not shown during that time, except after **Download failed** or
+**Import failed**.
 
 **Open in Whisparr**, at the bottom, opens the scene's own page in Whisparr in a new tab. The link
 uses the **Whisparr web address** from the [settings](./settings#connection).
@@ -153,19 +153,20 @@ scenes off the list again. It does not monitor them again.
 
 ### What the selection run reports
 
-What you choose runs as one background job. Its progress and its result appear in **Settings → Operations →
-Jobs**. With **Show Whisparr status** on, each selected card's badge reads **Working** until the job
-ends, then shows the scene's new state. **Settings → Operations → Jobs** names the row you chose and how many
-scenes you selected, such as **[Whisparr Sync] Search, 3 scenes**.
+What you choose runs as one background job. Its progress and its result appear in **Settings →
+Operations → Jobs**, under the row you chose and how many scenes you selected, such as **[Whisparr
+Sync] Search, 3 scenes**. With **Show Whisparr status** on, each selected card's badge reads
+**Working** until the job ends, then shows the scene's new state.
 
 When the job ends, the entry's line counts the selection with the row's own verb, such as _10 scenes
-added, 2 already in Whisparr, 1 skipped, 1 failed._ A zero after the first figure is left out.
-Search ends with how many scenes Whisparr is searching for, such as _Whisparr is searching for 3
-scenes._ For Add, "already" is a scene Whisparr already has. For Monitor and Unmonitor, it is a
-scene already in that state, such as _2 already monitored_, and nothing is sent for it. For Exclude,
-it is a scene already on its exclusion list and not monitored, and nothing is sent for it. An
-excluded scene that Whisparr still monitors is unmonitored and counts as _excluded_. For Remove
-exclusion, it is a scene not on that list.
+added, 2 already in Whisparr, 1 skipped, 1 failed._ A figure that is zero is left out, and when no
+scene was changed the line starts with a sentence such as _Nothing was added._ Search ends with how
+many scenes Whisparr is searching for, such as _Whisparr is searching for 3 scenes._ For Add,
+"already" is a scene Whisparr already has. For Monitor and Unmonitor, it is a scene already in that
+state, such as _2 already monitored_, and nothing is sent for it. For Exclude, it is a scene already
+on its exclusion list and not monitored, and nothing is sent for it. An excluded scene that Whisparr
+still monitors is unmonitored and counts as _excluded_. For Remove exclusion, it is a scene not on
+that list.
 
 A scene Whisparr excluded itself because of its release date counts as _excluded_ when you select
 **Exclude**. From then on it is your exclusion, so **Add my scenes** and **Sync library to Whisparr**
@@ -187,20 +188,18 @@ The entry also counts every scene in the selection by outcome:
 
 Nothing is sent to Whisparr for a scene your Cove account cannot see.
 
-A scene selected twice is acted on once. The entry names no scene: it reports counts, so nothing it
-holds grows with the size of your selection.
+The entry reports counts and names no scene.
 
 ### The two limits
 
-One gesture is bounded, and which limit applies depends on the row.
+How many scenes you can act on at once depends on the row.
 
 | Rows             | Limit       |
 | ---------------- | ----------- |
 | 1, 2, 3, 5 and 6 | 1000 scenes |
 | 4, Search        | 100 scenes  |
 
-Search has the lower limit because its cost multiplies outside Cove: one request becomes one search
-per scene against every indexer Whisparr has.
+Search has the lower limit because Whisparr searches every indexer it has for each scene.
 
 The panel states the limit before you select anything. With more than 100 scenes selected,
 **Search** is unavailable and says _Select 100 or fewer scenes to search._ The other rows still

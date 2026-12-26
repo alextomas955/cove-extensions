@@ -318,7 +318,7 @@ after you save the setting are linked. See
 
 Whisparr keeps each performer credited on a scene it has, but hides that performer from its
 **Performers** page. This choice sets which of those performers Cove lists there. Cove lists them at
-the end of each **Link my files** run for a studio or a performer, and soon after Whisparr reports a
+the end of each run that links a studio's or a performer's files, and soon after Whisparr reports a
 file it imported. A library sync lists none. See [Performers in the linked
 scenes](./linking#performers-in-the-linked-scenes).
 
@@ -580,7 +580,8 @@ it again.
 
 ### What the sync result says
 
-The result first counts the scenes, then the linked files. A figure that is zero is left out.
+The result first counts the scenes, then the linked files. A figure that is zero is left out. When
+no scene was added, the result starts with _Nothing was added._
 
 | Figure                    | What it counts                                                                                                                               |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
