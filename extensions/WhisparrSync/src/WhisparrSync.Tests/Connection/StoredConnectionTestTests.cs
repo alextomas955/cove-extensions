@@ -61,7 +61,7 @@ public sealed class StoredConnectionTestTests
     // answer any path with a page.
     [Theory]
     [InlineData(401, null, "", ConnectionFailureKind.KeyRejected)]
-    [InlineData(200, "text/html", "<html></html>", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData(200, "text/html", "<html></html>", ConnectionFailureKind.NotWhisparr)]
     [InlineData(
         200, "application/json", """{"appName":"Whisparr","version":"3.3.8.1097"}""",
         ConnectionFailureKind.VersionNotManaged)]

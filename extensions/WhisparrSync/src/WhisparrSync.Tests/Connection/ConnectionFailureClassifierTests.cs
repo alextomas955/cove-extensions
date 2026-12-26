@@ -37,14 +37,14 @@ public sealed class ConnectionFailureClassifierTests
     [Fact]
     public void ANotFoundWithNoContentTypeIsNotWhisparr()
         => Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(404, "", document: null)));
 
     [Fact]
     public void JsonThatDidNotParseIsNotWhisparr()
         => Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(
                     200,
@@ -58,7 +58,7 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("[1,2,3]")]
     public void JsonWithNoVersionIsNotWhisparr(string body)
         => Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(200, JsonContentType, WhisparrStatusDocument.Parse(body))));
 
@@ -73,7 +73,7 @@ public sealed class ConnectionFailureClassifierTests
         Assert.NotNull(document);
         Assert.Null(document.Version);
         Assert.Equal(
-            ConnectionFailureKind.NotTheWhisparrApi,
+            ConnectionFailureKind.NotWhisparr,
             ConnectionFailureClassifier.Classify(
                 ConnectionObservation.Answered(404, "application/problem+json; charset=utf-8", document)));
     }
@@ -128,11 +128,11 @@ public sealed class ConnectionFailureClassifierTests
     [InlineData("APPLICATION/JSON", ConnectionFailureKind.Connected)]
     [InlineData("application/problem+json; charset=utf-8", ConnectionFailureKind.Connected)]
     [InlineData("text/json", ConnectionFailureKind.Connected)]
-    [InlineData("text/html", ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData("text/html; charset=utf-8", ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData("", ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData(null, ConnectionFailureKind.NotTheWhisparrApi)]
-    [InlineData("not a media type at all", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData("text/html", ConnectionFailureKind.NotWhisparr)]
+    [InlineData("text/html; charset=utf-8", ConnectionFailureKind.NotWhisparr)]
+    [InlineData("", ConnectionFailureKind.NotWhisparr)]
+    [InlineData(null, ConnectionFailureKind.NotWhisparr)]
+    [InlineData("not a media type at all", ConnectionFailureKind.NotWhisparr)]
     public void AMediaTypeIsJudgedOnItsMediaTypeAlone(
         string? contentType, ConnectionFailureKind expected)
         => Assert.Equal(

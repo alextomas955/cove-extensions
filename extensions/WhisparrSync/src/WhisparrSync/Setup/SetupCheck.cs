@@ -228,7 +228,7 @@ internal sealed class SetupCheck(
             ConnectionFailureKind.NotConfigured => SetupFailureReason.NotConfigured,
             ConnectionFailureKind.Unreachable => SetupFailureReason.Unreachable,
             ConnectionFailureKind.KeyRejected => SetupFailureReason.KeyRejected,
-            ConnectionFailureKind.NotTheWhisparrApi => SetupFailureReason.NotWhisparr,
+            ConnectionFailureKind.NotWhisparr => SetupFailureReason.NotWhisparr,
             _ => SetupFailureReason.VersionNotManaged,
         };
     }

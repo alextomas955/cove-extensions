@@ -3696,7 +3696,7 @@
           "notConfigured",
           "unreachable",
           "keyRejected",
-          "notTheWhisparrApi",
+          "notWhisparr",
           "versionNotManaged"
         ]
       },

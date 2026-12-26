@@ -33,7 +33,7 @@ public enum ConnectionFailureKind
     KeyRejected,
 
     /// <summary>Something answered, but not as the Whisparr API.</summary>
-    NotTheWhisparrApi,
+    NotWhisparr,
 
     /// <summary>
     /// The Whisparr API answered, on a version this product does not manage. Only a version whose

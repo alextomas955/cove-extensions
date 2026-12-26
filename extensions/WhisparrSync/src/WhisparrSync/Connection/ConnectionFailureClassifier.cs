@@ -61,13 +61,13 @@ public static class ConnectionFailureClassifier
 
         if (!IsJsonMediaType(observation.ContentType))
         {
-            return ConnectionFailureKind.NotTheWhisparrApi;
+            return ConnectionFailureKind.NotWhisparr;
         }
 
         // A problem+json body reaches here, parses, and fails on the absent version.
         if (observation.Document is not { } document || string.IsNullOrWhiteSpace(document.Version))
         {
-            return ConnectionFailureKind.NotTheWhisparrApi;
+            return ConnectionFailureKind.NotWhisparr;
         }
 
         // A negative test, so it cannot mis-refuse a real Whisparr, whose appName is measured.
