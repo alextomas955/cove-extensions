@@ -7,13 +7,21 @@ import userEvent from "@testing-library/user-event";
 
 import {
   callsTo,
+  errorAnswer,
   type HostCall,
   hostCalls,
-  jsonResponse,
+  neverAnswers,
   onRoute,
   resetHost,
 } from "../common/lib/testHost";
-import { answerSetup, SETUP_READY, setupFailing } from "../common/lib/testSetup";
+import {
+  CONNECTION_CHANGED,
+  jobStatus,
+  SETUP_READY,
+  setupFailing,
+} from "../common/lib/testAnswers";
+import { answerSetup } from "../common/lib/testSetup";
+import type { BulkJobStatus } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -93,30 +101,19 @@ async function open(
 // after that test ends, and on a shared id it would read this test's status and open its own panel.
 let testIndex = 0;
 let jobId = "";
-const jobStatusRoute = () => `job-status/${jobId}`;
+const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
 
 beforeEach(() => {
   resetHost();
   testIndex++;
   jobId = `job-${testIndex}`;
-  onRoute("POST", BULK, () => jsonResponse({ jobId }, 202));
-  onRoute("GET", jobStatusRoute(), { id: jobId, status: "completed", entitiesTotal: 2 });
+  onRoute("POST", BULK, () => ({ jobId }));
+  onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
 });
 
 afterEach(() => {
   document.body.innerHTML = "";
 });
-
-// A refusal body carrying the instance's own words, which must not reach the reader.
-function aRefusalCarryingTheInstancesWords(): Promise<Response> {
-  return jsonResponse(
-    {
-      code: "SOMETHING_ELSE",
-      message: "System.InvalidOperationException: at Whisparr.Api.V3",
-    },
-    500,
-  );
-}
 
 // The menu describes the setup, so the read names no entity at all: a selection holds many, and the
 // one that happened to be first shapes nothing.
@@ -143,14 +140,7 @@ test("leaving without choosing returns the cancelled result and posts nothing", 
 });
 
 test("the panel opens at once with rows that cannot be pressed until the setup check answers", async () => {
-  onRoute(
-    "GET",
-    SETUP,
-    () =>
-      new Promise<Response>(() => {
-        // intentionally never resolved
-      }),
-  );
+  onRoute("GET", SETUP, neverAnswers);
 
   const { running } = await open("studios", [7]);
 
@@ -294,7 +284,7 @@ test("an empty selection opens nothing and posts nothing", async () => {
 
 test("no part of the refusal body reaches the sentence the reader is shown", async () => {
   answerSetup(SETUP_READY);
-  onRoute("POST", BULK, aRefusalCarryingTheInstancesWords);
+  onRoute("POST", BULK, errorAnswer(409, CONNECTION_CHANGED));
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
@@ -303,7 +293,7 @@ test("no part of the refusal body reaches the sentence the reader is shown", asy
   await screen.findByRole("menuitem", { name: BULK_CLOSE });
   expect(box()).toEqual(["Cove could not start the job", "Try again."]);
   const shown = document.body.textContent;
-  for (const word of ["InvalidOperationException", "Whisparr.Api.V3", "SOMETHING_ELSE", "500"]) {
+  for (const word of ["address changed", "Conflict", "CONNECTION_CHANGED", "409"]) {
     expect(shown, word).not.toContain(word);
   }
   await choose(BULK_CLOSE);
@@ -312,7 +302,7 @@ test("no part of the refusal body reaches the sentence the reader is shown", asy
 
 test("any other refusal of the whole gesture returns the cancelled result", async () => {
   answerSetup(SETUP_READY);
-  onRoute("POST", BULK, aRefusalCarryingTheInstancesWords);
+  onRoute("POST", BULK, errorAnswer(409, CONNECTION_CHANGED));
 
   const { running } = await open("studios", [7]);
   await choose(SCOPE_FUTURE_SCENES);
@@ -466,14 +456,10 @@ test("a failed setup check is stated, and nothing is offered", async () => {
   expect(posts()).toEqual([]);
 });
 
-function jobEnded(over: Record<string, unknown>) {
+function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   return {
+    ...jobStatus("completed"),
     id: jobId,
-    status: "completed",
-    progress: 1,
-    subTask: null,
-    error: null,
-    summary: null,
     entitiesTotal: 2,
     entitiesApplied: 2,
     entitiesRefused: 0,
@@ -528,7 +514,7 @@ test.each([
 );
 
 test("a run every selected entity took states nothing once it ends", async () => {
-  onRoute("GET", jobStatusRoute(), jobEnded({}));
+  onRoute("GET", jobStatusRoute(), jobEnded());
 
   await monitorTwoStudios();
   await runEnded();

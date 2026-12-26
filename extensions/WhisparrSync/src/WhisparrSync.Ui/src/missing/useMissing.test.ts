@@ -4,11 +4,23 @@
 import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { missingCard, missingPage } from "../common/lib/testMissing";
+import {
+  callsTo,
+  errorAnswer,
+  hostCalls,
+  neverAnswers,
+  onRoute,
+  resetHost,
+} from "../common/lib/testHost";
+import {
+  missingCard,
+  missingPage,
+  monitoringView,
+  permissionDenial,
+} from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
-import type { MissingPageView } from "../wire";
+import type { EntityMonitoringView, MissingBulkEnqueued, MissingPageView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -18,7 +30,7 @@ const FIRST_SCENE = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
 const SECOND_SCENE = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
 const MISSING = "entity/studio/42/missing";
-const STARTED = { jobId: "job-1", refusal: "none" };
+const STARTED: MissingBulkEnqueued = { jobId: "job-1", refusal: "none" };
 
 function pageAnswer(...cards: string[]): MissingPageView {
   return missingPage({ cards: cards.map((providerSceneId) => missingCard({ providerSceneId })) });
@@ -144,13 +156,11 @@ test("a refused monitor-all keeps its reason instead of going back to rest", asy
 // refusal before the reader has read it.
 test("a refusal the selection states holds back the reads Whisparr's arriving scenes start", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  onRoute("GET", "entity/studio/42/monitoring", {
-    kind: "studio",
-    present: true,
-    monitored: true,
-    refusal: "none",
-    scope: "allScenes",
-  });
+  onRoute(
+    "GET",
+    "entity/studio/42/monitoring",
+    monitoringView({ monitored: true, scope: "allScenes" }),
+  );
   onRoute(
     "GET",
     MISSING,
@@ -180,17 +190,9 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
   expect(result.current.state.bulk.kind).toBe("refused");
 });
 
-const STUDIO_READING = {
-  kind: "studio",
-  present: true,
-  monitored: false,
-  refusal: "none",
-  scope: null,
-};
-
 // Monitoring the studio from the header asks Whisparr for its scenes. A reading that failed carries
 // null, and nobody asked for anything.
-test.each([
+test.each<[string, Partial<EntityMonitoringView>, boolean]>([
   ["once Whisparr reads in the studio's scenes", { monitored: true, readsCatalogue: true }, true],
   [
     "not where that reading failed",
@@ -198,14 +200,14 @@ test.each([
     false,
   ],
 ])("follows the scenes Whisparr adds %s", async (_, answered, adding) => {
-  onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, readsCatalogue: false });
+  onRoute("GET", "entity/studio/42/monitoring", monitoringView({ readsCatalogue: false }));
   answerSetupReadAgain();
   const { result } = await mounted();
   await waitFor(() => {
     expect(result.current.state.entity?.readsCatalogue).toBe(false);
   });
 
-  onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, ...answered });
+  onRoute("GET", "entity/studio/42/monitoring", monitoringView(answered));
   act(() => {
     result.current.refresh();
   });
@@ -218,7 +220,7 @@ test.each([
 
 test("reads the list by itself once the studio was added in Whisparr", async () => {
   onRoute("GET", MISSING, missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/42/monitoring", { ...STUDIO_READING, present: false });
+  onRoute("GET", "entity/studio/42/monitoring", monitoringView({ present: false }));
   const client = createTestQueryClient();
   const { result } = renderHook(
     () => useMissing("studio", 42, { q: "", page: 1, perPage: 40, sort: null, filters: {} }),
@@ -230,7 +232,7 @@ test("reads the list by itself once the studio was added in Whisparr", async () 
   });
 
   onRoute("GET", MISSING, pageAnswer(FIRST_SCENE));
-  onRoute("GET", "entity/studio/42/monitoring", STUDIO_READING);
+  onRoute("GET", "entity/studio/42/monitoring", monitoringView());
   await act(() =>
     client.refetchQueries({
       predicate: ({ queryKey }) => JSON.stringify(queryKey).includes("onitoring"),
@@ -247,13 +249,11 @@ test("reads the list by itself once the studio was added in Whisparr", async () 
 // reads the interval makes while scenes arrive ask Whisparr again.
 test("once the count stops moving, a page turn reads the held list", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  onRoute("GET", "entity/studio/42/monitoring", {
-    kind: "studio",
-    present: true,
-    monitored: true,
-    refusal: "none",
-    scope: "allScenes",
-  });
+  onRoute(
+    "GET",
+    "entity/studio/42/monitoring",
+    monitoringView({ monitored: true, scope: "allScenes" }),
+  );
   onRoute(
     "GET",
     MISSING,
@@ -309,13 +309,9 @@ test("unmonitoring the whole list asks its own route and sends no scene", async 
 
 // A read in flight over content keeps the content, so the grid never blanks between pages.
 test("keeps the previous page on screen while the next one is read", async () => {
-  let releaseSecond: () => void = () => undefined;
+  const second = Promise.withResolvers<MissingPageView>();
   onRoute("GET", MISSING, (call) =>
-    call.query.get("page") === "2"
-      ? new Promise<Response>((resolve) => {
-          releaseSecond = () => void jsonResponse(pageAnswer(SECOND_SCENE)).then(resolve);
-        })
-      : jsonResponse(pageAnswer(FIRST_SCENE)),
+    call.query.get("page") === "2" ? second.promise : pageAnswer(FIRST_SCENE),
   );
   const hook = await mounted();
 
@@ -332,7 +328,7 @@ test("keeps the previous page on screen while the next one is read", async () =>
   });
 
   act(() => {
-    releaseSecond();
+    second.resolve(pageAnswer(SECOND_SCENE));
   });
   await waitFor(() => {
     expect(hook.result.current.state.view?.cards[0].providerSceneId).toBe(SECOND_SCENE);
@@ -340,7 +336,7 @@ test("keeps the previous page on screen while the next one is read", async () =>
 });
 
 test("does not keep another entity's page on screen while this one is read", async () => {
-  onRoute("GET", "entity/studio/43/missing", () => new Promise<Response>(() => undefined));
+  onRoute("GET", "entity/studio/43/missing", neverAnswers);
   const hook = await mounted();
 
   hook.rerender({ coveId: 43, page: 1 });
@@ -401,7 +397,7 @@ test("a Refresh whose fresh read fails asks Whisparr again on the retry", async 
   let reads = 0;
   onRoute("GET", MISSING, () => {
     reads += 1;
-    return reads === 2 ? jsonResponse(null, 503) : jsonResponse(pageAnswer());
+    return reads === 2 ? errorAnswer(503) : pageAnswer();
   });
   const hook = await mounted();
 
@@ -427,7 +423,7 @@ test("a Refresh whose fresh read fails asks Whisparr again on the retry", async 
 // Reading again needs the same permission, so a retry would be refused too and only delay the
 // sentence that says why.
 test("a page read Cove refuses for want of a permission is sent once", async () => {
-  onRoute("GET", MISSING, () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+  onRoute("GET", MISSING, errorAnswer(403, permissionDenial("videos.read")));
   // Cove's client retries every failed read once unless the query says otherwise.
   const client = createTestQueryClient();
   client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } });

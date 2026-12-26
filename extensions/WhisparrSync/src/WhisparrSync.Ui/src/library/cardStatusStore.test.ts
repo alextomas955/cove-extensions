@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { LibraryCardReading, LibraryStatusView } from "../wire";
-import {
-  callsTo,
-  type HostCall,
-  hostCalls,
-  jsonResponse,
-  onRoute,
-  resetHost,
-} from "../common/lib/testHost";
+import { callsTo, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { libraryStatus } from "../common/lib/testAnswers";
 
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 
@@ -51,10 +45,8 @@ afterEach(() => {
   releases = [];
 });
 
-function answering(
-  view: Partial<LibraryStatusView> & Pick<LibraryStatusView, "rows" | "refusal">,
-): void {
-  onRoute("POST", STATUS, { kind: "studio", moreNotAnswered: false, ...view });
+function answering(view: Partial<LibraryStatusView>): void {
+  onRoute("POST", STATUS, libraryStatus({ kind: "studio", ...view }));
 }
 
 test("a card nobody registered has no reading, so the badges are silent until asked for", () => {
@@ -193,7 +185,7 @@ function truncatingAt(perPage: number, refusal: LibraryStatusView["refusal"] = "
   return (call: HostCall) => {
     const asked = (call.body as { coveIds: number[] }).coveIds;
     const answered = asked.slice(0, perPage);
-    const view: LibraryStatusView = {
+    return libraryStatus({
       kind: "studio",
       rows: answered.map((coveId) => ({
         coveId,
@@ -201,8 +193,7 @@ function truncatingAt(perPage: number, refusal: LibraryStatusView["refusal"] = "
       })),
       refusal,
       moreNotAnswered: answered.length < asked.length,
-    };
-    return jsonResponse(view);
+    });
   };
 }
 

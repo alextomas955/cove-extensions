@@ -4,8 +4,8 @@ import { createElement } from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { lineFor, viewOf } from "../common/lib/testImportBanner";
+import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { bannerLineFor, bannerOf } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../wire";
@@ -23,7 +23,7 @@ const IMPORTED = "a.mp4 is in your Cove library.";
 const NOT_TRIED = "Cove did not try a.mp4 again. It is no longer listed here.";
 
 const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
-const NOTHING: ImportBannerView = viewOf();
+const NOTHING: ImportBannerView = bannerOf();
 
 const refused = (
   path: string,
@@ -32,7 +32,7 @@ const refused = (
 ): ImportBannerPathLine => ({ path, cause, canRetry: true, hasSceneId: true, ...more });
 
 const listing = (...newestPaths: ImportBannerPathLine[]): ImportBannerView =>
-  viewOf({ root: "/media", countSinceLastSuccess: newestPaths.length, newestPaths });
+  bannerOf({ root: "/media", countSinceLastSuccess: newestPaths.length, newestPaths });
 
 function show(props: Partial<ImportBannerProps>) {
   return render(
@@ -103,7 +103,7 @@ test.each([
 
 test("Try again on a failed check reads the list again", async () => {
   const user = mount(NOTHING);
-  onRoute("GET", "import/banner", () => jsonResponse({}, 500));
+  onRoute("GET", "import/banner", errorAnswer(500));
 
   await user.click(await screen.findByRole("button", { name: "Try again" }));
 
@@ -131,7 +131,7 @@ test("a list that could not be read again stays, with a notice and its own Try a
 
 test("files of every root folder stand under the reason they share, with its next step", () => {
   show({
-    view: viewOf(
+    view: bannerOf(
       {
         root: "/media",
         countSinceLastSuccess: 2,
@@ -216,10 +216,15 @@ test.each([
 });
 
 test.each([
-  ["a root folder with more refusals than files", viewOf(lineFor("/media", 3, 2)), CARD, "More"],
+  [
+    "a root folder with more refusals than files",
+    bannerOf(bannerLineFor("/media", 3, 2)),
+    CARD,
+    "More",
+  ],
   [
     "a record the catch-up passed over",
-    { ...viewOf(lineFor("/media", 2, 2)), recordsContained: 1 },
+    { ...bannerOf(bannerLineFor("/media", 2, 2)), recordsContained: 1 },
     CARD,
     "More",
   ],
@@ -238,7 +243,7 @@ test.each([
 });
 
 test("a card that lists every file says nothing about others", () => {
-  show({ view: viewOf(lineFor("/media", 2, 2)) });
+  show({ view: bannerOf(bannerLineFor("/media", 2, 2)) });
 
   expect(screen.getByRole("region", { name: CARD }).textContent).not.toContain("not listed here");
 });
@@ -261,7 +266,7 @@ test("while one file runs again its button says so, and no other file offers Try
 });
 
 test("Dismiss all asks first, then clears what the server recorded and takes the card off the screen", async () => {
-  const view = viewOf(lineFor("/media", 2, 1));
+  const view = bannerOf(bannerLineFor("/media", 2, 1));
   onRoute("POST", "import/banner/dismiss", NOTHING);
   const user = mount(view);
 
@@ -278,7 +283,7 @@ test("Dismiss all asks first, then clears what the server recorded and takes the
 });
 
 test("Cancel in front of Dismiss all clears nothing", async () => {
-  const user = mount(viewOf(lineFor("/media", 2, 1)));
+  const user = mount(bannerOf(bannerLineFor("/media", 2, 1)));
 
   await user.click(await screen.findByRole("button", { name: "Dismiss all" }));
   await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -289,7 +294,7 @@ test("Cancel in front of Dismiss all clears nothing", async () => {
 });
 
 test("a dismiss that got no answer says so on the card, until a file is tried again", async () => {
-  onRoute("POST", "import/banner/dismiss", () => jsonResponse({}, 500));
+  onRoute("POST", "import/banner/dismiss", errorAnswer(500));
   onRoute("POST", "import/banner/retry", {
     outcome: "inLibrary",
     banner: listing(refused("/media/b.mp4", "unreadable")),
@@ -342,7 +347,7 @@ test("a file held for a metadata server says so under the file", async () => {
 });
 
 test("a Try again that got no answer says so under the file", async () => {
-  onRoute("POST", "import/banner/retry", () => jsonResponse({}, 500));
+  onRoute("POST", "import/banner/retry", errorAnswer(500));
   const user = mount(RETRYABLE);
 
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));

@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import { MARKER_NOT_LINKED, STATE_MONITORED, STATE_STATUS_UNKNOWN } from "../common/ui/copy";
 import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { libraryStatus } from "../common/lib/testAnswers";
 import type { LibraryStatusView } from "../wire";
 import {
   WhisparrPerformerCardBadge,
@@ -34,14 +35,8 @@ afterEach(() => {
 });
 
 function answering(rows: LibraryStatusView["rows"], source?: LibraryStatusView["source"]): void {
-  for (const kind of ["studio", "video", "performer"]) {
-    onRoute("POST", `library/${kind}/status`, {
-      kind: "studio",
-      rows,
-      refusal: "none",
-      moreNotAnswered: false,
-      source,
-    });
+  for (const kind of ["studio", "video", "performer"] as const) {
+    onRoute("POST", `library/${kind}/status`, libraryStatus({ kind, rows, source }));
   }
 }
 
@@ -176,12 +171,7 @@ test.each([
   ["on a page with no status row", false, "instanceUnreachable"],
   ["while nothing is connected", true, "noInstanceConnected"],
 ] as const)("a card gives its empty line up %s", async (_where, onAListPage, refusal) => {
-  onRoute("POST", "library/video/status", {
-    kind: "video",
-    rows: [],
-    refusal,
-    moreNotAnswered: false,
-  });
+  onRoute("POST", "library/video/status", libraryStatus({ refusal }));
   showBadges();
   const release = onAListPage ? registerStatusRow("video") : () => undefined;
 

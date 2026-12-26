@@ -4,10 +4,14 @@ import { createElement } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
 import { READ_IS_STALE } from "../common/ui/copy";
-import type { FolderAgreementRootLine, FolderAgreementView } from "../wire";
+import type {
+  FolderAgreementRootLine,
+  FolderAgreementView,
+  FolderMappingSaveResult,
+} from "../wire";
 import {
   FOLDER_AGREEMENT_NEEDS_A_PATH,
   FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
@@ -35,20 +39,20 @@ const MAPPINGS = "addressing/folder-mappings";
 // GET answers taken in order, so a re-read can answer differently from the first read.
 let reads: (FolderAgreementView | Error)[] = [];
 
-let saves: Record<string, unknown> = {};
+let saves: Partial<Record<string, FolderMappingSaveResult | Promise<FolderMappingSaveResult>>> = {};
 
 beforeEach(() => {
   resetHost();
   onRoute("GET", MAPPINGS, () => {
     const answer = reads.shift();
     if (answer === undefined) return Promise.reject(new Error("no read arranged"));
-    return answer instanceof Error ? Promise.reject(answer) : jsonResponse(answer);
+    return answer instanceof Error ? Promise.reject(answer) : answer;
   });
   onRoute("PUT", MAPPINGS, (call) => {
     const root = (call.body as { coveRoot: string }).coveRoot;
     const answer = saves[root];
     if (answer === undefined) return Promise.reject(new Error(`no save arranged for ${root}`));
-    return Promise.resolve(answer).then((value) => jsonResponse(value));
+    return answer;
   });
 });
 
@@ -256,12 +260,8 @@ test("each row's controls name the folder they act on", async () => {
 
 test("a folder nothing resolved for and one whose path works show a field each", async () => {
   reads = [viewOf(lineFor("/archive"), settledLineFor("/media", "/data/media"))];
-  let settle: (result: unknown) => void = () => undefined;
-  saves = {
-    "/archive": new Promise((resolve) => {
-      settle = resolve;
-    }),
-  };
+  const save = Promise.withResolvers<FolderMappingSaveResult>();
+  saves = { "/archive": save.promise };
 
   const page = await mount();
   await press(page.user, page.changeFor("/media"));
@@ -273,7 +273,7 @@ test("a folder nothing resolved for and one whose path works show a field each",
 
   expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBe("true");
 
-  settle({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/archive"] });
+  save.resolve({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/archive"] });
 
   await waitFor(() => {
     expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();
@@ -438,12 +438,8 @@ test("a save that resolved removes its own prompt and leaves the other standing"
 
 test("the field and the control cannot act while that folder's save is in flight", async () => {
   reads = [viewOf(lineFor("/media"))];
-  let settle: (result: unknown) => void = () => undefined;
-  saves = {
-    "/media": new Promise((resolve) => {
-      settle = resolve;
-    }),
-  };
+  const save = Promise.withResolvers<FolderMappingSaveResult>();
+  saves = { "/media": save.promise };
 
   const page = await mount();
   await typeInto(page, "/media", "/data/media");
@@ -453,7 +449,7 @@ test("the field and the control cannot act while that folder's save is in flight
   expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBe("true");
   expect(page.promptFor("/media")?.querySelector("svg.animate-spin")).not.toBeNull();
 
-  settle({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] });
+  save.resolve({ outcome: "refused", refusal: "nothingResolved", tried: ["/data/media"] });
 
   await waitFor(() => {
     expect(page.saveFor("/media")?.getAttribute("aria-disabled")).toBeNull();

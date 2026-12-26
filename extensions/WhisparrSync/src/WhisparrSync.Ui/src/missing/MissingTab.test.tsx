@@ -4,19 +4,34 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { missingCard, missingPage, YEAR } from "../common/lib/testMissing";
-import { withQueryClient } from "../common/lib/testQueryClient";
 import {
-  answerSetupReadAgain,
-  createSetupQueryClient,
+  callsTo,
+  errorAnswer,
+  hostCalls,
+  neverAnswers,
+  onRoute,
+  resetHost,
+} from "../common/lib/testHost";
+import {
+  FULL_ACCESS,
+  jobStatus,
+  missingCard,
+  missingPage,
+  monitoringView,
+  permissionDenial,
   SETUP_READY,
   setupFailing,
-} from "../common/lib/testSetup";
+  SOURCE_UNREACHABLE,
+  YEAR,
+} from "../common/lib/testAnswers";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMissingPageQueryKey,
   type AccessView,
   type MissingPageView,
+  type MissingSceneActionResult,
+  type MissingTrackResult,
   type MonitorScope,
   type SetupCheckView,
 } from "../wire";
@@ -192,16 +207,10 @@ function tabOver(
   scope: MonitorScope = "allScenes",
   address = "/studios/7",
   setup: SetupCheckView = SETUP_READY,
-  access: AccessView = { canChangeWhisparr: true, canOpenSettings: true },
+  access: AccessView = FULL_ACCESS,
 ) {
   onRoute("GET", "entity/studio/7/missing", view);
-  onRoute("GET", "entity/studio/7/monitoring", {
-    kind: "studio",
-    present: true,
-    monitored: true,
-    refusal: "none",
-    scope,
-  });
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ monitored: true, scope }));
   window.history.replaceState({}, "", address);
   render(
     withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup, access)),
@@ -235,12 +244,10 @@ test("Refresh reads the instance's list again, and the first read takes the held
   };
   tabOver(missingPage({ ...arriving, instanceCatalogueCount: 340 }));
   onRoute("GET", "entity/studio/7/missing", (call) =>
-    jsonResponse(
-      missingPage({
-        ...arriving,
-        instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
-      }),
-    ),
+    missingPage({
+      ...arriving,
+      instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+    }),
   );
 
   expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
@@ -314,12 +321,10 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
   onRoute("GET", MISSING, (call) =>
-    jsonResponse(
-      missingPage({
-        ...ARRIVING,
-        instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
-      }),
-    ),
+    missingPage({
+      ...ARRIVING,
+      instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+    }),
   );
   expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
 
@@ -332,14 +337,7 @@ test("reads the list again on its own, from the instance, while Whisparr is stil
 function studioNotAsked(): { asked: boolean } {
   const whisparr = { asked: false };
   onRoute("GET", "entity/studio/7/monitoring", () =>
-    jsonResponse({
-      kind: "studio",
-      present: true,
-      monitored: false,
-      refusal: "none",
-      scope: null,
-      readsCatalogue: whisparr.asked,
-    }),
+    monitoringView({ readsCatalogue: whisparr.asked }),
   );
   return whisparr;
 }
@@ -350,9 +348,9 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
     missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
   tabOver(listing(2));
   const whisparr = studioNotAsked();
-  onRoute("POST", "entity/studio/7/missing/track", () => {
+  onRoute("POST", "entity/studio/7/missing/track", (): MissingTrackResult => {
     whisparr.asked = true;
-    return jsonResponse({ outcome: "added" });
+    return { outcome: "added" };
   });
 
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
@@ -526,18 +524,13 @@ test("no count is stated before the first read answers", async () => {
 });
 
 test.each([
-  [
-    "the source did not answer",
-    () => jsonResponse(missingPage({ refusal: "providerUnreachable" })),
-  ],
-  ["Cove's own route failed", () => jsonResponse(null, 500)],
+  ["the source did not answer", missingPage({ refusal: "providerUnreachable" })],
+  ["Cove's own route failed", errorAnswer(500)],
 ])("a search whose read failed states no count and can still be changed: %s", async (_, answer) => {
   const user = userEvent.setup();
   tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=sea");
   onRoute("GET", MISSING, (call) =>
-    call.query.get("q") === "sea"
-      ? answer()
-      : jsonResponse(missingPage({ cards: [CARD], catalogueSize: 12 })),
+    call.query.get("q") === "sea" ? answer : missingPage({ cards: [CARD], catalogueSize: 12 }),
   );
 
   expect(await screen.findByRole("alert")).toBeDefined();
@@ -553,11 +546,11 @@ test.each([
 test("while a search is read, its count is not stated and no page of it is asked for", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 412 }));
-  const answer = Promise.withResolvers<Response>();
+  const answer = Promise.withResolvers<MissingPageView>();
   onRoute("GET", MISSING, (call) =>
     call.query.get("q") === "sea"
       ? answer.promise
-      : jsonResponse(missingPage({ cards: [CARD], catalogueSize: 412 })),
+      : missingPage({ cards: [CARD], catalogueSize: 412 }),
   );
   expect(await screen.findByText("412 in all")).toBeDefined();
 
@@ -569,7 +562,7 @@ test("while a search is read, its count is not stated and no page of it is asked
   await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(lastRead()).toBe("page=1&perPage=40&q=sea");
 
-  answer.resolve(await jsonResponse(missingPage({ cards: [CARD], catalogueSize: 3 })));
+  answer.resolve(missingPage({ cards: [CARD], catalogueSize: 3 }));
   expect(await screen.findByText("3 in all")).toBeDefined();
 });
 
@@ -577,7 +570,7 @@ test("while the next page is read, the count stays", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 412 }));
   await screen.findByText("412 in all");
-  onRoute("GET", MISSING, () => new Promise<Response>(() => undefined));
+  onRoute("GET", MISSING, neverAnswers);
 
   await user.click(screen.getByRole("button", { name: "Next page" }));
 
@@ -663,9 +656,7 @@ test.each([
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a list read refused for want of the Videos view permission says so alone, with no Refresh", async () => {
   tabOver(missingPage());
-  onRoute("GET", "entity/studio/7/missing", () =>
-    jsonResponse({ title: "Forbidden", status: 403 }, 403),
-  );
+  onRoute("GET", "entity/studio/7/missing", errorAnswer(403, permissionDenial("videos.read")));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Your Cove account cannot read this list. It needs the Videos view permission.",
@@ -688,9 +679,7 @@ test("a refused read after a page landed takes away the pager and the gap line t
   answerSetupReadAgain(SETUP_READY);
   expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
   expect(screen.getByRole("button", { name: "Next page" })).toBeDefined();
-  onRoute("GET", "entity/studio/7/missing", () =>
-    jsonResponse({ title: "Forbidden", status: 403 }, 403),
-  );
+  onRoute("GET", "entity/studio/7/missing", errorAnswer(403, permissionDenial("videos.read")));
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
@@ -718,7 +707,7 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
   });
   tabOver(onePage);
   onRoute("GET", "entity/studio/7/missing", (call) =>
-    call.query.get("fresh") === "true" ? jsonResponse(null, 500) : jsonResponse(onePage),
+    call.query.get("fresh") === "true" ? errorAnswer(500) : onePage,
   );
 
   expect(await screen.findByText(CARD.title)).toBeDefined();
@@ -740,7 +729,7 @@ const NEIGHBOUR = missingCard({
 test("a press waits on its own card alone, and a refusal puts that card back as it was", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
-  const answer = Promise.withResolvers<Response>();
+  const answer = Promise.withResolvers<MissingSceneActionResult>();
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, () => answer.promise);
 
   const [pressed, neighbour] = await screen.findAllByRole("article");
@@ -755,7 +744,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(neighbour)).toBeNull();
 
-  answer.resolve(await jsonResponse({ state: "notAdded", refusal: "instanceRefused" }));
+  answer.resolve({ state: "notAdded", refusal: "instanceRefused" });
 
   expect(
     await within(pressed).findByText(
@@ -780,7 +769,7 @@ function selectionBar(): HTMLElement {
 test("a run that was not started says why in the selection bar, and above the cards once nothing is ticked", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: null, refusal: "providerUnreachable" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, SOURCE_UNREACHABLE);
 
   await monitorTheSelection(user);
 
@@ -797,18 +786,16 @@ test("a run that left scenes unchanged says how many in the selection bar, which
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", {
-    id: "job-1",
-    status: "completed",
-    progress: 100,
-    subTask: null,
-    error: null,
-    summary: null,
-    entitiesTotal: 3,
-    entitiesApplied: 1,
-    entitiesRefused: 2,
-    entitiesPassedOver: 0,
-  });
+  onRoute(
+    "GET",
+    "job-status/job-1",
+    jobStatus("completed", {
+      entitiesTotal: 3,
+      entitiesApplied: 1,
+      entitiesRefused: 2,
+      entitiesPassedOver: 0,
+    }),
+  );
 
   await monitorTheSelection(user);
 
@@ -825,17 +812,15 @@ test("a run that left scenes unchanged says how many in the selection bar, which
 const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
 
 // The studio's list, which holds one more scene without its year filter than with it.
-function tabFilteredTo2024(wholeList: () => Promise<Response>): void {
+function tabFilteredTo2024(wholeList: () => MissingPageView | Promise<MissingPageView>): void {
   tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=year%3A2024");
   onRoute("GET", MISSING, (call) =>
     call.query.has("filters")
-      ? jsonResponse(
-          missingPage({
-            cards: [CARD],
-            catalogueSize: 1,
-            facets: [YEAR],
-          }),
-        )
+      ? missingPage({
+          cards: [CARD],
+          catalogueSize: 1,
+          facets: [YEAR],
+        })
       : wholeList(),
   );
 }
@@ -848,15 +833,8 @@ const WHOLE_LIST = missingPage({
 
 test("Monitor all listed waits for the list a cleared filter asks for, then confirms its count", async () => {
   const user = userEvent.setup();
-  let answer: () => void = () => undefined;
-  tabFilteredTo2024(
-    () =>
-      new Promise((resolve) => {
-        answer = () => {
-          void jsonResponse(WHOLE_LIST).then(resolve);
-        };
-      }),
-  );
+  const answer = Promise.withResolvers<MissingPageView>();
+  tabFilteredTo2024(() => answer.promise);
   await screen.findByText(CARD.title);
 
   await user.click(screen.getByRole("button", { name: "Remove filter: Year" }));
@@ -867,16 +845,16 @@ test("Monitor all listed waits for the list a cleared filter asks for, then conf
   await user.click(held);
   expect(screen.queryByRole("dialog")).toBeNull();
 
-  answer();
+  answer.resolve(WHOLE_LIST);
   await user.click(await screen.findByRole("button", { name: copy.MISSING_MONITOR_ALL }));
   expect(screen.getByRole("dialog").textContent).toContain(copy.monitorAllConfirmation(2));
 });
 
 test("a run over a filtered list marks no card once the filter is cleared", async () => {
   const user = userEvent.setup();
-  tabFilteredTo2024(() => jsonResponse(WHOLE_LIST));
+  tabFilteredTo2024(() => WHOLE_LIST);
   onRoute("POST", `${MISSING}/monitor-all`, { jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", { id: "job-1", status: "running" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
   await screen.findByText(CARD.title);
 
   await user.click(screen.getByRole("button", { name: copy.MISSING_MONITOR_ALL }));
@@ -1015,7 +993,7 @@ test("a refused add names the page's source, and opening the panel again clears 
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
   expect(await screen.findByText(refusal)).toBeDefined();
 
-  onRoute("GET", "entity/studio/7/missing/entry", () => jsonResponse(null, 500));
+  onRoute("GET", "entity/studio/7/missing/entry", errorAnswer(500));
   await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
 
   expect(
@@ -1047,7 +1025,7 @@ test("an add Whisparr took and Cove could not confirm says so and reads the tab 
 test("an open confirmation stays when a read of the page answers that nothing is connected", async () => {
   const user = userEvent.setup();
   onRoute("GET", MISSING, missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/monitoring", { kind: "studio", refusal: "none" });
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ present: false }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["monitorAllScenes"] });
   window.history.replaceState({}, "", "/studios/7");
   const client = createSetupQueryClient(SETUP_READY);
@@ -1072,7 +1050,7 @@ test("an open confirmation stays when a read of the page answers that nothing is
 test("while the add options are read, Add to Whisparr… cannot be pressed again and says why", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/missing/entry", () => new Promise<Response>(() => undefined));
+  onRoute("GET", "entity/studio/7/missing/entry", neverAnswers);
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
 
@@ -1098,9 +1076,7 @@ test("a page that names no studio, performer or tag says so", () => {
 test("a search that matches nothing offers Clear search, which reads the list without it", async () => {
   tabOver(missingPage(), "allScenes", "/studios/7?wsmQ=nothing");
   onRoute("GET", "entity/studio/7/missing", (call) =>
-    jsonResponse(
-      call.query.has("q") ? missingPage() : missingPage({ cards: [CARD], catalogueSize: 1 }),
-    ),
+    call.query.has("q") ? missingPage() : missingPage({ cards: [CARD], catalogueSize: 1 }),
   );
 
   await userEvent.setup().click(await screen.findByRole("button", { name: "Clear search" }));
@@ -1118,14 +1094,12 @@ test("a search and a facet that together match nothing offer to clear either", a
 test("an address past the end of the list opens the last page", async () => {
   tabOver(missingPage(), "allScenes", "/studios/7?wsmPage=7");
   onRoute("GET", "entity/studio/7/missing", (call) =>
-    jsonResponse(
-      call.query.get("page") === "7"
-        ? missingPage({ catalogueSize: 6 })
-        : missingPage({
-            cards: [CARD],
-            catalogueSize: 6,
-          }),
-    ),
+    call.query.get("page") === "7"
+      ? missingPage({ catalogueSize: 6 })
+      : missingPage({
+          cards: [CARD],
+          catalogueSize: 6,
+        }),
   );
 
   expect(await screen.findByText(CARD.title)).toBeDefined();

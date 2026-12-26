@@ -3,10 +3,23 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  callsTo,
+  errorAnswer,
+  neverAnswers,
+  onRoute,
+  resetHost,
+  type RouteAnswer,
+} from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { SETUP_READY, answerSetup, setupFailing, setupRenaming } from "../common/lib/testSetup";
-import type { SetupCheckView, WhisparrActivityView } from "../wire";
+import {
+  permissionDenial,
+  SETUP_READY,
+  setupFailing,
+  setupRenaming,
+} from "../common/lib/testAnswers";
+import { answerSetup } from "../common/lib/testSetup";
+import type { SetupCheckView } from "../wire";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
@@ -47,7 +60,7 @@ const WEBHOOK_FAILS = setupFailing({
 });
 
 function mount(
-  activity: WhisparrActivityView | (() => Promise<Response>),
+  activity: RouteAnswer<"GET", "activity">,
   setup?: SetupCheckView,
   canOpenSettings = true,
 ): void {
@@ -74,7 +87,7 @@ test("a set up instance states its queue and the last import", async () => {
 
 test("the values stay pending until the setup answers, so no notice replaces them", async () => {
   mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT });
-  onRoute("GET", "setup", () => new Promise<Response>(() => undefined));
+  onRoute("GET", "setup", neverAnswers);
 
   await screen.findByRole("link", { name: "Open settings" });
   await waitFor(() => {
@@ -136,7 +149,7 @@ test.each([
 
 test("a setup that could not be read is not shown as unfinished", async () => {
   mount({ queueCount: 3, lastImportAtUtc: null });
-  onRoute("GET", "setup", () => jsonResponse({}, 500));
+  onRoute("GET", "setup", errorAnswer(500));
 
   await screen.findByText("3 items");
   expect(rows()).toEqual(["Setup: Could not read", "Queue: 3 items", "Last import: None yet"]);
@@ -145,7 +158,7 @@ test("a setup that could not be read is not shown as unfinished", async () => {
 
 test("an account that may not read the setup gets one sentence and no way to the settings", async () => {
   mount({ queueCount: 3, lastImportAtUtc: null });
-  onRoute("GET", "setup", () => jsonResponse({}, 403));
+  onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
 
   await screen.findByText(
     "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
@@ -161,21 +174,12 @@ test("an account that may not read the setup gets one sentence and no way to the
 
 test("Try again reads the setup again, is unavailable meanwhile, and reads the queue after it", async () => {
   const user = userEvent.setup();
-  let answer: () => void = () => undefined;
+  const answer = Promise.withResolvers<SetupCheckView>();
   mount({ queueCount: null, lastImportAtUtc: null }, UNREACHABLE);
   const notice = await screen.findByRole("region", { name: "Cove could not reach Whisparr" });
   expect(notice.textContent).toContain("Check that Whisparr is running.");
   expect(await screen.findByRole("link", { name: "Open settings" })).toBeTruthy();
-  onRoute(
-    "POST",
-    "setup/read-again",
-    () =>
-      new Promise<Response>((resolve) => {
-        answer = () => {
-          void jsonResponse(SETUP_READY).then(resolve);
-        };
-      }),
-  );
+  onRoute("POST", "setup/read-again", () => answer.promise);
   onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null });
 
   await user.click(within(notice).getByRole("button", { name: "Try again" }));
@@ -183,14 +187,14 @@ test("Try again reads the setup again, is unavailable meanwhile, and reads the q
     name: "Try again. Cove is waiting for Whisparr.",
   });
   expect(waiting.getAttribute("aria-disabled")).toBe("true");
-  answer();
+  answer.resolve(SETUP_READY);
 
   expect(await screen.findByText("3 items")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Cove could not reach Whisparr" })).toBeNull();
 });
 
 test("a failed read while the setup is incomplete is not read again", async () => {
-  mount(() => jsonResponse({}, 500), NOT_CONNECTED);
+  mount(errorAnswer(500), NOT_CONNECTED);
 
   await screen.findByText("Whisparr is not connected");
   await act(() => Promise.resolve());
@@ -217,12 +221,8 @@ test("a queue not read while Whisparr was unreachable is read again once the set
 });
 
 test.each([
-  [
-    "Whisparr gave no count",
-    () => jsonResponse({ queueCount: null, lastImportAtUtc: null }),
-    "Last import: None yet",
-  ],
-  ["the route failed", () => jsonResponse({}, 500), "Last import: Could not read"],
+  ["Whisparr gave no count", { queueCount: null, lastImportAtUtc: null }, "Last import: None yet"],
+  ["the route failed", errorAnswer(500), "Last import: Could not read"],
 ])("a queue that was not read is not shown as empty: %s", async (_, reply, lastImport) => {
   mount(reply);
 
@@ -233,7 +233,7 @@ test.each([
 test("a queue route that keeps failing is asked at growing waits, then left", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    mount(() => jsonResponse({}, 500));
+    mount(errorAnswer(500));
     await screen.findAllByText("Could not read");
 
     for (const [wait, expectedReads] of [

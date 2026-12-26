@@ -8,6 +8,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
+import { libraryStatus } from "../common/lib/testAnswers";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -39,12 +40,15 @@ afterEach(() => {
 // A card registers straight through the store: it is the store the control shares with the cards,
 // not a card component, that carries the reason to it.
 async function anOnControlBesideABlankStudioCard(): Promise<HTMLElement> {
-  onRoute("POST", "library/studio/status", {
-    kind: "studio",
-    rows: [{ coveId: 1, reading: null }],
-    refusal: "instanceUnreachable",
-    moreNotAnswered: false,
-  });
+  onRoute(
+    "POST",
+    "library/studio/status",
+    libraryStatus({
+      kind: "studio",
+      rows: [{ coveId: 1, reading: null }],
+      refusal: "instanceUnreachable",
+    }),
+  );
   act(() => {
     teardowns.push(requestCardStatus("studio", 1));
     toggleLibraryStatus();
@@ -110,12 +114,13 @@ test("a page with no cards gets no display-mode sentence", async () => {
 
 test("a reason from a list page the reader has left is not stated on the next one", async () => {
   await anOnControlBesideABlankStudioCard();
-  onRoute("POST", "library/video/status", {
-    kind: "video",
-    rows: [{ coveId: 2, reading: { state: "monitored" } }],
-    refusal: "none",
-    moreNotAnswered: false,
-  });
+  onRoute(
+    "POST",
+    "library/video/status",
+    libraryStatus({
+      rows: [{ coveId: 2, reading: { state: "monitored" } }],
+    }),
+  );
 
   act(() => {
     teardowns.pop()?.();

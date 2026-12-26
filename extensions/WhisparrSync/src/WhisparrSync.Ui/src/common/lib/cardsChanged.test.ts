@@ -1,16 +1,17 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
 import type { BulkJobState } from "../../wire";
-import { callsTo, jsonResponse, onRoute, resetHost } from "./testHost";
+import { jobStatus } from "./testAnswers";
+import { callsTo, onRoute, resetHost } from "./testHost";
 
 vi.mock("@cove/runtime/api", () => import("./testHost"));
 
-function answeringJob(jobId: string, answers: { status: BulkJobState }[]): void {
+function answeringJob(jobId: string, answers: BulkJobState[]): void {
   onRoute("GET", `job-status/${jobId}`, () => {
     const answer = answers.shift();
     return answer === undefined
       ? Promise.reject(new Error("no job answer arranged"))
-      : jsonResponse(answer);
+      : jobStatus(answer, { id: jobId });
   });
 }
 
@@ -35,7 +36,7 @@ test("an announcement reaches every listener and carries what changed", () => {
 // A card read while the run is still going reports a state the next entity is about to leave.
 test("nothing is announced until the run has stopped", async () => {
   vi.useFakeTimers();
-  answeringJob("job-1", [{ status: "running" }, { status: "completed" }]);
+  answeringJob("job-1", ["running", "completed"]);
   const heard: string[] = [];
   const stop = onCardsChanged((kind) => heard.push(kind));
 
@@ -62,11 +63,11 @@ test("a failed poll part way through a run does not end the wait for it", async 
   const waiting = announceWhenRunEnds("studio", [1], "job-3");
   await vi.advanceTimersByTimeAsync(600);
   expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
-  onRoute("GET", "job-status/job-3", { status: "running" });
+  onRoute("GET", "job-status/job-3", jobStatus("running", { id: "job-3" }));
   await vi.advanceTimersByTimeAsync(60 * 60_000);
   expect(heard).toEqual([]);
 
-  onRoute("GET", "job-status/job-3", { status: "completed" });
+  onRoute("GET", "job-status/job-3", jobStatus("completed", { id: "job-3" }));
   await vi.advanceTimersByTimeAsync(4000);
   await waiting;
 
@@ -97,7 +98,7 @@ test("polls that keep failing still announce", async () => {
 // a slow run from a press that never registered.
 test("the run is announced as under way before it is waited on, and cleared after", async () => {
   vi.useFakeTimers();
-  answeringJob("job-4", [{ status: "completed" }]);
+  answeringJob("job-4", ["completed"]);
   const heard: string[] = [];
   const stop = onCardsRunning((kind, coveIds, running) =>
     heard.push(`${kind}:${coveIds.join(",")}:${String(running)}`),

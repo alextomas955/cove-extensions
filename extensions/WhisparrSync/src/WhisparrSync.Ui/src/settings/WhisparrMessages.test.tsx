@@ -3,9 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute, resetHost, type RouteAnswer } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import type { WhisparrHealthView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -17,7 +16,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function mount(answered: WhisparrHealthView | (() => Promise<Response>)): void {
+function mount(answered: RouteAnswer<"GET", "whisparr-health">): void {
   onRoute("GET", "whisparr-health", answered);
   render(withQueryClient(<WhisparrMessages whisparrBase="http://whisparr:6969" />));
 }
@@ -66,11 +65,11 @@ test("a later read that failed is said beside the closed line", async () => {
   onRoute("GET", "whisparr-health", {
     outcome: "read",
     messages: [{ level: "error", message: "No root folder.", wikiUrl: null }],
-  } satisfies WhisparrHealthView);
+  });
   render(withQueryClient(<WhisparrMessages whisparrBase="http://whisparr:6969" />, client));
   await screen.findByRole("button", { name: "Whisparr reports 1 message" });
 
-  onRoute("GET", "whisparr-health", () => jsonResponse({}, 500));
+  onRoute("GET", "whisparr-health", errorAnswer(500));
   await act(() => client.refetchQueries());
 
   expect(
@@ -81,9 +80,9 @@ test("a later read that failed is said beside the closed line", async () => {
   ).toBeDefined();
 });
 
-test.each([
-  ["Whisparr gave no list", () => jsonResponse({ outcome: "didNotReachWhisparr", messages: [] })],
-  ["the route failed", () => jsonResponse({}, 500)],
+test.each<[string, RouteAnswer<"GET", "whisparr-health">]>([
+  ["Whisparr gave no list", { outcome: "didNotReachWhisparr", messages: [] }],
+  ["the route failed", errorAnswer(500)],
 ])(
   "a read that produced no list is not shown as a healthy instance, and Try again reads again: %s",
   async (_, reply) => {
