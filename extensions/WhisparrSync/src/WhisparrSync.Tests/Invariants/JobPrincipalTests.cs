@@ -22,7 +22,7 @@ public sealed class JobPrincipalTests
         var seen = new ConcurrentBag<(string Job, PrincipalKind? As)>();
         await Parallel.ForEachAsync(Starts(), Ct, async (start, _) =>
         {
-            await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false, new WakesAtOnce());
+            await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false, new MovableClock(DateTimeOffset.UtcNow));
             await start(host);
             var principals = host.Services.GetRequiredService<ICurrentPrincipalAccessor>();
             host.Whisparr.Arriving = _ =>
@@ -76,7 +76,8 @@ public sealed class JobPrincipalTests
     private static async Task DeliverAsync(WhisparrSyncHost host)
     {
         host.Renamer.Install();
-        await ExampleLibrary.DeliverOtherSceneAsync(host);
-        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(
+            ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", host.Clock.GetUtcNow()));
+        await RunningWorker.RunOnePassAsync(host);
     }
 }

@@ -42,21 +42,4 @@ internal static class ExampleLibrary
 
         return host;
     }
-
-    /// <summary>Whisparr says that it finished a download of <see cref="OtherScene"/>.</summary>
-    public static async Task DeliverOtherSceneAsync(WhisparrSyncHost host)
-    {
-        Directory.CreateDirectory(host.LibraryFolder + "/arrived");
-        await File.WriteAllTextAsync(
-            host.LibraryFolder + "/arrived/scene.mp4",
-            "an invented download",
-            TestContext.Current.CancellationToken);
-        using var answered = await host.DeliverAsync(new
-        {
-            eventType = "Download",
-            movie = new { stashId = OtherScene, itemType = "Scene" },
-            movieFile = new { path = WhisparrDouble.RootFolder + "/arrived/scene.mp4", size = 20 },
-        });
-        answered.EnsureSuccessStatusCode();
-    }
 }

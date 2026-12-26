@@ -103,6 +103,7 @@ public sealed class PerformerListingTests
         Assert.Equal(["1"], Listed(host));
     }
 
+    // The wake runs no pass, which lists the performers of a delivery as well.
     [Theory]
     [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2")]
     [InlineData(PerformersInWhisparr.InEveryScene, "1 2")]
@@ -110,10 +111,11 @@ public sealed class PerformerListingTests
     public async Task AnImportedSceneListsItsHiddenPerformersUnlessTheyAreLeftHidden(
         PerformersInWhisparr choice, string listed)
     {
-        await using var host = await StartAsync(choice, new WakesAtOnce());
+        await using var host = await StartAsync(choice, new MovableClock(DateTimeOffset.UtcNow));
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await DeliverAsync(host, ExampleLibrary.OwnedScene);
 
-        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
+        await worker.WakeAsync();
 
         Assert.Equal(listed.Length == 0 ? [] : [listed], Listed(host));
     }
@@ -121,14 +123,16 @@ public sealed class PerformerListingTests
     [Fact]
     public async Task AWhisparrThatStopsAnsweringIsNotAskedAboutTheRestOfTheImportedScenes()
     {
-        await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn, new WakesAtOnce());
+        await using var host = await StartAsync(
+            PerformersInWhisparr.InScenesYouOwn, new MovableClock(DateTimeOffset.UtcNow));
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await DeliverAsync(host, ExampleLibrary.OwnedScene);
         await DeliverAsync(host, ExampleLibrary.OtherScene);
         host.Whisparr.Answering = sent => sent.Query("stashId") is null
             ? null
             : WhisparrDouble.Lost();
 
-        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
+        await worker.WakeAsync();
 
         Assert.Single(host.Whisparr.Requests.Select(sent => sent.Query("stashId")).OfType<string>().Distinct());
         Assert.Empty(host.Whisparr.Writes);
@@ -154,19 +158,9 @@ public sealed class PerformerListingTests
         return host;
     }
 
-    // Whisparr's word that it has imported a file for the scene.
-    private static async Task DeliverAsync(WhisparrSyncHost host, string scene)
-    {
-        var path = $"{host.LibraryFolder}/arrived/{scene}.mp4";
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, "an invented scene", TestContext.Current.CancellationToken);
-        var delivery = JsonNode.Parse(ProbeFixtures.Read("whisparr-v5-5.0.0.320-download-delivery.json"))!;
-        delivery["movie"]!["stashId"] = scene;
-        delivery["movieFile"]!["path"] = $"{WhisparrDouble.RootFolder}/arrived/{scene}.mp4";
-        delivery["movieFile"]!["size"] = new FileInfo(path).Length;
-        using var answered = await host.DeliverAsync(delivery);
-        answered.EnsureSuccessStatusCode();
-    }
+    private static Task DeliverAsync(WhisparrSyncHost host, string scene)
+        => host.DeliverTakenAsync(host.Whisparr.Downloads(
+            scene, $"{WhisparrDouble.RootFolder}/arrived/{scene}.mp4", host.Clock.GetUtcNow()));
 
     private static void Hides(WhisparrSyncHost host, int number)
         => host.Whisparr.HoldsPerformer(Performer(number), monitored: false)["visibility"] = "hidden";

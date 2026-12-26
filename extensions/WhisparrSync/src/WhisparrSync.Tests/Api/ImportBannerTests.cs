@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -151,8 +152,9 @@ public sealed class ImportBannerTests
     public async Task AFileWhoseDeliveryNamedNoSceneIsListedWithNoSceneId()
     {
         await using var host = await StartAsync();
-
-        await DeliverAsync(host, Arrived, scene: null);
+        var delivery = Reported(host, Arrived);
+        delivery["movie"]!.AsObject().Remove("stashId");
+        await host.DeliverTakenAsync(delivery);
 
         var listed = Assert.Single(Assert.Single((await ReadAsync(host)).Roots).NewestPaths);
         Assert.Equal((true, false), (listed.CanRetry, listed.HasSceneId));
@@ -256,17 +258,12 @@ public sealed class ImportBannerTests
         await File.WriteAllTextAsync(OnDisk(host), "an invented download", Ct);
     }
 
-    private static async Task DeliverAsync(
-        WhisparrSyncHost host, string path, string? scene = ExampleLibrary.OtherScene)
-    {
-        using var answered = await host.DeliverAsync(new
-        {
-            eventType = "Download",
-            movie = new { stashId = scene, itemType = "Scene" },
-            movieFile = new { path, size = "an invented download".Length },
-        });
-        answered.EnsureSuccessStatusCode();
-    }
+    private static Task DeliverAsync(WhisparrSyncHost host, string path)
+        => host.DeliverTakenAsync(Reported(host, path));
+
+    private static JsonObject Reported(WhisparrSyncHost host, string path)
+        => host.Whisparr.Reports(
+            ExampleLibrary.OtherScene, path, "an invented download".Length, DateTimeOffset.UtcNow);
 
     private static Task<ImportBannerView> ReadAsync(WhisparrSyncHost host)
         => host.GetAsync<ImportBannerView>("import/banner");
