@@ -27,9 +27,6 @@ export type UseSetupCheck = ReturnType<typeof useSetupCheck>;
 export function useSetupCheck() {
   const queryClient = useQueryClient();
   const { state, query } = useSetup();
-  // A failed query that holds no data goes back to pending while it is asked again. The failure
-  // stands until an answer replaces it, or the card would lose its Check again at every ask.
-  const failed = query.isError || (query.isPending && query.errorUpdateCount > 0);
 
   // A reading already held at mount was stored before the records were read.
   const checkedAt = query.data?.checkedAtUtc;
@@ -54,8 +51,8 @@ export function useSetupCheck() {
 
   return {
     read: {
-      reading: query.isPending && !failed,
-      failed,
+      reading: state.kind === "checking",
+      failed: state.kind === "unread" || state.kind === "notPermitted",
       hasContent: query.data !== undefined,
     },
     state,

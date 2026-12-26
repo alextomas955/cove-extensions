@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -20,6 +20,9 @@ import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireE
  * the reason clears once Whisparr is back. A rejected key or a missing address changes only when
  * the reader saves the settings, and a permission refusal only when the account changes, so none
  * of them is read again.
+ *
+ * A failure stands until an answer replaces it, also while the setup is asked again. Otherwise a
+ * control would change its reason at every ask, and the settings page would lose its Check again.
  */
 export function useSetup() {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(({ data, error }) => {
@@ -31,7 +34,11 @@ export function useSetup() {
     retry: retryUnlessRefused,
     refetchInterval: reconnectPoll,
   });
-  return { state: setupStateOf(query.data, query.error), query };
+  // A failed query that holds no data drops its error and goes back to pending while it asks again.
+  const [lastError, setLastError] = useState<unknown>(null);
+  if (query.error !== null && query.error !== lastError) setLastError(query.error);
+  const asksAgain = query.isPending && query.errorUpdateCount > 0;
+  return { state: setupStateOf(query.data, asksAgain ? lastError : query.error), query };
 }
 
 /**
