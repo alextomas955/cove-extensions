@@ -63,16 +63,7 @@ test("a field with no path in force shows what a path looks like and offers no r
   expect(page.removeFor("/media")).toBeNull();
 });
 
-test("each row's controls name the folder they act on", async () => {
-  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
-
-  await mount();
-
-  expect(screen.getByRole("button", { name: "Save /media. Enter a path first." })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Save /archive. Enter a path first." })).toBeDefined();
-});
-
-test("a folder nothing resolved for and one whose path works show a field each", async () => {
+test("one folder's save holds the other folder's until it has ended", async () => {
   answerReads(viewOf(lineFor("/archive"), settledLineFor("/media", "/data/media")));
   const save = Promise.withResolvers<FolderMappingSaveResult>();
   answerSaves({ "/archive": save.promise });

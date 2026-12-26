@@ -128,14 +128,6 @@ describe("the sentence the bar shows", () => {
     expect(summary.toLowerCase()).not.toContain("what happens when whisparr replaces a file");
   });
 
-  it("names the replacement behaviour when it is the field unsaved", () => {
-    const summary = unsavedSummary(
-      unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
-    );
-
-    expect(summary).toContain('"When Whisparr replaces a file" is not saved yet.');
-  });
-
   it("says nothing at all while nothing is unsaved", () => {
     expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("");
   });

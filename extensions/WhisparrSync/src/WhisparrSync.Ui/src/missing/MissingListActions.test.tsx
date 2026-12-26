@@ -190,7 +190,7 @@ test("monitor all is unavailable while a setup check fails, and names that reaso
   const user = userEvent.setup();
   let pressed = 0;
   const reason =
-    "Whisparr Sync setup is not finished. This check failed: Import webhook. The Whisparr Sync settings say what to change.";
+    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   mountActions(
     { catalogueSize: 12 },
     () => {

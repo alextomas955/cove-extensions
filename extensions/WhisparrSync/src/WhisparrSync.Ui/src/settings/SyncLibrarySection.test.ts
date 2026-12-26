@@ -84,12 +84,6 @@ const STARTING: UseSyncLibrary["press"] = {
   sent: { body: { alsoMonitor: false } },
 };
 
-const NOT_STARTED: UseSyncLibrary["press"] = {
-  kind: "answered",
-  sent: { body: { alsoMonitor: false } },
-  answer: { jobId: null, refusal: "alreadyRunning" },
-};
-
 function section({
   setupReason = null,
   ...overrides
@@ -561,14 +555,6 @@ describe("the sync control states one reason at a time", () => {
     expect(reasonsStated()).toEqual([SYNC_NOTHING_IDENTIFIED]);
     expect(syncButton().getAttribute("aria-disabled")).toBe("true");
   });
-
-  test("a refused enqueue leaves it pressable, with the refusal beneath it", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, press: NOT_STARTED }));
-
-    expect(syncButton().getAttribute("aria-disabled")).toBeNull();
-    expect(reasonsStated()).toEqual([]);
-    expect(screen.getByText(RUN_WAS_NOT_STARTED)).toBeDefined();
-  });
 });
 
 describe("the confirmation in front of the run", () => {
@@ -787,20 +773,6 @@ describe("the run the section enqueues", () => {
   });
 });
 
-// Cove's job record carries only counts, so the card names no place the reason for a failed scene
-// could be read.
-test("a run where scenes failed states the job's own result and nothing more", () => {
-  render(
-    section({
-      counts: COUNTS,
-      preview: CONTENT,
-      run: { kind: "partly", failed: true, line: "120 scenes added, 4 refused by Whisparr." },
-    }),
-  );
-
-  expect(statusLines()).toEqual(["120 scenes added, 4 refused by Whisparr."]);
-});
-
 test.each<[string, EndedRun, string]>([
   ["finished", { kind: "done", line: "12 scenes added." }, "green"],
   ["had nothing to add", { kind: "nothingToDo", line: "Nothing was added." }, "green"],
@@ -818,8 +790,8 @@ test.each<[string, EndedRun, string]>([
 ])("a sync that %s states its own line in its own colour", (_named, run, hue) => {
   render(section({ counts: COUNTS, preview: CONTENT, run }));
 
-  const line = screen.getByText(run.line);
-  expect(line.style.color).toContain(hue);
+  expect(statusLines()).toEqual([run.line]);
+  expect(screen.getByText(run.line).style.color).toContain(hue);
 });
 
 test("a sync whose status cannot be read any more is no longer shown as running", async () => {

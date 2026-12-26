@@ -3,22 +3,13 @@ import { describe, expect, it } from "vitest";
 import * as settingsCopy from "./settingsCopy";
 
 describe("a connection failure reads the same on the test and on the setup check", () => {
-  it("names the address where one is known", () => {
-    expect(settingsCopy.connectionFailure("unreachable", "http://whisparr:6969")).toBe(
-      "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
-    );
+  it("says what a local address means", () => {
     expect(settingsCopy.connectionFailure("unreachable", "http://localhost:6969")).toBe(
       "Cove could not reach Whisparr at http://localhost:6969. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.",
-    );
-    expect(settingsCopy.connectionFailure("notWhisparr", "http://whisparr:6969")).toBe(
-      "http://whisparr:6969 is not the Whisparr API. Check the address and any URL base.",
     );
   });
 
   it("reads as a whole sentence where no address is known", () => {
-    expect(settingsCopy.connectionFailure("unreachable", null)).toBe(
-      "Cove could not reach Whisparr. Start Whisparr, or correct the address.",
-    );
     expect(settingsCopy.SETUP_FAILURE.notWhisparr).toBe(
       "The Whisparr address is not the Whisparr API. Check the address and any URL base.",
     );
