@@ -205,6 +205,7 @@ describe("the line after a press", () => {
     ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
+    ["noRootFolderInThisLibraryPath", NO_AGREED_ROOT_FOR_THIS_ENTITY],
     ["whisparrHasNoEntryForScene", null],
     ["whisparrAlreadyHoldsThisScene", null],
     ["whisparrIsNotMonitoringThisScene", null],

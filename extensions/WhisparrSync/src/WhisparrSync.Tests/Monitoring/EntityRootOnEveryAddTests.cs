@@ -161,11 +161,7 @@ public sealed class EntityRootOnEveryAddTests
     {
         await using var fixture = await StudioFixture.CreateAsync();
 
-        var answered = await fixture.Host.Http.PostAsync(
-            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/" + FirstScene + "/monitor"),
-            content: null,
-            TestCt);
-        answered.EnsureSuccessStatusCode();
+        await MonitorCardAsync(fixture);
 
         Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
@@ -244,12 +240,7 @@ public sealed class EntityRootOnEveryAddTests
     {
         await using var fixture = await StudioFixture.CreateAsync(instanceHoldsTheSample: false);
 
-        var answered = await fixture.Host.Http.PostAsync(
-            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/" + FirstScene + "/monitor"),
-            content: null,
-            TestCt);
-        answered.EnsureSuccessStatusCode();
-        var result = (await answered.Content.ReadFromJsonAsync<MissingSceneActionResult>(TestCt))!;
+        var result = await MonitorCardAsync(fixture);
 
         Assert.Equal(MissingSceneActionRefusal.NoAgreedRootForThisEntity, result.Refusal);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
@@ -302,17 +293,28 @@ public sealed class EntityRootOnEveryAddTests
             SecondInstanceRoot + "/Another Studio", RootOn(fixture.SingleAdd("api/v5/studio")));
     }
 
+    // The path is known, so telling the reader to enter it would send them to a field that is right
+    // already. What is missing is a root folder in Whisparr.
     [Fact]
-    public async Task AStudioInALibraryPathWithNoRootFolderInsideItOrAroundItIsNotAdded()
+    public async Task AnAddInALibraryPathWithNoRootFolderInsideItOrAroundItSaysSoOnEverySurface()
     {
         await using var fixture = await StudioFixture.CreateAsync(
             instanceRoots: [FirstInstanceRoot, "/i-downloads-p/other"]);
         await fixture.StateTheLibraryPathAsync();
+        var videoId = await fixture.Host.SeedStudioSceneAsync(
+            fixture.StudioId, MonitorHost.StoredEndpoint, FirstScene);
+        await fixture.Host.SeedSceneFileAsync(videoId, Folder);
 
-        var view = await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+        var monitored = await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+        var tracked = await TrackAsync(fixture);
+        var card = await MonitorCardAsync(fixture);
+        var scene = await fixture.Host.SceneActionAsync(videoId, "add");
 
-        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, view.Refusal);
-        Assert.DoesNotContain(fixture.Sent, call => call.Path.EndsWith("/studio", StringComparison.Ordinal));
+        Assert.Equal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, monitored.Refusal);
+        Assert.Equal(MissingTrackOutcome.NoRootFolderInThisLibraryPath, tracked.Outcome);
+        Assert.Equal(MissingSceneActionRefusal.NoRootFolderInThisLibraryPath, card.Refusal);
+        Assert.Equal(SceneRefusalKind.NoRootFolderInThisLibraryPath, scene.Refusal);
+        Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
     }
 
     // Whisparr stores a root folder as it was typed. Where file names ignore case, that can differ
@@ -355,6 +357,16 @@ public sealed class EntityRootOnEveryAddTests
             TestCt);
         answered.EnsureSuccessStatusCode();
         return (await answered.Content.ReadFromJsonAsync<MissingTrackResult>(TestCt))!;
+    }
+
+    private static async Task<MissingSceneActionResult> MonitorCardAsync(StudioFixture fixture)
+    {
+        var answered = await fixture.Host.Http.PostAsync(
+            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/" + FirstScene + "/monitor"),
+            content: null,
+            TestCt);
+        answered.EnsureSuccessStatusCode();
+        return (await answered.Content.ReadFromJsonAsync<MissingSceneActionResult>(TestCt))!;
     }
 
     private static string RootOn(string body)

@@ -197,6 +197,8 @@ public sealed partial class WhisparrSync
                 => MissingTrackOutcome.NoAddDefaults,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => MissingTrackOutcome.NoAgreedRootForThisEntity,
+            MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                => MissingTrackOutcome.NoRootFolderInThisLibraryPath,
             MonitorRefusalKind.InstanceRefused => MissingTrackOutcome.Refused,
             MonitorRefusalKind.NotConfigured
                 or MonitorRefusalKind.DidNotReachWhisparr

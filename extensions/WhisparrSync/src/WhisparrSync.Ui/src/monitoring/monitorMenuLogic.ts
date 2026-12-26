@@ -184,6 +184,7 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,

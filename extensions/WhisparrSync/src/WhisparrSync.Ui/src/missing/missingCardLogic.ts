@@ -84,6 +84,7 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   },
   instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
   noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+  noRootFolderInThisLibraryPath: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
   whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
   sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
   searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },

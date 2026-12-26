@@ -191,6 +191,7 @@ public static class SceneBatchJob
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
                 or SceneRefusalKind.InstanceOffersNoRootFolder
                 or SceneRefusalKind.NoAgreedRootForThisEntity
+                or SceneRefusalKind.NoRootFolderInThisLibraryPath
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
                 or SceneRefusalKind.SceneIsExcluded => SceneBatchTally.Skipped,
@@ -219,6 +220,7 @@ public static class SceneBatchJob
                 or SceneRefusalKind.InstanceOffersNoQualityProfile
                 or SceneRefusalKind.InstanceOffersNoRootFolder
                 or SceneRefusalKind.NoAgreedRootForThisEntity
+                or SceneRefusalKind.NoRootFolderInThisLibraryPath
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
                 or SceneRefusalKind.SceneIsExcluded => JobUnitOutcome.Skipped,

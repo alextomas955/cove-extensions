@@ -4681,6 +4681,7 @@
           "instanceOffersNoQualityProfile",
           "instanceOffersNoRootFolder",
           "noAgreedRootForThisEntity",
+          "noRootFolderInThisLibraryPath",
           "whisparrHasNoEntryForScene",
           "sceneIsExcluded",
           "searchNotConfirmed"
@@ -4715,6 +4716,7 @@
           "noIdentifier",
           "noAddDefaults",
           "noAgreedRootForThisEntity",
+          "noRootFolderInThisLibraryPath",
           "refused",
           "notStarted",
           "notConfirmed"
@@ -4835,6 +4837,7 @@
           "noQualityProfile",
           "noRootFolder",
           "noAgreedRootForThisEntity",
+          "noRootFolderInThisLibraryPath",
           "didNotReachWhisparr",
           "instanceRefused",
           "answerTooLargeToRead",
@@ -5136,6 +5139,7 @@
           "instanceOffersNoQualityProfile",
           "instanceOffersNoRootFolder",
           "noAgreedRootForThisEntity",
+          "noRootFolderInThisLibraryPath",
           "whisparrHasNoEntryForScene",
           "whisparrAlreadyHoldsThisScene",
           "whisparrIsNotMonitoringThisScene",

@@ -32,6 +32,8 @@ public sealed class RefusalPrecedenceTests
     [InlineData(
         nameof(TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync), MonitorRefusalKind.NoAgreedRootForThisEntity)]
     [InlineData(
+        nameof(TheKindALibraryPathWithNoRootFolderProducesAsync), MonitorRefusalKind.NoRootFolderInThisLibraryPath)]
+    [InlineData(
         nameof(TheKindAnEntityTheCallerCannotReadProducesAsync), MonitorRefusalKind.CallerMayNotReachThisEntity)]
     [InlineData(nameof(TheKindAnEmptyProfileListProducesAsync), MonitorRefusalKind.NoQualityProfile)]
     [InlineData(nameof(TheKindAnEmptyRootFolderListProducesAsync), MonitorRefusalKind.NoRootFolder)]
@@ -50,6 +52,8 @@ public sealed class RefusalPrecedenceTests
             nameof(TheKindAReadBackThatFindsNothingProducesAsync) => TheKindAReadBackThatFindsNothingProducesAsync(),
             nameof(TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync)
                 => TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync(),
+            nameof(TheKindALibraryPathWithNoRootFolderProducesAsync)
+                => TheKindALibraryPathWithNoRootFolderProducesAsync(),
             nameof(TheKindAnEntityTheCallerCannotReadProducesAsync)
                 => TheKindAnEntityTheCallerCannotReadProducesAsync(),
             nameof(TheKindAnEmptyProfileListProducesAsync) => TheKindAnEmptyProfileListProducesAsync(),
@@ -164,6 +168,15 @@ public sealed class RefusalPrecedenceTests
             (_, _, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(
                 new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
+            TestContext.Current.CancellationToken)).Refusal;
+
+    private static async Task<MonitorRefusalKind> TheKindALibraryPathWithNoRootFolderProducesAsync()
+        => (await EntityRootStep.ComposeAsync(
+            new AddDefaults(4, "/config/library"),
+            ["/config/library"],
+            ["G:/Downloads/P"],
+            (_, _, _) => Task.FromResult(1),
+            (coveRoot, _) => Task.FromResult(new AddressedFolder("/downloads", null, coveRoot, [])),
             TestContext.Current.CancellationToken)).Refusal;
 
     private static Task<MonitorRefusalKind> TheKindAnEmptyProfileListProducesAsync()
