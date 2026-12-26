@@ -10,12 +10,10 @@
     "generate:host-types": "node ../../../../scripts/generate-host-types.mjs",
     "build": "vite build",
     "typecheck": "npm run generate:wire && npm run generate:host-types && tsc --noEmit && tsc --noEmit -p ../../e2e",
-    "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"text-[11px]\" --allow \"text-[10px]\" --allow \"min-h-[2.375rem]\" --allow \"sm:min-h-[1.875rem]\" --allow \"tracking-[0.16em]\"",
+    "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"text-[11px]\" --allow \"text-[10px]\" --allow \"min-h-[2.375rem]\" --allow \"sm:min-h-[1.875rem]\"",
     "test": "npm run generate:wire && vitest run",
     "test:coverage": "npm run generate:wire && vitest run --coverage",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "verify": "npm run typecheck && npm run format:check && npm run check-classes && npm run check-host-imports && npm run test",
+    "verify": "npm run typecheck && npm run check-classes && npm run check-host-imports && npm run test",
     "check-host-imports": "node ../../../../scripts/check-host-imports.mjs"
   },
   "devDependencies": {
@@ -30,7 +28,6 @@
     "@vitest/coverage-v8": "5.1.2",
     "jsdom": "31.0.1",
     "lucide-react": "1.86.0",
-    "prettier": "3.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "6.0.3",

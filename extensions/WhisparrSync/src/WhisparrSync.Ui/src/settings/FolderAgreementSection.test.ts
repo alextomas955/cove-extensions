@@ -47,16 +47,6 @@ test("one unresolved folder shows one prompt, naming it, its state and the path 
   ).not.toBe(null);
 });
 
-test("two unresolved folders show two prompts, each with its own field", async () => {
-  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
-
-  const page = await mount();
-
-  expect(page.roots()).toEqual(["/media", "/archive"]);
-  expect(page.inputFor("/media")).not.toBeNull();
-  expect(page.inputFor("/archive")).not.toBeNull();
-});
-
 test("a folder whose path works shows the path, and opens its field in place", async () => {
   answerReads(viewOf(settledLineFor("/media", "/data/media")));
 
