@@ -296,16 +296,17 @@ public sealed partial class WhisparrSync
             : (null, SceneRefusalKind.DidNotReachWhisparr);
     }
 
-    private static Task<SceneExclusionLookup> FindExclusionAsync(
+    private static async Task<SceneExclusionLookup> FindExclusionAsync(
         SceneVerbTarget resolved,
         ILogger log,
         CancellationToken ct)
-        => ContainedAsync(
-            () => resolved.Target.Instance.FindSceneExclusionAsync(resolved.RemoteId, ct),
-            resolved.Target,
-            SceneExclusionLookup.DidNotComplete,
-            log,
-            ct);
+        => await ContainedAsync(
+                () => resolved.Target.Instance.FindSceneExclusionAsync(resolved.RemoteId, ct),
+                resolved.Target,
+                log,
+                ct)
+            .ConfigureAwait(false)
+            ?? SceneExclusionLookup.DidNotComplete;
 
     // An add, a monitor and a search are refused on an excluded scene, because the instance would
     // take each of them. A selection passes the list it read once for the whole run; a single
@@ -359,22 +360,15 @@ public sealed partial class WhisparrSync
             () => target.Instance.ReduceExclusionsAsync(
                 [.. identities.Select(identity => identity.RemoteId)], ct),
             target,
-            SceneExclusionReading.DidNotComplete,
             log,
-            ct).ConfigureAwait(false);
+            ct).ConfigureAwait(false) ?? SceneExclusionReading.DidNotComplete;
     }
 
     // Null where the instance gave no whole answer. An identifier with no key is a scene it does not
     // hold.
     private static Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadHeldScenesAsync(
         IReadOnlyList<string> remoteIds, MonitoringTarget target, ILogger log, CancellationToken ct)
-        => ContainedAsync<IReadOnlyDictionary<string, WhisparrHeldCard>?>(
-            async () => await target.Instance.ReadHeldSceneCardsAsync(remoteIds, ct)
-                .ConfigureAwait(false),
-            target,
-            null,
-            log,
-            ct);
+        => ContainedAsync(() => target.Instance.ReadHeldSceneCardsAsync(remoteIds, ct), target, log, ct);
 
     private static async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadSelectionHeldAsync(
         IReadOnlyList<int> coveIds,

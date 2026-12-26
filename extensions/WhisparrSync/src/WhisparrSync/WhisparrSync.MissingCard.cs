@@ -208,7 +208,7 @@ public sealed partial class WhisparrSync
         }
 
         var answered = await InstanceCatalogueCache.ReadUnheldAsync(
-            target.Instance, owning, foreignId, log, ct).ConfigureAwait(false);
+            target.Binding, target.Instance, owning, foreignId, log, ct).ConfigureAwait(false);
         if (answered.Scenes is not { } scenes)
         {
             // An instance holding no entry for the entity holds no row for a scene under it, which

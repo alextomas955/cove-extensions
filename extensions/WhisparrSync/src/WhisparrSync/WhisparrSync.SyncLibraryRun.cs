@@ -358,13 +358,8 @@ public sealed partial class WhisparrSync
     private async Task<SyncRegistration> HeldOrNotAddedAsync(
         MonitoringTarget target, string identity, CancellationToken ct)
     {
-        var cards = await ContainedAsync<IReadOnlyDictionary<string, WhisparrHeldCard>?>(
-                async () => await target.Instance.ReadHeldSceneCardsAsync([identity], ct)
-                    .ConfigureAwait(false),
-                target,
-                null,
-                _log,
-                ct)
+        var cards = await ContainedAsync(
+                () => target.Instance.ReadHeldSceneCardsAsync([identity], ct), target, _log, ct)
             .ConfigureAwait(false);
         if (cards is null)
         {

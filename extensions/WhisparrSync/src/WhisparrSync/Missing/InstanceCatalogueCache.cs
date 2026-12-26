@@ -85,7 +85,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         }
 
         var dropped = Volatile.Read(ref _dropped);
-        var answered = await ReadUnheldAsync(instance, kind, foreignId, log, ct).ConfigureAwait(false);
+        var answered = await ReadUnheldAsync(binding, instance, kind, foreignId, log, ct).ConfigureAwait(false);
         if (answered.Refusal is WhisparrCatalogueRefusal.None or WhisparrCatalogueRefusal.TooLargeToRead)
         {
             lock (_gate)
@@ -103,26 +103,21 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     // The instance's own list as it stands now, past the slot and without filling it. A run that
     // writes decides what to flip from this: a held copy can predate a row the instance gained
     // since. What a writer read predates its own writes, so it is not held for a page to draw from.
-    //
-    // The read raises where no whole answer arrived, so the failure is contained here and answered
-    // as not reached.
     internal static async Task<WhisparrEntityCatalogue> ReadUnheldAsync(
+        WhisparrBinding binding,
         WhisparrInstance instance,
         WhisparrEntityKind kind,
         string foreignId,
         ILogger log,
         CancellationToken ct)
-    {
-        try
-        {
-            return await instance.ReadEntityCatalogueAsync(kind, foreignId, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.WorksReadContained(log, WhisparrSyncLog.Classify(failure));
-            return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
-        }
-    }
+        => await Containment.AnswerOrNullAsync(
+                () => instance.ReadEntityCatalogueAsync(kind, foreignId, ct),
+                WhisparrInstance.EntityScenes,
+                binding,
+                log,
+                ct)
+            .ConfigureAwait(false)
+            ?? WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
 
     /// <summary>Drops what is held, so the next read reaches the instance.</summary>
     internal void Forget()

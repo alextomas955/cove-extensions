@@ -50,13 +50,8 @@ public sealed partial class WhisparrSync
             return ReflectOwnedJob.Untaken;
         }
 
-        var catalogue = await ContainedAsync<WhisparrEntityCatalogue?>(
-                async () => await target.Instance.ReadEntityCatalogueAsync(entity.Kind, foreignId, ct)
-                    .ConfigureAwait(false),
-                target,
-                null,
-                _log,
-                ct)
+        var catalogue = await ContainedAsync(
+                () => target.Instance.ReadEntityCatalogueAsync(entity.Kind, foreignId, ct), target, _log, ct)
             .ConfigureAwait(false);
         if (catalogue?.Scenes is not { } scenes)
         {
@@ -145,12 +140,9 @@ public sealed partial class WhisparrSync
         var listed = 0;
         foreach (var chunk in credited.Chunk(PerformerListChunk))
         {
-            var held = await ContainedAsync<IReadOnlyDictionary<string, WhisparrHeldCard>?>(
-                    async () => await target.Instance
-                        .ReadHeldEntitiesAsync(WhisparrEntityKind.Performer, chunk, ct)
-                        .ConfigureAwait(false),
+            var held = await ContainedAsync(
+                    () => target.Instance.ReadHeldEntitiesAsync(WhisparrEntityKind.Performer, chunk, ct),
                     target,
-                    null,
                     _log,
                     ct)
                 .ConfigureAwait(false);

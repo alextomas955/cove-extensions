@@ -198,11 +198,6 @@ internal static partial class WhisparrSyncLog
     internal static partial void CatalogueReadContained(ILogger logger, string failure);
 
     [LoggerMessage(
-        EventId = 2124, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the scene list of a studio or performer was not read from Whisparr ({Failure}); none of its scenes is known")]
-    internal static partial void WorksReadContained(ILogger logger, string failure);
-
-    [LoggerMessage(
         EventId = 2139, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
     internal static partial void NotificationAnswerUnreadable(ILogger logger, int status);

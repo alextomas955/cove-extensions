@@ -137,36 +137,21 @@ public sealed partial class WhisparrSync
 
     // A failure is contained rather than propagated, because the route's declared results hold no
     // failure. Null stands for a request whose answer did not arrive.
-    private static Task<WhisparrResponse?> ContainedAsync(
-        Func<Task<WhisparrResponse>> request,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-        => ContainedAsync<WhisparrResponse?>(
-            async () => await request().ConfigureAwait(false), target, null, log, ct);
-
-    // A read that raised produced no whole answer, which the caller tells apart from an answer
-    // through the value it passes for dropped.
-    private static async Task<T> ContainedAsync<T>(
-        Func<Task<T>> read,
-        MonitoringTarget target,
-        T dropped,
-        ILogger log,
-        CancellationToken ct)
+    private static async Task<T?> ContainedAsync<T>(
+        Func<Task<T>> request, MonitoringTarget target, ILogger log, CancellationToken ct)
+        where T : class
     {
         var answered = await Containment.AnswerOrNullAsync(
-            async () => Tuple.Create(await read().ConfigureAwait(false)),
-            Containment.Entities,
-            target.Binding,
-            log,
-            ct).ConfigureAwait(false);
+            request, Containment.Entities, target.Binding, log, ct).ConfigureAwait(false);
         if (answered is null)
         {
             target.Unanswered.NotAnswered();
-            return dropped;
+        }
+        else
+        {
+            target.Unanswered.Answered();
         }
 
-        target.Unanswered.Answered();
-        return answered.Item1;
+        return answered;
     }
 }

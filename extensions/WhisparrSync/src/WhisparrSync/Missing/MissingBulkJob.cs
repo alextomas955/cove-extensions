@@ -139,26 +139,22 @@ internal static class MissingBulkJob
         IJobProgress? progress,
         CancellationToken ct)
     {
-        SceneMarking marking;
-        IReadOnlyList<string>? providerSceneIds;
         try
         {
-            marking = await aiming(ct).ConfigureAwait(false);
-            if (marking.Mark is null)
+            var marking = await aiming(ct).ConfigureAwait(false);
+            if (marking.Mark is not { } mark)
             {
                 return marking.Instead;
             }
 
-            providerSceneIds = await readScenes(ct).ConfigureAwait(false);
+            return await readScenes(ct).ConfigureAwait(false) is { } providerSceneIds
+                ? await MarkAsync(providerSceneIds, mark, marking.Refusal, progress, ct).ConfigureAwait(false)
+                : new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
         }
-
-        return providerSceneIds is null
-            ? new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead)
-            : await MarkAsync(providerSceneIds, marking, progress, ct).ConfigureAwait(false);
     }
 
     // Counts, never a list of scenes: the sentence must not grow with the selection.
@@ -220,22 +216,18 @@ internal static class MissingBulkJob
     // takes one declared count, before the first unit.
     private static async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
-        SceneMarking marking,
+        Func<string, CancellationToken, Task<SceneRegistration>> mark,
+        Refusal addRefusal,
         IJobProgress? progress,
         CancellationToken ct)
     {
-        if (marking.Mark is not { } mark)
-        {
-            return marking.Instead;
-        }
-
         List<string> scenes = [.. providerSceneIds.Distinct(StringComparer.Ordinal)];
         if (scenes.Count == 0)
         {
             return Untaken;
         }
 
-        var tally = new MissingBulkTally(marking.Refusal);
+        var tally = new MissingBulkTally(addRefusal);
 
         try
         {

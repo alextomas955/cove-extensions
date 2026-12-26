@@ -207,12 +207,10 @@ public sealed partial class WhisparrSync
         }
     }
 
-    private Task<SceneExclusionReading> ReadExclusionsAsync(
+    private async Task<SceneExclusionReading> ReadExclusionsAsync(
         MonitoringTarget target, IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
-        => ContainedAsync(
-            () => target.Instance.ReduceExclusionsAsync(providerSceneIds, ct),
-            target,
-            SceneExclusionReading.DidNotComplete,
-            _log,
-            ct);
+        => await ContainedAsync(
+                () => target.Instance.ReduceExclusionsAsync(providerSceneIds, ct), target, _log, ct)
+            .ConfigureAwait(false)
+            ?? SceneExclusionReading.DidNotComplete;
 }

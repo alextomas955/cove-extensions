@@ -132,7 +132,7 @@ public sealed partial class WhisparrSync
         }
 
         var catalogue = await InstanceCatalogueCache
-            .ReadUnheldAsync(target.Instance, owning, foreignId, _log, runCt)
+            .ReadUnheldAsync(target.Binding, target.Instance, owning, foreignId, _log, runCt)
             .ConfigureAwait(false);
         if (catalogue.Scenes is not { } scenes)
         {
