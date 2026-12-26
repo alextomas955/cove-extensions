@@ -5,12 +5,12 @@
  * is never disabled: an unreachable instance changes what it says, not whether it works, and
  * pressing it again re-issues the batch.
  */
-import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { LibraryCardKind } from "../wire";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
 import { noCardSlotSentence, PAGE_REFUSAL_SENTENCES, type ListContext } from "./pageReasonLogic";
 import { useLibraryTally } from "./useLibraryTally";
+import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "./libraryCopy";
 
 // The list pages that register the control, by the page key Cove gives its slot.
 const PAGE_KINDS = {

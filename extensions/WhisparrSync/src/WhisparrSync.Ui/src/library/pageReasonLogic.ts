@@ -3,13 +3,15 @@ import {
   COULD_NOT_REACH_WHISPARR,
   KEY_REFUSED_ELSEWHERE,
   NO_INSTANCE_CONNECTED,
-  NO_PLACE_FOR_A_CARD_STATUS_HERE,
-  NO_PLACE_FOR_A_GROUP_ITEM_STATUS_HERE,
-  STATUS_COULD_NOT_BE_READ,
   STATUS_NEEDS_VIDEOS_VIEW,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { LibraryStatusRefusalKind } from "../wire";
+import {
+  NO_PLACE_FOR_A_CARD_STATUS_HERE,
+  NO_PLACE_FOR_A_GROUP_ITEM_STATUS_HERE,
+  STATUS_COULD_NOT_BE_READ,
+} from "./libraryCopy";
 
 /**
  * What the library surfaces read of the list context the host spreads as top-level props. A list

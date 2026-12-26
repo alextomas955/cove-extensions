@@ -11,12 +11,7 @@ import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
 
 import { useAccess } from "../common/lib/useAccess";
 import { useSetupReadAgain } from "../common/lib/useSetup";
-import {
-  CHECKING_WHISPARR,
-  noUsableIdHelp,
-  TRY_AGAIN,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
+import { TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { StateGlyph } from "../common/ui/StateGlyph";
@@ -38,6 +33,7 @@ import {
   type ListContext,
 } from "./pageReasonLogic";
 import { useLibraryTally } from "./useLibraryTally";
+import { CHECKING_WHISPARR, noUsableIdHelp } from "./libraryCopy";
 
 const SENTENCE_CLASS = "text-xs text-secondary";
 

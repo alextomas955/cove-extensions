@@ -7,9 +7,9 @@
  * The four states partition the cards that were answered for, so they sum to `counted`. `inLibrary`
  * cross-cuts them: a monitored and an unmonitored card can each hold a file.
  */
-import { ON_SCREEN, ON_THIS_PAGE } from "../common/ui/copy";
 import type { LibraryCardKind, LibraryCardReading, WhisparrEntityState } from "../wire";
 import { noCardSlotSentence, type ListContext } from "./pageReasonLogic";
+import { ON_SCREEN, ON_THIS_PAGE } from "./libraryCopy";
 
 export interface LibraryTally {
   /** One entry per state, including the unknown one. */

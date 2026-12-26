@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import * as copy from "./common/ui/copy";
+import * as libraryCopy from "./library/libraryCopy";
 import * as monitoringCopy from "./monitoring/monitoringCopy";
 import * as sceneCopy from "./scene/sceneCopy";
 import * as settingsCopy from "./settings/settingsCopy";
@@ -29,6 +30,7 @@ const FORBIDDEN_ANYWHERE = [
 // new copy module is spread in here, or none of these checks reads it.
 const CONSTANTS: [string, string][] = Object.entries({
   ...copy,
+  ...libraryCopy,
   ...monitoringCopy,
   ...sceneCopy,
   ...settingsCopy,

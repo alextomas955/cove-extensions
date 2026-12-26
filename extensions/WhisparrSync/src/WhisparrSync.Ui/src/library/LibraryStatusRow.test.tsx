@@ -18,7 +18,6 @@ import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
-  CHECKING_WHISPARR,
   STATE_EXCLUDED,
   STATE_MONITORED,
   STATE_NOT_ADDED,
@@ -33,6 +32,7 @@ import { WhisparrStudioCardBadge, WhisparrVideoCardBadge } from "./CardStatusBad
 import { cardStatusOf, requestCardStatus } from "./cardStatusStore";
 import { WhisparrStudioLibraryRow, WhisparrVideoLibraryRow } from "./LibraryStatusRow";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
+import { CHECKING_WHISPARR } from "./libraryCopy";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
