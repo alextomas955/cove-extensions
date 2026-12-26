@@ -127,7 +127,7 @@ export function ImportBanner({
               </ul>
             </div>
           ))}
-          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-6">
+          <div className="flex flex-col gap-x-6 gap-y-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end">
             {unlisted && (
               <p className="min-w-0 flex-1 text-sm text-secondary">
                 <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} coveLinks />
@@ -180,7 +180,7 @@ function ImportFileRow({
 }>) {
   const busy = retrying === file.path;
   return (
-    <li className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <li className="flex flex-col gap-x-4 gap-y-2 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="break-words font-mono text-sm text-foreground">{file.path}</p>
         {file.canRetry ? (
