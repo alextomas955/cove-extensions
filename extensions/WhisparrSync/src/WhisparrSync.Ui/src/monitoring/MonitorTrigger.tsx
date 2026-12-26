@@ -58,7 +58,7 @@ export function controlName(view: EntityMonitoringView | null, readFailed: boole
 }
 
 /** The control itself. The tint and the tick wait for an answer. The mark is drawn without one. */
-export function Trigger({
+export function MonitorTrigger({
   ref,
   name,
   monitored,
