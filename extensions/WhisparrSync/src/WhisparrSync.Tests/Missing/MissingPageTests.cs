@@ -195,6 +195,25 @@ public sealed class MissingPageTests
         Assert.Equal(expected, await CountAsync(host, kind));
     }
 
+    // The tab shows no figure and no reason, so the log is the one place that says what went wrong.
+    [Theory]
+    [InlineData("/works")]
+    [InlineData("stashdb.org")]
+    public async Task ACountThatCannotBeReadIsLogged(string lost)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true, monitored: false);
+        var before = host.Log.Lines.Count;
+        host.Whisparr.Answering = sent => sent.Address.ToString().Contains(lost, StringComparison.Ordinal)
+            ? WhisparrDouble.Lost()
+            : null;
+
+        Assert.Null(await CountAsync(host));
+
+        Assert.Contains(
+            host.Log.Lines.Skip(before),
+            line => line.Message.Contains(nameof(HttpRequestException), StringComparison.Ordinal));
+    }
+
     private static Task<WhisparrSyncHost> StartAsync(params string[] scenes)
         => StartAsync(connected: true, identified: true, scenes);
 

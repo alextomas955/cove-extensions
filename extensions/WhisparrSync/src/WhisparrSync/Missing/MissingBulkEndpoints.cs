@@ -19,9 +19,8 @@ namespace WhisparrSync.Missing;
 internal sealed class MissingBulkEndpoints(
     IAuthorizationService authz, EntityJobs jobs, CredentialPort credentials)
 {
-    internal static void Map(IEndpointRouteBuilder endpoints)
-    {
-        endpoints.MapPost("/entity/{kind}/{coveId}/missing/bulk-monitor",
+    internal static void MapSelection(IEndpointRouteBuilder endpoints)
+        => endpoints.MapPost("/entity/{kind}/{coveId}/missing/bulk-monitor",
             ([AsParameters] EntityRoute route, MissingBulkRequest request,
              ICurrentPrincipalAccessor principal, MissingBulkEndpoints routes, CancellationToken ct)
                 => routes.StartSelectionAsync(route, request, principal, ct))
@@ -29,6 +28,8 @@ internal sealed class MissingBulkEndpoints(
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
+    internal static void MapLists(IEndpointRouteBuilder endpoints)
+    {
         MapList(endpoints, "monitor-all", "WhisparrSyncMonitorAllMissing", MissingBulkVerb.Monitor);
         MapList(endpoints, "unmonitor-all", "WhisparrSyncUnmonitorAllMissing", MissingBulkVerb.Unmonitor);
     }
