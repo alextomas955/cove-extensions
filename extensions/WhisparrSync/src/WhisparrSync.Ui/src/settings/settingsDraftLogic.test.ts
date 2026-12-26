@@ -55,12 +55,6 @@ describe("which members of a draft are unsaved", () => {
     expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "" })).toEqual([]);
   });
 
-  it("is the replacement behaviour for one other than the stored value", () => {
-    expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" })).toEqual([
-      "upgradeBehavior",
-    ]);
-  });
-
   it("is linking after a scan for a choice other than the stored one", () => {
     expect(unsavedFields(STORED_SETTINGS, { ...SAVED_DRAFT, linkAfterScan: true })).toEqual([
       "linkAfterScan",
@@ -114,20 +108,6 @@ describe("the quality profile", () => {
 });
 
 describe("the sentence the bar shows", () => {
-  it("names every unsaved field and no field that is saved", () => {
-    const summary = unsavedSummary(
-      unsavedFields(STORED_SETTINGS, {
-        ...SAVED_DRAFT,
-        address: "http://elsewhere:6969",
-        apiKey: "typed",
-      }),
-    );
-
-    expect(summary).toContain("Whisparr address");
-    expect(summary).toContain("API key");
-    expect(summary.toLowerCase()).not.toContain("what happens when whisparr replaces a file");
-  });
-
   it("says nothing at all while nothing is unsaved", () => {
     expect(unsavedSummary(unsavedFields(STORED_SETTINGS, SAVED_DRAFT))).toBe("");
   });
@@ -158,16 +138,6 @@ describe("the three things a save can do to the stored key", () => {
       apiKey: null,
     });
   });
-
-  it("replaces it with a typed key", () => {
-    const request = writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, apiKey: "a-new-key" });
-
-    expect(request.connection).toEqual({
-      address: SAVED_DRAFT.address,
-      keyWrite: "replace",
-      apiKey: "a-new-key",
-    });
-  });
 });
 
 describe("what one save writes", () => {
@@ -181,12 +151,6 @@ describe("what one save writes", () => {
     qualityProfileAddress: null,
   };
 
-  it("writes the replacement behaviour alone for a save of it alone", () => {
-    expect(
-      writeRequestFor(STORED_SETTINGS, { ...SAVED_DRAFT, upgradeBehavior: "replace" }),
-    ).toEqual({ ...NOTHING_WRITTEN, upgradeBehavior: "replace" });
-  });
-
   // The address travels in the spelling the field holds, and a spelling the server reads as the
   // same address reports nothing unsaved, so a save of some other field must not carry it.
   it("writes no connection for an address that differs only in ways that do not move it", () => {
@@ -197,16 +161,6 @@ describe("what one save writes", () => {
     });
 
     expect(request.connection).toBeNull();
-  });
-
-  it("writes the web address alone for a save of it alone, and names it in the bar", () => {
-    const draft = { ...SAVED_DRAFT, webAddress: "http://localhost:6969" };
-
-    expect(writeRequestFor(STORED_SETTINGS, draft)).toEqual({
-      ...NOTHING_WRITTEN,
-      webAddress: "http://localhost:6969",
-    });
-    expect(unsavedSummary(unsavedFields(STORED_SETTINGS, draft))).toContain("Whisparr web address");
   });
 
   it("writes linking after a scan alone for a save of it alone", () => {

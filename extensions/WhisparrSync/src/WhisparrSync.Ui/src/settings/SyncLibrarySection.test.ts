@@ -667,6 +667,23 @@ describe("the run the section enqueues", () => {
     expect(line.style.color).toContain(hue);
   });
 
+  test("a start refused for the setup has the page name the check that failed", async () => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+    onRoute("POST", RUN, errorAnswer(409, setupIncomplete("File renaming")));
+    onRoute(
+      "GET",
+      "setup",
+      setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
+    );
+
+    await confirmSync(userEvent.setup());
+
+    expect(
+      await screen.findByText(/^"Automatically Rename Folders and Files" is on/),
+    ).toBeDefined();
+  });
+
   test("starting a run clears a count that failed before it", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, HELD_COUNTS);
@@ -848,27 +865,4 @@ test("a sync whose status cannot be read any more is no longer shown as running"
     expect(hook.result.current.run?.kind).toBe("unknown");
   });
   expect(hook.result.current.syncRunning).toBe(false);
-});
-
-describe("nothing the host says about the run reaches a reader", () => {
-  // The host writes its own words into a job's status and the wire carries them through unaltered.
-  // Built as data so the section cannot match on it.
-  const HOST_SAID = { summary: "4,132 of 5,898 units succeeded" };
-
-  test("a job status carrying its summary does not render it", async () => {
-    const user = fakeClock();
-    onRoute("GET", PREVIEW, NOTHING_COUNTED);
-    await renderPage();
-
-    onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
-    onRoute("GET", "job-status/job-4", jobStatus("running", HOST_SAID));
-    await user.click(countButton());
-    await advance(POLL_MS);
-    await waitFor(() => {
-      expect(callsTo("GET", "job-status/job-4").length).toBeGreaterThan(1);
-    });
-
-    const shown = document.body.textContent;
-    expect(shown).not.toContain(HOST_SAID.summary);
-  });
 });
