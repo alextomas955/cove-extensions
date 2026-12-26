@@ -1,6 +1,11 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.DTOs;
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -444,6 +449,21 @@ public sealed class BackstopPassTests
         Assert.Equal(Noon, await MarkAsync(host));
     }
 
+    // One pass reads all of the history over one database context. A scene left on it is compared again at
+    // every later save, and the memory grows with the history.
+    [Fact]
+    public async Task APassHoldsOnlyTheSceneItIsSaving()
+    {
+        var held = new List<int>();
+        await using var host = await StartAsync(BeforeAll, services => services.AddScoped<IMetadataServerService>(
+            scope => new HeldScenes(scope.GetRequiredService<DbContext>(), held)));
+        Download(host, 5);
+
+        await PassAsync(host);
+
+        Assert.Equal([1, 1, 1, 1, 1], held);
+    }
+
     // Cove stops its extensions while a provider is asked. The next start reads the record again.
     [Fact]
     public async Task APassThatIsStoppedInsideAnImportKeepsTheMarkAndLogsNoFailure()
@@ -551,9 +571,10 @@ public sealed class BackstopPassTests
         Assert.Equal([LogLevel.Warning, LogLevel.Warning], LevelsOf(host, "RefusedUnreachable"));
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync(DateTimeOffset? mark)
+    private static async Task<WhisparrSyncHost> StartAsync(
+        DateTimeOffset? mark, Action<IServiceCollection>? replacing = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
+        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now), alsoReplacing: replacing);
         host.AddLibraryFolder();
         await host.StoreOptionsAsync(new WhisparrSyncOptions
         {
@@ -628,4 +649,17 @@ public sealed class BackstopPassTests
         => string.Create(CultureInfo.InvariantCulture, $"33333333-3333-4333-8333-{n:D12}");
 
     private static string Below(int n) => string.Create(CultureInfo.InvariantCulture, $"/arrived/scene{n:D3}.mp4");
+
+    // Notes how many scenes the pass's own context holds each time it asks a provider about one.
+    private sealed class HeldScenes(DbContext db, List<int> held) : IMetadataServerService
+    {
+        public Task<bool> MergeVideoAsync(
+            Video video, string endpoint, string videoId, MetadataServerVideoImportRequestDto? importConfig,
+            CancellationToken ct)
+        {
+            held.Add(db.ChangeTracker.Entries<Video>().Count());
+            video.Title = "Title from the provider";
+            return Task.FromResult(true);
+        }
+    }
 }
