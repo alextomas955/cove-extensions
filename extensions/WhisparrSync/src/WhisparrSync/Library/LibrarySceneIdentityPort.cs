@@ -157,10 +157,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         }
     }
 
-    /// <summary>
-    /// The same identifiers, each carried under one folder the library holds its files in, and one row
-    /// for every folder the library holds, which names no identifier.
-    /// </summary>
+    /// <summary>The same identifiers, each carried under one folder the library holds its files in.</summary>
     /// <remarks>
     /// The root order is the library roots in the order their folders are to be walked, and a folder
     /// under none of them is walked after all of them. A folder under several nested roots is walked
@@ -176,18 +173,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// An identifier whose files sit in several folders is carried under the first of them in path
     /// order and under no other, and one the library holds no file for is carried under no folder
     /// at all, so the identifiers this member yields are the same set, and the same number, as
-    /// <see cref="SceneIdentities"/> yields. The folders no identifier was carried under still
-    /// arrive, because their files are attached by the entries their other folders registered.
-    /// </para>
-    /// <para>
-    /// Path order decides which folder carries an identifier and the root order decides when that
-    /// folder is reached, so a scene holding files under two roots can be reached
-    /// at one of them before it has been registered under the other. Its file there attaches on the
-    /// next run, once the entry exists.
-    /// </para>
-    /// <para>
-    /// With <paramref name="within"/> given, only the folders that entity's files sit in are walked, and
-    /// an identifier the library holds no file for is not answered: the run over one entity only links.
+    /// <see cref="SceneIdentities"/> yields.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -201,35 +187,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-
-        await foreach (var row in Walked(rootOrder, VideosOf(within)).AsAsyncEnumerable()
-            .WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (row.Folder is null && within is not null)
-            {
-                continue;
-            }
-
-            if (row.Endpoint is null || IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-            {
-                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId);
-            }
-        }
-    }
-
-    // The identifiers with no folder first, then the folders by the first root in the order that holds
-    // them, then by path. Sorting by one root after another does that, because a root inside an earlier
-    // one holds no folder that the earlier one does not, and is left out. The order of the paths is the
-    // database's collation, so a reader only tests two of them for equality.
-    private IQueryable<PlacedIdentity> Walked(IReadOnlyList<string> rootOrder, IQueryable<int>? videos)
-    {
-        var folders = FilesOf(videos)
-            .Join(
-                db.Set<Folder>().AsNoTracking(),
-                file => file.ParentFolderId,
-                folder => folder.Id,
-                (file, folder) => new { file.VideoId, folder.Path })
-            .Where(file => !string.IsNullOrWhiteSpace(file.Path));
+        var videos = VideosOf(within);
 
         // Joined rather than selected per row: the correlated form translates to SQL APPLY, which one of
         // the two providers this runs on refuses outright. Left, so an identifier the library holds no
@@ -242,7 +200,13 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         // square of the library and outlives the host's command timeout well before a large one.
         var placed = IdentitiesOf(videos)
             .GroupJoin(
-                folders,
+                FilesOf(videos)
+                    .Join(
+                        db.Set<Folder>().AsNoTracking(),
+                        file => file.ParentFolderId,
+                        folder => folder.Id,
+                        (file, folder) => new { file.VideoId, folder.Path })
+                    .Where(file => !string.IsNullOrWhiteSpace(file.Path)),
                 row => row.VideoId,
                 file => file.VideoId,
                 (row, matched) => new { row, matched })
@@ -255,18 +219,18 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                     Folder = file == null ? null : file.Path,
                 })
             .GroupBy(row => new { row.Endpoint, row.RemoteId })
-            .Select(group => new PlacedIdentity
+            .Select(group => new
             {
+                group.Key.Endpoint,
+                group.Key.RemoteId,
                 Folder = group.Min(row => row.Folder),
-                Endpoint = group.Key.Endpoint,
-                RemoteId = group.Key.RemoteId,
             });
 
-        var ordered = placed
-            .Concat(folders
-                .Select(file => new PlacedIdentity { Folder = file.Path, Endpoint = null, RemoteId = null })
-                .Distinct())
-            .OrderBy(row => row.Folder != null);
+        // The identifiers with no folder first, then the folders by the first root in the order that
+        // holds them, then by path. Sorting by one root after another does that, because a root inside an
+        // earlier one holds no folder that the earlier one does not, and is left out. The order of the
+        // paths is the database's collation, so a reader only tests two of them for equality.
+        var ordered = placed.OrderBy(row => row.Folder != null);
         foreach (var root in rootOrder.Where((root, at) =>
             !rootOrder.Take(at).Any(earlier => PathText.IsAtOrBelow(root, earlier))))
         {
@@ -275,10 +239,17 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                 row => !StoredPath.Upper(row.Folder + PathText.Separator).StartsWith(StoredPath.Upper(prefix)));
         }
 
-        return ordered
+        await foreach (var row in ordered
             .ThenBy(row => row.Folder)
             .ThenBy(row => row.Endpoint)
-            .ThenBy(row => row.RemoteId);
+            .ThenBy(row => row.RemoteId)
+            .AsAsyncEnumerable().WithCancellation(ct).ConfigureAwait(false))
+        {
+            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+            {
+                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId);
+            }
+        }
     }
 
     // A null answer is every video the library holds.
@@ -331,16 +302,5 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         // Never below zero. The two reads are separate statements, so a video added between them would
         // otherwise make the count read as a negative number on the page.
         return new VideosWithoutSourceId(Math.Max(0, total - identified), total);
-    }
-
-    // One identifier the library carries, and the folder it was placed under. A null folder means the
-    // library holds no file for it, and a null endpoint is a folder's own row.
-    private sealed class PlacedIdentity
-    {
-        public string? Folder { get; init; }
-
-        public string? Endpoint { get; init; }
-
-        public string? RemoteId { get; init; }
     }
 }

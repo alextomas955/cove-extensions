@@ -26,10 +26,12 @@ public sealed class LibrarySceneWalkTests
         await AddSceneAsync(host, "out-of-reach", before + "away/a");
         await AddSceneAsync(host, "with-no-file");
         await AddSceneAsync(host, "in-reach", library + "/a");
+        await AddSceneAsync(host, "at-its-top", library);
 
         await SyncAsync(host);
 
-        Assert.Equal(["with-no-file", "in-reach", "out-of-reach", "under-no-library-path"], Added(host));
+        Assert.Equal(
+            ["with-no-file", "at-its-top", "in-reach", "out-of-reach", "under-no-library-path"], Added(host));
     }
 
     // Cove takes one library path inside another, and either spelling of it.

@@ -106,20 +106,13 @@ internal sealed record SyncLibrarySource(
     Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Register,
     Func<LibrarySceneInFolder, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor = null);
 
-// The linking half, and which rows the walk offers at all. A pass that links nothing passes none of
-// it.
+// The linking half. A pass that links nothing passes none of it.
 //
 // A folder is linked once the walk has left it, so the entries its files attach to are already
-// registered. A row carrying nothing to register is a folder the walk placed no identifier under:
-// it takes no unit and is counted in no tally, because a reader is being told about their scenes
-// rather than about the shape of their directories.
+// registered.
 internal sealed record SyncLibraryWalk(
-    Func<LibrarySceneInFolder, bool>? Offers = null,
     Func<LibrarySceneInFolder, string?>? FolderOf = null,
-    Func<string, CancellationToken, Task>? LinkFolder = null)
-{
-    internal bool Offered(LibrarySceneInFolder identity) => Offers is null || Offers(identity);
-}
+    Func<string, CancellationToken, Task>? LinkFolder = null);
 
 // Each identifier is offered, counted and dropped, so nothing grows with the library. Whether an
 // entry is already held is the instance's own answer per row, never computed from a listing, so a
@@ -153,7 +146,7 @@ internal static class SyncLibraryPlanner
         {
             ct.ThrowIfCancellationRequested();
 
-            var total = await CountAsync(source, walk, ct).ConfigureAwait(false);
+            var total = await source.Identities(ct).CountAsync(ct).ConfigureAwait(false);
 
             // Answered before anything is declared: the host returns immediately from its progress
             // refresh at a zero total, so a run declaring zero would derive no fraction and be
@@ -184,21 +177,6 @@ internal static class SyncLibraryPlanner
             tally.Ended(SyncLibraryRunOutcome.Completed), monitors, progress);
     }
 
-    private static async Task<int> CountAsync(
-        SyncLibrarySource source, SyncLibraryWalk walk, CancellationToken ct)
-    {
-        var total = 0;
-        await foreach (var counting in source.Identities(ct).WithCancellation(ct).ConfigureAwait(false))
-        {
-            if (walk.Offered(counting))
-            {
-                total++;
-            }
-        }
-
-        return total;
-    }
-
     private static async Task OfferAsync(
         SyncLibrarySource source,
         SyncLibraryWalk walk,
@@ -213,11 +191,6 @@ internal static class SyncLibraryPlanner
         {
             ct.ThrowIfCancellationRequested();
             await folders.ArriveAsync(identity, ct).ConfigureAwait(false);
-
-            if (!walk.Offered(identity))
-            {
-                continue;
-            }
 
             tally.Offered++;
             var line = LineFor(tally.Offered, total);

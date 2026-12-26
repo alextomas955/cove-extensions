@@ -318,20 +318,18 @@ public static class SyncLibraryJob
         => await SyncLibraryPlanner.RunAsync(
             new SyncLibrarySource(
                 runCt => identities.SceneIdentitiesByFolder(aimed.Source, rootOrder, null, runCt),
-                row => row.RemoteId ?? string.Empty,
+                row => row.RemoteId,
                 Registering(aimed, linking),
                 Monitoring(aimed)),
             new SyncLibraryWalk(
-                Offers: row => row.RemoteId is not null,
                 FolderOf: row => row.Folder,
                 LinkFolder: linking.LinkAsync),
             progress,
             ct).ConfigureAwait(false);
 
-    // The run acts on the identifier inside the row the folder walk yields; a row carrying
-    // none is skipped as a folder rather than a scene. The instance's own id for what it just
-    // registered is kept against the identity the offer named, so a folder's files attach to the
-    // entries Cove identified rather than to whatever the instance parsed out of their names.
+    // The instance's own id for what it just registered is kept against the identity the offer named,
+    // so a folder's files attach to the entries Cove identified rather than to whatever the instance
+    // parsed out of their names.
     private static Func<LibrarySceneInFolder, CancellationToken, Task<SyncRegistration>> Registering(
         SyncLibraryAiming aimed, FolderLinking linking)
     {
@@ -339,7 +337,7 @@ public static class SyncLibraryJob
 
         return async (row, ct) =>
         {
-            var remoteId = Identifier(row);
+            var remoteId = row.RemoteId;
 
             // The entry is registered on the root that reaches this scene's own files, at a folder
             // holding links to them where one could be built. A library spread over several volumes
@@ -399,11 +397,6 @@ public static class SyncLibraryJob
     private static Func<LibrarySceneInFolder, SyncRegistration, CancellationToken,
         Task<SceneMonitorTally>>? Monitoring(SyncLibraryAiming aimed)
         => aimed.Monitor is { } monitor
-            ? (row, answered, ct) => monitor(Identifier(row), answered, ct)
+            ? (row, answered, ct) => monitor(row.RemoteId, answered, ct)
             : null;
-
-    private static string Identifier(LibrarySceneInFolder row)
-        => row.RemoteId
-            ?? throw new InvalidOperationException(
-                "A row naming a folder and no scene reached the offer.");
 }
