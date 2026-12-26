@@ -15,8 +15,10 @@ import {
   SOURCE_UNREACHABLE,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
+  nameWithReason,
   SETTINGS_PATH,
   VERB_LABEL,
+  WAITING_FOR_WHISPARR,
   WORKING_IN_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
@@ -283,6 +285,10 @@ test("the tab of another studio that lists the same scenes shows no run and no t
   const working = cards.getByText(WORKING_IN_WHISPARR, { exact: true });
   const ticked = page.getByRole("button", { name: "Deselect scene" });
   const monitor = page.getByRole("button", { name: VERB_LABEL.monitor, exact: true });
+  const heldBack = page.getByRole("button", {
+    name: nameWithReason(VERB_LABEL.monitor, WAITING_FOR_WHISPARR),
+    exact: true,
+  });
   /** @param {number} index */
   const tick = (index) => cards.nth(index).getByRole("button", { name: "Select scene" }).click();
 
@@ -291,7 +297,8 @@ test("the tab of another studio that lists the same scenes shows no run and no t
   await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
   await expect(working).toHaveCount(1);
   await tick(1);
-  await expect(ticked).not.toHaveCount(0);
+  await expect(ticked).toHaveCount(2);
+  await expect(heldBack).toBeVisible();
 
   await page.getByRole("link", { name: `Part of ${parent.name}`, exact: true }).click();
   await expect(page.getByRole("heading", { name: parent.name })).toBeVisible();

@@ -1,5 +1,6 @@
 // Whisparr Sync's wiring on top of the shared harness at tests/e2e/: pre-fills the `extension`
-// fixture option with this extension's own build paths, and re-exports the shared helpers.
+// fixture option with this extension's own build paths, connects a Whisparr, and seeds what a spec
+// needs in Cove and in that Whisparr.
 //
 // This file must stay at e2e/lib/: resolveExtensionPaths walks a fixed number of parents from the
 // caller's own module URL.

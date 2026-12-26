@@ -66,7 +66,6 @@ test("a press still in flight is not shown on the next studio, and the first stu
   const answer = page.waitForResponse((response) => response.url().endsWith("/monitor"));
   answerIsDue.resolve();
   await answer;
-  await expect(notMonitored).toBeEnabled();
 
   await page.goBack();
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();

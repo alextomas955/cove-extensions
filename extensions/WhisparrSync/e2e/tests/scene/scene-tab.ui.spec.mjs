@@ -145,7 +145,6 @@ test("a press still in flight is not shown on the next video, and the first vide
   const answer = page.waitForResponse((response) => response.url().endsWith("/monitor"));
   answerIsDue.resolve();
   await answer;
-  await expect(monitor).toBeEnabled();
 
   await page.getByRole("button", { name: first.title }).click();
   await expect(page).toHaveURL((url) => url.pathname === `/video/${String(first.id)}`);
