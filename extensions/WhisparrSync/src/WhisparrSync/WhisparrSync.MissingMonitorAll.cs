@@ -18,7 +18,7 @@ public sealed partial class WhisparrSync
     private void MapMissingMonitorAllEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(MissingMonitorAllRoute,
-            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
+            ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(
@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
 
         endpoints.MapPost(MissingUnmonitorAllRoute,
-            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
+            ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingMonitorAllAsync(

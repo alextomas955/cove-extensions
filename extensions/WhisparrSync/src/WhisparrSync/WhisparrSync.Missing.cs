@@ -28,11 +28,10 @@ public sealed partial class WhisparrSync
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
 
         endpoints.MapGet(MissingCountRoute,
-            ([AsParameters] EntityRoute route, [AsParameters] MissingCountNarrowing narrowing,
-             ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ProviderEndpointPort endpoints, MissingPagePlanner planner, CancellationToken ct)
-                => ReadMissingCountAsync(
-                    route, narrowing, principal, whisparr, endpoints, planner, ct))
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
+             WhisparrAccess whisparr, ProviderEndpointPort endpoints, MissingPagePlanner planner,
+             CancellationToken ct)
+                => ReadMissingCountAsync(route, principal, whisparr, endpoints, planner, ct))
             .WithName("WhisparrSyncGetMissingCount")
             .WithTags(WireTag)
             .RequireCovePermission(PermissionMode.Any, ReadPermissions);
@@ -102,7 +101,6 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<MissingCountView>, BadRequest, ForbiddenProblem>>
         ReadMissingCountAsync(
             EntityRoute route,
-            MissingCountNarrowing narrowing,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             ProviderEndpointPort endpoints,
@@ -110,7 +108,6 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (_, coveId) = route;
-        var (q, filters) = narrowing;
 
         var log = whisparr.Log;
 
@@ -138,8 +135,8 @@ public sealed partial class WhisparrSync
             Page: 1,
             MissingPerPage,
             Sort: null,
-            Blank(q),
-            MissingFilterForm.Read(filters),
+            TitleSearch: null,
+            MissingFilterForm.Read(null),
             MenusAlreadyHeld: true);
 
         try
