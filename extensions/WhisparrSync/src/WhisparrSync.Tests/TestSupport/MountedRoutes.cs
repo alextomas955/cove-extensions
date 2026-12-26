@@ -87,8 +87,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "PUT", "settings", new
         {
             qualityProfile = new { id = 4, name = "HD-1080p" },
-            rootFolder = WhisparrDouble.RootFolder,
-            addChoicesAddress = WhisparrDouble.Address,
+            qualityProfileAddress = WhisparrDouble.Address,
         }),
         new(RouteTier.Configure, "POST", "setup/check"),
         new(RouteTier.Configure, "POST", "setup/renaming", new { action = "leaveOff" }),
