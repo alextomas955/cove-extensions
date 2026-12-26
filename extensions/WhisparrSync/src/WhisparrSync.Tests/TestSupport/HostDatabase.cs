@@ -30,6 +30,7 @@ internal static class HostDatabase
         this DbContextOptionsBuilder options, string connectionString)
         => options
             .UseSqlite(CoveContextFactory.CreateConnection(connectionString), contextOwnsConnection: true)
+            .AddInterceptors(new ComparesCase())
             .ReplaceService<IModelCacheKeyFactory, CoveModelCacheKeyFactory>();
 
     public static DbContextOptionsBuilder<CoveContext> UseHostDatabase(

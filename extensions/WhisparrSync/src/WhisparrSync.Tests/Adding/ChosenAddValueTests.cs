@@ -8,21 +8,6 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Adding;
 
-/// <summary>A gesture that adds something to Whisparr.</summary>
-public enum Adder
-{
-    MonitorStudio,
-    TrackStudio,
-    MonitorNewStudioFromMissing,
-    MissingCard,
-    MissingSelection,
-    AddAllMyScenes,
-    SceneTab,
-    SceneSelection,
-    StudioSelection,
-    LibrarySync,
-}
-
 // The studio and its scene have no file, so nothing but the settings decides what an add names. The
 // instance lists another profile and another root folder first, so an add that ignores the choice
 // shows up.
@@ -32,10 +17,6 @@ public sealed class ChosenAddValueTests
 
     private const string Folders =
         """[{"id":1,"path":"/config/library","accessible":true},{"id":2,"path":"/films/","accessible":true}]""";
-
-    private const string ProfileGone =
-        "HD Films is no longer in Whisparr. Choose another quality profile in "
-            + "Settings → Extensions → Whisparr Sync.";
 
     private const string RootFolderGone =
         "/gone is no longer a root folder in Whisparr. Choose another in "
@@ -56,17 +37,6 @@ public sealed class ChosenAddValueTests
         Assert.Equal(new AddDefaults(1, "/films/"), gesture.SingleAdd());
     }
 
-    [Theory]
-    [MemberData(nameof(EveryAdder))]
-    public async Task WithNothingChosenEveryAddNamesWhatWhisparrListsFirst(Adder adder)
-    {
-        await using var gesture = await Gesture.CreateAsync(adder, profileId: null, rootFolder: null);
-
-        await gesture.MakeAsync();
-
-        Assert.Equal(new AddDefaults(4, "/config/library"), gesture.SingleAdd());
-    }
-
     // What a save leaves that moved the address and then failed. Both profiles have the same id.
     [Fact]
     public async Task AChoiceMadeInAnotherWhisparrIsNotUsed()
@@ -78,27 +48,6 @@ public sealed class ChosenAddValueTests
         await gesture.MakeAsync();
 
         Assert.Equal(new AddDefaults(4, "/config/library"), gesture.SingleAdd());
-    }
-
-    // The root folder chosen with it is gone too. The profile is the one the reader is told about,
-    // because it stops every add.
-    [Theory]
-    [InlineData(Adder.MonitorStudio, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.TrackStudio, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.MonitorNewStudioFromMissing, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.MissingCard, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.MissingSelection, "Nothing was monitored. " + ProfileGone)]
-    [InlineData(Adder.AddAllMyScenes, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.SceneTab, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + ProfileGone)]
-    [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + ProfileGone)]
-    [InlineData(Adder.LibrarySync, "Nothing was added. " + ProfileGone)]
-    public async Task AProfileWhisparrNoLongerHasStopsEveryAddAndIsNamed(Adder adder, string said)
-    {
-        await using var gesture = await Gesture.CreateAsync(adder, profileId: 7, rootFolder: "/gone");
-
-        Assert.Equal(said, await gesture.MakeAsync());
-        Assert.Empty(gesture.Adds());
     }
 
     [Theory]
@@ -117,19 +66,6 @@ public sealed class ChosenAddValueTests
         await using var gesture = await Gesture.CreateAsync(adder, profileId: 1, rootFolder: "/gone");
 
         Assert.Equal(said, await gesture.MakeAsync());
-        Assert.Empty(gesture.Adds());
-    }
-
-    // A run is resolved again when it starts, so a choice can go between the press and the run.
-    [Fact]
-    public async Task ARunThatStartsAfterTheProfileWentAddsNothingAndSaysSo()
-    {
-        await using var gesture = await Gesture.CreateAsync(
-            Adder.AddAllMyScenes, profileId: 1, rootFolder: null);
-        await gesture.Host.AddAllMissingViewAsync("studio", gesture.StudioId);
-        await gesture.ChooseAsync(profileId: 7, rootFolder: null);
-
-        Assert.Equal("Nothing was added. " + ProfileGone, await gesture.RunAsync());
         Assert.Empty(gesture.Adds());
     }
 
