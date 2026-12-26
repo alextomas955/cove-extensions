@@ -16,8 +16,9 @@ import {
 import { CONNECTED, STORED_SETTINGS, WHISPARR_VERSION } from "../common/lib/testAnswers";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionControls } from "./ConnectionForms";
-import type { TransientTest } from "./connectLogic";
+import type { TestPress } from "./connectLogic";
 import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
+import type { UseSettingsDraft } from "./useSettingsDraft";
 
 const STORED = STORED_SETTINGS.connection;
 
@@ -27,21 +28,30 @@ function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrS
 
 const NO_DRAFT = draftFor(STORED_SETTINGS);
 
+// What a test of the stored connection sends.
+const SENT = { body: { address: null, apiKey: null } };
+
 function section(overrides: {
   stored?: WhisparrSyncConnectionSettingsView;
   draft?: SettingsDraft;
-  test?: TransientTest;
-  onWebAddressChange?: (next: string) => void;
+  test?: TestPress;
+  edit?: UseSettingsDraft["edit"];
 }) {
   return createElement(ConnectionControls, {
     settings: settingsWith(overrides.stored ?? STORED),
-    draft: overrides.draft ?? NO_DRAFT,
-    test: overrides.test ?? { phase: "none" },
-    onAddressChange: () => undefined,
-    onKeyChange: () => undefined,
-    onClearStoredKey: () => undefined,
-    onWebAddressChange: overrides.onWebAddressChange ?? (() => undefined),
-    onTest: () => undefined,
+    form: {
+      draft: overrides.draft ?? NO_DRAFT,
+      test: overrides.test ?? { kind: "atRest" },
+      save: { kind: "atRest" },
+      edit: overrides.edit ?? (() => undefined),
+      editAddress: () => undefined,
+      editKey: () => undefined,
+      clearStoredKey: () => undefined,
+      discard: () => undefined,
+      runTest: () => undefined,
+      saveDraft: () => undefined,
+      connect: () => undefined,
+    },
   });
 }
 
@@ -49,10 +59,10 @@ afterEach(cleanup);
 
 test("typing in the web address field hands the caller what was typed", async () => {
   const user = userEvent.setup();
-  const typed: string[] = [];
+  const typed: unknown[] = [];
   const { container: host } = render(
     section({
-      onWebAddressChange: (next) => {
+      edit: (next) => {
         typed.push(next);
       },
     }),
@@ -60,7 +70,7 @@ test("typing in the web address field hands the caller what was typed", async ()
 
   await user.type(within(host).getByLabelText(CONNECT_WEB_ADDRESS), "h");
 
-  expect(typed).toEqual(["h"]);
+  expect(typed).toEqual([{ webAddress: "h" }]);
 });
 
 test.each([
@@ -108,8 +118,9 @@ test("a connected test names the version Whisparr reported, and nothing else", (
   const { container: host } = render(
     section({
       test: {
-        phase: "answered",
-        result: { ...CONNECTED, branch: "develop" },
+        kind: "answered",
+        sent: SENT,
+        answer: { ...CONNECTED, branch: "develop" },
       },
     }),
   );
@@ -139,8 +150,9 @@ test.each([
     const { container: host } = render(
       section({
         test: {
-          phase: "answered",
-          result: { ...CONNECTED, kind, version: null },
+          kind: "answered",
+          sent: SENT,
+          answer: { ...CONNECTED, kind, version: null },
         },
       }),
     );
@@ -159,8 +171,9 @@ test("after a refused key the key field says where the key is, and draws no stor
   const { container: host } = render(
     section({
       test: {
-        phase: "answered",
-        result: { ...CONNECTED, kind: "keyRejected", version: null },
+        kind: "answered",
+        sent: SENT,
+        answer: { ...CONNECTED, kind: "keyRejected", version: null },
       },
     }),
   );
@@ -188,9 +201,7 @@ test("an edited address asks for the key again, and draws no stored-key pill", (
 });
 
 test("a pressed control reads as busy and cannot be pressed again", () => {
-  const { container: host } = render(
-    section({ test: { phase: "running", address: "http://whisparr:6969" } }),
-  );
+  const { container: host } = render(section({ test: { kind: "inFlight", sent: SENT } }));
 
   const busy = host.querySelector('[aria-busy="true"]');
   expect(

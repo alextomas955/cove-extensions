@@ -38,6 +38,7 @@ import { SetupSteps } from "./SetupSteps";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
 import { whisparrBase } from "./addressLogic";
+import { hasFailed } from "./changeFailureLogic";
 import { needOf } from "./folderAgreementLogic";
 import {
   isFirstRun,
@@ -56,7 +57,7 @@ import { useFolderAgreement } from "./useFolderAgreement";
 import { useNow } from "./useNow";
 import { useQualityProfile } from "./useQualityProfile";
 import { useRegistration, type UseRegistration } from "./useRegistration";
-import { useSettingsDraft, type SaveState, type UseSettingsDraft } from "./useSettingsDraft";
+import { useSettingsDraft, type UseSettingsDraft } from "./useSettingsDraft";
 import { useSetupCheck } from "./useSetupCheck";
 import { useSyncLibrary } from "./useSyncLibrary";
 
@@ -125,12 +126,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               connect={
                 <ConnectForm
                   settings={settings}
-                  draft={form.draft}
-                  test={form.test}
-                  save={form.save}
-                  onAddressChange={form.editAddress}
-                  onKeyChange={form.editKey}
-                  onWebAddressChange={form.editWebAddress}
+                  form={form}
                   signInNote={view !== null && !view.registrationIsSafe}
                   // A first Connect also registers the webhook, so setup asks for one press. It
                   // does not where the status was not read, because then no sign-in note was shown.
@@ -190,18 +186,7 @@ function Connected({
     />
   );
 
-  const connectionControls = (
-    <ConnectionControls
-      settings={settings}
-      draft={form.draft}
-      test={form.test}
-      onAddressChange={form.editAddress}
-      onKeyChange={form.editKey}
-      onClearStoredKey={form.clearStoredKey}
-      onWebAddressChange={form.editWebAddress}
-      onTest={form.runTest}
-    />
-  );
+  const connectionControls = <ConnectionControls settings={settings} form={form} />;
 
   const lines = folders.view?.roots ?? [];
   const asked =
@@ -245,7 +230,7 @@ function Connected({
         now={now}
         registration={registration}
         connectionControls={connecting ? connectionControls : null}
-        testAnswered={form.test.phase === "answered"}
+        testAnswered={form.test.kind === "answered"}
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
           asked.length === 0 ? null : (
@@ -255,16 +240,7 @@ function Connected({
         onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
       />
 
-      <SettingsCard
-        qualityProfile={qualityProfile}
-        whisparrBase={openWhisparrAt}
-        behavior={form.draft.upgradeBehavior}
-        onBehaviorChange={form.editBehavior}
-        linkAfterScan={form.draft.linkAfterScan}
-        onLinkAfterScan={form.editLinkAfterScan}
-        performers={form.draft.performersInWhisparr}
-        onPerformersChange={form.editPerformers}
-      />
+      <SettingsCard qualityProfile={qualityProfile} whisparrBase={openWhisparrAt} form={form} />
 
       {/* While the connection fails, its form is in the setup card and nothing below can act. */}
       {!connecting && (
@@ -308,7 +284,7 @@ function Connected({
 
       <SaveBar
         dirty={unsaved.length > 0}
-        saving={form.save.status === "saving"}
+        saving={form.save.kind === "inFlight"}
         canSave={saveReason === null}
         summary={
           <>
@@ -324,12 +300,10 @@ function Connected({
   );
 }
 
-function saveOutcome(save: SaveState): SaveOutcome {
-  if (save.status === "failed") {
-    return { kind: "failed", message: SETTINGS_SAVE_FAILED };
-  }
-  if (save.status === "partlySaved") {
-    return { kind: "partlySaved", message: QUALITY_PROFILE_NOT_SAVED };
-  }
-  return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
+function saveOutcome(save: UseSettingsDraft["save"]): SaveOutcome {
+  if (hasFailed(save)) return { kind: "failed", message: SETTINGS_SAVE_FAILED };
+  if (save.kind !== "answered") return { kind: "none" };
+  return save.answer.qualityProfileRefused
+    ? { kind: "partlySaved", message: QUALITY_PROFILE_NOT_SAVED }
+    : { kind: "saved", message: SETTINGS_SAVED };
 }

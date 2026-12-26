@@ -39,6 +39,9 @@ const { useFolderAgreement } = await import("./useFolderAgreement");
 const { useSyncLibrary } = await import("./useSyncLibrary");
 const { useSetupCheck } = await import("./useSetupCheck");
 
+// A save that stored everything it sent.
+const SAVED = { kind: "answered", answer: { qualityProfileRefused: false } };
+
 beforeEach(() => {
   resetHost();
   onRoute("POST", "connection/test", CONNECTED);
@@ -108,6 +111,27 @@ test("a test of the stored connection makes the page's sections read again", asy
   expect(callsTo("POST", "connection/test")[0].body).toEqual({ address: null, apiKey: null });
 });
 
+// The edit drops the answer from the screen, and Cove has recorded what the test found all the same.
+test("a test of the stored connection makes the sections read again after an edit dropped its answer", async () => {
+  const { hook } = await mountWithSections();
+  const answer = Promise.withResolvers<ConnectionTestView>();
+  onRoute("POST", "connection/test", () => answer.promise);
+
+  act(() => {
+    hook.result.current.draft.runTest();
+  });
+  act(() => {
+    hook.result.current.draft.editKey("a-new-key");
+  });
+  answer.resolve(CONNECTED);
+
+  await waitFor(() => {
+    expect(callsTo("GET", "callback/status")).toHaveLength(2);
+    expect(callsTo("GET", "settings")).toHaveLength(2);
+  });
+  expect(hook.result.current.draft.test.kind).toBe("atRest");
+});
+
 // A test of an address typed into the form reached an instance the user may only be considering,
 // and records nothing against the stored connection the sections read under.
 test("a test of a typed address makes no section read again", async () => {
@@ -121,7 +145,7 @@ test("a test of a typed address makes no section read again", async () => {
   });
 
   await waitFor(() => {
-    expect(hook.result.current.draft.test.phase).toBe("answered");
+    expect(hook.result.current.draft.test.kind).toBe("answered");
   });
   // A re-read starts in the same callback that records the answer, so none is in flight by now.
   expect(client.isFetching()).toBe(0);
@@ -149,13 +173,13 @@ test("a save that writes the connection makes the sections read again, and one t
   );
 
   act(() => {
-    hook.result.current.draft.editBehavior("replace");
+    hook.result.current.draft.edit({ upgradeBehavior: "replace" });
   });
   act(() => {
     hook.result.current.draft.saveDraft();
   });
   await waitFor(() => {
-    expect(hook.result.current.draft.save).toEqual({ status: "saved" });
+    expect(hook.result.current.draft.save).toMatchObject(SAVED);
   });
   expect(client.isFetching()).toBe(0);
   expect(callsTo("GET", "callback/status")).toHaveLength(1);
@@ -250,7 +274,7 @@ async function withAnswer() {
     hook.result.current.runTest();
   });
   await waitFor(() => {
-    expect(hook.result.current.test.phase).toBe("answered");
+    expect(hook.result.current.test.kind).toBe("answered");
   });
   return hook;
 }
@@ -262,7 +286,7 @@ test("an address edit that does not move the address keeps the result on screen"
     hook.result.current.editAddress("HTTP://WHISPARR:6969/");
   });
 
-  expect(hook.result.current.test.phase).toBe("answered");
+  expect(hook.result.current.test.kind).toBe("answered");
 });
 
 test("emptying the address field retires the result", async () => {
@@ -272,7 +296,7 @@ test("emptying the address field retires the result", async () => {
     hook.result.current.editAddress("");
   });
 
-  expect(hook.result.current.test.phase).toBe("none");
+  expect(hook.result.current.test.kind).toBe("atRest");
 });
 
 type Draft = ReturnType<typeof useSettingsDraft>;
@@ -305,7 +329,7 @@ test.each(CONNECTION_EDITS)("typing %s retires the result", async (_named, edit)
     edit(hook.result.current);
   });
 
-  expect(hook.result.current.test.phase).toBe("none");
+  expect(hook.result.current.test.kind).toBe("atRest");
 });
 
 test("discarding a typed key retires the result of a test that used it", async () => {
@@ -317,14 +341,14 @@ test("discarding a typed key retires the result of a test that used it", async (
     hook.result.current.runTest();
   });
   await waitFor(() => {
-    expect(hook.result.current.test.phase).toBe("answered");
+    expect(hook.result.current.test.kind).toBe("answered");
   });
 
   act(() => {
     hook.result.current.discard();
   });
 
-  expect(hook.result.current.test.phase).toBe("none");
+  expect(hook.result.current.test.kind).toBe("atRest");
 });
 
 test.each(CONNECTION_EDITS)(
@@ -346,7 +370,7 @@ test.each(CONNECTION_EDITS)(
     await waitFor(() => {
       expect(client.isMutating(), "the test never answered").toBe(0);
     });
-    expect(hook.result.current.test.phase).toBe("none");
+    expect(hook.result.current.test.kind).toBe("atRest");
   },
 );
 
@@ -364,7 +388,7 @@ test("a test started while another is in flight supersedes it", async () => {
     hook.result.current.runTest();
   });
   await waitFor(() => {
-    expect(hook.result.current.test.phase).toBe("answered");
+    expect(hook.result.current.test.kind).toBe("answered");
   });
 
   first.resolve({ ...CONNECTED, kind: "unreachable", version: null });
@@ -373,7 +397,7 @@ test("a test started while another is in flight supersedes it", async () => {
   });
 
   const { test: result } = hook.result.current;
-  expect(result.phase === "answered" ? result.result.kind : null).toBe("connected");
+  expect(result.kind === "answered" ? result.answer.kind : null).toBe("connected");
 });
 
 test("typing a key takes back a pending removal", async () => {
@@ -407,14 +431,14 @@ test("a typed web address is the one a save sends", async () => {
   onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
 
   act(() => {
-    hook.result.current.editWebAddress("http://localhost:6969");
+    hook.result.current.edit({ webAddress: "http://localhost:6969" });
   });
   act(() => {
     hook.result.current.saveDraft();
   });
 
   await waitFor(() => {
-    expect(hook.result.current.save).toEqual({ status: "saved" });
+    expect(hook.result.current.save).toMatchObject(SAVED);
   });
   expect(callsTo("PUT", "settings")[0].body).toMatchObject({ webAddress: "http://localhost:6969" });
 });
@@ -424,7 +448,7 @@ test("a setting changed while a save is in flight stays unsaved once the save la
   const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
   onRoute("PUT", "settings", () => saved.promise);
   act(() => {
-    hook.result.current.editWebAddress("http://localhost:6969/");
+    hook.result.current.edit({ webAddress: "http://localhost:6969/" });
   });
   act(() => {
     hook.result.current.saveDraft();
@@ -434,12 +458,12 @@ test("a setting changed while a save is in flight stays unsaved once the save la
   });
 
   act(() => {
-    hook.result.current.editBehavior("replace");
+    hook.result.current.edit({ upgradeBehavior: "replace" });
   });
   saved.resolve(savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
 
   await waitFor(() => {
-    expect(hook.result.current.save).toEqual({ status: "saved" });
+    expect(hook.result.current.save).toMatchObject(SAVED);
   });
   expect(hook.result.current.draft).toMatchObject({
     webAddress: "http://localhost:6969",
@@ -454,7 +478,10 @@ test("a profile chosen while a save of another one is in flight still names the 
   const first = { id: 4, name: "HD-1080p" };
   const second = { id: 5, name: "Ultra-HD" };
   act(() => {
-    hook.result.current.editQualityProfile(first, "http://whisparr:6969");
+    hook.result.current.edit({
+      qualityProfile: first,
+      qualityProfileAddress: "http://whisparr:6969",
+    });
   });
   act(() => {
     hook.result.current.saveDraft();
@@ -464,11 +491,14 @@ test("a profile chosen while a save of another one is in flight still names the 
   });
 
   act(() => {
-    hook.result.current.editQualityProfile(second, "http://whisparr:6969");
+    hook.result.current.edit({
+      qualityProfile: second,
+      qualityProfileAddress: "http://whisparr:6969",
+    });
   });
   saved.resolve(savedAs({ ...STORED_SETTINGS, qualityProfile: first }));
   await waitFor(() => {
-    expect(hook.result.current.save).toEqual({ status: "saved" });
+    expect(hook.result.current.save).toMatchObject(SAVED);
   });
   act(() => {
     hook.result.current.saveDraft();
@@ -488,7 +518,7 @@ test("a setting saved elsewhere is not put back by a save of another one", async
   const client = createTestQueryClient();
   const hook = await mount(client);
   act(() => {
-    hook.result.current.editWebAddress("http://localhost:6969");
+    hook.result.current.edit({ webAddress: "http://localhost:6969" });
   });
 
   onRoute("GET", "settings", { ...STORED_SETTINGS, performersInWhisparr: "hiddenByWhisparr" });
@@ -516,14 +546,14 @@ test("a save that failed reports the failure", async () => {
   onRoute("PUT", "settings", errorAnswer(500));
 
   act(() => {
-    hook.result.current.editBehavior("replace");
+    hook.result.current.edit({ upgradeBehavior: "replace" });
   });
   act(() => {
     hook.result.current.saveDraft();
   });
 
   await waitFor(() => {
-    expect(hook.result.current.save).toEqual({ status: "failed" });
+    expect(hook.result.current.save.kind).toBe("unanswered");
   });
 });
 
@@ -536,7 +566,7 @@ test("a connection test whose reply could not be read is a failed test", async (
   });
 
   await waitFor(() => {
-    expect(hook.result.current.test.phase).toBe("failed");
+    expect(hook.result.current.test.kind).toBe("unanswered");
   });
 });
 
@@ -608,7 +638,7 @@ async function edited() {
     hook.result.current.editKey("a-key-never-saved");
   });
   act(() => {
-    hook.result.current.editBehavior("replace");
+    hook.result.current.edit({ upgradeBehavior: "replace" });
   });
   return hook;
 }
@@ -669,25 +699,25 @@ test.each([
   [
     "the behaviour",
     (h: ReturnType<typeof useSettingsDraft>) => {
-      h.editBehavior("replace");
+      h.edit({ upgradeBehavior: "replace" });
     },
   ],
 ])("an edit to %s clears the report of the last save", async (_name, edit) => {
   const hook = await mount();
   onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   act(() => {
-    hook.result.current.editBehavior("replace");
+    hook.result.current.edit({ upgradeBehavior: "replace" });
   });
   act(() => {
     hook.result.current.saveDraft();
   });
   await waitFor(() => {
-    expect(hook.result.current.save).toEqual({ status: "saved" });
+    expect(hook.result.current.save).toMatchObject(SAVED);
   });
 
   act(() => {
     edit(hook.result.current);
   });
 
-  expect(hook.result.current.save).toEqual({ status: "idle" });
+  expect(hook.result.current.save.kind).toBe("atRest");
 });

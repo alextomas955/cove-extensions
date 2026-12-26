@@ -31,38 +31,28 @@ import {
   KEY_WILL_BE_REMOVED_ON_SAVE,
 } from "./settingsCopy";
 import { isAddressEdit, isBareName, webAddressRefusal } from "./addressLogic";
-import { invalidFieldOf, testOutcome, type TransientTest } from "./connectLogic";
-import { isFirstRun, type SettingsDraft } from "./settingsDraftLogic";
+import { invalidFieldOf, testOutcome } from "./connectLogic";
+import { isFirstRun } from "./settingsDraftLogic";
+import type { UseSettingsDraft } from "./useSettingsDraft";
 
 export interface ConnectionFieldsProps {
   settings: WhisparrSyncSettingsView;
-  draft: SettingsDraft;
-  onAddressChange: (next: string) => void;
-  onKeyChange: (next: string) => void;
-  onWebAddressChange: (next: string) => void;
+  form: UseSettingsDraft;
 }
 
 export function ConnectionFields({
   settings,
-  draft,
-  onAddressChange,
-  onKeyChange,
-  onWebAddressChange,
-  test,
+  form,
   resultId,
-  onClearStoredKey,
 }: Readonly<
   ConnectionFieldsProps & {
-    /** The last test, whose answer marks the field it blames. */
-    test: TransientTest;
     /** The id of the test answer, which describes the field it blames. */
     resultId: string;
-    /** Offers to drop the stored key at the next save. */
-    onClearStoredKey?: (cleared: boolean) => void;
   }
 >) {
+  const { draft } = form;
   const { keyIsSet } = settings.connection;
-  const invalid = invalidFieldOf(test);
+  const invalid = invalidFieldOf(form.test);
   const webAddressErrorId = useId();
   const removalId = useId();
   // Read as the field is left, so the disclosure does not open and close while a name is typed.
@@ -95,7 +85,7 @@ export function ConnectionFields({
                 describedBy={idList(helperId, invalid === "address" ? resultId : undefined)}
                 invalid={invalid === "address" ? true : undefined}
                 value={draft.address}
-                onChange={onAddressChange}
+                onChange={form.editAddress}
               />
             )}
           </Field>
@@ -115,11 +105,11 @@ export function ConnectionFields({
                 value={draft.apiKey}
                 // A refused key is not one to keep, so the stored-key pill is not drawn beside it.
                 keyIsSet={keyIsKept && invalid !== "key" && !draft.keyCleared}
-                onChange={onKeyChange}
+                onChange={form.editKey}
               />
             )}
           </Field>
-          {onClearStoredKey === undefined ? null : (
+          {isFirstRun(settings) ? null : (
             <div className="mt-1 space-y-1">
               {/* What the next save would do to the key, which is not what is stored. */}
               {draft.keyCleared ? (
@@ -131,7 +121,7 @@ export function ConnectionFields({
                 type="button"
                 className="text-xs text-accent hover:underline"
                 onClick={() => {
-                  onClearStoredKey(!draft.keyCleared);
+                  form.clearStoredKey(!draft.keyCleared);
                 }}
               >
                 {draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}
@@ -155,7 +145,9 @@ export function ConnectionFields({
               )}
               invalid={webAddressError === null ? undefined : true}
               value={draft.webAddress}
-              onChange={onWebAddressChange}
+              onChange={(webAddress) => {
+                form.edit({ webAddress });
+              }}
             />
           )}
         </Field>
@@ -238,12 +230,14 @@ function KeyField({
  * @param failure a failure after the test, such as a save, which replaces its answer
  */
 export function TestResult({
-  test,
+  form,
   id,
   failure = null,
-}: Readonly<{ test: TransientTest; id: string; failure?: string | null }>) {
+}: Readonly<{ form: UseSettingsDraft; id: string; failure?: string | null }>) {
   const outcome =
-    failure === null ? testOutcome(test) : { kind: "error" as const, sentence: failure };
+    failure === null
+      ? testOutcome(form.test, form.draft.address)
+      : { kind: "error" as const, sentence: failure };
   return (
     <div id={id}>
       <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} coveLinks />

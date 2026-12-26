@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConnectionTestView } from "../wire";
+import { CONNECTED } from "../common/lib/testAnswers";
+import type { ConnectionFailureKind, ConnectionTestView } from "../wire";
 import {
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   TEST_IS_STILL_RUNNING,
 } from "./settingsCopy";
-import { sentenceForKind, testUnavailability, type RefusalKind } from "./connectLogic";
+import { testOutcome, testUnavailability } from "./connectLogic";
 
 // Transcribed by hand from the C# enum, less "connected". A list derived from the module under test
 // would always agree.
-const REFUSAL_KINDS: readonly RefusalKind[] = [
+const REFUSAL_KINDS: readonly ConnectionFailureKind[] = [
   "notConfigured",
   "unreachable",
   "keyRejected",
@@ -28,6 +29,18 @@ const NAMED: RefusalValues = {
   version: "9.9.9.9999",
   otherApplication: null,
 };
+
+function sentenceForKind(kind: ConnectionFailureKind, values: RefusalValues): string {
+  const { sentence } = testOutcome(
+    {
+      kind: "answered",
+      sent: { body: { address: "http://whisparr:6969", apiKey: "typed" } },
+      answer: { ...CONNECTED, ...values, kind },
+    },
+    "",
+  );
+  return sentence ?? "";
+}
 
 describe("the four refusals are never collapsed", () => {
   it("gives every kind a sentence with something in it", () => {

@@ -16,7 +16,7 @@ export interface UseQualityProfile {
 
 export function useQualityProfile(
   settings: WhisparrSyncSettingsView,
-  { draft, editQualityProfile }: UseSettingsDraft,
+  { draft, edit }: UseSettingsDraft,
   checkAgainOffered: boolean,
 ): UseQualityProfile {
   const query = useQuery(whisparrSyncGetQualityProfilesOptions());
@@ -36,7 +36,10 @@ export function useQualityProfile(
       checkAgainOffered,
     }),
     choose: (value) => {
-      editQualityProfile(profileFor(value, settings.qualityProfile, view), view?.address ?? null);
+      edit({
+        qualityProfile: profileFor(value, settings.qualityProfile, view),
+        qualityProfileAddress: view?.address ?? null,
+      });
     },
   };
 }

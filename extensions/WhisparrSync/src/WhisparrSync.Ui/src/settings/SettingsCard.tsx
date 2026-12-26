@@ -37,17 +37,13 @@ import {
   UPGRADE_TITLE,
 } from "./settingsCopy";
 import type { UseQualityProfile } from "./useQualityProfile";
+import type { UseSettingsDraft } from "./useSettingsDraft";
 
 export interface SettingsCardProps {
   qualityProfile: UseQualityProfile;
   /** Where a browser opens Whisparr, for the sentences that name a page of it. */
   whisparrBase: string;
-  behavior: UpgradeBehavior;
-  onBehaviorChange: (next: UpgradeBehavior) => void;
-  linkAfterScan: boolean;
-  onLinkAfterScan: (checked: boolean) => void;
-  performers: PerformersInWhisparr;
-  onPerformersChange: (next: PerformersInWhisparr) => void;
+  form: Pick<UseSettingsDraft, "draft" | "edit">;
 }
 
 interface Choice<T extends string> {
@@ -88,12 +84,7 @@ const ROW_CLASS = "border-t border-border pt-4";
 export function SettingsCard({
   qualityProfile,
   whisparrBase,
-  behavior,
-  onBehaviorChange,
-  linkAfterScan,
-  onLinkAfterScan,
-  performers,
-  onPerformersChange,
+  form: { draft, edit },
 }: Readonly<SettingsCardProps>) {
   const linkHelpId = useId();
   return (
@@ -102,8 +93,10 @@ export function SettingsCard({
       <ChoiceRow
         title={UPGRADE_TITLE}
         choices={UPGRADE_CHOICES}
-        value={behavior}
-        onChange={onBehaviorChange}
+        value={draft.upgradeBehavior}
+        onChange={(upgradeBehavior) => {
+          edit({ upgradeBehavior });
+        }}
       />
       {/* On a narrow page the switch shares the line of the name, with the help below both. */}
       <div className={`${ROW_CLASS} grid grid-cols-3 gap-x-6 gap-y-1`}>
@@ -116,8 +109,10 @@ export function SettingsCard({
               label=""
               ariaLabel={SYNC_LINK_AFTER_SCAN}
               describedBy={linkHelpId}
-              checked={linkAfterScan}
-              onChange={onLinkAfterScan}
+              checked={draft.linkAfterScan}
+              onChange={(linkAfterScan) => {
+                edit({ linkAfterScan });
+              }}
             />
           </div>
           <p id={linkHelpId} className={`col-span-3 min-w-0 ${HELPER_CLASS}`}>
@@ -129,8 +124,10 @@ export function SettingsCard({
         title={PERFORMERS_TITLE}
         help={PERFORMERS_HELPER}
         choices={PERFORMER_CHOICES}
-        value={performers}
-        onChange={onPerformersChange}
+        value={draft.performersInWhisparr}
+        onChange={(performersInWhisparr) => {
+          edit({ performersInWhisparr });
+        }}
       />
     </SectionCard>
   );

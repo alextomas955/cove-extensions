@@ -4,7 +4,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { STORED_SETTINGS } from "../common/lib/testAnswers";
 import { SettingsCard, type SettingsCardProps } from "./SettingsCard";
+import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
 import type { UseQualityProfile } from "./useQualityProfile";
 
 const PROFILE: UseQualityProfile = {
@@ -21,17 +23,19 @@ const PROFILE: UseQualityProfile = {
   choose: () => undefined,
 };
 
-function card(overrides: Partial<SettingsCardProps> = {}) {
+function card({
+  draft,
+  edit = () => undefined,
+  qualityProfile = PROFILE,
+}: {
+  draft?: Partial<SettingsDraft>;
+  edit?: SettingsCardProps["form"]["edit"];
+  qualityProfile?: UseQualityProfile;
+} = {}) {
   return createElement(SettingsCard, {
-    qualityProfile: PROFILE,
+    qualityProfile,
     whisparrBase: "http://whisparr:6969",
-    behavior: "add",
-    onBehaviorChange: () => undefined,
-    linkAfterScan: false,
-    onLinkAfterScan: () => undefined,
-    performers: "inScenesYouOwn",
-    onPerformersChange: () => undefined,
-    ...overrides,
+    form: { draft: { ...draftFor(STORED_SETTINGS), ...draft }, edit },
   });
 }
 
@@ -77,7 +81,7 @@ test("what is wrong with the profile describes its list, and a link opens the pa
 
 test("each replacement choice says what the scene plays, and choosing one reports it", async () => {
   const chosen = vi.fn();
-  render(card({ onBehaviorChange: chosen }));
+  render(card({ edit: chosen }));
 
   expect(screen.getByRole("radiogroup", { name: "When Whisparr replaces a file" })).toBeDefined();
   const keepBoth = screen.getByRole<HTMLInputElement>("radio", {
@@ -93,12 +97,12 @@ test("each replacement choice says what the scene plays, and choosing one report
   expect([keepBoth.checked, keepNew.checked]).toEqual([true, false]);
 
   await userEvent.click(keepNew);
-  expect(chosen).toHaveBeenCalledExactlyOnceWith("replace");
+  expect(chosen).toHaveBeenCalledExactlyOnceWith({ upgradeBehavior: "replace" });
 });
 
 test("the scan choice is a switch with its own name and help, and flipping it reports the new state", async () => {
   const chosen = vi.fn();
-  render(card({ linkAfterScan: true, onLinkAfterScan: chosen }));
+  render(card({ draft: { linkAfterScan: true }, edit: chosen }));
 
   const choice = screen.getByRole("switch", {
     name: "Link new files after each Cove scan",
@@ -108,12 +112,12 @@ test("the scan choice is a switch with its own name and help, and flipping it re
   expect(choice.getAttribute("aria-checked")).toBe("true");
 
   await userEvent.click(choice);
-  expect(chosen).toHaveBeenCalledExactlyOnceWith(false);
+  expect(chosen).toHaveBeenCalledExactlyOnceWith({ linkAfterScan: false });
 });
 
 test("the performer choices share one help text, and choosing one reports it", async () => {
   const chosen = vi.fn();
-  render(card({ onPerformersChange: chosen }));
+  render(card({ edit: chosen }));
 
   expect(
     screen.getByRole("radiogroup", {
@@ -140,5 +144,5 @@ test("the performer choices share one help text, and choosing one reports it", a
       "Also in scenes you do not have.",
     ),
   );
-  expect(chosen).toHaveBeenCalledExactlyOnceWith("inEveryScene");
+  expect(chosen).toHaveBeenCalledExactlyOnceWith({ performersInWhisparr: "inEveryScene" });
 });

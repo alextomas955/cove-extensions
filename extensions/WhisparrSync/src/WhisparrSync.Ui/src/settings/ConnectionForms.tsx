@@ -16,41 +16,33 @@ import {
   SETUP_CONNECTING,
 } from "./settingsCopy";
 import { webAddressRefusal } from "./addressLogic";
-import { testUnavailability, type TransientTest } from "./connectLogic";
+import { hasFailed } from "./changeFailureLogic";
+import { testUnavailability } from "./connectLogic";
 import { testsStoredConnection } from "./settingsDraftLogic";
-import type { SaveState } from "./useSettingsDraft";
 
 interface ConnectFormProps extends ConnectionFieldsProps {
-  test: TransientTest;
-  save: SaveState;
   /** Connect also registers the webhook, and that can turn on Cove's sign-in. */
   signInNote: boolean;
   onConnect: () => void;
 }
 
-export function ConnectForm({
-  test,
-  save,
-  signInNote,
-  onConnect,
-  ...fields
-}: Readonly<ConnectFormProps>) {
+export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<ConnectFormProps>) {
   const resultId = useId();
-  const connecting = test.phase === "running" || save.status === "saving";
+  const connecting = form.test.kind === "inFlight" || form.save.kind === "inFlight";
   // Connect also saves the web address.
   const reason =
     testUnavailability({
       running: connecting,
-      address: fields.draft.address,
-      apiKey: fields.draft.apiKey,
+      address: form.draft.address,
+      apiKey: form.draft.apiKey,
       testsStored: false,
-    }) ?? webAddressRefusal(fields.draft.webAddress);
+    }) ?? webAddressRefusal(form.draft.webAddress);
 
   return (
     <>
       {/* What is stored is the pair the test ran with, so an edit made meanwhile would be lost. */}
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
-        <ConnectionFields {...fields} test={test} resultId={resultId} />
+        <ConnectionFields settings={settings} form={form} resultId={resultId} />
       </fieldset>
       {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
@@ -63,30 +55,19 @@ export function ConnectForm({
         />
         {/* A save follows only a test that connected, so its failure replaces that result. */}
         <TestResult
-          test={test}
+          form={form}
           id={resultId}
-          failure={save.status === "failed" ? CONNECT_SAVE_FAILED : null}
+          failure={hasFailed(form.save) ? CONNECT_SAVE_FAILED : null}
         />
       </div>
     </>
   );
 }
 
-interface ConnectionControlsProps extends ConnectionFieldsProps {
-  test: TransientTest;
-  onClearStoredKey: (cleared: boolean) => void;
-  onTest: () => void;
-}
-
-export function ConnectionControls({
-  test,
-  onClearStoredKey,
-  onTest,
-  ...fields
-}: Readonly<ConnectionControlsProps>) {
-  const { settings, draft } = fields;
+export function ConnectionControls({ settings, form }: Readonly<ConnectionFieldsProps>) {
+  const { draft } = form;
   const resultId = useId();
-  const testing = test.phase === "running";
+  const testing = form.test.kind === "inFlight";
   const testReason = testUnavailability({
     running: testing,
     address: draft.address,
@@ -96,12 +77,7 @@ export function ConnectionControls({
 
   return (
     <>
-      <ConnectionFields
-        {...fields}
-        test={test}
-        resultId={resultId}
-        onClearStoredKey={onClearStoredKey}
-      />
+      <ConnectionFields settings={settings} form={form} resultId={resultId} />
 
       <div className="flex flex-wrap items-center gap-3" aria-busy={testing}>
         <DisabledControl
@@ -109,9 +85,9 @@ export function ConnectionControls({
           variant="ghost"
           reason={testReason}
           busy={testing}
-          onClick={onTest}
+          onClick={form.runTest}
         />
-        <TestResult test={test} id={resultId} />
+        <TestResult form={form} id={resultId} />
       </div>
     </>
   );

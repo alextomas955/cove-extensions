@@ -4,7 +4,8 @@
  * Relative imports only, so this module runs with no environment. The wire types arrive as
  * `import type`, which erases at runtime.
  */
-import type { ConnectionFailureKind, ConnectionTestView } from "../wire";
+import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../wire";
+import type { Press } from "../common/lib/pressLogic";
 import { connectionFailure, fullAddressNeeded, KEY_REFUSED } from "../common/ui/copy";
 import {
   CONNECT_ADDRESS,
@@ -17,10 +18,10 @@ import {
   TEST_IS_STILL_RUNNING,
 } from "./settingsCopy";
 
-export type RefusalKind = Exclude<ConnectionFailureKind, "connected">;
+export type TestPress = Press<{ readonly body: ConnectionTestRequest }, ConnectionTestView>;
 
-export function sentenceForKind(
-  kind: RefusalKind,
+function sentenceForKind(
+  kind: Exclude<ConnectionFailureKind, "connected">,
   values: Pick<ConnectionTestView, "address" | "version" | "otherApplication">,
 ): string {
   switch (kind) {
@@ -36,16 +37,6 @@ export function sentenceForKind(
       return connectVersionNotManagedSentence(values.version, values.otherApplication);
   }
 }
-
-/** The last connection test. An edit of the address or the key retires it, in flight or answered. */
-export type TransientTest =
-  | { readonly phase: "none" }
-  | { readonly phase: "running"; readonly address: string }
-  | { readonly phase: "answered"; readonly result: ConnectionTestView }
-  | { readonly phase: "failed" };
-
-/** No test has been run, or the last one no longer describes the field. */
-export const NO_TRANSIENT_TEST: TransientTest = { phase: "none" };
 
 /**
  * Why Test cannot be pressed, or null where it can.
@@ -79,9 +70,9 @@ export function testUnavailability({
  * The field a test answer blames, so that field is marked: the key for a refused key, the address
  * for an answer that came from the wrong place or from nowhere. Null where no field is at fault.
  */
-export function invalidFieldOf(test: TransientTest): "address" | "key" | null {
-  if (test.phase !== "answered") return null;
-  switch (test.result.kind) {
+export function invalidFieldOf(test: TestPress): "address" | "key" | null {
+  if (test.kind !== "answered") return null;
+  switch (test.answer.kind) {
     case "keyRejected":
       return "key";
     case "unreachable":
@@ -94,21 +85,34 @@ export function invalidFieldOf(test: TransientTest): "address" | "key" | null {
   }
 }
 
-/** What the last test says beside its control, or a null sentence while there is none. */
-export function testOutcome(test: TransientTest): {
+/**
+ * What the last test says beside its control, or a null sentence while there is none.
+ *
+ * @param address the address the form holds, which a test of the stored connection asks about
+ */
+export function testOutcome(
+  test: TestPress,
+  address: string,
+): {
   kind: "muted" | "error" | "success";
   sentence: string | null;
 } {
-  switch (test.phase) {
-    case "none":
+  switch (test.kind) {
+    case "atRest":
       return { kind: "muted", sentence: null };
-    case "running":
-      return { kind: "muted", sentence: connectTestingSentence(test.address) };
-    case "failed":
+    case "inFlight":
+      return {
+        kind: "muted",
+        sentence: connectTestingSentence(test.sent.body.address ?? address),
+      };
+    case "unanswered":
+    case "refused":
       return { kind: "error", sentence: CONNECT_TEST_DID_NOT_RUN };
-    case "answered":
-      return test.result.kind === "connected"
-        ? { kind: "success", sentence: connectedSentence(test.result.version) }
-        : { kind: "error", sentence: sentenceForKind(test.result.kind, test.result) };
+    case "answered": {
+      const { kind } = test.answer;
+      return kind === "connected"
+        ? { kind: "success", sentence: connectedSentence(test.answer.version) }
+        : { kind: "error", sentence: sentenceForKind(kind, test.answer) };
+    }
   }
 }

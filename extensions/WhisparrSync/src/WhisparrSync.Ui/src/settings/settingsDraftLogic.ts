@@ -41,6 +41,9 @@ export interface SettingsDraft {
   readonly performersInWhisparr: PerformersInWhisparr;
 }
 
+/** The members of the draft that are not part of the connection. */
+export type PlainSettings = Omit<SettingsDraft, "address" | "apiKey" | "keyCleared">;
+
 /** A draft member that differs from what is stored. */
 export type UnsavedField = keyof typeof UNSAVED_FIELD_NAME;
 

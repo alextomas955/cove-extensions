@@ -7,6 +7,11 @@ import {
   INSTANCE_REFUSED,
 } from "../common/ui/copy";
 
+/** Whether the last press ended without an answer. */
+export function hasFailed(press: Press<unknown, unknown>): boolean {
+  return press.kind === "unanswered" || press.kind === "refused";
+}
+
 /** Why a request to change a Whisparr setting did not get as far as an answer. */
 export function requestFailure(
   press: Extract<Press<unknown, unknown>, { kind: "unanswered" | "refused" }>,

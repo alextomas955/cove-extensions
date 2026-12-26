@@ -48,6 +48,7 @@ import {
   syncSkippedLabel,
   syncSkippedReason,
 } from "./settingsCopy";
+import { hasFailed } from "./changeFailureLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import { skippedVideosHref, syncConfirmation, syncDisabledReason } from "./syncLibraryLogic";
 import type { UseSyncLibrary } from "./useSyncLibrary";
@@ -209,10 +210,7 @@ function syncOutcome({ press, runResult }: UseSyncLibrary): {
   kind: StatusKind;
   sentence: string;
 } | null {
-  const notStarted =
-    press.kind === "unanswered" ||
-    press.kind === "refused" ||
-    (press.kind === "answered" && press.answer.jobId === null);
+  const notStarted = hasFailed(press) || (press.kind === "answered" && press.answer.jobId === null);
   if (notStarted) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
   return runResult === null
     ? null
