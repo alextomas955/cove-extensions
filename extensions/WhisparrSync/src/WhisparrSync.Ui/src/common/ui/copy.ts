@@ -319,7 +319,7 @@ export const OPEN_IN_WHISPARR = "Open in Whisparr";
 
 /** A control's name while it is unavailable: the name first, then the reason. */
 export function nameWithReason(name: string, reason: string): string {
-  return `${name}. ${reason}`;
+  return name.endsWith("…") ? `${name} ${reason}` : `${name}. ${reason}`;
 }
 
 /** `n` with a separator every three digits, in one locale so that a number reads the same everywhere. */
