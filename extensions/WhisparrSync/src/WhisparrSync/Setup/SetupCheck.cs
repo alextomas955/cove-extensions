@@ -51,13 +51,13 @@ internal sealed class SetupCheck(
             : SetupFailureReason.NotConfigured;
         items.Add(Item(SetupCheckKind.Connection, connection));
 
-        if (connection is not null)
+        if (connection is not null || resolution.Binding is not { } connected)
         {
             items.AddRange(AfterTheConnection.Select(NotRun));
             return await ReadingAsync(items, null, null).ConfigureAwait(false);
         }
 
-        var instance = targets.ClientFor(resolution.Binding!);
+        var instance = targets.ClientFor(connected);
         var source = (await targets.ReadSourceAgainAsync(instance, ct).ConfigureAwait(false)).Value;
         items.Add(Item(
             SetupCheckKind.MetadataSource, source is null ? SetupFailureReason.SourceUnread : null));

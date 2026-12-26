@@ -1,3 +1,4 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -5,8 +6,12 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Connection;
 
 /// <summary>What one registration did.</summary>
-/// <remarks><c>Reached</c> is the candidate Whisparr reached, or null where it reached none.</remarks>
-internal sealed record CallbackRegistration(WebhookRegistration Outcome, string? Reached);
+/// <remarks>
+/// <c>Reached</c> is the candidate Whisparr reached. Where it reached none, that is null and
+/// <c>Unreached</c> says why for each.
+/// </remarks>
+internal sealed record CallbackRegistration(
+    WebhookRegistration Outcome, string? Reached, IReadOnlyList<UnreachedAddress> Unreached);
 
 /// <summary>Registers the import webhook on the connected Whisparr and stores what came of it.</summary>
 internal sealed class CallbackRegistrar(
@@ -59,9 +64,20 @@ internal sealed class CallbackRegistrar(
                 secret,
                 token),
             ct).ConfigureAwait(false);
-        // The outcome's tests are in the order the candidates were offered.
-        var reached = candidates.Zip(outcome.Tests)
-            .FirstOrDefault(pair => pair.Second.Reason is null).First;
+        // The outcome's tests are in the order the candidates were offered, and end with one that passed.
+        string? reached = null;
+        var unreached = new List<UnreachedAddress>();
+        foreach (var (candidate, test) in candidates.Zip(outcome.Tests))
+        {
+            if (test.Reason is { } reason)
+            {
+                unreached.Add(new UnreachedAddress(candidate, reason));
+            }
+            else
+            {
+                reached = candidate;
+            }
+        }
 
         // Folded onto the connection the gate reloads, not onto the copy read before the call. The
         // registration is an outbound round trip, the longest window another writer of this record
@@ -85,6 +101,6 @@ internal sealed class CallbackRegistrar(
             },
             ct).ConfigureAwait(false);
 
-        return new CallbackRegistration(outcome, reached);
+        return new CallbackRegistration(outcome, reached, reached is null ? unreached : []);
     }
 }

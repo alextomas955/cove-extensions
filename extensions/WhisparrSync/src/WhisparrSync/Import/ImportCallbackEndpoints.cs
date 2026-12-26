@@ -54,16 +54,14 @@ internal static class ImportCallbackEndpoints
             http.Request.Headers[WebhookBody.SecretHeaderName],
             http.Request.Query[CallbackAddress.SecretQueryParameter]);
 
-        var authenticated = presented is not null
-            && await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        if (presented is null
+            || !await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
                 var stored = await services.GetRequiredService<CallbackSecretPort>()
                     .ReadAsync(ct)
                     .ConfigureAwait(false);
                 return CallbackSecret.Matches(stored, presented.Value);
-            }).ConfigureAwait(false);
-
-        if (!authenticated)
+            }).ConfigureAwait(false))
         {
             return TypedResults.Unauthorized();
         }
@@ -82,7 +80,7 @@ internal static class ImportCallbackEndpoints
             return TypedResults.BadRequest();
         }
 
-        var position = presented!.Position;
+        var position = presented.Position;
         var outcome = await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             await RecordDeliveryAsync(

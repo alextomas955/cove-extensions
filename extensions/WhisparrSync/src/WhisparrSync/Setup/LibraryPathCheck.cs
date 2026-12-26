@@ -45,13 +45,19 @@ internal sealed class LibraryPathCheck(
         }
 
         var readings = new List<AddressedFolder>();
+        var refused = new List<FolderAddressRefusal>();
         foreach (var coveRoot in libraryRoots.Read())
         {
-            readings.Add(await addressing.AgreedRootAsync(instance, coveRoot, ct).ConfigureAwait(false));
+            var reading = await addressing.AgreedRootAsync(instance, coveRoot, ct).ConfigureAwait(false);
+            readings.Add(reading);
+            if (reading.Refusal is { } refusal)
+            {
+                refused.Add(new FolderAddressRefusal(reading.CoveRoot, refusal, reading.Tried));
+            }
         }
 
         var items = new List<SetupCheckItem>();
-        var explaining = new List<AddressedFolder>();
+        var explaining = new List<FolderAddressRefusal>();
         foreach (var root in declared.Select(offered => offered.Path))
         {
             if (readings.Any(reading => reading.InstancePath is { } spelled
@@ -62,7 +68,7 @@ internal sealed class LibraryPathCheck(
                 continue;
             }
 
-            var why = ExplainingReading(root, readings);
+            var why = Explaining(root, refused);
             if (why is not null && !explaining.Contains(why))
             {
                 explaining.Add(why);
@@ -81,21 +87,14 @@ internal sealed class LibraryPathCheck(
             [.. readings
                 .Where(reading => reading.InstancePath is not null)
                 .Select(reading => reading.CoveRoot)],
-            [.. explaining.Select(reading => new FolderAddressRefusal(
-                reading.CoveRoot, reading.Refusal!.Value, reading.Tried))]);
+            explaining);
     }
 
     // A library path that asked about a path under the root says why the root agreed with nothing.
     // Failing that, a library path that could ask about nothing at all says why.
-    private static AddressedFolder? ExplainingReading(
-        string root, IReadOnlyList<AddressedFolder> readings)
-    {
-        var refused = readings.Where(reading => reading.Refusal is not null).ToList();
-
-        return refused.FirstOrDefault(reading =>
-                   reading.Tried.Any(tried => PathText.IsAtOrBelow(tried, root)))
-               ?? refused.FirstOrDefault(reading => reading.Tried.Count == 0);
-    }
+    private static FolderAddressRefusal? Explaining(string root, IReadOnlyList<FolderAddressRefusal> refused)
+        => refused.FirstOrDefault(refusal => refusal.Tried.Any(tried => PathText.IsAtOrBelow(tried, root)))
+            ?? refused.FirstOrDefault(refusal => refusal.Tried.Count == 0);
 
     // The steps a run takes under a library path, each once: the tree root, its ignore file, and a
     // second name for a file in it. The ignore file is the file given the second name, so the check

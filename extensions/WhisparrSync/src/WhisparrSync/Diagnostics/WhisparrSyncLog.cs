@@ -139,7 +139,7 @@ internal static partial class WhisparrSyncLog
     [LoggerMessage(
         EventId = 2126, Level = LogLevel.Warning,
         Message = "[WhisparrSync] an answer from {Host} is in a character set this extension does not know; its body was not read")]
-    internal static partial void CharacterSetUnknown(ILogger logger, string host);
+    internal static partial void CharacterSetUnknown(ILogger logger, string? host);
 
     [LoggerMessage(
         EventId = 2152, Level = LogLevel.Warning,

@@ -71,21 +71,19 @@ internal static class CallbackEndpoints
 
         var candidates = registrar.CandidatesFor(
             request.CallbackAddress, before.CoveAddress, http.Request.Scheme, http.Connection.LocalPort);
-        if (candidates.Count == 0)
+        if (candidates.Count == 0 && request.CallbackAddress is { } entered)
         {
             return TypedResults.Ok(before with
             {
-                Unreached = [new UnreachedAddress(request.CallbackAddress!.Trim(), NotAFullAddress)],
+                Unreached = [new UnreachedAddress(entered.Trim(), NotAFullAddress)],
             });
         }
 
-        var (outcome, reached) = await registrar.RegisterAsync(instance, candidates, ct).ConfigureAwait(false);
+        var registration = await registrar.RegisterAsync(instance, candidates, ct).ConfigureAwait(false);
         return TypedResults.Ok(await views.ReadAsync(http.Request, ct).ConfigureAwait(false) with
         {
-            Refusal = outcome.Refusal,
-            Unreached = reached is null
-                ? [.. candidates.Zip(outcome.Tests, (candidate, test) => new UnreachedAddress(candidate, test.Reason!))]
-                : [],
+            Refusal = registration.Outcome.Refusal,
+            Unreached = registration.Unreached,
         });
     }
 

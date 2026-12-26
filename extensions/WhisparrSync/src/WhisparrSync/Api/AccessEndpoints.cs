@@ -21,9 +21,9 @@ internal static class AccessEndpoints
     }
 
     private static Results<Ok<AccessView>, ForbiddenProblem> ReadAccess(ICurrentPrincipalAccessor principal)
-        => RoutePermissions.MayRead(principal)
+        => principal.Current is { } current && RoutePermissions.MayRead(principal)
             ? TypedResults.Ok(new AccessView(
                 RoutePermissions.MayConfigure(principal),
-                principal.Current!.Has(Permissions.SystemSettingsWrite)))
+                current.Has(Permissions.SystemSettingsWrite)))
             : new ForbiddenProblem();
 }

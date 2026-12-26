@@ -97,7 +97,7 @@ internal sealed class WebhookBody
             body[flag] = !IsSelfRaised(flag);
         }
 
-        body[FieldsMember] = FieldsFor(callbackAddress, secret);
+        body[FieldsMember] = new JsonArray([.. FieldsFor(callbackAddress, secret).Values]);
         return new WebhookBody(body);
     }
 
@@ -107,9 +107,7 @@ internal sealed class WebhookBody
     internal WebhookBody Updated(string callbackAddress, string secret)
     {
         var body = (JsonObject)Json.DeepClone();
-        var replacing = FieldsFor(callbackAddress, secret)
-            .OfType<JsonObject>()
-            .ToDictionary(field => WhisparrPayloadReader.Text(field, "name")!, field => field, StringComparer.Ordinal);
+        var replacing = FieldsFor(callbackAddress, secret);
 
         if (FieldValue(Json, HeadersField) is JsonArray held && replacing[HeadersField][ValueMember] is JsonArray sent)
         {
@@ -151,24 +149,18 @@ internal sealed class WebhookBody
         => !string.Equals(
             WhisparrPayloadReader.Text(header, "key"), SecretHeaderName, StringComparison.OrdinalIgnoreCase);
 
-    private static JsonArray FieldsFor(string callbackAddress, string secret)
-        =>
-        [
-            new JsonObject { ["name"] = UrlField, [ValueMember] = callbackAddress },
-            new JsonObject { ["name"] = MethodField, [ValueMember] = PostMethod },
-            new JsonObject
-            {
-                ["name"] = HeadersField,
-                [ValueMember] = new JsonArray
-                {
-                    new JsonObject
-                    {
-                        ["key"] = SecretHeaderName,
-                        [ValueMember] = secret,
-                    },
-                },
-            },
-        ];
+    private static OrderedDictionary<string, JsonObject> FieldsFor(string callbackAddress, string secret)
+        => new(StringComparer.Ordinal)
+        {
+            [UrlField] = Field(UrlField, callbackAddress),
+            [MethodField] = Field(MethodField, PostMethod),
+            [HeadersField] = Field(
+                HeadersField,
+                new JsonArray(new JsonObject { ["key"] = SecretHeaderName, [ValueMember] = secret })),
+        };
+
+    private static JsonObject Field(string name, JsonNode value)
+        => new() { ["name"] = name, [ValueMember] = value };
 
     // Every boolean the schema entry declares that is a trigger rather than a supports-* report.
     private static IEnumerable<string> TriggerFlagsOf(JsonObject schema)

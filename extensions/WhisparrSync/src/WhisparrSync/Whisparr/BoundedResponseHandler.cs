@@ -45,7 +45,7 @@ internal sealed class BoundedResponseHandler(long maxBytes, ILogger log) : Deleg
         {
             // The answer names a character set the framework does not know. The status still says
             // whether the request was taken, so only the body is dropped.
-            WhisparrSyncLog.CharacterSetUnknown(log, request.RequestUri!.Host);
+            WhisparrSyncLog.CharacterSetUnknown(log, request.RequestUri?.Host);
             response.Content.Dispose();
             response.Content = new ByteArrayContent([]);
         }

@@ -52,16 +52,19 @@ internal sealed class ImportCore(
                 ct).ConfigureAwait(false);
         }
 
-        var resolution = PathCandidateGuard.Resolve(
+        // One is the file the delivery named. None and more than one are separate refusals, because a
+        // misconfigured root and one absent file are different things to act on.
+        var verified = PathCandidateGuard.Verified(
             [.. reading.Candidates.Select(path => new ProbedCandidate(path, ImportPathPort.Probe(path)))],
             candidate.ReportedSize);
-        if (resolution.Cause is { } unresolved)
+        if (verified is not [var path])
         {
+            var unresolved = verified.Count == 0
+                ? ImportRefusalCause.NotFoundUnderAnyRoot
+                : ImportRefusalCause.AmbiguousCandidates;
             return await HeldUnderAnotherNameAsync(candidate, reading, unresolved, ct).ConfigureAwait(false)
                 ?? await RefusedAsync(candidate, reading, unresolved, ct).ConfigureAwait(false);
         }
-
-        var path = resolution.Path!;
 
         // Before the identity read and before the placement, because neither has anything to settle
         // here. The instance is reporting back a name this extension gave it for a file the library

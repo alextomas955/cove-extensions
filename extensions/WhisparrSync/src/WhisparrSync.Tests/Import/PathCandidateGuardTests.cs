@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 
 namespace WhisparrSync.Tests.Import;
@@ -166,68 +165,36 @@ public sealed class PathCandidateGuardTests
     }
 
     [Fact]
-    public void ExactlyOneVerifiedCandidateIsTheOneToImport()
-    {
-        var resolution = PathCandidateGuard.Resolve(
-            [Found("/data/scene.mp4", 10), Absent("/data2/scene.mp4")], 10);
+    public void ACandidateThatIsAbsentIsNotVerified()
+        => Assert.Equal(
+            ["/data/scene.mp4"],
+            PathCandidateGuard.Verified([Found("/data/scene.mp4", 10), Absent("/data2/scene.mp4")], 10));
 
-        Assert.Equal("/data/scene.mp4", resolution.Path);
-        Assert.Null(resolution.Cause);
-    }
-
+    // Both are kept: a longest-root or first-root rule would import one of the two and leave the user no
+    // signal that the other exists.
     [Fact]
-    public void NoVerifiedCandidateIsTheNotFoundCause()
-    {
-        var resolution = PathCandidateGuard.Resolve(
-            [Absent("/data/scene.mp4"), Absent("/data2/scene.mp4")], 10);
-
-        Assert.Null(resolution.Path);
-        Assert.Equal(ImportRefusalCause.NotFoundUnderAnyRoot, resolution.Cause);
-    }
-
-    // The refusal is the point: a longest-root or first-root rule would import one of the two and leave
-    // the user no signal that the other exists.
-    [Fact]
-    public void TwoVerifiedCandidatesUnderNestedCoveRootsAreRefusedAsAmbiguous()
+    public void TwoFilesUnderNestedCoveRootsAreBothVerified()
     {
         var reading = PathCandidateGuard.Read(
             "/media/scene.mp4", ["/media"], ["/data", "/data/inner"]);
-        Assert.Equal(["/data/scene.mp4", "/data/inner/scene.mp4"], reading.Candidates);
 
-        var resolution = PathCandidateGuard.Resolve(
-            [.. reading.Candidates.Select(path => Found(path, 10))], 10);
-
-        Assert.Null(resolution.Path);
-        Assert.Equal(ImportRefusalCause.AmbiguousCandidates, resolution.Cause);
+        Assert.Equal(
+            ["/data/scene.mp4", "/data/inner/scene.mp4"],
+            PathCandidateGuard.Verified([.. reading.Candidates.Select(path => Found(path, 10))], 10));
     }
 
-    // Its control is the same pair resolved against the size that does match, which imports: without
-    // it, a guard that verified nothing at all would pass the refusal too.
     [Fact]
-    public void ASizeMismatchTurnsASingleVerificationIntoNone()
-    {
-        Assert.Equal(
-            ImportRefusalCause.NotFoundUnderAnyRoot,
-            PathCandidateGuard.Resolve([Found("/data/scene.mp4", 11)], 10).Cause);
+    public void AFileOfAnotherSizeIsNotVerified()
+        => Assert.Equal(
+            ["/data2/scene.mp4"],
+            PathCandidateGuard.Verified([Found("/data/scene.mp4", 11), Found("/data2/scene.mp4", 10)], 10));
 
-        Assert.Equal(
-            "/data/scene.mp4",
-            PathCandidateGuard.Resolve([Found("/data/scene.mp4", 10)], 10).Path);
-    }
-
-    // Absence of a size is not a mismatch. A candidate of any length verifies, and the same candidate
-    // absent from disk still does not.
+    // Absence of a size is not a mismatch.
     [Fact]
     public void APayloadCarryingNoSizeVerifiesOnPresenceAlone()
-    {
-        Assert.Equal(
-            "/data/scene.mp4",
-            PathCandidateGuard.Resolve([Found("/data/scene.mp4", 999)], null).Path);
-
-        Assert.Equal(
-            ImportRefusalCause.NotFoundUnderAnyRoot,
-            PathCandidateGuard.Resolve([Absent("/data/scene.mp4")], null).Cause);
-    }
+        => Assert.Equal(
+            ["/data/scene.mp4"],
+            PathCandidateGuard.Verified([Found("/data/scene.mp4", 999), Absent("/data2/scene.mp4")], null));
 
     private static ProbedCandidate Found(string path, long size)
         => new(path, new ProbedPath(true, size));
