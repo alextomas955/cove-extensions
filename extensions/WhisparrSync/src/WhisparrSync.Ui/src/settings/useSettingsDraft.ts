@@ -23,7 +23,8 @@ import {
   type WhisparrSyncSettingsView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { afterAddressEdit, NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
+import { isAddressEdit } from "./addressLogic";
+import { NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
 import {
   draftFor,
   testsStoredConnection,
@@ -142,7 +143,7 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
 
   const editAddress = (next: string) => {
     change({ address: next });
-    setTest((held) => afterAddressEdit(held, draft.address, next));
+    if (isAddressEdit(draft.address, next)) setTest(NO_TRANSIENT_TEST);
   };
 
   // Typing a key takes back a pending removal. The two requests contradict each other, so the later

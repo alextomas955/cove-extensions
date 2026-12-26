@@ -36,6 +36,7 @@ import { SettingsCard } from "./SettingsCard";
 import { LIBRARY_SYNC_ID, SetupStatusSection } from "./SetupStatusSection";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WebhookForm } from "./WebhookForm";
+import { whisparrBase } from "./addressLogic";
 import { needOf } from "./folderAgreementLogic";
 import {
   isFirstRun,
@@ -49,7 +50,6 @@ import {
   offersCheckAgain,
   setupBlockReason,
   setupSteps,
-  whisparrBase,
 } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
@@ -175,7 +175,7 @@ function Connected({
   if (failing !== null && failing !== heldFailing) setHeldFailing(failing);
   const connecting = failing ?? heldFailing;
   const registers = steps.webhook === "current";
-  const openWhisparrAt = whisparrBase(settings.webAddress, settings.connection.address);
+  const openWhisparrAt = whisparrBase(settings);
   const webhookForm = (
     <WebhookForm
       registration={registration}
@@ -337,7 +337,7 @@ function Banner({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) 
     <ImportBanner
       read={banner.read}
       view={banner.view}
-      whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
+      whisparrBase={whisparrBase(settings)}
       onReread={banner.reread}
       onDismiss={banner.dismiss}
       dismissing={banner.dismissing}

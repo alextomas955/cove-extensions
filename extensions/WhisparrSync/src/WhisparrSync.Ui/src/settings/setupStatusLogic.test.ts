@@ -5,13 +5,10 @@ import { setupStateOf } from "../common/lib/setupLogic";
 import { SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import {
   connectionBlockReason,
-  isBareName,
   needsAStatedPath,
   sentenceFor,
   setupBlockReason,
   setupSteps,
-  webAddressRefusal,
-  whisparrBase,
 } from "./setupStatusLogic";
 
 function check(
@@ -207,31 +204,3 @@ test.each([
     expect(connectionBlockReason(state)).toBe(connect);
   },
 );
-
-test.each([
-  { webAddress: "", base: "http://whisparr:6969" },
-  { webAddress: "whisparr.lan", base: "http://whisparr:6969" },
-  { webAddress: " https://whisparr.example ", base: "https://whisparr.example" },
-])("links open Whisparr at $base for the web address '$webAddress'", ({ webAddress, base }) => {
-  expect(whisparrBase(webAddress, "http://whisparr:6969")).toBe(base);
-});
-
-test.each([
-  { address: "http://whisparr:6969", bare: true },
-  { address: "http://whisparr", bare: true },
-  { address: "http://localhost:6969", bare: false },
-  { address: "http://192.168.1.10:6969", bare: false },
-  { address: "https://whisparr.example", bare: false },
-  { address: "whisparr", bare: false },
-  { address: "", bare: false },
-])("the address '$address' is a bare name: $bare", ({ address, bare }) => {
-  expect(isBareName(address)).toBe(bare);
-});
-
-test.each([
-  { webAddress: "", refused: false },
-  { webAddress: "whisparr.lan:6969", refused: true },
-  { webAddress: "http://whisparr.lan", refused: false },
-])("the web address '$webAddress' is refused: $refused", ({ webAddress, refused }) => {
-  expect(webAddressRefusal(webAddress) !== null).toBe(refused);
-});

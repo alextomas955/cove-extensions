@@ -6,12 +6,7 @@ import {
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   TEST_IS_STILL_RUNNING,
 } from "./settingsCopy";
-import {
-  isAddressEdit,
-  sentenceForKind,
-  testUnavailability,
-  type RefusalKind,
-} from "./connectLogic";
+import { sentenceForKind, testUnavailability, type RefusalKind } from "./connectLogic";
 
 // Transcribed by hand from the C# enum, less "connected". A list derived from the module under test
 // would always agree.
@@ -97,30 +92,6 @@ describe("what each refusal names", () => {
 
     expect(sentence).toContain("key");
     expect(sentence).not.toContain(NAMED.address);
-  });
-});
-
-describe("deciding whether a result still describes the field", () => {
-  it("reports no edit for a change that does not move the address", () => {
-    expect(isAddressEdit("http://whisparr:6969", "http://whisparr:6969/")).toBe(false);
-    expect(isAddressEdit("http://whisparr:6969", "  http://whisparr:6969 ")).toBe(false);
-  });
-
-  it("reports no edit for a change of letter case in the scheme or host", () => {
-    expect(isAddressEdit("http://whisparr:6969", "HTTP://WHISPARR:6969")).toBe(false);
-    expect(isAddressEdit("HTTP://HOST:6969", "http://host:6969/")).toBe(false);
-  });
-
-  // A reverse proxy can serve Whisparr under a path that is case-sensitive.
-  it("reports an edit for a change of letter case in the path", () => {
-    expect(isAddressEdit("http://nas/Whisparr", "http://nas/whisparr")).toBe(true);
-    expect(isAddressEdit("http://nas/whisparr", "HTTP://NAS/whisparr/")).toBe(false);
-  });
-
-  it("reports an edit for a change that does", () => {
-    expect(isAddressEdit("http://whisparr:6969", "http://whisparr:6970")).toBe(true);
-    expect(isAddressEdit("http://whisparr:6969", "https://whisparr:6969")).toBe(true);
-    expect(isAddressEdit("http://whisparr:6969", "")).toBe(true);
   });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Pure rules for the setup card: which step a reading puts the person on, what each check says to
- * change, and where in Whisparr a setting is changed.
+ * Pure rules for the setup card: which step a reading puts the person on and what each check says to
+ * change.
  *
  * Relative imports only, so this module runs with no environment.
  */
@@ -8,7 +8,6 @@ import type { SetupCheckItem } from "../wire";
 import type { SetupState } from "../common/lib/setupLogic";
 import {
   connectionFailure,
-  fullAddressNeeded,
   SETUP_COULD_NOT_BE_READ,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
@@ -16,7 +15,7 @@ import {
   unavailableUntilCheckPasses,
 } from "../common/ui/copy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { CONNECT_WEB_ADDRESS, FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
+import { FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 
@@ -165,31 +164,4 @@ export function offersCheckAgain(
   return region.status === "content"
     ? setupSteps(items).webhook === "done"
     : region.status === "failed";
-}
-
-/**
- * Where a browser opens Whisparr: the web address, or the connection address while the web address
- * is blank. A web address with no http scheme counts as blank, as the server's own links read it.
- */
-export function whisparrBase(webAddress: string, address: string): string {
-  return /^https?:\/\//i.test(webAddress.trim()) ? webAddress.trim() : address;
-}
-
-/**
- * Whether the Whisparr address is a bare name, such as a container's, which only the other
- * containers on its network resolve.
- */
-export function isBareName(address: string): boolean {
-  const host = /^https?:\/\/([^/:?#]+)/i.exec(address.trim())?.[1] ?? "";
-  return /^[^.[]+$/.test(host) && host.toLowerCase() !== "localhost";
-}
-
-/**
- * What a typed web address needs before a browser can open it, or null where it is blank or has an
- * http scheme.
- */
-export function webAddressRefusal(webAddress: string): string | null {
-  return webAddress.trim() === "" || /^https?:\/\//i.test(webAddress.trim())
-    ? null
-    : fullAddressNeeded(CONNECT_WEB_ADDRESS);
 }

@@ -26,8 +26,7 @@ import {
   SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   unsavedFieldsSentence,
 } from "./settingsCopy";
-import { isAddressEdit } from "./connectLogic";
-import { webAddressRefusal } from "./setupStatusLogic";
+import { isAddressEdit, webAddressRefusal } from "./addressLogic";
 
 /** Everything the page's plain settings controls hold, and everything one save writes. */
 export interface SettingsDraft {

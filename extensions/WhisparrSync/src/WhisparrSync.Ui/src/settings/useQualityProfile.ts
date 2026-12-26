@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { whisparrSyncGetQualityProfilesOptions, type WhisparrSyncSettingsView } from "../wire";
-import { isAddressEdit } from "./connectLogic";
+import { isAddressEdit } from "./addressLogic";
 import { profileFor, qualityProfileField, type QualityProfileField } from "./qualityProfileLogic";
 import type { UseSettingsDraft } from "./useSettingsDraft";
 

@@ -65,6 +65,7 @@ import {
   WEBHOOK_STATUS_NOT_READ,
   webhookReachedSentence,
 } from "./settingsCopy";
+import { webAddressRefusal, whisparrBase } from "./addressLogic";
 import { testUnavailability, type TransientTest } from "./connectLogic";
 import { Disclosure } from "./Disclosure";
 import {
@@ -79,8 +80,6 @@ import {
   isDrawnAsFailed,
   sentenceFor,
   setupSteps,
-  webAddressRefusal,
-  whisparrBase,
   type SetupSteps,
   type StepState,
 } from "./setupStatusLogic";
@@ -150,7 +149,7 @@ function CheckedSetup(props: Readonly<CheckedSetupProps>) {
         <OutcomeLine
           kind={said?.kind ?? "muted"}
           sentence={said?.sentence ?? null}
-          whisparrBase={baseOf(props.settings)}
+          whisparrBase={whisparrBase(props.settings)}
           className={said === null ? undefined : "mt-2"}
           coveLinks
         />
@@ -161,9 +160,6 @@ function CheckedSetup(props: Readonly<CheckedSetupProps>) {
 
 /** The id of the element that holds the Library sync card. */
 export const LIBRARY_SYNC_ID = "whisparr-library-sync";
-
-const baseOf = ({ webAddress, connection }: WhisparrSyncSettingsView) =>
-  whisparrBase(webAddress, connection.address);
 
 function CheckedSetupCard({
   setup,
@@ -193,7 +189,7 @@ function CheckedSetupCard({
   const steps = setupSteps(items);
   const region = deriveAsyncRegionState(setup.read);
   const checkAgain = <CheckAgain setup={setup} fix={fix} />;
-  const base = baseOf(settings);
+  const base = whisparrBase(settings);
   const reasonOf = (item: SetupCheckItem, lead: boolean) => {
     const setting = fixableSetting(item);
     return setting === null ? (

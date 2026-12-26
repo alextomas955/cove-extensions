@@ -30,9 +30,9 @@ import {
   KEY_IS_SET,
   KEY_WILL_BE_REMOVED_ON_SAVE,
 } from "./settingsCopy";
-import { invalidFieldOf, isAddressEdit, testOutcome, type TransientTest } from "./connectLogic";
+import { isAddressEdit, isBareName, webAddressRefusal } from "./addressLogic";
+import { invalidFieldOf, testOutcome, type TransientTest } from "./connectLogic";
 import { isFirstRun, type SettingsDraft } from "./settingsDraftLogic";
-import { isBareName, webAddressRefusal } from "./setupStatusLogic";
 
 export interface ConnectionFieldsProps {
   settings: WhisparrSyncSettingsView;
