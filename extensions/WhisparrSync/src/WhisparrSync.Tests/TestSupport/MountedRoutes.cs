@@ -21,6 +21,10 @@ internal sealed record RouteCase(
 {
     public string Mounted => $"{Method} {Route}";
 
+    /// <summary>The kinds of entity to ask it for. A route that names none is asked once.</summary>
+    public IReadOnlyList<string> Kinds
+        => Route.Contains("{kind}", StringComparison.Ordinal) ? ["studio", "performer"] : ["studio"];
+
     /// <summary>The request against <see cref="ExampleLibrary"/>, for one kind of entity.</summary>
     public HttpRequestMessage Request(WhisparrSyncHost host, string kind)
         => new(new HttpMethod(Method), host.Route(Route

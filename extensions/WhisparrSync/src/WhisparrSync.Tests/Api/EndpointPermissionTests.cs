@@ -2,11 +2,15 @@ using System.Net;
 using System.Text.Json;
 using Cove.Core.Auth;
 using Cove.Plugins;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Api;
@@ -36,57 +40,70 @@ public sealed class EndpointPermissionTests
     [InlineData(Permissions.VideosRead + "," + Permissions.StudiosRead)]
     [InlineData(Permissions.ExtensionsConfigure)]
     [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.StudiosRead)]
+    [InlineData(Permissions.ExtensionsConfigure + "," + Permissions.PerformersRead)]
     public async Task EachRouteAdmitsItsOwnTierAloneAndARefusedCallerCausesNothing(string? permissions)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var held = permissions?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var caller = permissions is null ? null : WhisparrSyncHost.CallerHolding(held);
-        var admitted = MountedRoutes.Cases
-            .Where(route => held.Contains(Declaration(route.Tier))
-                && (!route.ChecksEntity || held.Contains(Permissions.StudiosRead)))
+        var asked = MountedRoutes.Cases
+            .SelectMany(route => route.Kinds.Select(kind => (Route: route, Kind: kind)))
+            .ToList();
+        var admitted = asked
+            .Where(one => held.Contains(Declaration(one.Route.Tier))
+                && (!one.Route.ChecksEntity || held.Contains(
+                    one.Kind == "studio" ? Permissions.StudiosRead : Permissions.PerformersRead)))
             .ToList();
 
         // The refused ones first, because the others change what is stored.
-        foreach (var route in MountedRoutes.Cases.Except(admitted))
+        foreach (var (route, kind) in asked.Except(admitted))
         {
-            await HoldASetupReadingAsync(host);
+            await HoldAReadingWhereOneIsRequiredAsync(host, route);
             var before = await StoredAsync(host);
 
-            var answered = await AnswerAsync(host, route, caller);
+            var answered = await AnswerAsync(host, route, kind, caller);
 
             Assert.True(
                 answered == (route.Tier == RouteTier.Secret ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden),
-                $"{route} answered {(int)answered}");
+                $"{route} for a {kind} answered {(int)answered}");
             Assert.Empty(host.Whisparr.Requests);
             Assert.Empty(host.Jobs.Enqueued);
             Assert.Equal(before, await StoredAsync(host));
         }
 
-        foreach (var route in admitted)
+        foreach (var (route, kind) in admitted)
         {
-            var answered = await AnswerAsync(host, route, caller);
+            var answered = await AnswerAsync(host, route, kind, caller);
             Assert.True(
                 answered is not (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden),
-                $"{route} answered {(int)answered}");
+                $"{route} for a {kind} answered {(int)answered}");
         }
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // A route that needs a finished setup reads Whisparr before its handler runs. Cove refuses the
-    // caller before that, so the reading is taken here and what is counted is the handler's own.
-    private static async Task HoldASetupReadingAsync(WhisparrSyncHost host)
+    // caller before that, so the reading is taken here and what is counted is the handler's own. Any
+    // other route starts with none held, which would hide that its handler took one.
+    private static async Task HoldAReadingWhereOneIsRequiredAsync(WhisparrSyncHost host, RouteCase route)
     {
-        host.Caller = WhisparrSyncHost.CallerHolding("*");
-        Assert.True((await host.GetAsync<SetupCheckView>("setup")).Ready);
+        host.Services.GetRequiredService<SetupReadingHold>().Drop();
+        if (host.Routes.Single(mounted => Mounted(mounted, host) == route.Mounted).Metadata
+            .GetOrderedMetadata<IProducesResponseTypeMetadata>()
+            .Any(answer => answer.StatusCode == StatusCodes.Status409Conflict))
+        {
+            host.Caller = WhisparrSyncHost.CallerHolding("*");
+            Assert.True((await host.GetAsync<SetupCheckView>("setup")).Ready);
+        }
+
         host.Whisparr.Forget();
     }
 
     private static async Task<HttpStatusCode> AnswerAsync(
-        WhisparrSyncHost host, RouteCase route, CovePrincipal? caller)
+        WhisparrSyncHost host, RouteCase route, string kind, CovePrincipal? caller)
     {
         host.Caller = caller;
-        using var request = route.Request(host, "studio");
+        using var request = route.Request(host, kind);
         using var answered = await host.Http.SendAsync(request, Ct);
         return answered.StatusCode;
     }
