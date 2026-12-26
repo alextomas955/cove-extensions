@@ -38,7 +38,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        if (request.EntityType != VideosSelectionType)
+        if (request.EntityType != SelectionInput.VideosType)
         {
             return new BadRequestProblem(
                 "UNSUPPORTED_ENTITY_TYPE", "This action runs on videos only.");
@@ -54,7 +54,7 @@ public sealed partial class WhisparrSync
             return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no videos.");
         }
 
-        if (SelectionRefusal(
+        if (SelectionInput.RefusalOf(
                 coveIds.Length,
                 BoundFor(verb),
                 verb == SceneBatchVerb.Search ? "TOO_MANY_SEARCH_IDS" : "TOO_MANY_IDS",
@@ -92,5 +92,5 @@ public sealed partial class WhisparrSync
     // A search becomes one search per scene against every indexer the instance has, so its cost
     // multiplies outside Cove and it takes the lower bound.
     private static int BoundFor(SceneBatchVerb verb)
-        => verb == SceneBatchVerb.Search ? MaxSceneSearchIdsPerRequest : MaxEntityIdsPerRequest;
+        => verb == SceneBatchVerb.Search ? SelectionInput.MaxSceneSearchIdsPerRequest : SelectionInput.MaxEntityIdsPerRequest;
 }

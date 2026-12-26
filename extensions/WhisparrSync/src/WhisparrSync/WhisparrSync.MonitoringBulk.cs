@@ -55,7 +55,7 @@ public sealed partial class WhisparrSync
             return new BadRequestProblem("MISSING_ENTITY_IDS", "The request named no entities.");
         }
 
-        if (SelectionRefusal(entityIds.Length, MaxEntityIdsPerRequest, "TOO_MANY_IDS", "entities")
+        if (SelectionInput.RefusalOf(entityIds.Length, SelectionInput.MaxEntityIdsPerRequest, "TOO_MANY_IDS", "entities")
             is { } refused)
         {
             return refused;
@@ -98,10 +98,10 @@ public sealed partial class WhisparrSync
     {
         switch (entityType)
         {
-            case StudiosSelectionType:
+            case SelectionInput.StudiosType:
                 kind = WhisparrEntityKind.Studio;
                 return true;
-            case PerformersSelectionType:
+            case SelectionInput.PerformersType:
                 kind = WhisparrEntityKind.Performer;
                 return true;
             default:

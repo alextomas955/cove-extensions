@@ -5,16 +5,15 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Api;
 
-public sealed partial class WhisparrSync
+internal static class AccessEndpoints
 {
     // The host gives an extension's UI no way to read the account's permissions, so the server
     // answers with the same check its own routes make.
-    private static void MapAccessEndpoints(IEndpointRouteBuilder endpoints)
+    internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/access", (ICurrentPrincipalAccessor principal) => ReadAccess(principal))
             .WithName("WhisparrSyncGetAccess")

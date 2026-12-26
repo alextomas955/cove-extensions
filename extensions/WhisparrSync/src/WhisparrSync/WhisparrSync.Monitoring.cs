@@ -84,7 +84,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -125,7 +125,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -179,7 +179,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -248,7 +248,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -308,7 +308,7 @@ public sealed partial class WhisparrSync
 
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!TryReadEntity(route, out var entityKind)
+        if (!RouteInput.TryReadEntity(route, out var entityKind)
             || !ExpressesAScope(entityKind)
             || request.Scope is not { } scope)
         {

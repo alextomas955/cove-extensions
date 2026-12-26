@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Api;
 
 public sealed class RouteInputGuardTests
 {

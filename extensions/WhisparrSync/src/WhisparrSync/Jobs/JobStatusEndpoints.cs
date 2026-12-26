@@ -9,12 +9,12 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 
-namespace WhisparrSync;
+namespace WhisparrSync.Jobs;
 
-public sealed partial class WhisparrSync
+internal static class JobStatusEndpoints
 {
     // Every run this extension enqueues, whichever route started it.
-    private static void MapJobStatusEndpoints(IEndpointRouteBuilder endpoints)
+    internal static void Map(IEndpointRouteBuilder endpoints)
         => endpoints.MapGet("/job-status/{jobId}",
             (string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
                 => BulkJobStatusOf(jobId, principal, jobs, extension))

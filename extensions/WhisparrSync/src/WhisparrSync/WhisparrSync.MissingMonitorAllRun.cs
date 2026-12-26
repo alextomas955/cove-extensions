@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Api;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
@@ -107,7 +108,7 @@ public sealed partial class WhisparrSync
             batch.Kind,
             batch.CoveId,
             Page: 1,
-            MissingPerPage,
+            RouteInput.MissingPerPage,
             Sort: null,
             batch.TitleSearch,
             MissingFilterForm.Read(batch.Filters),

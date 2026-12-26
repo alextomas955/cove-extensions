@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Refusals;
@@ -79,7 +80,7 @@ public sealed partial class WhisparrSync
             return (null, identity.Refusal);
         }
 
-        if (!IsBoundedSceneId(remoteId))
+        if (!RouteInput.IsBoundedSceneId(remoteId))
         {
             return (null, SceneRefusalKind.NoIdentityInThisNamespace);
         }

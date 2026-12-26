@@ -51,7 +51,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind)
+        if (!RouteInput.TryReadEntity(route, out var entityKind)
             || (request.Mode is MissingEntryMode.MonitorNewReleases && !ExpressesAScope(entityKind)))
         {
             return TypedResults.BadRequest();

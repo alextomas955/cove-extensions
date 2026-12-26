@@ -48,7 +48,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }

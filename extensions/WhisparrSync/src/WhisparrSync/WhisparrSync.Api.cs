@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
+using WhisparrSync.Api;
+using WhisparrSync.Jobs;
 
 namespace WhisparrSync;
 
@@ -23,14 +25,14 @@ public sealed partial class WhisparrSync
         MapSettingsEndpoints(Slice());
         QualityProfileEndpoints.Map(Slice());
         MapSetupEndpoints(Slice());
-        MapAccessEndpoints(Slice());
+        AccessEndpoints.Map(Slice());
         MapHealthEndpoints(Slice());
         MapActivityEndpoints(Slice());
         MapMonitoringEndpoints(Slice());
         MapReflectOwnedEndpoints(Slice());
         MapAddAllMissingEndpoints(Slice());
         MapMonitoringBulkEndpoints(Slice());
-        MapJobStatusEndpoints(Slice());
+        JobStatusEndpoints.Map(Slice());
         MapMissingEndpoints(Slice());
         MapMissingBulkEndpoints(Slice());
         MapMissingTrackEndpoints(Slice());

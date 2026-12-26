@@ -71,12 +71,12 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
+        if (!RouteInput.TryReadEntity(route, out var owning) || !RouteInput.IsBoundedSceneId(providerSceneId))
         {
             return TypedResults.BadRequest();
         }
 
-        if (!await CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }
@@ -146,12 +146,12 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
+        if (!RouteInput.TryReadEntity(route, out var owning) || !RouteInput.IsBoundedSceneId(providerSceneId))
         {
             return TypedResults.BadRequest();
         }
 
-        if (!await CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }
@@ -256,12 +256,12 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var owning) || !IsBoundedSceneId(providerSceneId))
+        if (!RouteInput.TryReadEntity(route, out var owning) || !RouteInput.IsBoundedSceneId(providerSceneId))
         {
             return TypedResults.BadRequest();
         }
 
-        if (!await CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.CallerMayReadAsync(authz, principal, owning, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }

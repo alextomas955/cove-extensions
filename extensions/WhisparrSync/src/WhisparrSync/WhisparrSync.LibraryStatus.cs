@@ -48,7 +48,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadCardKind(kind, out var card)
+        if (!RouteInput.TryReadKind<LibraryCardKind>(kind, out var card)
             || request is not { CoveIds.Count: > 0 }
             || request.CoveIds.Any(coveId => coveId < 1))
         {
@@ -136,11 +136,6 @@ public sealed partial class WhisparrSync
 
         return asked == unestablished ? dropped : LibraryStatusRefusalKind.None;
     }
-
-    // A parse that succeeds is not the same as a member: the enum's underlying type accepts an
-    // integer that names no member, so IsDefined is checked too.
-    private static bool TryReadCardKind(string kind, out LibraryCardKind card)
-        => Enum.TryParse(kind, ignoreCase: true, out card) && Enum.IsDefined(card);
 
     private static WhisparrEntityKind EntityKindOf(LibraryCardKind card)
         => card switch

@@ -53,15 +53,15 @@ public sealed partial class WhisparrSync
 
         // Bounded to one page of scenes: a longer body is one no page of this surface can produce,
         // and the run's cost grows with what it carries.
-        if (!TryReadEntity(route, out var entityKind)
+        if (!RouteInput.TryReadEntity(route, out var entityKind)
             || request is not { ProviderSceneIds.Count: > 0 }
-            || request.ProviderSceneIds.Count > MaxMissingPerPage
-            || !request.ProviderSceneIds.All(IsBoundedSceneId))
+            || request.ProviderSceneIds.Count > RouteInput.MaxMissingPerPage
+            || !request.ProviderSceneIds.All(RouteInput.IsBoundedSceneId))
         {
             return TypedResults.BadRequest();
         }
 
-        if (!await CallerMayReadAsync(authz, principal, entityKind, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.CallerMayReadAsync(authz, principal, entityKind, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }

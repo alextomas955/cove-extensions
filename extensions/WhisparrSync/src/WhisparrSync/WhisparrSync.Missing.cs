@@ -58,7 +58,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind)
+        if (!RouteInput.TryReadEntity(route, out var entityKind)
             || !TryReadPaging(page, perPage, out var readPage, out var readPerPage))
         {
             return TypedResults.BadRequest();
@@ -76,8 +76,8 @@ public sealed partial class WhisparrSync
             coveId,
             readPage,
             readPerPage,
-            Blank(sort),
-            Blank(q),
+            RouteInput.Blank(sort),
+            RouteInput.Blank(q),
             MissingFilterForm.Read(filters),
             menusHeld ?? false,
             fresh ?? false);
@@ -112,7 +112,7 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
@@ -128,7 +128,7 @@ public sealed partial class WhisparrSync
             entityKind,
             coveId,
             Page: 1,
-            MissingPerPage,
+            RouteInput.MissingPerPage,
             Sort: null,
             TitleSearch: null,
             MissingFilterForm.Read(null),
@@ -179,7 +179,7 @@ public sealed partial class WhisparrSync
     private static bool TryReadPaging(int? page, int? perPage, out int readPage, out int readPerPage)
     {
         readPage = page ?? 1;
-        readPerPage = perPage ?? MissingPerPage;
-        return readPage >= 1 && readPerPage >= 1 && readPerPage <= MaxMissingPerPage;
+        readPerPage = perPage ?? RouteInput.MissingPerPage;
+        return readPage >= 1 && readPerPage >= 1 && readPerPage <= RouteInput.MaxMissingPerPage;
     }
 }

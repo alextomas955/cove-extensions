@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -125,8 +126,8 @@ public sealed partial class WhisparrSync
             => new()
             {
                 Ids = batch.EntityIds,
-                EntityKind = CoveKindOf(batch.Kind),
-                ReadPermission = ReadPermissionOf(batch.Kind),
+                EntityKind = EntityReach.CoveKindOf(batch.Kind),
+                ReadPermission = EntityReach.ReadPermissionOf(batch.Kind),
                 Caller = batch.Caller,
                 Act = batch.Verb == MonitorBulkVerb.SearchAllMonitored ? NameOneAsync : ActOnOneAsync,
                 Together = SearchNamedAsync,

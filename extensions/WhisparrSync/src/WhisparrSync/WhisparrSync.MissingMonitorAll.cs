@@ -62,12 +62,12 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        if (!TryReadEntity(route, out var entityKind))
+        if (!RouteInput.TryReadEntity(route, out var entityKind))
         {
             return TypedResults.BadRequest();
         }
 
-        if (!await CallerMayReadAsync(authz, principal, entityKind, coveId, ct).ConfigureAwait(false))
+        if (!await EntityReach.CallerMayReadAsync(authz, principal, entityKind, coveId, ct).ConfigureAwait(false))
         {
             return new ForbiddenProblem();
         }
@@ -78,7 +78,7 @@ public sealed partial class WhisparrSync
                 new MissingBulkEnqueued(null, MissingRefusalKind.NoInstanceConnected));
         }
 
-        var batch = new MissingMonitorAllBatch(entityKind, coveId, Blank(q), Blank(filters), verb);
+        var batch = new MissingMonitorAllBatch(entityKind, coveId, RouteInput.Blank(q), RouteInput.Blank(filters), verb);
         return TypedResults.Ok(
             new MissingBulkEnqueued(
                 await jobs.EnqueueAsync<MissingListJob>(
