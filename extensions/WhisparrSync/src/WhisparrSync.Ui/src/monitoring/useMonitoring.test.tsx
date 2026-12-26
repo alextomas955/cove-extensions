@@ -40,6 +40,7 @@ import {
   reads,
   openMenu,
   pressReflectOwned,
+  PAGES,
 } from "./testMonitorControl";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
@@ -74,14 +75,6 @@ test.each([
   expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([`GET ${route}`]);
 });
 
-const NOT_REACHED = "Cove could not reach Whisparr. Check that Whisparr is running.";
-
-async function pressScope(label: string, user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await openMenu(user);
-  await user.click(screen.getByRole("menuitem", { name: label }));
-  await confirm(label, user);
-}
-
 // The change can reach Whisparr although its answer never reaches the browser.
 test("a press that got no answer has the state read again, and states no failure over the state it asked for", async () => {
   const user = userEvent.setup();
@@ -98,39 +91,6 @@ test("a press that got no answer has the state read again, and states no failure
   await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
   await answered();
   expect(notices()).toEqual([]);
-});
-
-// The connection can drop after Whisparr takes the change and before Cove starts the job.
-test("All Scenes that got no answer states the failure over the state it asked for", async () => {
-  const user = userEvent.setup();
-  answers.change = () => {
-    answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
-    return Promise.reject(new Error("the connection dropped"));
-  };
-  render(studio(1));
-
-  await pressScope(SCOPE_ALL_SCENES, user);
-
-  expect(
-    await screen.findByRole("button", { name: "Whisparr: Monitored, all scenes" }),
-  ).toBeTruthy();
-  expect(notices()).toEqual([NOT_FINISHED]);
-});
-
-test("a press that got no answer keeps its failure while the state is not the one it asked for", async () => {
-  const user = userEvent.setup();
-  answers.change = () => {
-    answers.read = () => monitoringView({ monitored: true, scope: "futureScenes" });
-    return Promise.reject(new Error("the connection dropped"));
-  };
-  render(studio(1));
-
-  await pressScope(SCOPE_ALL_SCENES, user);
-
-  expect(
-    await screen.findByRole("button", { name: "Whisparr: Monitored, new releases" }),
-  ).toBeTruthy();
-  expect(notices()).toEqual([NOT_FINISHED]);
 });
 
 // The state was there before the press, so it does not show that the job was started again.
@@ -164,23 +124,6 @@ test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored
   await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES });
   await answered();
   expect(notices()).toEqual([]);
-});
-
-// Monitor links files after Whisparr answers, so without that answer they are not linked.
-test("Monitor whose answer Whisparr lost still says so over a monitored studio", async () => {
-  const user = userEvent.setup();
-  answers.change = () => {
-    answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
-    return monitoringRefused("didNotReachWhisparr");
-  };
-  render(studio(1));
-
-  await pressScope(SCOPE_ALL_SCENES, user);
-
-  expect(
-    await screen.findByRole("button", { name: "Whisparr: Monitored, all scenes" }),
-  ).toBeTruthy();
-  expect(notices()).toEqual([NOT_REACHED]);
 });
 
 test("a run is followed to its end through a status read that got no answer", async () => {
@@ -218,21 +161,6 @@ test("a run whose status cannot be read any more says so and has the entity read
   expect(notices()).toEqual([
     "Cove could not read the job's result. Check Settings → Operations → Jobs.",
   ]);
-});
-
-test("a run that completed states its own result line and reads the entity again", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: "2 linked, 0 refused." }));
-  render(studio(1));
-
-  await pressReflectOwned(user);
-
-  expect(await screen.findByText("2 linked, 0 refused.")).toBeTruthy();
-  await waitFor(() => {
-    expect(reads()).toBe(3);
-  });
 });
 
 test("a read that did not reach Whisparr is asked again until Whisparr answers", async () => {
@@ -301,12 +229,6 @@ test("a read back that fails keeps the state it had on screen", async () => {
   expect(control().getAttribute("aria-label")).toBe(WHISPARR_MONITORED);
   expect(glyphs()).toBe(2);
 });
-
-// Cove mounts its studio and performer pages under a key with the id.
-const PAGES = [
-  ["studio", (id: number) => <WhisparrStudioActions key={id} studio={{ id }} />],
-  ["performer", (id: number) => <WhisparrPerformerActions key={id} performer={{ id }} />],
-] as const;
 
 test.each(PAGES)(
   "a press for one %s states nothing on another, and its answer has the first one read again",

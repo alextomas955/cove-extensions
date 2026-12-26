@@ -9,7 +9,7 @@ import { withQueryClient } from "../common/lib/testQueryClient";
 import type { Sent } from "../common/lib/testRoutes";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import type { AddAllMissingEnqueued } from "../wire";
-import { WhisparrStudioActions } from "./EntityMonitorButton";
+import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 import { ACTION_REFLECT_OWNED } from "./monitoringCopy";
 
 // Each answer is a function called at request time, not a promise created ahead of one. A promise
@@ -153,3 +153,12 @@ export async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>
   await openMenu(user);
   await user.click(screen.getByRole("menuitem", { name: ACTION_REFLECT_OWNED }));
 }
+
+export const NEEDS_CONFIGURE =
+  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+
+// Cove mounts its studio and performer pages under a key with the id.
+export const PAGES = [
+  ["studio", (id: number) => <WhisparrStudioActions key={id} studio={{ id }} />],
+  ["performer", (id: number) => <WhisparrPerformerActions key={id} performer={{ id }} />],
+] as const;

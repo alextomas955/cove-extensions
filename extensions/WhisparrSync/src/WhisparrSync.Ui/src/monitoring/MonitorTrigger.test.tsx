@@ -4,8 +4,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { neverAnswers } from "../common/lib/testHost";
-import { monitoringView } from "../common/lib/testAnswers";
+import { monitoringRefused, monitoringView } from "../common/lib/testAnswers";
 import { WHISPARR_MONITORED } from "./monitoringCopy";
+import { controlName } from "./MonitorTrigger";
 import {
   answers,
   answerEntityRoutes,
@@ -52,14 +53,6 @@ test("a read answering not-monitored paints the mark and no tick", async () => {
   expect(control().getAttribute("aria-label")).toBe("Whisparr: Not added");
 });
 
-// After an add without monitoring, the name says the add took.
-test("an entity Whisparr has and does not monitor is named apart from one it does not have", async () => {
-  render(studio(1));
-  await answered();
-
-  expect(control().getAttribute("aria-label")).toBe("Whisparr: Unmonitored");
-});
-
 test("the monitored state is a border and a tick, and no accent fill on the control itself", async () => {
   answers.read = () => monitoringView({ monitored: true });
 
@@ -79,12 +72,27 @@ test("the monitored state is a border and a tick, and no accent fill on the cont
 });
 
 test.each([
-  ["futureScenes", "Whisparr: Monitored, new releases"],
-  ["allScenes", "Whisparr: Monitored, all scenes"],
-] as const)("a studio monitored at %s is named with its scope", async (scope, name) => {
-  answers.read = () => monitoringView({ monitored: true, scope });
-
-  render(studio(1));
-
-  expect(await screen.findByRole("button", { name })).toBeTruthy();
+  [null, false, "Whisparr"],
+  [null, true, "Whisparr: Unknown"],
+  [monitoringView({ present: false }), false, "Whisparr: Not added"],
+  // After an add without monitoring, the name says the add took.
+  [monitoringView({ present: true }), false, "Whisparr: Unmonitored"],
+  [monitoringView({ monitored: true }), false, "Whisparr: Monitored"],
+  [
+    monitoringView({ monitored: true, scope: "futureScenes" }),
+    false,
+    "Whisparr: Monitored, new releases",
+  ],
+  [
+    monitoringView({ monitored: true, scope: "allScenes" }),
+    false,
+    "Whisparr: Monitored, all scenes",
+  ],
+  [monitoringRefused("notConfigured"), false, "Whisparr: Not connected"],
+  // Whisparr was never asked, so the control does not call its state unknown.
+  [monitoringRefused("noIdentityInThisNamespace"), false, "Whisparr: No usable ID"],
+  [monitoringRefused("severalIdentitiesInThisNamespace"), false, "Whisparr: No usable ID"],
+  [monitoringRefused("didNotReachWhisparr"), false, "Whisparr: Unknown"],
+])("%o with a failed read %s is named %s", (view, readFailed, name) => {
+  expect(controlName(view, readFailed)).toBe(name);
 });

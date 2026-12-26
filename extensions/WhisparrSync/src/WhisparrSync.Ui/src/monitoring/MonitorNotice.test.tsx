@@ -21,7 +21,6 @@ import {
   noticeRegion,
   confirm,
   posted,
-  reads,
   openMenu,
   pressReflectOwned,
 } from "./testMonitorControl";
@@ -103,55 +102,6 @@ test("a scope change that started no run states the scope it left", async () => 
   await waitFor(() => {
     expect(notices()).toEqual(["Monitored: new releases."]);
   });
-});
-
-// The change and the job it starts have one line between them: the change until the job fails.
-test.each([
-  [
-    "stopped",
-    jobStatus("cancelled", { summary: "2 files linked, then cancelled." }),
-    "2 files linked, then cancelled.",
-  ],
-  [
-    "failed with no summary",
-    jobStatus("failed", { error: "Whisparr stopped answering." }),
-    "Whisparr stopped answering.",
-  ],
-  [
-    "left files unlinked",
-    jobStatus("completed", { summary: "No files were linked.", entitiesRefused: 1 }),
-    "No files were linked.",
-  ],
-])("a job started by Monitor that %s says so", async (_named, status, sentence) => {
-  const user = userEvent.setup();
-  answers.change = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", status);
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
-  await confirm(SCOPE_ALL_SCENES, user);
-
-  await waitFor(() => {
-    expect(notices()).toEqual([sentence]);
-  });
-});
-
-test("a job started by Monitor that succeeds leaves the line about the change", async () => {
-  const user = userEvent.setup();
-  answers.change = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: "2 files linked." }));
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
-  await confirm(SCOPE_ALL_SCENES, user);
-
-  // The read after the answer, and the one after the job ended.
-  await waitFor(() => {
-    expect(reads()).toBe(3);
-  });
-  expect(notices()).toEqual(["Monitored: all scenes."]);
 });
 
 test.each([
@@ -274,4 +224,23 @@ test("an outcome is drawn beneath the control where it is now, not where it was 
   await screen.findByText("Monitored: new releases.");
 
   expect(noticeRegion().parentElement?.style.top).toBe("344px");
+});
+
+test("a job started by Monitor that left files unlinked says so in place of the change", async () => {
+  const user = userEvent.setup();
+  answers.change = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
+  onRoute(
+    "GET",
+    "job-status/job-1",
+    jobStatus("completed", { summary: "No files were linked.", entitiesRefused: 1 }),
+  );
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_ALL_SCENES }));
+  await confirm(SCOPE_ALL_SCENES, user);
+
+  await waitFor(() => {
+    expect(notices()).toEqual(["No files were linked."]);
+  });
 });

@@ -88,6 +88,28 @@ describe("what a press that brought no answer states", () => {
       noticeOf({ kind: "unanswered", sent: { ...sent, alreadyShown: true } }, { view: shown }),
     ).toEqual(unfinished);
   });
+
+  // Monitoring all scenes starts a job that links files, and no read shows whether it started. The
+  // connection can drop after Whisparr takes the change and before Cove starts that job.
+  it.each([
+    ["scope", "futureScenes", "futureScenes", false],
+    ["scope", "allScenes", "allScenes", true],
+    ["scope", "futureScenes", "allScenes", true],
+    ["monitor", "futureScenes", "futureScenes", true],
+    ["monitor", "allScenes", "allScenes", true],
+  ] as const)(
+    "after %s at %s, over a studio monitored at %s, states a failure: %s",
+    (verb, scope, now, states) => {
+      const sentScope = { verb, scope, alreadyShown: false };
+      const shown = { view: view({ kind: "studio", monitored: true, scope: now }) };
+      const lost = { refusal: "didNotReachWhisparr" } as const;
+
+      expect(noticeOf({ kind: "unanswered", sent: sentScope }, shown) !== null).toBe(states);
+      expect(noticeOf({ kind: "answered", sent: sentScope, answer: lost }, shown) !== null).toBe(
+        states,
+      );
+    },
+  );
 });
 
 describe("what the control says about a run the last action started", () => {
@@ -121,6 +143,29 @@ describe("what the control says about a run the last action started", () => {
     ],
   ])("states %o as its own line", (run, expected) => {
     expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);
+  });
+});
+
+// The change and the job it starts have one line between them: the change until the job fails.
+describe("what the control says about a change that started a run", () => {
+  const changed = { refusal: "none", monitored: true, scope: "allScenes" } as const;
+
+  it.each([
+    [{ state: "running" } as const, { mark: "done", sentence: "Monitored: all scenes." }],
+    [
+      { state: "ended", tone: "info", line: "2 files linked." } as const,
+      { mark: "done", sentence: "Monitored: all scenes." },
+    ],
+    [
+      { state: "ended", tone: "problem", line: "No files were linked." } as const,
+      { mark: "problem", sentence: "No files were linked." },
+    ],
+    [
+      { state: "ended", tone: "failed", line: "Whisparr stopped answering." } as const,
+      { mark: "problem", sentence: "Whisparr stopped answering." },
+    ],
+  ])("over the run %o", (run, expected) => {
+    expect(noticeAfter("monitor", changed, { run })).toEqual(expected);
   });
 });
 

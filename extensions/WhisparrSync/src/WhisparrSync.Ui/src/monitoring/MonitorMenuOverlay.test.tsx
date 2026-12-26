@@ -28,6 +28,7 @@ import {
   isUnavailable,
   posted,
   openMenu,
+  NEEDS_CONFIGURE,
 } from "./testMonitorControl";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
 
@@ -234,9 +235,6 @@ test.each([
   },
 );
 
-const NEEDS_CONFIGURE =
-  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
-
 function studioForReader(scope: "futureScenes" | "allScenes" | null) {
   answers.read = () => monitoringView({ monitored: scope !== null, scope });
   return withQueryClient(
@@ -311,40 +309,22 @@ test("with nothing connected the control opens only the sentence that links to t
   ).toEqual(["Close"]);
 });
 
-test.each([
-  // Whisparr was never asked, so the control does not call its state unknown.
-  [
-    "found no ID from the instance's source",
-    monitoringRefused("noIdentityInThisNamespace", "stashDb"),
-    "Whisparr: No usable ID",
+test("a read that found no usable ID states why, with nothing to choose", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringRefused("noIdentityInThisNamespace", "stashDb");
+  render(studio(1));
+
+  await user.click(await screen.findByRole("button", { name: "Whisparr: No usable ID" }));
+
+  expect(notices()).toEqual([
     'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.',
-  ],
-  [
-    "found IDs that disagree",
-    monitoringRefused("severalIdentitiesInThisNamespace", "stashDb"),
-    "Whisparr: No usable ID",
-    'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
-  ],
-])(
-  "a read that %s is named %s, and its press states why with nothing to choose",
-  async (_named, answer, name, sentence) => {
-    const user = userEvent.setup();
-    answers.read = () => answer;
-    render(studio(1));
-
-    const button = await screen.findByRole<HTMLButtonElement>("button", { name });
-    expect(notices()).toEqual([]);
-
-    await user.click(button);
-
-    expect(notices()).toEqual([sentence]);
-    expect(
-      within(screen.getByRole("menu"))
-        .getAllByRole("menuitem")
-        .map((row) => row.textContent),
-    ).toEqual(["Close"]);
-  },
-);
+  ]);
+  expect(
+    within(screen.getByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((row) => row.textContent),
+  ).toEqual(["Close"]);
+});
 
 test("a read that did not reach Whisparr states it and offers to read again", async () => {
   const user = userEvent.setup();

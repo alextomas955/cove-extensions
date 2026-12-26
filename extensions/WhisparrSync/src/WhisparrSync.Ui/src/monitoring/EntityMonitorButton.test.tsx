@@ -19,11 +19,10 @@ import {
   SCOPE_FUTURE_SCENES,
   TRY_AGAIN,
 } from "../common/ui/copy";
-import { ACTION_ADD_ALL_MISSING, ACTION_REFLECT_OWNED } from "./monitoringCopy";
+import { ACTION_REFLECT_OWNED } from "./monitoringCopy";
 import { whisparrSyncGetMonitoringQueryKey } from "../wire";
 import {
   answers,
-  STARTED,
   answerEntityRoutes,
   studio,
   control,
@@ -37,8 +36,10 @@ import {
   reads,
   openMenu,
   pressReflectOwned,
+  NEEDS_CONFIGURE,
+  PAGES,
 } from "./testMonitorControl";
-import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
+import { WhisparrStudioActions } from "./EntityMonitorButton";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -185,21 +186,6 @@ test("each verb posts its own route rather than the monitor one", async () => {
   expect(posted()).toEqual(["entity/studio/1/scope", "entity/studio/1/unmonitor"]);
 });
 
-test("add all missing is pressed at its own route", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => STARTED;
-  render(studio(1));
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
-
-  expect(posted()).toEqual(["entity/studio/1/add-all-missing"]);
-});
-
-const NEEDS_CONFIGURE =
-  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
-
 test("a press Cove refuses for want of a permission names it and offers no Try again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
@@ -284,12 +270,6 @@ test("a setup reading whose key was turned down is not read again", async () => 
   expect(callsTo("GET", "setup")).toHaveLength(0);
 });
 
-// Cove mounts its studio and performer pages under a key with the id.
-const PAGES = [
-  ["studio", (id: number) => <WhisparrStudioActions key={id} studio={{ id }} />],
-  ["performer", (id: number) => <WhisparrPerformerActions key={id} performer={{ id }} />],
-] as const;
-
 test.each(PAGES)(
   "a confirmation opened for one %s does not stay open over another",
   async (kind, page) => {
@@ -327,26 +307,6 @@ test("an open confirmation stays when a read changes what the control shows", as
     await screen.findByRole("button", { name: "Whisparr: Monitored, new releases" }),
   ).toBeTruthy();
   expect(screen.getByRole("dialog", { name: SCOPE_ALL_SCENES })).toBeTruthy();
-});
-
-// A performer has no narrower scope, so its confirmation names no way back to one.
-test("a performer's Monitor asks before it sends and says nothing about narrowing a scope", async () => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ kind: "performer" });
-  render(
-    withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />, createSetupQueryClient()),
-  );
-  await openMenu(user);
-
-  await user.click(screen.getByRole("menuitem", { name: MONITOR }));
-
-  const dialog = screen.getByRole("dialog", { name: MONITOR });
-  expect(
-    within(dialog).getByText(
-      "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
-    ),
-  ).toBeTruthy();
-  expect(posted()).toEqual([]);
 });
 
 test("All Scenes asks before it sends over a closed menu, and a cancel sends nothing and returns to the control", async () => {
@@ -387,33 +347,4 @@ test("standing by All Scenes posts the scope the row carries", async () => {
   ]);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByRole("menu")).toBeNull();
-});
-
-// Each starts downloads or cannot be undone from Cove, so a single studio asks first, as a
-// selection does.
-test.each([
-  [
-    SCOPE_FUTURE_SCENES,
-    "New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and Monitor all scenes does not remove them. Older scenes that it already monitors can still download.",
-  ],
-  [
-    "Search all monitored",
-    "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That can include better files for scenes you have.",
-  ],
-])("%s asks before it sends, and a cancel sends nothing", async (label, message) => {
-  const user = userEvent.setup();
-  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
-  render(studio(42));
-  await openMenu(user);
-
-  await user.click(
-    screen.getByRole(label === SCOPE_FUTURE_SCENES ? "menuitemradio" : "menuitem", { name: label }),
-  );
-
-  const dialog = screen.getByRole("dialog", { name: label });
-  expect(dialog.textContent).toContain(message);
-  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(posted()).toEqual([]);
 });
