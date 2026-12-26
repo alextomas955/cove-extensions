@@ -41,7 +41,7 @@ chooses a source itself. An id from the other source matches nothing on that ins
   while a job still runs.
 - `JobQueue` starts every job, in a tracked scope and as System. A job is a scoped class.
 - A job that a person pressed and that the setup stops throws, so Cove shows it as failed. A job that
-  nobody pressed waits for the setup and calls `RunReport.ReportUnfinished`.
+  nobody pressed waits for the setup and reports its linking as failed with `RunReport.ReportLinking`.
 - A job acts on the Whisparr that is connected when it starts, not when it was pressed. A job that
   changes Whisparr reads the setup through `SetupRecheck`, then takes its client from
   `WhisparrTargets.ResolveForRunAsync` with the address that reading checked.
