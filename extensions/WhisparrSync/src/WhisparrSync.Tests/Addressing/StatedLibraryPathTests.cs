@@ -72,6 +72,25 @@ public sealed class StatedLibraryPathTests
         Assert.Equal([Stated + "/held/scene.mp4"], line.PathsTried);
     }
 
+    // Two Whisparrs behind one reverse proxy differ by the path of their address alone. A slash at its end
+    // makes no other Whisparr of it, so that one is not asked again.
+    [Theory]
+    [InlineData(WhisparrDouble.Address + "/another", null)]
+    [InlineData("http://whisparr:7979/one", null)]
+    [InlineData(WhisparrDouble.Address + "/one/", Stated)]
+    public async Task WhereOneWhisparrHasTheFilesIsNotUsedForAnother(string address, string? found)
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.AnswersBelowAnyPath();
+        await host.MoveConnectionAsync(WhisparrDouble.Address + "/one");
+        await SaveAsync(host, Stated);
+        host.Whisparr.Mount(Stated, host.LibraryFolder + "/elsewhere");
+
+        await host.MoveConnectionAsync(address);
+
+        Assert.Equal(found, (await ReadAsync(host)).InstancePath);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<WhisparrSyncHost> StartAsync(MovableClock? clock = null)
