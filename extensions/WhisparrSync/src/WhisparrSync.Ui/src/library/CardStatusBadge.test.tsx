@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Profiler } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 
+import userEvent from "@testing-library/user-event";
+
 import {
   MARKER_NOT_LINKED,
   STATE_MONITORED,
@@ -112,10 +114,9 @@ test("the answered reading is drawn on the card, and a row with none says it is 
     'Cove has no usable ThePornDB ID for this studio. Whisparr finds studios only by ThePornDB ID. Check the IDs under "Remote IDs" in the studio\'s Edit dialog.';
   // Reachable by keyboard and touch, not only on hover: the chip takes focus and is described by it.
   const chip = screen.getByTitle(reason);
-  expect(chip.tabIndex).toBe(0);
-  expect(document.getElementById(chip.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-    reason,
-  );
+  await userEvent.tab();
+  expect(document.activeElement).toBe(chip);
+  expect(screen.getByRole("button", { name: MARKER_NOT_LINKED, description: reason })).toBe(chip);
 });
 
 test("a scene Whisparr has the file for carries the Downloaded mark beside its state", async () => {

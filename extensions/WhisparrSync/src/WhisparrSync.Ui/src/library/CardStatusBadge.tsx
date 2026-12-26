@@ -29,21 +29,25 @@ const BADGE_CLASS: Record<LibraryCardKind, string> = {
 const LINE_STYLE: CSSProperties = { boxSizing: "content-box", minHeight: 22 };
 
 /**
- * A mark whose reason a keyboard or touch reader can reach: it takes focus and is described by the
- * reason, which is also its hover title.
+ * A mark whose reason a keyboard or touch reader can reach: a button with nothing to press, which
+ * takes focus and is described by the reason. The reason is also its hover title.
  */
 function ReasonedMark({ reason, children }: Readonly<{ reason: string; children: ReactNode }>) {
   const reasonId = useId();
   return (
     <>
-      <span
-        tabIndex={0}
+      <button
+        type="button"
+        aria-disabled="true"
         aria-describedby={reasonId}
         title={reason}
-        className="inline-flex rounded-full"
+        // `no-glass` opts out of the hover look the host's themes give a button, and the cursor out of
+        // the pointer it gives every one.
+        className="no-glass inline-flex rounded-full"
+        style={{ cursor: "inherit" }}
       >
         {children}
-      </span>
+      </button>
       <span id={reasonId} className="sr-only">
         {reason}
       </span>

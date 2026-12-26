@@ -71,7 +71,7 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   const chooser = chooserPanel(page, studioForeignIds.length);
   await expect(chooser).toBeVisible();
   const pressed = await bulkButton(page).boundingBox();
-  const panel = await chooser.locator("xpath=..").boundingBox();
+  const panel = await chooser.locator("xpath=ancestor::*[parent::body]").boundingBox();
   expect(
     {
       rightEdge: Math.round(panel.x + panel.width - (pressed.x + pressed.width)),

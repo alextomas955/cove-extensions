@@ -49,15 +49,12 @@ export const ListPage: typeof Host.ListPage = ({
       onFilterChange({ ...filter, page: lastPage });
   });
 
+  let count = settled ? `${String(totalCount)} in all` : "Unavailable";
+  if (isLoading || summaryLoading) count = "Loading…";
+
   return (
     <section aria-label={title}>
-      <span>
-        {isLoading || summaryLoading
-          ? "Loading…"
-          : settled
-            ? `${String(totalCount)} in all`
-            : "Unavailable"}
-      </span>
+      <span>{count}</span>
       <input
         aria-label="Search list"
         defaultValue={filter.q}
@@ -98,7 +95,7 @@ export const ListPage: typeof Host.ListPage = ({
         ))}
       {renderOperations?.()}
       {selectedIds.size === 0 ? null : (
-        <div role="group" aria-label="Selection actions">
+        <fieldset aria-label="Selection actions">
           <span>{selectedIds.size} selected</span>
           {selectionMetadata}
           <button type="button" onClick={onSelectAll}>
@@ -111,7 +108,7 @@ export const ListPage: typeof Host.ListPage = ({
             Deselect all
           </button>
           {selectionActions}
-        </div>
+        </fieldset>
       )}
       {settled && lastPage > 1 ? (
         <button

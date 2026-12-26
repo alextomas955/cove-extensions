@@ -30,6 +30,7 @@ import {
   openMenu,
   NEEDS_CONFIGURE,
 } from "./testMonitorControl";
+import { choicePanel } from "../common/ui/testChoicePanel";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -108,7 +109,7 @@ test("on a narrow window the menu starts inside the window's left edge", async (
   render(studio(1));
   await openMenu(user);
 
-  expect(screen.getByRole("menu").parentElement?.style.right).toBe("94px");
+  expect(choicePanel().style.right).toBe("94px");
 });
 
 test("the menu of an entity Whisparr holds offers its Whisparr page as a link in a new tab", async () => {
