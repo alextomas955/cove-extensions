@@ -145,8 +145,15 @@ internal sealed partial class WhisparrDouble
             return Json(HttpStatusCode.BadRequest, ProbeFixtures.Read(Recorded + "scene-add-unknown-identifier.json"));
         }
 
-        if (GateOver(known) is not null)
+        // The first add of a scene the date leaves out excludes it. An add of an excluded scene is
+        // taken, and ends the exclusion.
+        if (Find(Exclusions, foreignId) is { } listed)
         {
+            Exclusions.Remove(listed);
+        }
+        else if (GateOver(known) is { } gated)
+        {
+            Exclude(known, gated);
             return Json(HttpStatusCode.Conflict, Captured("POST movie", 409).ToJsonString());
         }
 
@@ -179,13 +186,7 @@ internal sealed partial class WhisparrDouble
             {
                 if (GateOver(scene) is { } gated)
                 {
-                    Added(Exclusions, new JsonObject
-                    {
-                        ["foreignId"] = scene.ForeignId,
-                        ["movieTitle"] = scene.Title,
-                        ["type"] = "scene",
-                        ["reason"] = gated,
-                    });
+                    Exclude(scene, gated);
                     continue;
                 }
 
@@ -195,6 +196,15 @@ internal sealed partial class WhisparrDouble
             }
         }
     }
+
+    private void Exclude(KnownScene scene, string reason)
+        => Added(Exclusions, new JsonObject
+        {
+            ["foreignId"] = scene.ForeignId,
+            ["movieTitle"] = scene.Title,
+            ["type"] = "scene",
+            ["reason"] = reason,
+        });
 
     private string? GateOver(KnownScene scene)
         => IsBefore(scene, Studios.Find(row => Text(row, "foreignId") == scene.StudioId))
