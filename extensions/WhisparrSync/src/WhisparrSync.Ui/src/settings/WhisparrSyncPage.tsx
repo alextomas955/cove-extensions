@@ -270,7 +270,6 @@ function Connected({
               )}
               connectionReason={connectionReason}
               syncRunning={sync.syncRunning}
-              runFailed={sync.runFailed}
               runResult={sync.runResult}
               lastSyncedAt={sync.read?.lastSyncedAt}
               starting={sync.starting}
