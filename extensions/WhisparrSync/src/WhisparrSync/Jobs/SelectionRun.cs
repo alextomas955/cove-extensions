@@ -92,7 +92,7 @@ internal sealed class SelectionRun(IAuthorizationService authorization)
                 }
             }
 
-            if ((open.Count, selection.Together) is (> 0, { } together))
+            if ((open.Count, selection.Together) is (not 0, { } together))
             {
                 var answered = await together(ct).ConfigureAwait(false);
                 foreach (var unit in open)
