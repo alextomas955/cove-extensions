@@ -188,7 +188,8 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Equal(PerformerForeignId, body["foreignId"]!.GetValue<string>());
     }
 
-    // Whisparr refuses an add with an empty title, and puts the scene's own in its place.
+    // Whisparr refuses an add with an empty title, and puts the scene's own in its place. A scene is the
+    // one resource that turns the search off among its add options.
     [Fact]
     public void TheSceneAddNamesItsSceneTheSceneOnlyMonitorTypeAndTheManualAddMethod()
     {
@@ -199,6 +200,8 @@ public sealed class WhisparrBodyProjectorTests
         Assert.Equal(SceneForeignId, body["title"]!.GetValue<string>());
         Assert.Equal("sceneOnly", addOptions["monitor"]!.GetValue<string>());
         Assert.Equal("manual", addOptions["addMethod"]!.GetValue<string>());
+        Assert.False(addOptions["searchForMovie"]!.GetValue<bool>());
+        Assert.False(body.ContainsKey("searchOnAdd"));
     }
 
     // Whisparr takes the root from the path. The root sent beside it says which of its roots was meant.
@@ -240,11 +243,56 @@ public sealed class WhisparrBodyProjectorTests
             Assert.IsType<JsonArray>(performer.Payload["performerIds"]).Select(id => id!.GetValue<int>()));
     }
 
+    // Whisparr changes only what the patch names, so another member would overwrite what a person chose.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASceneIsMonitoredWithItsFlagAlone(bool monitored)
+    {
+        var body = ComposedBody.Of(WhisparrBodyProjector.SceneMonitorPatch(monitored));
+
+        Assert.Equal(["monitored"], body.Select(member => member.Key));
+        Assert.Equal(monitored, body["monitored"]!.GetValue<bool>());
+    }
+
+    // Whisparr takes the title as movieTitle, refuses a blank one, and fills in the reason itself.
+    [Theory]
+    [InlineData("Poolside Afternoon", "Poolside Afternoon")]
+    [InlineData(null, "Scene " + SceneForeignId)]
+    [InlineData("   ", "Scene " + SceneForeignId)]
+    public void AnExclusionNamesTheSceneItsTypeAndATitleThatIsNeverBlank(string? title, string sent)
+    {
+        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(SceneForeignId, title));
+
+        Assert.Equal(["foreignId", "movieTitle", "type"], body.Select(member => member.Key).Order());
+        Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
+        Assert.Equal(sent, body["movieTitle"]!.GetValue<string>());
+        Assert.Equal("scene", body["type"]!.GetValue<string>());
+    }
+
+    // Whisparr puts the body in place of the row.
+    [Fact]
+    public void TheBodyThatTakesOverAnExclusionNamesItsRowTheSceneAndAPersonsReason()
+    {
+        var body = ComposedBody.Of(
+            WhisparrBodyProjector.PersonsSceneExclusion(57, SceneForeignId, "Poolside Afternoon"));
+
+        Assert.Equal(
+            ["foreignId", "id", "movieTitle", "reason", "type"], body.Select(member => member.Key).Order());
+        Assert.Equal(57, body["id"]!.GetValue<int>());
+        Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
+        Assert.Equal("Poolside Afternoon", body["movieTitle"]!.GetValue<string>());
+        Assert.Equal("scene", body["type"]!.GetValue<string>());
+        Assert.Equal("manual", body["reason"]!.GetValue<string>());
+    }
+
     private static IReadOnlyList<JsonObject> EveryEntityAdd() =>
     [
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.FutureScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddStudio(StudioForeignId, MonitorScope.AllScenes, Defaults, Now)),
         ComposedBody.Of(WhisparrBodyProjector.AddPerformer(PerformerForeignId, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.TrackStudio(StudioForeignId, Defaults)),
+        ComposedBody.Of(WhisparrBodyProjector.TrackPerformer(PerformerForeignId, Defaults)),
     ];
 
     private static void AssertSuppressedWhereTheResourceDeclaresIt(JsonObject body)
