@@ -8,7 +8,10 @@ import type { CardPress } from "./missingCardLogic";
 import { startedNothing, type RunPress } from "./missingRunLogic";
 
 export interface MissingPresses {
-  /** The last press on each card of the page, by the scene's identifier at the provider. */
+  /**
+   * The last press on each card of the page, by the scene's identifier at the provider, and each
+   * press that still waits on another page.
+   */
   readonly cards: ReadonlyMap<string, CardPress>;
   /** The last press over the ticked scenes or over the whole list. */
   readonly run: RunPress;
@@ -38,8 +41,6 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
   switch (event.type) {
     case "cardPress": {
       const { providerSceneId, press } = event;
-      // The card left the page before its press was answered.
-      if (press.kind !== "inFlight" && !state.cards.has(providerSceneId)) return state;
       return {
         ...state,
         cards: new Map(state.cards).set(providerSceneId, { press, readSince: false }),
@@ -60,25 +61,27 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
   }
 }
 
-// The presses on the cards that `page` carries. What a press answered stays, because the read does
-// not say it, except for a search that led to a download, which the card shows.
+// A press that waits stays, also while its card is on another page, so its answer is still told. An
+// answered one stays while `page` carries its card, because the read does not say what it answered,
+// except for a search that led to a download, which the card shows.
 function stillToTell(
   cards: MissingPresses["cards"],
   page: MissingPageView,
 ): MissingPresses["cards"] {
   const kept = new Map<string, CardPress>();
-  for (const { providerSceneId, download } of page.cards) {
-    const held = cards.get(providerSceneId);
-    if (held === undefined) continue;
+  for (const [providerSceneId, held] of cards) {
     const { press } = held;
+    if (press.kind === "inFlight") {
+      kept.set(providerSceneId, held);
+      continue;
+    }
+    const card = page.cards.find((one) => one.providerSceneId === providerSceneId);
     const foundOne =
-      download != null &&
+      card?.download != null &&
       press.kind === "answered" &&
       press.sent === "search" &&
       press.answer.refusal === "none";
-    if (!foundOne) {
-      kept.set(providerSceneId, press.kind === "inFlight" ? held : { press, readSince: true });
-    }
+    if (card !== undefined && !foundOne) kept.set(providerSceneId, { press, readSince: true });
   }
   return kept;
 }
