@@ -1,9 +1,13 @@
 using System.Reflection;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Whisparr5.Net.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Import;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Invariants;
 
@@ -23,6 +27,72 @@ public sealed class CompositionTests
 
         Assert.NotEmpty(registered);
         Assert.All(registered, type => Assert.NotNull(scope.ServiceProvider.GetRequiredService(type)));
+    }
+
+    // Each holds what a later request, or the worker, reads. One for each scope would hold nothing.
+    [Theory]
+    [InlineData(typeof(GeneratedClientRegistry))]
+    [InlineData(typeof(RegistrationGate))]
+    [InlineData(typeof(MetadataSourcePort))]
+    [InlineData(typeof(ReportedRootCache))]
+    [InlineData(typeof(BackstopRefusalTrail))]
+    public async Task WhatIsHeldBetweenRequestsIsOneObjectForAllOfThem(Type held)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        using var one = host.CreateScope();
+        using var other = host.CreateScope();
+
+        Assert.Same(one.ServiceProvider.GetRequiredService(held), other.ServiceProvider.GetRequiredService(held));
+    }
+
+    [Fact]
+    public async Task TheCountAJobTookIsAnsweredToTheRequestThatFollows()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+
+        await host.PostAsync<SyncEnqueued>("sync/preview");
+        await host.RunJobsAsync();
+
+        Assert.Equal(1, (await host.GetAsync<SyncPreviewRead>("sync/preview")).View?.AlreadyThere);
+    }
+
+    // Read from the shipped registrations alone, because the host puts its own network below them. A
+    // client without this handler sends the key wherever a redirect points, and one with the
+    // framework's own time limit gives up on a read of a large library.
+    [Fact]
+    public void EachClientOfWhisparrFollowsRedirectsThroughTheShippedHandlerAlone()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        WhisparrSyncFixture.Create().ConfigureServices(services, new ExtensionContext
+        {
+            Configuration = new ConfigurationBuilder().Build(),
+            DataDirectory = string.Empty,
+            CoveVersion = string.Empty,
+        });
+        using var shipped = services.BuildServiceProvider();
+        using var generated = shipped.GetRequiredService<GeneratedClientRegistry>()
+            .Reach(new WhisparrTarget(new Uri(WhisparrDouble.Address), WhisparrDouble.ApiKey));
+
+        AssertRedirectsAreTheShippedHandlers(
+            generated.Api<IHttpMessageHandlerFactory>().CreateHandler(typeof(ISystemApi).FullName!));
+        AssertRedirectsAreTheShippedHandlers(
+            shipped.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(nameof(WhisparrTransport)));
+        Assert.Equal(
+            WhisparrTransport.LibraryReadTimeout,
+            shipped.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(WhisparrTransport)).Timeout);
+    }
+
+    private static void AssertRedirectsAreTheShippedHandlers(HttpMessageHandler client)
+    {
+        var last = Assert.IsAssignableFrom<DelegatingHandler>(client);
+        while (last.InnerHandler is DelegatingHandler inner)
+        {
+            last = inner;
+        }
+
+        Assert.IsType<SameInstanceRedirectHandler>(last);
+        Assert.False(Assert.IsType<SocketsHttpHandler>(last.InnerHandler).AllowAutoRedirect);
     }
 
     // The framework reads a handler's parameter from the request body where the container does not

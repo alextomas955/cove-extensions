@@ -27,9 +27,13 @@ namespace WhisparrSync.Tests.TestSupport;
 /// <remarks>
 /// <para>
 /// Cove's <see cref="ExtensionServiceOverlay"/> builds the container from the shipped
-/// ConfigureServices, and every request and job runs in a scope of it. Only what lies outside the
-/// product is replaced: the database, the network, Cove's job list and importer, the clock, and who
-/// is asking.
+/// ConfigureServices, and every request and job runs in a scope of it. What lies outside the product
+/// is replaced: the database, the network, Cove's job list and importer, the clock, and who is asking.
+/// </para>
+/// <para>
+/// One service of the product itself is replaced as well. The clients it makes of Whisparr take
+/// their network from its factory, so <see cref="GeneratedClientRegistry"/> is made here over the
+/// double. What the shipped factory makes is not visible in this host.
 /// </para>
 /// <para>
 /// Cove also refuses a caller before a handler runs. That step is left out, so a refusal here is the
@@ -63,7 +67,7 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
         services.AddLogging(logging => logging.AddProvider(Log));
         services.AddDbContext<CoveContext>(options => options.UseHostDatabase(keptOpen.ConnectionString));
         services.AddScoped<DbContext>(scope => scope.GetRequiredService<CoveContext>());
-        services.AddSingleton<IAuthorizationService>(Authorization);
+        services.AddScoped<IAuthorizationService>(_ => Authorization);
         services.AddSingleton<ICurrentPrincipalAccessor, CurrentPrincipalAccessor>();
         services.AddSingleton(Configuration);
         services.AddSingleton(Renamer.Manager);
@@ -319,9 +323,12 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
             options.HttpMessageHandlerBuilderActions.Add(
                 client => client.PrimaryHandler = OverTheDouble(client.PrimaryHandler));
         });
-        services.Replace(ServiceDescriptor.Singleton(_ => new GeneratedClientRegistry(target =>
-            WithoutExpiry(WhisparrTransport.Register(
-                target, () => OverTheDouble(WhisparrTransport.CreateHandler()))))));
+        var shipped = services.Single(service => service.ServiceType == typeof(GeneratedClientRegistry));
+        services.Replace(new ServiceDescriptor(
+            shipped.ServiceType,
+            _ => new GeneratedClientRegistry(target => WithoutExpiry(WhisparrTransport.Register(
+                target, () => OverTheDouble(WhisparrTransport.CreateHandler())))),
+            shipped.Lifetime));
     }
 
     // A handler that expires is held by a timer, which outlives the host and keeps all of it in memory.
