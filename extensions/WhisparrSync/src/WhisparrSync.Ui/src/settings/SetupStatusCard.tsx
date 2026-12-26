@@ -55,8 +55,8 @@ interface SetupStatusCardProps {
   registration: Registration;
   /** Drawn in the connection step while it is current, or null. */
   connectionControls: ReactNode;
-  /** A Test answer is on screen beside the connection controls, and states the failure itself. */
-  testAnswered: boolean;
+  /** The Test answer beside the connection controls says why the connection fails. */
+  testStatesTheFailure: boolean;
   /** Drawn in the webhook step while it is current, or null. */
   webhookForm: ReactNode;
   /** Drawn in the checks step while a root folder check asks for a path, or null. */
@@ -99,7 +99,7 @@ function Card({
   now,
   registration,
   connectionControls,
-  testAnswered,
+  testStatesTheFailure,
   webhookForm,
   folderPrompts,
   onGoToSync,
@@ -223,7 +223,7 @@ function Card({
                 ),
             }}
             leads={{
-              connect: testAnswered ? null : leadOf("connection"),
+              connect: testStatesTheFailure ? null : leadOf("connection"),
               // The step's own body says what is missing.
               webhook: webhookMissing(items) ? null : leadOf("callback"),
             }}

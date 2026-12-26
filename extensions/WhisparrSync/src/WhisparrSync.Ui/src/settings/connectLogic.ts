@@ -71,19 +71,19 @@ export function testUnavailability({
 
 /**
  * The field a test answer blames, so that field is marked: the key for a refused key, the address
- * for an answer that came from the wrong place or from nowhere. Null where no field is at fault.
+ * for one that cannot be read or that Whisparr v5 did not answer at. Null where no field is at fault.
  */
 export function invalidFieldOf(test: TestPress): "address" | "key" | null {
   if (test.kind !== "answered") return null;
   switch (test.answer.kind) {
     case "keyRejected":
       return "key";
+    case "notConfigured":
     case "unreachable":
     case "notWhisparr":
     case "versionNotManaged":
       return "address";
     case "connected":
-    case "notConfigured":
       return null;
   }
 }

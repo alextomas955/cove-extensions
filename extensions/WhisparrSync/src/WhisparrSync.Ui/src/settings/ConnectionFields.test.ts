@@ -71,6 +71,12 @@ test.each([
     answer: "Whisparr did not answer at http://whisparr:6969.",
   },
   {
+    kind: "notConfigured" as const,
+    blamed: CONNECT_ADDRESS,
+    other: CONNECT_API_KEY,
+    answer: "Enter the full Whisparr address, with http:// or https://.",
+  },
+  {
     kind: "versionNotManaged" as const,
     blamed: CONNECT_ADDRESS,
     other: CONNECT_API_KEY,

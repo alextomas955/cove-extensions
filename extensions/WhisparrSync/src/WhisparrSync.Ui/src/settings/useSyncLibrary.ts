@@ -89,8 +89,8 @@ export function useSyncLibrary() {
   const startRun = useMutation({
     ...whisparrSyncStartSyncRunMutation(),
     meta: OWN_FEEDBACK,
-    onSuccess: (enqueued) => {
-      if (enqueued.jobId !== null) void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
     },
     onError: (error) => {
       void rereadSetup(error);
@@ -150,7 +150,19 @@ export function useSyncLibrary() {
     }),
     counting,
     count: () => {
-      if (!counting) startCount.mutate({});
+      if (counting) return;
+      startCount.mutate(
+        {},
+        {
+          // A sync that this page did not know of runs. It counts when it ends, so the page shows it
+          // and keeps no count of its own.
+          onSuccess: ({ refusal }) => {
+            if (refusal !== "alreadyRunning") return;
+            startCount.reset();
+            void queryClient.invalidateQueries({ queryKey: PREVIEW_KEY });
+          },
+        },
+      );
     },
     /** Whether the count the last sync took when it ended did not finish, and no count started since. */
     recountFailed,
@@ -161,7 +173,7 @@ export function useSyncLibrary() {
     /** The monitor choice as it stands, off on every load. */
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
-    /** The last press that asked for a sync. An answer without a job started none. */
+    /** The last press that asked for a sync. */
     press: pressOf(startRun),
     sync: () => {
       if (startRun.isPending) return;

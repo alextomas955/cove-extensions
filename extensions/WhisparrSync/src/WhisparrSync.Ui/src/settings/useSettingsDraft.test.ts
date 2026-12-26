@@ -198,6 +198,25 @@ test("a save that writes the connection makes the sections read again, and one t
   expect(client.getQueryState(entityKey)?.isInvalidated).toBe(true);
 });
 
+test("a save of the web address makes the answers that hold links to Whisparr read again", async () => {
+  const { hook, client } = await mountWithSections();
+  const entityKey = whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 7 } });
+  client.setQueryData(entityKey, monitoringView({ monitored: true }));
+  onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, webAddress: "http://nas:6969" }));
+
+  act(() => {
+    hook.result.current.draft.edit({ webAddress: "http://nas:6969" });
+  });
+  act(() => {
+    hook.result.current.draft.save();
+  });
+
+  await waitFor(() => {
+    expect(hook.result.current.draft.savePress).toMatchObject(SAVED);
+  });
+  expect(client.getQueryState(entityKey)?.isInvalidated).toBe(true);
+});
+
 type Sections = Awaited<ReturnType<typeof mountWithSections>>["hook"]["result"]["current"];
 
 // The server drops its held setup reading once each of these routes has answered, whatever it

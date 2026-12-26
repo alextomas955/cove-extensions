@@ -241,7 +241,9 @@ function Connected({
         now={now}
         registration={registration}
         connectionControls={connecting ? connectionControls : null}
-        testAnswered={form.testPress.kind === "answered"}
+        testStatesTheFailure={
+          form.testPress.kind === "answered" && form.testPress.answer.kind !== "connected"
+        }
         webhookForm={registers ? webhookForm : null}
         folderPrompts={
           asked.length === 0 ? null : (
