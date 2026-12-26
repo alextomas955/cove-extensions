@@ -75,10 +75,10 @@ public sealed class WhisparrSyncOptionsTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
 
+        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, WebAddress: " https://whisparr.example.net/ "));
         await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, UpgradeBehavior.Replace));
         await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(
             null, PerformersInWhisparr: PerformersInWhisparr.HiddenByWhisparr));
-        await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, WebAddress: " https://whisparr.example.net/ "));
 
         var read = await host.GetAsync<WhisparrSyncSettingsView>("settings");
         Assert.Equal(UpgradeBehavior.Replace, read.UpgradeBehavior);
@@ -87,7 +87,9 @@ public sealed class WhisparrSyncOptionsTests
 
         await SaveAsync(host, new WhisparrSyncSettingsSaveRequest(null, WebAddress: ""));
         read = await host.GetAsync<WhisparrSyncSettingsView>("settings");
-        Assert.Equal((UpgradeBehavior.Replace, ""), (read.UpgradeBehavior, read.WebAddress));
+        Assert.Equal(
+            (UpgradeBehavior.Replace, PerformersInWhisparr.HiddenByWhisparr, ""),
+            (read.UpgradeBehavior, read.PerformersInWhisparr, read.WebAddress));
     }
 
     [Fact]

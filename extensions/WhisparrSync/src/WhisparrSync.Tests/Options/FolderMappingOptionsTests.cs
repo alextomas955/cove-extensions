@@ -48,8 +48,8 @@ public sealed class FolderMappingOptionsTests
         Assert.Contains("\"nothingResolved\"", await host.StoredBlobAsync(), StringComparison.Ordinal);
     }
 
-    // The accessor is what does this. A property initialiser runs only for an absent key, and a
-    // blob naming the member as null binds it as null.
+    // A property initialiser runs only for an absent key, so a blob naming the member as null binds it
+    // as null.
     [Fact]
     public async Task ABlobNamingEitherCollectionAsNullIsServedAsEmpty()
     {
