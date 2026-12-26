@@ -9,7 +9,6 @@ import { setupStateOf, type SetupState } from "../lib/setupLogic";
 import { isSetupRefusal } from "../lib/wireErrors";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import {
-  BULK_CLOSE,
   RUN_WAS_NOT_STARTED,
   selectionPanelName,
   SETUP_INCOMPLETE_REFUSED,
@@ -60,7 +59,6 @@ export async function stateOverSelection(
       rows: [],
       notice: { kind: "box", tone, text },
       coveLinks: links,
-      closeLabel: BULK_CLOSE,
       onChoose: finish,
       anchor,
     }),
@@ -143,7 +141,6 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
     name: selectionPanelName(offer.count),
     ...offered(offer, read.setup),
     coveLinks: read.links,
-    closeLabel: BULK_CLOSE,
     onChoose,
     anchor,
   });

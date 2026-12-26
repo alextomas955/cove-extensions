@@ -105,8 +105,6 @@ export function MissingGrid({
       <StatedReason
         state={state}
         sentence={fillNames(state.sentence, surroundings.provider, surroundings.entityName)}
-        // One notice for the whole page, never one per card.
-        affectedControls={state.replacesTheGrid ? 1 : Math.max(1, cards.length)}
         // Drawn as the library row and the entity menu draw the same refusal.
         refusal={kind === "noInstanceConnected"}
         surroundings={surroundings}
@@ -148,24 +146,19 @@ export function MissingGrid({
 function StatedReason({
   state,
   sentence,
-  affectedControls,
   refusal,
   surroundings,
 }: Readonly<{
   state: MissingGridState;
   /** The state's own sentence with the provider and entity names filled in. */
   sentence: string;
-  /** How many controls on screen the reason applies to, so a reason covering none renders nothing. */
-  affectedControls: number;
   /** The sentence is a refusal, drawn with the warning mark in the panel. */
   refusal: boolean;
   surroundings: MissingGridSurroundings;
 }>) {
   const { add, onClearFilters, onClearSearch, coveLinks } = surroundings;
   if (!state.replacesTheGrid) {
-    return (
-      <RefusalNotice reason={sentence} affectedControls={affectedControls} coveLinks={coveLinks} />
-    );
+    return <RefusalNotice reason={sentence} coveLinks={coveLinks} />;
   }
 
   const { onAdd } = add;

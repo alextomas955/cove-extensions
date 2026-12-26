@@ -15,7 +15,7 @@ import { ExternalLink, X } from "lucide-react";
 import { HELPER_CLASS, useOverlayKeys } from "@cove-extensions/ui-shared";
 
 import type { WhisparrEntityState } from "../../wire";
-import { nameWithReason, TRY_AGAIN } from "./copy";
+import { BULK_CLOSE, nameWithReason, TRY_AGAIN } from "./copy";
 import { DisabledControl } from "./DisabledControl";
 import { MarkedLine, type LineMark } from "./MarkedLine";
 import { Notice, type NoticeText } from "./Notice";
@@ -175,7 +175,6 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   tryAgain = null,
   children,
   coveLinks,
-  closeLabel,
   onChoose,
   anchor,
 }: Readonly<{
@@ -193,8 +192,6 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   children?: ReactNode;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
-  /** The way out, drawn only on a panel with nothing to choose. */
-  closeLabel: string;
   /** Called with the chosen row, or null when the reader leaves without choosing. */
   onChoose: (row: TRow | null) => void;
   /**
@@ -314,7 +311,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
               className={ONE_LINE_ROW_CLASS}
             >
               <X className={GLYPH_CLASS} aria-hidden="true" />
-              <span className="flex-1">{closeLabel}</span>
+              <span className="flex-1">{BULK_CLOSE}</span>
             </button>
           )}
         </div>

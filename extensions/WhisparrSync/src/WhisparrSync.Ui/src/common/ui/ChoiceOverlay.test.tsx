@@ -43,7 +43,6 @@ function draw({
       notice={notice}
       state={state}
       tryAgain={tryAgain}
-      closeLabel="Close"
       onChoose={chosen}
       anchor={anchor}
       coveLinks

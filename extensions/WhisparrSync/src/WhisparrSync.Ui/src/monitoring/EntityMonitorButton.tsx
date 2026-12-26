@@ -21,7 +21,6 @@ import {
   type RowIcon,
 } from "../common/ui/ChoiceOverlay";
 import {
-  BULK_CLOSE,
   MONITOR_SCOPE_FACT,
   MONITOR_SCOPE_VALUE,
   nameWithReason,
@@ -382,7 +381,6 @@ function MonitorControl({
               : null
           }
           coveLinks={coveLinks}
-          closeLabel={BULK_CLOSE}
           anchor={triggerRef}
           // A link answers null, which closes the menu.
           onChoose={(choice) => {

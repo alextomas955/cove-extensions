@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 
-import { ADD_TO_WHISPARR, BULK_CLOSE } from "../common/ui/copy";
+import { ADD_TO_WHISPARR } from "../common/ui/copy";
 import { ChoiceOverlay, type RowIcon } from "../common/ui/ChoiceOverlay";
 import { noticeTextOf } from "../common/ui/Notice";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
@@ -83,7 +83,6 @@ export function MissingEntryDialog({
           ? null
           : { kind: "box", tone: "problem", text: noticeTextOf(choice.reason) }
       }
-      closeLabel={BULK_CLOSE}
       anchor={anchor}
       coveLinks={coveLinks}
       onChoose={(row) => {
