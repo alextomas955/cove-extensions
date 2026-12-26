@@ -190,10 +190,10 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   onChoose: (row: TRow | null) => void;
   /**
    * The control that opened the panel. One given as a ref is also left out of the outside presses that
-   * close the panel, so a press on it does not close and reopen it in one gesture. Omit to centre
-   * the panel.
+   * close the panel, so a press on it does not close and reopen it in one gesture. Undefined
+   * centres the panel.
    */
-  anchor?: Anchor;
+  anchor: Anchor | undefined;
 }>) {
   const panel = useRef<HTMLDivElement>(null);
   const placement = useAnchoredTo(anchor, panel);

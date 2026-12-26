@@ -24,7 +24,8 @@ function useDismissal(
   useEffect(() => {
     if (sentence === null) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
+      const { target } = event;
+      if (!(target instanceof Node)) return;
       if (notice.current?.contains(target) || trigger.current?.contains(target)) return;
       dismiss(sentence);
     };

@@ -51,6 +51,7 @@ function actions(
 ) {
   return (
     <MissingListActions
+      refreshRef={null}
       onRefresh={over.onRefresh ?? (() => undefined)}
       onMarkAll={onMarkAll}
       setupReason={setupReason}
