@@ -1048,7 +1048,12 @@ test("a background setup reading reads the webhook status, the library paths and
     // The page has drawn the reading, and what it asks for has been sent.
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   };
-  await takeReading({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  const before = reads();
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  await waitFor(() => {
+    expect(reads()).toEqual(before.map((count) => count + 1));
+  });
   const answering = reads();
 
   await takeReading({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:01:00Z" });
