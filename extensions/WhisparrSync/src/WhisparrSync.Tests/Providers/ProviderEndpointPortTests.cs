@@ -4,21 +4,12 @@ using WhisparrSync.Providers;
 
 namespace WhisparrSync.Tests.Providers;
 
-// The host configuration is optional, so the extension must load where none is registered.
 public sealed class ProviderEndpointPortTests
 {
     private const string ConfiguredSpelling = "https://stashdb.org/graphql";
 
     // Synthetic and authorises nothing: no request is sent anywhere in this file.
     private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
-
-    [Fact]
-    public void AnAbsentConfigurationIsARefusalRatherThanAThrow()
-    {
-        var port = new ProviderEndpointPort(null);
-
-        Assert.Null(port.Resolve(MetadataSource.StashDb));
-    }
 
     [Fact]
     public void AConfigurationNamingNoMetadataServerIsARefusal()

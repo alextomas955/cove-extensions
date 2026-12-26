@@ -483,7 +483,7 @@ function trackOf(mutation: {
     };
   }
   if (mutation.data === undefined) return { kind: "atRest" };
-  const { outcome, refusal, goneQualityProfile = null, libraryPath = null } = mutation.data;
+  const { outcome, refusal, goneQualityProfile, libraryPath } = mutation.data;
   return outcome === "added"
     ? { kind: "added" }
     : { kind: "refused", refusal, goneQualityProfile, libraryPath };

@@ -501,7 +501,7 @@ export function searchSceneSuffix(title: string): string {
  *
  * @param provider the source the page was read from, or the generic name before it answers
  */
-export function openSceneName(title: string, provider: string = THE_METADATA_SOURCE): string {
+export function openSceneName(title: string, provider: string): string {
   return `Open ${title} at ${provider}`;
 }
 
@@ -781,7 +781,7 @@ export const CHANGE_NEEDS_CONFIGURE_PERMISSION =
  */
 export function setupIncompleteReason(
   kind: SetupCheckKind | undefined,
-  reason: SetupFailureReason | null = null,
+  reason: SetupFailureReason | null,
 ): string {
   if (kind === "connection") {
     if (reason === "unreachable") return COULD_NOT_REACH_WHISPARR;

@@ -13,8 +13,7 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     /// <remarks>
     /// A null <paramref name="entityFolderPath"/> keeps the entity's own folder name and moves it
-    /// under the new root, which is where an entity registered before this product built folders
-    /// for entities sits.
+    /// under the new root.
     /// <para>
     /// No file is moved or copied: only where the instance records the entity changes. The request
     /// carries no transfer parameter at all, so adding that parameter is the edit that could move

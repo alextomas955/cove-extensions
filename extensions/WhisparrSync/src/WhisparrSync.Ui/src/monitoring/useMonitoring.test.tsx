@@ -11,7 +11,6 @@ import {
   monitoringRefused,
   monitoringView,
 } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { SCOPE_ALL_SCENES } from "../common/ui/copy";
 import {
@@ -234,7 +233,7 @@ test.each(PAGES)(
   "a press for one %s states nothing on another, and its answer has the first one read again",
   async (kind, page) => {
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<Sent<AddAllMissingEnqueued>>();
+    const answer = Promise.withResolvers<AddAllMissingEnqueued>();
     answers.job = () => answer.promise;
     answers.read = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();

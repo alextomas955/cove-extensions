@@ -168,7 +168,7 @@ public sealed class AddRootFolderTests
         }
 
         await host.PostAsync<JobEnqueued>(
-            "entity/studio/1/missing/bulk-monitor", new { providerSceneIds = scenes });
+            "entity/studio/1/missing/bulk-monitor", new { providerSceneIds = scenes, verb = "monitor" });
         await host.RunJobsAsync();
 
         Assert.Equal(["/mnt/data", "/mnt/data", "/mnt/data"], RootFoldersNamed(host));

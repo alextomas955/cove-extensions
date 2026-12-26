@@ -6,6 +6,7 @@ import { expect } from "@cove-extensions/e2e";
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
+import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   ACTION_REFLECT_OWNED,
   WHISPARR_MONITORED,
@@ -14,7 +15,6 @@ import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
   LIBRARY_PATHS_SHOW,
-  LIBRARY_PATHS_TITLE,
   ROW_CHANGE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -150,7 +150,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
 
   await test.step("the stated path stays after a reload, and can be removed", async () => {
     const show = page.getByRole("button", {
-      name: `${LIBRARY_PATHS_SHOW} ${LIBRARY_PATHS_TITLE}`,
+      name: `${LIBRARY_PATHS_SHOW} ${LIBRARY_PATHS_CARD}`,
       exact: true,
     });
     await visit(page, baseUrl, SETTINGS_PAGE_PATH, show, "the settings page");

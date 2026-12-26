@@ -11,8 +11,7 @@ namespace WhisparrSync.Whisparr;
 // A folder this product built is sent as it is rather than recomposed: its last segment names the
 // entity, and the entity's own held path names wherever the instance put it, so carrying that
 // segment across would move the entity to a folder no entity owns. With no folder built, the held
-// path's last segment is carried under the new root, which is where an entity registered before
-// this product built folders sits.
+// path's last segment is carried under the new root.
 internal static class MovedEntityFolder
 {
     internal static (string Path, string Root) Composed(

@@ -9,7 +9,6 @@ import type {
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
-  LIBRARY_PATHS_CARD,
   SETUP_CHECK_NAME,
   SOURCE_NAME,
   counted,
@@ -155,8 +154,6 @@ export const FOLDER_AGREEMENT_TITLE = "Library paths that need a path in Whispar
 export const FOLDER_AGREEMENT_READING = "Cove is reading the library paths.";
 
 export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read the library paths.";
-
-export const LIBRARY_PATHS_TITLE = LIBRARY_PATHS_CARD;
 
 export const LIBRARY_PATHS_SHOW = "Show";
 

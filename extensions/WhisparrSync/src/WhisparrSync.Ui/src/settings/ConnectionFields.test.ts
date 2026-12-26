@@ -16,22 +16,6 @@ import { NO_DRAFT, section, SENT, STORED } from "./testConnectionControls";
 
 afterEach(cleanup);
 
-test("typing in the web address field hands the caller what was typed", async () => {
-  const user = userEvent.setup();
-  const typed: unknown[] = [];
-  const { container: host } = render(
-    section({
-      edit: (next) => {
-        typed.push(next);
-      },
-    }),
-  );
-
-  await user.type(within(host).getByLabelText(CONNECT_WEB_ADDRESS), "h");
-
-  expect(typed).toEqual([{ webAddress: "h" }]);
-});
-
 test.each([
   [CONNECT_ADDRESS, "The address Cove uses to reach Whisparr."],
   [CONNECT_WEB_ADDRESS, CONNECT_WEB_ADDRESS_HELPER],

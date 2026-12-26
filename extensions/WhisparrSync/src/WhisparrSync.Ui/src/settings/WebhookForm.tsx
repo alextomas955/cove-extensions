@@ -3,9 +3,6 @@
  * lets Cove find an address Whisparr reaches it at, and, once Whisparr reached none, the addresses
  * it tried, a field for an address the reader knows and the steps to add the webhook by hand. The
  * connection card draws the field and the steps at all times.
- *
- * Neither the URL shown nor the one copied carries the secret. A webhook added by hand carries it
- * in a header, as a registration does.
  */
 import { useState } from "react";
 import {

@@ -13,18 +13,13 @@ public sealed record ResolvedProvider(
 
 // Nothing in the host applies MaxRequestsPerMinute to an outbound request, so it is a rate this
 // product paces itself to.
-internal sealed class ProviderEndpointPort(CoveConfiguration? config)
+internal sealed class ProviderEndpointPort(CoveConfiguration config)
 {
     // Matched on the source, not on the string: the host resolves an endpoint to a source by
     // registrable domain, so two spellings of one provider are one source.
     internal ResolvedProvider? Resolve(MetadataSource source)
     {
-        var servers = config?.Scraping?.MetadataServers;
-        if (servers is null || servers.Count == 0)
-        {
-            return null;
-        }
-
+        var servers = config.Scraping.MetadataServers;
         var identityEndpoint = IdentityEndpoint.Resolve(
             source, [.. servers.Select(server => server.Endpoint)]);
 

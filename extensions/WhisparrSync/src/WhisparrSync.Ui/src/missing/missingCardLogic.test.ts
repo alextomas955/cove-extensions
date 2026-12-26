@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { missingCard } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   CHANGE_DID_NOT_FINISH,
@@ -29,7 +28,7 @@ function chip(id: string): MissingPerformerChip {
   return { providerPerformerId: id, name: `Performer ${id}` };
 }
 
-function scene(overrides: Partial<Sent<MissingCard>> = {}): Sent<MissingCard> {
+function scene(overrides: Partial<MissingCard> = {}): MissingCard {
   return missingCard({
     releaseDate: "2026-01-02",
     coverUrl: "https://provider.example/cover.jpg",

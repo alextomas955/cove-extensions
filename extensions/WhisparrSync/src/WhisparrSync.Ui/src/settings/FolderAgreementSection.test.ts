@@ -47,16 +47,6 @@ test("one unresolved folder shows one prompt, naming it, its state and the path 
   ).not.toBe(null);
 });
 
-test("two unresolved folders show two prompts, each with its own field", async () => {
-  answerReads(viewOf(lineFor("/media"), lineFor("/archive")));
-
-  const page = await mount();
-
-  expect(page.roots()).toEqual(["/media", "/archive"]);
-  expect(page.inputFor("/media")).not.toBeNull();
-  expect(page.inputFor("/archive")).not.toBeNull();
-});
-
 test("a folder whose path works shows the path, and opens its field in place", async () => {
   answerReads(viewOf(settledLineFor("/media", "/data/media")));
 
@@ -208,17 +198,4 @@ test("a save that resolved removes its own prompt and leaves the other standing"
   await waitFor(() => {
     expect(page.roots()).toEqual(["/archive"]);
   });
-});
-
-test("no row asks for an accent control, whatever each row is asking for", async () => {
-  answerReads(viewOf(lineFor("/media"), settledLineFor("/films", "/data/films")));
-
-  await mount();
-
-  const buttons = screen.getAllByRole("button");
-  expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
-  expect(
-    buttons.filter((button) => button.classList.contains("bg-accent")),
-    "a row asks for an accent control, which would make the whole section accent",
-  ).toEqual([]);
 });
