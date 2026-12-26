@@ -49,6 +49,46 @@ public sealed class LibrarySceneWalkTests
         Assert.StartsWith("1 scene added. ", said, StringComparison.Ordinal);
     }
 
+    // One of the two folders has the other's name at the start of its own, and one has no scene that can be
+    // matched. The last scene has a file in both of the others.
+    [Fact]
+    public async Task EachSceneIsOfferedOnceWhateverTheNamesOfTheFoldersAre()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var library = LibraryOf(host);
+        await AddSceneAsync(host, "first", library + "/a");
+        await AddSceneAsync(host, "second", library + "/a");
+        await AddSceneAsync(host, "third", library + "/a b");
+        await host.Library.FileAsync(library + "/a a/unmatched.mp4", await host.Library.SceneAsync());
+        var twice = await AddSceneAsync(host, "twice", library + "/a b");
+        await host.Library.FileAsync(library + "/a/twice.mp4", twice);
+
+        var said = await SyncAsync(host);
+
+        Assert.Equal(["first", "second", "twice", "third"], Added(host));
+        Assert.StartsWith("4 scenes added. ", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MoreLibraryPathsAskTheLibraryNoMoreOftenForTheIdsOfItsScenes()
+    {
+        Assert.Equal(await AskedWithAsync(morePaths: 0), await AskedWithAsync(morePaths: 5));
+
+        static async Task<int> AskedWithAsync(int morePaths)
+        {
+            await using var host = await WhisparrSyncHost.StartSetUpAsync();
+            await AddSceneAsync(host, "the-scene", LibraryOf(host) + "/a");
+            for (var path = 0; path < morePaths; path++)
+            {
+                host.Configuration.CovePaths.Add(new CovePath { Path = $"/library-{path}" });
+            }
+
+            using var queries = new WatchedQueries(host, "\"video_remote_ids\"");
+            await SyncAsync(host);
+            return queries.Asked.Count;
+        }
+    }
+
     // The two read the library in different ways, and a reader compares them.
     [Fact]
     public async Task ARunOffersTheScenesTheCountSaidItWould()
@@ -66,6 +106,7 @@ public sealed class LibrarySceneWalkTests
 
         await AddSceneAsync(host, "of-the-other-source", LibraryOf(host) + "/a", IdentityEndpoint.ThePornDb);
         await host.Library.SceneAsync();
+        await host.Library.SceneAsync(" ");
         host.Whisparr.Knows("of-the-same-scene");
 
         await host.PostAsync<SyncEnqueued>("sync/preview");
@@ -76,7 +117,7 @@ public sealed class LibrarySceneWalkTests
         string[] offered = ["in-a-folder", "of-the-same-scene", "spelled-in-full", "spelled-twice", "with-no-file"];
         Assert.Equal(offered, Added(host).Order(StringComparer.Ordinal));
         Assert.Equal(offered.Length, counted.NotYetThere);
-        Assert.Equal(2, counted.Skipped);
+        Assert.Equal(3, counted.Skipped);
     }
 
     [Theory]

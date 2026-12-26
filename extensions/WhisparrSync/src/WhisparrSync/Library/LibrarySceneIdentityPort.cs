@@ -16,6 +16,10 @@ namespace WhisparrSync.Library;
 /// is not answered.
 /// </para>
 /// <para>
+/// Every member that takes a studio or a performer reads that entity's videos alone, through a subquery
+/// in the database that holds nothing per video. Null reads the whole library.
+/// </para>
+/// <para>
 /// A caller needing the number of identifiers enumerates <see cref="SceneIdentities"/> and counts
 /// what it yields, never a count query of its own. The host's same-source rule is applied after the
 /// query's own <c>Distinct</c>, and two spellings of one source occur in real data, so a count taken
@@ -33,20 +37,21 @@ namespace WhisparrSync.Library;
 internal sealed class LibrarySceneIdentityPort(DbContext db)
 {
     /// <summary>
-    /// The identifier every identified scene in the library carries in
-    /// <paramref name="source"/>'s namespace.
+    /// The identifier every identified scene carries in <paramref name="source"/>'s namespace.
     /// </summary>
     /// <remarks>
     /// Every match is answered rather than one per video: several identifiers under one video are
     /// two spellings of one source, and the instance answers the second offer as a scene it holds.
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="within"/> names a kind this product does not express.
+    /// </exception>
     public async IAsyncEnumerable<string> SceneIdentities(
-        MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
+        MetadataSource source, MonitoredEntity? within, [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
 
-        var carried = db.Set<VideoRemoteId>()
-            .AsNoTracking()
+        var carried = IdentitiesOf(VideosOf(within))
             .Select(row => new { row.Endpoint, row.RemoteId })
             .Distinct()
             .OrderBy(row => row.Endpoint)
@@ -168,10 +173,6 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// <see cref="SceneIdentities"/> is.
     /// </para>
     /// <para>
-    /// A folder renamed or emptied while the walk runs can be answered once more, after the others,
-    /// with the identifiers the walk could not place in order.
-    /// </para>
-    /// <para>
     /// An identifier whose files sit in several folders is carried under the first of them in path
     /// order and under no other, and one the library holds no file for is carried under no folder
     /// at all, so the identifiers this member yields are the same set, and the same number, as
@@ -185,177 +186,82 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// next run, once the entry exists.
     /// </para>
     /// <para>
-    /// With <paramref name="within"/> given, only that studio's or performer's videos and the
-    /// folders their files sit in are walked, and an identifier the library holds no file for is
-    /// not answered. The narrowing is a subquery in the database, so it holds nothing per video.
+    /// With <paramref name="within"/> given, only the folders that entity's files sit in are walked, and
+    /// an identifier the library holds no file for is not answered: the run over one entity only links.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="within"/> names a kind this product does not express.
     /// </exception>
-    // Two ordered reads walked in step rather than one joined query: the identity half has to be
-    // filtered by the same-source rule in memory, which a join would have to apply before it could
-    // decide whether a folder carries an identifier at all.
-    //
-    // Each identifier is placed under the first folder its files sit in, so the set and the count
-    // this yields are the identity stream's own. Both reads are narrowed to one root at a time and
-    // ordered by path, so they meet in step.
-    public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        MetadataSource source,
-        IReadOnlyList<string> rootOrder,
-        MonitoredEntity? within,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(rootOrder);
-        return ByFolderAsync(source, rootOrder, within, ct);
-    }
-
-    private async IAsyncEnumerable<LibrarySceneInFolder> ByFolderAsync(
+    // One query, whatever the number of roots. A folder has one row that names no identifier, so a folder
+    // no identifier was placed under still arrives.
+    public async IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
         MonitoredEntity? within,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var videos = within is null ? null : EntityFolderPort.VideoIdsOf(db, within.Kind, within.CoveId);
+        string? inside = null;
+        var carriedHere = true;
 
-        // Offered before any folder, so an identifier the library holds no file for is registered
-        // whatever the walk reaches afterwards. It links nothing: there is no folder to link, so
-        // a walk over one entity, which only links, skips it.
-        if (videos is null)
-        {
-            await foreach (var row in Placed(null).WithCancellation(ct).ConfigureAwait(false))
-            {
-                if (row.Folder is null
-                    && IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-                {
-                    yield return new LibrarySceneInFolder(null, row.RemoteId);
-                }
-            }
-        }
-
-        // Library roots can nest, so a folder is walked only under the first root in the order
-        // that holds it. Walked under each, its scenes would be offered once per root.
-        for (var index = 0; index < rootOrder.Count; index++)
-        {
-            var under = rootOrder[index];
-            var earlier = rootOrder.Take(index).ToArray();
-            await foreach (var placed in WalkAsync(
-                folder => PathText.IsAtOrBelow(folder, under)
-                    && !earlier.Any(root => PathText.IsAtOrBelow(folder, root)),
-                namespaced,
-                videos,
-                ct).ConfigureAwait(false))
-            {
-                yield return placed;
-            }
-        }
-
-        await foreach (var placed in WalkAsync(
-            folder => !rootOrder.Any(root => PathText.IsAtOrBelow(folder, root)),
-            namespaced,
-            videos,
-            ct).ConfigureAwait(false))
-        {
-            yield return placed;
-        }
-    }
-
-    // The folder read and the identifier read, both ordered by path and both narrowed by the same
-    // condition here rather than in the query, so they stay in step and nothing outlives one folder.
-    // The narrowing is applied here because the aggregate that places an identifier cannot be
-    // filtered afterwards: one of the two providers refuses to translate that at all. The order is the
-    // database's collation, so the walk only tests two paths for equality: an order compared here can
-    // disagree with the one the rows arrived in.
-    private async IAsyncEnumerable<LibrarySceneInFolder> WalkAsync(
-        Func<string, bool> includes,
-        string namespaced,
-        IQueryable<int>? videos,
-        [EnumeratorCancellation] CancellationToken ct)
-    {
-        await using var identities = Placed(videos).GetAsyncEnumerator(ct);
-        var held = await MoveToAPlacedRowAsync(identities, includes).ConfigureAwait(false);
-
-        await foreach (var folder in FolderPaths(videos).AsAsyncEnumerable()
+        await foreach (var row in Walked(rootOrder, VideosOf(within)).AsAsyncEnumerable()
             .WithCancellation(ct).ConfigureAwait(false))
         {
-            if (!includes(folder))
+            if (row.Folder is null && within is not null)
             {
                 continue;
             }
 
-            var carriedHere = false;
-
-            while (held
-                && string.Equals(identities.Current.Folder, folder, StringComparison.Ordinal))
+            if (!string.Equals(row.Folder, inside, StringComparison.Ordinal))
             {
-                var row = identities.Current;
-                if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+                if (!carriedHere)
                 {
-                    carriedHere = true;
-                    yield return new LibrarySceneInFolder(folder, row.RemoteId);
+                    yield return new LibrarySceneInFolder(inside, null);
                 }
 
-                held = await MoveToAPlacedRowAsync(identities, includes).ConfigureAwait(false);
+                (inside, carriedHere) = (row.Folder, false);
             }
 
-            if (!carriedHere)
+            if (row.Endpoint is { } endpoint && IdentityEndpoint.Offers(endpoint, row.RemoteId, namespaced))
             {
-                yield return new LibrarySceneInFolder(folder, null);
+                carriedHere = true;
+                yield return new LibrarySceneInFolder(inside, row.RemoteId);
             }
         }
 
-        // The two reads are separate statements, so a folder renamed or emptied between them is in the
-        // first and not in the second. Its row matches no folder and holds back every row after it.
-        while (held)
+        if (!carriedHere)
         {
-            var row = identities.Current;
-            if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-            {
-                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId);
-            }
-
-            held = await MoveToAPlacedRowAsync(identities, includes).ConfigureAwait(false);
+            yield return new LibrarySceneInFolder(inside, null);
         }
     }
 
-    // Skips rows this walk is not about, so the reader only ever sees rows whose folder the folder
-    // read will also reach.
-    private static async ValueTask<bool> MoveToAPlacedRowAsync(
-        IAsyncEnumerator<PlacedIdentity> identities, Func<string, bool> includes)
+    // The identifiers with no folder first, then the folders by the first root in the order that holds
+    // them, then by path. Sorting by one root after another does that, because a root inside an earlier
+    // one holds no folder that the earlier one does not, and is left out. The order of the paths is the
+    // database's collation, so a reader only tests two of them for equality.
+    private IQueryable<PlacedIdentity> Walked(IReadOnlyList<string> rootOrder, IQueryable<int>? videos)
     {
-        while (await identities.MoveNextAsync().ConfigureAwait(false))
-        {
-            if (identities.Current.Folder is { } folder && includes(folder))
-            {
-                return true;
-            }
-        }
+        var folders = FilesOf(videos)
+            .Join(
+                db.Set<Folder>().AsNoTracking(),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, folder) => new { file.VideoId, folder.Path })
+            .Where(file => !string.IsNullOrWhiteSpace(file.Path));
 
-        return false;
-    }
-
-    // Joined rather than selected per row: the correlated form translates to SQL APPLY, which one of
-    // the two providers this runs on refuses outright. Left, so an identifier the library holds no
-    // file for keeps its place and is still offered; the aggregate passes over the empty side, so an
-    // identifier held on two videos, one of them without files, still takes the folder of the one
-    // that has them. Narrowed to one entity's videos where a query of them is given, which stays a
-    // subquery in the database rather than a list held here.
-    //
-    // The folder is joined by its key rather than reached through the file's navigation. Through the
-    // navigation the aggregate becomes a subquery correlated on each identifier, which scans the
-    // identity table once per identifier: the host indexes it by video only. That grows with the
-    // square of the library and outlives the host's command timeout well before a large one.
-    private IAsyncEnumerable<PlacedIdentity> Placed(IQueryable<int>? videos)
-        => IdentitiesOf(videos)
+        // Joined rather than selected per row: the correlated form translates to SQL APPLY, which one of
+        // the two providers this runs on refuses outright. Left, so an identifier the library holds no
+        // file for keeps its place; the aggregate passes over the empty side, so an identifier held on
+        // two videos, one of them without files, still takes the folder of the one that has them.
+        //
+        // The folder is joined by its key rather than reached through the file's navigation. Through the
+        // navigation the aggregate becomes a subquery correlated on each identifier, which scans the
+        // identity table once per identifier: the host indexes it by video only. That grows with the
+        // square of the library and outlives the host's command timeout well before a large one.
+        var placed = IdentitiesOf(videos)
             .GroupJoin(
-                FilesOf(videos)
-                    .Join(
-                        db.Set<Folder>().AsNoTracking(),
-                        file => file.ParentFolderId,
-                        folder => folder.Id,
-                        (file, folder) => new { file.VideoId, folder.Path })
-                    .Where(file => !string.IsNullOrWhiteSpace(file.Path)),
+                folders,
                 row => row.VideoId,
                 file => file.VideoId,
                 (row, matched) => new { row, matched })
@@ -368,24 +274,35 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                     Folder = file == null ? null : file.Path,
                 })
             .GroupBy(row => new { row.Endpoint, row.RemoteId })
-            .Select(group => new
+            .Select(group => new PlacedIdentity
             {
-                group.Key.Endpoint,
-                group.Key.RemoteId,
                 Folder = group.Min(row => row.Folder),
-            })
-            .OrderBy(row => row.Folder)
-            .ThenBy(row => row.Endpoint)
-            .ThenBy(row => row.RemoteId)
-            .AsAsyncEnumerable()
-            .Select(row => new PlacedIdentity(row.Endpoint, row.RemoteId, row.Folder));
+                Endpoint = group.Key.Endpoint,
+                RemoteId = group.Key.RemoteId,
+            });
 
-    private IQueryable<string> FolderPaths(IQueryable<int>? videos)
-        => FilesOf(videos)
-            .Where(file => !string.IsNullOrWhiteSpace(file.ParentFolder!.Path))
-            .Select(file => file.ParentFolder!.Path)
-            .Distinct()
-            .OrderBy(path => path);
+        var ordered = placed
+            .Concat(folders
+                .Select(file => new PlacedIdentity { Folder = file.Path, Endpoint = null, RemoteId = null })
+                .Distinct())
+            .OrderBy(row => row.Folder != null);
+        foreach (var root in rootOrder.Where((root, at) =>
+            !rootOrder.Take(at).Any(earlier => PathText.IsAtOrBelow(root, earlier))))
+        {
+            var prefix = PathText.PrefixOf(root);
+            ordered = ordered.ThenBy(
+                row => !StoredPath.Upper(row.Folder + PathText.Separator).StartsWith(StoredPath.Upper(prefix)));
+        }
+
+        return ordered
+            .ThenBy(row => row.Folder)
+            .ThenBy(row => row.Endpoint)
+            .ThenBy(row => row.RemoteId);
+    }
+
+    // A null answer is every video the library holds.
+    private IQueryable<int>? VideosOf(MonitoredEntity? within)
+        => within is null ? null : EntityFolderPort.VideoIdsOf(db, within.Kind, within.CoveId);
 
     private IQueryable<VideoRemoteId> IdentitiesOf(IQueryable<int>? videos)
     {
@@ -400,20 +317,24 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     }
 
     /// <summary>
-    /// How many of the library's scenes carry no identity row in <paramref name="source"/>'s
-    /// namespace.
+    /// How many videos carry no identifier in <paramref name="source"/>'s namespace, so none of them can
+    /// be matched to a scene.
     /// </summary>
-    /// <remarks>One number whatever the library holds; what it counts is walked, never collected.</remarks>
-    // Derived as the library's scene count minus the videos an identity row names. The same-source
-    // rule cannot be expressed as a query, so it picks the stored endpoint spellings first. Those are
-    // a handful however large the library is, and the database counts the videos carrying one.
-    public async Task<int> CountUnidentifiedAsync(
-        MetadataSource source, CancellationToken ct)
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="within"/> names a kind this product does not express.
+    /// </exception>
+    // Derived as the number of videos minus the ones an identity row names. The same-source rule cannot
+    // be expressed as a query, so it picks the stored endpoint spellings first. Those are a handful
+    // however large the library is, and the database counts the videos carrying one.
+    public async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+        MetadataSource source, MonitoredEntity? within, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var scenes = await db.Set<Video>().AsNoTracking().CountAsync(ct).ConfigureAwait(false);
+        var videos = VideosOf(within);
+        var total = await (videos ?? db.Set<Video>().Select(video => video.Id))
+            .CountAsync(ct).ConfigureAwait(false);
 
-        var rows = db.Set<VideoRemoteId>().AsNoTracking();
+        var rows = IdentitiesOf(videos);
         var stored = await rows.Select(row => row.Endpoint).Distinct().ToListAsync(ct).ConfigureAwait(false);
         var spellings = stored
             .Where(endpoint => EndpointMatchGuard.SameSource(endpoint, namespaced))
@@ -426,12 +347,19 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
             .CountAsync(ct)
             .ConfigureAwait(false);
 
-        // Never below zero. The two reads are separate statements, so a video deleted between them
-        // would otherwise make the skipped count read as a negative number on the page.
-        return Math.Max(0, scenes - identified);
+        // Never below zero. The two reads are separate statements, so a video added between them would
+        // otherwise make the count read as a negative number on the page.
+        return new VideosWithoutSourceId(Math.Max(0, total - identified), total);
     }
 
-    // One identifier the library carries, and the folder it was placed under. A null folder means
-    // the library holds no file for it.
-    private sealed record PlacedIdentity(string Endpoint, string? RemoteId, string? Folder);
+    // One identifier the library carries, and the folder it was placed under. A null folder means the
+    // library holds no file for it, and a null endpoint is a folder's own row.
+    private sealed class PlacedIdentity
+    {
+        public string? Folder { get; init; }
+
+        public string? Endpoint { get; init; }
+
+        public string? RemoteId { get; init; }
+    }
 }

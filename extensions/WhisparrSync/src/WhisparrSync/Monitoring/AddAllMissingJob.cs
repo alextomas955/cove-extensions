@@ -3,6 +3,7 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Library;
 
 namespace WhisparrSync.Monitoring;
 
@@ -34,8 +35,8 @@ public static class AddAllMissingJob
         {
             var aimed = await aiming(services, ct).ConfigureAwait(false);
             return await AddAllMissingPlanner.RunAsync(
-                services.GetRequiredService<EntitySceneIdentityPort>()
-                    .SceneIdentitiesFor(kind, coveId, aimed.Source, ct),
+                services.GetRequiredService<LibrarySceneIdentityPort>()
+                    .SceneIdentities(aimed.Source, new MonitoredEntity(kind, coveId), ct),
                 aimed.Register,
                 aimed.RefreshCatalogue,
                 ct).ConfigureAwait(false);

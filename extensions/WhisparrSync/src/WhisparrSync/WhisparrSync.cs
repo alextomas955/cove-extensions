@@ -79,7 +79,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<EntityIdentityPort>();
         services.AddScoped<EntityFolderPort>();
-        services.AddScoped<EntitySceneIdentityPort>();
 
         // Singletons because each holds state spanning more than one request. Per scope a gate would
         // hold back no other request, a locked metadata source would be asked for again on every
