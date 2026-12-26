@@ -49,10 +49,12 @@ internal static class ProviderLookup
                 ? value.GetString()
                 : null;
 
+    // Null also where the number is not a 32-bit whole number.
     internal static int? Number(JsonElement row, string property)
         => row.ValueKind == JsonValueKind.Object
             && row.TryGetProperty(property, out var value)
             && value.ValueKind == JsonValueKind.Number
-                ? value.GetInt32()
+            && value.TryGetInt32(out var number)
+                ? number
                 : null;
 }
