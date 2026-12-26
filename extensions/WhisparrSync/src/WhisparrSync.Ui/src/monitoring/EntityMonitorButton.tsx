@@ -34,6 +34,7 @@ import {
 } from "./monitoringCopy";
 import { MarkedLine } from "../common/ui/MarkedLine";
 import { noticeTextOf } from "../common/ui/Notice";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { useAnchoredTo } from "../common/ui/useAnchoredTo";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
@@ -53,7 +54,6 @@ import {
   type MonitorMenu,
   type MonitorMenuItem,
   type MonitorMenuItemKey,
-  type Outcome,
   type SelectableKind,
 } from "./monitorMenuLogic";
 import { useMonitoring } from "./useMonitoring";

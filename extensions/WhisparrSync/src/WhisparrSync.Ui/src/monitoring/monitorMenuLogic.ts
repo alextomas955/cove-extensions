@@ -66,7 +66,7 @@ import {
 import type { Press } from "../common/lib/pressLogic";
 import type { FollowedRun } from "../common/lib/runReport";
 import type { SetupState } from "../common/lib/setupLogic";
-import type { LineMark } from "../common/ui/MarkedLine";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
 /**
@@ -386,12 +386,6 @@ function tookFullEffect(
 ): boolean {
   const startsALinkingJob = verb === "monitor" || (verb === "scope" && scope === "allScenes");
   return !alreadyShown && !startsALinkingJob && showsStateAskedFor(view, verb, scope);
-}
-
-/** The last gesture's answer, and the mark it is stated with. */
-export interface Outcome {
-  readonly mark: LineMark;
-  readonly sentence: string;
 }
 
 // A route that only starts a run answers its job, whose own state is the result.

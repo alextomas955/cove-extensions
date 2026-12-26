@@ -58,6 +58,7 @@ import {
 import type { Press } from "../common/lib/pressLogic";
 import type { FollowedRun } from "../common/lib/runReport";
 import type { NoticeText } from "../common/ui/Notice";
+import type { Outcome } from "../common/ui/OutcomeLine";
 
 /** A press on one verb of the tab, which sends the verb alone. */
 export type ScenePress = Press<SceneBatchVerb, SceneActionResult>;
@@ -80,12 +81,6 @@ export interface SceneControls {
   readonly offersExclude: boolean;
   /** What Exclude does here besides excluding the scene, or null. */
   readonly excludeCaption: string | null;
-}
-
-export interface SceneStatusLine {
-  readonly sentence: string;
-  /** Decides the tone the sentence reads in. */
-  readonly failed: boolean;
 }
 
 const control = (
@@ -279,7 +274,7 @@ const STATES_ASKED_FOR: Record<SceneBatchVerb, readonly WhisparrEntityState[]> =
   removeExclusion: ["notAdded", "unmonitored", "monitored"],
 };
 
-const NOT_FINISHED: SceneStatusLine = { sentence: CHANGE_DID_NOT_FINISH, failed: true };
+const NOT_FINISHED: Outcome = { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" };
 
 /**
  * What the last press on a verb did, or null where the tab already shows it.
@@ -289,7 +284,7 @@ const NOT_FINISHED: SceneStatusLine = { sentence: CHANGE_DID_NOT_FINISH, failed:
 export function actionLine(
   press: ScenePress,
   { state, source }: Pick<SceneDetailView, "state" | "source">,
-): SceneStatusLine | null {
+): Outcome | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
@@ -308,7 +303,7 @@ function answeredLine(
   answer: SceneActionResult,
   state: WhisparrEntityState,
   source: MetadataSource | null,
-): SceneStatusLine | null {
+): Outcome | null {
   if (answer.refusal === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
     return null;
   }
@@ -318,12 +313,12 @@ function answeredLine(
     verb === "exclude" && answer.refusal === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
       : verbRefusal(answer.refusal, source);
-  if (refused !== null) return { sentence: fillRefusal(refused, answer), failed: true };
+  if (refused !== null) return { sentence: fillRefusal(refused, answer), mark: "problem" };
   if (answer.searchIsWithWhisparr) {
-    return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false };
+    return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" };
   }
   return verb === "search" && answer.refusal === "none"
-    ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, failed: true }
+    ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" }
     : null;
 }
 
@@ -379,10 +374,12 @@ export function fileLinkLine(
   press: LinkFilePress,
   run: FollowedRun | null,
   source: MetadataSource | null,
-): SceneStatusLine | null {
+): Outcome | null {
   if (press.kind === "unanswered") return NOT_FINISHED;
   if (press.kind !== "answered") return null;
   const refused = verbRefusal(press.answer.refusal, source);
-  if (refused !== null) return { sentence: refused, failed: true };
-  return run?.state === "ended" ? { sentence: run.line, failed: run.tone !== "info" } : null;
+  if (refused !== null) return { sentence: refused, mark: "problem" };
+  return run?.state === "ended"
+    ? { sentence: run.line, mark: run.tone === "info" ? "done" : "problem" }
+    : null;
 }

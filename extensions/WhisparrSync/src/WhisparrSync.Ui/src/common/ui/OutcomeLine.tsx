@@ -6,29 +6,33 @@
  */
 import { StatusText, type StatusKind } from "@cove-extensions/ui-shared";
 
-import { MarkedLine } from "./MarkedLine";
+import { MarkedLine, type LineMark } from "./MarkedLine";
 import { PlaceSentence } from "./PlaceSentence";
 
-/** An outcome as a mark beside plain text: a green tick, or an amber triangle where it failed. */
+/** What a press came to. */
+export interface Outcome {
+  readonly mark: LineMark;
+  readonly sentence: string;
+}
+
+/** An outcome as its mark beside plain text. */
 export function MarkedOutcomeLine({
-  sentence,
-  failed,
+  outcome,
   coveLinks,
   size = "sm",
 }: Readonly<{
   /** Null while there is nothing to say. The region stays mounted and empty. */
-  sentence: string | null;
-  failed: boolean;
+  outcome: Outcome | null;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
   size?: "xs" | "sm";
 }>) {
   return (
     <p role="status" aria-live="polite">
-      {sentence === null ? null : (
+      {outcome === null ? null : (
         <MarkedLine
-          mark={failed ? "problem" : "done"}
-          sentence={sentence}
+          mark={outcome.mark}
+          sentence={outcome.sentence}
           coveLinks={coveLinks}
           size={size}
         />

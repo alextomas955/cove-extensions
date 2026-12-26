@@ -8,6 +8,7 @@ import type {
   WhisparrEntityState,
 } from "../wire";
 import type { FollowedRun } from "../common/lib/runReport";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import { sceneDetail } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
 import {
@@ -172,7 +173,7 @@ function answered(verb: SceneBatchVerb, over: Partial<SceneActionResult> = {}): 
   };
 }
 
-const NOT_FINISHED = { sentence: "Cove could not finish the change. Try again.", failed: true };
+const NOT_FINISHED = { sentence: "Cove could not finish the change. Try again.", mark: "problem" };
 
 describe("the line after a press", () => {
   // The reading that follows a refused press says why it was refused.
@@ -194,13 +195,13 @@ describe("the line after a press", () => {
   it("confirms a search, and not as a failure", () => {
     expect(
       actionLine(answered("search", { searchIsWithWhisparr: true }), view("monitored")),
-    ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false });
+    ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" });
   });
 
   it("does not say that nothing was changed for a search that Cove could not confirm", () => {
     expect(actionLine(answered("search"), view("monitored"))).toEqual({
       sentence: "Whisparr accepted the search, but Cove could not confirm it.",
-      failed: true,
+      mark: "problem",
     });
   });
 
@@ -237,7 +238,7 @@ describe("the line after a press", () => {
   ])("states a %s refusal as %j", (refusal, sentence) => {
     const names = { goneQualityProfile: "Any 1080p", libraryPath: "/archive" };
     expect(actionLine(answered("add", { refusal, ...names }), view("statusUnknown"))).toEqual(
-      sentence === null ? null : { sentence, failed: true },
+      sentence === null ? null : { sentence, mark: "problem" },
     );
   });
 
@@ -247,7 +248,7 @@ describe("the line after a press", () => {
       actionLine(answered("exclude", { refusal: "instanceRefused" }), view("unmonitored")),
     ).toEqual({
       sentence: "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
-      failed: true,
+      mark: "problem",
     });
   });
 });
@@ -281,40 +282,40 @@ describe("the line after Link my file", () => {
     answer: { jobId: null, refusal },
   });
 
-  it.each<[string, LinkFilePress, FollowedRun | null, string | null, boolean]>([
-    ["no press", { kind: "atRest" }, null, null, false],
+  it.each<[string, LinkFilePress, FollowedRun | null, Outcome["mark"] | null, string | null]>([
+    ["no press", { kind: "atRest" }, null, null, null],
     [
       "a press with no answer",
       { kind: "unanswered", sent: undefined },
       null,
+      "problem",
       "Cove could not finish the change. Try again.",
-      true,
     ],
-    ["a refused press", linked("noInstanceConnected"), null, NO_INSTANCE_CONNECTED, true],
+    ["a refused press", linked("noInstanceConnected"), null, "problem", NO_INSTANCE_CONNECTED],
     // The notice over the control says it.
-    ["a run still going", linked(), { state: "running" }, null, false],
+    ["a run still going", linked(), { state: "running" }, null, null],
     [
       "a run that linked the file",
       linked(),
       { state: "ended", tone: "info", line: "1 file linked." },
+      "done",
       "1 file linked.",
-      false,
     ],
     [
       "a run that left the file unlinked",
       linked(),
       { state: "ended", tone: "problem", line: "No files were linked." },
+      "problem",
       "No files were linked.",
-      true,
     ],
     [
       "a run that failed",
       linked(),
       { state: "ended", tone: "failed", line: "No files were linked." },
+      "problem",
       "No files were linked.",
-      true,
     ],
-  ])("states %s", (_named, press, run, sentence, failed) => {
-    expect(fileLinkLine(press, run, null)).toEqual(sentence === null ? null : { sentence, failed });
+  ])("states %s", (_named, press, run, mark, sentence) => {
+    expect(fileLinkLine(press, run, null)).toEqual(sentence === null ? null : { mark, sentence });
   });
 });

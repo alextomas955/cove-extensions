@@ -17,7 +17,7 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
-import { MarkedOutcomeLine } from "../common/ui/OutcomeLine";
+import { MarkedOutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
   NOT_LINKED_MARKER,
@@ -56,7 +56,6 @@ import {
   sceneReadRefusal,
   type SceneControls,
   type SceneMark,
-  type SceneStatusLine,
 } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 
@@ -325,11 +324,7 @@ function ReadScene({
             underWay !== null && <span className="sr-only">{underWay.sentence}</span>
           )}
         </p>
-        <MarkedOutcomeLine
-          failed={line?.failed ?? false}
-          sentence={line?.sentence ?? null}
-          coveLinks={coveLinks}
-        />
+        <MarkedOutcomeLine outcome={line} coveLinks={coveLinks} />
       </div>
       <SceneFooter
         whisparrUrl={view.whisparrUrl ?? null}
@@ -377,8 +372,8 @@ function SceneFooter({
 }
 
 // What a search can download is not drawn over the line that says a search started.
-function captionsFor(offered: SceneControls, verbLine: SceneStatusLine | null): string[] {
-  const download = verbLine === null || verbLine.failed ? offered.caption : null;
+function captionsFor(offered: SceneControls, verbLine: Outcome | null): string[] {
+  const download = verbLine === null || verbLine.mark === "problem" ? offered.caption : null;
   return [download, offered.excludeCaption].filter((sentence) => sentence !== null);
 }
 

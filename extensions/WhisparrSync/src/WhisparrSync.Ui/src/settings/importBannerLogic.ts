@@ -1,5 +1,6 @@
 import type { ImportBannerView, ImportRetryRequest, ImportRetryResult } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   IMPORT_NOT_FINISHED,
   IMPORT_REASONS,
@@ -52,11 +53,9 @@ export function hasUnlistedFiles(view: ImportBannerView | null): boolean {
 }
 
 /** What came of the last Try again, and where it is said. */
-export interface RetryOutcome {
+interface RetryOutcome extends Outcome {
   /** The file whose row says it, or null where the card does because the file has no row. */
   readonly path: string | null;
-  readonly failed: boolean;
-  readonly sentence: string;
 }
 
 /**
@@ -70,21 +69,21 @@ export function retryOutcome(
 ): RetryOutcome | null {
   if (press.kind === "atRest" || press.kind === "inFlight") return null;
   const { path } = press.sent.body;
-  if (press.kind !== "answered") return { path, failed: true, sentence: IMPORT_NOT_FINISHED };
+  if (press.kind !== "answered") return { path, mark: "problem", sentence: IMPORT_NOT_FINISHED };
   switch (press.answer.outcome) {
     case "inLibrary":
-      return { path: null, failed: false, sentence: importedFile(path) };
+      return { path: null, mark: "done", sentence: importedFile(path) };
     case "refused":
-      return { path, failed: true, sentence: IMPORT_TRIED_AGAIN_REFUSED };
+      return { path, mark: "problem", sentence: IMPORT_TRIED_AGAIN_REFUSED };
     case "held":
-      return { path, failed: true, sentence: IMPORT_TRIED_AGAIN_HELD };
+      return { path, mark: "problem", sentence: IMPORT_TRIED_AGAIN_HELD };
     case "notRetryable": {
       // A file still listed says in its own row why it cannot be tried again. The list on screen is
       // asked too, because the file can be listed again after the answer.
       const listed = [press.answer.banner, shown].some((banner) =>
         banner?.roots.some(({ newestPaths }) => newestPaths.some((file) => file.path === path)),
       );
-      return listed ? null : { path: null, failed: true, sentence: importNoLongerListed(path) };
+      return listed ? null : { path: null, mark: "problem", sentence: importNoLongerListed(path) };
     }
   }
 }
