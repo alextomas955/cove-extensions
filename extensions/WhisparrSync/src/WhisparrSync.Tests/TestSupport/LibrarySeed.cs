@@ -55,6 +55,29 @@ internal sealed class LibrarySeed(Func<DbContext> newContext)
             },
             video => video.Id);
 
+    /// <summary>A scene as a scan leaves it, with no title or any other detail.</summary>
+    public Task<int> UntitledSceneAsync(string? remoteId = null)
+        => SavedAsync(
+            new Video { RemoteIds = remoteId is null ? [] : [new VideoRemoteId { Endpoint = StashDb, RemoteId = remoteId }] },
+            video => video.Id);
+
+    /// <summary>Changes one stored row, as another part of Cove would.</summary>
+    public async Task ChangeAsync<T>(int id, Action<T> change)
+        where T : class
+    {
+        await using var db = newContext();
+        change((await db.FindAsync<T>([id], Ct))!);
+        await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>The row of the file at <paramref name="path"/>, or null.</summary>
+    public async Task<int?> FileAtAsync(string path)
+    {
+        await using var db = newContext();
+        return await db.Set<VideoFile>().Where(file => file.Path == path).Select(file => (int?)file.Id)
+            .SingleOrDefaultAsync(Ct);
+    }
+
     /// <summary>Records the file at <paramref name="path"/> and answers its row.</summary>
     /// <remarks>Cove computes the stored path from the folder on save, so no path is given it.</remarks>
     public async Task<int> FileAsync(string path, int? videoId = null, long size = 0)

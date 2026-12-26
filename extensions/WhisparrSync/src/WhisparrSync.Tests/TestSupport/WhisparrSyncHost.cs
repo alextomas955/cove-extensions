@@ -64,7 +64,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         ((IStatefulExtension)Extension).SetStore(Store);
 
         var services = new ServiceCollection();
-        services.AddLogging(logging => logging.AddProvider(Log));
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Debug).AddProvider(Log));
         services.AddDbContext<CoveContext>(options => options.UseHostDatabase(keptOpen.ConnectionString));
         services.AddScoped<DbContext>(scope => scope.GetRequiredService<CoveContext>());
         services.AddScoped<IAuthorizationService>(_ => Authorization);
@@ -214,13 +214,11 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     /// <summary>Sends what Whisparr's webhook would, with the secret the registration gave it.</summary>
     public async Task<HttpResponseMessage> DeliverAsync(object delivery)
     {
-        var secret = Whisparr.Notifications.Single()["fields"]!.AsArray()
-            .Single(field => field!["name"]!.GetValue<string>() == "headers")!["value"]![0]!["value"]!;
         using var request = new HttpRequestMessage(HttpMethod.Post, Route("callback"))
         {
             Content = JsonContent.Create(delivery),
         };
-        request.Headers.Add(NotificationPort.SecretHeaderName, secret.GetValue<string>());
+        request.Headers.Add(NotificationPort.SecretHeaderName, CallbackSecret);
         return await Http.SendAsync(request, Ct);
     }
 
