@@ -1,12 +1,10 @@
 // Wires an indexer and a download client into a running Whisparr, relaxes the gates that would refuse
-// a hermetic fixture, and seeds the catalogue entry a grab lands on.
-import { randomUUID } from "node:crypto";
-
+// a hermetic fixture, seeds the catalogue entry a grab lands on, and grabs a release for it.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 
 import { WHISPARR_ROOT } from "./contract.mjs";
-import { SCENE_RELEASE_DATE, SCENE_SITE, startFakeIndexer } from "./fake-indexer.mjs";
+import { SCENE_SITE, startFakeIndexer } from "./fake-indexer.mjs";
 import { startQBittorrent } from "./qbittorrent-container.mjs";
 import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-instance.mjs";
 
@@ -76,7 +74,7 @@ async function relaxQualityGates(whisparrApi) {
 }
 
 /** Adds the Torznab indexer and the qBittorrent download client, and relaxes the quality gates. */
-export async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
+async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
   // The schema's default for enableInteractiveSearch is false, and an interactive search then reports
   // no active indexers. The categories match the caps mapping the stub publishes, or the release is
   // dropped.
@@ -117,22 +115,6 @@ export async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit 
   await relaxQualityGates(whisparrApi);
 }
 
-/**
- * Declares `path` a root folder of the instance's. The directory has to be there and writable by the
- * instance.
- *
- * An entry under a folder that no declared root holds is recomposed under the root it came from, and
- * its completed download is then imported outside that folder.
- */
-async function declareRootFolder(whisparrApi, path) {
-  const added = await whisparrApi.post("/api/v5/rootfolder", { path });
-  if (!added.ok) {
-    throw new Error(
-      `declareRootFolder: declaring ${path} answered ${added.status}: ${added.text?.slice(0, 400)}`,
-    );
-  }
-}
-
 const SITE_FOREIGN_ID = SCENE_SITE.toLowerCase().replaceAll(" ", "");
 
 /**
@@ -157,30 +139,35 @@ export async function seedSiteScene(whisparr, scene) {
   });
 }
 
-// Hidden, because Whisparr's root is the library folder here and its volume is the only one the
-// download client shares with it.
-const DOWNLOADS = `${WHISPARR_ROOT}/.downloads`;
-
 /**
- * Gives an instance whose root is the library folder an indexer and a download client, and the
- * studio the indexer answers for. `cleanup` takes each container's stop.
+ * Gives an instance that mounts the library's volume at `dataMount` an indexer and a download client,
+ * and the studio the indexer answers for. Answers with the indexer. `cleanup` takes each container's
+ * stop.
  */
-export async function startDownloads({ isolatedCove, whisparr, cleanup }) {
+export async function startDownloads({
+  isolatedCove,
+  whisparr,
+  cleanup,
+  dataMount = WHISPARR_ROOT,
+}) {
   const networkName = isolatedCove.container.getNetworkNames()[0];
-  await whisparr.container.exec(["mkdir", "-p", DOWNLOADS], { user: "root" });
-  await whisparr.container.exec(["chown", WHISPARR_APP_USER, DOWNLOADS], { user: "root" });
+  // Hidden from Cove's scan, because the library's volume is the only one the two products share.
+  const downloadDir = `${dataMount}/.downloads`;
+  await whisparr.container.exec(["mkdir", "-p", downloadDir], { user: "root" });
+  await whisparr.container.exec(["chown", WHISPARR_APP_USER, downloadDir], { user: "root" });
 
   const fakeIndexer = await startFakeIndexer({ networkName });
   cleanup.push("the indexer", () => fakeIndexer.stop());
   const qbit = await startQBittorrent({
     networkName,
     dataVolume: isolatedCove.sharedVolume,
-    dataMount: WHISPARR_ROOT,
-    downloadDir: DOWNLOADS,
+    dataMount,
+    downloadDir,
   });
   cleanup.push("the download client", () => qbit.stop());
   await provisionAcquirePipeline({ whisparrApi: whisparr.api, fakeIndexer, qbit });
   await seedSite(whisparr);
+  return fakeIndexer;
 }
 
 /**
@@ -219,28 +206,4 @@ export async function download(instance, entryId) {
     const messages = queue.flatMap((record) => record.statusMessages ?? []);
     throw new Error(`${cause.message}\nWhisparr's queue says: ${JSON.stringify(messages)}`);
   });
-}
-
-/**
- * Seeds one monitored scene under `treeRoot`, with a studio and a date the indexer stub answers for,
- * and answers how a release for it is asked for and grabbed.
- */
-export async function seedAcquirableScene({ whisparr, treeRoot, run }) {
-  await declareRootFolder(whisparr.api, treeRoot);
-
-  await seedSite(whisparr);
-  const entry = await seedSiteScene(whisparr, {
-    foreignId: randomUUID(),
-    title: `Acquire ${run}`,
-    rootFolderPath: treeRoot,
-    releaseDate: SCENE_RELEASE_DATE,
-  });
-
-  return {
-    entryId: entry.id,
-    folder: entry.path,
-    releaseQuery: `movieId=${String(entry.id)}`,
-    // With no entity named, the grab parses the title to find one and refuses a title it cannot map.
-    grabFields: { movieId: entry.id },
-  };
 }

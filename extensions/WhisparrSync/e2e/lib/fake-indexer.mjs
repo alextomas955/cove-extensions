@@ -19,12 +19,11 @@ const MEDIA_IN_CONTAINER = "/fixture/media.mp4";
 const SERVER_SOURCE = join(import.meta.dirname, "fake-indexer-server.mjs");
 const SERVER_IN_CONTAINER = "/indexer/server.mjs";
 
-/**
- * The site and the date a scene needs for a release of this indexer's to match it: the release
- * carries this site, and the date its query asks for.
- */
+/** The site a scene needs for a release of this indexer's to match it. */
 export const SCENE_SITE = "Tushy Raw";
-export const SCENE_RELEASE_DATE = "2025-01-01";
+
+// A release carries the date its query asks for, and this one where the query names none.
+const UNDATED_RELEASE_DATE = "2025-01-01";
 
 /**
  * The file served over the webseed. It carries an audio track and runs long enough to pass sample
@@ -51,7 +50,7 @@ export async function startFakeIndexer({ networkName }) {
       String(PORT),
       MEDIA_IN_CONTAINER,
       SCENE_SITE,
-      SCENE_RELEASE_DATE,
+      UNDATED_RELEASE_DATE,
       ALIAS,
     ])
     .withWaitStrategy(Wait.forListeningPorts())

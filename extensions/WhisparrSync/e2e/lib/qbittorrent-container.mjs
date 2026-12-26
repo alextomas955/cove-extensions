@@ -89,15 +89,6 @@ export async function startQBittorrent({ networkName, dataVolume, dataMount, dow
     port: PORT,
     category: CATEGORY,
 
-    /** Every torrent qBittorrent holds, as its own API reports them. */
-    async torrents() {
-      const answered = await fetch(`${urlFromHost}/api/v2/torrents/info`);
-      if (!answered.ok) {
-        throw new Error(`qBittorrent: the torrent list answered ${answered.status}`);
-      }
-      return answered.json();
-    },
-
     stop: () => container.stop(),
   };
 }
