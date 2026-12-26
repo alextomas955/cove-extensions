@@ -132,7 +132,16 @@ public static class MissingBulkJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            var marking = await aiming(services, ct).ConfigureAwait(false);
+            SceneMarking marking;
+            try
+            {
+                marking = await aiming(services, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
+            }
+
             return await MarkAsync(batch.ProviderSceneIds, marking, progress, ct).ConfigureAwait(false);
         });
     }
