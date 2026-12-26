@@ -48,57 +48,26 @@ import {
   syncSkippedLabel,
   syncSkippedReason,
 } from "./settingsCopy";
-import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import { skippedVideosHref, syncConfirmation, syncDisabledReason } from "./syncLibraryLogic";
-import type { SyncRunResult } from "./useSyncLibrary";
+import type { UseSyncLibrary } from "./useSyncLibrary";
 
-export interface SyncLibrarySectionProps {
-  counts: SyncPreviewView | null;
-  preview: AsyncRegionState;
-  counting: boolean;
-  /** Whether the count the last sync took when it ended did not finish. */
-  recountFailed: boolean;
+export function SyncLibrarySection({
+  sync,
+  now,
+  setupReason,
+  connectionReason,
+}: Readonly<{
+  sync: UseSyncLibrary;
   /** The instant the counts' age is measured against. */
   now: number;
-  onCount: () => void;
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
   /** Why Whisparr cannot be reached for a count, or null once the connection check passed. */
   connectionReason: string | null;
-  /** Whether a library sync is already in flight. */
-  syncRunning: boolean;
-  /** How the run this page started ended, or null. */
-  runResult: SyncRunResult | null;
-  /** When a library run last finished, null where none has, or undefined until that is known. */
-  lastSyncedAt: string | null | undefined;
-  /** Whether the enqueue request itself is in flight. */
-  starting: boolean;
-  /** Whether the enqueue was refused, in which case nothing was changed. */
-  refused: boolean;
-  monitorAlso: boolean;
-  onMonitorAlso: (checked: boolean) => void;
-  onSync: () => void;
-}
-
-export function SyncLibrarySection({
-  counts,
-  preview,
-  counting,
-  recountFailed,
-  now,
-  onCount,
-  setupReason,
-  connectionReason,
-  syncRunning,
-  runResult,
-  lastSyncedAt,
-  starting,
-  refused,
-  monitorAlso,
-  onMonitorAlso,
-  onSync,
-}: Readonly<SyncLibrarySectionProps>) {
+}>) {
+  const { counts, preview, counting, recountFailed, syncRunning, monitorAlso, lastSyncedAt } = sync;
+  const starting = sync.press.kind === "inFlight";
   const [confirming, setConfirming] = useState(false);
   // A run started elsewhere answers the question this dialog asks.
   if (confirming && syncRunning) setConfirming(false);
@@ -122,7 +91,7 @@ export function SyncLibrarySection({
     preview.status === "content" &&
     !preview.outage;
 
-  const outcome = syncRunning || lastPress === "count" ? null : syncOutcome({ refused, runResult });
+  const outcome = syncRunning || lastPress === "count" ? null : syncOutcome(sync);
 
   return (
     <SectionCard title={SYNC_TITLE} description={SYNC_REGISTERS_THE_SCENES_YOU_OWN}>
@@ -139,7 +108,11 @@ export function SyncLibrarySection({
           />
 
           {setupReason === null && identified && (
-            <AlsoMonitor checked={monitorAlso} onChange={onMonitorAlso} starting={starting} />
+            <AlsoMonitor
+              checked={monitorAlso}
+              onChange={sync.chooseMonitorAlso}
+              starting={starting}
+            />
           )}
 
           <div
@@ -166,7 +139,7 @@ export function SyncLibrarySection({
               showReason={!counting && counts === null}
               onClick={() => {
                 setLastPress("count");
-                onCount();
+                sync.count();
               }}
             />
             <p role="status" aria-live="polite">
@@ -220,7 +193,7 @@ export function SyncLibrarySection({
           onConfirm={() => {
             setConfirming(false);
             setLastPress("sync");
-            onSync();
+            sync.sync();
           }}
           onCancel={() => {
             setConfirming(false);
@@ -232,14 +205,15 @@ export function SyncLibrarySection({
 }
 
 /** How the last sync this page started came out, or null where it has nothing to say yet. */
-function syncOutcome({
-  refused,
-  runResult,
-}: Pick<SyncLibrarySectionProps, "refused" | "runResult">): {
+function syncOutcome({ press, runResult }: UseSyncLibrary): {
   kind: StatusKind;
   sentence: string;
 } | null {
-  if (refused) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
+  const notStarted =
+    press.kind === "unanswered" ||
+    press.kind === "refused" ||
+    (press.kind === "answered" && press.answer.jobId === null);
+  if (notStarted) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
   return runResult === null
     ? null
     : { kind: runResult.kind, sentence: syncResultSentence(runResult.line) };

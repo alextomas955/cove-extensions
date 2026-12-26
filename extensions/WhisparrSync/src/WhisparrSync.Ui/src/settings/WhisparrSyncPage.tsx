@@ -226,7 +226,7 @@ function Connected({
   if (pathsShown === null && askedIsKnown && showsAFolder) setPathsShown(true);
 
   const syncCard = useRef<HTMLDivElement>(null);
-  const neverSynced = sync.read?.lastSyncedAt === null && !sync.syncRunning;
+  const neverSynced = sync.lastSyncedAt === null && !sync.syncRunning;
   const coveAddress = registration.view?.coveAddress ?? "";
 
   return (
@@ -297,22 +297,10 @@ function Connected({
 
           <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
             <SyncLibrarySection
-              counts={sync.counts}
-              preview={deriveAsyncRegionState(sync.preview)}
-              counting={sync.counting}
-              recountFailed={sync.recountFailed}
+              sync={sync}
               now={now}
-              onCount={sync.count}
               setupReason={setupBlockReason(setup.state)}
               connectionReason={connectionReason}
-              syncRunning={sync.syncRunning}
-              runResult={sync.runResult}
-              lastSyncedAt={sync.read?.lastSyncedAt}
-              starting={sync.starting}
-              refused={sync.refused}
-              monitorAlso={sync.monitorAlso}
-              onMonitorAlso={sync.chooseMonitorAlso}
-              onSync={sync.sync}
             />
           </div>
         </>

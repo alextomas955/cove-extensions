@@ -54,7 +54,7 @@ import {
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
 } from "./settingsCopy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import type { SyncRunResult } from "./useSyncLibrary";
+import type { SyncRunResult, UseSyncLibrary } from "./useSyncLibrary";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -94,40 +94,40 @@ const SKIPPED_REASON =
 
 const HELD_COUNTS: SyncPreviewRead = { ...NOTHING_COUNTED, view: COUNTS };
 
-function section(overrides: {
-  counts?: SyncPreviewView | null;
-  preview?: AsyncRegionState;
-  counting?: boolean;
-  recountFailed?: boolean;
-  onCount?: () => void;
-  setupReason?: string | null;
-  connectionReason?: string | null;
-  syncRunning?: boolean;
-  runResult?: SyncRunResult | null;
-  lastSyncedAt?: string | null;
-  starting?: boolean;
-  refused?: boolean;
-  monitorAlso?: boolean;
-  onMonitorAlso?: (checked: boolean) => void;
-  onSync?: () => void;
-}) {
+const STARTING: UseSyncLibrary["press"] = {
+  kind: "inFlight",
+  sent: { body: { alsoMonitor: false } },
+};
+
+const NOT_STARTED: UseSyncLibrary["press"] = {
+  kind: "answered",
+  sent: { body: { alsoMonitor: false } },
+  answer: { jobId: null, refusal: "alreadyRunning" },
+};
+
+function section({
+  setupReason = null,
+  ...overrides
+}: Partial<UseSyncLibrary> & { setupReason?: string | null }) {
   return createElement(SyncLibrarySection, {
-    counts: overrides.counts ?? null,
-    preview: overrides.preview ?? { status: "empty", outage: false },
-    counting: overrides.counting ?? false,
-    recountFailed: overrides.recountFailed ?? false,
+    sync: {
+      lastSyncedAt: null,
+      counts: null,
+      preview: { status: "empty", outage: false },
+      counting: false,
+      count: () => undefined,
+      recountFailed: false,
+      syncRunning: false,
+      runResult: null,
+      monitorAlso: false,
+      chooseMonitorAlso: () => undefined,
+      press: { kind: "atRest" },
+      sync: () => undefined,
+      ...overrides,
+    },
     now: NOW,
-    onCount: overrides.onCount ?? (() => undefined),
-    setupReason: overrides.setupReason ?? null,
-    connectionReason: overrides.connectionReason ?? null,
-    syncRunning: overrides.syncRunning ?? false,
-    runResult: overrides.runResult ?? null,
-    lastSyncedAt: overrides.lastSyncedAt ?? null,
-    starting: overrides.starting ?? false,
-    refused: overrides.refused ?? false,
-    monitorAlso: overrides.monitorAlso ?? false,
-    onMonitorAlso: overrides.onMonitorAlso ?? (() => undefined),
-    onSync: overrides.onSync ?? (() => undefined),
+    setupReason,
+    connectionReason: null,
   });
 }
 
@@ -308,9 +308,7 @@ describe("the count control", () => {
 
   test("after a failed count it is pressable again, and the failure is not on it", async () => {
     const pressed = vi.fn();
-    render(
-      section({ counts: null, preview: { status: "failed", outage: false }, onCount: pressed }),
-    );
+    render(section({ counts: null, preview: { status: "failed", outage: false }, count: pressed }));
 
     const control = countButton();
     expect(control.getAttribute("aria-disabled")).toBeNull();
@@ -526,7 +524,7 @@ describe("the monitor choice", () => {
 
   test("flipping it reports the new state and issues no request", async () => {
     const chosen = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, onMonitorAlso: chosen }));
+    render(section({ counts: COUNTS, preview: CONTENT, chooseMonitorAlso: chosen }));
 
     await userEvent.click(screen.getByRole("switch", { name: SYNC_ALSO_MONITOR }));
 
@@ -545,7 +543,9 @@ describe("the monitor choice", () => {
 
   test("while the run starts it cannot be made, and says why", async () => {
     const chosen = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, starting: true, onMonitorAlso: chosen }));
+    render(
+      section({ counts: COUNTS, preview: CONTENT, press: STARTING, chooseMonitorAlso: chosen }),
+    );
 
     const choice = screen.getByRole<HTMLButtonElement>("switch", {
       name: (name) => name.startsWith(SYNC_ALSO_MONITOR) && name.endsWith(SYNC_IS_STARTING),
@@ -565,7 +565,7 @@ describe("the sync control states one reason at a time", () => {
   });
 
   test("the enqueue in flight leaves the control disabled and says so", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, starting: true }));
+    render(section({ counts: COUNTS, preview: CONTENT, press: STARTING }));
 
     expect(reasonsStated()).toEqual([SYNC_IS_STARTING]);
     expect(syncButton().getAttribute("aria-disabled")).toBe("true");
@@ -593,7 +593,7 @@ describe("the sync control states one reason at a time", () => {
   });
 
   test("a refused enqueue leaves it pressable, with the refusal beneath it", () => {
-    render(section({ counts: COUNTS, preview: CONTENT, refused: true }));
+    render(section({ counts: COUNTS, preview: CONTENT, press: NOT_STARTED }));
 
     expect(syncButton().getAttribute("aria-disabled")).toBeNull();
     expect(reasonsStated()).toEqual([]);
@@ -604,7 +604,7 @@ describe("the sync control states one reason at a time", () => {
 describe("the confirmation in front of the run", () => {
   test("pressing sync opens it, names the figures, and enqueues nothing yet", async () => {
     const started = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
+    render(section({ counts: COUNTS, preview: CONTENT, sync: started }));
 
     await userEvent.click(syncButton());
 
@@ -625,7 +625,7 @@ describe("the confirmation in front of the run", () => {
 
   test("cancelling closes it and changes nothing", async () => {
     const started = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
+    render(section({ counts: COUNTS, preview: CONTENT, sync: started }));
 
     await userEvent.click(syncButton());
     await userEvent.click(within(confirmDialog()).getByRole("button", { name: "Cancel" }));
@@ -636,7 +636,7 @@ describe("the confirmation in front of the run", () => {
 
   test("confirming closes it and starts the run once", async () => {
     const started = vi.fn();
-    render(section({ counts: COUNTS, preview: CONTENT, onSync: started }));
+    render(section({ counts: COUNTS, preview: CONTENT, sync: started }));
 
     await userEvent.click(syncButton());
     await userEvent.click(within(confirmDialog()).getByRole("button", { name: SYNC_LIBRARY }));
