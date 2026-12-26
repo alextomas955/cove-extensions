@@ -56,7 +56,7 @@ test("a file scanned before its scene is identified is linked when the Tagger id
   // On in a new Whisparr. The fixture turns it off.
   await changeMediaManagement(instance, { enableMediaInfo: true });
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, linkAfterScan: true });
-  expect(saved.json?.linkAfterScan, `the setting was not saved: ${saved.text}`).toBe(true);
+  expect(saved.json?.settings.linkAfterScan, `the setting was not saved: ${saved.text}`).toBe(true);
 
   const path = `${COVE_SHARED}/media/incoming/new file 1080p.mp4`;
   await placeVideoUnregistered({
