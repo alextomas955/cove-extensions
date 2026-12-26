@@ -44,6 +44,23 @@ public sealed class ReflectOwnedPlannerTests
         Assert.Equal(1, planned.LeftUnderAnotherRoot);
     }
 
+    [Fact]
+    public async Task AFileInNoRootFolderIsLeftWhereItsEntryIsInOne()
+    {
+        var planned = await Composed(
+            "/two/videos",
+            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
+            {
+                ["a.mp4"] = new RegisteredScene(7, "/one/scenes/a"),
+            },
+            ["/one"],
+            (_, _) => throw new InvalidOperationException("A file it does not send is never read."),
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(planned.Entries);
+        Assert.Equal(1, planned.LeftUnderAnotherRoot);
+    }
+
     // Under one root the link is a link, so the file is composed and sent.
     [Fact]
     public async Task AFileUnderTheSameRootAsItsEntryIsSent()
@@ -261,12 +278,17 @@ public sealed class ReflectOwnedPlannerTests
     public void TwoEntitiesUnderOneRootThatCouldNotBeBuiltUnderNameItOnce()
     {
         var refused = new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed, 0, 0, RootsWithNoTree: ["/data"]);
+            ReflectOwnedRunOutcome.Completed,
+            0,
+            0,
+            RootsWithNoTree: ["/data"],
+            LibraryPathsWithNoRootFolder: ["/archive"]);
 
         var total = refused.Plus(refused).Plus(
             new ReflectOwnedRun(
                 ReflectOwnedRunOutcome.Completed, 0, 0, RootsWithNoTree: ["/data2"]));
 
         Assert.Equal(["/data", "/data2"], total.RootsWithNoTree!.Order(StringComparer.Ordinal));
+        Assert.Equal(["/archive"], total.LibraryPathsWithNoRootFolder!);
     }
 }

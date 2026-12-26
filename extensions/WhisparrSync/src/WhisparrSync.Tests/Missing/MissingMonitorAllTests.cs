@@ -6,6 +6,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
+using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -425,6 +426,85 @@ public sealed class MissingMonitorAllTests
         Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
     }
 
+    // The second studio lists no scene, so nothing is said about its scenes.
+    [Theory]
+    [InlineData(true, " No scenes were monitored. 85 scenes already monitored.")]
+    [InlineData(false, "")]
+    public async Task ASelectionWithNoSceneLeftToMonitorDoesNotDenyWhatItMonitored(
+        bool withListedScenes, string scenes)
+    {
+        const string emptyStudio = "b1c2d3e4-f5a6-4708-9192-a3b4c5d6e7f8";
+        await using var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
+        [
+            .. host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue]
+                .Select(scene => scene with { Monitored = true }),
+        ];
+        host.Client.EntityCatalogues[emptyStudio] = [];
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes));
+        List<int> selected = [await host.SeedStudioAsync(MonitorHost.StoredEndpoint, emptyStudio)];
+        if (withListedScenes)
+        {
+            selected.Add(await host.SeedStudioAsync(
+                MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue));
+        }
+
+        await host.PostBulkAsync(
+            $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{string.Join(',', selected)}}]}""");
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        var studios = withListedScenes ? "2 studios" : "1 studio";
+        Assert.Equal(
+            $"Nothing was monitored. {studios} already monitored. 0 imported by Whisparr.{scenes}",
+            Assert.Single(progress.Summaries));
+    }
+
+    // The linking reads the studio's list last, so a stop there comes before the first scene is marked.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AJobCancelledBetweenTheLinkingAndTheMarkingSaysThatItStopped(bool fromASelection)
+    {
+        await using var host = await HostOverAMonitoredStudioAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        await host.Options.SaveAsync(
+            await host.Options.LoadAsync(TestCt)
+                with
+            { PerformersInWhisparr = PerformersInWhisparr.InEveryScene },
+            TestCt);
+        using var stopping = new CancellationTokenSource();
+
+        if (fromASelection)
+        {
+            await host.PostBulkAsync(AllScenesOf(studioId));
+        }
+        else
+        {
+            await host.ChangeScopeAsync("studio", studioId, "allScenes");
+        }
+
+        host.Client.OnEntityCatalogueRead = stopping.Cancel;
+        var progress = new RecordingJobProgress();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Empty(FlipsIn(host));
+        Assert.EndsWith(
+            "0 imported by Whisparr. No scenes were monitored. The job was cancelled.",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
     // Every selected studio has its own unit closed by then, so the host already holds a line that
     // counts them. Without a summary from the run, that line is what the reader sees of the stop.
     [Fact]
@@ -450,7 +530,7 @@ public sealed class MissingMonitorAllTests
             () => host.Jobs.RunLastAsync(progress, stopping.Token));
 
         Assert.EndsWith(
-            " 0 scenes monitored, then stopped.",
+            " No scenes were monitored. The job was cancelled.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }
@@ -469,7 +549,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Empty(FlipsIn(host));
         var summary = Assert.Single(progress.Summaries);
-        Assert.StartsWith("0 studios monitored, 1 already monitored.", summary, StringComparison.Ordinal);
+        Assert.StartsWith("Nothing was monitored. 1 studio already monitored.", summary, StringComparison.Ordinal);
         Assert.EndsWith(" " + ConnectionChangedException.Reason, summary, StringComparison.Ordinal);
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
@@ -563,7 +643,7 @@ public sealed class MissingMonitorAllTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.EndsWith(
-            " 0 scenes monitored, 2 not added to Whisparr.",
+            " No scenes were monitored. 2 scenes not added to Whisparr.",
             progress.Summaries[^1],
             StringComparison.Ordinal);
     }
@@ -708,7 +788,7 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "Nothing was monitored. Whisparr refused all 85 scenes.",
+            "Nothing was monitored. Whisparr refused all 85 scenes. The reason is in Whisparr's System → Log Files.",
             Assert.Single(progress.Summaries));
         Assert.Equal([85], progress.DeclaredUnitCounts);
         Assert.Equal(85, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
@@ -730,7 +810,7 @@ public sealed class MissingMonitorAllTests
             () => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Equal(
-            "Nothing was monitored. Cove could not read the list of missing scenes.",
+            "Nothing was monitored. Cove could not read the list of scenes. Try again.",
             Assert.Single(progress.Summaries));
     }
 
@@ -778,7 +858,7 @@ public sealed class MissingMonitorAllTests
 
         Assert.Empty(FlipsIn(host));
         Assert.Equal(
-            "Nothing was monitored. Cove could not read the list of missing scenes.",
+            "Nothing was monitored. Cove could not read the list of scenes. Try again.",
             Assert.Single(progress.Summaries));
     }
 
@@ -802,7 +882,7 @@ public sealed class MissingMonitorAllTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.Equal(
-            "1 scene monitored, 84 failed.",
+            "1 scene monitored, 84 refused by Whisparr.",
             Assert.Single(progress.Summaries));
     }
 }

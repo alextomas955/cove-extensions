@@ -20,7 +20,6 @@ import {
   readFailedMenu,
   routeFor,
   selectionTitle,
-  type EntityRun,
   type MonitorActionAnswer,
   type MonitorActionRoute,
   type MonitorMenuItem,
@@ -28,6 +27,7 @@ import {
   type SecondaryAction,
   type SelectableKind,
 } from "./monitorMenuLogic";
+import type { FollowedRun } from "../common/lib/runReport";
 
 // The kinds the menu is opened from. A tag has no Whisparr entry.
 const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
@@ -49,9 +49,9 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
   noRootFolder: "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
   noAgreedRootForThisEntity:
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
   noRootFolderInThisLibraryPath:
-    "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+    "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
   chosenQualityProfileGone:
     "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
   chosenRootFolderGone:
@@ -80,7 +80,7 @@ const A_STUDIO_WITH_NO_SOURCE = { kind: "studio", source: null } as const;
 function noticeAfter(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
-  over: { failed?: boolean; run?: EntityRun; kind?: SelectableKind } = {},
+  over: { failed?: boolean; run?: FollowedRun; kind?: SelectableKind } = {},
 ) {
   return controlNotice({
     failed: over.failed ?? false,
@@ -278,7 +278,12 @@ describe("one refusal, one sentence", () => {
   it("gives every refused read its own sentence and no row", () => {
     for (const kind of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
       const menu = monitorMenu(
-        view({ kind: "studio", refusal: kind, goneChoice: "Any 1080p" }),
+        view({
+          kind: "studio",
+          refusal: kind,
+          goneChoice: "Any 1080p",
+          libraryPath: "/archive",
+        }),
         false,
         null,
         true,
@@ -406,7 +411,8 @@ describe("the state beside the menu's heading", () => {
 describe("what an action refusal states", () => {
   it("gives every refused action its sentence, stated against the entity the action was for", () => {
     for (const refusal of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      expect(noticeAfter("reflect-owned", { refusal, goneChoice: "Any 1080p" }), refusal).toEqual({
+      const answer = { refusal, goneChoice: "Any 1080p", libraryPath: "/archive" };
+      expect(noticeAfter("add-all-missing", answer), refusal).toEqual({
         mark: "problem",
         sentence: EXPECTED_NOTICE[refusal],
       });
@@ -435,7 +441,7 @@ describe("what the control says about a run the last action started", () => {
       { state: "running" } as const,
       {
         mark: "busy",
-        sentence: "The job is running. Its result is in Settings → Operations → Jobs.",
+        sentence: "The job is running. Its result will be in Settings → Operations → Jobs.",
       },
     ],
     [
@@ -443,8 +449,12 @@ describe("what the control says about a run the last action started", () => {
       { mark: "info", sentence: "3 files linked." },
     ],
     [
-      { state: "ended", tone: "problem", line: "3 files linked, 1 failed." } as const,
-      { mark: "problem", sentence: "3 files linked, 1 failed." },
+      { state: "ended", tone: "problem", line: "3 files linked, 1 not imported." } as const,
+      { mark: "problem", sentence: "3 files linked, 1 not imported." },
+    ],
+    [
+      { state: "ended", tone: "failed", line: "No files were linked." } as const,
+      { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) => {
     expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);

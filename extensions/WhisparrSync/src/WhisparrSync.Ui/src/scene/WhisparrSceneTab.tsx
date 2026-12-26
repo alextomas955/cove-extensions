@@ -38,8 +38,6 @@ import {
   SCENE_FACT_QUALITY,
   SCENE_FACT_UPGRADES,
   SCENE_LINK_MY_FILE,
-  SCENE_LINK_RUNNING,
-  SCENE_LINKING,
   SCENE_PROFILE_NOT_READ,
   SETUP_IS_BEING_CHECKED,
   STATUS_NEEDS_VIDEOS_VIEW,
@@ -55,6 +53,7 @@ import {
   fileLinkLine,
   fileNotice,
   isHeld,
+  linkUnderWay,
   sceneControls,
   sceneMark,
   sceneReadRefusal,
@@ -242,9 +241,9 @@ function ReadScene({
   tryAgain: (() => void) | null;
 }>) {
   const offered = sceneControls(view);
-  const linkRunning = scene.linkRun?.state === "running";
+  const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
-  const file = canChange ? fileNotice(view, linkRunning) : null;
+  const file = canChange ? fileNotice(view, underWay) : null;
   const acting = scene.acting || scene.linking;
   const checkingSetup = setupReason === SETUP_IS_BEING_CHECKED;
   const blocked = setupReason ?? (acting ? WAITING_FOR_WHISPARR : null);
@@ -258,6 +257,7 @@ function ReadScene({
           failed: scene.actionFailed,
           refusal: scene.actionRefusal,
           goneChoice: scene.actionGoneChoice,
+          libraryPath: scene.actionLibraryPath,
           source: view.source,
           searchIsWithWhisparr: scene.searchIsWithWhisparr,
         });
@@ -285,11 +285,11 @@ function ReadScene({
       {file !== null && (
         <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
           <DisabledControl
-            name={linkRunning ? SCENE_LINKING : SCENE_LINK_MY_FILE}
+            name={underWay?.controlName ?? SCENE_LINK_MY_FILE}
             onClick={scene.linkFile}
             fill
-            busy={linkRunning}
-            reason={blocked ?? (linkRunning ? WAITING_FOR_WHISPARR : null)}
+            busy={underWay !== null}
+            reason={blocked ?? underWay?.reason ?? null}
           />
         </Notice>
       )}
@@ -326,7 +326,7 @@ function ReadScene({
             </span>
           ) : (
             // The notice shows this sentence, and is not a live region.
-            linkRunning && <span style={OFF_SCREEN}>{SCENE_LINK_RUNNING}</span>
+            underWay !== null && <span style={OFF_SCREEN}>{underWay.sentence}</span>
           )}
         </p>
         <MarkedOutcomeLine

@@ -50,7 +50,7 @@ public sealed class BulkReadBackTests
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
         Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
-        Assert.Equal("0 studios monitored, 1 failed.", Assert.Single(progress.Summaries));
+        Assert.Equal("Nothing was monitored. 1 studio failed.", Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class BulkReadBackTests
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
         Assert.Equal(nameof(MonitorRefusalKind.InstanceDidNotReportTheChange), unit.Message);
-        Assert.Equal("0 studios monitored, 1 failed.", Assert.Single(progress.Summaries));
+        Assert.Equal("Nothing was monitored. 1 studio failed.", Assert.Single(progress.Summaries));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class BulkReadBackTests
         await host.RunEnqueuedBatchAsync(progress);
 
         Assert.StartsWith(
-            "0 studios monitored, 1 already monitored.",
+            "Nothing was monitored. 1 studio already monitored.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
     }

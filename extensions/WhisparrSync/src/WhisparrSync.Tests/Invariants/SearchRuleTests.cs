@@ -47,8 +47,8 @@ public sealed class SearchRuleTests
         // Each job ran to its end. These have no list to work on until the entity is in Whisparr.
         Assert.Equal(
             [
-                $"{MissingMonitorAllJob.JobId}: Nothing was monitored. Cove could not read the list of missing scenes.",
-                $"{MissingMonitorAllJob.JobId}: Nothing was unmonitored. Cove could not read the list of missing scenes.",
+                $"{MissingMonitorAllJob.JobId}: Nothing was monitored. Cove could not read the list of scenes. Try again.",
+                $"{MissingMonitorAllJob.JobId}: Nothing was unmonitored. Cove could not read the list of scenes. Try again.",
             ],
             failed.Distinct().Order());
 

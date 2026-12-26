@@ -8,7 +8,13 @@ import type {
   WhisparrRenamingView,
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { SETUP_CHECK_NAME, SOURCE_NAME, counted, groupThousands } from "../common/ui/copy.ts";
+import {
+  LIBRARY_PATHS_CARD,
+  SETUP_CHECK_NAME,
+  SOURCE_NAME,
+  counted,
+  groupThousands,
+} from "../common/ui/copy.ts";
 
 /** "a", "a and b", "a, b and c". */
 function listWithAnd(items: readonly string[]): string {
@@ -136,26 +142,130 @@ export function importFilesNotListed(besideAList: boolean): string {
   return `${besideAList ? "More" : "These"} files are not listed here. A scan in Settings → Operations → Scan & Generate adds files that are in a library path and that Cove does not have yet.`;
 }
 
+/** Where a sentence sends the reader to the setup card's own control. */
+const SELECT_CHECK_AGAIN_ABOVE = "Select Check again above.";
+
+/**
+ * `sentence`, followed by where to try again.
+ *
+ * @param offered whether the page has a Check again control
+ */
+function thenCheckAgain(sentence: string, offered: boolean): string {
+  return offered ? `${sentence} ${SELECT_CHECK_AGAIN_ABOVE}` : sentence;
+}
+
 /** Heads the folders that need a path, in the setup card. */
-export const FOLDER_AGREEMENT_TITLE = "Folder paths in Whisparr";
+export const FOLDER_AGREEMENT_TITLE = "Library paths that need a path in Whisparr";
 
-/** The read behind the section is in flight. */
-export const FOLDER_AGREEMENT_READING = "Cove is reading the folder paths.";
+/** The read behind the library paths is in flight. */
+export const FOLDER_AGREEMENT_READING = "Cove is reading the library paths.";
 
-/** The read behind the section failed, so which folders are listed is not known. */
-export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read the folder paths in Whisparr.";
+/** The read behind the library paths failed, so none is known. */
+export const FOLDER_AGREEMENT_UNREADABLE = "Cove could not read the library paths.";
+
+/** The row of the connection card that holds every library path. */
+export const LIBRARY_PATHS_TITLE = LIBRARY_PATHS_CARD;
+
+/** Opens that row. */
+export const LIBRARY_PATHS_SHOW = "Show";
+
+/** Closes it. */
+export const LIBRARY_PATHS_HIDE = "Hide";
+
+/** Said beside the open list. */
+export const LIBRARY_PATHS_LEAD =
+  "The same folder can have a different path in Cove and in Whisparr. Changing a path here moves no files.";
+
+/** Heads the column of Cove's own paths. */
+export const LIBRARY_PATHS_IN_COVE = "Path in Cove";
+
+/** Names each of the two paths of a folder where the page is too narrow for columns. */
+export const LIBRARY_PATHS_COVE = "Cove";
+
+/** @see LIBRARY_PATHS_COVE */
+export const LIBRARY_PATHS_WHISPARR = "Whisparr";
+
+/** Follows a path in Whisparr that a person entered, where Cove found the others itself. */
+export const LIBRARY_PATHS_SET_BY_YOU = "Set by you";
+
+/** A set path whose folder was taken out of Cove's library paths. */
+export const LIBRARY_PATHS_NO_LONGER_IN_COVE = "No longer a Cove library path";
+
+/** Whisparr has the folder nowhere, and nothing has needed it to. */
+export const LIBRARY_PATHS_NOT_FOUND = "Not found, no path needed";
+
+/** Cove has no file to look for the folder with, and nothing has needed its path. */
+export const LIBRARY_PATHS_NO_VIDEO = "No scanned video, no path needed";
+
+/** Whisparr could not be asked about the folder, or gave no answer Cove could read. */
+export function libraryPathNotRead(checkAgainOffered: boolean): string {
+  return thenCheckAgain("Cove could not read this path.", checkAgainOffered);
+}
+
+/** Said under the field of a folder Whisparr does not have. */
+export const LIBRARY_PATHS_ONLY_IF_USED = "Set a path only if Whisparr uses this folder.";
+
+/** Cove holds no library path at all. */
+export const LIBRARY_PATHS_NONE_IN_COVE =
+  "Cove has no library path. Add one in Settings → Library → Paths & Storage.";
+
+/** Whisparr has none of the library paths, which a setup check reports as failed. */
+export const LIBRARY_PATHS_NONE_FOUND = "None found in Whisparr. Finish the setup above.";
+
+/** How many library paths need a path in Whisparr. */
+export function libraryPathsNeedAPath(count: number): string {
+  return count === 1 ? "1 needs a path" : `${String(count)} need a path`;
+}
+
+/** How many library paths need a scanned video before Cove can look for them in Whisparr. */
+export function libraryPathsNeedAVideo(count: number): string {
+  return count === 1 ? "1 needs a scanned video" : `${String(count)} need a scanned video`;
+}
+
+/** How many library paths Whisparr could not be asked about. An only one is not counted. */
+export function libraryPathsNotRead(
+  count: number,
+  total: number,
+  checkAgainOffered: boolean,
+): string {
+  if (total === 1) return libraryPathNotRead(checkAgainOffered);
+  return thenCheckAgain(
+    `Cove could not read ${String(count)} of ${String(total)} paths.`,
+    checkAgainOffered,
+  );
+}
+
+/**
+ * How many library paths Whisparr has, where none of the others needs one.
+ *
+ * @param found at least one
+ */
+export function libraryPathsFound(found: number, total: number): string {
+  if (found === total) return total === 1 ? "Found in Whisparr" : "All found in Whisparr";
+  const others = total - found === 1 ? "The other needs no path." : "The others need no path.";
+  return `${String(found)} of ${String(total)} found in Whisparr. ${others}`;
+}
 
 /** What the reader types: where the connected instance holds this one folder. */
 export const FOLDER_AGREEMENT_PATH = "Path in Whisparr";
 
-/** What leaving the field blank does. */
-export const FOLDER_AGREEMENT_PATH_HELPER = "Leave blank to let Cove find the path again.";
+/** The shape of a path, shown in the empty field. */
+export const FOLDER_AGREEMENT_PATH_PLACEHOLDER = "For example /videos";
+
+/** Why an empty field cannot be saved. */
+export const FOLDER_AGREEMENT_NO_PATH = "Enter a path first.";
+
+/** Why a field that holds the path in force cannot be saved. */
+export const FOLDER_AGREEMENT_SAME_PATH = "The path is not changed.";
 
 /** The control that states the path. */
 export const FOLDER_AGREEMENT_SAVE = "Save";
 
-/** The control on a line where withdrawing the path in force is the only thing that can be done. */
+/** The control that takes back a path a person entered. */
 export const FOLDER_AGREEMENT_WITHDRAW = "Remove this path";
+
+/** What removing it does. */
+export const FOLDER_AGREEMENT_AFTER_WITHDRAW = "Cove then looks for the path itself.";
 
 /** Why nothing under one prompt can act while its own save is in flight. */
 export const FOLDER_AGREEMENT_SAVE_IS_RUNNING = "Cove is checking this path with Whisparr.";
@@ -168,15 +278,17 @@ export const FOLDER_AGREEMENT_NOTHING_TO_SETTLE = "Needs a scanned video";
 
 /** No candidate path held a file of the size the library holds. */
 export const FOLDER_NOTHING_RESOLVED =
-  "Whisparr has no file of the right size at any path Cove asked about.";
+  "Cove did not find this folder in Whisparr. Enter its path so that Cove can link these files.";
 
 /** Several candidates held one, so which of them the folder means was not settled. */
 export const FOLDER_MORE_THAN_ONE_RESOLVED =
-  "Whisparr has this file at more than one path. Enter the right one.";
+  "Cove found this folder at more than one path in Whisparr. Enter the right one.";
 
-/** Cove holds no file under this folder to establish the agreement from. Nothing is misconfigured. */
-export const FOLDER_NO_FILE_TO_PROBE_WITH =
-  "Add one video to this folder and scan the library. Then select Check again.";
+/** Cove holds no file under this folder to look for it with. Nothing is misconfigured. */
+export function folderNeedsAVideo(checkAgainOffered: boolean): string {
+  const add = "Add one video to this folder and scan the library.";
+  return checkAgainOffered ? `${add} Then select Check again above.` : add;
+}
 
 /** The instance was asked and its answer could not be read, which is not an answer of no. */
 export const FOLDER_PROBE_COULD_NOT_BE_READ =
@@ -187,10 +299,11 @@ export const FOLDER_UNDER_NO_LIBRARY_ROOT =
   "This folder is not in a Cove library path. Add it in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.";
 
 /** The probe run against a stated path resolved, so the path is now in use. */
-export const FOLDER_SAVE_STORED = "Path saved.";
+export const FOLDER_SAVE_STORED =
+  "Path saved. To use it for scenes already in Whisparr, run Library sync below.";
 
-/** A blank path removed the stated one, so Cove works the path out for itself again. */
-export const FOLDER_SAVE_REMOVED = "Path removed. Cove finds the path itself again.";
+/** The stated path is gone, so Cove works the path out for itself again. */
+export const FOLDER_SAVE_REMOVED = "Path removed.";
 
 /** The path named is none of Cove's own library paths, so it could never be asked about. */
 export const FOLDER_SAVE_NOT_A_LIBRARY_ROOT =
@@ -203,18 +316,14 @@ export const FOLDER_SAVE_NOT_CONFIGURED =
 /** The save itself did not reach Cove, so nothing was established either way. */
 export const FOLDER_SAVE_DID_NOT_REACH = "Cove could not save that path. Nothing was changed.";
 
-/**
- * A stated path under which no candidate held a file of the size the library holds.
- *
- * @param tried the paths the instance was asked about
- */
-export function folderSaveNothingResolvedSentence(tried: readonly string[]): string {
-  return `Whisparr has no file of the right size under ${listWithAnd(tried)}. Check the path and save again.`;
+/** A stated path under which Whisparr held no file of the size the library holds. */
+export function folderNotAtPath(path: string): string {
+  return `Whisparr does not have this folder's files at ${path}. Check the path and save again.`;
 }
 
 /** The label on the disclosure holding the paths the instance was asked about. */
 export function folderAgreementTriedSummary(count: number): string {
-  return `Paths Cove asked Whisparr about (${String(count)})`;
+  return `Paths Cove tried (${String(count)})`;
 }
 
 /** The paths the instance was asked about, or a statement that it was asked about none. */
@@ -231,23 +340,101 @@ export const STATUS_TITLE = "Status";
 /** The card holding the choices a person makes. */
 export const SETTINGS_TITLE = "Settings";
 
+/** Names the choice of what quality an add asks for. */
+export const QUALITY_PROFILE_TITLE = "Quality profile";
+
+/** What that choice applies to, and that it changes nothing already added. */
+export const QUALITY_PROFILE_HELPER =
+  "Cove adds studios, performers and scenes with this profile. Those already in Whisparr do not change.";
+
+/** Names the choice of where Whisparr puts what it downloads. */
+export const ROOT_FOLDER_TITLE = "Root folder for new studios and performers";
+
+/** When Cove uses that folder, and what it uses otherwise. */
+export const ROOT_FOLDER_HELPER =
+  "Whisparr puts their downloads here if you have no files of them. If you have files, Cove uses the root folder that holds most of those files.";
+
+/** Where the root folders themselves are changed. */
+export const ROOT_FOLDERS_ARE_IN_WHISPARR =
+  "Add or remove root folders in Whisparr's Settings → Media Management.";
+
+/** Marks the profile or the folder Cove uses while nothing is chosen. */
+export function defaultChoice(name: string): string {
+  return `${name} (default)`;
+}
+
+/** Stands for the default while Whisparr's list is not known. */
+export const DEFAULT_CHOICE = "Default";
+
+/** Stands for the choice where Whisparr has nothing to choose. */
+export const NO_CHOICE = "None";
+
+/** A root folder and the room on its disk. */
+export function rootFolderWithFreeSpace(name: string, size: string): string {
+  return `${name} - ${size} free`;
+}
+
+/** A root folder Whisparr has and cannot reach. */
+export function rootFolderUnavailable(name: string): string {
+  return `${name} - Unavailable`;
+}
+
+/** What was chosen, once Whisparr has it no longer. */
+export function goneFromWhisparr(name: string): string {
+  return `${name} - no longer in Whisparr`;
+}
+
+/** The profiles could not be read. */
+export function qualityProfilesNotRead(checkAgainOffered: boolean): string {
+  return thenCheckAgain("Cove could not read Whisparr's quality profiles.", checkAgainOffered);
+}
+
+/** The root folders could not be read. */
+export function rootFoldersNotRead(checkAgainOffered: boolean): string {
+  return thenCheckAgain("Cove could not read Whisparr's root folders.", checkAgainOffered);
+}
+
+/** Both lists belong to the stored Whisparr, so nothing in them suits another one. */
+export const SAVE_THE_ADDRESS_FIRST = "Save the new Whisparr address first.";
+
+/** The chosen profile is gone, and Cove takes no other by itself. */
+export const QUALITY_PROFILE_IS_GONE =
+  "Choose another profile. Until then, Cove adds nothing to Whisparr.";
+
+const CHOOSE_ANOTHER_ROOT_FOLDER = "Choose another root folder.";
+
+const CHOOSE_ANOTHER_OR_RESTORE = "Choose another, or make it available again.";
+
+/**
+ * The chosen root folder is gone, and Cove takes no other by itself.
+ *
+ * @param nothingIsAdded whether the chosen profile is gone too, which stops every add
+ */
+export function rootFolderIsGone(nothingIsAdded: boolean): string {
+  return nothingIsAdded
+    ? CHOOSE_ANOTHER_ROOT_FOLDER
+    : `${CHOOSE_ANOTHER_ROOT_FOLDER} Until then, Cove adds nothing for studios and performers you have no files of.`;
+}
+
+/** Whisparr has the root folder and cannot reach it. An add still names it. */
+export function rootFolderCannotBeUsed(nothingIsAdded: boolean): string {
+  return nothingIsAdded
+    ? CHOOSE_ANOTHER_OR_RESTORE
+    : `Cove still uses this folder, but Whisparr cannot put downloads in it. ${CHOOSE_ANOTHER_OR_RESTORE}`;
+}
+
 /** The card holding where Cove and Whisparr reach each other, one row for each value. */
 export const CONNECT_TITLE = "Connection";
 
 /** The row holding the instance Cove works against. */
-export const CONNECT_ROW_TITLE = "Whisparr";
+export const CONNECT_ROW_TITLE = "Whisparr address and API key";
 
 /** The row holding the address Whisparr reaches Cove at, and the webhook added by hand. */
 export const WEBHOOK_SECTION_TITLE = "Import webhook";
 
-/** Names the row of one Cove library folder. */
-export function folderRowTitle(root: string): string {
-  return `Folder ${root}`;
-}
-
-/** The path a folder's row shows. */
-export function folderRowValue(mapping: string): string {
-  return `${mapping} in Whisparr`;
+/** What the control of one library path is named for. The row itself shows the path alone. */
+export function libraryPathName(root: string): string {
+  return `Library path ${root}`;
 }
 
 /** Opens a row's form in place. */
@@ -618,6 +805,12 @@ export const FIELD_NAME_API_KEY = "the API key";
 export const FIELD_NAME_WEB_ADDRESS = "the Whisparr web address";
 
 /** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_QUALITY_PROFILE = "the quality profile";
+
+/** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_ROOT_FOLDER = "the root folder";
+
+/** @see FIELD_NAME_ADDRESS */
 // A label that reads as a clause, so it is quoted as the field it names.
 export const FIELD_NAME_UPGRADE_BEHAVIOR = `"${UPGRADE_TITLE}"`;
 
@@ -645,6 +838,16 @@ export const SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS =
 
 /** What the bar says once a save has landed. */
 export const SETTINGS_SAVED = "Settings saved.";
+
+/**
+ * What a save left out, because it was chosen from the lists of the Whisparr stored before.
+ *
+ * @param names what the save held of the two, named as a person would
+ */
+export function addChoicesNotSaved(names: readonly string[]): string {
+  const one = names.length === 1;
+  return `The ${listWithAnd(names)} ${one ? "was" : "were"} not saved, because the Whisparr address changed. Choose ${one ? "it" : "them"} again.`;
+}
 
 /** A save that did not land, said on the bar that sent it. */
 export const SETTINGS_SAVE_FAILED = "Cove could not save the settings. Try again.";
@@ -726,7 +929,7 @@ export const SYNC_COUNT_DID_NOT_FINISH = "Cove could not finish the count. Try a
 
 /** The count a sync takes when it ends, when that count did not finish. */
 export const SYNC_RECOUNT_DID_NOT_FINISH =
-  "The sync finished, but Cove could not count again after it. Select Count again.";
+  "Cove could not count again after the sync. Select Count again.";
 
 /** Why the count control cannot be pressed while a count is in flight. */
 export const SYNC_IS_COUNTING = "Cove is counting what would sync.";
@@ -757,10 +960,6 @@ export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.
 /** Stands in place of the figures and controls while a run is in flight. */
 export const SYNC_ALREADY_RUNNING =
   "The sync is running. Its progress is in Settings → Operations → Jobs.";
-
-/** The last sync job failed or was cancelled, and reported no reason of its own. */
-export const SYNC_DID_NOT_FINISH =
-  "The sync did not finish. The reason is in Settings → Operations → Jobs.";
 
 /** Why nothing on the sync side can act while the enqueue itself is in flight. */
 export const SYNC_IS_STARTING = "Cove is starting the sync.";

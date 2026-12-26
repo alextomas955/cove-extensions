@@ -157,22 +157,29 @@ export const CHANGE_DID_NOT_FINISH = "Cove could not finish the change. Try agai
 export const CHANGE_WAS_REFUSED =
   "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 
+/** Why a control whose job waits for other jobs cannot be pressed. */
+export const JOB_WAITS_FOR_OTHERS = "The job waits for other jobs.";
+
 /** A background job the last action started, while Cove runs other jobs first. */
-export const RUN_IS_WAITING =
-  "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.";
+export const RUN_IS_WAITING = `${JOB_WAITS_FOR_OTHERS} Its result will be in Settings → Operations → Jobs.`;
 
 /** The same job, once it runs. */
-export const RUN_IS_RUNNING = "The job is running. Its result is in Settings → Operations → Jobs.";
+export const RUN_IS_RUNNING =
+  "The job is running. Its result will be in Settings → Operations → Jobs.";
 
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
 
-/**
- * A job that failed or was cancelled and reported no reason of its own, or one that Cove no longer
- * answers for.
- */
+/** A job that failed and reported no reason of its own. */
 export const RUN_DID_NOT_FINISH =
   "The job stopped before it finished. The reason is in Settings → Operations → Jobs.";
+
+/** A job that was cancelled before it reported anything. */
+export const RUN_WAS_CANCELLED = "The job was cancelled.";
+
+/** A job whose status Cove no longer answers for. It can still run. */
+export const RUN_RESULT_NOT_READ =
+  "Cove could not read the job's result. Check Settings → Operations → Jobs.";
 
 /** The monitor verb at the narrower scope. */
 export const SCOPE_FUTURE_SCENES = "Monitor new releases";
@@ -328,27 +335,37 @@ export const INSTANCE_OFFERS_NO_QUALITY_PROFILE =
 export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
   "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.";
 
+/** The heading in the settings under which the path of a Cove folder in Whisparr is entered. */
+export const LIBRARY_PATHS_CARD = "Library paths";
+
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
-export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Connection" in ${SETTINGS_PATH}.`;
+export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "${LIBRARY_PATHS_CARD}" in ${SETTINGS_PATH}.`;
 
-/** The folder's path in Whisparr is known, and no root folder there is inside it or holds it. */
-export const NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH =
-  "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.";
+/** Whisparr has no root folder that covers a library path. `fillRefusal` fills the path. */
+export const NO_ROOT_FOLDER_FOR_THE_PATH =
+  "Whisparr has no root folder for {path}. Add one in Whisparr's Settings → Media Management.";
 
-/** Whisparr no longer has the quality profile the settings name. `namingTheChoice` fills the name. */
+/** Whisparr no longer has the quality profile the settings name. `fillRefusal` fills the name. */
 export const CHOSEN_QUALITY_PROFILE_GONE = `{choice} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
 
-/** Whisparr no longer has the root folder the settings name. `namingTheChoice` fills the path. */
+/** Whisparr no longer has the root folder the settings name. `fillRefusal` fills the path. */
 export const CHOSEN_ROOT_FOLDER_GONE = `{choice} is no longer a root folder in Whisparr. Choose another in ${SETTINGS_PATH}.`;
 
-/**
- * Fills the `{choice}` slot of a sentence that has one.
- *
- * @param goneChoice the name or path the refused answer carries
- */
-export function namingTheChoice(sentence: string, goneChoice: string | null | undefined): string {
+/** What a refused answer names. A refusal names one of the two at most. */
+export interface RefusalNames {
+  /** The stored quality profile or root folder that Whisparr no longer has. */
+  readonly goneChoice?: string | null;
+  /** The library path that has no root folder, as Whisparr spells it. */
+  readonly libraryPath?: string | null;
+}
+
+/** Fills the `{choice}` or `{path}` slot of a refusal's sentence, where it has one. */
+export function fillRefusal(sentence: string, { goneChoice, libraryPath }: RefusalNames): string {
   // A function, because a replacement string gives `$` a meaning and a folder name can hold one.
-  return sentence.replace("{choice}", () => goneChoice ?? "");
+  return sentence.replace(
+    /\{(choice|path)\}/,
+    (_, slot) => (slot === "choice" ? goneChoice : libraryPath) ?? "",
+  );
 }
 
 /** The instance was asked and no whole answer arrived. */
@@ -492,10 +509,6 @@ export const SCENE_FILE_NOTICE_UNMONITORED =
 /** That notice's text on a scene Whisparr monitors. */
 export const SCENE_FILE_NOTICE_MONITORED =
   "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.";
-
-/** That notice's text while the job it started runs. */
-export const SCENE_LINK_RUNNING =
-  "The link job is running. Its result is in Settings → Operations → Jobs.";
 
 /** The scene tab's control that hands the file Cove has to Whisparr's entry for the scene. */
 export const SCENE_LINK_MY_FILE = "Link my file";
@@ -1145,7 +1158,7 @@ export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
  * folder prompt under the check lists that library path, so a stated path can settle it.
  */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.';
+  "Cove does not know which of its library paths this is. Enter the missing path below.";
 
 /**
  * A root folder that matched no library path while a library path held no scanned video, so Cove
@@ -1153,7 +1166,7 @@ export const SETUP_ROOT_NEEDS_A_STATED_PATH =
  * refused for the same reason.
  */
 export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
-  "Add one video to the library path that holds this root folder. Then scan the library.";
+  "Cove needs one scanned video to find this folder. See Library paths below.";
 
 /** What the setup card marks a check that warns with. */
 export const SETUP_WARNING = "Warning";

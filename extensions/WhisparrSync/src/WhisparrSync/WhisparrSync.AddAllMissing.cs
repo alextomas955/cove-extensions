@@ -71,8 +71,11 @@ public sealed partial class WhisparrSync
             ct).ConfigureAwait(false);
         if (resolved.Aiming is null)
         {
-            return TypedResults.Ok(
-                new AddAllMissingEnqueued(null, resolved.Refusal.Kind, resolved.Refusal.GoneChoice));
+            return TypedResults.Ok(new AddAllMissingEnqueued(
+                null,
+                resolved.Refusal.Kind,
+                resolved.Refusal.GoneChoice,
+                resolved.Refusal.LibraryPath));
         }
 
         return TypedResults.Accepted(
@@ -83,8 +86,7 @@ public sealed partial class WhisparrSync
     }
 
     // Aiming is null on a refusal, and Refusal then says why.
-    private sealed record AddAllMissingResolution(
-        AddAllMissingAiming? Aiming, Refusal Refusal);
+    private sealed record AddAllMissingResolution(AddAllMissingAiming? Aiming, Refusal Refusal);
 
     // Reached from the route and again when the run starts, minutes apart. The values it reads are
     // the instance's own and may change in between, so both paths resolve through this one method.

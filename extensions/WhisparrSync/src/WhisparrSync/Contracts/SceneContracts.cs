@@ -181,11 +181,15 @@ public sealed record SceneBatchRequest(
 /// </para>
 /// <para>
 /// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. It is null beside every other refusal.
+/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
+/// sees it, that has no root folder of the instance in it. Each is null beside every other refusal.
 /// </para>
 /// </remarks>
 public sealed record SceneActionResult(
-    SceneRefusalKind Refusal, bool SearchIsWithWhisparr, string? GoneChoice = null);
+    SceneRefusalKind Refusal,
+    bool SearchIsWithWhisparr,
+    string? GoneChoice = null,
+    string? LibraryPath = null);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>

@@ -47,10 +47,22 @@ public sealed class MissingBulkJobTests
     [Theory]
     [InlineData(
         MissingBulkRunOutcome.EverySceneFailed, 0, 0, 3, MissingBulkVerb.Monitor,
-        "Nothing was monitored. Whisparr refused all 3 scenes.")]
+        "Nothing was monitored. Whisparr refused all 3 scenes. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(
+        MissingBulkRunOutcome.EverySceneFailed, 0, 0, 1200, MissingBulkVerb.Monitor,
+        "Nothing was monitored. Whisparr refused all 1,200 scenes. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(
+        MissingBulkRunOutcome.Completed, 0, 4, 0, MissingBulkVerb.Monitor,
+        "Nothing was monitored. 4 scenes already monitored.")]
+    [InlineData(
+        MissingBulkRunOutcome.Cancelled, 1, 0, 0, MissingBulkVerb.Monitor,
+        "1 scene monitored, then cancelled.")]
+    [InlineData(
+        MissingBulkRunOutcome.Cancelled, 0, 0, 0, MissingBulkVerb.Monitor,
+        "Nothing was monitored. The job was cancelled.")]
     [InlineData(
         MissingBulkRunOutcome.EverySceneFailed, 0, 0, 3, MissingBulkVerb.Unmonitor,
-        "Nothing was unmonitored. Whisparr refused all 3 scenes.")]
+        "Nothing was unmonitored. Whisparr refused all 3 scenes. The reason is in Whisparr's System → Log Files.")]
     [InlineData(
         MissingBulkRunOutcome.Completed, 2, 1, 0, MissingBulkVerb.Monitor,
         "2 scenes monitored, 1 already monitored.")]

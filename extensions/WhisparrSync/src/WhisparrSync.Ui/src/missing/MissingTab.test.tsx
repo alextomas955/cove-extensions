@@ -356,7 +356,7 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
   const whisparr = studioNotAsked();
   onRoute("POST", "entity/studio/7/missing/track", (): Sent<MissingTrackResult> => {
     whisparr.asked = true;
-    return { outcome: "added", goneChoice: null };
+    return { outcome: "added", goneChoice: null, libraryPath: null };
   });
 
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
@@ -384,7 +384,11 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
 test("a request Whisparr did not take is stated in the notice, which still offers the control", async () => {
   tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
   studioNotAsked();
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "refused", goneChoice: null });
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "refused",
+    goneChoice: null,
+    libraryPath: null,
+  });
 
   await userEvent
     .setup()
@@ -758,7 +762,12 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(neighbour)).toBeNull();
 
-  answer.resolve({ state: "notAdded", refusal: "instanceRefused", goneChoice: null });
+  answer.resolve({
+    state: "notAdded",
+    refusal: "instanceRefused",
+    goneChoice: null,
+    libraryPath: null,
+  });
 
   expect(
     await within(pressed).findByText(
@@ -775,6 +784,7 @@ test("a card's add refused because the chosen quality profile is gone names that
     state: "notAdded",
     refusal: "chosenQualityProfileGone",
     goneChoice: "Any 1080p",
+    libraryPath: null,
   });
 
   const card = await screen.findByRole("article");
@@ -814,15 +824,21 @@ test("a run that was not started says why in the selection bar, and above the ca
   expect(screen.getByText(reason)).toBeDefined();
 });
 
-test.each<[string, BulkJobStatus, string]>([
+const RED = "var(--color-red-400)";
+const AMBER = "var(--color-amber-400)";
+/** The muted line takes its colour from a class. */
+const NEUTRAL = "";
+
+test.each<[string, BulkJobStatus, string, string]>([
   [
     "left scenes unchanged",
     jobStatus("completed", {
-      summary: "1 scene monitored, 2 failed.",
+      summary: "1 scene monitored, 2 refused by Whisparr.",
       entitiesTotal: 3,
       entitiesRefused: 2,
     }),
-    "1 scene monitored, 2 failed.",
+    "1 scene monitored, 2 refused by Whisparr.",
+    AMBER,
   ],
   [
     "failed before its first scene",
@@ -831,30 +847,35 @@ test.each<[string, BulkJobStatus, string]>([
       summary: "Nothing was changed. Whisparr is not connected.",
     }),
     "Nothing was changed. Whisparr is not connected.",
+    RED,
   ],
   [
     "failed with no summary",
     jobStatus("failed", { error: "Whisparr stopped answering." }),
     "Whisparr stopped answering.",
+    RED,
   ],
   [
     "was cancelled",
-    jobStatus("cancelled", { summary: "1 scene monitored, then stopped.", entitiesTotal: 3 }),
-    "1 scene monitored, then stopped.",
+    jobStatus("cancelled", { summary: "1 scene monitored, then cancelled.", entitiesTotal: 3 }),
+    "1 scene monitored, then cancelled.",
+    AMBER,
   ],
+  ["was cancelled before it started", jobStatus("cancelled"), "The job was cancelled.", AMBER],
   [
     "skipped scenes",
     jobStatus("completed", {
-      summary: "Nothing was unmonitored. Whisparr does not have these scenes.",
+      summary: "Nothing was unmonitored. Whisparr does not have the scene.",
       entitiesTotal: 1,
       entitiesRefused: 0,
       entitiesPassedOver: 1,
     }),
-    "Nothing was unmonitored. Whisparr does not have these scenes.",
+    "Nothing was unmonitored. Whisparr does not have the scene.",
+    NEUTRAL,
   ],
 ])(
   "a run that %s says so in the selection bar, which it keeps open",
-  async (_named, ended, line) => {
+  async (_named, ended, line, color) => {
     const user = userEvent.setup();
     tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
     onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
@@ -862,7 +883,7 @@ test.each<[string, BulkJobStatus, string]>([
 
     await monitorTheSelection(user);
 
-    expect(await screen.findByText(line)).toBeDefined();
+    expect((await screen.findByText(line)).style.color).toBe(color);
     // The list is read again after the run, and the bar outlasts that.
     await waitFor(() => {
       expect(callsTo("GET", MISSING)).toHaveLength(2);
@@ -873,16 +894,44 @@ test.each<[string, BulkJobStatus, string]>([
   },
 );
 
+test("a search for every ticked scene says that it started, and keeps the ticks", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute(
+    "GET",
+    "job-status/job-1",
+    jobStatus("completed", {
+      summary: "Whisparr is searching for 1 scene.",
+      entitiesTotal: 1,
+      entitiesRefused: 0,
+      entitiesPassedOver: 0,
+    }),
+  );
+
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
+
+  const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
+  expect(line.style.color).toBe(NEUTRAL);
+});
+
 test.each<[string, () => Promise<BulkJobStatus>, string]>([
   [
     "gives no answer about how it ended",
     () => Promise.reject(new Error("nothing answered")),
-    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+    "Cove could not read the job's result. Check Settings → Operations → Jobs.",
   ],
   [
     "is still running once Cove answers again",
     () => Promise.resolve(jobStatus("running")),
-    "The job is running. Its result is in Settings → Operations → Jobs.",
+    "The job is running. Its result will be in Settings → Operations → Jobs.",
+  ],
+  [
+    "still waits once Cove answers again",
+    () => Promise.resolve(jobStatus("pending")),
+    "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.",
   ],
 ])(
   "a job whose status could not be followed and that %s keeps the ticks and says so",
@@ -1037,6 +1086,7 @@ test("an add Whisparr cannot place links the settings path in the sentence benea
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noAgreedRootForThisEntity",
     goneChoice: null,
+    libraryPath: null,
   });
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
@@ -1045,7 +1095,7 @@ test("an add Whisparr cannot place links the settings path in the sentence benea
   const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.parentElement?.textContent).toBe(
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
   );
 });
 
@@ -1070,13 +1120,14 @@ test.each([
     onRoute("POST", "entity/studio/7/missing/track", {
       outcome: "noAgreedRootForThisEntity",
       goneChoice: null,
+      libraryPath: null,
     });
 
     await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
     await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
 
     const sentence =
-      'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.';
+      'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.';
     expect(
       await screen.findByText(
         (_, element) =>
@@ -1089,13 +1140,14 @@ test.each([
   },
 );
 
-test("an add in a library path with no root folder asks for one in Whisparr", async () => {
+test("an add in a library path with no root folder names the path", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noRootFolderInThisLibraryPath",
     goneChoice: null,
+    libraryPath: "/archive",
   });
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
@@ -1103,7 +1155,26 @@ test("an add in a library path with no root folder asks for one in Whisparr", as
 
   expect(
     await screen.findByText(
-      "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+    ),
+  ).toBeDefined();
+});
+
+test("a card's add in a library path with no root folder names the path", async () => {
+  tabOver(missingPage({ cards: [CARD] }));
+  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
+    state: "notAdded",
+    refusal: "noRootFolderInThisLibraryPath",
+    goneChoice: null,
+    libraryPath: "/archive",
+  });
+
+  const card = await screen.findByRole("article");
+  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
+
+  expect(
+    await within(card).findByText(
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
     ),
   ).toBeDefined();
 });
@@ -1115,6 +1186,7 @@ test("an add refused because the chosen root folder is gone names that folder", 
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "chosenRootFolderGone",
     goneChoice: "/data/media",
+    libraryPath: null,
   });
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
@@ -1130,7 +1202,11 @@ test("a refused add names the page's source, and opening the panel again clears 
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "noIdentifier", goneChoice: null });
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "noIdentifier",
+    goneChoice: null,
+    libraryPath: null,
+  });
   const refusal =
     'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.';
 
@@ -1151,7 +1227,11 @@ test("an add Whisparr took and Cove could not confirm says so and reads the tab 
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly", "monitorAllScenes"] });
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "notConfirmed", goneChoice: null });
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "notConfirmed",
+    goneChoice: null,
+    libraryPath: null,
+  });
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   const reads = callsTo("GET", MISSING).length;

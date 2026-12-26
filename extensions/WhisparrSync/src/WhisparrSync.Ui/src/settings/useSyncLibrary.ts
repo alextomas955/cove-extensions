@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions, pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
-import { endedRunReport } from "../common/lib/runReport";
+import { followedRun, type FollowedRun, type RunReport } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 
 import {
@@ -19,12 +19,10 @@ import {
   whisparrSyncGetSyncPreviewQueryKey,
   whisparrSyncStartSyncPreviewMutation,
   whisparrSyncStartSyncRunMutation,
-  type BulkJobStatus,
   type SyncPreviewRead,
   type SyncPreviewView,
 } from "../wire";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
-import { SYNC_DID_NOT_FINISH } from "./settingsCopy";
 
 // A constant rather than a stored preference. Remembering the choice would monitor a library on a
 // visit where nobody chose to.
@@ -38,7 +36,10 @@ const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
 
 /** How a sync this page started ended. */
 export interface SyncRunResult {
-  /** A warning is a sync that completed with failed scenes. */
+  /**
+   * An error is a sync that failed. A warning is one that was cancelled, that left something undone or
+   * whose result is not known.
+   */
   readonly kind: "success" | "warning" | "error";
   readonly line: string;
 }
@@ -58,8 +59,7 @@ export interface UseSyncLibrary {
   /** Whether a library sync is in flight, as the last read answered or as this page started it. */
   readonly syncRunning: boolean;
   /**
-   * How the run this page started ended, or null. Null too where its status could not be read, which
-   * says nothing about how it ended.
+   * How the run this page started ended, or that its result could not be read. Null until then.
    */
   readonly runResult: SyncRunResult | null;
   /** The monitor choice as it stands, off on every load. */
@@ -72,11 +72,14 @@ export interface UseSyncLibrary {
   readonly sync: () => void;
 }
 
-function resultOf(run: BulkJobStatus | undefined): SyncRunResult | null {
-  const report = endedRunReport(run, SYNC_DID_NOT_FINISH);
-  if (report === null) return null;
-  if (report.tone === "info") return { kind: "success", line: report.line };
-  return { kind: run?.status === "completed" ? "warning" : "error", line: report.line };
+const RESULT_KIND: Record<RunReport["tone"], SyncRunResult["kind"]> = {
+  failed: "error",
+  problem: "warning",
+  info: "success",
+};
+
+function resultOf(run: FollowedRun | null): SyncRunResult | null {
+  return run?.state === "ended" ? { kind: RESULT_KIND[run.tone], line: run.line } : null;
 }
 
 export function useSyncLibrary(): UseSyncLibrary {
@@ -219,7 +222,6 @@ export function useSyncLibrary(): UseSyncLibrary {
     failed: countFailedAt !== null || recountFailed,
     hasContent: counts !== null,
   };
-  const run = syncJob === null ? undefined : syncJobQuery.data;
 
   return {
     read,
@@ -229,7 +231,7 @@ export function useSyncLibrary(): UseSyncLibrary {
     count,
     recountFailed,
     syncRunning,
-    runResult: resultOf(run),
+    runResult: resultOf(followedRun(syncJob, syncJobQuery)),
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,
     starting,

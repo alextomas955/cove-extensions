@@ -7,8 +7,6 @@ import type {
 } from "../wire";
 import {
   FOLDER_MORE_THAN_ONE_RESOLVED,
-  FOLDER_NO_FILE_TO_PROBE_WITH,
-  FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_DID_NOT_REACH,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
   FOLDER_SAVE_NOT_CONFIGURED,
@@ -16,13 +14,12 @@ import {
   FOLDER_SAVE_STORED,
 } from "./settingsCopy";
 import {
-  asksForAPath,
-  foldersWithARow,
+  opensItsField,
+  pathSaveRefusal,
   reasonFor,
   saveAnswerSentence,
   saveSettled,
-  stateOf,
-  withdrawsOnly,
+  summaryOf,
   type FolderSaveAnswer,
 } from "./folderAgreementLogic";
 
@@ -52,116 +49,141 @@ function settledLineFor(root: string, mapping: string): FolderAgreementRootLine 
 }
 
 function answered(result: FolderMappingSaveResult): FolderSaveAnswer {
-  return { kind: "answered", result };
+  return { kind: "answered", path: "/wrong/media", result };
 }
 
-describe("which folders have a row", () => {
-  const unstated = (state: FolderAgreementRootLine["state"]) => ({
-    ...lineFor("/media", "nothingResolved"),
-    state,
-  });
-
-  it("leaves out a folder with no stated path that nothing needs", () => {
-    expect(
-      foldersWithARow([
-        unstated("found"),
-        unstated("notFoundInWhisparr"),
-        unstated("noScannedVideo"),
-        unstated("notRead"),
-      ]),
-    ).toEqual([]);
-  });
-
-  it("has one for a folder that needs something, and for every stated path", () => {
-    const lines = [
-      unstated("needsPath"),
-      unstated("needsScannedVideo"),
-      settledLineFor("/archive", "/data/archive"),
-      { ...settledLineFor("/old", "/data/old"), state: "noLongerALibraryPath" as const },
-    ];
-
-    expect(foldersWithARow(lines)).toEqual(lines);
-  });
-
-  it("shows a stated path alone while Whisparr could not be asked about it", () => {
-    const rows = foldersWithARow([
-      { ...lineFor("/media", "probeCouldNotBeRead", [], "/data/media"), state: "notRead" },
-    ]);
-
-    expect(rows.map(stateOf)).toEqual(["settled"]);
-  });
+const inState = (state: FolderAgreementRootLine["state"], mapping: string | null = null) => ({
+  ...lineFor("/media", "nothingResolved", [], mapping),
+  state,
 });
 
-describe("each folder says what happened to it", () => {
-  it("gives the reason where nothing resolved", () => {
-    expect(reasonFor(lineFor("/media", "nothingResolved", ["/data/media/scene/clip.mp4"]))).toBe(
-      FOLDER_NOTHING_RESOLVED,
-    );
-    expect(stateOf(lineFor("/media", "nothingResolved"))).toBe("needsAPath");
-  });
-
-  it("says the places cannot be told apart, and that a stated path settles it", () => {
-    expect(reasonFor(lineFor("/media", "moreThanOneResolved", ["/data/media", "/mnt/media"]))).toBe(
-      FOLDER_MORE_THAN_ONE_RESOLVED,
-    );
-    expect(stateOf(lineFor("/media", "moreThanOneResolved"))).toBe("needsAPath");
-  });
-
-  it("states a folder with no file to ask about, and asks for nothing", () => {
-    expect(reasonFor(lineFor("/media", "noFileToProbeWith"))).toBe(FOLDER_NO_FILE_TO_PROBE_WITH);
-    expect(stateOf(lineFor("/media", "noFileToProbeWith"))).toBe("nothingToSettle");
-    expect(asksForAPath(lineFor("/media", "noFileToProbeWith"))).toBe(false);
-  });
-
-  it("asks for a path for every refusal a stated one could settle", () => {
-    const asking = FOLDER_AGREEMENT_REFUSALS.filter((refusal) =>
-      asksForAPath(lineFor("/media", refusal)),
+describe("each folder says why it needs something", () => {
+  it("gives a sentence for every refusal", () => {
+    const sentences = FOLDER_AGREEMENT_REFUSALS.map((refusal) =>
+      reasonFor(lineFor("/media", refusal), true),
     );
 
-    expect([...asking].sort()).toEqual(
-      [
-        "folderUnderNoLibraryRoot",
-        "instanceDeclaresNoRoot",
-        "moreThanOneResolved",
-        "nothingResolved",
-        "probeCouldNotBeRead",
-      ].sort(),
+    expect(new Set(sentences).size).toBe(FOLDER_AGREEMENT_REFUSALS.length);
+    expect(sentences).not.toContain(null);
+  });
+
+  it("names the stated path that Whisparr does not have the files at", () => {
+    expect(reasonFor(lineFor("/films", "nothingResolved", ["/movies"], "/movies"), true)).toBe(
+      "Whisparr does not have this folder's files at /movies. Check the path and save again.",
     );
   });
-});
 
-describe("a folder whose stated path is working", () => {
-  it("reads as settled, with nothing left to say about it", () => {
-    expect(stateOf(settledLineFor("/media", "/data/media"))).toBe("settled");
-    expect(reasonFor(settledLineFor("/media", "/data/media"))).toBeNull();
-  });
-
-  it("asks for a path, so the stated one can be withdrawn", () => {
-    expect(asksForAPath(settledLineFor("/media", "/data/media"))).toBe(true);
-    expect(withdrawsOnly(settledLineFor("/media", "/data/media"))).toBe(false);
-  });
-});
-
-describe("a folder carrying a stated path and a reason at once", () => {
-  it("offers only the withdrawal where no path typed could be stored", () => {
-    const line = lineFor("/media", "noFileToProbeWith", [], "/data/media");
-
-    expect(withdrawsOnly(line)).toBe(true);
-    expect(asksForAPath(line)).toBe(false);
-  });
-
-  it("asks for a path where a typed one could settle the reason", () => {
-    const line = lineFor("/media", "nothingResolved", ["/data/media"], "/mnt/media");
-
-    expect(withdrawsOnly(line)).toBe(false);
-    expect(asksForAPath(line)).toBe(true);
-  });
-
-  it("offers neither where that reason carries no stated path", () => {
+  it("sends the reader to Check again only while the page has one", () => {
     const line = lineFor("/media", "noFileToProbeWith");
 
-    expect(asksForAPath(line)).toBe(false);
-    expect(withdrawsOnly(line)).toBe(false);
+    expect(reasonFor(line, true)).toBe(
+      "Add one video to this folder and scan the library. Then select Check again above.",
+    );
+    expect(reasonFor(line, false)).toBe("Add one video to this folder and scan the library.");
+  });
+
+  it("says nothing about a folder whose path works", () => {
+    expect(reasonFor(settledLineFor("/media", "/data/media"), true)).toBeNull();
+  });
+});
+
+describe("a press opens the path field", () => {
+  it("where a typed path can be checked and the field is not open already", () => {
+    const states = [
+      "needsPath",
+      "needsScannedVideo",
+      "found",
+      "notFoundInWhisparr",
+      "noScannedVideo",
+      "notRead",
+      "noLongerALibraryPath",
+    ] as const;
+
+    expect(states.filter((state) => opensItsField(inState(state)))).toEqual([
+      "found",
+      "notFoundInWhisparr",
+    ]);
+    expect(states.filter((state) => opensItsField(inState(state, "/data")))).toEqual([
+      "found",
+      "notFoundInWhisparr",
+      "notRead",
+    ]);
+  });
+});
+
+describe("a path that cannot be saved", () => {
+  const found = { ...settledLineFor("/media", "/data/media"), mapping: null };
+
+  it("is an empty one", () => {
+    expect(pathSaveRefusal(found, "  ")).toBe("Enter a path first.");
+  });
+
+  it("is the one Cove uses already, whether it found it or was told it", () => {
+    expect(pathSaveRefusal(found, "/data/media")).toBe("The path is not changed.");
+    expect(pathSaveRefusal(settledLineFor("/media", "/data/media"), "/data/media ")).toBe(
+      "The path is not changed.",
+    );
+    expect(pathSaveRefusal(found, "/data/other")).toBeNull();
+  });
+
+  it("is not the stated one that does not work, which can be tried again", () => {
+    const line = lineFor("/media", "nothingResolved", ["/data/media"], "/data/media");
+
+    expect(pathSaveRefusal(line, "/data/media")).toBeNull();
+  });
+});
+
+describe("the closed row", () => {
+  const says = (...states: FolderAgreementRootLine["state"][]) => {
+    const summary = summaryOf(
+      states.map((state) => inState(state)),
+      true,
+    );
+    return summary.kind === "states" ? summary.sentence : summary;
+  };
+
+  it("counts what needs something first, whatever the others are", () => {
+    expect(says("needsPath", "found", "notRead", "needsScannedVideo", "needsPath")).toEqual({
+      kind: "needs",
+      paths: 2,
+      videos: 1,
+    });
+  });
+
+  it("then says how many were not read, and where to try again", () => {
+    expect(says("notRead", "found")).toBe(
+      "Cove could not read 1 of 2 paths. Select Check again above.",
+    );
+    expect(summaryOf([inState("notRead"), inState("found")], false)).toEqual({
+      kind: "states",
+      sentence: "Cove could not read 1 of 2 paths.",
+    });
+  });
+
+  it.each([
+    { states: ["found"], sentence: "Found in Whisparr" },
+    { states: ["found", "found"], sentence: "All found in Whisparr" },
+    {
+      states: ["found", "notFoundInWhisparr"],
+      sentence: "1 of 2 found in Whisparr. The other needs no path.",
+    },
+    {
+      states: ["found", "notFoundInWhisparr", "noScannedVideo"],
+      sentence: "1 of 3 found in Whisparr. The others need no path.",
+    },
+    {
+      states: ["notFoundInWhisparr", "noScannedVideo"],
+      sentence: "None found in Whisparr. Finish the setup above.",
+    },
+  ] as const)("says of $states: $sentence", ({ states, sentence }) => {
+    expect(says(...states)).toBe(sentence);
+  });
+
+  it("does not count a folder that is no longer a library path", () => {
+    expect(says("found", "noLongerALibraryPath")).toBe("Found in Whisparr");
+    expect(says("noLongerALibraryPath")).toBe(
+      "Cove has no library path. Add one in Settings → Library → Paths & Storage.",
+    );
   });
 });
 
@@ -169,26 +191,26 @@ describe("what one save came to", () => {
   it("reads as settled where the path was stored", () => {
     const answer = answered({ outcome: "stored", refusal: null, tried: ["/data/media"] });
 
-    expect(saveAnswerSentence(answer)).toBe(FOLDER_SAVE_STORED);
+    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_STORED);
     expect(saveSettled(answer)).toBe(true);
   });
 
   it("reads as settled where a blank path removed the stored one", () => {
     const answer = answered({ outcome: "removed", refusal: null, tried: [] });
 
-    expect(saveAnswerSentence(answer)).toBe(FOLDER_SAVE_REMOVED);
+    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_REMOVED);
     expect(saveSettled(answer)).toBe(true);
   });
 
-  it("names the path tried where the path did not resolve, in one sentence about it", () => {
+  it("names the path that was typed where Whisparr does not have the files there", () => {
     const answer = answered({
       outcome: "refused",
       refusal: "nothingResolved",
       tried: ["/wrong/media/scene/clip.mp4"],
     });
 
-    expect(saveAnswerSentence(answer)).toBe(
-      "Whisparr has no file of the right size under /wrong/media/scene/clip.mp4. Check the path and save again.",
+    expect(saveAnswerSentence(answer, true)).toBe(
+      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
     );
     expect(saveSettled(answer)).toBe(false);
   });
@@ -200,27 +222,27 @@ describe("what one save came to", () => {
       tried: ["/a/scene/clip.mp4", "/b/scene/clip.mp4"],
     });
 
-    expect(saveAnswerSentence(answer)).toBe(FOLDER_MORE_THAN_ONE_RESOLVED);
+    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_MORE_THAN_ONE_RESOLVED);
   });
 
   it("has its own sentence for a path that is none of Cove's folders", () => {
     const answer = answered({ outcome: "notALibraryRoot", refusal: null, tried: [] });
 
-    expect(saveAnswerSentence(answer)).toBe(FOLDER_SAVE_NOT_A_LIBRARY_ROOT);
+    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_NOT_A_LIBRARY_ROOT);
     expect(saveSettled(answer)).toBe(false);
   });
 
   it("has its own sentence where no instance was connected to ask", () => {
     const answer = answered({ outcome: "notConfigured", refusal: null, tried: [] });
 
-    expect(saveAnswerSentence(answer)).toBe(FOLDER_SAVE_NOT_CONFIGURED);
+    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_NOT_CONFIGURED);
     expect(saveSettled(answer)).toBe(false);
   });
 
   it("has its own sentence where the save never reached Cove", () => {
     const answer: FolderSaveAnswer = { kind: "didNotReach" };
 
-    expect(saveAnswerSentence(answer)).toBe(FOLDER_SAVE_DID_NOT_REACH);
+    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_DID_NOT_REACH);
     expect(saveSettled(answer)).toBe(false);
   });
 });

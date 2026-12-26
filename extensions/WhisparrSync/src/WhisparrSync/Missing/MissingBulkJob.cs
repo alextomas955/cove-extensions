@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,19 +30,23 @@ internal enum MissingBulkRunOutcome
     // A stop part way. What was marked before it stays marked.
     Cancelled,
 
-    // The whole-catalogue run could not derive its set whole, so it offered nothing.
+    // The list of scenes the run works from could not be read whole, so it offered nothing.
     ScenesNotRead,
 
     // Whisparr stopped answering part way, so the scenes after it were not offered.
     StoppedAnswering,
 }
 
-// How one run marks its scenes. Mark is null where the run cannot start, and Refusal says why. Beside
-// a Mark, Refusal says why a scene the instance holds no row for cannot be added.
+// How one run marks its scenes. Mark is null where the run cannot start, and Instead is how that run
+// ends. Beside a Mark, Refusal says why a scene the instance holds no row for cannot be added.
 internal sealed record SceneMarking(
-    Func<string, CancellationToken, Task<SceneRegistration>>? Mark,
-    Refusal Refusal = default)
+    Func<string, CancellationToken, Task<SceneRegistration>>? Mark, Refusal Refusal = default)
 {
+    internal MissingBulkRun Instead { get; private init; } = MissingBulkRun.NotStarted(Refusal);
+
+    internal static SceneMarking ScenesNotRead { get; } =
+        new(Mark: null) { Instead = new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead) };
+
     internal static SceneMarking NotStarted(Refusal refusal) => new(null, refusal);
 }
 
@@ -138,57 +141,55 @@ public static class MissingBulkJob
     /// <summary>The one line the run reports, naming the verb it carried out.</summary>
     internal static string SummaryOf(MissingBulkRun run, MissingBulkVerb verb)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         var did = verb == MissingBulkVerb.Monitor ? "monitored" : "unmonitored";
+
+        return SummaryOf(run, did, $"Nothing was {did}.");
+    }
+
+    // For a job that monitored a studio or performer first. The job's line already says so, and
+    // "Nothing was monitored" would deny it.
+    internal static string SummaryAfterItsEntities(MissingBulkRun run)
+        => SummaryOf(run, "monitored", "No scenes were monitored.");
+
+    private static string SummaryOf(MissingBulkRun run, string did, string nothing)
+    {
+        ArgumentNullException.ThrowIfNull(run);
 
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
-            return $"Nothing was {did}. Cove found no scene to send to Whisparr.";
+            return $"{nothing} Cove found no scene to send to Whisparr.";
+        }
+
+        if (run.Outcome == MissingBulkRunOutcome.ScenesNotRead)
+        {
+            return $"{nothing} {RunRefusal.ScenesNotRead}";
+        }
+
+        if (run.Outcome == MissingBulkRunOutcome.NotStarted
+            || (run.Outcome == MissingBulkRunOutcome.EverySceneFailed && run.NotAdded == run.Failed))
+        {
+            return $"{nothing} {RunRefusal.SentenceFor(run.Refusal)}";
         }
 
         var ending = run.Outcome switch
         {
-            MissingBulkRunOutcome.Cancelled => ", then stopped",
-            MissingBulkRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
-            _ => string.Empty,
+            MissingBulkRunOutcome.Cancelled => RunEnding.Cancelled,
+            MissingBulkRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+            _ => RunEnding.Reached,
         };
 
-        if (run.Outcome == MissingBulkRunOutcome.ScenesNotRead)
-        {
-            return $"Nothing was {did}. Cove could not read the list of missing scenes.";
-        }
-
-        var everySceneFailed = run.Outcome == MissingBulkRunOutcome.EverySceneFailed;
-        if (run.Outcome == MissingBulkRunOutcome.NotStarted
-            || (everySceneFailed && run.NotAdded == run.Failed))
-        {
-            return $"Nothing was {did}. {RunRefusal.SentenceFor(run.Refusal)}";
-        }
-
-        if (everySceneFailed && run.Refused == run.Failed)
-        {
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"Nothing was {did}. Whisparr refused all {run.Refused} {SummaryCounts.Scenes(run.Refused)}.");
-        }
-
-        if (run.Outcome == MissingBulkRunOutcome.Completed
-            && run.NotHeld > 0
-            && run is { Marked: 0, AlreadyHeld: 0, Excluded: 0, Failed: 0 })
-        {
-            return $"Nothing was {did}. Whisparr does not have these scenes.";
-        }
-
-        return SummaryCounts.Figures(
-                (run.Marked, $"{SummaryCounts.Scenes(run.Marked)} {did}"),
+        return SummaryCounts.Outcome(
+                nothing,
+                did,
+                CountedNoun.Scene,
+                run.Marked,
+                ending,
                 (run.AlreadyHeld, $"already {did}"),
                 (run.Excluded, "excluded in Whisparr"),
-                (run.NotHeld, "not in Whisparr"),
-                (run.Refused, "failed"),
-                (run.Unanswered, SummaryCounts.NoAnswer),
-                (run.NotAdded, "not added to Whisparr"))
-            + ending + "."
+                (run.NotHeld, SummaryCounts.NotInWhisparr),
+                (run.Refused, SummaryCounts.RefusedByWhisparr),
+                (run.Unanswered, SummaryCounts.NotConfirmed),
+                (run.NotAdded, SummaryCounts.NotAddedToWhisparr))
             + (run.NotAdded > 0 && run.Refusal.Kind is not MonitorRefusalKind.None
                 ? " " + RunRefusal.SentenceFor(run.Refusal)
                 : string.Empty);
@@ -207,7 +208,7 @@ public static class MissingBulkJob
     {
         if (marking.Mark is not { } mark)
         {
-            return MissingBulkRun.NotStarted(marking.Refusal);
+            return marking.Instead;
         }
 
         List<string> scenes = [.. providerSceneIds.Distinct(StringComparer.Ordinal)];

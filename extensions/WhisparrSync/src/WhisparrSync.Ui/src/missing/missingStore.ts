@@ -41,9 +41,9 @@ export interface MissingPresses {
    */
   readonly running: MissingRun | null;
   /**
-   * What the last run this browser started says where it left a scene unchanged or its end is not
-   * known, or null where it changed every scene or none has ended. Kept over the reads that land
-   * after it, which put `bulk` back at rest.
+   * What the last run this browser started says where it left a scene unchanged, searched, or its end
+   * is not known, or null where it changed every scene or none has ended. Kept over the reads that
+   * land after it, which put `bulk` back at rest.
    */
   readonly runReport: RunReport | null;
   /** How Whisparr's count of the entity's scenes moved over the reads that landed, or null before one. */
@@ -160,6 +160,7 @@ export function createMissingStore(): MissingStore {
         optimistic: OPTIMISTIC_FOR[verb],
         refusal: null,
         goneChoice: null,
+        libraryPath: null,
         failed: false,
         searchSent: false,
       }));
@@ -176,6 +177,7 @@ export function createMissingStore(): MissingStore {
             : null,
         refusal: answer.refusal === "none" ? null : answer.refusal,
         goneChoice: answer.goneChoice ?? null,
+        libraryPath: answer.libraryPath ?? null,
         failed: false,
         searchSent: answer.refusal === "none" && current.inFlight === "search",
       }));
@@ -187,6 +189,7 @@ export function createMissingStore(): MissingStore {
         optimistic: null,
         refusal: null,
         goneChoice: null,
+        libraryPath: null,
         failed: true,
         searchSent: false,
       }));

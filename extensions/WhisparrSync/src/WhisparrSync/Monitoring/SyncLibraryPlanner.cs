@@ -20,7 +20,8 @@ internal sealed record SyncRegistration(
     int? InstanceId,
     SceneOnInstance? Held = null)
 {
-    // Why no add could be composed for a scene that was not added.
+    // Why no add could be composed for a scene that was not added. None where the linking half of the
+    // summary says why.
     internal Refusal WhyNotAdded { get; private init; }
 
     internal static SyncRegistration Offered(WhisparrResponse? answered)
@@ -231,13 +232,13 @@ internal static class SyncLibraryPlanner
             var answered = await source.Register(identity, ct).ConfigureAwait(false);
             tally.Record(answered);
 
-            // Skipped where the offer was refused, left out, not made or not answered: no entry on the instance
-            // is known there to set a flag on.
+            // Skipped where the offer was refused, left out, not made or not answered: no entry on the
+            // instance is known there to set a flag on.
             if (source.Monitor is not null
                 && answered.Registration
                     is not (SceneRegistration.Refused
-                        or SceneRegistration.Unanswered
                         or SceneRegistration.NotAdded
+                        or SceneRegistration.Unanswered
                         or SceneRegistration.Excluded))
             {
                 tally.RecordMonitoring(
@@ -296,7 +297,7 @@ internal static class SyncLibraryPlanner
         internal void Record(SyncRegistration answered)
         {
             _counts.Record(answered.Registration);
-            if (answered.Registration is SceneRegistration.NotAdded)
+            if (answered.WhyNotAdded.Kind is not MonitorRefusalKind.None)
             {
                 _whyNotAdded = answered.WhyNotAdded;
             }
@@ -328,9 +329,9 @@ internal static class SyncLibraryPlanner
     internal static string LineFor(int offered, int total)
         => string.Create(CultureInfo.InvariantCulture, $"Scene {offered:N0} of {total:N0}");
 
-    // Counts, not a list of scenes. Added, already in Whisparr, moved and failed are stated apart as
-    // different facts. Monitoring is named only where it was asked for, so a run with the choice
-    // off says nothing about a flag it never set.
+    // Counts, not a list of scenes. Added, already in Whisparr, moved, refused and not confirmed are
+    // stated apart as different facts. Monitoring is named only where it was asked for, so a run with
+    // the choice off says nothing about a flag it never set.
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -341,23 +342,33 @@ internal static class SyncLibraryPlanner
                 + "Whisparr uses.";
         }
 
-        var ending = run.Outcome switch
+        var hasReason = run.WhyNotAdded.Kind is not MonitorRefusalKind.None;
+        if (hasReason && run.Outcome == SyncLibraryRunOutcome.Completed && run.NotAdded == run.Offered)
         {
-            SyncLibraryRunOutcome.Cancelled => ", then stopped",
-            SyncLibraryRunOutcome.StoppedAnswering => ", then Whisparr stopped answering",
-            _ => string.Empty,
-        };
+            return "Nothing was added. " + RunRefusal.SentenceFor(run.WhyNotAdded);
+        }
 
-        return SummaryCounts.Figures(
-                (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
+        // The could-not figure is every scene that was not flagged, a reader being told how many are
+        // unwatched.
+        return SummaryCounts.Outcome(
+                "added",
+                CountedNoun.Scene,
+                run.Registered,
+                run.Outcome switch
+                {
+                    SyncLibraryRunOutcome.Cancelled => RunEnding.Cancelled,
+                    SyncLibraryRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+                    _ => RunEnding.Reached,
+                },
                 (run.AlreadyHeld, "already in Whisparr"),
-                (run.Moved, "moved to the root holding their files"),
+                (run.Moved, "moved to another root folder"),
                 (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, "failed"),
-                (run.Unanswered, SummaryCounts.NoAnswer),
-                (run.NotAdded, "not added to Whisparr"))
-            + Monitoring(run, monitoring) + ending + "."
-            + (run.NotAdded > 0 ? " " + RunRefusal.SentenceFor(run.WhyNotAdded) : string.Empty);
+                (run.Refused, SummaryCounts.RefusedByWhisparr),
+                (run.Unanswered, SummaryCounts.NotConfirmed),
+                (run.NotAdded, SummaryCounts.NotAddedToWhisparr),
+                (monitoring ? run.Monitored : 0, "monitored"),
+                (monitoring ? run.MonitorRefused + run.MonitorLeftOut : 0, "not monitored"))
+            + (hasReason ? " " + RunRefusal.SentenceFor(run.WhyNotAdded) : string.Empty);
     }
 
     internal static SyncLibraryRun Nothing { get; } =
@@ -368,25 +379,6 @@ internal static class SyncLibraryPlanner
     {
         progress.SetSummary(SummaryOf(run, monitoring));
         return run;
-    }
-
-    // The noun is left implicit, every other figure already being in scenes. The could-not figure
-    // is every scene that was not flagged, a reader being told how many are unwatched.
-    private static string Monitoring(SyncLibraryRun run, bool monitoring)
-    {
-        if (!monitoring)
-        {
-            return string.Empty;
-        }
-
-        var unflagged = run.MonitorRefused + run.MonitorLeftOut;
-        var couldNot = unflagged == 0
-            ? string.Empty
-            : string.Create(
-                CultureInfo.InvariantCulture, $", {unflagged:N0} not monitored");
-
-        return string.Create(
-            CultureInfo.InvariantCulture, $", {run.Monitored:N0} monitored{couldNot}");
     }
 
     // A scene the instance already held is skipped rather than succeeded: nothing changed, and the

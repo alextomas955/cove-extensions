@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -39,7 +40,8 @@ public sealed partial class WhisparrSync
 
         try
         {
-            await EndSyncAsync(target.Resolved, run, alsoMonitor, scopes, ct).ConfigureAwait(false);
+            await EndSyncAsync(target.Resolved, run, alsoMonitor, linked, scopes, ct)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (
             ct.IsCancellationRequested && run.Outcome is SyncLibraryRunOutcome.Completed)
@@ -85,25 +87,8 @@ public sealed partial class WhisparrSync
             return new SyncLibraryAiming(
                 source,
                 runWide,
-                // A scene the instance holds is found by a lookup and sent no add. Where that lookup
-                // did not answer, the add's own refusal still tells a held scene from a declined one.
-                async (identity, placement, sceneCt) =>
-                {
-                    reached.Unanswered.ThrowIfStopped();
-                    if (await HeldSceneAsync(reached, identity, sceneCt).ConfigureAwait(false)
-                        is { } held)
-                    {
-                        return SyncRegistration.HeldAs(held);
-                    }
-
-                    // A scene no add can be composed for is sent nothing, and the rest of the
-                    // library is still offered.
-                    var defaults = runWide.For(placement);
-                    return defaults.Defaults is { } composeWith
-                        ? await AddOwnedSceneAsync(reached, identity, composeWith, sceneCt)
-                            .ConfigureAwait(false)
-                        : SyncRegistration.NotAdded(defaults.Refusal);
-                },
+                (identity, placement, sceneCt)
+                    => OfferOwnedSceneAsync(reached, runWide, identity, placement, sceneCt),
                 MonitorFor(alsoMonitor, reached),
                 Link: AimedAt(reached, services),
                 RootOrder: ranked.Order,
@@ -119,11 +104,40 @@ public sealed partial class WhisparrSync
         }
     }
 
+    // A scene the instance holds is found by a lookup and sent no add. Where that lookup did not
+    // answer, the add's own refusal still tells a held scene from a declined one.
+    private async Task<SyncRegistration> OfferOwnedSceneAsync(
+        MonitoringTarget target,
+        RunWideAdd runWide,
+        string identity,
+        EntityPlacement? placement,
+        CancellationToken ct)
+    {
+        target.Unanswered.ThrowIfStopped();
+        if (placement is null)
+        {
+            return await HeldOrNotAddedAsync(target, identity, ct).ConfigureAwait(false);
+        }
+
+        if (await HeldSceneAsync(target, identity, ct).ConfigureAwait(false) is { } held)
+        {
+            return SyncRegistration.HeldAs(held);
+        }
+
+        // A scene no add can be composed for is sent nothing, and the rest of the library is still
+        // offered.
+        var defaults = runWide.For(placement);
+        return defaults.Defaults is { } composeWith
+            ? await AddOwnedSceneAsync(target, identity, composeWith, ct).ConfigureAwait(false)
+            : SyncRegistration.NotAdded(defaults.Refusal);
+    }
+
     // What follows the last offer: the sync is recorded, and the counts are taken again.
     private async Task EndSyncAsync(
         MonitoringTarget? reached,
         SyncLibraryRun run,
         bool alsoMonitor,
+        LinkTally linked,
         IServiceScopeFactory scopes,
         CancellationToken ct)
     {
@@ -148,7 +162,10 @@ public sealed partial class WhisparrSync
 
         if (run.EverySceneFailed)
         {
-            throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
+            // The linking half of the summary holds the reason a scene was not added.
+            throw new InvalidOperationException(run.NotAdded > 0
+                ? SyncLibraryJob.SummaryOf(run, alsoMonitor, linked)
+                : SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
         }
     }
 
@@ -340,19 +357,9 @@ public sealed partial class WhisparrSync
     {
         try
         {
-            return (await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false))
-                    .TryGetValue(identity, out var card)
-                ? new SceneOnInstance(
-                    card.Monitored switch
-                    {
-                        true => MissingSceneState.Monitored,
-                        false => MissingSceneState.Unmonitored,
-                        null => MissingSceneState.StatusUnknown,
-                    },
-                    card.InstanceId,
-                    card.Path,
-                    HasFile: card.HasFile)
-                : null;
+            return HeldRowIn(
+                await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false),
+                identity);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -361,6 +368,44 @@ public sealed partial class WhisparrSync
             return null;
         }
     }
+
+    // For a scene no root folder can take. No add follows, so a lookup that did not answer is counted
+    // toward the stop here.
+    private async Task<SyncRegistration> HeldOrNotAddedAsync(
+        MonitoringTarget target, string identity, CancellationToken ct)
+    {
+        var cards = await ContainedAsync<IReadOnlyDictionary<string, WhisparrHeldCard>?>(
+                async () => await target.Instance.ReadHeldSceneCardsAsync([identity], ct)
+                    .ConfigureAwait(false),
+                target,
+                null,
+                _log,
+                ct)
+            .ConfigureAwait(false);
+        if (cards is null)
+        {
+            return SyncRegistration.Offered(null);
+        }
+
+        return HeldRowIn(cards, identity) is { } held
+            ? SyncRegistration.HeldAs(held)
+            : SyncRegistration.NotAdded(MonitorRefusalKind.None);
+    }
+
+    private static SceneOnInstance? HeldRowIn(
+        IReadOnlyDictionary<string, WhisparrHeldCard> cards, string identity)
+        => cards.TryGetValue(identity, out var card)
+            ? new SceneOnInstance(
+                card.Monitored switch
+                {
+                    true => MissingSceneState.Monitored,
+                    false => MissingSceneState.Unmonitored,
+                    null => MissingSceneState.StatusUnknown,
+                },
+                card.InstanceId,
+                card.Path,
+                HasFile: card.HasFile)
+            : null;
 
     // Null unless the reader asked, so monitoring costs only where it was asked for. One request at
     // a time: the instance's command queue is the shared resource.

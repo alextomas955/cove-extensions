@@ -10,12 +10,14 @@
 import type { ReactNode } from "react";
 
 import { Button } from "./fields";
-import { Spinner, StatusText } from "./feedback";
+import { Spinner, StatusText, type StatusKind } from "./feedback";
 
 /** What the last save did, and what the bar says about it. */
 export type SaveOutcome =
   | { readonly kind: "none" }
   | { readonly kind: "saved"; readonly message: string }
+  /** The save landed without some of what it held, which the message names. */
+  | { readonly kind: "partlySaved"; readonly message: string }
   | { readonly kind: "failed"; readonly message: string };
 
 export interface SaveBarProps {
@@ -39,13 +41,22 @@ export interface SaveBarProps {
 const DOT_CLASS: Record<SaveOutcome["kind"], string> = {
   none: "bg-amber-400",
   saved: "bg-green-400",
+  partlySaved: "bg-amber-400",
   failed: "",
 };
+
+const STATUS_KIND: Record<Exclude<SaveOutcome["kind"], "none">, StatusKind> = {
+  saved: "success",
+  partlySaved: "warning",
+  failed: "error",
+};
+
+const landed = ({ kind }: SaveOutcome) => kind === "saved" || kind === "partlySaved";
 
 // A failure holds the bar until the next save answers. A live edit outranks a save that landed, so
 // the bar never reports a save while something is unsaved.
 function reportOf(dirty: boolean, outcome: SaveOutcome): SaveOutcome {
-  return dirty && outcome.kind === "saved" ? { kind: "none" } : outcome;
+  return dirty && landed(outcome) ? { kind: "none" } : outcome;
 }
 
 export function SaveBar({
@@ -87,13 +98,11 @@ export function SaveBar({
               inserted after it is in the tree. */}
           <div role="status" aria-live="polite">
             {report.kind !== "none" && (
-              <StatusText kind={report.kind === "failed" ? "error" : "success"}>
-                {report.message}
-              </StatusText>
+              <StatusText kind={STATUS_KIND[report.kind]}>{report.message}</StatusText>
             )}
           </div>
         </div>
-        {report.kind !== "saved" && (
+        {!landed(report) && (
           <div className="ml-auto flex shrink-0 items-center gap-3">
             {canDiscard ? (
               <Button variant="ghost" onClick={onDiscard} disabled={saving}>

@@ -7,6 +7,7 @@
  */
 import type {
   AccessView,
+  AddChoicesView,
   BulkJobState,
   BulkJobStatus,
   CallbackView,
@@ -104,11 +105,24 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   performersInWhisparr: "inScenesYouOwn",
   qualityProfile: null,
   rootFolder: null,
+  severalRootFolders: false,
 };
 
 /** What a save answers that left `settings` stored. */
 export function savedAs(settings: WhisparrSyncSettingsView): WhisparrSyncSettingsSaveResult {
   return { settings, addChoicesRefused: false };
+}
+
+/** Whisparr's two lists, with one profile and one root folder to add anything with. */
+export function addChoices(overrides: Partial<AddChoicesView> = {}): AddChoicesView {
+  return {
+    address: "http://whisparr:6969",
+    qualityProfiles: [{ id: 1, name: "Any" }],
+    defaultQualityProfileId: 1,
+    rootFolders: [{ path: "/media", accessible: true, freeSpace: null }],
+    defaultRootFolder: "/media",
+    ...overrides,
+  };
 }
 
 export const CONNECTED: ConnectionTestView = {
@@ -191,6 +205,7 @@ export function monitoringView(
     readsCatalogue: null,
     jobId: null,
     goneChoice: null,
+    libraryPath: null,
     ...overrides,
   };
 }

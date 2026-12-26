@@ -177,6 +177,26 @@ public sealed class AddAllMissingPlannerTests
     }
 
     [Fact]
+    public async Task ARunStoppedDuringTheCatalogueRefreshKeepsWhatItRegistered()
+    {
+        var client = Accepting();
+        using var stopping = new CancellationTokenSource();
+
+        var run = await AddAllMissingPlanner.RunAsync(
+            Identities([FirstScene, SecondScene]),
+            (identity, ct) => Register(client, identity, ct),
+            ct =>
+            {
+                stopping.Cancel();
+                return Task.FromCanceled(ct);
+            },
+            stopping.Token);
+
+        Assert.Equal(AddAllMissingRunOutcome.Cancelled, run.Outcome);
+        Assert.Equal(2, run.Registered);
+    }
+
+    [Fact]
     public async Task ACancelledRunIssuesNoCatalogueRefresh()
     {
         var client = Accepting();

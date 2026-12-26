@@ -45,7 +45,13 @@ internal sealed class SceneTreeLinking(
             : EntityPlacement.Nowhere;
 
         return await InTreeAsync(folder, remoteId, reached, ct).ConfigureAwait(false)
-            ?? new SceneInTree(reached, null, library.Unanswered);
+            ?? new SceneInTree(reached, null, library.Unanswered)
+            {
+                LibraryPathsWithNoRootFolder =
+                    reached.RootFolderPath is null && library.LibraryPath is { } libraryPath
+                        ? [libraryPath]
+                        : null,
+            };
     }
 
     // reached is taken from the library folder, because the tree is in none of the root folders of a

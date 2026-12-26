@@ -23,7 +23,7 @@ public sealed partial class WhisparrSync
     private static SceneActionResult ActionRefused(SceneRefusalKind refusal) => new(refusal, false);
 
     private static SceneActionResult ActionRefused(Refusal refusal)
-        => new(SceneRefusalFor(refusal.Kind), false, refusal.GoneChoice);
+        => new(SceneRefusalFor(refusal.Kind), false, refusal.GoneChoice, refusal.LibraryPath);
 
     // A null answer is a request that produced none. What the instance then holds is read by the
     // browser's own re-read rather than claimed here.

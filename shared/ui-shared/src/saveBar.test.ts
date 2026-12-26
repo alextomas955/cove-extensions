@@ -190,3 +190,16 @@ test("a save that landed is written into the outcome region", async () => {
 
   expect(host.querySelector('[role="status"]')?.textContent).toBe("Saved.");
 });
+
+// What the save left out is not in the form any more, so there is nothing to save or take back.
+test("a save that landed in part says what it left out, offers no control, and gives way to an edit", async () => {
+  const outcome: SaveOutcome = { kind: "partlySaved", message: "The profile was not saved." };
+  const reported = await render(bar({ dirty: false, outcome }));
+
+  expect(reported.querySelector('[role="status"]')?.textContent).toBe("The profile was not saved.");
+  expect(reported.querySelectorAll("button")).toHaveLength(0);
+
+  const edited = await render(bar({ dirty: true, outcome }));
+  expect(edited.textContent).toContain(SUMMARY);
+  expect(edited.textContent).not.toContain("The profile was not saved.");
+});

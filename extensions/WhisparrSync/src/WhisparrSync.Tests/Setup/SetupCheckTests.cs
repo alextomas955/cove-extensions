@@ -432,6 +432,28 @@ public sealed class SetupCheckTests
             WhisparrRenamingView.From(
                 null, EverythingAcknowledged, """{"renameMovies":true,"renameScenes":false}""", foldersOn: true));
 
+    // The settings page draws its first frame from the stored fact, before it has asked Whisparr. A
+    // read that did not arrive settles nothing, and leaves it standing.
+    [Fact]
+    public async Task TheSettingsSayWhetherWhisparrHadSeveralRootFoldersAtTheLastCheckThatReadThem()
+    {
+        await using var host = await FinishedAsync();
+        Assert.False(await SeveralRootFoldersAsync(host));
+
+        var second = host.Whisparr.HoldsRootFolder("/archive");
+        await CheckAgainAsync(host);
+        Assert.True(await SeveralRootFoldersAsync(host));
+
+        AnswerWith(host, "rootfolder", HttpStatusCode.ServiceUnavailable, "");
+        await CheckAgainAsync(host);
+        Assert.True(await SeveralRootFoldersAsync(host));
+
+        host.Whisparr.Answering = null;
+        host.Whisparr.RootFolders.Remove(second);
+        await CheckAgainAsync(host);
+        Assert.False(await SeveralRootFoldersAsync(host));
+    }
+
     private static readonly RenamingTurnedOff EverythingAcknowledged = new()
     {
         Movies = true,
@@ -456,6 +478,9 @@ public sealed class SetupCheckTests
 
     private static async Task<RegistrationStatus> RecordedCallbackAsync(WhisparrSyncHost host)
         => (await host.GetAsync<CallbackView>("callback/status")).Status;
+
+    private static async Task<bool> SeveralRootFoldersAsync(WhisparrSyncHost host)
+        => (await host.GetAsync<WhisparrSyncSettingsView>("settings")).SeveralRootFolders;
 
     private static void AnswerWith(WhisparrSyncHost host, string route, HttpStatusCode status, string body)
         => host.Whisparr.Answering = sent

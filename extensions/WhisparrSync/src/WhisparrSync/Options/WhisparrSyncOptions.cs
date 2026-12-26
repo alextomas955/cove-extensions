@@ -138,6 +138,9 @@ public sealed record WhisparrSyncConnection
 
     /// <summary>What the reader chose for every add, or null while nothing is chosen.</summary>
     public ChosenAddValues? ChosenAddValues { get; init; }
+
+    /// <summary>Whether this instance had more than one root folder, as of the last check that read them.</summary>
+    public bool SeveralRootFolders { get; init; }
 }
 
 /// <summary>What the connected instance answered about the folders it holds.</summary>

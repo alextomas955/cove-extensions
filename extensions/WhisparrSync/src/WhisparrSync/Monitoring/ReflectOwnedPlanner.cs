@@ -84,7 +84,10 @@ internal sealed record ReflectOwnedRun(
     bool PerformersNotAllListed = false,
     // Files Whisparr stated no quality for, or gave no answer about. An import needs a quality, so
     // none of them was handed over.
-    int FilesNotRead = 0)
+    int FilesNotRead = 0,
+    // Library paths, as the instance spells them, that no root folder of the instance reaches, so no
+    // file in them was handed over. One line per library path, not per folder.
+    IReadOnlyList<string>? LibraryPathsWithNoRootFolder = null)
 {
     // A file whose scene has no usable ID, or no entry in the instance, is not one of these: there
     // was nothing to link it to.
@@ -93,13 +96,14 @@ internal sealed record ReflectOwnedRun(
             || FoldersRefused > 0
             || AddressRefusals is { Count: > 0 }
             || RootsWithNoTree is { Count: > 0 }
+            || LibraryPathsWithNoRootFolder is { Count: > 0 }
             || EntriesLeftUnderAnotherRoot > 0
             || LinksOnAnotherDevice > 0
             || LinksRefused > 0
             || FilesRefused > 0
             || FilesNotRead > 0;
 
-    // Folds one folder's run into the total a library-wide walk carries. The counts add; the two
+    // Folds one folder's run into the total a library-wide walk carries. The counts add; the
     // lists are unioned, because each names a library root and an operator creates those by hand,
     // so neither grows with the library. A folder that stopped makes the whole total stopped.
     internal ReflectOwnedRun Plus(ReflectOwnedRun other)
@@ -129,7 +133,9 @@ internal sealed record ReflectOwnedRun(
             NoIdentifiedScene || other.NoIdentifiedScene,
             PerformersListed + other.PerformersListed,
             PerformersNotAllListed || other.PerformersNotAllListed,
-            FilesNotRead + other.FilesNotRead);
+            FilesNotRead + other.FilesNotRead,
+            Union(
+                LibraryPathsWithNoRootFolder, other.LibraryPathsWithNoRootFolder, path => path));
     }
 
     private static IReadOnlyList<T>? Union<T>(
@@ -292,9 +298,10 @@ internal static class ReflectOwnedPlanner
     // no distinct outcome. Nothing downstream can tell a link from terabytes of copied bytes.
     //
     // Compared by declared root rather than by device, a conservative stand-in: two roots on one
-    // device cost a link that would have been safe, and no arrangement costs data. Where either
-    // path sits under no declared root there is no comparison to make and the entry stays. The
-    // most specific containing root answers for each path. Roots nest, and an instance declaring a
+    // device cost a link that would have been safe. A file under no declared root is left where its
+    // entry is under one. An entry with no path, or under no declared root, gives nothing to compare
+    // with, and the file is sent: a link in an entity's own folder can be under none. The most
+    // specific containing root answers for each path. Roots nest, and an instance declaring a
     // parent and two children under it is the arrangement this guard exists for: taking the first
     // declared root would answer the parent for both paths and see one root where there are two.
     private static bool UnderDifferentRoots(
@@ -303,8 +310,7 @@ internal static class ReflectOwnedPlanner
         var file = RootOf(filePath, instanceRoots);
         var entry = RootOf(entryPath, instanceRoots);
 
-        return file is not null
-            && entry is not null
+        return entry is not null
             && !string.Equals(file, entry, StringComparison.OrdinalIgnoreCase);
     }
 

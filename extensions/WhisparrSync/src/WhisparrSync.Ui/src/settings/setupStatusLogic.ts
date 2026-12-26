@@ -12,7 +12,8 @@ import {
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
 } from "../common/ui/copy";
-import { CONNECT_WEB_ADDRESS } from "./settingsCopy";
+import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { CONNECT_WEB_ADDRESS, FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 
@@ -104,18 +105,40 @@ export function sentenceFor(item: SetupCheckItem, address: string): string | nul
     return connectionFailure(item.reason, address);
   }
   if (item.agreement === null) return SETUP_FAILURE[item.reason];
+  if (item.agreement === "noFileToProbeWith") return SETUP_ROOT_AWAITS_A_SCANNED_VIDEO;
+  // No path is asked for until Whisparr's answer can be read, which Check again asks for.
+  if (item.agreement === "probeCouldNotBeRead") return FOLDER_PROBE_COULD_NOT_BE_READ;
   // The folder prompt under the checks states why Cove could not work the path out.
-  return item.agreement === "noFileToProbeWith"
-    ? SETUP_ROOT_AWAITS_A_SCANNED_VIDEO
-    : SETUP_ROOT_NEEDS_A_STATED_PATH;
+  return SETUP_ROOT_NEEDS_A_STATED_PATH;
 }
 
 /** Whether a failed root folder check is settled by stating where Whisparr holds a library folder. */
 export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
   return items.some(
     (item) =>
-      item.state === "failed" && item.agreement !== null && item.agreement !== "noFileToProbeWith",
+      item.state === "failed" &&
+      item.agreement !== null &&
+      item.agreement !== "noFileToProbeWith" &&
+      item.agreement !== "probeCouldNotBeRead",
   );
+}
+
+/**
+ * Whether the setup card offers Check again, so that a sentence elsewhere on the page can send the
+ * reader to it. The connection and webhook steps each test through a control of their own.
+ *
+ * @param region the read of the setup, as the card draws it
+ * @param refused whether Cove refused that read for want of a permission
+ */
+export function offersCheckAgain(
+  region: AsyncRegionState,
+  items: readonly SetupCheckItem[],
+  refused: boolean,
+): boolean {
+  if (refused) return false;
+  return region.status === "content"
+    ? setupSteps(items).webhook === "done"
+    : region.status === "failed";
 }
 
 /**

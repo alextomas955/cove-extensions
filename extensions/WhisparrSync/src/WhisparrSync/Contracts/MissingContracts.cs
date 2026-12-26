@@ -80,9 +80,11 @@ public enum MissingTrackOutcome
 /// <summary>What the add answered.</summary>
 /// <remarks>
 /// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. It is null beside every other outcome.
+/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
+/// sees it, that has no root folder of the instance in it. Each is null beside every other outcome.
 /// </remarks>
-public sealed record MissingTrackResult(MissingTrackOutcome Outcome, string? GoneChoice = null);
+public sealed record MissingTrackResult(
+    MissingTrackOutcome Outcome, string? GoneChoice = null, string? LibraryPath = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -366,10 +368,14 @@ public sealed record MissingCountView(int? Count);
 /// <summary>What one card's verb produced.</summary>
 /// <remarks>
 /// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. It is null beside every other refusal.
+/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
+/// sees it, that has no root folder of the instance in it. Each is null beside every other refusal.
 /// </remarks>
 public sealed record MissingSceneActionResult(
-    MissingSceneState State, MissingSceneActionRefusal Refusal, string? GoneChoice = null);
+    MissingSceneState State,
+    MissingSceneActionRefusal Refusal,
+    string? GoneChoice = null,
+    string? LibraryPath = null);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

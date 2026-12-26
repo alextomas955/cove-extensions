@@ -32,7 +32,8 @@ public static class SettingsProjector
             chosen?.QualityProfile is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
                 : null,
-            chosen?.RootFolder);
+            chosen?.RootFolder,
+            options.Connection?.SeveralRootFolders ?? false);
     }
 
     /// <summary>What the reader chose for every add in the Whisparr at <paramref name="address"/>.</summary>

@@ -8,6 +8,7 @@
  * and would leak onto every host page.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { StatusKind } from "@cove-extensions/ui-shared";
 
 import {
   ADD_TO_WHISPARR_DID_NOT_TAKE,
@@ -17,13 +18,13 @@ import {
   CHOSEN_QUALITY_PROFILE_GONE,
   CHOSEN_ROOT_FOLDER_GONE,
   ENTRY_OFFER_NOT_READ,
+  fillRefusal,
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_SEARCH,
   MISSING_TITLE,
-  namingTheChoice,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
   NO_PROVIDER_ID_FOR_ENTITY,
+  NO_ROOT_FOLDER_FOR_THE_PATH,
   ONLY_NEW_RELEASES_LISTED,
   SELECT_SHOWN,
   showUnmatchedVideos,
@@ -42,6 +43,7 @@ import type {
   MissingUnmatchedVideos,
   WhisparrEntityKind,
 } from "../wire";
+import type { RunReport } from "../common/lib/runReport";
 import { readEntityKind } from "./entityKindLogic";
 import { ListPage, useMultiSelect, type FindFilter } from "@cove/runtime/components";
 import {
@@ -86,12 +88,19 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
   noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
+  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
   chosenRootFolderGone: CHOSEN_ROOT_FOLDER_GONE,
   refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
+};
+
+// Red is for a refused press or a failed run only.
+const REPORT_KIND: Record<RunReport["tone"], StatusKind> = {
+  failed: "error",
+  problem: "warning",
+  info: "muted",
 };
 
 // Null until the read of the offer has answered, so the panel's rows are never a guess. A read that
@@ -114,10 +123,7 @@ function entryChoiceOf(
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
-    ? namingTheChoice(
-        fillNames(TRACK_REFUSAL[track.outcome], provider, entityName),
-        track.goneChoice,
-      )
+    ? fillRefusal(fillNames(TRACK_REFUSAL[track.outcome], provider, entityName), track)
     : null;
 }
 
@@ -231,7 +237,7 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   // Cove keeps the selection bar in view wherever the page is scrolled, so the answer to its buttons
   // stands in it. With nothing selected there is no bar, and the answer stands above the cards.
   const report = selectionReport(state.bulk, state.runReport, provider, entityName);
-  const reportKind = report?.tone === "info" ? "muted" : "error";
+  const reportKind = report === null ? "muted" : REPORT_KIND[report.tone];
   const reportLine = report?.line ?? null;
   const lineAboveCards = selectedIds.size === 0 ? reportLine : null;
 
@@ -468,8 +474,8 @@ function useTicks({
 
   // The ticks are dropped once the run has finished, not when it starts: while it is under way the
   // cards it covers say so, and a reader who could not see which ones were picked would have no
-  // idea what the run was working through. A run that left a scene unchanged, or whose end is not
-  // known, keeps them, because the selection bar says so.
+  // idea what the run was working through. A search, a run that left a scene unchanged, and one whose
+  // end is not known keep them, because the selection bar says so.
   const runTookAll = running === null && bulk.kind === "atRest" && runReport === null;
   useEffect(() => {
     if (runTookAll) selectNone();

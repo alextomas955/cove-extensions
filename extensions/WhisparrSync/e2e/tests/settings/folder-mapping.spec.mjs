@@ -8,6 +8,9 @@ import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   FOLDER_AGREEMENT_SAVE,
+  FOLDER_AGREEMENT_WITHDRAW,
+  LIBRARY_PATHS_SHOW,
+  LIBRARY_PATHS_TITLE,
   ROW_CHANGE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
@@ -35,25 +38,21 @@ test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: fal
 
 const promptFor = (page, root) => page.locator(`[data-root="${root}"]`);
 
-const visitPrompt = (page, baseUrl, prompt) =>
-  visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt, "the settings page");
-
-/** Saves `path` under one folder's prompt and answers with the outcome the server gave. */
-async function statePath(page, prompt, path) {
-  const field = prompt.getByRole("textbox");
-  // A settled folder keeps its field closed until the reader opens it.
-  const change = prompt.getByRole("button", { name: new RegExp(`^${ROW_CHANGE} `) });
-  await expect(field.or(change)).toBeVisible();
-  if (await change.isVisible()) await change.click();
-  await field.fill(path);
-
+/** Presses `control` under one folder and answers with the outcome the server gave its save. */
+async function savedBy(page, control) {
   const answered = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith("/addressing/folder-mappings") &&
       response.request().method() === "PUT",
   );
-  await prompt.getByRole("button", { name: FOLDER_AGREEMENT_SAVE }).click();
+  await control.click();
   return (await (await answered).json()).outcome;
+}
+
+/** Saves `path` under one folder's prompt and answers with the outcome the server gave. */
+async function statePath(page, prompt, path) {
+  await prompt.getByRole("textbox").fill(path);
+  return savedBy(page, prompt.getByRole("button", { name: FOLDER_AGREEMENT_SAVE }));
 }
 
 test("an instance mounting the volume elsewhere holds the file after a stated path, and after a library path that agrees with its root", async ({
@@ -98,7 +97,8 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   const prompt = promptFor(page, COVE_SHARED);
 
   await test.step("a stated path is stored only once the instance holds the folder under it", async () => {
-    await visitPrompt(page, baseUrl, prompt);
+    // The library paths are open, because this one needs a path.
+    await visit(page, baseUrl, SETTINGS_PAGE_PATH, prompt, "the settings page");
     expect(await statePath(page, prompt, WRONG_MOUNT)).toBe("refused");
     expect(await statePath(page, prompt, WHISPARR_DATA_MOUNT)).toBe("stored");
   });
@@ -118,9 +118,19 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
     await expect(monitoredMenu(page), "the menu covers the control's own result").toBeHidden();
   });
 
-  await test.step("blanking the field withdraws the stated path", async () => {
-    await visitPrompt(page, baseUrl, prompt);
-    expect(await statePath(page, prompt, "")).toBe("removed");
+  await test.step("the stated path stays after a reload, and can be removed", async () => {
+    const show = page.getByRole("button", {
+      name: `${LIBRARY_PATHS_SHOW} ${LIBRARY_PATHS_TITLE}`,
+      exact: true,
+    });
+    await visit(page, baseUrl, SETTINGS_PAGE_PATH, show, "the settings page");
+    await show.click();
+    await expect(prompt.getByText(WHISPARR_DATA_MOUNT, { exact: true })).toBeVisible();
+
+    await prompt.getByRole("button", { name: new RegExp(`^${ROW_CHANGE} `) }).click();
+    const remove = prompt.getByRole("button", { name: FOLDER_AGREEMENT_WITHDRAW });
+    expect(await savedBy(page, remove)).toBe("removed");
+    await expect(prompt.getByText(WHISPARR_DATA_MOUNT, { exact: true })).toHaveCount(0);
   });
 
   await test.step("the instance holds a second file once a library path agrees with its root", async () => {

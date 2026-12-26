@@ -68,12 +68,12 @@ public sealed partial class WhisparrSync
                 return SceneMarking.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead);
 
             // A catalogue that was not read says nothing about which scenes the instance holds, so
-            // the run ends at its first scene.
+            // the run marks none.
             case WhisparrCatalogueRefusal.NotReached:
-                return new SceneMarking(StopsTheRun);
+                return SceneMarking.ScenesNotRead;
         }
 
-        return new SceneMarking(MarkAsync, adding?.Refusal ?? MonitorRefusalKind.None);
+        return new SceneMarking(MarkAsync, adding?.Refusal ?? default);
 
         async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
         {
@@ -113,9 +113,6 @@ public sealed partial class WhisparrSync
         static SceneRegistration Offered(SceneRegistration added)
             => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
     }
-
-    private static Task<SceneRegistration> StopsTheRun(string providerSceneId, CancellationToken ct)
-        => throw new WhisparrStoppedAnsweringException();
 
     // The rows the instance holds under one entity's catalogue, by provider id, as the instance
     // holds them when the run starts rather than as the page was drawn. Null where no catalogue was

@@ -152,6 +152,9 @@ internal sealed class MonitorHost : IAsyncDisposable
     // The stored connection as a save under a running job leaves it.
     public void SaveAnotherAddress(string address) => _tables.Moving(address);
 
+    // Runs while a setup reading is taken, before it answers.
+    public Action? OnSetupReading { get; set; }
+
     // How many setup readings were taken, so a case can tell a held reading from a fresh one.
     public int SetupReadings { get; private set; }
 
@@ -433,6 +436,7 @@ internal sealed class MonitorHost : IAsyncDisposable
             (_, _) =>
             {
                 host.SetupReadings++;
+                host.OnSetupReading?.Invoke();
                 var reading = host._readingAtRunStart ?? new SetupReading(host.SetupAddress, host.Setup);
                 host._readingAtRunStart = null;
                 return Task.FromResult(reading);

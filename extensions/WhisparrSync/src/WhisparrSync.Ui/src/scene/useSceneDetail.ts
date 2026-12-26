@@ -1,6 +1,6 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
   whisparrSyncExcludeScene,
@@ -11,14 +11,13 @@ import {
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
   whisparrSyncUnmonitorScene,
-  type BulkJobStatus,
   type SceneDetailView,
   type SceneRefusalKind,
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
-import { endedRunReport } from "../common/lib/runReport";
+import { followedRun, type FollowedRun } from "../common/lib/runReport";
 import {
   isReadinessRefusal,
   useRereadSetupOnRefusal,
@@ -26,7 +25,7 @@ import {
 } from "../common/lib/useSetupReadiness";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { SceneLinkRun, SceneVerb } from "./sceneControlLogic";
+import type { SceneVerb } from "./sceneControlLogic";
 
 export interface SceneDetail {
   readonly read: AsyncRead;
@@ -46,6 +45,8 @@ export interface SceneDetail {
   readonly actionRefusal: SceneRefusalKind | null;
   /** The stored choice that refusal names, or null where it names none. */
   readonly actionGoneChoice: string | null;
+  /** The library path that refusal names, or null where it names none. */
+  readonly actionLibraryPath: string | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
   /** The last verb came after the last Link my file press and after what that press started. */
@@ -60,7 +61,7 @@ export interface SceneDetail {
   readonly linkFailed: boolean;
   readonly linkRefusal: SceneRefusalKind | null;
   /** The run the last Link my file press started, or null where none was started. */
-  readonly linkRun: SceneLinkRun | null;
+  readonly linkRun: FollowedRun | null;
   /** Starts the run that gives Whisparr the file Cove holds for this scene. */
   readonly linkFile: () => void;
 }
@@ -80,16 +81,6 @@ const FILE_IMPORT_REREAD_MS = 2_000;
 // After this the warning stays until the tab is opened again, so an import Whisparr refused does
 // not keep the tab asking.
 const FILE_IMPORT_WAIT_MS = 120_000;
-
-// A failed status read reports nothing: Cove's own job list reports the run.
-function linkRunOf(
-  jobId: string | null,
-  status: UseQueryResult<BulkJobStatus, unknown>,
-): SceneLinkRun | null {
-  if (jobId === null || status.isError) return null;
-  const report = endedRunReport(status.data);
-  return report === null ? { state: "running" } : { state: "ended", ...report };
-}
 
 interface SceneAction {
   readonly coveId: number;
@@ -132,11 +123,11 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const jobId = ownLink?.data?.jobId ?? null;
 
   const status = useQuery(followRunOptions(jobId));
-  const linkRun = linkRunOf(jobId, status);
+  const linkRun = followedRun(jobId, status);
 
   // The run ends long after the answer that started it, and what it changes is the scene's file.
   const runEnded = linkRun?.state === "ended";
-  const linkEndedAt = runEnded ? status.dataUpdatedAt : null;
+  const linkEndedAt = runEnded ? Math.max(status.dataUpdatedAt, status.errorUpdatedAt) : null;
 
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
@@ -153,15 +144,13 @@ export function useSceneDetail(coveId: number): SceneDetail {
         : false,
   });
 
-  // A follow that failed says nothing about the run, which can have ended.
-  const followEnded = runEnded || status.isError;
   useEffect(() => {
-    if (!followEnded) return;
+    if (!runEnded) return;
     void queryClient.invalidateQueries({
       queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
     });
     announceCardsChanged("video", [coveId]);
-  }, [followEnded, queryClient, coveId]);
+  }, [runEnded, queryClient, coveId]);
 
   const setupAgain = useSetupReadAgain();
 
@@ -176,6 +165,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     actionFailed: own?.isError === true && !isReadinessRefusal(own.error),
     actionRefusal: own?.data?.refusal ?? null,
     actionGoneChoice: own?.data?.goneChoice ?? null,
+    actionLibraryPath: own?.data?.libraryPath ?? null,
     searchIsWithWhisparr: own?.data?.searchIsWithWhisparr === true,
     verbIsLatest: own !== null && own.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {

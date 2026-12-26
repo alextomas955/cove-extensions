@@ -136,7 +136,7 @@ test("a setting left to change is listed in the current third step, after two do
     "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://cove:5073.",
     "3FailedCheck folders and Whisparr settings" +
       "FailedRoot folder/mnt/other" +
-      'Enter the path Whisparr uses for this folder under "Folder paths in Whisparr" below.' +
+      "Cove does not know which of its library paths this is. Enter the missing path below." +
       "FailedFile renaming" +
       '"Automatically Rename Folders and Files" is on in Whisparr. It moves linked files out of the folders Cove made for them.' +
       "Turn it off" +
@@ -389,9 +389,13 @@ test("a missing webhook makes connecting Whisparr to Cove the current step, and 
 test.each([
   {
     agreement: "noFileToProbeWith" as const,
-    sentence:
-      "Add one video to the library path that holds this root folder. Then scan the library.",
+    sentence: "Cove needs one scanned video to find this folder. See Library paths below.",
     marks: { step: "3", check: "" },
+  },
+  {
+    agreement: "probeCouldNotBeRead" as const,
+    sentence: "Cove could not read Whisparr's answer about this folder.",
+    marks: { step: "3Failed", check: "Failed" },
   },
   {
     agreement: null,

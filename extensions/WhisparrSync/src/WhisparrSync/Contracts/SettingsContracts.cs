@@ -32,6 +32,8 @@ public sealed record WhisparrSyncConnectionSettingsView(
 /// <c>QualityProfile</c> and <c>RootFolder</c> are what the reader chose for the scenes, studios and
 /// performers Cove adds. Null is no choice, and an add then takes the default that the read of
 /// Whisparr's two lists names. Neither says whether Whisparr still has what was chosen.
+/// <c>SeveralRootFolders</c> is whether Whisparr had more than one root folder when a setup check last
+/// read them, and false until one has.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsView(
@@ -41,7 +43,8 @@ public sealed record WhisparrSyncSettingsView(
     bool LinkAfterScan,
     PerformersInWhisparr PerformersInWhisparr,
     QualityProfileChoice? QualityProfile,
-    string? RootFolder);
+    string? RootFolder,
+    bool SeveralRootFolders);
 
 /// <summary>What one save says about the API key.</summary>
 /// <remarks>

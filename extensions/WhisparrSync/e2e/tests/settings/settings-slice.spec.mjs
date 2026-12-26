@@ -50,7 +50,10 @@ test.describe.configure({ timeout: SPEC_BUDGET_MS });
 async function openPanel(page, baseUrl) {
   const addressField = page.getByLabel("Whisparr address", { exact: true });
   // Once a connection is stored and passes, its fields are in a closed row of the connection card.
-  const connectionRow = page.getByRole("button", { name: "Change Whisparr", exact: true });
+  const connectionRow = page.getByRole("button", {
+    name: "Change Whisparr address and API key",
+    exact: true,
+  });
   await visit(
     page,
     baseUrl,

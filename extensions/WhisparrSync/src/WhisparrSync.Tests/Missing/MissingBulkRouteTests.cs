@@ -340,12 +340,12 @@ public sealed class MissingBulkRouteTests
                 studioId,
                 BulkVerb,
                 JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene, SecondScene }, verb })));
-        await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Empty(AddedIn(host));
         Assert.Equal(
-            $"0 scenes {verb}ed, then Whisparr stopped answering.",
+            $"Nothing was {verb}ed. Cove could not read the list of scenes. Try again.",
             Assert.Single(progress.Summaries));
     }
 
@@ -369,7 +369,7 @@ public sealed class MissingBulkRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            "1 scene monitored, 1 failed.",
+            "1 scene monitored, 1 refused by Whisparr.",
             Assert.Single(progress.Summaries));
     }
 
@@ -431,10 +431,9 @@ public sealed class MissingBulkRouteTests
     }
 
     [Theory]
-    [InlineData("monitor", typeof(WhisparrStoppedAnsweringException))]
-    [InlineData("search", typeof(InvalidOperationException))]
-    public async Task ARunWhoseExclusionListDidNotArriveSendsNothingAndIsRecordedAsFailed(
-        string verb, Type failure)
+    [InlineData("monitor")]
+    [InlineData("search")]
+    public async Task ARunWhoseExclusionListDidNotArriveSendsNothingAndIsRecordedAsFailed(string verb)
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.EntityCatalogues[MonitorHost.StudioRemoteIdValue] =
@@ -449,8 +448,10 @@ public sealed class MissingBulkRouteTests
                 BulkVerb,
                 JsonSerializer.Serialize(new { providerSceneIds = new[] { FirstScene }, verb })));
 
-        await Assert.ThrowsAsync(
-            failure, () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+        Assert.Equal(
+            $"Nothing was {verb}ed. Cove could not read the list of scenes. Try again.", failure.Message);
         Assert.Empty(FlippedIn(host));
         Assert.Empty(SearchesIn(host));
     }
@@ -568,7 +569,7 @@ public sealed class MissingBulkRouteTests
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Equal(
-            "Nothing was unmonitored. Whisparr refused all 1 scene.",
+            "Nothing was unmonitored. Whisparr refused the scene. The reason is in Whisparr's System → Log Files.",
             Assert.Single(progress.Summaries));
     }
 
@@ -673,7 +674,7 @@ public sealed class MissingBulkRouteTests
             () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Equal(
-            "0 scenes monitored, 1 failed, 1 not added to Whisparr. Whisparr has no quality profile. "
+            "Nothing was monitored. 1 scene refused by Whisparr, 1 not added to Whisparr. Whisparr has no quality profile. "
                 + "Add one in Whisparr's Settings → Profiles.",
             Assert.Single(progress.Summaries));
         Assert.Equal(
@@ -683,8 +684,8 @@ public sealed class MissingBulkRouteTests
 
     // The first scene is flipped on its row and the second is added.
     [Theory]
-    [InlineData(null, "0 scenes monitored, 2 with no readable answer from Whisparr.")]
-    [InlineData(409, "0 scenes monitored, 1 failed, 1 with no readable answer from Whisparr.")]
+    [InlineData(null, "0 scenes monitored, 2 not confirmed by Whisparr.")]
+    [InlineData(409, "0 scenes monitored, 1 refused by Whisparr, 1 not confirmed by Whisparr.")]
     public async Task ASceneWithNoAnswerIsNotCountedAsRefused(int? flipAnswer, string expected)
     {
         var progress = new RecordingJobProgress();
@@ -715,7 +716,7 @@ public sealed class MissingBulkRouteTests
     // Nothing was sent for a scene that Whisparr has no row for, so nothing was refused.
     [Theory]
     [InlineData(true, "1 scene unmonitored, 1 not in Whisparr.")]
-    [InlineData(false, "Nothing was unmonitored. Whisparr does not have these scenes.")]
+    [InlineData(false, "Nothing was unmonitored. Whisparr does not have the scenes.")]
     public async Task AnUnmonitoringRunCountsTheScenesWhisparrDoesNotHaveApart(bool holdsOne, string expected)
     {
         var progress = new RecordingJobProgress();
@@ -781,7 +782,7 @@ public sealed class MissingBulkRouteTests
         await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
-            "1 scene unmonitored, 1 failed.",
+            "1 scene unmonitored, 1 refused by Whisparr.",
             Assert.Single(progress.Summaries));
         Assert.Equal([2], progress.DeclaredUnitCounts);
         Assert.Equal(
@@ -871,7 +872,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
-            "Nothing was searched. Whisparr does not have the selected scenes.",
+            "Nothing was searched. Whisparr does not have the scenes.",
             Assert.Single(progress.Summaries));
     }
 
@@ -898,7 +899,7 @@ public sealed class MissingBulkRouteTests
         Assert.Equal(
             3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.SetSceneMonitoredAsync)));
         Assert.Equal(
-            "0 scenes monitored, 3 with no readable answer from Whisparr, then Whisparr stopped answering.",
+            "0 scenes monitored, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
             Assert.Single(progress.Summaries));
     }
 
@@ -921,7 +922,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Single(SearchesIn(host));
         Assert.Equal(
-            "Nothing was searched. Whisparr refused the search.",
+            "Nothing was searched. Whisparr refused the search. The reason is in Whisparr's System → Log Files.",
             Assert.Single(progress.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
@@ -963,6 +964,9 @@ public sealed class MissingBulkRouteTests
             "Whisparr accepted the search, but Cove could not confirm it. 1 skipped because Whisparr "
                 + "does not have it.",
             Assert.Single(progress.Summaries));
+        Assert.Equal(
+            [JobUnitOutcome.Failed, JobUnitOutcome.Skipped],
+            progress.Units.Select(unit => unit.Outcome!.Value));
     }
 
     [Fact]
@@ -981,7 +985,7 @@ public sealed class MissingBulkRouteTests
 
         Assert.Empty(host.Client.Acting);
         Assert.Equal(
-            "Nothing was searched. Cove could not reach Whisparr.",
+            "Nothing was searched. Cove could not read the list of scenes. Try again.",
             Assert.Single(progress.Summaries));
     }
 }

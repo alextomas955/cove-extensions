@@ -39,7 +39,7 @@ export function ConnectionRow({
       <div className="grid grid-cols-1 items-center gap-x-6 gap-y-0.5 sm:grid-cols-3">
         <h4 className={`break-all ${SUBTITLE_CLASS}`}>{name}</h4>
         <div className="flex min-w-0 items-center justify-between gap-3 sm:col-span-2">
-          <p className="min-w-0 break-words font-mono text-sm text-secondary">{value}</p>
+          <p className="min-w-0 break-words py-1 font-mono text-sm text-secondary">{value}</p>
           <button
             type="button"
             aria-label={`${action} ${name}`}

@@ -1,6 +1,7 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Missing;
 
@@ -19,7 +20,11 @@ internal enum MissingBulkSearchOutcome
     // The run was refused before the command, and the run's refusal says why.
     NotStarted,
 
-    // The catalogue read or the command produced no answer.
+    // The scenes the instance holds, or the ones it excludes, could not be read, so no command was
+    // sent.
+    ScenesNotRead,
+
+    // The command produced no answer.
     NotReached,
 
     // Whisparr answered and did not take the command.
@@ -33,9 +38,9 @@ internal sealed record MissingBulkSearchRun(
     IReadOnlyCollection<string> Searched,
     int WithoutAnEntry = 0,
     int Excluded = 0,
-    MonitorRefusalKind Refusal = MonitorRefusalKind.None)
+    Refusal Refusal = default)
 {
-    internal static MissingBulkSearchRun NotStarted(MonitorRefusalKind refusal)
+    internal static MissingBulkSearchRun NotStarted(Refusal refusal)
         => new(MissingBulkSearchOutcome.NotStarted, [], Refusal: refusal);
 }
 
@@ -48,25 +53,26 @@ internal static class MissingBulkSearch
 
         return run.Outcome switch
         {
-            MissingBulkSearchOutcome.Searching => string.Create(
-                CultureInfo.InvariantCulture,
-                $"Whisparr is searching for {Scenes(run.Searched.Count)}.{Skipped(run)}"),
-            MissingBulkSearchOutcome.Unconfirmed
-                => "Whisparr accepted the search, but Cove could not confirm it." + Skipped(run),
+            MissingBulkSearchOutcome.Searching => SummaryCounts.SearchStarted(
+                CountedNoun.Scene.Counted(run.Searched.Count), RunEnding.Reached) + Skipped(run),
+            MissingBulkSearchOutcome.Unconfirmed => SummaryCounts.SearchNotConfirmed + Skipped(run),
             MissingBulkSearchOutcome.NothingToSearch when run.Excluded > 0
                 => "Nothing was searched." + Skipped(run),
             MissingBulkSearchOutcome.NothingToSearch
-                => "Nothing was searched. Whisparr does not have the selected scenes.",
+                => SummaryCounts.Outcome(
+                    "searched",
+                    CountedNoun.Scene,
+                    0,
+                    RunEnding.Reached,
+                    (run.WithoutAnEntry, SummaryCounts.NotInWhisparr)),
+            MissingBulkSearchOutcome.ScenesNotRead => "Nothing was searched. " + RunRefusal.ScenesNotRead,
             MissingBulkSearchOutcome.NotStarted
                 => "Nothing was searched. " + RunRefusal.SentenceFor(run.Refusal),
             MissingBulkSearchOutcome.NotReached
-                => "Nothing was searched. Cove could not reach Whisparr.",
-            _ => "Nothing was searched. Whisparr refused the search.",
+                => "Nothing was searched. " + RunRefusal.SentenceFor(MonitorRefusalKind.DidNotReachWhisparr),
+            _ => "Nothing was searched. Whisparr refused the search. " + RunRefusal.ReasonIsInItsLog,
         };
     }
-
-    private static string Scenes(int count)
-        => count == 1 ? "1 scene" : string.Create(CultureInfo.InvariantCulture, $"{count} scenes");
 
     private static string Skipped(MissingBulkSearchRun run)
         => WithoutAnEntry(run.WithoutAnEntry) + Excluded(run.Excluded);
@@ -78,7 +84,7 @@ internal static class MissingBulkSearch
             1 => " 1 skipped because it is excluded in Whisparr.",
             _ => string.Create(
                 CultureInfo.InvariantCulture,
-                $" {count} skipped because they are excluded in Whisparr."),
+                $" {count:N0} skipped because they are excluded in Whisparr."),
         };
 
     private static string WithoutAnEntry(int count)
@@ -88,6 +94,6 @@ internal static class MissingBulkSearch
             1 => " 1 skipped because Whisparr does not have it.",
             _ => string.Create(
                 CultureInfo.InvariantCulture,
-                $" {count} skipped because Whisparr does not have them."),
+                $" {count:N0} skipped because Whisparr does not have them."),
         };
 }

@@ -31,19 +31,24 @@ internal sealed record AddressedTree(
 internal sealed record SceneInTree(
     EntityPlacement Placement, AddressedTree? Addressed, bool Unread = false)
 {
+    // The one library path the scene is in, as the instance spells it, where no root folder reaches
+    // it. Null otherwise.
+    internal IReadOnlyList<string>? LibraryPathsWithNoRootFolder { get; init; }
+
     internal static SceneInTree Nowhere { get; } = new(EntityPlacement.Nowhere, null);
 }
 
 // Resolved when the run starts, not when it was enqueued: the instance can change the profile and
 // the root at any time. Source is the metadata source the instance identifies scenes by, which the
-// library's identifiers are read in. Link carries the same aim an entity's own reflect-owned run is
-// given. RunWide is what an add names where no file decides a root folder. Relocate
+// library's identifiers are read in. RegisterScene is given no placement for a scene whose files no
+// root folder reaches, and then adds nothing. Link carries the same aim an entity's own reflect-owned
+// run is given. RunWide is what an add names where no file decides a root folder. Relocate
 // moves where the instance records one entity to the folder this run built for it. IdentifyFiles
 // pairs the files of one folder with the instance ids the run registered for them, by file name.
 internal sealed record SyncLibraryAiming(
     MetadataSource Source,
     RunWideAdd RunWide,
-    Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>> RegisterScene,
+    Func<string, EntityPlacement?, CancellationToken, Task<SyncRegistration>> RegisterScene,
     Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor,
     ReflectOwnedAiming Link,
     IReadOnlyList<string> RootOrder,
@@ -349,6 +354,14 @@ public static class SyncLibraryJob
             // import would copy the bytes instead.
             var placed = await linking.Tree.PlaceAsync(row.Folder, remoteId, ct)
                 .ConfigureAwait(false);
+
+            // Whisparr copies a file it cannot link, so none of these files reaches it.
+            if (placed.LibraryPathsWithNoRootFolder is { } noRootFolder)
+            {
+                aimed.Tally.Add(
+                    ReflectOwnedJob.Untaken with { LibraryPathsWithNoRootFolder = noRootFolder });
+                return await offer(remoteId, null, ct).ConfigureAwait(false);
+            }
 
             var answered = await offer(remoteId, placed.Placement, ct).ConfigureAwait(false);
 

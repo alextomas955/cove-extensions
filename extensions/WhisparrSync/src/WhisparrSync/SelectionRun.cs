@@ -21,21 +21,21 @@ internal static class SelectionRun
 
     // The per-id loop a deduplicated selection runs through, under System. An id outside the
     // caller's reach is answered with unreached and never acted on. Settle takes each answer and
-    // says how its unit closes. Each refusal enum declares None first, as its zero, and None is the
+    // says how its unit closes. The default of each answer type is work that was done, and it is the
     // one answer that carries no message onto its unit. Answers false where a stop ended the run
     // part way.
     [SuppressMessage("Major Code Smell", "S107:Methods should not have too many parameters",
         Justification = "Each parameter is a part the two selection runs differ in or hand through.")]
-    internal static Task<bool> RunAsync<TRefusal>(
+    internal static Task<bool> RunAsync<TAnswer>(
         IReadOnlyList<int> selected,
         IServiceScopeFactory scopes,
         AllowedSelection reach,
-        Func<IServiceProvider, int, CancellationToken, Task<TRefusal>> act,
-        TRefusal unreached,
-        Func<int, TRefusal, JobUnitOutcome> settle,
+        Func<IServiceProvider, int, CancellationToken, Task<TAnswer>> act,
+        TAnswer unreached,
+        Func<int, TAnswer, JobUnitOutcome> settle,
         IJobProgress progress,
         CancellationToken ct)
-        where TRefusal : struct, Enum
+        where TAnswer : struct
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             try
@@ -47,12 +47,12 @@ internal static class SelectionRun
                     ct.ThrowIfCancellationRequested();
 
                     using var unit = progress.StartUnit(UnitOf(coveId));
-                    var refusal = allowed.Contains(coveId)
+                    var answer = allowed.Contains(coveId)
                         ? await act(services, coveId, ct).ConfigureAwait(false)
                         : unreached;
                     unit.Complete(
-                        settle(coveId, refusal),
-                        refusal.Equals(default(TRefusal)) ? null : refusal.ToString());
+                        settle(coveId, answer),
+                        answer.Equals(default(TAnswer)) ? null : answer.ToString());
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

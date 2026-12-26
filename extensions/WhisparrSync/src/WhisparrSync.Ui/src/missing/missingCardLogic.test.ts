@@ -97,7 +97,7 @@ describe("what is stated beneath the action row", () => {
     noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
     noRootFolderInThisLibraryPath: {
       sentence:
-        "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+        "Whisparr has no root folder for /archive/$&. Add one in Whisparr's Settings → Media Management.",
       kind: "error",
     },
     chosenQualityProfileGone: {
@@ -112,14 +112,19 @@ describe("what is stated beneath the action row", () => {
     },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-    searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
+    searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
   };
 
-  // The name holds a pattern that a replacement string would read as the text it replaces.
-  it("reads every outcome as its sentence, and a gone choice by its own name", () => {
+  // Both names hold a pattern that a replacement string would read as the text it replaces.
+  it("reads every outcome as its sentence, with the choice or the path it names", () => {
     for (const refusal of membersOf(EXPECTED)) {
       expect(
-        cardActionLine({ ...CARD_ACTION_AT_REST, refusal, goneChoice: "$&" }),
+        cardActionLine({
+          ...CARD_ACTION_AT_REST,
+          refusal,
+          goneChoice: "$&",
+          libraryPath: "/archive/$&",
+        }),
         refusal,
       ).toEqual(EXPECTED[refusal]);
     }

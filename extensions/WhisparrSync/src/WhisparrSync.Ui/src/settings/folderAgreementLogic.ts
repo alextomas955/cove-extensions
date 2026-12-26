@@ -6,11 +6,10 @@ import type {
 import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../common/ui/copy";
 import {
   folderAgreementTriedSentence,
-  FOLDER_AGREEMENT_NEEDS_A_PATH,
-  FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
+  FOLDER_AGREEMENT_NO_PATH,
+  FOLDER_AGREEMENT_SAME_PATH,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
-  FOLDER_NO_FILE_TO_PROBE_WITH,
   FOLDER_PROBE_COULD_NOT_BE_READ,
   FOLDER_SAVE_DID_NOT_REACH,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
@@ -18,91 +17,141 @@ import {
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
-  folderSaveNothingResolvedSentence,
+  folderNeedsAVideo,
+  folderNotAtPath,
+  LIBRARY_PATHS_NO_VIDEO,
+  LIBRARY_PATHS_NONE_FOUND,
+  LIBRARY_PATHS_NONE_IN_COVE,
+  LIBRARY_PATHS_NOT_FOUND,
+  libraryPathNotRead,
+  libraryPathsFound,
+  libraryPathsNotRead,
 } from "./settingsCopy";
 
 // The wire type admits null for a folder whose stated path is working.
 type FolderRefusal = NonNullable<FolderAgreementRefusal>;
 
 export type FolderSaveAnswer =
-  | { readonly kind: "answered"; readonly result: FolderMappingSaveResult }
+  | {
+      readonly kind: "answered";
+      /** The path the save sent. */
+      readonly path: string;
+      readonly result: FolderMappingSaveResult;
+    }
   | { readonly kind: "didNotReach" };
 
 // Keyed by the wire enum, so a refusal added to it fails this build until it gets a sentence.
-const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
+const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, string> = {
   instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  noFileToProbeWith: FOLDER_NO_FILE_TO_PROBE_WITH,
   nothingResolved: FOLDER_NOTHING_RESOLVED,
   moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
   probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
   folderUnderNoLibraryRoot: FOLDER_UNDER_NO_LIBRARY_ROOT,
 };
 
+function refusalSentence(refusal: FolderRefusal, checkAgainOffered: boolean): string {
+  return refusal === "noFileToProbeWith"
+    ? folderNeedsAVideo(checkAgainOffered)
+    : REFUSAL_SENTENCES[refusal];
+}
+
+/** A state a reader has to do something about. */
+export type FolderNeed = "needsPath" | "needsScannedVideo";
+
+/** What the reader has to do for the folder, or null where that is nothing. */
+export function needOf({ state }: FolderAgreementRootLine): FolderNeed | null {
+  return state === "needsPath" || state === "needsScannedVideo" ? state : null;
+}
+
+/** The path Cove uses for the folder in Whisparr: the one a reader stated, else the one it found. */
+export function pathInForce({ mapping, instancePath }: FolderAgreementRootLine): string | null {
+  return mapping ?? instancePath;
+}
+
+/** What stands in the place of a path while there is none and none is asked for. */
+export function wordsForNoPath(
+  { state }: FolderAgreementRootLine,
+  checkAgainOffered: boolean,
+): string | null {
+  switch (state) {
+    case "notFoundInWhisparr":
+      return LIBRARY_PATHS_NOT_FOUND;
+    case "noScannedVideo":
+      return LIBRARY_PATHS_NO_VIDEO;
+    case "notRead":
+      return libraryPathNotRead(checkAgainOffered);
+    default:
+      return null;
+  }
+}
+
 /**
- * The folders the page has a row for: those with a stated path, and those a check or a run needs
- * something for. A folder Whisparr could not be asked about has nothing for the reader to correct,
- * so it shows its stated path alone.
+ * Whether a press opens the path field. A folder that needs a path has the field open already. No
+ * typed path can be checked while Cove holds no video in the folder, or while Whisparr does not
+ * answer about a folder that has no path.
  */
-export function foldersWithARow(
+export function opensItsField(line: FolderAgreementRootLine): boolean {
+  switch (line.state) {
+    case "found":
+    case "notFoundInWhisparr":
+      return true;
+    case "notRead":
+      return line.mapping !== null;
+    default:
+      return false;
+  }
+}
+
+/** Why the folder needs something. */
+export function reasonFor(
+  { refusal, mapping }: FolderAgreementRootLine,
+  checkAgainOffered: boolean,
+): string | null {
+  if (refusal === null) return null;
+  return mapping !== null && refusal === "nothingResolved"
+    ? folderNotAtPath(mapping)
+    : refusalSentence(refusal, checkAgainOffered);
+}
+
+/**
+ * Why `path` cannot be saved for the folder, or null where it can. The path in force can be saved
+ * again only while it does not work, for a reader who has put it right in Whisparr.
+ */
+export function pathSaveRefusal(line: FolderAgreementRootLine, path: string): string | null {
+  if (path.trim() === "") return FOLDER_AGREEMENT_NO_PATH;
+  return line.state !== "needsPath" && path.trim() === pathInForce(line)
+    ? FOLDER_AGREEMENT_SAME_PATH
+    : null;
+}
+
+/** What the closed Library paths row says: what needs something, or one sentence about them all. */
+export type LibraryPathsSummary =
+  | { readonly kind: "needs"; readonly paths: number; readonly videos: number }
+  | { readonly kind: "states"; readonly sentence: string };
+
+/** The summary of `lines`. A folder that is no longer a library path does not count. */
+export function summaryOf(
   lines: readonly FolderAgreementRootLine[],
-): FolderAgreementRootLine[] {
-  return lines
-    .filter(
-      ({ mapping, state }) =>
-        mapping !== null || state === "needsPath" || state === "needsScannedVideo",
-    )
-    .map((line) => (line.state === "notRead" ? { ...line, refusal: null, pathsTried: [] } : line));
+  checkAgainOffered: boolean,
+): LibraryPathsSummary {
+  const held = lines.filter(({ state }) => state !== "noLongerALibraryPath");
+  const count = (state: FolderAgreementRootLine["state"]) =>
+    held.filter((line) => line.state === state).length;
+  const says = (sentence: string) => ({ kind: "states", sentence }) as const;
+
+  const paths = count("needsPath");
+  const videos = count("needsScannedVideo");
+  if (paths + videos > 0) return { kind: "needs", paths, videos };
+
+  const notRead = count("notRead");
+  if (notRead > 0) return says(libraryPathsNotRead(notRead, held.length, checkAgainOffered));
+  if (held.length === 0) return says(LIBRARY_PATHS_NONE_IN_COVE);
+
+  const found = count("found");
+  return says(found === 0 ? LIBRARY_PATHS_NONE_FOUND : libraryPathsFound(found, held.length));
 }
 
-// Refusals a stated path cannot settle. Cove holds no file under the folder, so no typed path
-// would change anything.
-const NOTHING_TO_STATE: ReadonlySet<FolderRefusal> = new Set(["noFileToProbeWith"]);
-
-/**
- * Whether the path in force on `line` can only be withdrawn. A save re-runs the read that produced
- * the refusal, so every path a reader could type is refused again.
- */
-export function withdrawsOnly(line: FolderAgreementRootLine): boolean {
-  return line.mapping !== null && line.refusal !== null && NOTHING_TO_STATE.has(line.refusal);
-}
-
-/**
- * Whether the folder has a path field under it. The field also withdraws the path in force, because
- * a blank save is the withdrawal. Where no typed path could be stored, withdrawal gets its own
- * control instead.
- */
-export function asksForAPath(line: FolderAgreementRootLine): boolean {
-  if (line.mapping !== null) {
-    return !withdrawsOnly(line);
-  }
-  return line.refusal === null || !NOTHING_TO_STATE.has(line.refusal);
-}
-
-/** What a folder's own row says about it at a glance. */
-export type FolderAgreementState = "settled" | "needsAPath" | "nothingToSettle";
-
-/**
- * Which of the three states `line` is in. A line carrying no refusal is settled whether Cove worked
- * its path out or a reader stated one, because neither leaves anything to do.
- */
-export function stateOf(line: FolderAgreementRootLine): FolderAgreementState {
-  if (line.refusal === null) {
-    return "settled";
-  }
-  return NOTHING_TO_STATE.has(line.refusal) ? "nothingToSettle" : "needsAPath";
-}
-
-export const STATE_LABELS: Record<Exclude<FolderAgreementState, "settled">, string> = {
-  needsAPath: FOLDER_AGREEMENT_NEEDS_A_PATH,
-  nothingToSettle: FOLDER_AGREEMENT_NOTHING_TO_SETTLE,
-};
-
-/** Why the folder is not settled, or null where it is. */
-export function reasonFor(line: FolderAgreementRootLine): string | null {
-  return line.refusal === null ? null : REFUSAL_SENTENCES[line.refusal];
-}
-
-export function saveAnswerSentence(answer: FolderSaveAnswer): string {
+export function saveAnswerSentence(answer: FolderSaveAnswer, checkAgainOffered: boolean): string {
   if (answer.kind === "didNotReach") {
     return FOLDER_SAVE_DID_NOT_REACH;
   }
@@ -122,12 +171,17 @@ export function saveAnswerSentence(answer: FolderSaveAnswer): string {
       // settled outcomes carry none.
       if (refusal === null) return folderAgreementTriedSentence(tried);
       return refusal === "nothingResolved"
-        ? folderSaveNothingResolvedSentence(tried)
-        : REFUSAL_SENTENCES[refusal];
+        ? folderNotAtPath(answer.path)
+        : refusalSentence(refusal, checkAgainOffered);
   }
 }
 
-/** Whether the save settled the folder, so the prompts are worth reading again. */
+/** Whether the answer is that a set path was taken off its folder. */
+export function pathRemoved(answer: FolderSaveAnswer | undefined): boolean {
+  return answer?.kind === "answered" && answer.result.outcome === "removed";
+}
+
+/** Whether the save settled the folder, so the folders are worth reading again. */
 export function saveSettled(answer: FolderSaveAnswer): boolean {
   return (
     answer.kind === "answered" &&

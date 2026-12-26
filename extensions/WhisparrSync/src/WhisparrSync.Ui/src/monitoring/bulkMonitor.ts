@@ -86,7 +86,13 @@ export async function monitorSelected(
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(title, kind, payload.entityIds, jobId);
+  void reportWhenRunEnds(
+    title,
+    kind,
+    payload.entityIds,
+    jobId,
+    chosen.verb === "searchAllMonitored",
+  );
 
   return {};
 }

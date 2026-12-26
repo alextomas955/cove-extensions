@@ -2,6 +2,7 @@ using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Refusals;
 
 namespace WhisparrSync.Monitoring;
 
@@ -131,7 +132,8 @@ internal static class EntityRootStep
 
         if (under.Count == 0)
         {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolderInThisLibraryPath);
+            return AddDefaultsResolution.Refused(
+                new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed));
         }
 
         var takesTheRunWideOne = runWide.RootFolderIsGone

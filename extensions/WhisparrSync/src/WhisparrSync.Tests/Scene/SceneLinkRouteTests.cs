@@ -86,11 +86,14 @@ public sealed class SceneLinkRouteTests
         var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
         await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
 
-        var line = await RunAsync(host, coveId);
+        await LinkAsync(host, coveId);
+        var progress = new RecordingJobProgress();
+        await host.Jobs.RunLastAsync(progress, TestCt);
 
         Assert.Equal(
             "Some files were not linked. Whisparr does not have their scenes.",
-            line);
+            Assert.Single(progress.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.Empty(host.TreeLinks.Links);
         Assert.DoesNotContain(
             host.Client.Verbs,
@@ -124,6 +127,25 @@ public sealed class SceneLinkRouteTests
     }
 
     [Fact]
+    public async Task ARunThatCannotReadTheMetadataSourceSaysNoFilesWereLinked()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadMetadataSourceAsync),
+            RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""));
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await LinkAsync(host, coveId);
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+
+        Assert.Equal(
+            "No files were linked. Cove could not read which metadata source Whisparr uses.",
+            failure.Message);
+    }
+
+    [Fact]
     public async Task ARunWhoseFolderWhisparrRefusedReportsAFailure()
     {
         await using var host = await LinkingHost();
@@ -141,6 +163,31 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(
             "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.",
             Assert.Single(progress.Summaries));
+    }
+
+    // Cove knows the library path in Whisparr, so the setup is ready. The file gets its link and
+    // Whisparr cannot take it.
+    [Fact]
+    public async Task ASceneInALibraryPathWithNoRootFolderReportsAFailureAndNamesThePath()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.ReadRootFoldersAsync),
+            RecordingWhisparrClient.Json(200, """[{"id":1,"path":"/media","accessible":true}]"""));
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        await host.ShareTheLibraryMountAsync();
+        Assert.Null((await host.SaveFolderMappingAsync(CoveRoot, CoveRoot)).Refusal);
+        await LinkAsync(host, coveId);
+        var progress = new RecordingJobProgress();
+
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(
+            "1 folder created, 1 file linked, 0 imported by Whisparr. Whisparr has no root folder for "
+                + "/config/library. Add one in Whisparr's Settings → Media Management.",
+            Assert.Single(progress.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     [Fact]

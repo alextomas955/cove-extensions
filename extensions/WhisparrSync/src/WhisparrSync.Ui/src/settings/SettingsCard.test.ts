@@ -5,9 +5,26 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { SettingsCard, type SettingsCardProps } from "./SettingsCard";
+import type { AddChoiceControl } from "./useAddChoices";
+
+const PROFILE: AddChoiceControl = {
+  field: {
+    value: "",
+    options: [
+      { value: "", label: "Any (default)" },
+      { value: "4", label: "HD-1080p" },
+    ],
+    disabled: false,
+    problem: null,
+    note: null,
+  },
+  choose: () => undefined,
+};
 
 function card(overrides: Partial<SettingsCardProps> = {}) {
   return createElement(SettingsCard, {
+    addChoices: { qualityProfile: PROFILE, rootFolder: null },
+    whisparrBase: "http://whisparr:6969",
     behavior: "add",
     onBehaviorChange: () => undefined,
     linkAfterScan: false,
@@ -19,6 +36,54 @@ function card(overrides: Partial<SettingsCardProps> = {}) {
 }
 
 afterEach(cleanup);
+
+test("the quality profile is chosen from its list", async () => {
+  const chosen = vi.fn();
+  render(
+    card({
+      addChoices: { qualityProfile: { ...PROFILE, choose: chosen }, rootFolder: null },
+    }),
+  );
+  const profile = screen.getByRole("combobox", {
+    name: "Quality profile",
+    description:
+      "Cove adds studios, performers and scenes with this profile. Those already in Whisparr do not change.",
+  });
+
+  await userEvent.selectOptions(profile, "HD-1080p");
+  expect(chosen).toHaveBeenCalledExactlyOnceWith("4");
+});
+
+test("what is wrong with the root folder describes its list, and a link opens the page that changes it", () => {
+  render(
+    card({
+      addChoices: {
+        qualityProfile: PROFILE,
+        rootFolder: {
+          field: {
+            value: "/films",
+            options: [{ value: "/films", label: "/films - no longer in Whisparr", disabled: true }],
+            disabled: false,
+            problem: "Choose another root folder.",
+            note: "Add or remove root folders in Whisparr's Settings → Media Management.",
+          },
+          choose: () => undefined,
+        },
+      },
+    }),
+  );
+
+  expect(
+    screen.getByRole("combobox", {
+      name: "Root folder for new studios and performers",
+      description: /Choose another root folder[.]/,
+    }).textContent,
+  ).toBe("/films - no longer in Whisparr");
+  expect(
+    screen.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's Settings → Media Management/ })
+      .href,
+  ).toBe("http://whisparr:6969/settings/mediamanagement");
+});
 
 test("each replacement choice says what the scene plays, and choosing one reports it", async () => {
   const chosen = vi.fn();

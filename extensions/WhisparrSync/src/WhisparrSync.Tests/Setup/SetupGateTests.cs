@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -14,6 +15,31 @@ public sealed class SetupGateTests
         + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // A run has only its one line. Where Whisparr is off, no setting has to change.
+    [Theory]
+    [InlineData(
+        SetupFailureReason.Unreachable,
+        "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.")]
+    [InlineData(
+        SetupFailureReason.KeyRejected,
+        "Nothing was changed. Whisparr Sync setup is not finished. The Whisparr connection check "
+            + "failed. Finish the setup in Settings → Extensions → Whisparr Sync.")]
+    public async Task ARunSaysThatWhisparrIsOffOnlyWhereItGaveNoAnswer(
+        SetupFailureReason reason, string expected)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.Forget();
+        (await PostAsync(host, "sync/run", "{}")).EnsureSuccessStatusCode();
+        host.Whisparr.Unreachable = reason is SetupFailureReason.Unreachable;
+        host.Whisparr.Answering = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
+        await host.RunJobsAsync();
+
+        var run = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal((JobStatus.Failed, expected), (run.Status, run.Error));
+        Assert.Empty(host.Whisparr.Writes);
+    }
 
     // One route from each refusal vocabulary: an entity verb, a linking run, a scene verb, a Missing
     // card verb, the library run and a selection job.

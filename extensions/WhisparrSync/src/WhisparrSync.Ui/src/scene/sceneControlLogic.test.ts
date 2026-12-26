@@ -126,7 +126,7 @@ describe("the notice on a file Whisparr lacks", () => {
       "Link it so that Whisparr knows you have this scene. Nothing is downloaded.",
     ],
   ] as const)("says what a missing file means on a %s scene", (state, tone, body) => {
-    expect(fileNotice(view(state, { coveFileNotInWhisparr: true }), false)).toEqual({
+    expect(fileNotice(view(state, { coveFileNotInWhisparr: true }), null)).toEqual({
       tone,
       text: { title: "Whisparr does not have your file", body },
     });
@@ -134,7 +134,7 @@ describe("the notice on a file Whisparr lacks", () => {
 
   // Whisparr can keep the entry of a scene it excludes, so the read names the missing file there.
   it("is not drawn on an excluded scene", () => {
-    expect(fileNotice(view("excluded", { coveFileNotInWhisparr: true }), false)).toBeNull();
+    expect(fileNotice(view("excluded", { coveFileNotInWhisparr: true }), null)).toBeNull();
   });
 });
 
@@ -160,6 +160,7 @@ function pressed(over: Partial<SceneActionOutcome> = {}): SceneActionOutcome {
     failed: false,
     refusal: null,
     goneChoice: null,
+    libraryPath: null,
     source: null,
     searchIsWithWhisparr: false,
     ...over,
@@ -208,7 +209,7 @@ describe("the line after a press", () => {
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
     [
       "noRootFolderInThisLibraryPath",
-      "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
     ],
     [
       "chosenQualityProfileGone",
@@ -226,7 +227,8 @@ describe("the line after a press", () => {
     ["sceneIsAlreadyExcluded", null],
     ["sceneIsAlreadyInThatState", null],
   ])("states a %s refusal as %j", (refusal, sentence) => {
-    expect(actionLine(pressed({ refusal, goneChoice: "Any 1080p" }))).toEqual(
+    const names = { goneChoice: "Any 1080p", libraryPath: "/archive" };
+    expect(actionLine(pressed({ refusal, ...names }))).toEqual(
       sentence === null ? null : { sentence, failed: true },
     );
   });
@@ -292,6 +294,12 @@ describe("the line after Link my file", () => {
     [
       "a run that left the file unlinked",
       { run: { state: "ended", tone: "problem", line: "No files were linked." } },
+      "No files were linked.",
+      true,
+    ],
+    [
+      "a run that failed",
+      { run: { state: "ended", tone: "failed", line: "No files were linked." } },
       "No files were linked.",
       true,
     ],

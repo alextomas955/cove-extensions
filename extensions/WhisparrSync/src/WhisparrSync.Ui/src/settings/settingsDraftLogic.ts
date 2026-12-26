@@ -8,17 +8,21 @@
 import type {
   KeyWriteSignal,
   PerformersInWhisparr,
+  QualityProfileChoice,
   UpgradeBehavior,
   WhisparrSyncConnectionSaveRequest,
   WhisparrSyncSettingsSaveRequest,
   WhisparrSyncSettingsView,
 } from "../wire";
 import {
+  addChoicesNotSaved,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   FIELD_NAME_ADDRESS,
   FIELD_NAME_API_KEY,
   FIELD_NAME_LINK_AFTER_SCAN,
   FIELD_NAME_PERFORMERS,
+  FIELD_NAME_QUALITY_PROFILE,
+  FIELD_NAME_ROOT_FOLDER,
   FIELD_NAME_UPGRADE_BEHAVIOR,
   FIELD_NAME_WEB_ADDRESS,
   SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS,
@@ -36,6 +40,12 @@ export interface SettingsDraft {
   readonly keyCleared: boolean;
   /** Where a browser opens Whisparr. Blank means the address above. */
   readonly webAddress: string;
+  /** What an add asks for, or null for the default. */
+  readonly qualityProfile: QualityProfileChoice | null;
+  /** Where Whisparr puts what Cove has no files of, or null for the default. */
+  readonly rootFolder: string | null;
+  /** The Whisparr whose lists either choice was made from, or null while neither is an edit. */
+  readonly addChoicesAddress: string | null;
   readonly upgradeBehavior: UpgradeBehavior;
   readonly linkAfterScan: boolean;
   readonly performersInWhisparr: PerformersInWhisparr;
@@ -46,6 +56,8 @@ export type UnsavedField =
   | "address"
   | "apiKey"
   | "webAddress"
+  | "qualityProfile"
+  | "rootFolder"
   | "upgradeBehavior"
   | "linkAfterScan"
   | "performersInWhisparr";
@@ -55,6 +67,8 @@ const FIELD_ORDER: readonly UnsavedField[] = [
   "address",
   "apiKey",
   "webAddress",
+  "qualityProfile",
+  "rootFolder",
   "upgradeBehavior",
   "linkAfterScan",
   "performersInWhisparr",
@@ -64,6 +78,8 @@ const FIELD_NAMES: Record<UnsavedField, string> = {
   address: FIELD_NAME_ADDRESS,
   apiKey: FIELD_NAME_API_KEY,
   webAddress: FIELD_NAME_WEB_ADDRESS,
+  qualityProfile: FIELD_NAME_QUALITY_PROFILE,
+  rootFolder: FIELD_NAME_ROOT_FOLDER,
   upgradeBehavior: FIELD_NAME_UPGRADE_BEHAVIOR,
   linkAfterScan: FIELD_NAME_LINK_AFTER_SCAN,
   performersInWhisparr: FIELD_NAME_PERFORMERS,
@@ -76,6 +92,9 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
     apiKey: "",
     keyCleared: false,
     webAddress: view.webAddress,
+    qualityProfile: view.qualityProfile,
+    rootFolder: view.rootFolder,
+    addChoicesAddress: null,
     upgradeBehavior: view.upgradeBehavior,
     linkAfterScan: view.linkAfterScan,
     performersInWhisparr: view.performersInWhisparr,
@@ -93,15 +112,21 @@ export function isFirstRun({ connection }: WhisparrSyncSettingsView): boolean {
  * The members a save would write. An address that differs from the stored one only by the letter
  * case of its scheme or host, or by a trailing separator, is not one of them. The web address
  * follows the same rule.
+ *
+ * Neither the quality profile nor the root folder is one while the address is, because the server
+ * clears both with the address they were chosen under.
  */
 export function unsavedFields(
   view: WhisparrSyncSettingsView,
   draft: SettingsDraft,
 ): readonly UnsavedField[] {
+  const address = isAddressEdit(view.connection.address, draft.address);
   const differs: Record<UnsavedField, boolean> = {
-    address: isAddressEdit(view.connection.address, draft.address),
+    address,
     apiKey: draft.keyCleared || draft.apiKey !== "",
     webAddress: isAddressEdit(view.webAddress, draft.webAddress),
+    qualityProfile: !address && draft.qualityProfile?.id !== view.qualityProfile?.id,
+    rootFolder: !address && draft.rootFolder !== view.rootFolder,
     upgradeBehavior: draft.upgradeBehavior !== view.upgradeBehavior,
     linkAfterScan: draft.linkAfterScan !== view.linkAfterScan,
     performersInWhisparr: draft.performersInWhisparr !== view.performersInWhisparr,
@@ -115,6 +140,17 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
     return "";
   }
   return unsavedFieldsSentence(fields.map((field) => FIELD_NAMES[field]));
+}
+
+/** What a save says it left out, where the server did not take the choices in `body`. */
+export function refusedChoicesSummary({
+  qualityProfile,
+  rootFolder,
+}: WhisparrSyncSettingsSaveRequest): string {
+  return addChoicesNotSaved([
+    ...(qualityProfile == null ? [] : ["quality profile"]),
+    ...(rootFolder == null ? [] : ["root folder"]),
+  ]);
 }
 
 /**
@@ -141,7 +177,8 @@ export function saveUnavailability(
  *
  * The connection is sent only when its address or its key is unsaved, so a save of some other field
  * leaves the stored connection alone. A blank key field is a request to keep the stored key, and
- * the key never travels on either of the other two signals.
+ * the key never travels on either of the other two signals. The default quality profile is sent as an
+ * id below one and the default root folder as a blank, which clear what is stored.
  */
 export function writeRequestFor(
   view: WhisparrSyncSettingsView,
@@ -157,11 +194,16 @@ export function writeRequestFor(
           apiKey: keyWrite === "replace" ? draft.apiKey : null,
         }
       : null;
+  const choosesProfile = unsaved.includes("qualityProfile");
+  const choosesRootFolder = unsaved.includes("rootFolder");
 
   return {
     connection,
     upgradeBehavior: unsaved.includes("upgradeBehavior") ? draft.upgradeBehavior : null,
     webAddress: unsaved.includes("webAddress") ? draft.webAddress : null,
+    qualityProfile: choosesProfile ? (draft.qualityProfile ?? { id: 0, name: "" }) : null,
+    rootFolder: choosesRootFolder ? (draft.rootFolder ?? "") : null,
+    addChoicesAddress: choosesProfile || choosesRootFolder ? draft.addChoicesAddress : null,
     linkAfterScan: unsaved.includes("linkAfterScan") ? draft.linkAfterScan : null,
     performersInWhisparr: unsaved.includes("performersInWhisparr")
       ? draft.performersInWhisparr
