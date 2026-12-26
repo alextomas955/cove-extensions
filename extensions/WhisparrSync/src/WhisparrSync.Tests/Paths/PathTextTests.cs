@@ -22,4 +22,12 @@ public sealed class PathTextTests
     [InlineData("G:/Downloads/P", "")]
     public void AFolderBesideOrAboveARootIsNotContainedByIt(string folder, string root)
         => Assert.False(PathText.IsAtOrBelow(folder, root));
+
+    // A Whisparr on Windows spells its folders with the other separator.
+    [Theory]
+    [InlineData(@"D:\Media\A Studio", "A Studio")]
+    [InlineData("/media/A Studio/", "A Studio")]
+    [InlineData("scene.mp4", "scene.mp4")]
+    public void TheLastPartOfAPathIsReadFromEitherSpelling(string path, string leaf)
+        => Assert.Equal(leaf, PathText.LeafOf(path));
 }
