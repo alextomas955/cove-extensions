@@ -29,7 +29,10 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
 
-const CALLBACK = callbackView();
+const CALLBACK = callbackView({
+  coveAddress: "http://cove:5073",
+  secretHeader: "X-Cove-Whisparr-Sync-Secret",
+});
 
 beforeEach(() => {
   resetHost();

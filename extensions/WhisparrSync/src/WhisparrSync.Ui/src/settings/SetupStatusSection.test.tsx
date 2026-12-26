@@ -38,6 +38,7 @@ const SETTINGS: WhisparrSyncSettingsView = {
 };
 
 const REGISTERED = callbackView({
+  coveAddress: "http://cove:5073",
   lastEventSecretPosition: "outOfBand",
   lastImportAtUtc: "2026-12-01T08:58:00Z",
 });

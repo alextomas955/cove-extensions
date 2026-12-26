@@ -29,7 +29,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test("Copy URL copies the address without the secret, and the header value is the secret", async () => {
-  onRoute("GET", "callback/status", callbackView());
+  onRoute(
+    "GET",
+    "callback/status",
+    callbackView({
+      registeredAddress: "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
+      secret: "6d1f3a9c88b24e07",
+    }),
+  );
   const hook = renderHook(() => useRegistration(), {
     wrapper: ({ children }) => withQueryClient(children),
   });

@@ -10,6 +10,8 @@ import type { UseRegistration } from "./useRegistration";
 import { WebhookForm } from "./WebhookForm";
 
 const REGISTERED = callbackView({
+  secretHeader: "X-Cove-Whisparr-Sync-Secret",
+  secret: "6d1f3a9c88b24e07",
   lastEventSecretPosition: "outOfBand",
   lastImportAtUtc: "2026-12-12T09:20:00Z",
 });
