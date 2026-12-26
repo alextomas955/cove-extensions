@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -21,14 +22,13 @@ public sealed partial class WhisparrSync
 {
     private void MapMissingTrackEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(MissingTrackRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, MissingEntryAccess entry,
              CancellationToken ct)
                 => AddEntityAsync(route, request, principal, whisparr, entry, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -48,7 +48,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

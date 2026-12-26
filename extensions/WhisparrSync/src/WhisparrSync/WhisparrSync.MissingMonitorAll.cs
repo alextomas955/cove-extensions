@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -17,7 +18,7 @@ public sealed partial class WhisparrSync
 {
     private void MapMissingMonitorAllEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(MissingMonitorAllRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/monitor-all",
             ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
@@ -25,11 +26,10 @@ public sealed partial class WhisparrSync
                     route, new MissingMarkAll(narrowing, MissingBulkVerb.Monitor),
                     principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorAllMissing")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(MissingUnmonitorAllRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/unmonitor-all",
             ([AsParameters] EntityRoute route, [AsParameters] MissingListNarrowing narrowing,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
@@ -37,8 +37,7 @@ public sealed partial class WhisparrSync
                     route, new MissingMarkAll(narrowing, MissingBulkVerb.Unmonitor),
                     principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncUnmonitorAllMissing")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -56,7 +55,7 @@ public sealed partial class WhisparrSync
         var (_, coveId) = route;
         var ((q, filters), verb) = marking;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

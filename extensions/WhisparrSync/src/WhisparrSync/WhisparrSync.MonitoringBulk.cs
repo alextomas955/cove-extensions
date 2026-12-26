@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
@@ -15,12 +16,11 @@ public sealed partial class WhisparrSync
 {
     private void MapMonitoringBulkEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(BulkMonitorRoute,
+        endpoints.MapPost("/entities/bulk-monitor",
             (MonitorBulkRequest request, ICurrentPrincipalAccessor principal, BackgroundWork work)
                 => BulkMonitorEnqueue(request, principal, work))
             .WithName("WhisparrSyncBulkMonitor")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -31,7 +31,7 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes, _) = work;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

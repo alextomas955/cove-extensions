@@ -16,12 +16,15 @@ public static class CallbackAddress
     /// <summary>The query parameter a hand-pasted address carries its secret in.</summary>
     public const string SecretQueryParameter = "s";
 
+    /// <summary>The callback route, below what every route of this extension starts with.</summary>
+    internal const string Route = "/callback";
+
     /// <summary>The route this extension mounts the inbound callback on, relative to the host root.</summary>
     /// <exception cref="ArgumentException"><paramref name="extensionId"/> is empty or whitespace.</exception>
     public static string RouteFor(string extensionId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(extensionId);
-        return "/api/extensions/" + extensionId + "/callback";
+        return ExtensionIdentity.RouteBaseOf(extensionId) + Route;
     }
 
     /// <summary>

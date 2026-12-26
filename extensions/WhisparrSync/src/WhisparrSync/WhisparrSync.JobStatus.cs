@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 
@@ -15,13 +16,12 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // Every run this extension enqueues, whichever route started it.
-    private void MapJobStatusEndpoints(IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet(JobStatusRoute,
+    private static void MapJobStatusEndpoints(IEndpointRouteBuilder endpoints)
+        => endpoints.MapGet("/job-status/{jobId}",
             (string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
                 => BulkJobStatusOf(jobId, principal, jobs, extension))
             .WithName("WhisparrSyncGetJobStatus")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
     // How a run over one entity is named in Cove's job list: by the name the library gives it, or by
     // its kind where the library holds no such entity.
@@ -51,7 +51,7 @@ public sealed partial class WhisparrSync
     private static Results<Ok<BulkJobStatus>, NotFound, ForbiddenProblem> BulkJobStatusOf(
         string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

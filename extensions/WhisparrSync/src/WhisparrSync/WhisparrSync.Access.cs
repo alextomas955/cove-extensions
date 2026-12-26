@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync;
@@ -13,18 +14,17 @@ public sealed partial class WhisparrSync
 {
     // The host gives an extension's UI no way to read the account's permissions, so the server
     // answers with the same check its own routes make.
-    private void MapAccessEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapAccessEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(AccessRoute, (ICurrentPrincipalAccessor principal) => ReadAccess(principal))
+        endpoints.MapGet("/access", (ICurrentPrincipalAccessor principal) => ReadAccess(principal))
             .WithName("WhisparrSyncGetAccess")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
     private static Results<Ok<AccessView>, ForbiddenProblem> ReadAccess(ICurrentPrincipalAccessor principal)
-        => HasReadPermission(principal)
+        => RoutePermissions.MayRead(principal)
             ? TypedResults.Ok(new AccessView(
-                HasConfigurePermission(principal),
+                RoutePermissions.MayConfigure(principal),
                 principal.Current!.Has(Permissions.SystemSettingsWrite)))
             : new ForbiddenProblem();
 }

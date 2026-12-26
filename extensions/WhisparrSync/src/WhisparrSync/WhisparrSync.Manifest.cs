@@ -17,7 +17,7 @@ public sealed partial class WhisparrSync
     // mounts cannot drift apart. The host fills in only {entityId}; the mapped route names it
     // {coveId} for the binding every entity route shares.
     private string MissingCountEndpointFor(string kind)
-        => MissingCountRoute
+        => (Identity.RouteBase + MissingCountRoute)
             .Replace("{kind}", kind, StringComparison.Ordinal)
             .Replace("{coveId}", "{entityId}", StringComparison.Ordinal);
 

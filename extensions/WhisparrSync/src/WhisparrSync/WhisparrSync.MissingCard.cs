@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -18,36 +19,33 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapMissingCardEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapMissingCardEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(MissingSceneMonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
              MissingEntryAccess entry, CancellationToken ct)
                 => MonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(MissingSceneUnmonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
              MissingEntryAccess entry, CancellationToken ct)
                 => UnmonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncUnmonitorMissingScene")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(MissingSceneSearchRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/search",
             ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
              [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
                 => SearchMissingSceneAsync(addressed, principal, authz, whisparr, cache, ct))
             .WithName("WhisparrSyncSearchMissingScene")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -69,7 +67,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -149,7 +147,7 @@ public sealed partial class WhisparrSync
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -269,7 +267,7 @@ public sealed partial class WhisparrSync
         var route = new EntityRoute(kind, coveId);
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

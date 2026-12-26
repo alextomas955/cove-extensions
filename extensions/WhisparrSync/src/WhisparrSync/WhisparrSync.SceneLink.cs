@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
@@ -17,14 +18,13 @@ public sealed partial class WhisparrSync
 {
     private void MapSceneLinkEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(SceneLinkFileRoute,
+        endpoints.MapPost("/scene/{coveId}/link-file",
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
              LibraryCardIdentityPort sceneCards, BackgroundWork work, CancellationToken ct)
                 => LinkSceneFileAsync(
                     coveId, principal, whisparr, sceneCards, work, ct))
             .WithName("WhisparrSyncLinkSceneFile")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -39,7 +39,7 @@ public sealed partial class WhisparrSync
             BackgroundWork work,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

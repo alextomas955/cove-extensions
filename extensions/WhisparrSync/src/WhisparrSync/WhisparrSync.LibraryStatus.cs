@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -17,17 +18,16 @@ public sealed partial class WhisparrSync
     // One rendered page, the figure Cove's list pages default perPage to.
     private const int MaxLibraryStatusIds = 40;
 
-    private void MapLibraryStatusEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapLibraryStatusEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(LibraryStatusRoute,
+        endpoints.MapPost("/library/{kind}/status",
             (string kind, LibraryStatusRequest request, ICurrentPrincipalAccessor principal,
              WhisparrAccess whisparr,
              LibraryStatusPort cards, LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => ReadLibraryStatusAsync(
                     kind, request, principal, whisparr, cards, sceneCards, ct))
             .WithName("WhisparrSyncGetLibraryStatus")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
     // One row per requested identifier, in the order requested. The row count is the caller's and
@@ -42,7 +42,7 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasReadPermission(principal))
+        if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
         }

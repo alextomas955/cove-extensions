@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
@@ -23,7 +24,7 @@ public sealed partial class WhisparrSync
             IExtensionServiceScopeFactory scopes,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -106,7 +107,7 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -131,7 +132,7 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -159,7 +160,7 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -243,7 +244,7 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -303,7 +304,7 @@ public sealed partial class WhisparrSync
             LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

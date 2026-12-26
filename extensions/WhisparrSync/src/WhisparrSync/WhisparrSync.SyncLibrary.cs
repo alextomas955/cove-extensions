@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
@@ -16,6 +17,8 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
+    private const string SyncPreviewRoute = "/sync/preview";
+
     private readonly Lock _syncRunGate = new();
 
     private void MapSyncLibraryEndpoints(IEndpointRouteBuilder endpoints)
@@ -27,8 +30,7 @@ public sealed partial class WhisparrSync
                 => EnqueueSyncPreviewAsync(
                     principal, work, whisparr, ct))
             .WithName("WhisparrSyncStartSyncPreview")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         endpoints.MapGet(SyncPreviewRoute,
             (ICurrentPrincipalAccessor principal, IJobService jobs, SyncPreviewCache counts,
@@ -37,16 +39,14 @@ public sealed partial class WhisparrSync
                 => ReadSyncPreviewAsync(
                     principal, jobs, counts, whisparr, ct))
             .WithName("WhisparrSyncGetSyncPreview")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost(SyncRunRoute,
+        endpoints.MapPost("/sync/run",
             (SyncRunRequest? request, ICurrentPrincipalAccessor principal, BackgroundWork work,
              SyncPreviewCache counts)
                 => EnqueueSyncRun(request, principal, work, counts))
             .WithName("WhisparrSyncStartSyncRun")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -63,7 +63,7 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes, _) = work;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -97,7 +97,7 @@ public sealed partial class WhisparrSync
         WhisparrAccess whisparr,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -137,7 +137,7 @@ public sealed partial class WhisparrSync
     {
         var (jobs, scopes, _) = work;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

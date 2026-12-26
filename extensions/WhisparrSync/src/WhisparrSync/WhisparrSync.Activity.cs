@@ -6,23 +6,23 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using static WhisparrSync.Whisparr.WhisparrPayloadReader;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
-using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapActivityEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapActivityEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(ActivityRoute,
+        endpoints.MapGet("/activity",
             (ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
                 => ReadActivityAsync(principal, whisparr, ct))
             .WithName("WhisparrSyncGetActivity")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
     // The instance's queue status answers counts rather than rows, so the read stays one small
@@ -30,7 +30,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<WhisparrActivityView>, ForbiddenProblem>> ReadActivityAsync(
         ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
     {
-        if (!HasReadPermission(principal))
+        if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
         }

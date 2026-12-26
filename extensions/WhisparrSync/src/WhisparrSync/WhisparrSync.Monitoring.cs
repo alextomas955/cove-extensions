@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -17,53 +18,48 @@ public sealed partial class WhisparrSync
 {
     private void MapMonitoringEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(MonitoringReadRoute,
+        endpoints.MapGet("/entity/{kind}/{coveId}/monitoring",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => ReadEntityMonitoringAsync(
                     route, principal, whisparr, identities, ct))
             .WithName("WhisparrSyncGetMonitoring")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
-        endpoints.MapPost(MonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/monitor",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => MonitorEntityAsync(
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncMonitor")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(UnmonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/unmonitor",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => UnmonitorEntityAsync(
                     route, principal, whisparr, identities, ct))
             .WithName("WhisparrSyncUnmonitor")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(SearchAllMonitoredRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/search-all-monitored",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              CancellationToken ct)
                 => SearchAllMonitoredEntityAsync(
                     route, principal, whisparr, identities, ct))
             .WithName("WhisparrSyncSearchAllMonitored")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(MonitorScopeRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/scope",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities, BackgroundWork work, CancellationToken ct)
                 => SetMonitorScopeAsync(
                     route, request, principal, whisparr, identities, work, ct))
             .WithName("WhisparrSyncSetMonitorScope")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -83,7 +79,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasReadPermission(principal))
+        if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
         }
@@ -128,7 +124,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -187,7 +183,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -270,7 +266,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -346,7 +342,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

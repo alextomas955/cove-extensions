@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
@@ -17,15 +18,14 @@ public sealed partial class WhisparrSync
 {
     private void MapMissingBulkEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(MissingBulkMonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/bulk-monitor",
             ([AsParameters] EntityRoute route, MissingBulkRequest request,
              ICurrentPrincipalAccessor principal, [FromServices] IAuthorizationService authz,
              BackgroundWork work, WhisparrAccess whisparr, CancellationToken ct)
                 => EnqueueMissingBulkMonitorAsync(
                     route, request, principal, authz, work, whisparr, ct))
             .WithName("WhisparrSyncMonitorMissingSelection")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -43,7 +43,7 @@ public sealed partial class WhisparrSync
     {
         var (_, coveId) = route;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

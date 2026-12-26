@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -30,31 +31,28 @@ public sealed partial class WhisparrSync
         // The one route of this extension that answers a caller holding no Cove permission, declared
         // with the SDK's own convention. An endpoint declaring no convention also admits an anonymous
         // caller, but silently and with a host warning.
-        endpoints.MapPost(CallbackRoute,
+        endpoints.MapPost(CallbackAddress.Route,
             (HttpContext http, IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => CallbackAsync(http, scopes, _log, ct))
             .WithName("WhisparrSyncImportCallback")
-            .WithTags(WireTag)
             .AllowCoveAnonymous();
 
-        endpoints.MapPost(CallbackRegisterRoute,
+        endpoints.MapPost(CallbackAddress.Route + "/register",
             (RegisterCallbackRequest request, HttpContext http, ICurrentPrincipalAccessor principal,
              CallbackAddressing addressing, CallbackRegistering registering, CancellationToken ct)
                 => RegisterCallbackAsync(
                     request, http, principal, Id, addressing, registering, ct))
             .WithName("WhisparrSyncRegisterCallback")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresConnection()
             .DropsSetupReading();
 
-        endpoints.MapGet(CallbackStatusRoute,
+        endpoints.MapGet(CallbackAddress.Route + "/status",
             (HttpContext http, ICurrentPrincipalAccessor principal,
              CallbackAddressing addressing, CancellationToken ct)
                 => ReadCallbackStatusAsync(http, principal, Id, addressing, ct))
             .WithName("WhisparrSyncGetCallbackStatus")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
     }
 
     // Authenticated by a secret this product minted, the caller being another application rather
@@ -248,7 +246,7 @@ public sealed partial class WhisparrSync
         CallbackRegistering registering,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -333,7 +331,7 @@ public sealed partial class WhisparrSync
         CallbackAddressing addressing,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

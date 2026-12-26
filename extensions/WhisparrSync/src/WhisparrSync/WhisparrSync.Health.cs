@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
@@ -13,14 +14,13 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapHealthEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapHealthEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(HealthRoute,
+        endpoints.MapGet("/whisparr-health",
             (ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
                 => ReadHealthAsync(principal, whisparr, ct))
             .WithName("WhisparrSyncGetWhisparrHealth")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
     // Nothing is cached: the instance re-runs its checks on its own schedule, and the page states
@@ -28,7 +28,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<WhisparrHealthView>, ForbiddenProblem>> ReadHealthAsync(
         ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, CancellationToken ct)
     {
-        if (!HasReadPermission(principal))
+        if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
         }
