@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace WhisparrSync.Whisparr;
 
 /// <summary>
@@ -26,36 +24,10 @@ public sealed record WhisparrStatusDocument(
     /// classification, which has a kind for it, not an error.
     /// </remarks>
     public static WhisparrStatusDocument? Parse(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
-            return new WhisparrStatusDocument(
-                TextOf(root, "version"),
-                TextOf(root, "branch"),
-                TextOf(root, "appName"));
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    // A member of any other JSON kind reads as absent rather than as its ToString(): a number where
-    // a version string belongs is not a version that can be compared.
-    private static string? TextOf(JsonElement root, string name)
-        => root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
+        => WhisparrPayloadReader.ObjectIn(json) is { } status
+            ? new WhisparrStatusDocument(
+                WhisparrPayloadReader.Text(status, "version"),
+                WhisparrPayloadReader.Text(status, "branch"),
+                WhisparrPayloadReader.Text(status, "appName"))
             : null;
 }
