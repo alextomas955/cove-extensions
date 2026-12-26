@@ -137,12 +137,15 @@ internal sealed class ImportCore(
         // Before the import. The host announces it, and Renamer can then be moving the item's other
         // files, which are at neither path for a moment.
         var deleted = await DeletedBesideAsync(libraryPath, repointedTo, ct).ConfigureAwait(false);
-        var imported = await library.ImportVideoAsync(libraryPath, repointedTo, ct)
-            .ConfigureAwait(false);
-        if (await HostRefusedAsync(candidate, reading, imported, ct).ConfigureAwait(false)
-            is { } declined)
+        if (await library.ImportVideoAsync(libraryPath, repointedTo, ct).ConfigureAwait(false)
+            is not { } imported)
         {
-            return declined;
+            return await RefusedAsync(
+                candidate,
+                reading,
+                ImportOutcome.RefusedHostRefusedFile,
+                ImportRefusalCause.Unreadable,
+                ct).ConfigureAwait(false);
         }
 
         await SettleAsync(reading, imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
@@ -249,14 +252,13 @@ internal sealed class ImportCore(
         }
 
         var detailsSaved = identity is { } named
-            && imported.VideoId is { } item
-            && await StampAndEnrichAsync(named, item, ct).ConfigureAwait(false);
+            && await StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
 
-        if (imported is { VideoId: { } holder, FileId: { } added })
+        if (imported.FileId is { } added)
         {
             await FollowUpAsync(
                     reading,
-                    new TakenFile(holder, added, repointedTo is null, detailsSaved),
+                    new TakenFile(imported.VideoId, added, repointedTo is null, detailsSaved),
                     identity,
                     ct)
                 .ConfigureAwait(false);
@@ -526,30 +528,6 @@ internal sealed class ImportCore(
                 .ConfigureAwait(false)
             : null;
     }
-
-    private async Task<ImportOutcome?> HostRefusedAsync(
-        ImportCandidate candidate,
-        PathCandidateReading reading,
-        LibraryImport imported,
-        CancellationToken ct)
-        => imported.Outcome switch
-        {
-            LibraryImportOutcome.ServiceUnavailable => await RefusedAsync(
-                    candidate,
-                    reading,
-                    ImportOutcome.RefusedHostImportUnavailable,
-                    ImportRefusalCause.ImportUnavailable,
-                    ct)
-                .ConfigureAwait(false),
-            LibraryImportOutcome.HostRefused => await RefusedAsync(
-                    candidate,
-                    reading,
-                    ImportOutcome.RefusedHostRefusedFile,
-                    ImportRefusalCause.Unreadable,
-                    ct)
-                .ConfigureAwait(false),
-            _ => null,
-        };
 
     // Logged where the outcome is decided rather than at each return, so every refusal is reported
     // once. The root is logged and not the offending path, which is a caller-supplied string.

@@ -99,10 +99,6 @@ export const IMPORT_REASONS: Record<ImportRefusalCause | "noSceneId", ImportReas
     heading: "Cove had no library path",
     nextStep: "Add one in Settings → Library → Paths & Storage.",
   },
-  importUnavailable: {
-    heading: "Cove's import was not available",
-    nextStep: "If Try again fails, run a library scan.",
-  },
   ambiguousIdentity: {
     heading: "More than one video has the scene's ID",
     nextStep: "Select those videos on the Videos page, then select Merge.",

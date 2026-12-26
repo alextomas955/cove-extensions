@@ -69,9 +69,6 @@ public enum ImportRefusalCause
     /// <summary>Cove declares no library folder to look under.</summary>
     NoLibraryFolders,
 
-    /// <summary>Cove's own import could not be reached from this extension.</summary>
-    ImportUnavailable,
-
     /// <summary>More than one library item carries the identifier the delivery named.</summary>
     AmbiguousIdentity,
 

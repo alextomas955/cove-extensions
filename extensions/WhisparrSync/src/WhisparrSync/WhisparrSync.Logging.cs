@@ -4,14 +4,6 @@ using WhisparrSync.Import;
 
 namespace WhisparrSync;
 
-public sealed partial class WhisparrSync
-{
-    [LoggerMessage(
-        EventId = 2000, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the host supplied no Cove configuration; nothing measured from it can be resolved")]
-    private partial void LogNoCoveConfiguration();
-}
-
 // No template here takes an API key or an address: an address may carry credentials in its
 // user-info, and a log sink is durable and readable. A host name carries none and is enough to
 // diagnose an outbound failure.
@@ -117,11 +109,6 @@ internal static partial class WhisparrSyncLog
         EventId = 2109, Level = LogLevel.Information,
         Message = "[WhisparrSync] a follow-up scan over {Count} imported files was dropped at shutdown")]
     internal static partial void FollowUpBatchDropped(ILogger logger, int count);
-
-    [LoggerMessage(
-        EventId = 2110, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] no follow-up scan could be started over {Count} imported files")]
-    internal static partial void FollowUpScanUnavailable(ILogger logger, int count);
 
     // The source's registrable domain, never its address: a domain carries no credential.
     [LoggerMessage(

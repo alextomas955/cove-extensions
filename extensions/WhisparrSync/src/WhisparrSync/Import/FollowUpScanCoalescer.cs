@@ -117,16 +117,13 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         return batch;
     }
 
-    private async Task StartAsync(int[] batch, CoveLibraryPort library, CancellationToken ct)
+    private static async Task StartAsync(int[] batch, CoveLibraryPort library, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(library);
 
         foreach (var files in batch.Chunk(PendingCeiling))
         {
-            if (!await library.StartFollowUpScanAsync(files, ct).ConfigureAwait(false))
-            {
-                WhisparrSyncLog.FollowUpScanUnavailable(log, files.Length);
-            }
+            await library.StartFollowUpScanAsync(files, ct).ConfigureAwait(false);
         }
     }
 }

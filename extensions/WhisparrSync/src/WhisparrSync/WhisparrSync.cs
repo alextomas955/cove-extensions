@@ -1,7 +1,5 @@
-using Cove.Core.Interfaces;
 using Cove.Plugins;
 using Cove.Sdk;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -26,8 +24,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
     // Identity and metadata come from extension.json, which the host applies to this instance
     // (IManifestAware.ApplyManifest) before it reads any of them. The host reads each value straight
     // off the property, so an override declared here overrides the manifest silently.
-
-    private CoveConfiguration? _coveConfig;
 
     // Null until InitializeAsync, which the host calls before it dispatches any event.
     private IServiceScopeFactory? _scopes;
@@ -101,14 +97,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<ReportedRootPort>();
 
-        // Both host services are optional: a container that cannot produce one still builds the
-        // port, and the ingest reports the refusal instead of failing to resolve.
-        services.AddScoped(services => new CoveLibraryPort(
-            services.GetRequiredService<DbContext>(),
-            services.GetService<IScanService>(),
-            services.GetService<IMetadataServerService>(),
-            _coveConfig,
-            _log));
+        services.AddScoped<CoveLibraryPort>();
         // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
         // batch held per scope would be a batch per delivery.
         services.AddSingleton<FollowUpScanCoalescer>();
@@ -161,16 +150,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
     public override async Task InitializeAsync(
         IServiceProvider services, CancellationToken ct = default)
     {
-        // Both are taken with GetService: a host that forwards neither must still load the
-        // extension, and what is missing is reported rather than thrown on.
-        _log = services.GetService<ILogger<WhisparrSync>>() ?? _log;
-        _coveConfig = services.GetService<CoveConfiguration>();
+        _log = services.GetRequiredService<ILogger<WhisparrSync>>();
         _scopes = services.GetRequiredService<IServiceScopeFactory>();
-        if (_coveConfig is null)
-        {
-            LogNoCoveConfiguration();
-        }
-
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 

@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using Cove.Data;
 using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -40,7 +41,8 @@ public sealed class SystemPrincipalTests
         await using var __ = connection;
 
         await SeedAsync(db);
-        var port = new CoveLibraryPort(db, scan: null, metadata: null, config: null, NullLogger.Instance);
+        var port = new CoveLibraryPort(
+            db, scan: null!, metadata: null!, new CoveConfiguration(), NullLogger<CoveLibraryPort>.Instance);
 
         Assert.Empty(db.Model.FindEntityType(typeof(VideoRemoteId))!.GetDeclaredQueryFilters());
 
