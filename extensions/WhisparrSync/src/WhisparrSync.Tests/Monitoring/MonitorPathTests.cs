@@ -107,6 +107,7 @@ public sealed class MonitorPathTests
         { "nothing", MonitorRefusalKind.InstanceDidNotReportTheChange },
         { "a failure", MonitorRefusalKind.InstanceDidNotReportTheChange },
         { "no answer", MonitorRefusalKind.InstanceDidNotReportTheChange },
+        { "an answer that stops part way", MonitorRefusalKind.InstanceDidNotReportTheChange },
         { "an unmonitored studio", MonitorRefusalKind.InstanceDidNotReportTheChange },
         { "another scope", MonitorRefusalKind.InstanceDidNotReportTheChange },
         { "too long an answer", MonitorRefusalKind.AnswerTooLargeToRead },
@@ -125,6 +126,7 @@ public sealed class MonitorPathTests
             "nothing" => new HttpResponseMessage(HttpStatusCode.NotFound),
             "a failure" => WhisparrDouble.Error(),
             "no answer" => WhisparrDouble.Lost(),
+            "an answer that stops part way" => WhisparrDouble.CutShort(),
             "too long an answer" => WhisparrDouble.TooLong(),
             "an unmonitored studio" => Changed("monitored", false),
             _ => Changed("afterDate", null),
@@ -285,6 +287,7 @@ public sealed class MonitorPathTests
     [InlineData("monitor", "GET qualityprofile", false)]
     [InlineData("monitor", "GET rootfolder", false)]
     [InlineData("monitor", "POST studio", false)]
+    [InlineData("monitor", "POST studio", false, true)]
     [InlineData("monitor", "PUT studio/editor")]
     [InlineData("unmonitor", ReadStudio)]
     [InlineData("unmonitor", "PUT studio/editor")]
@@ -293,14 +296,14 @@ public sealed class MonitorPathTests
     [InlineData("add-all-missing", "GET config/metadatasource")]
     [InlineData("add-all-missing", "GET qualityprofile")]
     [InlineData("reflect-owned", "GET config/metadatasource")]
-    public async Task APressThatGetsNoAnswerSaysWhisparrWasNotReached(string verb, string lost, bool held = true)
+    public async Task APressThatGetsNoWholeAnswerSaysWhisparrWasNotReached(
+        string verb, string request, bool held = true, bool stopsPartWay = false)
     {
         await using var host = await ExampleLibrary.StartAsync(held, monitored: verb != "monitor");
         host.Whisparr.MetadataSource["locked"] = false;
         await host.HoldSetupAsync();
-        host.Whisparr.Answering = sent => sent.ToString() == lost
-            ? WhisparrDouble.Lost()
-            : null;
+        Func<HttpResponseMessage> failing = stopsPartWay ? WhisparrDouble.CutShort : WhisparrDouble.Lost;
+        host.Whisparr.Answering = sent => sent.ToString() == request ? failing() : null;
 
         var answered = await host.PostAsync<JsonObject>("entity/studio/1/" + verb, FutureScenes);
 

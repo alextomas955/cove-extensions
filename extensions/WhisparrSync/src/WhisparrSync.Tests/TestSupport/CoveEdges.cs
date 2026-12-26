@@ -156,7 +156,8 @@ internal sealed class CapturedLog : ILoggerProvider
         {
             if (kept)
             {
-                lines.Enqueue((logLevel, formatter(state, exception)));
+                // A sink writes an exception whole after the line that carries it.
+                lines.Enqueue((logLevel, formatter(state, exception) + exception));
             }
         }
     }

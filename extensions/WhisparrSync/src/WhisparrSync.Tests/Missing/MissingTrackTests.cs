@@ -108,7 +108,6 @@ public sealed class MissingTrackTests
     }
 
     [Theory]
-    [InlineData("lost", MissingTrackOutcome.NotStarted)]
     [InlineData("refused", MissingTrackOutcome.Refused)]
     [InlineData("no profile", MissingTrackOutcome.NoAddDefaults)]
     [InlineData("no identifier", MissingTrackOutcome.NoIdentifier)]
@@ -116,12 +115,9 @@ public sealed class MissingTrackTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         var id = failure == "no identifier" ? await host.Library.StudioAsync() : 1;
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "studio") ? failure switch
-        {
-            "lost" => WhisparrDouble.Lost(),
-            "refused" => WhisparrDouble.Error(),
-            _ => null,
-        } : null;
+        host.Whisparr.Answering = sent => failure == "refused" && sent.Is(HttpMethod.Post, "studio")
+            ? WhisparrDouble.Error()
+            : null;
         if (failure == "no profile")
         {
             host.Whisparr.QualityProfiles.Clear();
@@ -132,6 +128,50 @@ public sealed class MissingTrackTests
 
         Assert.Equal(new MissingTrackResult(outcome), result);
         Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    // Whisparr can go off, send its headers and then no more, or send nothing in time.
+    [Theory]
+    [InlineData("POST studio", "lost", nameof(HttpRequestException))]
+    [InlineData("POST studio", "cut short", nameof(IOException))]
+    [InlineData("POST studio", "too late", nameof(TaskCanceledException))]
+    [InlineData("GET qualityprofile", "cut short", nameof(IOException))]
+    [InlineData("GET qualityprofile", "too late", nameof(TaskCanceledException))]
+    [InlineData("GET rootfolder", "cut short", nameof(IOException))]
+    public async Task AnAddThatGetsNoWholeAnswerIsNotStartedAndIsLoggedOnce(
+        string request, string failure, string logged)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        var before = host.Log.Lines.Count;
+        host.Whisparr.Answering = sent => sent.ToString() != request ? null : failure switch
+        {
+            "lost" => WhisparrDouble.Lost(),
+            "cut short" => WhisparrDouble.CutShort(),
+            _ => throw new TaskCanceledException("No answer in time.", new TimeoutException()),
+        };
+
+        var result = await host.PostAsync<MissingTrackResult>(
+            "entity/studio/1/missing/track", new { mode = "trackOnly" });
+
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.NotStarted), result);
+        Assert.Empty(host.Jobs.Enqueued);
+        var line = Assert.Single(host.Log.Lines.Skip(before)).Message;
+        Assert.Contains("(" + logged, line, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', line);
+    }
+
+    // Whisparr took the add, so a sentence that says nothing was done would be wrong.
+    [Fact]
+    public async Task AnAddThatIsNotReadBackWholeIsNotConfirmed()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        host.Whisparr.AnswersAfterAWrite("studio/" + ExampleLibrary.Studio, WhisparrDouble.CutShort);
+
+        var result = await host.PostAsync<MissingTrackResult>(
+            "entity/studio/1/missing/track", new { mode = "monitorAllScenes" });
+
+        Assert.Equal(new MissingTrackResult(MissingTrackOutcome.NotConfirmed), result);
+        Assert.Single(host.Whisparr.Studios);
     }
 
     [Fact]

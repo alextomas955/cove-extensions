@@ -118,8 +118,10 @@ public sealed class BulkMonitorJobTests
 
     [Theory]
     [InlineData("monitor", "Nothing was monitored. 3 studios failed")]
+    [InlineData("monitor", "Nothing was monitored. 3 studios failed", true)]
     [InlineData("searchAllMonitored", "Nothing was searched. 3 studios failed")]
-    public async Task ASelectionStopsOnceWhisparrStopsAnsweringAndSaysWhy(string verb, string counted)
+    public async Task ASelectionStopsOnceWhisparrStopsAnsweringAndSaysWhy(
+        string verb, string counted, bool stopsPartWay = false)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         var studios = new List<int>();
@@ -128,9 +130,9 @@ public sealed class BulkMonitorJobTests
             studios.Add(await host.AddStudioAsync($"{number:x8}-0000-4000-8000-000000000000"));
         }
 
-        host.Whisparr.Answering = sent => sent.Route.StartsWith("studio/", StringComparison.Ordinal)
-            ? WhisparrDouble.Lost()
-            : null;
+        Func<HttpResponseMessage> failing = stopsPartWay ? WhisparrDouble.CutShort : WhisparrDouble.Lost;
+        host.Whisparr.Answering = sent
+            => sent.Route.StartsWith("studio/", StringComparison.Ordinal) ? failing() : null;
 
         var progress = await host.RunSelectionAsync(verb, [.. studios]);
 
