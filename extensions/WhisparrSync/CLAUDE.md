@@ -60,7 +60,7 @@ Use the generated client package `Whisparr5.Net`.
 
 - A new request goes through the generated client. Add it hand-composed only when the generated
   model cannot express the body, and say which member it cannot express.
-- Hand-composed requests use the configured `HttpClient` so the same transport bounds apply.
+- Hand-composed requests go through `WhisparrTransport` so the same transport bounds apply.
 - The notification create and update carry a body built from the schema the instance itself returned.
   Its flags differ per instance, so a fixed member set cannot express it.
 - Send one write per studio change. Whisparr saves the studio a second time in the
@@ -68,10 +68,11 @@ Use the generated client package `Whisparr5.Net`.
 - Stream the exclusions read because its row count grows with the library. Stream the studio and
   performer works reads because a large entity's answer passes the read bound the generated
   client buffers within. Keep per-operation memory bounded independently of library size.
-- The generated client fixes its address and key at registration. The client registry holds one
-  registration per address-and-key pair because both are settings a person edits.
-- The generated client applies no response bound, no redirect cap and no timeout of its own. All
-  three are attached through `ConfigureHttpClient`.
+- The package's own registration fixes the address and key, and both are settings a person edits. So
+  `WhisparrTransport` makes the generated classes itself and sets address, key and time limit on each
+  request.
+- The generated client applies no response bound, no redirect cap and no timeout of its own. The two
+  named clients of `WhisparrTransport` carry the first two.
 - The add resources declare one acquisition-suppressing flag each and they differ: studio and
   performer declare `searchOnAdd`, the scene resource declares `addOptions.searchForMovie`.
 

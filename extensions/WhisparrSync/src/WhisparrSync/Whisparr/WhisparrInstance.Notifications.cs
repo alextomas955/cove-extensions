@@ -10,12 +10,8 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance
 {
     /// <summary>Reads the notification schema, which declares what a connection can be told.</summary>
-    /// <exception cref="HttpRequestException">The request produced no response.</exception>
-    /// <exception cref="IOException">
-    /// The response ended before the length it declared. A body is read out of the response stream
-    /// rather than buffered inside the send, so a dropped connection raises this rather than
-    /// <see cref="HttpRequestException"/>. Both mean no whole answer arrived, so a caller containing
-    /// one contains the other.
+    /// <exception cref="HttpRequestException">
+    /// The request produced no response, or one that ended before the length it declared.
     /// </exception>
     /// <exception cref="TaskCanceledException">The request outlived the bound on one attempt.</exception>
     public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
