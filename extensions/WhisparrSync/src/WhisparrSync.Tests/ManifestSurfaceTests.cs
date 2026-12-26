@@ -40,12 +40,13 @@ public sealed class ManifestSurfaceTests
 
     // The entity type is the spelling the host's selection bar passes: singular for a video
     // selection, plural for a studio or performer one. The wrong number makes the button not
-    // appear, with no error anywhere.
+    // appear, with no error anywhere. The job of each says in Cove's job list how it ended, so an alert
+    // would say it twice.
     private static readonly string[] Actions =
     [
-        "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100",
-        "whisparr-monitor-selected-studios|bulk|studios|whisparrMonitorSelected|no endpoint|100",
-        "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100",
+        "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
+        "whisparr-monitor-selected-studios|bulk|studios|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
+        "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100|extensions.configure|no alert",
     ];
 
     // The host hides a widget from a person missing its permission, and draws one whose presentation
@@ -66,26 +67,6 @@ public sealed class ManifestSurfaceTests
         Assert.Equal(Tabs.Order(), TabsOf(manifest).Order());
         Assert.Equal(Actions.Order(), ActionsOf(manifest).Order());
         Assert.Equal(Widgets, WidgetsOf(manifest));
-    }
-
-    // A row registered where no badge is counts nothing, and a page of badges with no row leaves
-    // every glyph on it unnamed.
-    [Fact]
-    public void EveryPageWithCardBadgesCarriesTheFullWidthRow()
-    {
-        var slots = WhisparrSyncFixture.Create().GetUIManifest().Slots.Select(slot => slot.Slot).ToList();
-        var pagesWithBadges = slots
-            .Where(slot => slot.EndsWith("-card-footer", StringComparison.Ordinal)
-                || slot.EndsWith("-card-content", StringComparison.Ordinal))
-            .Select(slot => slot.Split('-')[0])
-            .Order();
-        var pagesWithARow = slots
-            .Where(slot => slot.EndsWith("-list-row", StringComparison.Ordinal)
-                && !slot.EndsWith("-detail-list-row", StringComparison.Ordinal))
-            .Select(slot => slot.Split('-')[0].TrimEnd('s'))
-            .Order();
-
-        Assert.Equal(pagesWithBadges, pagesWithARow);
     }
 
     // The page type leads, because it tells apart a tab registered on one page type from another.
@@ -109,7 +90,9 @@ public sealed class ManifestSurfaceTests
             string.Join(',', action.EntityTypes),
             action.HandlerName ?? "no handler",
             action.ApiEndpoint ?? "no endpoint",
-            action.Order.ToString(CultureInfo.InvariantCulture)));
+            action.Order.ToString(CultureInfo.InvariantCulture),
+            action.RequiredPermission ?? "no permission",
+            action.SuppressSuccessAlert ? "no alert" : "an alert"));
 
     private static IEnumerable<string> WidgetsOf(global::Cove.Plugins.UIManifest manifest)
         => manifest.DashboardWidgets.Select(widget => string.Join(

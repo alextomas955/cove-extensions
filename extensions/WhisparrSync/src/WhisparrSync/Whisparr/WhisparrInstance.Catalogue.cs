@@ -14,30 +14,58 @@ internal sealed partial class WhisparrInstance
     // would still admit millions of projected scenes.
     internal const int MaxCatalogueScenes = 100_000;
 
-    // Adds the entity so the instance tracks its catalogue and wants none of it: the add carries the
-    // flag governing whether an arrival is wanted, set so that nothing is.
-    public Task<WhisparrResponse> TrackStudioCatalogueAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
-                WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct));
+    /// <summary>
+    /// Adds the <paramref name="kind"/> entity <paramref name="foreignId"/> names, so its catalogue
+    /// is tracked and wanted by nothing.
+    /// </summary>
+    /// <remarks>
+    /// The surface that reads what a reader is missing needs the instance to list the entity's scenes,
+    /// and an instance lists none for an entity it has never been told about. This add is what makes
+    /// that list exist without asking for a single download.
+    /// <para>
+    /// Distinct from monitoring the entity, which is a request for its scenes. Nothing added this way is
+    /// wanted, nothing is searched, and a reader monitors what they choose afterwards, one scene or a
+    /// selection at a time.
+    /// </para>
+    /// </remarks>
+    public Task<WhisparrResponse> TrackCatalogueAsync(
+        WhisparrEntityKind kind, string foreignId, AddDefaults defaults, CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IStudioApi>().PostStudioAsync(
+                    WhisparrBodyProjector.TrackStudio(foreignId, defaults), ct))
+            : GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
+                    WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
 
-    public Task<WhisparrResponse> TrackPerformerCatalogueAsync(
-        string foreignId, AddDefaults defaults, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerApi>().PostPerformerAsync(
-                WhisparrBodyProjector.TrackPerformer(foreignId, defaults), ct));
+    /// <summary>
+    /// Turns the <paramref name="kind"/> entity <paramref name="entityId"/> names, which the instance
+    /// already holds, into one whose catalogue is tracked and wanted by nothing.
+    /// </summary>
+    /// <remarks>
+    /// The instance creates a studio by itself when one of its scenes is added, and reads in no other
+    /// scene of it. A studio's date gate is cleared, so its older scenes are tracked too. The profile,
+    /// root folder and tags are left alone, and the catalogue is read on the next refresh rather than
+    /// by this write.
+    /// </remarks>
+    public Task<WhisparrResponse> TrackHeldEntityAsync(
+        WhisparrEntityKind kind, int entityId, CancellationToken ct)
+        => kind == WhisparrEntityKind.Studio
+            ? GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
+                    WhisparrBodyProjector.TrackHeldStudio(entityId), ct))
+            : GeneratedSendAsync(
+                api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
+                    WhisparrBodyProjector.TrackHeldPerformer(entityId), ct));
 
-    public Task<WhisparrResponse> TrackHeldStudioAsync(int entityId, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IStudioEditorApi>().PutStudioEditorAsync(
-                WhisparrBodyProjector.TrackHeldStudio(entityId), ct));
-
-    public Task<WhisparrResponse> TrackHeldPerformerAsync(int entityId, CancellationToken ct)
-        => GeneratedSendAsync(
-            api => api.Api<WhisparrApi.IPerformerEditorApi>().PutPerformerEditorAsync(
-                WhisparrBodyProjector.TrackHeldPerformer(entityId), ct));
-
+    /// <summary>Makes each performer <paramref name="performerIds"/> names visible on the instance's lists.</summary>
+    /// <remarks>
+    /// One editor write that carries the ids and the visibility and nothing else, so each performer
+    /// keeps its monitored flag, profile, folder and tags. An unmonitored performer stays
+    /// unmonitored, so the instance wants none of its scenes. Each id is the instance's own, read off
+    /// its row. Sent once, like every acting request.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="performerIds"/> is empty.</exception>
     // Sent under the library budget: the instance recounts each performer's scenes before it answers.
     public Task<WhisparrResponse> ListPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
         => GeneratedSendAsync(
@@ -45,22 +73,46 @@ internal sealed partial class WhisparrInstance
                 WhisparrBodyProjector.ListPerformers(performerIds), ct),
             WhisparrTransport.LibraryReadTimeout);
 
+    /// <summary>Asks the instance to read each performer <paramref name="performerIds"/> names from its metadata source.</summary>
+    /// <remarks>
+    /// Fetches the photo and details. The instance reads no scene list for a performer it does not
+    /// monitor, and the command searches for nothing. One command carries every id.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="performerIds"/> is empty.</exception>
     public Task<WhisparrResponse> RefreshPerformersAsync(IReadOnlyList<int> performerIds, CancellationToken ct)
         => GeneratedCommandAsync(WhisparrBodyProjector.RefreshPerformers(performerIds), ct);
 
+    /// <summary>Adds the scene <paramref name="foreignId"/> names to the instance's catalogue.</summary>
+    /// <remarks>
+    /// Non-acquiring: the add composes its own suppression flags. Sent once and never re-issued.
+    /// <paramref name="monitored"/> is false for a scene the library already holds.
+    /// </remarks>
     public Task<WhisparrResponse> AddSceneAsync(
         string foreignId, bool monitored, AddDefaults defaults, CancellationToken ct)
         => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IMovieApi>().PostMovieAsync(
                 WhisparrBodyProjector.AddScene(foreignId, monitored, defaults), ct));
 
+    /// <summary>Asks the instance to re-read the catalogue of the entity <paramref name="entityId"/> names.</summary>
+    /// <remarks>
+    /// Pulls whatever the instance's own metadata provider lists for that entity. Names a catalogue
+    /// rather than a release, so nothing is searched. Sent once, like every acting request.
+    /// </remarks>
     public Task<WhisparrResponse> RefreshCatalogueAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)
         => GeneratedCommandAsync(WhisparrBodyProjector.RefreshCatalogue(kind, entityId), ct);
 
-    // The catalogue an entity's own scenes are read from, so the missing surface asks the metadata
-    // source for no scene list. One request per entity. A works route answers only for an entity
-    // the instance holds, so a not-found there is absence, not an empty catalogue.
+    /// <summary>The scenes the instance lists under <paramref name="foreignId"/>.</summary>
+    /// <remarks>
+    /// This is the catalogue the missing surface is composed from, so the metadata source is asked for
+    /// no scene list at all: what the instance holds is what a reader is offered to act on.
+    /// <para>
+    /// One request per entity, never one per scene. The answer grows with the entity's catalogue rather
+    /// than with the library, and the caller pages it.
+    /// </para>
+    /// </remarks>
+    // A works route answers only for an entity the instance holds, so a not-found there is absence,
+    // not an empty catalogue.
     //
     // Streamed through the transport rather than read through the generated client, which buffers a
     // whole answer within the read bound: the route takes no paging, and a large studio's answer
@@ -230,8 +282,24 @@ internal sealed partial class WhisparrInstance
         }
     }
 
-    // One request for a page of entity cards, whatever the page holds. One list route per kind, and
-    // neither answers for the other, so the two reads are issued apart.
+    /// <summary>Reads which of <paramref name="foreignIds"/> the instance holds, and how.</summary>
+    /// <remarks>
+    /// Keyed by the identifiers asked about, in the caller's own spelling. An identifier with no key
+    /// is the instance stating it holds none. The answer is bounded by the identifiers asked about
+    /// and never by the instance's holdings, so a page of cards costs one request whatever the
+    /// catalogue holds.
+    /// <para>
+    /// An empty input answers empty with no request. There is no row cap: a cap would stop part way
+    /// and report the rest as absent, with nothing saying so.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="HttpRequestException">
+    /// Nothing whole arrived, or the answer could not be read. Raised rather than answered as an
+    /// empty set: an empty set reports every identifier asked about as one the instance holds none
+    /// of, which is the opposite of the truth. It carries a status code only where the instance
+    /// answered.
+    /// </exception>
+    // One list route per kind, and neither answers for the other.
     public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
@@ -254,8 +322,12 @@ internal sealed partial class WhisparrInstance
         return HeldIn(answered, foreignIds);
     }
 
-    // One request for a batch of scenes. A page of cards asks it, and so does a count over the
-    // whole library, one bounded batch at a time.
+    /// <summary>Reads which of the scenes <paramref name="foreignIds"/> names the instance holds, and how.</summary>
+    /// <remarks>
+    /// The file reading rides the same answer rather than a read per scene, whose cost would grow
+    /// with the library. A caller counting its whole library asks one bounded batch at a time.
+    /// </remarks>
+    /// <inheritdoc cref="ReadHeldEntitiesAsync" path="/exception"/>
     public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
@@ -295,9 +367,13 @@ internal sealed partial class WhisparrInstance
                 (HttpStatusCode)answered.StatusCode);
     }
 
-    // One key, single-valued: the route answers a one-row array, or an empty one for an id it
-    // does not hold. The instance matches the stash id query against each row's foreign id, which
-    // is the identifier in whichever source it reads, so the query names a scene in either source.
+    /// <summary>What the instance holds for the scene <paramref name="remoteId"/> names.</summary>
+    /// <remarks>
+    /// Answers zero rows or exactly one. The identifier travels as a single-valued query on the one
+    /// key that narrows.
+    /// </remarks>
+    // The instance matches the stash id query against each row's foreign id, which is the identifier
+    // in whichever source it reads, so the query names a scene in either source.
     public Task<WhisparrResponse> ReadSceneByRemoteIdAsync(string remoteId, CancellationToken ct)
         => GeneratedReadAsync(
             api => api.Api<WhisparrApi.IMovieApi>().GetMovieAsync(

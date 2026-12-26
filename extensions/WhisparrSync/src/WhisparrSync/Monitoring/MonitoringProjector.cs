@@ -24,7 +24,7 @@ internal static class MonitoringProjector
 
     internal readonly record struct EntityAnswer(EntityReading Reading, MonitorRefusalKind Refusal);
 
-    // A refusal the answering seam established wins over the status: the answer then carries no
+    // A refusal the client stated itself wins over the status: the answer then carries no
     // status about the entity, and reading one would report the wrong reason.
     internal static EntityAnswer Classify(WhisparrResponse answered)
     {

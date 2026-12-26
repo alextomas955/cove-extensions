@@ -10,6 +10,15 @@ internal sealed partial class WhisparrInstance
 
     internal const string MediaManagementPath = "api/v5/config/mediamanagement";
 
+    /// <summary>
+    /// Turns the rename settings <paramref name="members"/> names on or off, and changes nothing else
+    /// in the naming resource.
+    /// </summary>
+    /// <remarks>
+    /// The two settings decide the name of a file the instance downloads later. No file that exists
+    /// is renamed or moved. The instance checks the whole resource on a write, so it can refuse one
+    /// for a naming format it saved earlier and no longer accepts.
+    /// </remarks>
     public async Task<WhisparrResponse> SetRenamingAsync(
         RenamingFlags members, bool enabled, CancellationToken ct)
         => await ReplaceSettingsAsync(
@@ -19,6 +28,14 @@ internal sealed partial class WhisparrInstance
             naming => members.Set(naming, enabled),
             ct).ConfigureAwait(false);
 
+    /// <summary>
+    /// Turns the media management setting <paramref name="member"/> on or off, and changes nothing
+    /// else in the media management resource.
+    /// </summary>
+    /// <remarks>
+    /// The instance checks the whole resource on a write, so it can refuse one for another setting,
+    /// such as a recycle bin folder that is gone.
+    /// </remarks>
     public async Task<WhisparrResponse> SetMediaManagementAsync(
         string member, bool enabled, CancellationToken ct)
         => await ReplaceSettingsAsync(

@@ -9,6 +9,18 @@ using WhisparrSync.Identity;
 
 namespace WhisparrSync.Import;
 
+/// <summary>
+/// The one class through which this extension reaches Cove's own library.
+/// </summary>
+/// <remarks>
+/// Registering a file is the host's own operation, never rows written here: it also probes the
+/// media, computes a hash, discovers caption sidecars, creates the folder row under a striped lock,
+/// recomputes the item's aggregates and publishes the event a client listens for.
+/// <para>
+/// Every read is taken live against the host and no match is cached, so no state of this
+/// extension's can disagree with the library.
+/// </para>
+/// </remarks>
 // The scan and metadata services are optional: a container that cannot produce one must still load
 // the extension rather than fail every request behind an unresolved dependency.
 // It binds to the base DbContext, not the host's own context type, which this extension does not
@@ -21,10 +33,18 @@ internal sealed class CoveLibraryPort(
     IScanService? scan,
     IMetadataServerService? metadata,
     CoveConfiguration? config,
-    ILogger log) : ICoveLibraryPort
+    ILogger log)
 {
+    /// <summary>The host's configured library paths, blank entries dropped.</summary>
     public IReadOnlyList<string> ReadLibraryRoots() => ReadLibraryRoots(config);
 
+    /// <summary>The endpoints of the metadata sources the host is configured with.</summary>
+    /// <remarks>
+    /// The host's own merge writes an identity row under the configured spelling and dedupes those
+    /// rows by exact string, while resolving an endpoint to a source on the registrable domain. A
+    /// stamp written under a different spelling of the same source acquires a second row on the
+    /// next merge, with nothing at the database level to prevent it.
+    /// </remarks>
     public IReadOnlyList<string> ReadConfiguredMetadataEndpoints()
         => config is null
             ? []
@@ -32,6 +52,18 @@ internal sealed class CoveLibraryPort(
                 .Select(server => server.Endpoint)
                 .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint))];
 
+    /// <summary>Registers the file at <paramref name="path"/> as a video.</summary>
+    /// <remarks>
+    /// <paramref name="path"/> must be one <see cref="PathCandidateGuard"/> constructed and a probe
+    /// verified. The host's own import resolves a folder row from whatever directory it is handed
+    /// and consults no library root, so passing a reported string here would register a file from
+    /// outside the library and create an orphan folder tree for it.
+    /// <para>
+    /// A null <paramref name="videoId"/> lets the host decide. Supplying one leaves the item's title
+    /// as it was, blank included: the host fills a blank title from the file name, and the port
+    /// puts the blank back.
+    /// </para>
+    /// </remarks>
     public async Task<LibraryImport> ImportVideoAsync(string path, int? videoId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -102,21 +134,37 @@ internal sealed class CoveLibraryPort(
         await SaveAsync(ct).ConfigureAwait(false);
     }
 
-    // One backstop pass runs every record over this context. Rows a save refused would be sent again
-    // with each later save, so every later record would fail on them.
+    // One backstop pass runs every record over this context. Rows left on it make each later save
+    // slower, and rows a save refused would be sent again, so every later record would fail on them.
     private async Task SaveAsync(CancellationToken ct)
     {
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }
-        catch
+        finally
         {
             db.ChangeTracker.Clear();
-            throw;
         }
     }
 
+    /// <summary>
+    /// Clears the video key on the file rows of <paramref name="videoId"/> that
+    /// <paramref name="superseded"/> names.
+    /// </summary>
+    /// <remarks>
+    /// The row's video key and nothing else. No file is moved, renamed or deleted in either
+    /// system's storage, and this port declares no member that could.
+    /// <para>
+    /// The rows are one item's, so this is bounded by that item's file count, never by the library.
+    /// Where no other row would be left on the item, nothing is detached.
+    /// </para>
+    /// <para>
+    /// The item's file count, duration, resolution and path figures are recomputed by the host's
+    /// save, which gathers both the current and the original value of a changed video key.
+    /// </para>
+    /// </remarks>
+    /// <returns>How many rows were detached.</returns>
     public async Task<int> DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
@@ -152,6 +200,21 @@ internal sealed class CoveLibraryPort(
         return detached.Count;
     }
 
+    /// <summary>Starts one host scan over the files at the rows in <paramref name="fileIds"/>.</summary>
+    /// <remarks>
+    /// Returns without waiting for the scan. Each path is read here, because the host skips a path
+    /// with no file at it and a file can be renamed after its import.
+    /// <para>
+    /// The host's enqueue deduplicates nothing and defaults to exclusive, so one call per imported
+    /// file would serialise a burst of grabs into a burst of library scans. A caller passes a batch.
+    /// </para>
+    /// <para>
+    /// Otherwise-unchanged discovered files are included in the asset-generation pass: the files
+    /// were registered before the scan job starts, so a pass that skipped them would find nothing
+    /// to do.
+    /// </para>
+    /// </remarks>
+    /// <returns>Whether the host's scan service could be reached at all.</returns>
     public async Task<bool> StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(fileIds);
@@ -180,6 +243,11 @@ internal sealed class CoveLibraryPort(
         return true;
     }
 
+    /// <summary>The file row the library holds at <paramref name="path"/>.</summary>
+    /// <returns>
+    /// Null when the library holds no row there. A row is answered as itself whether or not an item
+    /// claims it, because those are different states and the caller has to act differently on each.
+    /// </returns>
     public async Task<HeldFile?> HeldFileAtAsync(string path, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -216,6 +284,11 @@ internal sealed class CoveLibraryPort(
             || file.Path.ToUpper() == EF.Parameter(path).ToUpper();
     }
 
+    /// <summary>The files <paramref name="videoId"/> holds.</summary>
+    /// <returns>
+    /// Empty where the item holds no file. Ordered by path, so two readings of one item name the same
+    /// file first. Bounded by one item's file count, never by the library.
+    /// </returns>
     // Cove stamps the instant in UTC, and a provider can read it back with no kind.
     public async Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
         => [.. (await db.Set<VideoFile>()
@@ -231,6 +304,12 @@ internal sealed class CoveLibraryPort(
                 new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc)),
                 file.Size))];
 
+    /// <summary>Which video carries <paramref name="remoteId"/> for the source at <paramref name="endpoint"/>.</summary>
+    /// <remarks>
+    /// Endpoints are compared through <see cref="EndpointMatchGuard"/> rather than as strings, so a
+    /// row stored under another spelling of the same source is found. Two videos carrying it is
+    /// answered as such and never as the first of them.
+    /// </remarks>
     public async Task<IdentityResolution> ResolveByRemoteIdAsync(
         string endpoint, string remoteId, CancellationToken ct)
     {
@@ -260,6 +339,12 @@ internal sealed class CoveLibraryPort(
         };
     }
 
+    /// <summary>Writes one identity row for <paramref name="videoId"/>, if it carries none yet.</summary>
+    /// <remarks>
+    /// There is no unique constraint on the video-and-endpoint pair, so the read this performs first
+    /// is the only thing standing between one source and two rows.
+    /// </remarks>
+    /// <returns>Whether a row was written.</returns>
     public async Task<bool> StampIdentityAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {
@@ -287,6 +372,10 @@ internal sealed class CoveLibraryPort(
         return true;
     }
 
+    /// <summary>
+    /// Whether every field <see cref="EnrichAsync"/> would overwrite on <paramref name="videoId"/> is
+    /// blank.
+    /// </summary>
     public Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct)
         => db.Set<Video>()
             .AsNoTracking()
@@ -301,6 +390,20 @@ internal sealed class CoveLibraryPort(
                     && video.StudioId == null,
                 ct);
 
+    /// <summary>Applies the source's record for <paramref name="remoteId"/> to <paramref name="videoId"/>.</summary>
+    /// <remarks>
+    /// The host applies its record with the overwriting default when no import configuration is
+    /// passed, and no configuration at that call would make a second application safe. A caller
+    /// must never repeat this call for a scene that has details.
+    /// </remarks>
+    /// <returns>Whether the host could be reached and applied a record.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="endpoint"/> matches no metadata source the host is configured with. A caller
+    /// that cannot guarantee one must treat this as best-effort and catch it.
+    /// </exception>
+    /// <exception cref="EnrichmentNotCommittedException">
+    /// The source applied its record and it could not be written.
+    /// </exception>
     public async Task<bool> EnrichAsync(
         int videoId, string endpoint, string remoteId, CancellationToken ct)
     {

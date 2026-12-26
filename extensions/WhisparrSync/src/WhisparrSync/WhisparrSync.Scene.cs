@@ -22,7 +22,7 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapGet(SceneDetailRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => SceneDetailAsync(
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncGetSceneDetail")
@@ -31,7 +31,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SceneAddRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, IServiceScopeFactory scopes,
+             LibraryCardIdentityPort sceneCards, IServiceScopeFactory scopes,
              CancellationToken ct)
                 => AddSceneAsync(
                     coveId, principal, whisparr, sceneCards, scopes, ct))
@@ -42,7 +42,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SceneMonitorRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => MonitorSceneAsync(
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncMonitorScene")
@@ -52,7 +52,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SceneUnmonitorRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => UnmonitorSceneAsync(
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncUnmonitorScene")
@@ -62,7 +62,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SceneExcludeRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => ExcludeSceneAsync(
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncExcludeScene")
@@ -72,7 +72,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SceneRemoveExclusionRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => RemoveSceneExclusionAsync(
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncRemoveSceneExclusion")
@@ -82,7 +82,7 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost(SceneSearchRoute,
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             ILibraryCardIdentityPort sceneCards, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, CancellationToken ct)
                 => SearchSceneNowAsync(
                     coveId, principal, whisparr, sceneCards, ct))
             .WithName("WhisparrSyncSearchScene")
@@ -95,12 +95,12 @@ public sealed partial class WhisparrSync
     // The exclusion list is read as well as the scene, because the state vocabulary tests exclusion
     // first: an unread list would let an excluded scene read as monitored, so a list that answered
     // nothing refuses the whole read.
-    internal static async Task<Results<Ok<SceneDetailView>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneDetailView>, BadRequest, ForbiddenProblem>>
         SceneDetailAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         var log = whisparr.Log;

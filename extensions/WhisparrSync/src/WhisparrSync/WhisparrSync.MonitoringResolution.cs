@@ -23,7 +23,7 @@ public sealed partial class WhisparrSync
     // Unanswered counts the contained requests sent through this target.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
-        IWhisparrClient Instance,
+        WhisparrInstance Instance,
         MonitorScope DefaultMonitorScope,
         MetadataSource? Source,
         bool SourceAnswered,
@@ -56,7 +56,7 @@ public sealed partial class WhisparrSync
     // The identity a verb names the entity by, in the target's source. A target whose source was not
     // read answers why, which every verb already reports.
     private static async Task<Monitoring.IdentityResolution> IdentityOfAsync(
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
@@ -121,42 +121,12 @@ public sealed partial class WhisparrSync
         };
     }
 
-    private sealed record KindActing(
-        HeldActing Held,
-        Func<AddDefaults, CancellationToken, Task<WhisparrResponse>> AddMonitored);
-
-    // Both scope members are null for a kind that expresses no scope, so a scope cannot reach one at all.
-    private sealed record HeldActing(
-        Func<CancellationToken, Task<WhisparrResponse>> ReadEntity,
-        Func<int, bool, CancellationToken, Task<WhisparrResponse>> SetMonitored,
-        Func<int, CancellationToken, Task<WhisparrResponse>> Track,
-        Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? SetScope,
-        Func<int, MonitorScope, CancellationToken, Task<WhisparrResponse>>? MonitorAt);
-
-    private static HeldActing StudioHeldOn(IWhisparrClient acting, string foreignId)
-        => new(
-            readCt => acting.ReadStudioAsync(foreignId, readCt),
-            (entityId, monitored, flipCt) => acting.SetStudioMonitoredAsync(
-                entityId, monitored, flipCt),
-            acting.TrackHeldStudioAsync,
-            (entityId, scope, scopeCt) => acting.SetStudioScopeAsync(entityId, scope, scopeCt),
-            acting.MonitorStudioAtAsync);
-
-    private static HeldActing PerformerHeldOn(IWhisparrClient acting, string foreignId)
-        => new(
-            readCt => acting.ReadPerformerAsync(foreignId, readCt),
-            (entityId, monitored, flipCt) => acting.SetPerformerMonitoredAsync(
-                entityId, monitored, flipCt),
-            acting.TrackHeldPerformerAsync,
-            SetScope: null,
-            MonitorAt: null);
-
-    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
+    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
         WhisparrEntityKind kind, int coveId)
         => (files, coveRoot, ignoreCase, ct)
             => files.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
 
-    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
+    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
         int videoId)
         => (files, coveRoot, ignoreCase, ct)
             => files.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
@@ -170,7 +140,7 @@ public sealed partial class WhisparrSync
         EntityRootThrough(
             IServiceScopeFactory scopes,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => async (runWide, rootFolders, ct) =>
         {
             var readings = new List<AddressedFolder>();
@@ -195,7 +165,7 @@ public sealed partial class WhisparrSync
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
         => (runWide, rootFolders, ct) =>
             ComposeWithEntityRootAsync(
                 services, target, countUnder, runWide, rootFolders, observe: null, ct);
@@ -207,20 +177,20 @@ public sealed partial class WhisparrSync
     private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
-        Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
+        Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> rootFolders,
         Action<AddressedFolder>? observe,
         CancellationToken ct)
     {
-        var files = services.GetRequiredService<IEntityFolderPort>();
+        var files = services.GetRequiredService<EntityFolderPort>();
         var agreedRoot = AgreedRootThrough(
             target, services.GetRequiredService<FolderAddressPort>());
 
         return EntityRootStep.ComposeAsync(
             runWide,
             rootFolders,
-            services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
+            services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
             (folder, ignoreCase, countCt) => countUnder(files, folder, ignoreCase, countCt),
             observe is null
                 ? agreedRoot
@@ -273,32 +243,6 @@ public sealed partial class WhisparrSync
             AddDefaultsProjector.From(profiles.Body, roots.Body, target.ChosenProfile),
             AddDefaultsProjector.RootFoldersIn(roots.Body));
     }
-
-    private static KindActing ActingOn(
-        WhisparrEntityKind kind, MonitoringTarget target, MonitorScope scope, string foreignId)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio => new(
-                StudioHeldOn(target.Instance, foreignId),
-                (defaults, addCt) => target.Instance.AddMonitoredStudioAsync(
-                    foreignId, scope, defaults, addCt)),
-            WhisparrEntityKind.Performer => new(
-                PerformerHeldOn(target.Instance, foreignId),
-                (defaults, addCt) => target.Instance.AddMonitoredPerformerAsync(
-                    foreignId, defaults, addCt)),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "Whisparr keeps no entity of this kind."),
-        };
-
-    private static Func<string, HeldActing> HeldActingFor(
-        WhisparrEntityKind kind, MonitoringTarget target)
-        => kind switch
-        {
-            WhisparrEntityKind.Studio => foreignId => StudioHeldOn(target.Instance, foreignId),
-            WhisparrEntityKind.Performer => foreignId => PerformerHeldOn(target.Instance, foreignId),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "Whisparr keeps no entity of this kind."),
-        };
 
     // A failure is contained rather than propagated, because the route's declared results hold no
     // failure. Null stands for a request whose answer did not arrive.

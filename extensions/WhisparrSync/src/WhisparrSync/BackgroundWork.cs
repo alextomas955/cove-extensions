@@ -1,6 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Missing;
+using WhisparrSync.Identity;
 
 namespace WhisparrSync;
 
@@ -11,4 +11,4 @@ namespace WhisparrSync;
 /// the run is enqueued.
 /// </remarks>
 internal sealed record BackgroundWork(
-    IJobService Jobs, IServiceScopeFactory Scopes, IEntityNamePort Names);
+    IJobService Jobs, IServiceScopeFactory Scopes, EntityNamePort Names);

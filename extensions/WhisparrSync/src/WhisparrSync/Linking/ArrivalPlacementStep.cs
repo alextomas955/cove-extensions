@@ -54,13 +54,11 @@ internal static class ArrivalPlacementStep
         string arrivalPath,
         IReadOnlyList<string> coveRoots,
         Func<CancellationToken, Task<string?>> heldByTheItem,
-        ITreeLinkPort links,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(arrivalPath);
         ArgumentNullException.ThrowIfNull(coveRoots);
         ArgumentNullException.ThrowIfNull(heldByTheItem);
-        ArgumentNullException.ThrowIfNull(links);
 
         if (TreePathGuard.RootOfTreeHolding(arrivalPath, coveRoots) is not { } coveRoot)
         {
@@ -75,7 +73,7 @@ internal static class ArrivalPlacementStep
         {
             ct.ThrowIfCancellationRequested();
 
-            var attempt = Attempt(links, arrivalPath, destination);
+            var attempt = Attempt(arrivalPath, destination);
             if (attempt is Placement.Placed)
             {
                 return destination;
@@ -88,7 +86,7 @@ internal static class ArrivalPlacementStep
 
             // The arrival's own identity, not the held file's, so a second delivery of the arrival
             // composes the name the first one placed it under.
-            if (links.Identify(arrivalPath) is not { } arrival
+            if (TreeLinkPort.Identify(arrivalPath) is not { } arrival
                 || FolderOf(destination) is not { } folder
                 || PathCandidateGuard.CandidateUnder(
                         folder, TreePathGuard.NameBesideAnother(name, arrival.Identity))
@@ -97,7 +95,7 @@ internal static class ArrivalPlacementStep
                 return null;
             }
 
-            switch (Attempt(links, arrivalPath, distinct))
+            switch (Attempt(arrivalPath, distinct))
             {
                 case Placement.Placed:
                     return distinct;
@@ -119,11 +117,11 @@ internal static class ArrivalPlacementStep
     }
 
     // A name already holding the arrival's own bytes is this delivery arriving a second time.
-    private static Placement Attempt(ITreeLinkPort links, string arrivalPath, string destination)
-        => links.Link(arrivalPath, destination) switch
+    private static Placement Attempt(string arrivalPath, string destination)
+        => TreeLinkPort.Link(arrivalPath, destination) switch
         {
             LinkOutcome.Linked => Placement.Placed,
-            LinkOutcome.NameAlreadyThere => HoldsTheSameFile(links, arrivalPath, destination)
+            LinkOutcome.NameAlreadyThere => HoldsTheSameFile(arrivalPath, destination)
                 ? Placement.Placed
                 : Placement.HeldByAnother,
             _ => Placement.NotHere,
@@ -153,9 +151,9 @@ internal static class ArrivalPlacementStep
                 : PathCandidateGuard.CandidateUnder(folder, name);
     }
 
-    private static bool HoldsTheSameFile(ITreeLinkPort links, string arrivalPath, string destination)
-        => links.Identify(arrivalPath) is { } arrival
-            && links.Identify(destination) is { } there
+    private static bool HoldsTheSameFile(string arrivalPath, string destination)
+        => TreeLinkPort.Identify(arrivalPath) is { } arrival
+            && TreeLinkPort.Identify(destination) is { } there
             && arrival == there;
 
     // Null for a path with no folder above it to speak of, which is the root itself.

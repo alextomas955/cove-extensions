@@ -9,7 +9,7 @@ namespace WhisparrSync.Library;
 // Nothing is enumerated: each read names only the cards the caller asked about, so a page costs the
 // same whatever the catalogue holds. A contained failure writes one line naming its classification
 // and the host, so a page of badges that drew nothing leaves a trace.
-internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<LibraryStatusPort> log)
+internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<LibraryStatusPort> log)
 {
     // Costs one read for the whole page, bounded by the caller's set and never by what the instance
     // holds; a card the library names no usable identifier for is not asked about. The instance
@@ -19,7 +19,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
     // dropped. Dropped is why, and None where every read answered.
     public async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadEntityCardsAsync(
-            IWhisparrClient reading,
+            WhisparrInstance reading,
             WhisparrEntityKind kind,
             WhisparrBinding binding,
             MetadataSource source,
@@ -89,7 +89,7 @@ internal sealed class LibraryStatusPort(IEntityIdentityPort identities, ILogger<
     // comes first, a scene that is both excluded and unheld reading as excluded.
     public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
-            IWhisparrClient reading,
+            WhisparrInstance reading,
             WhisparrBinding binding,
             IReadOnlyList<LibraryCardIdentity> identities,
             CancellationToken ct)

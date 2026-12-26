@@ -1,56 +1,33 @@
 using System.Net;
 using System.Text;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Setup;
 
-public sealed class SetupReadingHoldTests : IDisposable
+// Each check starts by asking for the system status, so those requests count the readings taken.
+public sealed class SetupReadingHoldTests
 {
-    private const string StoredAddress = "http://whisparr:6969/";
-
-    private static readonly SetupCheckView Reading = new(true, DateTimeOffset.UnixEpoch, [], MonitorHost.NoRenaming, 1000, 100);
-
-    private static readonly SetupCheckView Unreached = ConnectionFailed(SetupFailureReason.Unreachable);
-
-    private SetupCheckView _answering = Reading;
-
-    private readonly ExtensionTables _stored = new ExtensionTables().Holding(StoredAddress, "key");
-
-    private readonly ExtensionTables _moved = new ExtensionTables().Holding("http://elsewhere:6969/", "key");
+    // The transport sends a read that reached nothing a second time.
+    private const int Unreached = 2;
 
     private readonly MovableClock _clock = new(DateTimeOffset.UnixEpoch);
 
-    private ExtensionTables _current;
-
-    private int _checks;
-
-    public SetupReadingHoldTests() => _current = _stored;
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    public void Dispose()
-    {
-        _stored.Dispose();
-        _moved.Dispose();
-    }
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task AReadingIsServedFromTheHoldForAMinuteAndTakenAgainAfter()
     {
-        var (hold, scopes) = Holding();
+        await using var host = await FinishedAsync();
 
-        await hold.ReadAsync(scopes, TestCt);
+        await ReadAsync(host);
         _clock.Advance(TimeSpan.FromSeconds(59));
-        await hold.ReadAsync(scopes, TestCt);
-        Assert.Equal(1, _checks);
+        await ReadAsync(host);
+        Assert.Equal(1, Checks(host));
 
         _clock.Advance(TimeSpan.FromSeconds(2));
-        await hold.ReadAsync(scopes, TestCt);
-        Assert.Equal(2, _checks);
+        await ReadAsync(host);
+        Assert.Equal(2, Checks(host));
     }
 
     // Nothing drops a reading when the instance comes back, so a failed connection is read again
@@ -58,93 +35,83 @@ public sealed class SetupReadingHoldTests : IDisposable
     [Fact]
     public async Task AReadingWhoseConnectionFailedIsHeldForTenSeconds()
     {
-        _answering = Unreached;
-        var (hold, scopes) = Holding();
+        await using var host = await FinishedAsync();
+        host.Whisparr.Unreachable = true;
 
-        await hold.ReadAsync(scopes, TestCt);
+        await ReadAsync(host);
         _clock.Advance(TimeSpan.FromSeconds(9));
-        await hold.ReadAsync(scopes, TestCt);
-        Assert.Equal(1, _checks);
+        await ReadAsync(host);
+        Assert.Equal(Unreached, Checks(host));
 
         _clock.Advance(TimeSpan.FromSeconds(2));
-        await hold.ReadAsync(scopes, TestCt);
-        Assert.Equal(2, _checks);
+        await ReadAsync(host);
+        Assert.Equal(2 * Unreached, Checks(host));
     }
 
+    // An open page asks on load, and each request to an instance that is down waits out the bound.
     [Fact]
-    public async Task AHeldFailedConnectionIsReportedForItsOwnAddressWhileItIsHeld()
+    public async Task APageAsksNothingOfTheAddressAHeldReadingFoundUnreachableWhileItIsHeld()
     {
-        _answering = Unreached;
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        host.Whisparr.Unreachable = true;
+        await ReadAsync(host);
 
-        Assert.True(hold.UnreachableAt(StoredAddress));
-        Assert.False(hold.UnreachableAt("http://elsewhere:6969/"));
-
+        Assert.False(await APageAsksWhisparrAsync(host));
         _clock.Advance(TimeSpan.FromSeconds(11));
-        Assert.False(hold.UnreachableAt(StoredAddress));
+        Assert.True(await APageAsksWhisparrAsync(host));
+
+        await ReadAsync(host);
+        await host.MoveConnectionAsync("http://elsewhere:6969");
+        Assert.True(await APageAsksWhisparrAsync(host));
     }
 
     // The instance answered, so only a saved setting changes the reading, and every save drops it.
     [Fact]
     public async Task AReadingWhoseKeyWasTurnedDownIsHeldForAMinuteAndIsNotUnreachable()
     {
-        _answering = ConnectionFailed(SetupFailureReason.KeyRejected);
-        var (hold, scopes) = Holding();
+        await using var host = await FinishedAsync();
+        host.Whisparr.Answering = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
 
-        await hold.ReadAsync(scopes, TestCt);
+        await ReadAsync(host);
         _clock.Advance(TimeSpan.FromSeconds(30));
-        await hold.ReadAsync(scopes, TestCt);
+        await ReadAsync(host);
 
-        Assert.Equal(1, _checks);
-        Assert.False(hold.UnreachableAt(StoredAddress));
+        Assert.Equal(1, Checks(host));
+        Assert.True(await APageAsksWhisparrAsync(host));
     }
 
     [Fact]
-    public async Task AHeldReadingWhoseConnectionPassedReportsNoFailedConnection()
+    public async Task APageAsksWhisparrWhileAHeldReadingPassed()
     {
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
 
-        Assert.False(hold.UnreachableAt(StoredAddress));
+        Assert.True(await APageAsksWhisparrAsync(host));
     }
 
-    // A saved address misses the held reading at once rather than after its lifetime, so a reading
-    // of one instance is never served as the state of another.
+    // A reading of one instance is never served as the state of another.
     [Fact]
     public async Task AReadingTakenAtAnotherAddressIsNotServed()
     {
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
 
-        _current = _moved;
-        await hold.ReadAsync(scopes, TestCt);
+        await host.MoveConnectionAsync("http://elsewhere:6969");
+        await ReadAsync(host);
 
-        Assert.Equal(2, _checks);
+        Assert.Equal(1 + Unreached, Checks(host));
     }
 
     [Fact]
-    public async Task ADroppedReadingIsTakenAgain()
+    public async Task ACheckAskedForTakesAFreshReadingWhichIsThenHeldInItsPlace()
     {
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
 
-        hold.Drop();
-        await hold.ReadAsync(scopes, TestCt);
+        await host.PostAsync<SetupCheckView>("setup/check");
+        await ReadAsync(host);
 
-        Assert.Equal(2, _checks);
-    }
-
-    [Fact]
-    public async Task AFreshReadingIsTakenWhileOneIsHeldAndThenHeldInItsPlace()
-    {
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
-
-        await hold.FreshAsync(scopes, TestCt);
-        await hold.ReadAsync(scopes, TestCt);
-
-        Assert.Equal(2, _checks);
+        Assert.Equal(2, Checks(host));
     }
 
     // The instance coming back writes no setting, so only a request to read again replaces a
@@ -152,158 +119,131 @@ public sealed class SetupReadingHoldTests : IDisposable
     [Fact]
     public async Task ReadingAgainReplacesAHeldReadingWhoseConnectionFailed()
     {
-        _answering = Unreached;
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        host.Whisparr.Unreachable = true;
+        await ReadAsync(host);
+        host.Whisparr.Unreachable = false;
 
-        _answering = Reading;
-        var again = await hold.ReadAgainAsync(scopes, TestCt);
-
-        Assert.Same(Reading, again.View);
-        Assert.False(hold.UnreachableAt(StoredAddress));
-        Assert.Equal(2, _checks);
+        Assert.True((await ReadAgainAsync(host)).Ready);
+        Assert.Equal(Unreached + 1, Checks(host));
+        Assert.True(await APageAsksWhisparrAsync(host));
     }
 
     // The read-again route is open to every reader, so repeating it must not send a check each time.
     [Fact]
     public async Task ReadingAgainServesTheReadingAnEarlierReadAgainTookUntilItExpires()
     {
-        _answering = Unreached;
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        host.Whisparr.Unreachable = true;
+        await ReadAsync(host);
 
-        await hold.ReadAgainAsync(scopes, TestCt);
+        await ReadAgainAsync(host);
         _clock.Advance(TimeSpan.FromSeconds(9));
-        await hold.ReadAgainAsync(scopes, TestCt);
-        Assert.Equal(2, _checks);
-        Assert.True(hold.UnreachableAt(StoredAddress));
+        await ReadAgainAsync(host);
+        Assert.Equal(2 * Unreached, Checks(host));
 
         _clock.Advance(TimeSpan.FromSeconds(2));
-        await hold.ReadAgainAsync(scopes, TestCt);
-        Assert.Equal(3, _checks);
+        await ReadAgainAsync(host);
+        Assert.Equal(3 * Unreached, Checks(host));
     }
 
     [Fact]
     public async Task WhileAReadAgainIsInFlightTheUnreachableReadingStaysHeldAndIsServedToTheNext()
     {
-        _answering = Unreached;
-        var entered = new TaskCompletionSource();
-        var release = new TaskCompletionSource();
-        var (hold, scopes) = Holding(async () =>
-        {
-            if (_checks == 2)
-            {
-                entered.SetResult();
-                await release.Task;
-            }
-        });
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        host.Whisparr.Unreachable = true;
+        await ReadAsync(host);
+        host.Whisparr.Unreachable = false;
+        var answer = host.Whisparr.HoldBack(HttpMethod.Get, "system/status");
 
-        _answering = Reading;
-        var inFlight = hold.ReadAgainAsync(scopes, TestCt);
-        await entered.Task;
+        var inFlight = ReadAgainAsync(host);
+        await answer.Asked;
 
-        Assert.True(hold.UnreachableAt(StoredAddress));
-        var second = await hold.ReadAgainAsync(scopes, TestCt);
-        Assert.Same(Unreached, second.View);
-        Assert.Equal(2, _checks);
+        Assert.False((await ReadAgainAsync(host)).Ready);
+        Assert.Equal(Unreached + 1, Checks(host));
+        Assert.False(await APageAsksWhisparrAsync(host));
 
-        release.SetResult();
-        Assert.Same(Reading, (await inFlight).View);
-        Assert.False(hold.UnreachableAt(StoredAddress));
+        answer.Release();
+        Assert.True((await inFlight).Ready);
+        Assert.True(await APageAsksWhisparrAsync(host));
     }
 
     // Only a saved setting changes a reading the instance answered, and every save drops it.
     [Fact]
     public async Task ReadingAgainServesAHeldReadingTheInstanceAnswered()
     {
-        var (hold, scopes) = Holding();
-        await hold.ReadAsync(scopes, TestCt);
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
 
-        await hold.ReadAgainAsync(scopes, TestCt);
+        await ReadAgainAsync(host);
 
-        Assert.Equal(1, _checks);
+        Assert.Equal(1, Checks(host));
     }
 
-    // The reading in flight may describe the settings from before the write that dropped it.
+    // The reading in flight may describe the settings from before the save that dropped it.
     [Fact]
-    public async Task AReadingInFlightWhenTheHoldIsDroppedIsAnsweredButNotHeld()
+    public async Task AReadingInFlightWhileASettingIsSavedIsAnsweredButNotHeld()
     {
-        var entered = new TaskCompletionSource();
-        var release = new TaskCompletionSource();
-        var (hold, scopes) = Holding(async () =>
-        {
-            if (_checks == 1)
-            {
-                entered.SetResult();
-                await release.Task;
-            }
-        });
+        await using var host = await FinishedAsync();
+        var answer = host.Whisparr.HoldBack(HttpMethod.Get, "config/host");
 
-        var inFlight = hold.ReadAsync(scopes, TestCt);
-        await entered.Task;
-        hold.Drop();
-        release.SetResult();
+        var inFlight = ReadAsync(host);
+        await answer.Asked;
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { linkAfterScan = true });
+        answer.Release();
 
-        Assert.Same(Reading, (await inFlight).View);
-        await hold.ReadAsync(scopes, TestCt);
-        Assert.Equal(2, _checks);
+        Assert.True((await inFlight).Ready);
+        await ReadAsync(host);
+        Assert.Equal(2, Checks(host));
     }
 
-    // Each route writing a setting a check reads. Cove refuses a caller without the configure tier
-    // before the drop filter runs, and this host does not, so each case drives a request the
-    // handler answers.
+    // Each route writing a setting a check reads, or the record of renaming the reading states.
     [Theory]
-    [InlineData("PUT", "/settings", "{}")]
-    [InlineData("PUT", "/addressing/folder-mappings", """{"coveRoot":"/library","instancePath":"/data"}""")]
-    [InlineData("POST", "/callback/register", """{"callbackAddress":null}""")]
-    [InlineData("POST", "/connection/test", """{"address":null,"apiKey":null}""")]
-    public async Task ARouteWritingASettingACheckReadsDropsTheHeldReading(
-        string method, string tail, string body)
+    [InlineData("PUT", "settings", "{}")]
+    [InlineData("PUT", "addressing/folder-mappings", """{"coveRoot":"/library","instancePath":"/data"}""")]
+    [InlineData("POST", "callback/register", """{"callbackAddress":null}""")]
+    [InlineData("POST", "connection/test", """{"address":null,"apiKey":null}""")]
+    [InlineData("POST", "setup/setting", """{"setting":"hardLinks"}""")]
+    [InlineData("POST", "setup/renaming", """{"action":"leaveOff"}""")]
+    public async Task ARouteWritingWhatAReadingStatesDropsTheHeldReading(
+        string method, string below, string body)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        // An instance declaring no Webhook connection ends a registration at its first read.
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadNotificationSchemaAsync), RecordingWhisparrClient.Json(200, "[]"));
-        await host.Http.GetAsync(host.SetupRoute, TestCt);
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
+        host.Whisparr.Forget();
 
-        using var request = new HttpRequestMessage(new HttpMethod(method), host.RouteUnder(tail))
+        using var request = new HttpRequestMessage(new HttpMethod(method), host.Route(below))
         {
             Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
-        var answered = await host.Http.SendAsync(request, TestCt);
-        await host.Http.GetAsync(host.SetupRoute, TestCt);
-
+        var answered = await host.Http.SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
-        Assert.Equal(2, host.SetupReadings);
+        await ReadAsync(host);
+
+        // A route may ask for the system status itself. Only a check asks for the host settings.
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "config/host"));
     }
 
-    private (SetupReadingHold Hold, IServiceScopeFactory Scopes) Holding(Func<Task>? during = null)
+    private async Task<WhisparrSyncHost> FinishedAsync()
     {
-        var services = new ServiceCollection()
-            .AddScoped(_ => _current.NewCredentials())
-            .BuildServiceProvider();
-        var hold = new SetupReadingHold(
-            async (_, _) =>
-            {
-                _checks++;
-                if (during is not null)
-                {
-                    await during();
-                }
-
-                return new SetupReading(StoredAddress, _answering);
-            },
-            _clock);
-        return (hold, services.GetRequiredService<IServiceScopeFactory>());
+        var host = await WhisparrSyncHost.StartSetUpAsync(_clock);
+        await host.Library.StudioAsync(ExampleLibrary.Studio);
+        host.Whisparr.Forget();
+        return host;
     }
 
-    private static SetupCheckView ConnectionFailed(SetupFailureReason reason)
-        => new(
-            false,
-            DateTimeOffset.UnixEpoch,
-            [new SetupCheckItem(SetupCheckKind.Connection, SetupCheckState.Failed, null, reason, null)],
-            MonitorHost.NoRenaming,
-            1000,
-            100);
+    private static Task<SetupCheckView> ReadAsync(WhisparrSyncHost host) => host.GetAsync<SetupCheckView>("setup");
+
+    private static Task<SetupCheckView> ReadAgainAsync(WhisparrSyncHost host)
+        => host.PostAsync<SetupCheckView>("setup/read-again");
+
+    private static int Checks(WhisparrSyncHost host)
+        => host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "system/status"));
+
+    private static async Task<bool> APageAsksWhisparrAsync(WhisparrSyncHost host)
+    {
+        var before = host.Whisparr.Requests.Count;
+        await host.Http.GetAsync(host.Route("entity/studio/1/monitoring"), Ct);
+        return host.Whisparr.Requests.Count > before;
+    }
 }

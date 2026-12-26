@@ -25,7 +25,7 @@ public sealed partial class WhisparrSync
     }
 
     // Exclusive, so two runs over overlapping selections cannot issue overlapping adds.
-    internal Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
+    private Results<Accepted<JobEnqueued>, BadRequestProblem, ForbiddenProblem> EnqueueSceneBatch(
         SceneBatchRequest request,
         ICurrentPrincipalAccessor principal,
         BackgroundWork work)

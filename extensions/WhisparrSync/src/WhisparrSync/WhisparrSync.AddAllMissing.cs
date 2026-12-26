@@ -19,7 +19,7 @@ public sealed partial class WhisparrSync
     private void MapAddAllMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost(AddAllMissingRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, IEntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, EntityIdentityPort identities,
              BackgroundWork work, CancellationToken ct)
                 => AddAllMissingEntityAsync(
                     route, principal, whisparr, identities, work, ct))
@@ -32,12 +32,12 @@ public sealed partial class WhisparrSync
     // Takes no body: the entity comes from the route and every outbound value is read from the
     // library's own rows or the instance's record of the entity. Enqueued rather than awaited, so no
     // caller holds a request thread for the length of an entity's catalogue.
-    internal async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
+    private async Task<Results<Ok<AddAllMissingEnqueued>, Accepted<AddAllMissingEnqueued>, BadRequest, ForbiddenProblem>>
         AddAllMissingEntityAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            IEntityIdentityPort identities,
+            EntityIdentityPort identities,
             BackgroundWork work,
             CancellationToken ct)
     {
@@ -94,7 +94,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         MonitoringTarget target,
-        IEntityIdentityPort identities,
+        EntityIdentityPort identities,
         Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {

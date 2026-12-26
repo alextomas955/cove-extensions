@@ -1,268 +1,203 @@
+using System.Net;
+using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
-using WhisparrSync.Linking;
+using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// A library on two drives, and a scene whose file is on the second one while the instance still
-// records it on the first.
-//
-// The two roots are two devices to the filesystem below these cases: it keys a volume on the
-// leading segment of a path, so a link from one to the other is refused the way the platform
-// refuses one. That is what makes the journey here the same journey a reader's two drives produce.
+// A sync of a library in two folders, which Whisparr has a root folder for each of. A scene Whisparr has
+// follows its file from one to the other.
 public sealed class RegistrationFollowsItsFilesTests
 {
-    private const string DriveA = "/dataA";
+    private const string Other = "/data-two";
 
-    private const string DriveB = "/dataB";
-
-    private const string TwoRoots =
-        """[{"id":1,"path":"/dataA","accessible":true},{"id":2,"path":"/dataB","accessible":true}]""";
-
-    private const string Scene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-
-    private const string AlreadyHeld =
-        """[{"errorCode":"MovieExistsValidator","errorMessage":"This item has already been added"}]""";
-
-    private const string Accepted = """{"id":31,"path":"/dataB"}""";
-
-    private static string FolderOn(string root)
-        => TreePathGuard.EntityFolderIn(
-            TreePathGuard.TreeRootUnder(root)!, Scene)!;
-
+    // Whisparr rewrites its record of the file to the new folder without a look at it, so the link is there
+    // before the move. The lookup names the scene's number and its folder, so the scene is not looked up again.
     [Fact]
-    public async Task AsceneWhoseFileChangedDriveIsRecordedOnTheDriveItIsOnNow()
+    public async Task ASceneIsMovedToTheRootFolderOfItsFileOnceTheLinkIsThere()
     {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
-        await SeedSceneOnAsync(host, DriveB);
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        var linksAtTheMove = 0;
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Method == HttpMethod.Put)
+            {
+                linksAtTheMove = LinksIn(host, 1).Count;
+            }
 
-        await host.RunLibrarySyncAsync();
+            return Task.CompletedTask;
+        };
 
-        var moved = Assert.Single(Moves(host));
-        Assert.Equal(DriveB, moved.Folder);
-        Assert.Equal(FolderOn(DriveB), moved.EntityFolder);
-    }
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
 
-    // The order is the safety invariant of this whole journey: the instance rewrites its own
-    // file records to the new folder without reading it, so a move sent before the links exist
-    // leaves the instance reporting a file at a path nothing holds.
-    [Fact]
-    public async Task TheMoveIsSentOnlyOnceTheNewDrivesLinkExists()
-    {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
-        var movedFirst = false;
-        host.TreeLinks.Watching = _ => movedFirst |= Moves(host).Any();
-        await SeedSceneOnAsync(host, DriveB);
-
-        await host.RunLibrarySyncAsync();
-
-        Assert.Single(Moves(host));
-        Assert.Single(host.TreeLinks.NamesIn(FolderOn(DriveB)));
-        Assert.False(movedFirst, "the registration was moved before the link under it existed");
-    }
-
-    // The lookup row names the scene's id and folder, so nothing is read between it and the move.
-    [Fact]
-    public async Task AsceneTheLookupFindsHeldIsMovedWithNoFurtherReadOfIt()
-    {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
-        host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, true, 31, FolderOn(DriveA));
-        await SeedSceneOnAsync(host, DriveB);
-
-        await host.RunLibrarySyncAsync();
-
-        Assert.Equal(FolderOn(DriveB), Assert.Single(Moves(host)).EntityFolder);
-        var verbs = host.Client.Verbs;
-        var lookup = verbs.IndexOf(nameof(IWhisparrClient.ReadHeldSceneCardsAsync));
-        var move = verbs.IndexOf(nameof(IWhisparrClient.MoveEntityFolderAsync));
+        Assert.Equal(1, linksAtTheMove);
+        var link = InWhisparr(host, Assert.Single(LinksIn(host, 1)));
+        var scene = Assert.Single(host.Whisparr.Scenes);
         Assert.Equal(
-            [nameof(IWhisparrClient.ReadHeldSceneCardsAsync), nameof(IWhisparrClient.MoveEntityFolderAsync)],
-            verbs[lookup..(move + 1)]);
-    }
-
-    [Fact]
-    public async Task AsceneTheInstanceRecordsAtTheFolderThisRunIntendsIsNotMoved()
-    {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveB));
-        await SeedSceneOnAsync(host, DriveB);
-
-        await host.RunLibrarySyncAsync();
-
-        Assert.Empty(Moves(host));
-    }
-
-    // An import Whisparr dropped, such as one queued when it restarted, leaves the scene in its folder
-    // with no file. Nothing moves, so the move's answer is not there to name the entry.
-    [Theory]
-    [InlineData(false, 1)]
-    [InlineData(true, 0)]
-    public async Task AsceneAlreadyInItsFolderHasItsFileHandedOverOnlyWhereTheInstanceHasNone(
-        bool hasFile, int handedOver)
-    {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveB));
-        host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, hasFile, 31, FolderOn(DriveB));
-        await SeedSceneOnAsync(host, DriveB);
-
-        await host.RunLibrarySyncAsync();
-
-        Assert.Empty(Moves(host));
+            [$"PUT movie/{scene["id"]}", "RescanMovie", "ManualImport"],
+            host.Whisparr.Writes.Select(sent => sent.Json!["name"]?.GetValue<string>() ?? sent.ToString()));
         Assert.Equal(
-            handedOver,
-            host.Client.Verbs.Count(verb => verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
+            (Other, link[..link.LastIndexOf('/')], link),
+            (Text(scene, "rootFolderPath"), Text(scene, "path"), Text(scene["movieFile"]!, "path")));
+        var requests = host.Whisparr.Requests.Select(sent => sent.ToString()).ToList();
+        var move = requests.IndexOf($"PUT movie/{scene["id"]}");
+        Assert.Equal(["POST movie/list", $"GET movie/{scene["id"]}"], requests[(move - 2)..move]);
+        Assert.Empty(LinksIn(host, 0));
+        Assert.Equal(
+            "Nothing was added. 1 scene moved to another folder. "
+                + "1 folder created, 1 file linked, 1 imported by Whisparr, 1 link removed.",
+            said);
+    }
+
+    // Whisparr made a folder of its own for the scene before Cove added anything.
+    [Fact]
+    public async Task ASceneInAnotherFolderOfTheSameRootFolderIsMovedAndIsNotSaidToChangeRootFolder()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var library = await host.FinishSetupAsync();
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene));
+        await host.AddFileAsync(library + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
+        await host.HoldSetupAsync();
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
+        Assert.Equal(
+            "Nothing was added. 1 scene moved to another folder. "
+                + "1 folder created, 1 file linked, 1 imported by Whisparr.",
+            said);
+    }
+
+    // Whisparr forgets an import that waited when it restarted, and the scene is in its folder with no file.
+    [Fact]
+    public async Task ASceneInItsFolderWithNoFileGetsItsFileAgain()
+    {
+        await using var host = await SyncedAsync();
+        ForgetTheFile(host);
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal(["POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
     // Whisparr drops its record of the scene's file when the folder it is moved to holds none.
     [Fact]
-    public async Task AsceneWhoseFileCouldNotBeLinkedIsNotMoved()
+    public async Task ASceneWhoseFileCannotBeLinkedIsNotMoved()
     {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
-        host.TreeLinks.RefusesLinks = true;
-        await SeedSceneOnAsync(host, DriveB);
+        await using var host = await SyncedAsync();
+        File.Delete(await MoveTheFileAsync(host));
 
-        await host.RunLibrarySyncAsync();
+        await host.SyncLibraryAsync();
 
-        Assert.Empty(Moves(host));
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
     }
 
+    // Cove cannot write in the library folder, so the file is handed over where it is. The setup check
+    // passes before that, because a folder can be closed at any time.
     [Theory]
-    [InlineData(false, 1)]
-    [InlineData(true, 0)]
-    public async Task AheldSceneCoveCannotMakeAFolderForHasItsFileHandedOverOnlyWhereTheInstanceHasNone(
-        bool hasFile, int handedOver)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhereNoFolderCanBeMadeOnlyASceneWithNoFileGetsItsOwn(bool hasFile)
     {
-        await using var host = await HostAsync(recordedAt: DriveB + "/scenes/held");
-        host.TreeLinks.RefusesWrites = true;
-        host.Client.HeldSceneCards[Scene] =
-            new WhisparrHeldCard(true, hasFile, 31, DriveB + "/scenes/held");
-        await SeedSceneOnAsync(host, DriveB);
+        await using var host = await SyncedAsync();
+        var file = Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>();
+        if (!hasFile)
+        {
+            ForgetTheFile(host);
+        }
 
-        await host.RunLibrarySyncAsync();
-
-        Assert.Equal(
-            handedOver,
-            host.Client.Verbs.Count(verb => verb == nameof(RecordingWhisparrClient.AttachOwnedFilesAsync)));
-    }
-
-    // The name left on the drive the file is no longer on. Nothing here removes it: no library file
-    // answers to it any more, which is what the pass over the tree's own folders decides from.
-    [Fact]
-    public async Task TheNameLeftOnTheOldDriveIsTakenBackAndTheFilesBytesExistOnce()
-    {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
-        var onTheOldDrive = DriveA + "/scenes/the scene.mp4";
-        var stranded = TreePathGuard.LinkPathIn(
-            FolderOn(DriveA), host.TreeLinks.Identify(onTheOldDrive)!.Identity, onTheOldDrive)!;
-        Assert.Equal(LinkOutcome.Linked, host.TreeLinks.Link(onTheOldDrive, stranded));
-        host.TreeLinks.Forget(onTheOldDrive);
-        var onTheNewDrive = await SeedSceneOnAsync(host, DriveB);
-
-        await host.RunLibrarySyncAsync();
-
-        Assert.Empty(host.TreeLinks.NamesIn(FolderOn(DriveA)));
-        Assert.Equal([onTheNewDrive], host.TreeLinks.Links.Values);
-    }
-
-    [Fact]
-    public async Task AsceneTheInstanceRefusedToMoveGetsNoFileFromTheNewFolder()
-    {
-        await using var host = await HostAsync(
-            recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
-        host.Client.HeldSceneCards[Scene] = new WhisparrHeldCard(true, false, 31, FolderOn(DriveA));
-        await SeedSceneOnAsync(host, DriveB);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
-
-        Assert.Single(Moves(host));
-        Assert.DoesNotContain(nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), host.Client.Verbs);
-    }
-
-    // In the words the registration pass already uses, so one act reads one way.
-    [Fact]
-    public async Task TheRunSaysHowManyRegistrationsFollowedTheirFiles()
-    {
-        await using var host = await HostAsync(recordedAt: FolderOn(DriveA));
-        await SeedSceneOnAsync(host, DriveB);
-
-        var ending = await host.RunLibrarySyncAsync();
-
-        Assert.Contains(
-            "1 scene moved to another root folder", ending, StringComparison.Ordinal);
-        Assert.DoesNotContain("failed", ending, StringComparison.Ordinal);
-    }
-
-    // A refusal is a state a reader acts on: that scene is recorded where none of its files sit
-    // until a later run moves it. It is counted rather than reported as a scene already held.
-    [Fact]
-    public async Task ARunTheInstanceRefusedTheMoveOnCountsItFailedAndNamesNoScene()
-    {
-        await using var host = await HostAsync(
-            recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.Json(400, "{}"));
-        await SeedSceneOnAsync(host, DriveB);
-
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
-
-        var ending = failure.Message;
-        Assert.Contains("Whisparr refused the scene.", ending, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "moved to another root folder", ending, StringComparison.Ordinal);
-        Assert.DoesNotContain(Scene, ending, StringComparison.Ordinal);
-    }
-
-    // Whisparr answered the move, and the read limit is Cove's own.
-    [Fact]
-    public async Task AMoveAnsweredTooLargeToReadIsNotCountedAsRefused()
-    {
-        await using var host = await HostAsync(
-            recordedAt: FolderOn(DriveA), moveAnswer: RecordingWhisparrClient.TooLargeToRead());
-        await SeedSceneOnAsync(host, DriveB);
-
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(host.RunLibrarySyncAsync);
-
-        Assert.Equal(
-            "0 scenes added, 1 not confirmed by Whisparr.", failure.Message);
-    }
-
-    private static IEnumerable<ActingCall> Moves(MonitorHost host)
-        => host.Client.Acting.Where(
-            call => call.Verb == nameof(IWhisparrClient.MoveEntityFolderAsync));
-
-    private static async Task<string> SeedSceneOnAsync(MonitorHost host, string root)
-    {
-        var studioId = await host.SeedStudioAsync(null, null);
-        var videoId = await host.SeedStudioSceneAsync(
-            studioId, MonitorHost.StoredEndpoint, Scene);
-        return await host.SeedSceneFileAsync(videoId, root + "/scenes");
-    }
-
-    private static async Task<MonitorHost> HostAsync(
-        string recordedAt, WhisparrResponse? moveAnswer = null)
-    {
-        var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "qualityprofile"))
             {
-                CovePaths = [new CovePath { Path = DriveA }, new CovePath { Path = DriveB }],
-            });
+                WhisparrSyncHost.BlockLinksIn(host.LibraryFolder);
+            }
 
-        host.Client
-            .Answering(nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, TwoRoots))
-            .Answering(
-                nameof(RecordingWhisparrClient.AttachOwnedFilesAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(
-                nameof(IWhisparrClient.AddSceneAsync),
-                RecordingWhisparrClient.Json(400, AlreadyHeld))
-            .Answering(
-                nameof(IWhisparrClient.MoveEntityFolderAsync),
-                moveAnswer ?? RecordingWhisparrClient.Json(202, Accepted));
+            return Task.CompletedTask;
+        };
 
-        // The row the per-scene read answers, which is the only thing that says where the instance
-        // records a scene: an add for one it already holds is refused and says nothing about it.
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(
-                200,
-                $$"""[{"id":31,"monitored":true,"path":"{{recordedAt}}"}]"""));
+        await host.SyncLibraryAsync();
 
+        Assert.Equal(hasFile ? [] : ["POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+        Assert.Equal(
+            hasFile ? file : WhisparrDouble.RootFolder + "/owned/scene.mp4",
+            Text(host.Whisparr.Scenes[0]["movieFile"]!, "path"));
+    }
+
+    // The scene is recorded where none of its files are until a later run moves it, so the run fails. An
+    // answer too long for Cove to read is no refusal.
+    [Theory]
+    [InlineData(
+        false,
+        "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files.")]
+    [InlineData(true, "0 scenes added, 1 not confirmed by Whisparr.")]
+    public async Task AMoveWhisparrDidNotTakeFailsTheRunAndHandsNoFileOver(bool tooLong, string said)
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        ForgetTheFile(host);
+        host.Whisparr.Answering = sent => (sent.Method.Method, tooLong) switch
+        {
+            ("PUT", true) => WhisparrDouble.TooLong(HttpStatusCode.Accepted),
+            ("PUT", false) => WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]"),
+            _ => null,
+        };
+
+        await host.SyncLibraryAsync();
+
+        var job = host.Jobs.GetAllJobs()[^1];
+        Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
+        Assert.StartsWith("PUT movie/", Assert.Single(host.Whisparr.Writes).ToString(), StringComparison.Ordinal);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // One scene, which an earlier sync added at the first library folder. The clock stands two hours after
+    // the files, because a link whose file changed within the hour is kept.
+    private static async Task<WhisparrSyncHost> SyncedAsync()
+    {
+        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
+        var one = await host.FinishSetupAsync();
+        var two = host.AddLibraryFolder(Other);
+        host.Whisparr.HoldsRootFolder(Other);
+        await host.AddFileAsync(two + "/other/film.mp4");
+        host.Whisparr.Knows(ExampleLibrary.OwnedScene);
+        await host.AddFileAsync(one + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
+        await host.HoldSetupAsync();
+        await host.SyncLibraryAsync();
+        Assert.Single(host.Whisparr.SceneFiles);
+        host.Whisparr.Forget();
         return host;
     }
+
+    // To the second library folder, as a copy to another drive does: the bytes are new there.
+    private static async Task<string> MoveTheFileAsync(WhisparrSyncHost host)
+    {
+        await using (var db = host.NewContext())
+        {
+            await db.VideoFiles.Where(file => file.VideoId == 1).ExecuteDeleteAsync(Ct);
+        }
+
+        File.Delete(host.LibraryFolder + "/owned/scene.mp4");
+        return await host.AddFileAsync(host.Configuration.CovePaths[1].Path + "/owned/scene.mp4", videoId: 1);
+    }
+
+    private static void ForgetTheFile(WhisparrSyncHost host)
+    {
+        host.Whisparr.SceneFiles.Clear();
+        host.Whisparr.Scenes[0]["hasFile"] = false;
+        host.Whisparr.Scenes[0].Remove("movieFile");
+    }
+
+    private static IReadOnlyList<string> LinksIn(WhisparrSyncHost host, int library)
+        => WhisparrSyncHost.LinksIn(host.Configuration.CovePaths[library].Path);
+
+    private static string InWhisparr(WhisparrSyncHost host, string link)
+        => Other + link[host.Configuration.CovePaths[1].Path.Length..];
+
+    private static string Text(JsonNode row, string member) => row[member]!.GetValue<string>();
 }

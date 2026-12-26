@@ -340,7 +340,7 @@ internal static class SyncLibraryPlanner
                 _ => RunEnding.Reached,
             },
             (run.AlreadyHeld, "already in Whisparr"),
-            (run.Moved, "moved to another root folder"),
+            (run.Moved, "moved to another folder"),
             (run.Excluded, "excluded in Whisparr"),
             (run.Refused, SummaryCounts.RefusedByWhisparr),
             (run.Unanswered, SummaryCounts.NotConfirmed),

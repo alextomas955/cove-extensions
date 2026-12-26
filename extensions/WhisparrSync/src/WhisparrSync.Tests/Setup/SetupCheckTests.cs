@@ -1,12 +1,10 @@
-using Cove.Core.Interfaces;
-using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Addressing;
-using WhisparrSync.Connection;
+using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
-using WhisparrSync.Providers;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -14,109 +12,39 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Tests.Setup;
 
 // An instance set up as required, over a real library folder, changed one fact per case.
-public sealed class SetupCheckTests : IDisposable
+public sealed class SetupCheckTests
 {
-    private const string WhisparrRoot = "/data";
-
-    private const string SampleUnderTheRoot = "Blue Harbor/scene.mp4";
-
-    // The size matches the sample's. A different one stops the candidate resolving.
-    private const string HoldingTheSample = """
-        {"parent":"/data/","directories":[],
-         "files":[{"path":"/data/Blue Harbor/scene.mp4","name":"scene.mp4","size":41,"type":"file"}]}
-        """;
-
-    private const string MediaManagementFixture = "whisparr-v5-5.0.0.320-media-management.json";
-
-    // Synthetic and authorises nothing: no request is sent to a metadata server here.
-    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
-
-    private readonly string _library =
-        Directory.CreateTempSubdirectory("wsync-setup-").FullName.Replace('\\', '/');
-
-    private readonly RecordingWhisparrClient _instance = new RecordingWhisparrClient()
-        .ReadingStashDb()
-        .Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync),
-            RecordingWhisparrClient.Json(200, """[{"id":1,"path":"/data","accessible":true}]"""))
-        .Answering(
-            nameof(IWhisparrClient.ReadInstanceFolderAsync),
-            RecordingWhisparrClient.Json(200, HoldingTheSample))
-        .Answering(
-            nameof(IWhisparrClient.ReadNamingSettingsAsync),
-            RecordingWhisparrClient.Json(200, RecordingWhisparrClient.LeavesNamesAlone))
-        .Answering(
-            nameof(IWhisparrClient.ReadMediaManagementAsync),
-            RecordingWhisparrClient.Json(200, ProbeFixtures.Read(MediaManagementFixture)))
-        .Answering(
-            nameof(IWhisparrClient.ListNotificationsAsync),
-            RecordingWhisparrClient.Json(
-                200, RegisteringInstance.ListHolding("http://cove.test/api/extensions/x/callback")))
-        .Answering(
-            nameof(IWhisparrClient.ReadHostSettingsAsync),
-            RecordingWhisparrClient.Json(200, """{"whisparrMonitorNewItems":true}"""));
-
-    private readonly CoveConfiguration _cove = Serving("https://stashdb.org/graphql");
-
-    private string _coveRoot;
-
-    private CredentialPort _credentials = ExtensionTables.HoldingTheTestInstance();
-
-    private StatusRecordingHandler _status = StatusRecordingHandler.Reporting("5.0.0.320");
-
-    private bool _sampleHeld = true;
-
-    private ITreeLinkPort _links = new TreeLinkPort();
-
-    // Shared across readings, as the singletons are in production.
-    private readonly FolderAgreementCache _agreements = new(TimeProvider.System);
-
-    private readonly MetadataSourcePort _sources = new(NullLogger<MetadataSourcePort>.Instance);
-
-    private readonly OptionsWriteGate _gate = new(NullLogger<OptionsWriteGate>.Instance);
-
-    private readonly OptionsStore _options = new(new FakeStore(), NullLogger.Instance);
-
-    private readonly CapturingLogger<SetupCheckTests> _log = new();
-
-    private RenamerPresence _renamer = RenamerHost.WithoutRenamer().Presence;
-
-    public SetupCheckTests() => _coveRoot = _library;
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    public void Dispose()
-    {
-        _gate.Dispose();
-        Directory.Delete(_library, recursive: true);
-    }
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Also the real write: the tree is made, its ignore file written, a second name made for that
     // file and taken away again, so the tree holds only what a run would leave in it.
     [Fact]
     public async Task AnInstanceSetUpAsRequiredPassesEveryCheckAndTheProbeNameIsGone()
     {
-        var reading = await RunAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = await host.FinishSetupAsync();
 
-        Assert.True(reading.View.Ready);
+        var reading = await ReadAsync(host);
+
+        Assert.True(reading.Ready);
         Assert.Equal(
             [
                 (SetupCheckKind.Connection, (string?)null),
                 (SetupCheckKind.MetadataSource, null),
                 (SetupCheckKind.MetadataServer, null),
-                (SetupCheckKind.RootFolders, WhisparrRoot),
+                (SetupCheckKind.RootFolders, WhisparrDouble.RootFolder),
                 (SetupCheckKind.Renaming, null),
                 (SetupCheckKind.HardLinks, null),
-                (SetupCheckKind.LibraryWritable, _library),
+                (SetupCheckKind.LibraryWritable, folder),
                 (SetupCheckKind.Callback, null),
                 (SetupCheckKind.MonitorNewItems, null),
             ],
-            reading.View.Items.Select(item => (item.Kind, item.Subject)));
-        Assert.All(reading.View.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
-        Assert.Equal((1000, 100), (reading.View.MaxSelected, reading.View.MaxSearched));
+            reading.Items.Select(item => (item.Kind, item.Subject)));
+        Assert.All(reading.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
+        Assert.Equal((1000, 100), (reading.MaxSelected, reading.MaxSearched));
         Assert.Equal(
-            [".coveignore"],
-            Directory.EnumerateFiles(_library, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
+            [".coveignore", "scene.mp4"],
+            Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
     }
 
     // A reinstalled Whisparr answers at the same address with the other source locked, and Cove has
@@ -124,12 +52,11 @@ public sealed class SetupCheckTests : IDisposable
     [Fact]
     public async Task ACheckReadsTheSourceAgainAfterAnotherInstanceTookTheAddress()
     {
-        Assert.True((await RunAsync()).View.Ready);
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync),
-            RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"tpdb","locked":true}"""));
+        await using var host = await FinishedAsync();
+        Assert.True((await ReadAsync(host)).Ready);
+        host.Whisparr.MetadataSource["sceneMetadataSource"] = "tpdb";
 
-        var reading = await RunAsync();
+        var reading = await CheckAgainAsync(host);
 
         Assert.NotEqual(SetupCheckState.Passed, Single(reading, SetupCheckKind.MetadataServer).State);
     }
@@ -137,13 +64,10 @@ public sealed class SetupCheckTests : IDisposable
     [Fact]
     public async Task NoStoredConnectionFailsTheConnectionCheckAndRunsNothingElse()
     {
-        using var empty = new ExtensionTables();
-        _credentials = empty.Credentials;
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
 
-        var reading = await RunAsync();
-
-        AssertStoppedAtTheConnection(reading, SetupFailureReason.NotConfigured);
-        Assert.Empty(_status.Calls);
+        AssertStoppedAtTheConnection(await ReadAsync(host), SetupFailureReason.NotConfigured);
+        Assert.Empty(host.Whisparr.Requests);
     }
 
     [Theory]
@@ -154,23 +78,31 @@ public sealed class SetupCheckTests : IDisposable
     public async Task AConnectionThatFailsNamesWhyAndRunsNothingElse(
         string answer, SetupFailureReason reason)
     {
-        _status = answer switch
+        await using var host = await FinishedAsync();
+        switch (answer)
         {
-            "key" => StatusRecordingHandler.RejectingTheKey(),
-            "nothing" => StatusRecordingHandler.ReachingNothing(),
-            _ => StatusRecordingHandler.Reporting(answer),
-        };
+            case "key":
+                host.Whisparr.Answering = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+                break;
+            case "nothing":
+                host.Whisparr.Unreachable = true;
+                break;
+            default:
+                host.Whisparr.SystemStatus["version"] = answer;
+                break;
+        }
 
-        AssertStoppedAtTheConnection(await RunAsync(), reason);
+        AssertStoppedAtTheConnection(await ReadAsync(host), reason);
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
     }
 
     [Fact]
     public async Task AnUnreadMetadataSourceFailsItsCheck()
     {
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync), RecordingWhisparrClient.Json(500, ""));
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "config/metadatasource", HttpStatusCode.InternalServerError, "");
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
             Failed(SetupCheckKind.MetadataSource, SetupFailureReason.SourceUnread),
@@ -185,18 +117,20 @@ public sealed class SetupCheckTests : IDisposable
     public async Task NoCoveMetadataServerForTheInstancesSourceWarnsAndTheSetupStaysReady(
         string? servedEndpoint)
     {
-        _cove.Scraping.MetadataServers.Clear();
+        await using var host = await FinishedAsync();
+        var servers = host.Configuration.Scraping.MetadataServers;
+        servers.Clear();
         if (servedEndpoint is not null)
         {
-            _cove.Scraping.MetadataServers.AddRange(Serving(servedEndpoint).Scraping.MetadataServers);
+            servers.AddRange(TestProviderCatalogues.Configured(servedEndpoint).Scraping.MetadataServers);
         }
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
             Warned(SetupCheckKind.MetadataServer, SetupFailureReason.NoMetadataServer),
             Single(reading, SetupCheckKind.MetadataServer));
-        Assert.True(reading.View.Ready);
+        Assert.True(reading.Ready);
     }
 
     [Theory]
@@ -206,29 +140,29 @@ public sealed class SetupCheckTests : IDisposable
     public async Task MonitorNewItemsOffOrUnreadWarnsAndTheSetupStaysReady(
         string body, SetupFailureReason reason)
     {
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadHostSettingsAsync), RecordingWhisparrClient.Json(200, body));
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "config/host", HttpStatusCode.OK, body);
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
             Warned(SetupCheckKind.MonitorNewItems, reason),
             Single(reading, SetupCheckKind.MonitorNewItems));
-        Assert.True(reading.View.Ready);
+        Assert.True(reading.Ready);
     }
 
     // With no root to agree with, no library path agreed, so the write check has nothing to write
     // under.
     [Theory]
-    [InlineData(500, "", SetupFailureReason.RootsUnreadable)]
-    [InlineData(200, "[]", SetupFailureReason.NoRootFolders)]
+    [InlineData(HttpStatusCode.InternalServerError, "", SetupFailureReason.RootsUnreadable)]
+    [InlineData(HttpStatusCode.OK, "[]", SetupFailureReason.NoRootFolders)]
     public async Task RootsThatCannotBeComparedFailOnceAndLeaveTheWriteCheckUnrun(
-        int status, string body, SetupFailureReason reason)
+        HttpStatusCode status, string body, SetupFailureReason reason)
     {
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(status, body));
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "rootfolder", status, body);
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
             Failed(SetupCheckKind.RootFolders, reason), Single(reading, SetupCheckKind.RootFolders));
@@ -236,42 +170,34 @@ public sealed class SetupCheckTests : IDisposable
             SetupCheckState.NotRun, Single(reading, SetupCheckKind.LibraryWritable).State);
     }
 
-    // The refusal is recorded where the settings page offers a library path a Whisparr path,
-    // because no run can start to record it while the check fails.
+    // The refusal is recorded where the settings page offers a library path a Whisparr path, because
+    // no run can start to record it while the check fails. A refused agreement is otherwise held for
+    // minutes, so a fix the person just made would still read as failed.
     [Fact]
-    public async Task ARootNoLibraryPathAgreesWithFailsSaysWhyAndOffersThatPathAWhisparrPath()
+    public async Task ARootNoLibraryPathAgreesWithIsOfferedAWhisparrPathUntilACheckFindsItSettled()
     {
-        _sampleHeld = false;
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = host.AddLibraryFolder();
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
             Failed(SetupCheckKind.RootFolders, SetupFailureReason.RootNotInCoveLibrary) with
             {
-                Subject = WhisparrRoot,
+                Subject = WhisparrDouble.RootFolder,
                 Agreement = FolderAgreementRefusal.NoFileToProbeWith,
             },
             Single(reading, SetupCheckKind.RootFolders));
         Assert.Equal(
-            [(_library, FolderAgreementRefusal.NoFileToProbeWith)],
-            (await _options.LoadAsync(TestCt)).InstanceSettings.OutboundRefusals
+            [(folder, FolderAgreementRefusal.NoFileToProbeWith)],
+            (await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals
                 .Select(entry => (entry.Root, entry.Refusal)));
-    }
 
-    // A refused agreement is otherwise held for minutes, so a fix the person just made would still
-    // read as failed.
-    [Fact]
-    public async Task ACheckAgainReadsTheAgreementAgainAndTakesTheSettledRefusalOffTheSettingsPage()
-    {
-        _sampleHeld = false;
-        Assert.False((await RunAsync()).View.Ready);
-        Assert.NotEmpty((await _options.LoadAsync(TestCt)).InstanceSettings.OutboundRefusals);
-
-        _sampleHeld = true;
-        var reading = await RunAsync();
+        await host.AddFileAsync(folder + "/held/scene.mp4");
+        reading = await CheckAgainAsync(host);
 
         Assert.Equal(SetupCheckState.Passed, Single(reading, SetupCheckKind.RootFolders).State);
-        Assert.Empty((await _options.LoadAsync(TestCt)).InstanceSettings.OutboundRefusals);
+        Assert.Empty((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals);
     }
 
     // Moving the last file off a library path leaves nothing to establish the agreement with again,
@@ -279,10 +205,12 @@ public sealed class SetupCheckTests : IDisposable
     [Fact]
     public async Task AnAgreementOutlivesTheFileItWasEstablishedWith()
     {
-        Assert.True((await RunAsync()).View.Ready);
+        await using var host = await FinishedAsync();
+        Assert.True((await ReadAsync(host)).Ready);
 
-        _sampleHeld = false;
-        var reading = await RunAsync();
+        await using var db = host.NewContext();
+        await db.VideoFiles.ExecuteDeleteAsync(Ct);
+        var reading = await CheckAgainAsync(host);
 
         Assert.Equal(SetupCheckState.Passed, Single(reading, SetupCheckKind.RootFolders).State);
     }
@@ -294,36 +222,42 @@ public sealed class SetupCheckTests : IDisposable
     public async Task AnInstanceSettingThatWouldMoveOrCopyAFileFailsItsCheck(
         string body, SetupCheckKind kind, SetupFailureReason reason)
     {
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadMediaManagementAsync), RecordingWhisparrClient.Json(200, body));
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "config/mediamanagement", HttpStatusCode.OK, body);
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(Failed(kind, reason), Single(reading, kind));
-        Assert.False(reading.View.Ready);
-        Assert.Single(
-            _instance.Verbs, verb => verb == nameof(IWhisparrClient.ReadMediaManagementAsync));
+        Assert.False(reading.Ready);
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "config/mediamanagement"));
     }
 
-    // Whisparr's naming is the person's own choice unless Renamer names the same files. A Cove whose
-    // extension list cannot be asked gives no reason to complain about a setting either.
+    // Whisparr's naming is the person's own choice unless Renamer names the same files.
     [Theory]
-    [InlineData(RenamerState.Absent)]
-    [InlineData(RenamerState.Disabled)]
-    [InlineData(RenamerState.Unresolvable)]
-    public async Task WhisparrsOwnRenamingPassesWhileRenamerIsNotActive(RenamerState state)
+    [InlineData(false, """{"renameMovies":true,"renameScenes":true}""")]
+    [InlineData(false, "")]
+    [InlineData(true, """{"renameMovies":true,"renameScenes":true}""")]
+    [InlineData(true, "")]
+    public async Task WhisparrsOwnRenamingPassesWhileRenamerIsNotActive(bool installedAndOff, string naming)
     {
-        _renamer = await RenamerHost.PresenceAsync(state);
-
-        foreach (var naming in new[] { """{"renameMovies":true,"renameScenes":true}""", "" })
+        await using var host = await FinishedAsync();
+        if (installedAndOff)
         {
-            _instance.Answering(
-                nameof(IWhisparrClient.ReadNamingSettingsAsync), RecordingWhisparrClient.Json(200, naming));
-
-            Assert.Equal(
-                SetupCheckState.Passed, Single(await RunAsync(), SetupCheckKind.Renaming).State);
+            host.Renamer.Install();
+            await host.Renamer.DisableAsync();
         }
+
+        AnswerWith(host, "config/naming", HttpStatusCode.OK, naming);
+
+        Assert.Equal(SetupCheckState.Passed, Single(await ReadAsync(host), SetupCheckKind.Renaming).State);
     }
+
+    // A Cove whose extension list cannot be asked gives no reason to complain about a setting.
+    [Theory]
+    [InlineData("""{"renameMovies":true,"renameScenes":true}""")]
+    [InlineData(null)]
+    public void WhisparrsOwnRenamingPassesWhereCoveCannotSayWhetherRenamerIsActive(string? naming)
+        => Assert.Null(SetupCheck.RenamingReason(renamerActive: null, naming));
 
     [Theory]
     [InlineData("""{"renameMovies":true,"renameScenes":false}""", SetupFailureReason.RenamingOn)]
@@ -332,15 +266,15 @@ public sealed class SetupCheckTests : IDisposable
     public async Task WhisparrsRenamingWarnsBesideRenamerAndTheSetupStaysReady(
         string naming, SetupFailureReason reason)
     {
-        _renamer = await RenamerHost.PresenceAsync(RenamerState.Active);
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadNamingSettingsAsync), RecordingWhisparrClient.Json(200, naming));
+        await using var host = await FinishedAsync();
+        host.Renamer.Install();
+        AnswerWith(host, "config/naming", HttpStatusCode.OK, naming);
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
             Warned(SetupCheckKind.Renaming, reason), Single(reading, SetupCheckKind.Renaming));
-        Assert.True(reading.View.Ready);
+        Assert.True(reading.Ready);
     }
 
     // An unread setting fails rather than reading as the safe answer: acting on a setting nobody
@@ -373,50 +307,74 @@ public sealed class SetupCheckTests : IDisposable
     public void ANamingBodyAnsweringNeitherFlagIsUnreadable(string? body)
         => Assert.Null(RenamingFlags.In(body));
 
-    // A library path that is a file has no folder to make the tree in, on every platform.
+    // A file where the tree's own folder goes leaves nowhere to make it, on every platform.
     [Fact]
     public async Task ALibraryPathTheTreeCannotBeMadeUnderIsNotWritable()
     {
-        _coveRoot = _library + "/plain-file";
-        await File.WriteAllTextAsync(_coveRoot, "", TestCt);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = host.AddLibraryFolder();
+        await host.AddFileAsync(folder + "/held/scene.mp4");
+        await File.WriteAllTextAsync(TreePathGuard.TreeRootUnder(folder)!, "", Ct);
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
-            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with
-            {
-                Subject = _coveRoot,
-            },
+            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = folder },
             Single(reading, SetupCheckKind.LibraryWritable));
     }
 
-    // The probe name is taken away whatever the link answered.
+    // A drive that is not mounted here, while Whisparr still lists its files. A folder made in its place
+    // would look to Cove like a library path that has lost all of its files.
     [Fact]
-    public async Task ALinkTheVolumeRefusesIsLinkRefusedAndTheProbeNameIsStillTakenAway()
+    public async Task ALibraryFolderThatIsGoneFromThisMachineIsNotWritableAndIsNotMade()
     {
-        var links = new RefusingLinks();
-        _links = links;
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = host.AddLibraryFolder();
+        var drive = folder + "/drive";
+        host.Configuration.CovePaths[0].Path = drive;
+        await host.AddFileAsync(drive + "/held/scene.mp4");
+        Directory.Move(drive, folder + "/elsewhere");
+        host.Whisparr.Mount(WhisparrDouble.RootFolder, folder + "/elsewhere");
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(
-            SetupFailureReason.LinkRefused, Single(reading, SetupCheckKind.LibraryWritable).Reason);
-        Assert.Equal(["link", "remove"], links.Calls);
+            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = drive },
+            Single(reading, SetupCheckKind.LibraryWritable));
+        Assert.False(Directory.Exists(drive));
+    }
+
+    // The check gives the ignore file a second name, and a disk gives one file only so many.
+    [Fact]
+    public async Task AFileTheDiskGivesNoFurtherNameIsLinkRefused()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = host.AddLibraryFolder();
+        await host.AddFileAsync(folder + "/held/scene.mp4");
+        var tree = TreePathGuard.TreeRootUnder(folder)!;
+        Assert.True(TreeLinkPort.WriteIgnore(tree));
+        WhisparrSyncHost.UseUpTheNamesOf(TreePathGuard.IgnoreFileIn(tree)!);
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(
+            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkRefused) with { Subject = folder },
+            Single(reading, SetupCheckKind.LibraryWritable));
     }
 
     [Theory]
-    [InlineData(200, "[]", SetupFailureReason.NotRegistered)]
-    [InlineData(401, "", SetupFailureReason.RegistrationUnreadable)]
+    [InlineData(HttpStatusCode.OK, "[]", SetupFailureReason.NotRegistered)]
+    [InlineData(HttpStatusCode.Unauthorized, "", SetupFailureReason.RegistrationUnreadable)]
     public async Task ACallbackTheInstanceDoesNotListFailsItsCheck(
-        int status, string body, SetupFailureReason reason)
+        HttpStatusCode status, string body, SetupFailureReason reason)
     {
-        _instance.Answering(
-            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(status, body));
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "notification", status, body);
 
-        var reading = await RunAsync();
+        var reading = await ReadAsync(host);
 
         Assert.Equal(Failed(SetupCheckKind.Callback, reason), Single(reading, SetupCheckKind.Callback));
-        Assert.False(reading.View.Ready);
+        Assert.False(reading.Ready);
     }
 
     // The import webhook section reads the recorded status, so it states what this check found. An
@@ -424,18 +382,17 @@ public sealed class SetupCheckTests : IDisposable
     [Fact]
     public async Task TheCallbackAnswerIsRecordedWhereTheWebhookSectionReadsIt()
     {
-        await RunAsync();
-        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync());
+        await using var host = await FinishedAsync();
+        await CheckAgainAsync(host);
+        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync(host));
 
-        _instance.Answering(
-            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(401, ""));
-        await RunAsync();
-        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync());
+        AnswerWith(host, "notification", HttpStatusCode.Unauthorized, "");
+        await CheckAgainAsync(host);
+        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync(host));
 
-        _instance.Answering(
-            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, "[]"));
-        await RunAsync();
-        Assert.Equal(RegistrationStatus.NotRegistered, await RecordedCallbackAsync());
+        AnswerWith(host, "notification", HttpStatusCode.OK, "[]");
+        await CheckAgainAsync(host);
+        Assert.Equal(RegistrationStatus.NotRegistered, await RecordedCallbackAsync(host));
     }
 
     // An instance that took the request and answered nothing within the bound is the same absence
@@ -445,66 +402,92 @@ public sealed class SetupCheckTests : IDisposable
     [InlineData(true)]
     public async Task AListThatDidNotArriveLeavesTheRecordedStatusAndEmitsOneLine(bool timedOut)
     {
-        await RunAsync();
-        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync());
-        Assert.Empty(_log.Entries);
+        await using var host = await FinishedAsync();
+        await CheckAgainAsync(host);
+        Assert.Empty(Warnings(host));
 
-        (timedOut ? _instance.TimingOut : _instance.Unreachable)
-            .Add(nameof(IWhisparrClient.ListNotificationsAsync));
-        var reading = await RunAsync();
+        Exception failure = timedOut
+            ? new TaskCanceledException("timed out", new TimeoutException())
+            : new HttpRequestException("nothing answered");
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "notification") ? throw failure : null;
+        var reading = await CheckAgainAsync(host);
 
         Assert.Equal(
             Failed(SetupCheckKind.Callback, SetupFailureReason.RegistrationUnreadable),
             Single(reading, SetupCheckKind.Callback));
-        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync());
+        Assert.Equal(RegistrationStatus.Registered, await RecordedCallbackAsync(host));
         // Counted, not merely present: a second line for one swallowed failure is the defect.
-        Assert.Single(_log.Entries);
+        Assert.Single(Warnings(host));
     }
 
     // The person turned two on again, so only the third is still one Cove turned off. With
     // Renamer gone, an acknowledged change is theirs to decide about again.
     [Theory]
-    [InlineData(RenamerState.Active, true, true)]
-    [InlineData(RenamerState.Disabled, false, false)]
-    [InlineData(RenamerState.Unresolvable, null, false)]
-    public async Task TheReadingStatesWhatCoveTurnedOffAndWhetherItIsStillToBeShown(
-        RenamerState state, bool? active, bool acknowledged)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheReadingStatesWhatCoveTurnedOffAndWhetherItIsStillToBeShown(bool active)
     {
-        _renamer = await RenamerHost.PresenceAsync(state);
-        await _options.SaveAsync(
-            new WhisparrSyncOptions
-            {
-                Connection = new WhisparrSyncConnection
-                {
-                    RenamingTurnedOff = new RenamingTurnedOff
-                    {
-                        Movies = true,
-                        Scenes = true,
-                        Folders = true,
-                        Acknowledged = true,
-                    },
-                },
-            },
-            TestCt);
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadNamingSettingsAsync),
-            RecordingWhisparrClient.Json(200, """{"renameMovies":true,"renameScenes":false}"""));
-        _instance.Answering(
-            nameof(IWhisparrClient.ReadMediaManagementAsync),
-            RecordingWhisparrClient.Json(200, """{"autoRenameFolders":true,"copyUsingHardlinks":true}"""));
+        await using var host = await FinishedAsync();
+        host.Renamer.Install();
+        if (!active)
+        {
+            await host.Renamer.DisableAsync();
+        }
 
-        var reading = await RunAsync();
+        var stored = await host.StoredOptionsAsync();
+        await host.StoreOptionsAsync(stored with
+        {
+            Connection = stored.Connection! with { RenamingTurnedOff = EverythingAcknowledged },
+        });
+        host.Whisparr.Naming["renameMovies"] = true;
+        host.Whisparr.Naming["renameScenes"] = false;
+        host.Whisparr.MediaManagement["autoRenameFolders"] = true;
 
         Assert.Equal(
-            new WhisparrRenamingView(active, false, true, false, acknowledged), reading.View.Renaming);
+            new WhisparrRenamingView(active, false, true, false, active), (await ReadAsync(host)).Renaming);
     }
 
-    private async Task<RegistrationStatus?> RecordedCallbackAsync()
-        => (await _options.LoadAsync(TestCt)).Connection?.CallbackRegistration;
+    [Fact]
+    public void WhatCoveTurnedOffIsStillToBeShownWhereCoveCannotSayWhetherRenamerIsActive()
+        => Assert.Equal(
+            new WhisparrRenamingView(null, false, true, false, false),
+            WhisparrRenamingView.From(
+                null, EverythingAcknowledged, """{"renameMovies":true,"renameScenes":false}""", foldersOn: true));
 
-    private void AssertStoppedAtTheConnection(SetupReading reading, SetupFailureReason reason)
+    private static readonly RenamingTurnedOff EverythingAcknowledged = new()
     {
-        Assert.False(reading.View.Ready);
+        Movies = true,
+        Scenes = true,
+        Folders = true,
+        Acknowledged = true,
+    };
+
+    private static async Task<WhisparrSyncHost> FinishedAsync()
+    {
+        var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.Forget();
+        return host;
+    }
+
+    private static Task<SetupCheckView> ReadAsync(WhisparrSyncHost host) => host.GetAsync<SetupCheckView>("setup");
+
+    // What the settings page's own button asks for, which never answers from the held reading.
+    private static Task<SetupCheckView> CheckAgainAsync(WhisparrSyncHost host)
+        => host.PostAsync<SetupCheckView>("setup/check");
+
+    private static async Task<RegistrationStatus> RecordedCallbackAsync(WhisparrSyncHost host)
+        => (await host.GetAsync<CallbackView>("callback/status")).Status;
+
+    private static void AnswerWith(WhisparrSyncHost host, string route, HttpStatusCode status, string body)
+        => host.Whisparr.Answering = sent
+            => sent.Is(HttpMethod.Get, route) ? WhisparrDouble.Json(status, body) : null;
+
+    private static IEnumerable<string> Warnings(WhisparrSyncHost host)
+        => host.Log.Lines.Where(line => line.Level >= LogLevel.Warning).Select(line => line.Message);
+
+    private static void AssertStoppedAtTheConnection(SetupCheckView reading, SetupFailureReason reason)
+    {
+        Assert.False(reading.Ready);
         Assert.Equal(
             [
                 (SetupCheckKind.Connection, SetupCheckState.Failed, (SetupFailureReason?)reason),
@@ -517,8 +500,7 @@ public sealed class SetupCheckTests : IDisposable
                 (SetupCheckKind.Callback, SetupCheckState.NotRun, null),
                 (SetupCheckKind.MonitorNewItems, SetupCheckState.NotRun, null),
             ],
-            reading.View.Items.Select(item => (item.Kind, item.State, item.Reason)));
-        Assert.Empty(_instance.Verbs);
+            reading.Items.Select(item => (item.Kind, item.State, item.Reason)));
     }
 
     private static SetupCheckItem Failed(SetupCheckKind kind, SetupFailureReason reason)
@@ -527,76 +509,6 @@ public sealed class SetupCheckTests : IDisposable
     private static SetupCheckItem Warned(SetupCheckKind kind, SetupFailureReason reason)
         => new(kind, SetupCheckState.Warning, null, reason, null);
 
-    private static CoveConfiguration Serving(string endpoint)
-    {
-        var config = new CoveConfiguration();
-        config.Scraping.MetadataServers.Add(
-            new MetadataServerInstance { Endpoint = endpoint, ApiKey = SomeKey, Name = endpoint });
-        return config;
-    }
-
-    private static SetupCheckItem Single(SetupReading reading, SetupCheckKind kind)
-        => Assert.Single(reading.View.Items, item => item.Kind == kind);
-
-    private Task<SetupReading> RunAsync()
-    {
-        var source = TestWhisparrClient.SourceOf(_instance);
-        var options = _options;
-        var rootCache = new ReportedRootCache(TimeProvider.System);
-        var roots = new ReportedRootPort(
-            source, _credentials, rootCache, NullLogger<ReportedRootPort>.Instance);
-        var library = new RecordingLibrary(reached: true, [_coveRoot]);
-        var addressing = new FolderAddressPort(
-            new CountingSampleFiles(
-                _sampleHeld ? new SampleFile(_coveRoot + "/" + SampleUnderTheRoot, 41) : null),
-            library,
-            roots,
-            options,
-            _agreements,
-            NullLogger<FolderAddressPort>.Instance);
-
-        return new SetupCheck(
-                new WhisparrAccess(
-                    options,
-                    _credentials,
-                    source,
-                    _sources,
-                    SetupHolds.HoldingNothing(),
-                    _log),
-                _status.Tester(),
-                new LibraryPathCheck(roots, rootCache, _agreements, addressing, library, _links),
-                new NotificationPort(source, "/api/extensions/com.alextomas955.whisparrsync/callback", NullLogger<NotificationPort>.Instance),
-                new ProviderEndpointPort(_cove),
-                _gate,
-                TimeProvider.System)
-            .RunAsync(_renamer.IsActive(), TestCt);
-    }
-
-    // A volume that makes the tree and refuses every second name.
-    private sealed class RefusingLinks : ITreeLinkPort
-    {
-        public List<string> Calls { get; } = [];
-
-        public FolderEnsured EnsureFolder(string path) => FolderEnsured.Created;
-
-        public bool WriteIgnore(string treeRoot) => true;
-
-        public LinkOutcome Link(string existingPath, string newPath)
-        {
-            Calls.Add("link");
-            return LinkOutcome.Refused;
-        }
-
-        public NameRemoval Remove(string treeRoot, string path)
-        {
-            Calls.Add("remove");
-            return NameRemoval.NotThere;
-        }
-
-        public ProbedLink? Identify(string path) => throw new NotSupportedException();
-
-        public IEnumerable<string> NamesIn(string folder) => throw new NotSupportedException();
-
-        public IEnumerable<string> FoldersIn(string folder) => throw new NotSupportedException();
-    }
+    private static SetupCheckItem Single(SetupCheckView reading, SetupCheckKind kind)
+        => Assert.Single(reading.Items, item => item.Kind == kind);
 }

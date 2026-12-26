@@ -1,18 +1,15 @@
-using System.Collections.Concurrent;
-using Cove.Plugins;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
-// The interleave is constructed rather than waited for. The store's load parks on a signal this
-// file releases, so the moment one writer has loaded and not yet saved is one the test chooses.
+// The interleave is constructed rather than waited for. The store parks on a signal a case releases,
+// so the moment one writer has loaded and not yet saved is one the case chooses.
 public sealed class OptionsWriteGateTests
 {
-    private const int RefusedMutationEventId = 2116;
-
-    private const string MovedHost = "http://cove.example:8080";
     private const string StoredWatermark = "2026-01-01T00:00:00+00:00";
 
     // The interval is a string where the model declares an int, which is what fails the bind. The
@@ -21,130 +18,77 @@ public sealed class OptionsWriteGateTests
         {"connection":{"backstopWatermarkUtc":"{{StoredWatermark}}"},"backstopIntervalSeconds":"every so often"}
         """;
 
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // How long a second writer is given to reach the store, before it is taken to be parked
-    // somewhere the store cannot see.
-    private static readonly TimeSpan Lapse = TimeSpan.FromMilliseconds(500);
-
-    // The final blob is the subject, not a call count. A gate that serialised the saves and still
-    // let the second one carry a value read before the first would satisfy any count.
     [Fact]
-    public async Task TwoMutationsThatMeetBothSurviveInTheStoredBlob()
+    public async Task TwoSavesThatMeetBothSurviveInTheStoredBlob()
     {
-        var store = new ParkingStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var parked = new Parked();
+        host.Store.Reading = parked.ArriveAsync;
 
-        var host = gate.MutateAsync(options, stored => stored with { CallbackHost = MovedHost }, TestCt);
-        await store.LoadBegun;
-        var behavior = gate.MutateAsync(
-            options, stored => stored with { UpgradeBehavior = UpgradeBehavior.Replace }, TestCt);
+        var web = SaveAsync(host, new { webAddress = "https://whisparr.example.net" });
+        await parked.Begun;
+        var behavior = SaveAsync(host, new { upgradeBehavior = "replace" });
 
         // Both writers are now as far as they can get: one inside the gate at its load, the other
         // either waiting for the gate or, with no gate, at a load of its own.
-        await store.LoadsBegunOrLapse(2, Lapse);
-        store.ReleaseLoads();
-        await Task.WhenAll(host, behavior).WaitAsync(Budget, TestCt);
+        await HappenedOrLapsedAsync(() => Task.FromResult(parked.Arrived >= 2));
+        parked.Release();
+        await Task.WhenAll(web, behavior).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
-        var persisted = await options.LoadAsync(TestCt);
-        Assert.Equal(MovedHost, persisted.CallbackHost);
-        Assert.Equal(UpgradeBehavior.Replace, persisted.UpgradeBehavior);
-        Assert.Equal(2, store.Saves);
+        var stored = await host.StoredOptionsAsync();
+        Assert.Equal("https://whisparr.example.net", stored.WhisparrWebAddress);
+        Assert.Equal(UpgradeBehavior.Replace, stored.UpgradeBehavior);
     }
 
-    // A settings save writes the connection row and then folds the blob. Written outside the gate
-    // two saves could interleave and leave the row of one under a blob describing the other.
-    // Recorded as the order the steps actually ran in, so the assertion fails on any interleaving
-    // rather than on a count.
+    // A settings save writes the connection row and then the blob. Written outside the gate, two
+    // saves could leave the row of one under a blob describing the other.
     [Fact]
-    public async Task AWriteBeforeTheFoldRunsInsideTheSameHold()
+    public async Task TheConnectionRowOfASecondSaveWaitsForTheBlobOfTheFirst()
     {
-        var store = new ParkingStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        var steps = new ConcurrentQueue<string>();
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var parked = new Parked();
+        host.Store.Writing = parked.ArriveAsync;
 
-        var first = gate.MutateAfterAsync(
-            options,
-            async (_, writeCt) =>
-            {
-                steps.Enqueue("write:first");
-                await Task.Yield();
-                steps.Enqueue("wrote:first");
-            },
-            stored =>
-            {
-                steps.Enqueue("fold:first");
-                return stored with { CallbackHost = MovedHost };
-            },
-            TestCt);
+        var first = SaveAsync(host, new { connection = new { address = "http://first:6969" } });
+        await parked.Begun;
+        Assert.Equal("http://first:6969", (await host.StoredConnectionAsync())?.Address);
 
-        await store.LoadBegun;
+        var second = SaveAsync(host, new { connection = new { address = "http://second:6969" } });
+        await HappenedOrLapsedAsync(
+            async () => (await host.StoredConnectionAsync())?.Address != "http://first:6969");
+        Assert.Equal("http://first:6969", (await host.StoredConnectionAsync())?.Address);
 
-        var second = gate.MutateAfterAsync(
-            options,
-            async (_, writeCt) =>
-            {
-                steps.Enqueue("write:second");
-                await Task.Yield();
-                steps.Enqueue("wrote:second");
-            },
-            stored =>
-            {
-                steps.Enqueue("fold:second");
-                return stored with { UpgradeBehavior = UpgradeBehavior.Replace };
-            },
-            TestCt);
-
-        await store.LoadsBegunOrLapse(2, Lapse);
-        store.ReleaseLoads();
-        await Task.WhenAll(first, second).WaitAsync(Budget, TestCt);
-
-        Assert.Equal(
-            ["write:first", "wrote:first", "fold:first",
-             "write:second", "wrote:second", "fold:second"],
-            steps);
-
-        var persisted = await options.LoadAsync(TestCt);
-        Assert.Equal(MovedHost, persisted.CallbackHost);
-        Assert.Equal(UpgradeBehavior.Replace, persisted.UpgradeBehavior);
+        parked.Release();
+        await Task.WhenAll(first, second).WaitAsync(WhisparrSyncHost.Budget, Ct);
+        Assert.Equal("http://second:6969", (await host.StoredConnectionAsync())?.Address);
     }
 
     [Fact]
-    public async Task AFoldThatChangesNothingWritesNothing()
+    public async Task ASaveThatChangesNothingWritesNothing()
     {
-        var store = new FakeStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        await options.SaveAsync(new WhisparrSyncOptions { CallbackHost = MovedHost }, TestCt);
-        var writes = store.SetCallCount;
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await SaveAsync(host, new { upgradeBehavior = "replace" });
+        var writes = host.Store.Writes;
 
-        var answered = await gate.MutateAsync(
-            options, stored => stored with { CallbackHost = MovedHost }, TestCt);
+        Assert.Equal(UpgradeBehavior.Replace, (await SaveAsync(host, new { upgradeBehavior = "replace" })).UpgradeBehavior);
 
-        Assert.Equal(writes, store.SetCallCount);
-        Assert.Equal(MovedHost, answered.CallbackHost);
+        Assert.Equal(writes, host.Store.Writes);
     }
 
     [Fact]
-    public async Task AFoldThatThrowsLeavesTheGateOpenForTheNextMutation()
+    public async Task ASaveThatFailsLeavesTheGateOpenForTheNext()
     {
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Store.Reading = () => throw new InvalidOperationException("Cove's database is down.");
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => SaveAsync(host, new { upgradeBehavior = "replace" }));
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => gate.MutateAsync(
-                options,
-                _ => throw new InvalidOperationException("the fold refused"),
-                TestCt));
-        Assert.Equal("the fold refused", refused.Message);
+        host.Store.Reading = () => Task.CompletedTask;
+        var answered = await SaveAsync(host, new { upgradeBehavior = "replace" }).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
-        var answered = await gate
-            .MutateAsync(options, stored => stored with { CallbackHost = MovedHost }, TestCt)
-            .WaitAsync(Budget, TestCt);
-
-        Assert.Equal(MovedHost, answered.CallbackHost);
+        Assert.Equal(UpgradeBehavior.Replace, answered.UpgradeBehavior);
     }
 
     // The store here does not honour cancellation, so the wait for the gate is the only thing in
@@ -152,127 +96,97 @@ public sealed class OptionsWriteGateTests
     [Fact]
     public async Task ACancelledWaitIsCancelledAndTakesNothingWithIt()
     {
-        var store = new ParkingStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var gate = host.Services.GetRequiredService<OptionsWriteGate>();
+        var parked = new Parked();
+        host.Store.Reading = parked.ArriveAsync;
 
-        var held = gate.MutateAsync(options, stored => stored with { CallbackHost = MovedHost }, TestCt);
-        await store.LoadBegun;
+        var held = SaveAsync(host, new { webAddress = "https://whisparr.example.net" });
+        await parked.Begun;
 
         using var cancelling = new CancellationTokenSource();
         var abandoned = gate.MutateAsync(
-            options, stored => stored with { UpgradeBehavior = UpgradeBehavior.Replace }, cancelling.Token);
+            host.Extension.NewOptionsStore(),
+            stored => stored with { UpgradeBehavior = UpgradeBehavior.Replace },
+            cancelling.Token);
         await cancelling.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned.WaitAsync(WhisparrSyncHost.Budget, Ct));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => abandoned.WaitAsync(Budget, TestCt));
+        parked.Release();
+        await held.WaitAsync(WhisparrSyncHost.Budget, Ct);
+        await SaveAsync(host, new { linkAfterScan = true }).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
-        store.ReleaseLoads();
-        await held.WaitAsync(Budget, TestCt);
-
-        var after = await gate
-            .MutateAsync(options, stored => stored with { DefaultMonitorScope = MonitorScope.AllScenes }, TestCt)
-            .WaitAsync(Budget, TestCt);
-
-        Assert.Equal(MonitorScope.AllScenes, after.DefaultMonitorScope);
-        Assert.Equal(MovedHost, after.CallbackHost);
-        Assert.Equal(UpgradeBehavior.Add, after.UpgradeBehavior);
+        var stored = await host.StoredOptionsAsync();
+        Assert.NotNull(stored.LinkAfterScan);
+        Assert.Equal("https://whisparr.example.net", stored.WhisparrWebAddress);
+        Assert.Equal(UpgradeBehavior.Add, stored.UpgradeBehavior);
     }
 
-    // The fold writes a value the defaults do not hold, so the equal-value short circuit never
-    // stands in for the refusal.
+    // A setup reading records what it found about the callback. The defaults hold no such record, so the
+    // equal-value short circuit never stands in for a refusal.
     [Fact]
-    public async Task AMutationOnABlobTheModelCannotBindIsNotSavedOverIt()
+    public async Task ABlobTheModelCannotBindIsNotSavedOverByAReading()
     {
-        var store = new FakeStore();
-        await store.SetAsync(OptionsStore.Key, UnbindableBlob, TestCt);
-        var options = new OptionsStore(store, NullLogger.Instance);
-        var log = new CapturingLogger<OptionsWriteGate>();
-        using var gate = new OptionsWriteGate(log);
-        var writes = store.SetCallCount;
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.StoreBlobAsync(UnbindableBlob);
+        var writes = host.Store.Writes;
 
-        var answered = await gate.MutateAsync(options, CountAContainedRecord, TestCt);
+        await host.GetAsync<SetupCheckView>("setup");
 
-        var persisted = await store.GetAsync(OptionsStore.Key, TestCt);
-        Assert.Contains(StoredWatermark, persisted);
-        Assert.Equal(UnbindableBlob, persisted);
-        Assert.Equal(writes, store.SetCallCount);
-        Assert.Equal(0, answered.ImportHealth.RecordsContained);
-        Assert.Single(log.Entries, entry => entry.EventId == RefusedMutationEventId);
+        Assert.Equal(UnbindableBlob, await host.StoredBlobAsync());
+        Assert.Equal(writes, host.Store.Writes);
+        Assert.Single(host.Log.Lines, RefusedTheChange);
     }
 
     // An absent blob and an unbindable one are different states. Without this, a gate that refused
     // every write would satisfy the refusal above.
     [Fact]
-    public async Task AnEmptyStoreLoadsDefaultsAndTheSameMutationIsSaved()
+    public async Task WithNothingStoredTheSameReadingIsSaved()
     {
-        var store = new FakeStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        var log = new CapturingLogger<OptionsWriteGate>();
-        using var gate = new OptionsWriteGate(log);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.Store.DeleteAsync(OptionsStore.Key, Ct);
 
-        var answered = await gate.MutateAsync(options, CountAContainedRecord, TestCt);
+        await host.GetAsync<SetupCheckView>("setup");
 
-        Assert.Equal(1, answered.ImportHealth.RecordsContained);
-        Assert.Equal(1, store.SetCallCount);
-        var reloaded = await options.LoadAsync(TestCt);
-        Assert.Equal(1, reloaded.ImportHealth.RecordsContained);
-        Assert.DoesNotContain(log.Entries, entry => entry.EventId == RefusedMutationEventId);
+        Assert.Equal(
+            RegistrationStatus.NotRegistered,
+            (await host.StoredOptionsAsync()).Connection?.CallbackRegistration);
+        Assert.DoesNotContain(host.Log.Lines, RefusedTheChange);
     }
 
-    // The fold a backstop pass runs when it could not take a record.
-    private static WhisparrSyncOptions CountAContainedRecord(WhisparrSyncOptions stored)
-        => stored with { ImportHealth = stored.ImportHealth with { RecordsContained = 1 } };
+    private static bool RefusedTheChange((LogLevel Level, string Message) line)
+        => line.Message.Contains("a change was NOT written over it", StringComparison.Ordinal);
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    private static async Task<WhisparrSyncSettingsView> SaveAsync(WhisparrSyncHost host, object save)
+        => (await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save)).Settings;
 
-    // A store whose load parks until the test releases it. Cancellation is deliberately not
-    // honoured, so a cancelled call can only be answered by the gate's own wait.
-    private sealed class ParkingStore : IExtensionStore
+    // How long a second writer is given to reach the store, before it is taken to be waiting
+    // somewhere the store cannot see.
+    private static async Task HappenedOrLapsedAsync(Func<Task<bool>> happened)
     {
-        private readonly ConcurrentDictionary<string, string> _values = new(StringComparer.Ordinal);
+        for (var tries = 0; tries < 50 && !await happened(); tries++)
+        {
+            await Task.Delay(10, Ct);
+        }
+    }
+
+    private sealed class Parked
+    {
+        private readonly TaskCompletionSource _begun = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _firstLoad = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _loads;
-        private int _saves;
+        private int _arrived;
 
-        public Task LoadBegun => _firstLoad.Task;
+        public Task Begun => _begun.Task.WaitAsync(WhisparrSyncHost.Budget, Ct);
 
-        public int Saves => Volatile.Read(ref _saves);
+        public int Arrived => Volatile.Read(ref _arrived);
 
-        public void ReleaseLoads() => _released.TrySetResult();
-
-        public async Task LoadsBegunOrLapse(int count, TimeSpan lapse)
+        public Task ArriveAsync()
         {
-            var step = TimeSpan.FromMilliseconds(10);
-            for (var waited = TimeSpan.Zero; waited < lapse && Volatile.Read(ref _loads) < count; waited += step)
-            {
-                await Task.Delay(step).ConfigureAwait(false);
-            }
+            Interlocked.Increment(ref _arrived);
+            _begun.TrySetResult();
+            return _released.Task;
         }
 
-        public async Task<string?> GetAsync(string key, CancellationToken ct = default)
-        {
-            Interlocked.Increment(ref _loads);
-            _firstLoad.TrySetResult();
-            await _released.Task.ConfigureAwait(false);
-            return _values.GetValueOrDefault(key);
-        }
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default)
-        {
-            Interlocked.Increment(ref _saves);
-            _values[key] = value;
-            return Task.CompletedTask;
-        }
-
-        public Task DeleteAsync(string key, CancellationToken ct = default)
-        {
-            _values.TryRemove(key, out _);
-            return Task.CompletedTask;
-        }
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
-            => Task.FromResult(new Dictionary<string, string>(_values, StringComparer.Ordinal));
+        public void Release() => _released.TrySetResult();
     }
 }

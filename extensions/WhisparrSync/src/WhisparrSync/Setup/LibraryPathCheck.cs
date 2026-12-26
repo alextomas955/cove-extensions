@@ -20,8 +20,7 @@ internal sealed class LibraryPathCheck(
     ReportedRootCache rootCache,
     FolderAgreementCache agreementCache,
     FolderAddressPort addressing,
-    ICoveLibraryPort library,
-    ITreeLinkPort links)
+    CoveLibraryPort library)
 {
     // Within the tree, so the host's scan, which the tree's ignore file keeps out, never sees it.
     private const string ProbePrefix = ".setup-probe-";
@@ -32,7 +31,7 @@ internal sealed class LibraryPathCheck(
     // served from the shared readings, so a root fixed in Whisparr shows on the next check.
     internal async Task<RootFolderReading> RootFolderItemsAsync(
         WhisparrBinding binding,
-        IWhisparrClient instance,
+        WhisparrInstance instance,
         List<SetupCheckItem> items,
         CancellationToken ct)
     {
@@ -105,27 +104,26 @@ internal sealed class LibraryPathCheck(
     // second name for a file in it. The ignore file is the file given the second name, so the check
     // writes no file the run would not, and the probe name is removed whatever the link answered.
     // Each check uses its own probe name, so two checks that run at once do not take each other's.
-    internal SetupFailureReason? WritableReason(string coveRoot)
+    internal static SetupFailureReason? WritableReason(string coveRoot)
     {
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile
             || PathCandidateGuard.CandidateUnder(treeRoot, ProbePrefix + Guid.NewGuid().ToString("N"))
                 is not { } probe
-            || links.EnsureFolder(treeRoot) is FolderEnsured.NotThere
-            || !links.WriteIgnore(treeRoot))
+            || !TreeLinkPort.WriteIgnore(treeRoot))
         {
             return SetupFailureReason.NotWritable;
         }
 
         try
         {
-            return links.Link(ignoreFile, probe) is LinkOutcome.Linked
+            return TreeLinkPort.Link(ignoreFile, probe) is LinkOutcome.Linked
                 ? null
                 : SetupFailureReason.LinkRefused;
         }
         finally
         {
-            links.Remove(treeRoot, probe);
+            TreeLinkPort.Remove(treeRoot, probe);
         }
     }
 }

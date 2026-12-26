@@ -1,129 +1,78 @@
-using System.Globalization;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// The batch body runs elevated, so the only thing that can keep a scoped account off an entity it
-// cannot see is the caller copied at the request.
+// The job of a selection runs as System, so only the account copied at the request keeps a reader off
+// a studio that Cove hides from it.
 public sealed class BulkCallerReachTests
 {
-    private const string Studios = "studios";
-
-    private const string OtherStudioRemoteId = "1b9a5c33-2d47-4f61-8c05-7ae9d2f41b88";
-
-    private const string HeldMonitored =
-        """{"id":1,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true}""";
-
-    [Fact]
-    public async Task AnEntityTheCallerCannotReadIsRefusedAndTheOtherIsStillActedOn()
+    [Theory]
+    [InlineData("monitor")]
+    [InlineData("unmonitor")]
+    [InlineData("searchAllMonitored")]
+    public async Task AStudioCoveHidesFromTheCallerIsLeftOutAndTheOtherIsStillActedOn(string verb)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var reachable = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var hidden = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);
-        host.Authz.Denying(EntityKinds.Studio, hidden);
-        var progress = new RecordingJobProgress();
+        await using var host = await StartForAConfiguringCallerAsync(monitored: verb == "unmonitor");
+        var hidden = await host.AddStudioAsync(ExampleLibrary.OtherScene, monitored: verb == "unmonitor");
+        host.Authorization.Denied.Add((EntityKinds.Studio, hidden));
 
-        await host.PostBulkAsync(Studios, "monitor", reachable, hidden);
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(progress);
+        var progress = await host.RunSelectionAsync(verb, [hidden, 1]);
 
         Assert.Equal(
-            nameof(MonitorRefusalKind.CallerMayNotReachThisEntity),
-            Assert.Single(progress.Units, unit => unit.UnitId == Named(hidden)).Message);
+            [
+                WhisparrSyncHost.Unit(hidden, JobUnitOutcome.Skipped, MonitorRefusalKind.CallerMayNotReachThisEntity),
+                WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
+            ],
+            progress.Units.Take(2));
+        var hiddenId = host.Whisparr.Studios[1]["id"]!.GetValue<int>();
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.OtherScene));
+        Assert.All(
+            host.Whisparr.Writes.Where(write => write.Json!["studioIds"] is not null),
+            write => Assert.DoesNotContain(
+                hiddenId, write.Json!["studioIds"]!.AsArray().Select(id => id!.GetValue<int>())));
+
+        // Cove hides an entity by the right to read its kind.
         Assert.Equal(
-            JobUnitOutcome.Succeeded,
-            Assert.Single(progress.Units, unit => unit.UnitId == Named(reachable)).Outcome);
-        Assert.DoesNotContain(
-            host.Client.Acting, call => call.ForeignId == OtherStudioRemoteId);
-        Assert.Contains(
-            host.Client.Acting, call => call.ForeignId == MonitorHost.StudioRemoteIdValue);
+            [(Permissions.StudiosRead, EntityKinds.Studio, hidden), (Permissions.StudiosRead, EntityKinds.Studio, 1)],
+            host.Authorization.Asked);
     }
 
     [Fact]
-    public async Task ASelectionWhereNoEntityIsReadableNeverReachesTheInstance()
+    public async Task ASelectionTheCallerCanReadNothingOfNeverReachesWhisparr()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var first = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var second = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);
-        host.Authz.Denying(EntityKinds.Studio, first).Denying(EntityKinds.Studio, second);
-        var progress = new RecordingJobProgress();
+        await using var host = await StartForAConfiguringCallerAsync(monitored: false);
+        host.Authorization.Denied.Add((EntityKinds.Studio, 1));
+        await host.PostAsync<JobEnqueued>(
+            "entities/bulk-monitor", new { entityType = "studios", verb = "monitor", entityIds = new[] { 1 } });
 
-        await host.PostBulkAsync(Studios, "monitor", first, second);
-        await host.RunEnqueuedBatchAsync(progress);
+        // Whoever asks for the page next is not who asked for the job.
+        host.Caller = WhisparrSyncHost.CallerHolding("*");
+        var progress = await host.RunJobsAsync();
 
-        Assert.Equal(
-            [nameof(MonitorRefusalKind.CallerMayNotReachThisEntity),
-             nameof(MonitorRefusalKind.CallerMayNotReachThisEntity)],
-            progress.Units.Select(unit => unit.Message));
-        Assert.Equal("Nothing was monitored. 2 studios skipped.", Assert.Single(progress.Summaries));
-        Assert.Empty(host.Client.Verbs);
-    }
-
-    // The read permission is the one that decides whether Cove hides the entity from the account.
-    [Fact]
-    public async Task TheSelectedEntitiesAreAuthorizedUnderTheKindsOwnReadPermission()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studio = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-
-        await host.PostBulkAsync(Studios, "monitor", studio);
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
-
-        Assert.Equal(
-            [(Permissions.StudiosRead, EntityKinds.Studio, studio)], host.Authz.Asked);
+        Assert.Equal("Nothing was monitored. 1 studio skipped.", progress.Summaries[^1]);
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Route.StartsWith("studio", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task ACallerHoldingEveryPermissionIsNeverAskedAboutAndIsStillActedOn()
+    public async Task ACallerWithEveryRightIsNotAskedAbout()
     {
-        await using var host = await MonitorHost.CreateAsync(
-            principal: FakePrincipalAccessor.WithPermissions(Permissions.All));
-        var studio = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var progress = new RecordingJobProgress();
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        host.Authorization.Denied.Add((EntityKinds.Studio, 1));
 
-        await host.PostBulkAsync(Studios, "monitor", studio);
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(progress);
+        var progress = await host.RunSelectionAsync("monitor", [1]);
 
-        Assert.Empty(host.Authz.Asked);
-        Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units, unit => unit.UnitId != "linking").Outcome);
+        Assert.Equal(JobUnitOutcome.Succeeded, progress.Units[0].Outcome);
+        Assert.Empty(host.Authorization.Asked);
     }
 
-    // The search verb sends one command naming every resolved id, so a denied entity riding that
-    // array would be acted on by a call nobody refused.
-    [Fact]
-    public async Task ASearchNamesOnlyTheEntitiesTheCallerCanRead()
+    private static async Task<WhisparrSyncHost> StartForAConfiguringCallerAsync(bool monitored)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client
-            .Answering(
-                nameof(RecordingWhisparrClient.SearchMonitoredAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(
-                nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, HeldMonitored));
-        var reachable = await host.SeedStudioAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
-        var hidden = await host.SeedStudioAsync(MonitorHost.StoredEndpoint, OtherStudioRemoteId);
-        host.Authz.Denying(EntityKinds.Studio, hidden);
-
-        await host.PostBulkAsync(Studios, "searchAllMonitored", reachable, hidden);
-        await host.RunEnqueuedBatchAsync(new RecordingJobProgress());
-
-        var searched = Assert.Single(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.SearchMonitoredAsync));
-        Assert.Equal([1], searched.EntityIds);
-        Assert.DoesNotContain(host.Client.Acting, call => call.ForeignId == OtherStudioRemoteId);
+        var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.StudiosRead);
+        return host;
     }
-
-    private static string Named(int coveId) => coveId.ToString(CultureInfo.InvariantCulture);
 }

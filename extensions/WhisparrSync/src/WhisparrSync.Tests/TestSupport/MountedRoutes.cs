@@ -1,0 +1,147 @@
+using System.Net.Http.Json;
+
+namespace WhisparrSync.Tests.TestSupport;
+
+internal enum RouteTier
+{
+    Read,
+    Configure,
+
+    // The caller proves itself with a secret of this extension's, and holds no Cove permission.
+    Secret,
+}
+
+/// <summary>One request a route answers, and what its route is for.</summary>
+/// <remarks>
+/// Searches is true where the reader asked Whisparr to look for releases. ChecksEntity is true where
+/// the caller must also be allowed to read the entity in Cove, because a job works on it as System.
+/// </remarks>
+internal sealed record RouteCase(
+    RouteTier Tier, string Method, string Route, object? Body = null, bool Searches = false, bool ChecksEntity = false)
+{
+    public string Mounted => $"{Method} {Route}";
+
+    /// <summary>The kinds of entity to ask it for. A route that names none is asked once.</summary>
+    public IReadOnlyList<string> Kinds
+        => Route.Contains("{kind}", StringComparison.Ordinal) ? ["studio", "performer"] : ["studio"];
+
+    /// <summary>The request against <see cref="ExampleLibrary"/>, for one kind of entity.</summary>
+    public HttpRequestMessage Request(WhisparrSyncHost host, string kind, string coveId = "1")
+        => new(new HttpMethod(Method), host.Route(Route
+            .Replace("{kind}", kind, StringComparison.Ordinal)
+            .Replace("{coveId}", coveId, StringComparison.Ordinal)
+            .Replace("{providerSceneId}", ExampleLibrary.OtherScene, StringComparison.Ordinal)
+            .Replace("{jobId}", "job-1", StringComparison.Ordinal)))
+        {
+            Content = Body is null ? null : JsonContent.Create(Body),
+        };
+
+    public override string ToString() => Body is null ? Mounted : $"{Mounted} {Body}";
+}
+
+/// <summary>Every route this extension mounts, written down by hand.</summary>
+/// <remarks>
+/// A route with several verbs in its body is here once for each, because they do different things to
+/// Whisparr.
+/// </remarks>
+internal static class MountedRoutes
+{
+    private static readonly int[] One = [1];
+
+    private static readonly string[] OtherScene = [ExampleLibrary.OtherScene];
+
+    private static readonly object FutureScenes = new { scope = "futureScenes" };
+
+    public static IReadOnlyList<RouteCase> Cases { get; } =
+    [
+        new(RouteTier.Secret, "POST", "callback", new { eventType = "Test" }),
+
+        new(RouteTier.Read, "GET", "access"),
+        new(RouteTier.Read, "GET", "activity"),
+        new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing"),
+        new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/count"),
+        new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/entry"),
+        new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/monitoring"),
+        new(RouteTier.Read, "GET", "host-configuration"),
+        new(RouteTier.Read, "GET", "scene/{coveId}"),
+        new(RouteTier.Read, "GET", "setup"),
+        new(RouteTier.Read, "GET", "whisparr-health"),
+        new(RouteTier.Read, "POST", "library/{kind}/status", new { coveIds = One }),
+        new(RouteTier.Read, "POST", "setup/read-again"),
+
+        new(RouteTier.Configure, "GET", "adding/quality-profiles"),
+        new(RouteTier.Configure, "GET", "addressing/folder-mappings"),
+        new(RouteTier.Configure, "PUT", "addressing/folder-mappings",
+            new { coveRoot = "/library", instancePath = WhisparrDouble.RootFolder }),
+        new(RouteTier.Configure, "POST", "callback/register",
+            new { callbackAddress = "http://cove:9999/api/extensions/com.alextomas955.whisparrsync/callback" }),
+        new(RouteTier.Configure, "GET", "callback/status"),
+        new(RouteTier.Configure, "POST", "connection/test",
+            new { address = WhisparrDouble.Address, apiKey = WhisparrDouble.ApiKey }),
+        new(RouteTier.Configure, "GET", "import/banner"),
+        new(RouteTier.Configure, "POST", "import/banner/dismiss", new { roots = Array.Empty<object>(), recordsContained = 0 }),
+        new(RouteTier.Configure, "POST", "import/banner/retry",
+            new { root = WhisparrDouble.RootFolder, path = WhisparrDouble.RootFolder + "/held/scene.mp4" }),
+        new(RouteTier.Configure, "GET", "job-status/{jobId}"),
+        new(RouteTier.Configure, "GET", "settings"),
+        new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
+        new(RouteTier.Configure, "PUT", "settings", new
+        {
+            qualityProfile = new { id = 4, name = "HD-1080p" },
+            rootFolder = WhisparrDouble.RootFolder,
+            addChoicesAddress = WhisparrDouble.Address,
+        }),
+        new(RouteTier.Configure, "POST", "setup/check"),
+        new(RouteTier.Configure, "POST", "setup/renaming", new { action = "leaveOff" }),
+        new(RouteTier.Configure, "POST", "setup/setting", new { setting = "hardLinks" }),
+        new(RouteTier.Configure, "GET", "sync/preview"),
+        new(RouteTier.Configure, "POST", "sync/preview"),
+        new(RouteTier.Configure, "POST", "sync/run", new { alsoMonitor = true }),
+
+        new(RouteTier.Configure, "POST", "entities/bulk-monitor", Entities("monitor")),
+        new(RouteTier.Configure, "POST", "entities/bulk-monitor", Entities("unmonitor")),
+        new(RouteTier.Configure, "POST", "entities/bulk-monitor", Entities("searchAllMonitored"), Searches: true),
+
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/add-all-missing"),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/monitor", FutureScenes),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/monitor", new { scope = "allScenes" }),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/unmonitor"),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/reflect-owned"),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/scope", FutureScenes),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/search-all-monitored", Searches: true),
+
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "trackOnly" }),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "monitorNewReleases" }),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "monitorAllScenes" }),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/monitor-all", ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/unmonitor-all", ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("monitor"), ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("unmonitor"), ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/bulk-monitor", Missing("search"), Searches: true, ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/monitor", ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor", ChecksEntity: true),
+        new(RouteTier.Configure, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/search", Searches: true, ChecksEntity: true),
+
+        new(RouteTier.Configure, "POST", "scene/{coveId}/add"),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/monitor"),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/unmonitor"),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/exclude"),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/remove-exclusion"),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/link-file"),
+        new(RouteTier.Configure, "POST", "scene/{coveId}/search", Searches: true),
+
+        new(RouteTier.Configure, "POST", "scenes/batch", Scenes("add")),
+        new(RouteTier.Configure, "POST", "scenes/batch", Scenes("monitor")),
+        new(RouteTier.Configure, "POST", "scenes/batch", Scenes("unmonitor")),
+        new(RouteTier.Configure, "POST", "scenes/batch", Scenes("exclude")),
+        new(RouteTier.Configure, "POST", "scenes/batch", Scenes("removeExclusion")),
+        new(RouteTier.Configure, "POST", "scenes/batch", Scenes("search"), Searches: true),
+    ];
+
+    private static object Entities(string verb)
+        => new { entityType = "studios", verb, scope = "allScenes", entityIds = One };
+
+    private static object Scenes(string verb) => new { entityType = "video", verb, coveIds = One };
+
+    private static object Missing(string verb) => new { providerSceneIds = OtherScene, verb };
+}

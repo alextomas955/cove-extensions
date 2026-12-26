@@ -14,12 +14,12 @@ public sealed partial class WhisparrSync
 {
     // Composes the scene add with the acquisition-suppressing flag set, so the instance is asked
     // to look for nothing.
-    internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         AddSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             IServiceScopeFactory scopes,
             CancellationToken ct)
     {
@@ -47,7 +47,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget? known,
         SceneExclusionReading? selection,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         IServiceScopeFactory scopes,
         CancellationToken ct)
     {
@@ -98,12 +98,12 @@ public sealed partial class WhisparrSync
     }
 
     // Sets the monitored flag and nothing else. The instance is asked to look for nothing now.
-    internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         MonitorSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -123,12 +123,12 @@ public sealed partial class WhisparrSync
     }
 
     // Governs what the instance takes from here on and retracts nothing already downloaded.
-    internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         UnmonitorSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -151,12 +151,12 @@ public sealed partial class WhisparrSync
     // unmonitored as well. One a person already excluded and Whisparr does not monitor is in the state
     // asked for, so nothing is sent. The entry a date gate made does not keep the scene from being
     // added, so it is turned into the person's own. Retracts nothing already downloaded.
-    internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         ExcludeSceneAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -182,7 +182,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget? known,
         IReadOnlyDictionary<string, WhisparrHeldCard>? selection,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -235,12 +235,12 @@ public sealed partial class WhisparrSync
 
     // The exclusion is addressed by the exclusion row's own identifier, so the list is read first.
     // A list naming no exclusion for the scene leaves it in the state asked for, so nothing is sent.
-    internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         RemoveSceneExclusionAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -263,7 +263,7 @@ public sealed partial class WhisparrSync
         int coveId,
         MonitoringTarget? known,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -295,12 +295,12 @@ public sealed partial class WhisparrSync
     // The one verb on this surface that can make an instance download.
     // The answer claims only that the instance holds the command, read back by the command's own
     // identifier. Nothing here waits for a download, reads a queue, or says a release was taken.
-    internal static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneActionResult>, BadRequest, ForbiddenProblem>>
         SearchSceneNowAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if (!HasConfigurePermission(principal))
@@ -329,7 +329,7 @@ public sealed partial class WhisparrSync
         SceneExclusionReading? selection,
         bool monitoredOnly,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;

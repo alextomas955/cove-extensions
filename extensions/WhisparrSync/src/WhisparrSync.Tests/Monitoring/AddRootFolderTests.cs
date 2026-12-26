@@ -1,0 +1,229 @@
+using System.Text.Json.Nodes;
+using WhisparrSync.Contracts;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Monitoring;
+
+// Which root folder an add names where the files decide it. Whisparr refuses a folder that is not exactly
+// one of its own, and a library folder need not be one: a root folder can be inside it, or hold it.
+public sealed class AddRootFolderTests
+{
+    // The library folder is /mnt/data in Whisparr. Whisparr lists another root folder first, so an add
+    // that takes the first one shows. Of two that hold the same number of files, the first is taken.
+    [Theory]
+    [InlineData("/mnt/data/scenes", "/mnt/data/scenes")]
+    [InlineData("/mnt/data/scenes|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data/clips|/mnt/data/clips/new", "/mnt/data/clips/new")]
+    [InlineData("/mnt/data", "/mnt/data")]
+    [InlineData("/mnt", "/mnt")]
+    [InlineData("/mnt/Data|/mnt/data", "/mnt/data")]
+    [InlineData("/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
+    [InlineData("/mnt/data/films|/mnt/data/CLIPS", "/mnt/data/CLIPS")]
+    [InlineData("/mnt/data/Clips|/mnt/data/scenes|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data-old", null)]
+    public async Task TheAddNamesTheRootFolderThatHoldsMostOfTheFiles(string rootFolders, string? expected)
+    {
+        await using var host = await StartAsync(
+            "scenes/1", "scenes/2", "scenes/3", "clips/4", "clips/new/5", "clips/new/6", "clips/new/7",
+            "clips/new/8", "Clips/9", "Clips/10");
+        HoldsRootFolders(host, rootFolders.Split('|'));
+
+        var view = await host.PressEntityAsync("monitor");
+
+        Assert.Equal(expected is null ? (string?[])[] : [expected], RootFoldersNamed(host));
+        Assert.Equal(
+            expected is null
+                ? (MonitorRefusalKind.NoRootFolderInThisLibraryPath, "/mnt/data")
+                : (MonitorRefusalKind.None, null),
+            (view.Refusal, view.LibraryPath));
+    }
+
+    // A folder is found in another case than its files are stored in. The database's own upper() leaves
+    // an accented letter as it is, so a name folded outside the database matches nothing.
+    [Fact]
+    public async Task ARootFolderInAnotherCaseIsFoundWhereItsNameHasAnAccent()
+    {
+        await using var host = await StartAsync("Vid\u00e9os/1");
+        HoldsRootFolders(host, "/mnt/data/films", "/mnt/data/vid\u00e9os");
+
+        await host.PressEntityAsync("monitor");
+
+        Assert.Equal(["/mnt/data/vid\u00e9os"], RootFoldersNamed(host));
+    }
+
+    // No share of the files is too small to decide. The files of another studio or performer do not
+    // count, and neither do those in a folder whose name only starts as a library folder's does.
+    [Theory]
+    [InlineData("studio", 1, 2, "/mnt/two")]
+    [InlineData("performer", 1, 2, "/mnt/two")]
+    [InlineData("studio", 0, 1, "/mnt/two")]
+    [InlineData("studio", 2, 1, "/mnt/one")]
+    [InlineData("studio", 2, 2, "/mnt/one")]
+    public async Task OfTwoLibraryFoldersTheOneWithMoreFilesDecidesAndTheFirstOneOnATie(
+        string kind, int inOne, int inTwo, string expected)
+    {
+        await using var host = await StartAsync();
+        var one = host.AddLibraryFolder("/mnt/one");
+        var two = host.AddLibraryFolder("/mnt/two");
+        HoldsRootFolders(host, "/mnt/one", "/mnt/two");
+        for (var number = 0; number < inOne + inTwo; number++)
+        {
+            await host.AddFileAsync($"{(number < inOne ? one : two)}/{number}/scene.mp4", videoId: 1);
+        }
+
+        var other = kind == "studio"
+            ? await host.Library.SceneAsync(null, await host.Library.StudioAsync(), performerId: 1)
+            : await host.Library.SceneAsync(null, studioId: 1, await host.Library.PerformerAsync());
+        for (var number = 0; number < 4; number++)
+        {
+            await host.AddFileAsync($"{one}/other/{number}.mp4", other);
+            await host.AddFileAsync($"{two}/other/two {number}.mp4", other);
+            await host.Library.FileAsync($"{one}-old/{number}.mp4", videoId: 1);
+        }
+
+        await host.AddFileAsync(one + "/other/4.mp4", other);
+        await host.HoldSetupAsync();
+        await host.PressEntityAsync("monitor", kind: kind);
+
+        Assert.Equal([expected], RootFoldersNamed(host));
+    }
+
+    // The studio's other files are in another library folder.
+    [Fact]
+    public async Task ASceneIsAddedAtTheRootFolderOfItsOwnFile()
+    {
+        await using var host = await StartAsync("1", "2");
+        HoldsRootFolders(host, "/mnt/data");
+        var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1);
+        await host.AddFileAsync(host.LibraryFolder + "/own/scene.mp4", scene);
+
+        await host.PostAsync<SceneActionResult>($"scene/{scene}/add");
+
+        Assert.Equal([WhisparrDouble.RootFolder], RootFoldersNamed(host));
+    }
+
+    // A download for a scene with no file is placed at the top of the library folder, so a studio can
+    // have files that are in no root folder.
+    [Theory]
+    [InlineData(true, true, "/mnt/data/films")]
+    [InlineData(false, true, "/mnt/data/series")]
+    [InlineData(false, false, "/mnt/data/films")]
+    public async Task WhereNoRootFolderHoldsAFileTheFirstAvailableOneInsideTheLibraryFolderIsNamedAndTheFirstWhereNoneIs(
+        bool filmsAvailable, bool seriesAvailable, string expected)
+    {
+        await using var host = await StartAsync("1", "2");
+        host.Whisparr.HoldsRootFolder("/mnt/data/films", filmsAvailable);
+        host.Whisparr.HoldsRootFolder("/mnt/data/series", seriesAvailable);
+
+        await host.PressEntityAsync("monitor");
+
+        Assert.Equal([expected], RootFoldersNamed(host));
+    }
+
+    // Where Cove makes a folder of links for the scene, that folder is in none of the root folders. The
+    // setup check passes before the folder for links is closed, because that can happen at any time.
+    [Theory]
+    [InlineData("new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
+    [InlineData("films/new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
+    [InlineData("series/new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/series")]
+    [InlineData("new/scene", "/mnt/data/films|/mnt/data/series|/mnt/data", "/mnt/data")]
+    public async Task ASyncAddsASceneAtTheRootFolderItsFileIsInAndOtherwiseAtTheFirstOneInTheLibraryFolder(
+        string file, string rootFolders, string expected)
+    {
+        foreach (var canMakeAFolder in new[] { true, false })
+        {
+            await using var host = await StartAsync(file);
+            HoldsRootFolders(host, rootFolders.Split('|'));
+            host.Whisparr.Knows(ExampleLibrary.OwnedScene);
+            host.Whisparr.Arriving = sent =>
+            {
+                if (!canMakeAFolder && sent.Is(HttpMethod.Get, "qualityprofile"))
+                {
+                    WhisparrSyncHost.BlockLinksIn(host.Configuration.CovePaths[1].Path);
+                }
+
+                return Task.CompletedTask;
+            };
+
+            await host.SyncLibraryAsync();
+
+            Assert.Equal([expected], RootFoldersNamed(host));
+            Assert.Equal(
+                canMakeAFolder,
+                Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "movie")).Json!["path"] is not null);
+        }
+    }
+
+    // Read once for the job. A read for each scene would repeat the counts over the studio's files.
+    [Fact]
+    public async Task ASelectionOfMissingScenesReadsWhatItsAddsNameOnce()
+    {
+        await using var host = await StartAsync("1");
+        HoldsRootFolders(host, "/mnt/data");
+        string[] scenes = [ExampleLibrary.OtherScene, Scene(4), Scene(5)];
+        foreach (var scene in scenes)
+        {
+            host.Whisparr.Knows(scene, ExampleLibrary.Studio);
+        }
+
+        await host.PostAsync<JobEnqueued>(
+            "entity/studio/1/missing/bulk-monitor", new { providerSceneIds = scenes });
+        await host.RunJobsAsync();
+
+        Assert.Equal(["/mnt/data", "/mnt/data", "/mnt/data"], RootFoldersNamed(host));
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "qualityprofile"));
+    }
+
+    // Such an entity keeps its own profile and root folder.
+    [Fact]
+    public async Task AStudioWhisparrAlreadyHasIsNotAskedWhatAnAddWouldName()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio, monitored: false);
+
+        Assert.True((await host.PressEntityAsync("monitor")).Monitored);
+        Assert.DoesNotContain(
+            host.Whisparr.Requests, sent => sent.ToString() is "GET qualityprofile" or "GET rootfolder");
+    }
+
+    // One studio and one performer of one scene, whose files are in a second library folder. Cove has
+    // read that Whisparr sees that folder at /mnt/data.
+    private static async Task<WhisparrSyncHost> StartAsync(params string[] files)
+    {
+        var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = await host.Library.SceneAsync(
+            ExampleLibrary.OwnedScene,
+            await host.Library.StudioAsync(ExampleLibrary.Studio),
+            await host.Library.PerformerAsync(ExampleLibrary.Performer));
+        if (files.Length > 0)
+        {
+            var library = host.AddLibraryFolder("/mnt/data");
+            foreach (var file in files)
+            {
+                await host.AddFileAsync($"{library}/{file}.mp4", scene);
+            }
+
+            await host.PutAsync<JsonObject>(
+                "addressing/folder-mappings", new { coveRoot = library, instancePath = "/mnt/data" });
+        }
+
+        await host.HoldSetupAsync();
+        return host;
+    }
+
+    private static void HoldsRootFolders(WhisparrSyncHost host, params string[] rootFolders)
+    {
+        foreach (var rootFolder in rootFolders)
+        {
+            host.Whisparr.HoldsRootFolder(rootFolder);
+        }
+    }
+
+    private static string Scene(int number) => "33333333-3333-4333-8333-33333333333" + number;
+
+    private static IEnumerable<string?> RootFoldersNamed(WhisparrSyncHost host)
+        => host.Whisparr.Writes
+            .Where(sent => sent.ToString() is "POST studio" or "POST performer" or "POST movie")
+            .Select(sent => sent.Json!["rootFolderPath"]?.GetValue<string>());
+}

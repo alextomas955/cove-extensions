@@ -10,9 +10,9 @@ namespace WhisparrSync.Whisparr;
 /// </remarks>
 public sealed record WhisparrResponse(int StatusCode, string? ContentType, string Body)
 {
-    /// <summary>Why no entity was named, where a seam established that without an instance.</summary>
+    /// <summary>Why no entity was named, where the client established that itself.</summary>
     /// <remarks>
-    /// Set where a seam established the outcome itself rather than from the status, such as an
+    /// Set where the client established the outcome itself rather than from the status, such as an
     /// answer too large to hold. The reason is stated here instead of inventing a status.
     /// <para>
     /// <see cref="MonitorRefusalKind.None"/> on every answer that came from an instance, which is
@@ -23,7 +23,7 @@ public sealed record WhisparrResponse(int StatusCode, string? ContentType, strin
 
     /// <summary>The refusal this answer amounts to, or None where the instance accepted it.</summary>
     /// <remarks>
-    /// A refusal the seam established outranks the status. An answer past the read bound arrives
+    /// A refusal the client established outranks the status. An answer past the read bound arrives
     /// with whatever status the instance gave, so a success one, and an empty body: parsing it would
     /// report the entity as absent and lose the reason the send established.
     /// </remarks>

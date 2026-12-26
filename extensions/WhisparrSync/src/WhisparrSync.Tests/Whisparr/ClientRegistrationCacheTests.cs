@@ -1,4 +1,3 @@
-using System.Net;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using WhisparrApi = Whisparr5.Net.Api;
@@ -18,19 +17,19 @@ public sealed class ClientRegistrationCacheTests
     [Fact]
     public async Task APairReachedTwiceAsksForNoSecondHandler()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
+        using var whisparr = new WhisparrDouble();
         var askedFor = 0;
-        using var registry = TestWhisparrClient.RegistryOver(() =>
+        using var registry = RegistryOver(() =>
         {
             askedFor++;
-            return handler;
+            return whisparr;
         });
 
         await ReadThroughAsync(registry, SomeAddress, SomeKey);
         var afterFirst = askedFor;
         await ReadThroughAsync(registry, SomeAddress, SomeKey);
 
-        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(2, whisparr.Requests.Count);
         Assert.Equal(afterFirst, askedFor);
     }
 
@@ -39,12 +38,12 @@ public sealed class ClientRegistrationCacheTests
     [Fact]
     public async Task AKeyChangedAgainstTheSameAddressAsksForAnotherHandler()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
+        using var whisparr = new WhisparrDouble();
         var askedFor = 0;
-        using var registry = TestWhisparrClient.RegistryOver(() =>
+        using var registry = RegistryOver(() =>
         {
             askedFor++;
-            return handler;
+            return whisparr;
         });
 
         await ReadThroughAsync(registry, SomeAddress, SomeKey);
@@ -59,12 +58,12 @@ public sealed class ClientRegistrationCacheTests
     [Fact]
     public async Task ANinthPairDiscardsTheLeastRecentlyReached()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "{}");
+        using var whisparr = new WhisparrDouble();
         var askedFor = 0;
-        using var registry = TestWhisparrClient.RegistryOver(() =>
+        using var registry = RegistryOver(() =>
         {
             askedFor++;
-            return handler;
+            return whisparr;
         });
 
         for (var pair = 1; pair <= 9; pair++)
@@ -83,7 +82,7 @@ public sealed class ClientRegistrationCacheTests
     [Fact]
     public void ARegistrationAPairIsHoldingOutlivesTheCap()
     {
-        using var registry = TestWhisparrClient.RegistryOver(WhisparrTransport.CreateHandler);
+        using var registry = RegistryOver(WhisparrTransport.CreateHandler);
 
         using var held = registry.Reach(new WhisparrTarget(AddressNumbered(1), SomeKey));
         for (var pair = 2; pair <= 9; pair++)
@@ -100,7 +99,7 @@ public sealed class ClientRegistrationCacheTests
     [Fact]
     public void DisposalDiscardsEveryRegistrationAndRefusesAFurtherReach()
     {
-        var registry = TestWhisparrClient.RegistryOver(WhisparrTransport.CreateHandler);
+        var registry = RegistryOver(WhisparrTransport.CreateHandler);
         var first = registry.Reach(new WhisparrTarget(AddressNumbered(1), SomeKey));
         var second = registry.Reach(new WhisparrTarget(AddressNumbered(2), SomeKey));
         first.Dispose();
@@ -114,7 +113,10 @@ public sealed class ClientRegistrationCacheTests
             () => registry.Reach(new WhisparrTarget(AddressNumbered(3), SomeKey)));
     }
 
-    private static Uri AddressNumbered(int pair) => new($"http://whisparr{pair}:6969");
+    private static Uri AddressNumbered(int pair) => new($"http://whisparr:{6969 + pair}");
+
+    private static GeneratedClientRegistry RegistryOver(Func<HttpMessageHandler> handler)
+        => new(target => WhisparrTransport.Register(target, handler));
 
     private static async Task<WhisparrApi.IGetHistoryApiResponse> ReadThroughAsync(
         GeneratedClientRegistry registry, Uri address, string apiKey)

@@ -43,7 +43,7 @@ internal static class ProviderServiceRegistration
                 provider.GetRequiredService<ProviderPacer>(),
                 provider.GetRequiredService<ILogger<ThePornDbCatalogue>>()));
 
-        // The seam itself is not registered: a catalogue is asked for by source rather than
+        // The interface itself is not registered: a catalogue is asked for by source rather than
         // injected, so no call site can hold one before the instance's source has been read.
         // Registered per scope, so both arms of one request answer against the same catalogue
         // instances.

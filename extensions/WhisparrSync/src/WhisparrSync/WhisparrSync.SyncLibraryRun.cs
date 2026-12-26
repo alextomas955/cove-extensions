@@ -92,9 +92,7 @@ public sealed partial class WhisparrSync
                 RootOrder: ranked.Order,
                 OutOfReach: ranked.OutOfReach,
                 Tree: TreeFor(services, source),
-                Sweep: new TreeSweepStep(
-                    services.GetRequiredService<ITreeLinkPort>(),
-                    services.GetRequiredService<TimeProvider>()),
+                Sweep: new TreeSweepStep(services.GetRequiredService<TimeProvider>()),
                 Tally: linked,
                 Relocate: RelocatingScenesThrough(reached),
                 IdentifyFiles: IdentifyingFilesIn(services, source),
@@ -234,13 +232,11 @@ public sealed partial class WhisparrSync
     // writes one per root rather than one per scene.
     private static TreeAiming TreeFor(IServiceProvider services, MetadataSource source)
     {
-        var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();
-        var links = services.GetRequiredService<ITreeLinkPort>();
+        var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
 
         return new TreeAiming(
-            services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
-            new TreeReconcileStep(links),
-            links,
+            services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
+            new TreeReconcileStep(),
             (remoteId, coveRoot, ct) =>
                 identities.SceneFilePathsUnder(remoteId, source, coveRoot, ct));
     }
@@ -307,7 +303,7 @@ public sealed partial class WhisparrSync
         var reachable = new List<string>();
         var outOfReach = new List<string>();
 
-        foreach (var root in services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots())
+        foreach (var root in services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots())
         {
             var addressed = await agreed(root, ct).ConfigureAwait(false);
             (addressed.InstancePath is null ? outOfReach : reachable).Add(root);
@@ -324,7 +320,7 @@ public sealed partial class WhisparrSync
         Task<IReadOnlyDictionary<string, RegisteredScene>>> IdentifyingFilesIn(
             IServiceProvider services, MetadataSource source)
     {
-        var identities = services.GetRequiredService<ILibrarySceneIdentityPort>();
+        var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
 
         return async (folder, registered, ct) =>
         {

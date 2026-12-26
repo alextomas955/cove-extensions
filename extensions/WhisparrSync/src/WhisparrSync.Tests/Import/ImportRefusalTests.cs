@@ -1,0 +1,206 @@
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Contracts;
+using WhisparrSync.Import;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Import;
+
+// Files that were not imported, as the settings page lists them.
+public sealed class ImportRefusalTests
+{
+    private const string Root = WhisparrDouble.RootFolder;
+
+    private const string Scene = ExampleLibrary.OtherScene;
+
+    private const string Reported = Root + "/arrived/scene.mp4";
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task AFileThatIsNotThereIsListedUnderItsRootFolderOnce()
+    {
+        await using var host = await StartAsync();
+        var delivery = host.Whisparr.Reports(Scene, Reported, 20, Now);
+
+        await host.DeliverTakenAsync(delivery);
+        await host.DeliverTakenAsync(delivery);
+
+        var line = Assert.Single((await BannerAsync(host)).Roots);
+        Assert.Equal((Root, 1), (line.Root, line.CountSinceLastSuccess));
+        Assert.Equal(
+            new ImportBannerPathLine(Reported, ImportRefusalCause.NotFoundUnderAnyRoot, CanRetry: true, HasSceneId: true),
+            Assert.Single(line.NewestPaths));
+        Assert.Empty(host.Scans.Imported);
+    }
+
+    // Cove keeps a shortened path or identifier past its limit. Run again from one, the import would look
+    // for another file or another scene.
+    [Theory]
+    [InlineData(512, 0)]
+    [InlineData(0, 129)]
+    public async Task AFileWhoseReportIsTooLongToKeepCannotBeRunAgain(int longerPath, int longerIdentifier)
+    {
+        await using var host = await StartAsync();
+
+        await host.DeliverTakenAsync(host.Whisparr.Reports(
+            Scene + new string('1', longerIdentifier), Root + "/" + new string('a', longerPath) + ".mp4", 20, Now));
+
+        Assert.False(Assert.Single(Assert.Single((await BannerAsync(host)).Roots).NewestPaths).CanRetry);
+    }
+
+    // Whisparr sends a delivery for each file, and Cove hands the whole stored value to its settings
+    // page, so one that says nothing new is not saved.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADeliveryThatSaysNothingNewSavesNothing(bool arrived)
+    {
+        await using var host = await StartAsync();
+        await host.DeliverTakenAsync(host.Whisparr.Reports(ExampleLibrary.OwnedScene, "/elsewhere/other.mp4", 20, Now));
+        var delivery = arrived
+            ? host.Whisparr.Downloads(Scene, Reported, Now)
+            : host.Whisparr.Reports(Scene, Reported, 20, Now);
+        await host.DeliverTakenAsync(delivery);
+        var writes = host.Store.Writes;
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Equal(writes, host.Store.Writes);
+    }
+
+    // Two library folders hold the file at the same place and size.
+    [Fact]
+    public async Task AFileFoundInTwoLibraryFoldersIsListedAndNoneOfThemIsTaken()
+    {
+        await using var host = await StartAsync();
+        var first = host.LibraryFolder;
+        var delivery = host.Whisparr.Downloads(Scene, Reported, Now);
+        var second = host.AddLibraryFolder("/another");
+        Directory.CreateDirectory(second + "/arrived");
+        File.Copy(first + "/arrived/scene.mp4", second + "/arrived/scene.mp4");
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Empty(host.Scans.Imported);
+        Assert.Equal([(Root, Reported, ImportRefusalCause.AmbiguousCandidates)], await host.RefusedAsync());
+    }
+
+    // The reader mounted the missing folder. The next file from it is new, or Cove's own scan found it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileThatArrivesClearsTheLineOfItsOwnRootFolder(bool foundByAScan)
+    {
+        await using var host = await StartAsync("/other");
+        await host.DeliverTakenAsync(host.Whisparr.Reports(ExampleLibrary.OwnedScene, "/other/missing.mp4", 20, Now));
+        await host.DeliverTakenAsync(host.Whisparr.Reports(ExampleLibrary.OwnedScene, Root + "/missing.mp4", 20, Now));
+        Assert.Equal(2, (await host.RefusedAsync()).Count);
+        var delivery = host.Whisparr.Downloads(Scene, Reported, Now);
+        if (foundByAScan)
+        {
+            await host.Library.FileAsync(
+                host.LibraryFolder + "/arrived/scene.mp4", await host.Library.SceneAsync());
+        }
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Equal(["/other"], (await host.RefusedAsync()).Select(refused => refused.Root));
+    }
+
+    public enum Fault
+    {
+        NoRootFolderInWhisparr,
+        OutsideEveryRootFolder,
+        NoLibraryFolderInCove,
+    }
+
+    // None of these is the fault of one of Whisparr's root folders, so the line names none.
+    [Theory]
+    [InlineData(Fault.NoRootFolderInWhisparr, ImportRefusalCause.NoWhisparrRootFolders)]
+    [InlineData(Fault.OutsideEveryRootFolder, ImportRefusalCause.OutsideWhisparrRootFolders)]
+    [InlineData(Fault.NoLibraryFolderInCove, ImportRefusalCause.NoLibraryFolders)]
+    public async Task AFaultInTheSetupIsListedUnderNoRootFolder(Fault fault, ImportRefusalCause cause)
+    {
+        await using var host = await StartAsync();
+        var reported = fault is Fault.OutsideEveryRootFolder ? "/elsewhere/scene.mp4" : Reported;
+        var delivery = fault is Fault.OutsideEveryRootFolder
+            ? host.Whisparr.Reports(Scene, reported, 20, Now)
+            : host.Whisparr.Downloads(Scene, reported, Now);
+        if (fault is Fault.NoRootFolderInWhisparr)
+        {
+            host.Whisparr.RootFolders.Clear();
+        }
+
+        if (fault is Fault.NoLibraryFolderInCove)
+        {
+            host.Configuration.CovePaths.Clear();
+        }
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Empty(host.Scans.Imported);
+        Assert.Equal([("", reported, cause)], await host.RefusedAsync());
+    }
+
+    // The files came from one root folder, and a file that arrives later says nothing about the one Cove
+    // could not take then.
+    [Fact]
+    public async Task AFileCoveCouldNotImportAtAllStaysListedUntilThatFileIsImported()
+    {
+        IScanService? importer = null;
+        await using var host = await StartAsync(replacing: services => services.AddScoped(_ => importer!));
+        var earlier = host.Whisparr.Downloads(ExampleLibrary.OwnedScene, Root + "/earlier.mp4", Now);
+        await host.DeliverTakenAsync(earlier);
+        importer = host.Scans;
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Reported, Now));
+        Assert.Equal([("", Root + "/earlier.mp4", ImportRefusalCause.ImportUnavailable)], await host.RefusedAsync());
+
+        await host.DeliverTakenAsync(earlier);
+        Assert.Empty(await host.RefusedAsync());
+        Assert.Equal(2, host.Scans.Imported.Count);
+    }
+
+    // The two that Cove's importer raises. The file came from that root folder, and the reader can look at
+    // it there. The path is theirs, and the log names it nowhere.
+    [Theory]
+    [InlineData(typeof(FileNotFoundException))]
+    [InlineData(typeof(InvalidOperationException))]
+    public async Task AFileCovesImporterRefusesIsListedUnderItsRootFolder(Type raised)
+    {
+        await using var host = await StartAsync();
+        host.Scans.Refusing = path => raised == typeof(FileNotFoundException)
+            ? new FileNotFoundException(message: null, fileName: path)
+            : new InvalidOperationException();
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Reported, Now));
+
+        Assert.Equal([(Root, Reported, ImportRefusalCause.Unreadable)], await host.RefusedAsync());
+        await using (var db = host.NewContext())
+        {
+            Assert.Empty(db.Set<Video>());
+        }
+
+        Assert.Single(host.Log.Lines, line => line.Message.Contains(raised.Name, StringComparison.Ordinal));
+        Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("arrived/scene.mp4", StringComparison.Ordinal));
+    }
+
+    private static async Task<WhisparrSyncHost> StartAsync(
+        string? secondRootFolder = null, Action<IServiceCollection>? replacing = null)
+    {
+        var host = await WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now), alsoReplacing: replacing);
+        if (secondRootFolder is not null)
+        {
+            host.Whisparr.HoldsRootFolder(secondRootFolder, accessible: true);
+        }
+
+        // The setup has read the root folders, and they are kept for a while.
+        host.Clock.Advance(ReportedRootCache.Lifetime);
+        return host;
+    }
+
+    private static Task<ImportBannerView> BannerAsync(WhisparrSyncHost host)
+        => host.GetAsync<ImportBannerView>("import/banner");
+}

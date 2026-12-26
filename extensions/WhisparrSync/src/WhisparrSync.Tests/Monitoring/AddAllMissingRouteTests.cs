@@ -1,485 +1,402 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Text;
-using Cove.Core.Auth;
+using System.Text.Json.Nodes;
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Driven through the shipped registration rather than by calling the handler. A handler called
-// directly agrees with a route mounted at the wrong pattern, bound to a body the browser cannot
-// send, or reachable by a caller the declaration excludes.
+// "Add my scenes": the press, the job it starts, what Whisparr holds afterwards and what the reader is
+// told. The studio and the performer are in Whisparr, and the scenes in Cove are not.
 public sealed class AddAllMissingRouteTests
 {
-    private const string HeldStudio =
-        """{"id":9,"foreignId":"44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e","monitored":true}""";
+    private const string SceneIds = "33333333-3333-4333-8333-3333333333";
 
-    private const string HeldPerformer =
-        """{"id":12,"foreignId":"9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10","monitored":true}""";
+    private const string Stopped =
+        "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.";
 
-    private const string FirstScene = "023bacff-8d1d-4f27-bac5-bdaf833f5616";
-    private const string SecondScene = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-    private const string CoveRoot = "/config/library";
-
-    private const string SmuggledScene = "ffffffff-ffff-4fff-8fff-ffffffffffff";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task AMonitoredStudioAnswersAcceptedWithAJobId()
+    // The refresh comes after the last add, because Whisparr shows a scene in the studio's catalogue
+    // only then. The body the press carries names other rows, and none of them is asked for. Neither is a
+    // scene of another studio or performer, nor one whose id is blank or of another metadata source.
+    [Theory]
+    [InlineData("studio", "[Whisparr Sync] Add my scenes, Studio 1", "RefreshStudios", "studioIds")]
+    [InlineData("performer", "[Whisparr Sync] Add my scenes, Performer 2", "RefreshPerformers", "performerIds")]
+    public async Task EachSceneWithAnIdIsAddedOnceUnmonitoredAndItsFileIsLinked(
+        string kind, string named, string refresh, string ids)
     {
-        await using var host = await HoldingHost();
-        var studioId = await host.SeedIdentifiedStudioAsync();
+        await using var host = await HeldAsync();
+        await AddSceneAsync(host, ExampleLibrary.OtherScene);
+        await AddSceneAsync(host, ExampleLibrary.OtherScene);
+        await host.Library.SceneAsync(null, studioId: 1, performerId: 1);
+        await host.Library.SceneAsync(" ", studioId: 1, performerId: 1);
+        await host.Library.SceneAsync(Scene(5), 1, 1, IdentityEndpoint.ThePornDb);
+        await host.Library.SceneAsync(Scene(6), kind == "studio" ? null : 1, kind == "studio" ? 1 : null);
 
-        var answered = await host.AddAllMissingAsync("studio", studioId);
-        var enqueued = await ReadEnqueued(answered);
-
-        Assert.Equal(HttpStatusCode.Accepted, answered.StatusCode);
-        Assert.NotNull(enqueued.JobId);
-        Assert.Equal(MonitorRefusalKind.None, enqueued.Refusal);
-
+        var pressed = await host.PostRawAsync(
+            $"entity/{kind}/1/add-all-missing", new { foreignId = Scene(9), entityId = 4242 });
         var job = Assert.Single(host.Jobs.Enqueued);
-        Assert.StartsWith("ext:" + host.ExtensionId + ":", job.Type, StringComparison.Ordinal);
-        Assert.EndsWith(AddAllMissingJob.JobId, job.Type, StringComparison.Ordinal);
-    }
+        var progress = await host.RunJobsAsync();
 
-    [Fact]
-    public async Task AMonitoredPerformerAnswersAcceptedWithAJobId()
-    {
-        await using var host = await HoldingHost();
-        var performerId = await host.SeedPerformerAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
-
-        var enqueued = await host.AddAllMissingViewAsync("performer", performerId);
-
-        Assert.NotNull(enqueued.JobId);
-        Assert.Equal(MonitorRefusalKind.None, enqueued.Refusal);
-    }
-
-    [Fact]
-    public async Task TheRunIsNamedForItsEntityInCovesJobList()
-    {
-        await using var host = await HoldingHost();
-        var performerId = await host.SeedPerformerAsync(
-            MonitorHost.StoredEndpoint, MonitorHost.PerformerRemoteIdValue);
-
-        await host.AddAllMissingViewAsync("performer", performerId);
-
+        Assert.Equal(HttpStatusCode.Accepted, pressed.StatusCode);
+        Assert.Equal(named, job.Description);
+        var held = kind == "studio" ? host.Whisparr.Studios[0] : host.Whisparr.Performers[0];
         Assert.Equal(
-            "[Whisparr Sync] Add my scenes, Performer 1",
-            Assert.Single(host.Jobs.Enqueued).Description);
-    }
-
-    [Fact]
-    public async Task AnEntityCarryingNoIdentityIsRefusedHavingReadOnlyTheSource()
-    {
-        await using var host = await HoldingHost();
-        var studioId = await host.SeedStudioAsync(null, null);
-
-        var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoIdentityInThisNamespace, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    [Fact]
-    public async Task AnEntityTheInstanceDoesNotHoldIsRefusedWithNoSceneSent()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
-
-        Assert.Equal(MonitorRefusalKind.InstanceHoldsNoSuchEntity, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // The instance accepts a quality profile id of zero, echoes it back and then never acquires
-    // anything, so refusing here is the only guard there is.
-    [Fact]
-    public async Task AnInstanceOfferingNoQualityProfileIsRefusedBeforeAnySceneIsSent()
-    {
-        await using var host = await HoldingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(200, "[]"));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    [Fact]
-    public async Task AnInstanceOfferingNoRootFolderIsRefusedBeforeAnySceneIsSent()
-    {
-        await using var host = await HoldingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadRootFoldersAsync), RecordingWhisparrClient.Json(200, "[]"));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        var enqueued = await host.AddAllMissingViewAsync("studio", studioId);
-
-        Assert.Equal(MonitorRefusalKind.NoRootFolder, enqueued.Refusal);
-        Assert.Null(enqueued.JobId);
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
-    }
-
-    // The route creates items in the reader's Whisparr, so read permission alone cannot reach it.
-    [Fact]
-    public async Task ACallerHoldingOnlyReadIsRefused()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var answered = await host.AddAllMissingAsync("studio", 1);
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
-    }
-
-    // The refresh names the instance's own row id for the entity, read from its own record, so no
-    // value a caller could supply reaches it.
-    [Fact]
-    public async Task TheEnqueuedRunAddsEachIdentifiedSceneOnceUnmonitoredRefreshesTheCatalogueOnceAndLinksTheFiles()
-    {
-        await using var host = await HoldingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        var owned = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        await host.SeedSceneFileAsync(owned, CoveRoot + "/vixen");
-        await host.ShareTheLibraryMountAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
-        await host.SeedStudioSceneAsync(studioId, null, null);
-
-        await host.AddAllMissingViewAsync("studio", studioId);
-        var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
-
-        var added = host.Client.Acting
-            .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
-            .ToList();
-        Assert.Equal([FirstScene, SecondScene], added.Select(call => call.ForeignId));
-        Assert.All(added, call => Assert.False(call.Monitored));
-        var refresh = Assert.Single(
-            host.Client.Acting,
-            call => call.Verb == nameof(IWhisparrClient.RefreshCatalogueAsync));
-        Assert.Equal(9, refresh.EntityId);
-        Assert.Equal(WhisparrEntityKind.Studio, refresh.Kind);
+            [
+                $"movie {ExampleLibrary.OwnedScene} False",
+                $"movie {ExampleLibrary.OtherScene} False",
+                $"command {refresh} [{held["id"]}]",
+            ],
+            host.Whisparr.Writes.Take(3).Select(sent => sent.Route == "movie"
+                ? $"movie {sent.Json!["foreignId"]} {sent.Json["monitored"]!.GetValue<bool>()}"
+                : $"command {sent.Json!["name"]} {sent.Json[ids]?.ToJsonString()}"));
         Assert.Equal(
-            "2 scenes added. "
-                + "1 folder created, 1 file linked, 1 imported by Whisparr.",
-            Assert.Single(progress.Summaries));
+            ExampleLibrary.OwnedScene,
+            Assert.Single(host.Whisparr.Scenes, scene => scene["hasFile"]!.GetValue<bool>())["foreignId"]!
+                .GetValue<string>());
+        Assert.Equal(
+            "2 scenes added. 1 folder created, 1 file linked, 1 imported by Whisparr, "
+                + "1 performer listed in Whisparr.",
+            progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
     }
 
-    // The route declares no request record, so the value has nowhere to bind. The assertion is on
-    // what left the process, not on what bound.
+    // Cove can hold thousands of scenes of one studio, so their ids are not all read before the first is
+    // added.
     [Fact]
-    public async Task AnIdentifierACallerPutInABodyReachesNoOutboundRequest()
+    public async Task EachSceneIsAddedWhileTheIdsAreStillBeingRead()
     {
-        await using var host = await HoldingHost();
-        host.Client.Answering(nameof(RecordingWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-
-        using var smuggled = new StringContent(
-            $$"""{"foreignId":"{{SmuggledScene}}","entityId":4242}""",
-            Encoding.UTF8,
-            "application/json");
-        var answered = await host.Http.PostAsync(
-            host.RouteFor("studio", studioId, "add-all-missing"), smuggled, TestCt);
-        answered.EnsureSuccessStatusCode();
-        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
-
-        Assert.All(
-            host.Client.Acting,
-            call => Assert.NotEqual(SmuggledScene, call.ForeignId));
-        Assert.All(host.Client.Acting, call => Assert.NotEqual(4242, call.EntityId));
-    }
-
-    [Fact]
-    public async Task AnEntityNamingNoIdentifiedSceneOffersNothingAndRefreshesNothing()
-    {
-        await using var host = await HoldingHost();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-
-        await host.AddAllMissingViewAsync("studio", studioId);
-        await host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt);
-
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
-        Assert.DoesNotContain(
-            nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
-    }
-
-    [Fact]
-    public async Task ARunWhoseWhisparrStopsAnsweringStopsAddingRefreshesNothingAndFailsSayingWhy()
-    {
-        await using var host = await HoldingHost();
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.AddSceneAsync));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        for (var scene = 1; scene <= 5; scene++)
+        await using var host = await HeldAsync();
+        await AddSceneAsync(host, ExampleLibrary.OtherScene);
+        using var ids = new WatchedQueries(host, "SELECT DISTINCT");
+        var open = new List<int>();
+        host.Whisparr.Arriving = sent =>
         {
-            await host.SeedStudioSceneAsync(
-                studioId, MonitorHost.StoredEndpoint, $"{scene:x8}-0000-4000-8000-000000000000");
+            if (sent.Is(HttpMethod.Post, "movie"))
+            {
+                open.Add(ids.Open);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.PostRawAsync("entity/studio/1/add-all-missing", new { });
+        await host.RunJobsAsync();
+
+        Assert.Equal([1, 1], open);
+    }
+
+    [Theory]
+    [InlineData(MonitorRefusalKind.InstanceHoldsNoSuchEntity)]
+    [InlineData(MonitorRefusalKind.NoQualityProfile)]
+    [InlineData(MonitorRefusalKind.NoRootFolder)]
+    public async Task WhereNoSceneCouldBeAddedThePressStartsNoJob(MonitorRefusalKind refusal)
+    {
+        await using var host = await HeldAsync();
+        switch (refusal)
+        {
+            case MonitorRefusalKind.InstanceHoldsNoSuchEntity:
+                host.Whisparr.Studios.Clear();
+                break;
+            case MonitorRefusalKind.NoQualityProfile:
+                host.Whisparr.QualityProfiles.Clear();
+                break;
+            default:
+                host.Whisparr.RootFolders.Clear();
+                break;
         }
 
-        await host.AddAllMissingViewAsync("studio", studioId);
-        var progress = new RecordingJobProgress();
-        var failure = await Assert.ThrowsAsync<WhisparrStoppedAnsweringException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
-
         Assert.Equal(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
-                + "this again.",
-            failure.Message);
-        Assert.Equal(3, host.Client.Verbs.Count(verb => verb == nameof(IWhisparrClient.AddSceneAsync)));
-        Assert.DoesNotContain(nameof(IWhisparrClient.RefreshCatalogueAsync), host.Client.Verbs);
-        Assert.Equal(
-            "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
-            Assert.Single(progress.Summaries));
+            new AddAllMissingEnqueued(null, refusal),
+            await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing"));
+        Assert.Empty(host.Jobs.Enqueued);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
-    // An add takes a scene off the exclusion list. A person put the first one there. Whisparr put
-    // the second one there itself, for its release date, and turned down the first add of the third.
+    // Whisparr answers one status for a scene it already holds and for one it does not know, and takes
+    // a scene it is asked for off its exclusion list. So a scene a person excluded is asked for by
+    // nobody, and neither is one whose exclusion was not read. Whisparr itself excludes a scene older
+    // than the studio's date, and the same add sent again then lands.
     [Fact]
-    public async Task ASceneAPersonExcludedIsLeftOutAndOneOlderThanTheStudiosDateIsAdded()
+    public async Task EachSceneIsCountedByWhatWhisparrAnsweredForIt()
     {
-        const string olderScene = "7d1e5a0c-2b44-4f1a-9c3e-5b6a7c8d9e0f";
-        await using var host = await HoldingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.Answering(
-            nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
-        host.Client.Excluded[FirstScene] = 57;
-        host.Client.Excluded[SecondScene] = 58;
-        host.Client.DateGated.UnionWith([SecondScene, olderScene]);
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, olderScene);
+        await using var host = await HeldAsync();
+        host.Whisparr.Studios[0]["afterDate"] = "2015-01-01";
+        var (held, excluded, older, unknown) = (Scene(1), Scene(2), Scene(3), Scene(4));
+        var (broken, bare, tooLong, exclusionLost) = (Scene(5), Scene(6), Scene(7), Scene(8));
+        foreach (var scene in new[] { held, excluded, broken, bare, tooLong, exclusionLost })
+        {
+            await AddSceneAsync(host, scene);
+        }
 
-        await host.AddAllMissingViewAsync("studio", studioId);
-        var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        await host.Library.SceneAsync(unknown, studioId: 1);
+        await AddSceneAsync(host, older, "2014-12-31");
+        host.Whisparr.Holds(host.Whisparr.Knows(held, ExampleLibrary.Studio));
+        host.Whisparr.Excludes(excluded);
+        host.Whisparr.Answering = sent => (sent.ToString(), Named(sent)) switch
+        {
+            ("POST movie", var named) when named == broken
+                => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "not json"),
+            ("POST movie", var named) when named == bare => WhisparrDouble.Json(HttpStatusCode.Conflict, "[]"),
+            ("POST movie", var named) when named == tooLong => WhisparrDouble.TooLong(HttpStatusCode.Created),
+            ("GET exclusions", var named) when named == exclusionLost
+                => WhisparrDouble.Lost(),
+            _ => null,
+        };
 
-        Assert.Equal(
-            [SecondScene, olderScene, olderScene],
-            host.Client.Acting
-                .Where(call => call.Verb == nameof(IWhisparrClient.AddSceneAsync))
-                .Select(call => call.ForeignId));
+        var progress = await RunAsync(host);
+
         Assert.StartsWith(
-            "2 scenes added, 1 excluded in Whisparr. ",
-            Assert.Single(progress.Summaries),
+            "2 scenes added, 1 already in Whisparr, 1 excluded in Whisparr, 3 refused by Whisparr, "
+                + "2 not confirmed by Whisparr. ",
+            progress.Summaries[^1],
             StringComparison.Ordinal);
+        Assert.Equal(
+            [older, older],
+            Added(host).Where(named => named == older || named == excluded || named == exclusionLost));
+        Assert.Contains(host.Whisparr.Exclusions, row => row["foreignId"]!.GetValue<string>() == excluded);
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
     }
 
-    // The scene may be excluded, and an add would lift that.
+    // A studio whose every scene is in Whisparr is read again too, for the scenes Cove does not have.
     [Fact]
-    public async Task ASceneWhoseExclusionCouldNotBeReadIsSentNoAddAndCountsAsUnanswered()
+    public async Task WhereWhisparrHoldsEverySceneTheCatalogueIsStillRefreshed()
     {
-        await using var host = await HoldingHost();
-        host.Client.Answering(
-            nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"));
-        host.Client.ExclusionLookupDoesNotArrive = true;
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await using var host = await HeldAsync();
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
 
-        await host.AddAllMissingViewAsync("studio", studioId);
-        var progress = new RecordingJobProgress();
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
+        var progress = await RunAsync(host);
 
-        Assert.DoesNotContain(nameof(IWhisparrClient.AddSceneAsync), host.Client.Verbs);
         Assert.StartsWith(
-            "0 scenes added, 1 not confirmed by Whisparr. ",
-            Assert.Single(progress.Summaries),
-            StringComparison.Ordinal);
+            "Nothing was added. 1 scene already in Whisparr. ", progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.Contains(host.Whisparr.Writes, sent => sent.Json!["name"]?.GetValue<string>() == "RefreshStudios");
     }
 
     [Fact]
-    public async Task ARunWhoseEverySceneWasRefusedIsRecordedAsFailed()
+    public async Task AStudioWithNoSceneThatHasAnIdSendsNothingAndSaysSo()
     {
-        await using var host = await HoldingHost();
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(400, "[]"));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, SecondScene);
+        await using var host = await HeldAsync();
+        var studio = await host.AddStudioAsync(Scene(9), monitored: true);
+        await host.Library.SceneAsync(null, studio);
 
-        await host.AddAllMissingViewAsync("studio", studioId);
-        var progress = new RecordingJobProgress();
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
+        var progress = await RunAsync(host, studio);
+
+        Assert.StartsWith(
+            "Nothing was added. No video has an ID from the metadata source Whisparr uses.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    [Fact]
+    public async Task AJobWhoseEverySceneWasRefusedFails()
+    {
+        await using var host = await HeldAsync();
+        await AddSceneAsync(host, ExampleLibrary.OtherScene);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie")
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+
+        var progress = await RunAsync(host);
 
         Assert.StartsWith(
             "Nothing was added. Whisparr refused all 2 scenes. The reason is in Whisparr's System → Log Files. ",
-            failure.Message,
+            progress.Summaries[^1],
             StringComparison.Ordinal);
-        Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
+        AssertFailed(host, progress.Summaries[^1]);
     }
 
-    // The scenes were added and their files were not linked, which a completed status alone hides.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteAtTheLinkStepReportsAFailure()
+    public async Task AJobStopsOnceWhisparrStopsAnsweringAndSaysWhy()
     {
-        await using var host = await HoldingHost();
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(
-                nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await using var host = await HeldAsync();
+        for (var number = 1; number <= 4; number++)
+        {
+            await AddSceneAsync(host, Scene(number));
+        }
 
-        await host.AddAllMissingViewAsync("studio", studioId);
-        host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie");
+
+        var progress = await RunAsync(host);
+
+        Assert.Equal(3, Added(host).Count());
+        Assert.Equal(Added(host).Distinct(), Added(host));
+        Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Route == "command");
+        Assert.Equal(
+            "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering. "
+                + "Check that Whisparr is running.",
+            progress.Summaries[^1]);
+        AssertFailed(host, Stopped);
+    }
+
+    [Theory]
+    [InlineData("the second scene")]
+    [InlineData("the refresh")]
+    [InlineData("the link step")]
+    public async Task ACancelledJobSaysWhatItAddedAndSendsNoMore(string during)
+    {
+        await using var host = await HeldAsync();
+        if (during == "the second scene")
+        {
+            await AddSceneAsync(host, ExampleLibrary.OtherScene);
+        }
+
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => during switch
+        {
+            "the second scene" => sent.Is(HttpMethod.Get, "exclusions") && Named(sent) == ExampleLibrary.OtherScene,
+            "the refresh" => sent.Is(HttpMethod.Post, "command"),
+            _ => host.Whisparr.Commands.Count > 0,
+        }
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing");
+        var progress = await host.RunJobsAsync(stopping);
+
+        Assert.Equal("1 scene added, then cancelled.", progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal([ExampleLibrary.OwnedScene], Added(host));
+        Assert.Equal(
+            during == "the second scene" ? 0 : 1, host.Whisparr.Writes.Count(sent => sent.Route == "command"));
+    }
+
+    // The scenes are in Whisparr and their files are not linked, which a completed job alone hides.
+    [Fact]
+    public async Task ASetupThatIsIncompleteAtTheLinkStepIsReportedBesideTheAddedScene()
+    {
+        await using var host = await HeldAsync();
+        AfterTheRefresh(host, host.Whisparr.Notifications.Clear);
+
+        var progress = await RunAsync(host);
 
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         Assert.StartsWith(
-            "1 scene added. No files were linked. ",
-            Assert.Single(progress.Summaries),
-            StringComparison.Ordinal);
+            "1 scene added. No files were linked. ", progress.Summaries[^1], StringComparison.Ordinal);
     }
 
+    // Whisparr is not locked to its metadata source, so each step of the job reads it again. The setup
+    // check at the link step still reads it, and the read after that does not.
     [Fact]
-    public async Task ARunCancelledAtTheLinkStepSaysWhatItAdded()
+    public async Task AMetadataSourceThatIsNotReadAtTheLinkStepIsReportedBesideTheAddedScene()
     {
-        await using var host = await HostThatAddsOneSceneAsync();
-        using var stopping = new CancellationTokenSource();
-        AtTheLinkStep(host, () =>
-        {
-            stopping.Cancel();
-            stopping.Token.ThrowIfCancellationRequested();
-        });
-        var progress = new RecordingJobProgress();
+        await using var host = await HeldAsync(locked: false);
+        var reads = 0;
+        host.Whisparr.Answering = sent =>
+            host.Whisparr.Commands.Count > 0 && sent.Is(HttpMethod.Get, "config/metadatasource") && ++reads > 1
+                ? WhisparrDouble.Json(HttpStatusCode.OK, "{}")
+                : null;
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => host.Jobs.RunLastAsync(progress, stopping.Token));
-
-        Assert.Equal("1 scene added, then cancelled.", Assert.Single(progress.Summaries));
-    }
-
-    [Fact]
-    public async Task ARunThatCannotReadTheMetadataSourceAtTheLinkStepSaysWhatItAdded()
-    {
-        await using var host = await HostThatAddsOneSceneAsync();
-        AtTheLinkStep(
-            host, () => host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync)));
-        var progress = new RecordingJobProgress();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
+        var progress = await RunAsync(host);
 
         Assert.Equal(
-            "1 scene added. No files were linked. Cove could not read which metadata source Whisparr "
-                + "uses.",
-            Assert.Single(progress.Summaries));
+            "1 scene added. No files were linked. Cove could not read which metadata source Whisparr uses.",
+            progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Failed, host.Jobs.GetAllJobs()[^1].Status);
     }
 
-    // The setup is read again when the link step starts, and the refresh ends the adding.
-    private static void AtTheLinkStep(MonitorHost host, Action act)
-        => host.OnSetupReading = () =>
+    // The job can wait behind others for a long time after the press.
+    [Theory]
+    [InlineData("setup", "Nothing was changed. Whisparr Sync setup is not finished.")]
+    [InlineData("quality profile", "Nothing was added. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
+    [InlineData("chosen quality profile", "Nothing was added. HD Films is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
+    [InlineData("studio", "Nothing was added. Whisparr does not have this studio or performer.")]
+    [InlineData("ID", "Nothing was added. This studio or performer has no ID from the metadata source Whisparr uses. Add it under \"Remote IDs\" in its Edit dialog.")]
+    [InlineData("single ID", "Nothing was added. This studio or performer has more than one ID from the metadata source Whisparr uses. Remove the wrong ones under \"Remote IDs\" in its Edit dialog.")]
+    public async Task WhatWentWhileTheJobWaitedStopsItBeforeTheFirstAdd(string gone, string said)
+    {
+        await using var host = await HeldAsync();
+        await host.PostAsync<AddAllMissingEnqueued>("entity/studio/1/add-all-missing");
+        switch (gone)
         {
-            if (host.Client.Verbs.Contains(nameof(IWhisparrClient.RefreshCatalogueAsync)))
+            case "setup":
+                host.Whisparr.Notifications.Clear();
+                break;
+            case "quality profile":
+                host.Whisparr.QualityProfiles.Clear();
+                break;
+            case "chosen quality profile":
+                await host.ChooseProfileAsync(id: 77);
+                break;
+            case "ID" or "single ID":
+                await using (var db = host.NewContext())
+                {
+                    if (gone == "ID")
+                    {
+                        db.RemoveRange(db.Set<StudioRemoteId>());
+                    }
+                    else
+                    {
+                        db.Add(new StudioRemoteId
+                        {
+                            StudioId = 1,
+                            Endpoint = LibrarySeed.StashDb,
+                            RemoteId = ExampleLibrary.OtherScene,
+                        });
+                    }
+
+                    await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+                }
+
+                break;
+            default:
+                host.Whisparr.Studios.Clear();
+                break;
+        }
+
+        var progress = await host.RunJobsAsync();
+
+        Assert.StartsWith(said, progress.Summaries[^1], StringComparison.Ordinal);
+        AssertFailed(host, progress.Summaries[^1]);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    private static async Task<WhisparrSyncHost> HeldAsync(bool locked = true)
+    {
+        var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio, monitored: false);
+        host.Whisparr.HoldsPerformer(ExampleLibrary.Performer, monitored: false);
+        host.Whisparr.MetadataSource["locked"] = locked;
+        await host.HoldSetupAsync();
+        return host;
+    }
+
+    private static string Scene(int number) => SceneIds + (10 + number);
+
+    private static Task<int> AddSceneAsync(WhisparrSyncHost host, string foreignId, string date = "2020-01-01")
+    {
+        host.Whisparr.Knows(foreignId, ExampleLibrary.Studio, date: date);
+        return host.Library.SceneAsync(foreignId, studioId: 1, performerId: 1);
+    }
+
+    private static async Task<RecordingJobProgress> RunAsync(WhisparrSyncHost host, int studio = 1)
+    {
+        Assert.NotNull(
+            (await host.PostAsync<AddAllMissingEnqueued>($"entity/studio/{studio}/add-all-missing")).JobId);
+        return await host.RunJobsAsync();
+    }
+
+    // The refresh is the last request of the adding.
+    private static void AfterTheRefresh(WhisparrSyncHost host, Action act)
+        => host.Whisparr.AnsweringAfter = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "command"))
             {
                 act();
             }
+
+            return null;
         };
 
-    // The source is not locked, so every step of the run reads it again.
-    private static async Task<MonitorHost> HostThatAddsOneSceneAsync()
-    {
-        var host = await HoldingHost();
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.ReadMetadataSourceAsync),
-                RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""))
-            .Answering(
-                nameof(IWhisparrClient.RefreshCatalogueAsync), RecordingWhisparrClient.Json(200, "{}"))
-            .Answering(
-                nameof(IWhisparrClient.AddSceneAsync), RecordingWhisparrClient.Json(201, """{"id":31}"""));
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        await host.AddAllMissingViewAsync("studio", studioId);
-        return host;
-    }
+    private static string? Named(SentRequest sent)
+        => sent.Method == HttpMethod.Get ? sent.Query("stashId") : (sent.Json as JsonObject)?["foreignId"]?.GetValue<string>();
 
-    // Read as a studio with no scene to add, the reader would look for IDs their videos already have.
-    [Fact]
-    public async Task ARunThatCouldNotReadWhatAnAddNeedsFailsSayingSo()
-    {
-        await using var host = await HoldingHost();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+    private static IEnumerable<string> Added(WhisparrSyncHost host)
+        => host.Whisparr.Writes.Where(sent => sent.Route == "movie").Select(sent => Named(sent)!);
 
-        await host.AddAllMissingViewAsync("studio", studioId);
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
-        var progress = new RecordingJobProgress();
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
-
-        const string reason =
-            "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
-        Assert.Equal(reason, failure.Message);
-        Assert.Equal(reason, Assert.Single(progress.Summaries));
-    }
-
-    // The job can wait behind others for a long time after the route checked the setup.
-    [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
-    {
-        await using var host = await HoldingHost();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
-        var progress = new RecordingJobProgress();
-
-        await host.AddAllMissingViewAsync("studio", studioId);
-        host.Client.Verbs.Clear();
-        host.Setup = MonitorHost.NotReady;
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => host.Jobs.RunLastAsync(progress, TestCt));
-
-        Assert.Empty(host.Client.Verbs);
-        Assert.StartsWith(
-            "Nothing was changed. Whisparr Sync setup is not finished.",
-            Assert.Single(progress.Summaries),
-            StringComparison.Ordinal);
-        Assert.Equal(progress.Summaries[^1], failure.Message);
-    }
-
-    private static async Task<MonitorHost> HoldingHost()
-    {
-        var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = CoveRoot }] });
-        host.Client
-            .AnsweringThatScenesAreHeldElsewhere()
-            .Answering(nameof(IWhisparrClient.ReadStudioAsync), RecordingWhisparrClient.Json(200, HeldStudio))
-            .Answering(
-                nameof(IWhisparrClient.ReadPerformerAsync),
-                RecordingWhisparrClient.Json(200, HeldPerformer));
-        return host;
-    }
-
-    private static async Task<AddAllMissingEnqueued> ReadEnqueued(HttpResponseMessage answered)
-        => (await answered.Content.ReadFromJsonAsync<AddAllMissingEnqueued>(TestCt))!;
+    private static void AssertFailed(WhisparrSyncHost host, string said)
+        => Assert.Equal(
+            (JobStatus.Failed, said), (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
 }

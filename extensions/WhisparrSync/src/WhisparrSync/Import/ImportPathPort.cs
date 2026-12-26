@@ -4,9 +4,7 @@ namespace WhisparrSync.Import;
 /// <remarks>The size is null when there is no file to size.</remarks>
 public sealed record ProbedPath(bool Exists, long? Size);
 
-/// <summary>
-/// The one seam through which this extension looks at the filesystem.
-/// </summary>
+/// <summary>Answers whether a file is at one path, and how long it is.</summary>
 /// <remarks>
 /// Narrow on purpose: no method moves, renames, deletes, opens or writes, so no call site can
 /// express one.
@@ -16,19 +14,14 @@ public sealed record ProbedPath(bool Exists, long? Size);
 /// probing the whole filesystem.
 /// </para>
 /// </remarks>
-public interface IImportPathPort
+internal static class ImportPathPort
 {
     /// <summary>What is at <paramref name="path"/>, if anything.</summary>
     /// <remarks>
     /// Answers rather than throws when the path cannot be read: an unreadable path and an absent
     /// one are both no file this product can verify.
     /// </remarks>
-    ProbedPath Probe(string path);
-}
-
-internal sealed class ImportPathPort : IImportPathPort
-{
-    public ProbedPath Probe(string path)
+    public static ProbedPath Probe(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 

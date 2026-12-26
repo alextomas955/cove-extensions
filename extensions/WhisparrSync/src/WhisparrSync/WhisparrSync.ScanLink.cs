@@ -66,7 +66,7 @@ public sealed partial class WhisparrSync
 
         var anyLeft = await RunAsSystem.RunInSystemScopeAsync(work.Scopes, async scoped =>
             {
-                var cards = scoped.GetRequiredService<ILibraryCardIdentityPort>();
+                var cards = scoped.GetRequiredService<LibraryCardIdentityPort>();
                 return (await cards.FilesAddedAfterAsync(mark, 1, ct).ConfigureAwait(false)).Count > 0
                     || (await cards.IdentifierRowsAfterAsync(mark, int.MaxValue, 1, ct)
                         .ConfigureAwait(false)).Count > 0;
@@ -107,7 +107,7 @@ public sealed partial class WhisparrSync
 
             var work = services.GetRequiredService<BackgroundWork>();
             if (!AddedFilesLinkPending(work)
-                && await services.GetRequiredService<ILibraryCardIdentityPort>()
+                && await services.GetRequiredService<LibraryCardIdentityPort>()
                     .IdentifiedAfterAsync(mark, coveId, ct).ConfigureAwait(false))
             {
                 EnqueueAddedFilesLink(work);

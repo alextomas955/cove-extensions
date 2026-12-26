@@ -15,19 +15,22 @@ public sealed class EndpointMatchGuardTests
             "https://api.theporndb.net/", "https://theporndb.net/graphql"));
     }
 
-    [Fact]
-    public void ATrailingSeparatorAndSurroundingWhitespaceAreOneSource()
-    {
-        Assert.True(EndpointMatchGuard.SameSource(
-            "https://stashdb.org/graphql/", "  https://stashdb.org/graphql  "));
-    }
+    // An address with a host is matched by its domain. Text with no host in it is matched as text.
+    [Theory]
+    [InlineData("https://stashdb.org/graphql/", "  https://stashdb.org/graphql  ")]
+    [InlineData("my box/", "  my box  ")]
+    public void ATrailingSeparatorAndSurroundingWhitespaceAreOneSource(string a, string b)
+        => Assert.True(EndpointMatchGuard.SameSource(a, b));
+
+    [Theory]
+    [InlineData("HTTPS://STASHDB.ORG/GRAPHQL", "https://stashdb.org/graphql")]
+    [InlineData("MY BOX", "my box")]
+    public void LetterCaseAloneIsOneSource(string a, string b)
+        => Assert.True(EndpointMatchGuard.SameSource(a, b));
 
     [Fact]
-    public void LetterCaseAloneIsOneSource()
-    {
-        Assert.True(EndpointMatchGuard.SameSource(
-            "HTTPS://STASHDB.ORG/GRAPHQL", "https://stashdb.org/graphql"));
-    }
+    public void TwoTextsWithNoHostAreNotOneSourceForHavingNone()
+        => Assert.False(EndpointMatchGuard.SameSource("my box", "another box"));
 
     [Fact]
     public void DifferentHostsAndDifferentPathsOnOneDomainAreOneSource()

@@ -58,7 +58,7 @@ public sealed partial class WhisparrSync
             int coveId,
             MonitoringTarget? known,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         if ((known
@@ -181,7 +181,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget? known,
         SceneExclusionReading? selection,
         WhisparrAccess whisparr,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -238,7 +238,7 @@ public sealed partial class WhisparrSync
             int coveId,
             MonitoringTarget? known,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -264,7 +264,7 @@ public sealed partial class WhisparrSync
             int coveId,
             MonitoringTarget? known,
             WhisparrAccess whisparr,
-            ILibraryCardIdentityPort sceneCards,
+            LibraryCardIdentityPort sceneCards,
             CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -330,7 +330,7 @@ public sealed partial class WhisparrSync
     private static async Task<SceneExclusionReading> ReadSelectionExclusionsAsync(
         IReadOnlyList<int> coveIds,
         MonitoringTarget target,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         ILogger log,
         CancellationToken ct)
     {
@@ -365,7 +365,7 @@ public sealed partial class WhisparrSync
     private static async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadSelectionHeldAsync(
         IReadOnlyList<int> coveIds,
         MonitoringTarget target,
-        ILibraryCardIdentityPort sceneCards,
+        LibraryCardIdentityPort sceneCards,
         ILogger log,
         CancellationToken ct)
     {

@@ -169,7 +169,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
 
         await RunAsSystem.RunInSystemScopeAsync(
             scopes,
-            scope => followUp.FlushIfQuietAsync(scope.GetRequiredService<ICoveLibraryPort>(), ct))
+            scope => followUp.FlushIfQuietAsync(scope.GetRequiredService<CoveLibraryPort>(), ct))
             .ConfigureAwait(false);
     }
 

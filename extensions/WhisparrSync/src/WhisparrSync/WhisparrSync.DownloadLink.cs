@@ -53,7 +53,7 @@ public sealed partial class WhisparrSync
 
     // A job still waiting to start takes what has arrived when it does, so no second one is enqueued.
     // Exclusive for the reason one scene's is.
-    internal void EnqueueDownloadLink(IServiceScopeFactory scopes)
+    private void EnqueueDownloadLink(IServiceScopeFactory scopes)
     {
         using var scope = scopes.CreateScope();
         var jobs = scope.ServiceProvider.GetRequiredService<IJobService>();
@@ -121,7 +121,7 @@ public sealed partial class WhisparrSync
 
             await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
             {
-                var library = services.GetRequiredService<ICoveLibraryPort>();
+                var library = services.GetRequiredService<CoveLibraryPort>();
                 foreach (var download in downloads)
                 {
                     if (!ct.IsCancellationRequested

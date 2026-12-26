@@ -2,253 +2,264 @@ using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// Read off a stub below the client rather than off the recording client. A payload naming the wrong
-// id member is answered as created and does nothing, so a status says nothing about whether the
-// right shape was sent.
+// One request of each kind, as it reaches Whisparr. A body that names the wrong id member is answered
+// as created and does nothing, so an answer does not show that the right request was sent.
 public sealed class WhisparrInstanceRequestTests
 {
-    private const string SceneForeignId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-    private static readonly AddDefaults Defaults = new(4, "/config/library");
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
+    // Whisparr accepts stashIds and foreignId here too, and ignores both: it answers every scene it has.
     [Fact]
-    public async Task TheSceneAddAndTheRefreshReachTheirOwnRoutesWithTheComposedBodies()
+    public async Task ASceneIsAskedForByItsStashIdAndByNothingElse()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, """{"id":11}""");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
+        await using var host = await StartAsync(held: true);
 
-        await client.AddSceneAsync(SceneForeignId, monitored: false, Defaults, TestCt);
-        await client.RefreshCatalogueAsync(WhisparrEntityKind.Studio, 11, TestCt);
+        await host.GetAsync<SceneDetailView>("scene/1");
 
-        Assert.Equal(2, handler.Requests.Count);
-        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
-        Assert.Equal("/api/v5/movie", handler.Requests[0].Path);
-        Assert.Equal("/api/v5/command", handler.Requests[1].Path);
-
-        var add = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[0].Body));
         Assert.Equal(
-            "sceneOnly",
-            Assert.IsType<JsonObject>(add["addOptions"])["monitor"]!.GetValue<string>());
-        Assert.False(add["monitored"]!.GetValue<bool>());
-
-        var refresh = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
-        Assert.Equal("RefreshStudios", refresh["name"]!.GetValue<string>());
-        Assert.Equal([11], Assert.IsType<JsonArray>(refresh["studioIds"]).Select(id => id!.GetValue<int>()));
+            "/api/v5/movie?stashId=" + ExampleLibrary.OwnedScene,
+            Sent(host, HttpMethod.Get, "movie").Address.PathAndQuery);
     }
 
-    // The instance defaults whisparrMonitorNewItems to true, so a track add that dropped it would
-    // mark every scene of the entity wanted.
+    // The performer was added by somebody else after Whisparr was read, and Whisparr answers a conflict.
     [Fact]
-    public async Task TheTrackAddsReachTheirOwnRoutesWantingNoSceneTheSyncBringsIn()
+    public async Task AnAddWhisparrAnswersWithAConflictIsARefusal()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, """{"id":11}""");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
-
-        await client.TrackStudioCatalogueAsync(SceneForeignId, Defaults, TestCt);
-        await client.TrackPerformerCatalogueAsync(SceneForeignId, Defaults, TestCt);
-
-        Assert.Equal(
-            ["/api/v5/studio", "/api/v5/performer"],
-            handler.Requests.Select(request => request.Path));
-        Assert.All(
-            handler.Requests,
-            request =>
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "performer"))
             {
-                var body = Assert.IsType<JsonObject>(JsonNode.Parse(request.Body));
-                Assert.True(body["monitored"]!.GetValue<bool>());
-                Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
-                Assert.False(body["searchOnAdd"]!.GetValue<bool>());
-            });
+                host.Whisparr.HoldsPerformer(ExampleLibrary.Performer);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var view = await host.PostAsync<EntityMonitoringView>("entity/performer/1/monitor", new { scope = "allScenes" });
+
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+    }
+
+    // Without the slash at its end Whisparr reads the folder as a part of a name, and lists its parent.
+    [Fact]
+    public async Task AFolderIsAskedForWithASlashAtItsEndAndWithItsFiles()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.AddFileAsync(host.AddLibraryFolder() + "/Blue Harbor/scene.mp4");
+
+        await host.GetAsync<SetupCheckView>("setup");
+
+        Assert.StartsWith(
+            "/api/v5/filesystem?path=%2fconfig%2flibrary%2fBlue+Harbor%2f&includeFiles=true&",
+            host.Whisparr.Requests.First(sent => sent.Is(HttpMethod.Get, "filesystem")).Address.PathAndQuery,
+            StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task TrackingAHeldEntityNamesItAndWantsNoSceneTheSyncBringsIn()
+    public async Task ASceneTheLibraryHoldsIsAddedAloneAndUnmonitored()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Accepted, "[]");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
+        await using var host = await StartAsync(held: false);
 
-        await client.TrackHeldStudioAsync(4, TestCt);
-        await client.TrackHeldPerformerAsync(11, TestCt);
+        await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(
-            ["/api/v5/studio/editor", "/api/v5/performer/editor"],
-            handler.Requests.Select(request => request.Path));
-        Assert.Equal(
-            [
-                """{"studioIds":[4],"monitored":true,"whisparrMonitorNewItems":false,"searchOnAdd":false,"afterDate":""}""",
-                """{"performerIds":[11],"monitored":true,"whisparrMonitorNewItems":false}""",
-            ],
-            handler.Requests.Select(request => request.Body));
+        var body = Sent(host, HttpMethod.Post, "movie").Json!;
+        Assert.Equal(ExampleLibrary.OwnedScene, body["foreignId"]!.GetValue<string>());
+        Assert.False(body["monitored"]!.GetValue<bool>());
+        Assert.Equal("sceneOnly", body["addOptions"]!["monitor"]!.GetValue<string>());
     }
 
-    // A tracked studio's card agrees with its monitor button.
-    [Fact]
-    public async Task ATrackedStudioRowIsAHeldCardThatIsNotMonitored()
-    {
-        const string Tracked = "44e8ac11-9ed4-42e5-a9f4-bc2c138a5a6e";
-        const string Monitored = "9f0d6f27-1f3a-4a5f-8b21-6b2d3a5f9c10";
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, $$"""
-            [{"foreignId":"{{Tracked}}","monitored":true,"whisparrMonitorNewItems":false},
-             {"foreignId":"{{Monitored}}","monitored":true,"whisparrMonitorNewItems":true}]
-            """);
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
-
-        var cards = await client.ReadHeldEntitiesAsync(
-            WhisparrEntityKind.Studio, [Tracked, Monitored], TestCt);
-
-        Assert.False(cards[Tracked].Monitored);
-        Assert.True(cards[Monitored].Monitored);
-    }
-
-    [Fact]
-    public async Task TheReflectOwnedReadAndTheAttachReachTheirOwnRoutes()
-    {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
-
-        await client.ReadMediaManagementAsync(TestCt);
-        await client.AttachOwnedFilesAsync(new JsonArray(new JsonObject { ["path"] = "/config/library/a.mp4" }), TestCt);
-
-        Assert.Equal("/api/v5/config/mediamanagement", handler.Requests[0].Path);
-        Assert.Equal(HttpMethod.Get, handler.Requests[0].Method);
-
-        Assert.Equal("/api/v5/command", handler.Requests[1].Path);
-        Assert.Equal(HttpMethod.Post, handler.Requests[1].Method);
-        var attach = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
-        Assert.Equal("ManualImport", attach["name"]!.GetValue<string>());
-        Assert.Equal("copy", attach["importMode"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task TheCatalogueReadCheckOnlyReadsTheCommandList()
-    {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
-
-        Assert.False(await client.IsCatalogueReadPendingAsync(WhisparrEntityKind.Studio, 44, TestCt));
-
-        var request = Assert.Single(handler.Requests);
-        Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal("/api/v5/command", request.Path);
-    }
-
-    // The row is the shape a live instance answered on its command list, with the name, the status
-    // and the body's ids set by each case. The status is the instance's lowercase enum name, and the
-    // body carries the ids under the command's own member.
+    // Whisparr takes whisparrMonitorNewItems as true where an add leaves it out, and would then want
+    // every scene it reads in.
     [Theory]
-    [InlineData("RefreshStudios", "started", "studioIds", 44, WhisparrEntityKind.Studio, true)]
-    [InlineData("RefreshStudios", "queued", "studioIds", 44, WhisparrEntityKind.Studio, true)]
-    [InlineData("RefreshStudios", "completed", "studioIds", 44, WhisparrEntityKind.Studio, false)]
-    [InlineData("RefreshStudios", "started", "studioIds", 45, WhisparrEntityKind.Studio, false)]
-    [InlineData("RefreshPerformers", "started", "performerIds", 44, WhisparrEntityKind.Studio, false)]
-    [InlineData("RefreshPerformers", "started", "performerIds", 44, WhisparrEntityKind.Performer, true)]
-    [InlineData("RefreshMovie", "started", "movieIds", 44, WhisparrEntityKind.Studio, false)]
-    public async Task OnlyAQueuedOrRunningReadNamingTheEntityIsPending(
-        string name, string status, string idsMember, int named, WhisparrEntityKind kind, bool pending)
+    [InlineData("studio")]
+    [InlineData("performer")]
+    public async Task TrackingAnEntityWhisparrDoesNotHoldAddsItAndWantsNoSceneOfIt(string kind)
     {
-        var handler = BodyRecordingHandler.Answering(
-            HttpStatusCode.OK, "[" + CommandRow("RefreshMonitoredDownloads", "completed", "studioIds", 44)
-                + "," + CommandRow(name, status, idsMember, named) + "]");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
+        await using var host = await StartAsync(held: false);
 
-        Assert.Equal(pending, await client.IsCatalogueReadPendingAsync(kind, 44, TestCt));
+        await host.PostAsync<MissingTrackResult>($"entity/{kind}/1/missing/track", new { mode = "trackOnly" });
+
+        var body = Sent(host, HttpMethod.Post, kind).Json!;
+        Assert.True(body["monitored"]!.GetValue<bool>());
+        Assert.False(body["whisparrMonitorNewItems"]!.GetValue<bool>());
+        Assert.False(body["searchOnAdd"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData(
+        "studio",
+        """{"studioIds":[ID],"monitored":true,"whisparrMonitorNewItems":false,"searchOnAdd":false,"afterDate":""}""",
+        """{"studioIds":[ID],"name":"RefreshStudios"}""")]
+    [InlineData(
+        "performer",
+        """{"performerIds":[ID],"monitored":true,"whisparrMonitorNewItems":false}""",
+        """{"performerIds":[ID],"name":"RefreshPerformers"}""")]
+    public async Task TrackingAHeldEntityNamesItOnceForTheEditAndOnceForTheRefresh(
+        string kind, string edit, string refresh)
+    {
+        await using var host = await StartAsync(held: true, monitored: false);
+        var row = (kind == "studio" ? host.Whisparr.Studios : host.Whisparr.Performers)[0];
+
+        await host.PostAsync<MissingTrackResult>($"entity/{kind}/1/missing/track", new { mode = "trackOnly" });
+
+        Assert.Equal(
+            [Naming(edit, row), Naming(refresh, row)], host.Whisparr.Writes.Select(sent => sent.Body));
+    }
+
+    // Whisparr takes a search that names no scene, and searches for nothing.
+    [Theory]
+    [InlineData("scene/1/search", """{"movieIds":[ID],"name":"MoviesSearch"}""")]
+    [InlineData("entity/studio/1/search-all-monitored", """{"studioIds":[ID],"name":"StudiosSearch"}""")]
+    [InlineData("entity/performer/1/search-all-monitored", """{"performerIds":[ID],"name":"PerformersSearch"}""")]
+    public async Task ASearchNamesWhatItSearchesFor(string below, string search)
+    {
+        await using var host = await StartAsync(held: true);
+        var searched = below.Split('/')[^3] switch
+        {
+            "studio" => host.Whisparr.Studios,
+            "performer" => host.Whisparr.Performers,
+            _ => host.Whisparr.Scenes,
+        };
+
+        (await host.Http.PostAsync(host.Route(below), null, TestContext.Current.CancellationToken))
+            .EnsureSuccessStatusCode();
+
+        Assert.Equal(Naming(search, searched[0]), Sent(host, HttpMethod.Post, "command").Body);
+    }
+
+    // The editor applies each member a body has, so one that names the monitored flag would change what
+    // Whisparr wants.
+    [Fact]
+    public async Task AHiddenPerformerIsMadeVisibleWithNothingElseChangedAndIsThenRefreshed()
+    {
+        await using var host = await StartAsync(held: true);
+        var hidden = host.Whisparr.Performers.Single(row => row["visibility"]!.GetValue<string>() == "hidden");
+
+        await host.LinkEntityAsync("studio");
+
+        Assert.Equal(
+            Naming("""{"performerIds":[ID],"visibility":"visible"}""", hidden),
+            Sent(host, HttpMethod.Put, "performer/editor").Body);
+        Assert.Contains(
+            Naming("""{"performerIds":[ID],"name":"RefreshPerformers"}""", hidden),
+            host.Whisparr.Writes.Select(sent => sent.Body));
+    }
+
+    [Fact]
+    public async Task ALinkedFileIsHandedOverAsACopySoWhisparrDoesNotMoveIt()
+    {
+        await using var host = await StartAsync(held: true);
+
+        await host.LinkEntityAsync("studio");
+
+        var import = Assert.Single(
+            host.Whisparr.Writes, sent => sent.Json?["name"]?.GetValue<string>() == "ManualImport").Json!;
+        Assert.Equal("copy", import["importMode"]!.GetValue<string>());
+        Assert.Equal(
+            host.Whisparr.Scenes[0]["id"]!.GetValue<int>(), import["files"]![0]!["movieId"]!.GetValue<int>());
+    }
+
+    // The link job waits while Whisparr still reads the scenes of the entity it links. The case ends
+    // the command when it is asked about a second time.
+    [Theory]
+    [InlineData("RefreshStudios", "started", "studioIds", 0, "studio", true)]
+    [InlineData("RefreshStudios", "queued", "studioIds", 0, "studio", true)]
+    [InlineData("RefreshStudios", "completed", "studioIds", 0, "studio", false)]
+    [InlineData("RefreshStudios", "started", "studioIds", 99, "studio", false)]
+    [InlineData("RefreshPerformers", "started", "performerIds", 0, "studio", false)]
+    [InlineData("RefreshPerformers", "started", "performerIds", 0, "performer", true)]
+    [InlineData("RefreshMovie", "started", "movieIds", 0, "studio", false)]
+    public async Task OnlyAQueuedOrRunningReadThatNamesTheEntityIsWaitedFor(
+        string name, string status, string ids, int otherBy, string kind, bool waits)
+    {
+        await using var host = await StartAsync(held: true, clock: new WakesAtOnce());
+        var entity = (kind == "studio" ? host.Whisparr.Studios : host.Whisparr.Performers)[0];
+        var command = host.Whisparr.HoldsCommand(name, ids, entity["id"]!.GetValue<int>() + otherBy, status);
+        var asked = 0;
+        host.Whisparr.Answering = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "command") && ++asked == 2)
+            {
+                command["status"] = "completed";
+            }
+
+            return null;
+        };
+
+        await host.LinkEntityAsync(kind);
+
+        Assert.Equal(waits ? 2 : 1, asked);
+        Assert.Single(host.Whisparr.SceneFiles);
     }
 
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "[]")]
     [InlineData(HttpStatusCode.OK, "not json")]
-    public async Task ACommandListThatCannotBeReadClaimsNothing(HttpStatusCode status, string answer)
+    public async Task ACommandListThatCannotBeReadDoesNotHoldTheRun(HttpStatusCode status, string answer)
     {
-        var handler = BodyRecordingHandler.Answering(status, answer);
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "command")
+            ? WhisparrDouble.Json(status, answer)
+            : null;
 
-        Assert.Null(await client.IsCatalogueReadPendingAsync(WhisparrEntityKind.Studio, 44, TestCt));
+        await host.LinkEntityAsync("studio");
+
+        Assert.Single(host.Whisparr.SceneFiles);
     }
 
-    private static string CommandRow(string name, string status, string idsMember, int id)
-        => $$"""
-            {"name":"{{name}}","commandName":"Refresh","body":{"{{idsMember}}":[{{id}}],
-             "sendUpdatesToClient":true,"updateScheduledTask":false,"requiresDiskAccess":false,
-             "isExclusive":false,"isTypeExclusive":false,"isLongRunning":false,"name":"{{name}}",
-             "trigger":"manual","suppressMessages":false},
-             "priority":"normal","status":"{{status}}","result":"unknown",
-             "queued":"2026-12-09T22:54:10Z","trigger":"manual","sendUpdatesToClient":true,
-             "updateScheduledTask":false,"id":7600}
-            """;
-
-    // The editor applies only the members a body carries, so a body naming a monitored flag would
-    // change what the instance wants.
+    // The worker walks the history back to where it ended last. In another order, or with the scenes
+    // left out, it stops at once or imports nothing.
     [Fact]
-    public async Task ListingPerformersSendsTheIdsAndTheVisibilityAloneThenRefreshesThem()
+    public async Task TheHistoryIsAskedForNewestFirstAndWithItsScenes()
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Accepted, "[]");
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
+        await using var host = await StartAsync(held: true, clock: new MovableClock(DateTimeOffset.UtcNow));
 
-        await client.ListPerformersAsync([11, 12], TestCt);
-        await client.RefreshPerformersAsync([11, 12], TestCt);
+        await RunningWorker.RunOnePassAsync(host);
 
-        Assert.Equal(HttpMethod.Put, handler.Requests[0].Method);
-        Assert.Equal("/api/v5/performer/editor", handler.Requests[0].Path);
-        Assert.True(JsonNode.DeepEquals(
-            JsonNode.Parse("""{"performerIds":[11,12],"visibility":"visible"}"""),
-            JsonNode.Parse(handler.Requests[0].Body)));
-
-        Assert.Equal(HttpMethod.Post, handler.Requests[1].Method);
-        Assert.Equal("/api/v5/command", handler.Requests[1].Path);
-        var refresh = Assert.IsType<JsonObject>(JsonNode.Parse(handler.Requests[1].Body));
-        Assert.Equal("RefreshPerformers", refresh["name"]!.GetValue<string>());
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("[11,12]"), refresh["performerIds"]));
+        Assert.Equal(
+            "/api/v5/history?page=1&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true",
+            Sent(host, HttpMethod.Get, "history").Address.PathAndQuery);
     }
 
-    // The rows are the shape the performer list route answers, cut to the members read.
+    // A base address with a path is what a reverse proxy gives. The queue is asked by hand and the rest
+    // through the generated client, and each puts its address together in its own way.
     [Fact]
-    public async Task APerformerListRowSaysWhetherThePerformerIsHidden()
+    public async Task EveryRequestGoesBelowThePathOfTheSavedAddressWithTheKey()
     {
-        var handler = BodyRecordingHandler.Answering(
-            HttpStatusCode.OK,
-            """
-            [{"id":11,"foreignId":"performer-a","monitored":false,"visibility":"hidden"},
-             {"id":12,"foreignId":"performer-b","monitored":false,"visibility":"visible"}]
-            """);
-        using var http = new HttpClient(handler);
-        var client = TestWhisparrClient.Over(http, handler);
+        await using var host = await StartAsync(held: true);
+        var scene = host.Whisparr.Scenes[0].ToJsonString();
+        await host.MoveConnectionAsync(WhisparrDouble.Address + "/whisparr");
+        host.Whisparr.Answering = sent => sent.Address.AbsolutePath switch
+        {
+            "/whisparr/api/v5/config/metadatasource" => Ok(host.Whisparr.MetadataSource.ToJsonString()),
+            "/whisparr/api/v5/movie" => Ok($"[{scene}]"),
+            "/whisparr/api/v5/exclusions" or "/whisparr/api/v5/qualityprofile" => Ok("[]"),
+            "/whisparr/api/v5/queue" => Ok("""{"records":[]}"""),
+            _ => null,
+        };
 
-        var held = await client.ReadHeldEntitiesAsync(
-            WhisparrEntityKind.Performer, ["performer-a", "performer-b"], TestCt);
+        var view = await host.GetAsync<SceneDetailView>("scene/1");
 
-        Assert.Equal("/api/v5/performer/list", Assert.Single(handler.Requests).Path);
-        Assert.Equal((11, true), (held["performer-a"].InstanceId, held["performer-a"].Hidden));
-        Assert.Equal((12, false), (held["performer-b"].InstanceId, held["performer-b"].Hidden));
+        Assert.Equal(SceneRefusalKind.None, view.Refusal);
+        Assert.Equal(5, host.Whisparr.Requests.Count);
+        Assert.All(host.Whisparr.Requests, sent => Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey));
+
+        static HttpResponseMessage Ok(string body) => WhisparrDouble.Json(HttpStatusCode.OK, body);
     }
 
-    [Fact]
-    public async Task TheSearchBodyIsComposedInsideTheSeam()
+    private static async Task<WhisparrSyncHost> StartAsync(
+        bool held, bool monitored = true, TimeProvider? clock = null)
     {
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.Created, """{"id":1}""");
-        using var http = new HttpClient(handler);
-        var grabbing = TestWhisparrClient.Over(http, handler);
-
-        await grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt);
-
-        var request = Assert.Single(handler.Requests);
-        Assert.Equal("/api/v5/command", request.Path);
-        var studio = Assert.IsType<JsonObject>(JsonNode.Parse(request.Body));
-        Assert.Equal("StudiosSearch", studio["name"]!.GetValue<string>());
-        Assert.Equal([4], Assert.IsType<JsonArray>(studio["studioIds"]).Select(id => id!.GetValue<int>()));
+        var host = await ExampleLibrary.StartAsync(held, monitored, clock);
+        host.Whisparr.Forget();
+        return host;
     }
+
+    private static SentRequest Sent(WhisparrSyncHost host, HttpMethod method, string route)
+        => Assert.Single(host.Whisparr.Requests, sent => sent.Is(method, route));
+
+    private static string Naming(string body, JsonObject row)
+        => body.Replace("ID", row["id"]!.ToJsonString(), StringComparison.Ordinal);
 }

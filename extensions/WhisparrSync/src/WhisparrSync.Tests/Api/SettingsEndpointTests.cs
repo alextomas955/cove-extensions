@@ -1,120 +1,147 @@
-using Cove.Core.Auth;
-using Cove.Core.Interfaces;
-using Cove.Plugins;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
 
 namespace WhisparrSync.Tests.Api;
 
-// Every case starts from a store and a credential port of its own, so a case that writes cannot
-// change what another one reads.
-public sealed class SettingsEndpointTests : IDisposable
+// What a save of the settings page keeps and what it clears.
+public sealed class SettingsEndpointTests
 {
-    private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
-    private const string StoredAddress = "http://whisparr:6969";
     private const string OtherAddress = "http://whisparr-somewhere-else:6969";
-    private const string ExtensionId = "com.alextomas955.whisparrsync";
-    private const string CoveOrigin = "http://cove.example:8080";
+
+    private const string Version = "5.0.0.320";
+
     private static readonly DateTimeOffset Reached = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
+
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly ExtensionTables _tables = new();
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _tables.Dispose();
-
+    // Cove lets any account that may configure an extension read its whole stored settings, so the key
+    // is in neither the answer nor there.
     [Fact]
-    public async Task AReadAsAConfigureTierCallerAnswersWithTheStoredConnection()
+    public async Task TheSettingsSayThatAKeyIsSavedAndNeverWhichOne()
     {
-        var (store, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
-        var writesBefore = store.SetCallCount;
+        const string key = "a4b8c1d5e9f20738a4b8c1d5e9f20738";
+        await using var host = await StartAsync();
+        await SaveAsync(host, Saving(WhisparrDouble.Address, KeyWriteSignal.Replace, key));
+        var writes = host.Store.Writes;
 
-        var view = await ReadAsync(options, Configure());
+        var view = await ReadAsync(host);
+        var answered = await host.Http.GetStringAsync(host.Route("settings"), Ct);
 
-        Assert.Equal(StoredAddress, view.Connection.Address);
-        Assert.True(view.Connection.KeyIsSet);
-        Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
-        Assert.Equal(Reached, view.Connection.LastReachableAtUtc);
-        Assert.Equal(writesBefore, store.SetCallCount);
+        Assert.Equal(
+            new WhisparrSyncConnectionSettingsView(WhisparrDouble.Address, true, Version, Reached), view.Connection);
+        Assert.DoesNotContain(key, answered, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(writes, host.Store.Writes);
+        var stored = string.Join('\n', (await host.Store.GetAllAsync(Ct)).Values);
+        Assert.Contains(Version, stored, StringComparison.Ordinal);
+        Assert.DoesNotContain(key, stored, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("whisparr:6969", stored, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task ASaveThatMovesTheAddressDiscardsTheReadingTakenAgainstTheOldOne()
+    // The next request to the new address would carry the key, and whoever may save settings cannot
+    // read it. The version was read from the Whisparr at the old address.
+    [Theory]
+    [InlineData(KeyWriteSignal.Keep, null)]
+    [InlineData(KeyWriteSignal.Replace, "")]
+    public async Task ASaveThatMovesTheAddressDropsTheKeyAndWhatTheOldWhisparrSaid(
+        KeyWriteSignal signal, string? submitted)
     {
-        var (_, options) = await SeededAsync();
+        await using var host = await StartAsync();
 
-        _tables.Holding(StoredAddress, StoredKey);
+        var view = (await SaveAsync(host, Saving(OtherAddress, signal, submitted))).Settings;
 
-        var view = await SaveAsync(
-            options, Saving("http://whisparr-somewhere-else:6969", KeyWriteSignal.Keep, null));
+        Assert.Equal(new WhisparrSyncConnectionSettingsView(OtherAddress, false, null, null), view.Connection);
+        Assert.Equal((OtherAddress, ""), await host.StoredConnectionAsync());
+    }
 
-        Assert.Equal("http://whisparr-somewhere-else:6969", view.Connection.Address);
-        Assert.Null(view.Connection.RecordedVersion);
-        Assert.Null(view.Connection.LastReachableAtUtc);
+    [Theory]
+    [InlineData(WhisparrDouble.Address)]
+    [InlineData(WhisparrDouble.Address + "/")]
+    [InlineData("HTTP://WHISPARR:6969")]
+    [InlineData("  " + WhisparrDouble.Address + "  ")]
+    public async Task AnotherSpellingOfTheAddressIsNotAnotherWhisparr(string address)
+    {
+        await using var host = await StartAsync();
+
+        var view = (await SaveAsync(host, Saving(address, KeyWriteSignal.Keep, null))).Settings;
+
+        Assert.Equal((true, Version), (view.Connection.KeyIsSet, view.Connection.RecordedVersion));
+        Assert.True(ConnectionTester.IsSameAddress(WhisparrDouble.Address, view.Connection.Address));
+    }
+
+    [Theory]
+    [InlineData(KeyWriteSignal.Keep, null, WhisparrDouble.ApiKey)]
+    [InlineData(KeyWriteSignal.Replace, null, WhisparrDouble.ApiKey)]
+    [InlineData(KeyWriteSignal.Replace, "", WhisparrDouble.ApiKey)]
+    [InlineData(KeyWriteSignal.Replace, "   ", WhisparrDouble.ApiKey)]
+    [InlineData(KeyWriteSignal.Replace, "a-new-key", "a-new-key")]
+    [InlineData(KeyWriteSignal.Clear, null, "")]
+    public async Task ASaveKeepsTheKeyUnlessItCarriesAnotherOrClearsIt(
+        KeyWriteSignal signal, string? submitted, string kept)
+    {
+        await using var host = await StartAsync();
+
+        var view = (await SaveAsync(host, Saving(WhisparrDouble.Address, signal, submitted))).Settings;
+
+        Assert.Equal(kept.Length > 0, view.Connection.KeyIsSet);
+        Assert.Equal((WhisparrDouble.Address, kept), await host.StoredConnectionAsync());
     }
 
     [Fact]
     public async Task AChosenProfileIsKeptUntilASaveClearsIt()
     {
-        var (_, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
+        await using var host = await StartAsync();
         var films = new QualityProfileChoice(7, "HD Films");
+        Assert.Null((await ReadAsync(host)).QualityProfile);
 
-        Assert.Null((await ReadAsync(options, Configure())).QualityProfile);
-        Assert.Equal(films, (await SaveAsync(options, Choosing(films))).QualityProfile);
+        Assert.Equal(films, (await SaveAsync(host, Choosing(films))).Settings.QualityProfile);
 
-        // A save from another part of the page does not name it, and the connection form can be saved
+        // A save from another part of the page names no profile, and the connection form can be saved
         // with the address unchanged.
-        await SaveAsync(options, new(null, UpgradeBehavior: UpgradeBehavior.Replace));
-        await SaveAsync(options, Saving(StoredAddress, KeyWriteSignal.Keep, null));
-        var kept = await ReadAsync(options, Configure());
-        Assert.Equal(films, kept.QualityProfile);
-        Assert.Equal("5.0.0.320", kept.Connection.RecordedVersion);
+        await SaveAsync(host, new(null, UpgradeBehavior: UpgradeBehavior.Replace));
+        await SaveAsync(host, Saving(WhisparrDouble.Address, KeyWriteSignal.Keep, null));
+        Assert.Equal(films, (await ReadAsync(host)).QualityProfile);
 
-        Assert.Null((await SaveAsync(options, Choosing(new(0, "")))).QualityProfile);
+        Assert.Null((await SaveAsync(host, Choosing(new(0, "")))).Settings.QualityProfile);
     }
 
-    // The profile is one of the instance the old address reached, the one in the same save too.
+    // A profile is known by its id in the Whisparr at the old address, the one in the same save too.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ASaveThatMovesTheAddressClearsTheChosenProfile(bool namedInTheSameSave)
     {
-        var (_, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
+        await using var host = await StartAsync();
         var chosen = Choosing(new(7, "HD Films"));
-        await SaveAsync(options, chosen);
+        await SaveAsync(host, chosen);
         var moving = Saving(OtherAddress, KeyWriteSignal.Keep, null);
 
-        var result = await SaveReportedAsync(
-            options, namedInTheSameSave ? chosen with { Connection = moving.Connection } : moving);
+        var result = await SaveAsync(
+            host, namedInTheSameSave ? chosen with { Connection = moving.Connection } : moving);
 
         Assert.Null(result.Settings.QualityProfile);
         Assert.Equal(namedInTheSameSave, result.QualityProfileRefused);
     }
 
-    // The other page still shows the list of the Whisparr that was connected when it was opened. An
-    // id from it can be another profile in this one.
+    // The other page still shows the profiles of the Whisparr that was connected when it was opened.
+    // An id from them can be another profile in this one.
     [Theory]
-    [InlineData(StoredAddress, true)]
+    [InlineData(OtherAddress, true)]
     [InlineData(null, true)]
-    [InlineData(OtherAddress + "/", false)]
+    [InlineData(WhisparrDouble.Address + "/", false)]
     public async Task AProfileIsStoredOnlyWhereItsListCameFromTheConnectedWhisparr(
         string? listFrom, bool refused)
     {
-        var (_, options) = await SeededAsync();
-        _tables.Holding(OtherAddress, StoredKey);
+        await using var host = await StartAsync();
         var kept = new QualityProfileChoice(4, "Ultra-HD");
-        await SaveAsync(options, Choosing(kept, OtherAddress));
+        await SaveAsync(host, Choosing(kept));
 
         var films = new QualityProfileChoice(7, "HD Films");
-        var result = await SaveReportedAsync(
-            options, Choosing(films, listFrom) with { UpgradeBehavior = UpgradeBehavior.Replace });
+        var result = await SaveAsync(
+            host, Choosing(films, listFrom) with { UpgradeBehavior = UpgradeBehavior.Replace });
 
         Assert.Equal(refused, result.QualityProfileRefused);
         Assert.Equal(refused ? kept : films, result.Settings.QualityProfile);
@@ -126,88 +153,17 @@ public sealed class SettingsEndpointTests : IDisposable
     [Fact]
     public async Task ASaveThatFailsAfterTheAddressMovedLeavesNoProfileOfTheOldWhisparrInForce()
     {
-        var (store, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
-        await SaveAsync(options, Choosing(new(7, "HD Films")));
+        await using var host = await StartAsync();
+        await SaveAsync(host, Choosing(new(7, "HD Films")));
         var moving = Saving(OtherAddress, KeyWriteSignal.Replace, "a-new-key");
 
-        await Assert.ThrowsAsync<IOException>(
-            () => SaveAsync(new OptionsStore(new RefusingWrites(store), NullLogger.Instance), moving));
+        host.Store.Writing = () => throw new IOException("Cove's store is down.");
+        await Assert.ThrowsAsync<IOException>(() => SaveAsync(host, moving));
+        host.Store.Writing = () => Task.CompletedTask;
 
-        Assert.Equal(OtherAddress, _tables.StoredConnection()?.Address);
-        foreach (var view in new[] { await ReadAsync(options, Configure()), await SaveAsync(options, moving) })
-        {
-            Assert.Null(view.QualityProfile);
-        }
-    }
-
-    // The next request to the new address would carry the key, and whoever may save settings cannot
-    // read it.
-    [Theory]
-    [InlineData(KeyWriteSignal.Keep, null)]
-    [InlineData(KeyWriteSignal.Replace, "")]
-    public async Task ASaveThatMovesTheAddressWithoutAKeyRemovesTheStoredOne(
-        KeyWriteSignal signal, string? submitted)
-    {
-        var (_, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
-
-        var view = await SaveAsync(
-            options, Saving("http://whisparr-somewhere-else:6969", signal, submitted));
-
-        Assert.False(view.Connection.KeyIsSet);
-        Assert.Equal(
-            new WhisparrStoredConnection("http://whisparr-somewhere-else:6969", ""),
-            _tables.StoredConnection());
-    }
-
-    [Theory]
-    [InlineData(StoredAddress)]
-    [InlineData(StoredAddress + "/")]
-    [InlineData("HTTP://WHISPARR:6969")]
-    [InlineData("  " + StoredAddress + "  ")]
-    public async Task ASaveThatDoesNotMoveTheAddressKeepsTheReading(string address)
-    {
-        var (_, options) = await SeededAsync();
-
-        _tables.Holding(StoredAddress, StoredKey);
-
-        var view = await SaveAsync(options, Saving(address, KeyWriteSignal.Keep, null));
-
-        Assert.Equal("5.0.0.320", view.Connection.RecordedVersion);
-        Assert.True(view.Connection.KeyIsSet);
-        // Compared by the product's own rule: a save stores the address as it was typed, and case
-        // is not an edit.
-        Assert.True(ConnectionTester.IsSameAddress(StoredAddress, view.Connection.Address));
-    }
-
-    [Theory]
-    [InlineData(KeyWriteSignal.Keep, null)]
-    [InlineData(KeyWriteSignal.Replace, null)]
-    [InlineData(KeyWriteSignal.Replace, "")]
-    [InlineData(KeyWriteSignal.Replace, "   ")]
-    public async Task ASaveCarryingNoKeyKeepsTheStoredOne(KeyWriteSignal signal, string? submitted)
-    {
-        var (_, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
-
-        var view = await SaveAsync(options, Saving(StoredAddress, signal, submitted));
-
-        Assert.True(view.Connection.KeyIsSet);
-        Assert.Equal(StoredKey, _tables.StoredConnection()?.ApiKey);
-    }
-
-    [Fact]
-    public async Task AnExplicitClearRemovesTheStoredKey()
-    {
-        var (_, options) = await SeededAsync();
-        _tables.Holding(StoredAddress, StoredKey);
-
-        var view = await SaveAsync(options, Saving(StoredAddress, KeyWriteSignal.Clear, null));
-
-        Assert.False(view.Connection.KeyIsSet);
-        Assert.Equal(StoredAddress, view.Connection.Address);
-        Assert.Equal(new WhisparrStoredConnection(StoredAddress, ""), _tables.StoredConnection());
+        Assert.Equal(OtherAddress, (await host.StoredConnectionAsync())?.Address);
+        Assert.Null((await ReadAsync(host)).QualityProfile);
+        Assert.Null((await SaveAsync(host, moving)).Settings.QualityProfile);
     }
 
     // The log tells the person to save the settings again, so that save has to be written whether or
@@ -217,218 +173,60 @@ public sealed class SettingsEndpointTests : IDisposable
     [InlineData(false)]
     public async Task ASaveReplacesStoredSettingsThatCannotBeRead(bool linkAfterScan)
     {
-        var store = new FakeStore();
-        await store.SetAsync(OptionsStore.Key, """{"backstopIntervalSeconds":"every so often"}""", TestCt);
-        var options = new OptionsStore(store, NullLogger.Instance);
+        const string unreadable = """{"backstopIntervalSeconds":"every so often"}""";
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await host.StoreBlobAsync(unreadable);
 
-        var view = await SaveAsync(
-            options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: linkAfterScan));
+        var view = (await SaveAsync(host, new(null, LinkAfterScan: linkAfterScan))).Settings;
 
         Assert.Equal(linkAfterScan, view.LinkAfterScan);
-        var load = await options.LoadReportedAsync(TestCt);
-        Assert.True(load.Bound);
-        Assert.Equal(linkAfterScan, load.Options.LinkAfterScan is not null);
+        Assert.NotEqual(unreadable, await host.StoredBlobAsync());
+        Assert.Equal(linkAfterScan, (await ReadAsync(host)).LinkAfterScan);
     }
 
+    // Scans before the setting was turned on are not linked. A later save of the same setting keeps how
+    // far the links have come.
     [Fact]
-    public async Task AReplacementIsWrittenAsTheKeyItCarries()
+    public async Task TurningLinkingAfterAScanOnMarksWhereItStartsAndTurningItOffForgetsIt()
     {
-        var (_, options) = await SeededAsync();
-        var view = await SaveAsync(
-            options, Saving(StoredAddress, KeyWriteSignal.Replace, "a-new-key"));
+        await using var host = await StartAsync();
 
-        Assert.True(view.Connection.KeyIsSet);
-        Assert.Equal(
-            new WhisparrStoredConnection(StoredAddress, "a-new-key"), _tables.StoredConnection());
-    }
-
-    [Fact]
-    public async Task TurningLinkingAfterAScanOnStampsTheSaveAndTurningItOffForgetsIt()
-    {
-        var (_, options) = await SeededAsync();
-
-        var on = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
-        Assert.True(on.LinkAfterScan);
+        Assert.True((await SaveAsync(host, new(null, LinkAfterScan: true))).Settings.LinkAfterScan);
         Assert.Equal(
             new LinkAfterScanMark { AddedAtUtc = Now, FileId = int.MaxValue },
-            (await options.LoadAsync(TestCt)).LinkAfterScan);
+            (await host.StoredOptionsAsync()).LinkAfterScan);
 
         var reached = new LinkAfterScanMark { AddedAtUtc = Reached, FileId = 7 };
-        await options.SaveAsync(
-            await options.LoadAsync(TestCt) with { LinkAfterScan = reached }, TestCt);
-        await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: true));
-        Assert.Equal(reached, (await options.LoadAsync(TestCt)).LinkAfterScan);
+        await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { LinkAfterScan = reached });
+        await SaveAsync(host, new(null, LinkAfterScan: true));
+        Assert.Equal(reached, (await host.StoredOptionsAsync()).LinkAfterScan);
 
-        var off = await SaveAsync(options, new WhisparrSyncSettingsSaveRequest(null, LinkAfterScan: false));
-        Assert.False(off.LinkAfterScan);
-        Assert.Null((await options.LoadAsync(TestCt)).LinkAfterScan);
+        Assert.False((await SaveAsync(host, new(null, LinkAfterScan: false))).Settings.LinkAfterScan);
+        Assert.Null((await host.StoredOptionsAsync()).LinkAfterScan);
     }
 
-    // The competing writer is the production secret-position write, which a delivery arriving
-    // during a registration performs. It lands on the connection record this handler read before
-    // its outbound call.
-    [Fact]
-    public async Task ARegistrationKeepsAWriteCommittedWhileItWasInFlight()
+    // A saved connection that was tested once.
+    private static async Task<WhisparrSyncHost> StartAsync()
     {
-        var (_, options) = await SeededAsync();
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        _tables.Holding(StoredAddress, StoredKey);
-
-        var view = await RegisterAsync(
-            options,
-            gate,
-            DeliveringDuringTheCreate(options, gate, CallbackSecretPosition.Address));
-
-        // The blob first, then the answer: a handler that stored both and still answered from its
-        // pre-network local would pass an answer-first assertion for the wrong reason.
-        var stored = await options.LoadAsync(TestCt);
-        Assert.Equal(CallbackSecretPosition.Address, stored.Connection?.LastCallbackSecretPosition);
-        Assert.Equal(RegistrationStatus.Registered, stored.Connection?.CallbackRegistration);
-
-        Assert.Equal(RegistrationStatus.Registered, view.Status);
-        Assert.Equal(CallbackSecretPosition.Address, view.LastEventSecretPosition);
+        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
+        await host.StoreOptionsAsync(new WhisparrSyncOptions
+        {
+            Connection = new WhisparrSyncConnection { RecordedVersion = Version, LastReachableAtUtc = Reached },
+        });
+        return host;
     }
 
-    // Whether the host locks itself down turns on the address Whisparr calls, where the call comes
-    // from and the host's trusted-host list, none of which this product can read. The risk is
-    // reported and the registration goes ahead: refusing on it blocked setups the host would have
-    // allowed, including every containerised one.
-    //
-    // A host that publishes no configuration gives no grounds to report a risk.
-    [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(null, true)]
-    public async Task ARegistrationGoesAheadAndReportsWhetherCoveMightLockItselfDown(
-        bool? signInOn, bool registrationIsSafe)
-    {
-        var (_, options) = await SeededAsync();
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        var lockdown = new HostLockdownPort(
-            signInOn is { } enabled ? new CoveConfiguration { Auth = { Enabled = enabled } } : null);
+    private static Task<WhisparrSyncSettingsView> ReadAsync(WhisparrSyncHost host)
+        => host.GetAsync<WhisparrSyncSettingsView>("settings");
 
-        _tables.Holding(StoredAddress, StoredKey);
+    private static Task<WhisparrSyncSettingsSaveResult> SaveAsync(
+        WhisparrSyncHost host, WhisparrSyncSettingsSaveRequest request)
+        => host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", request);
 
-        var view = await RegisterAsync(
-            options,
-            gate,
-            DeliveringDuringTheCreate(options, gate, CallbackSecretPosition.OutOfBand),
-            lockdown);
-
-        Assert.Equal(registrationIsSafe, view.RegistrationIsSafe);
-        Assert.Equal(RegistrationStatus.Registered, view.Status);
-    }
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    private static FakePrincipalAccessor Configure()
-        => FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure);
-
-    private async Task<WhisparrSyncSettingsView> ReadAsync(
-        OptionsStore options, FakePrincipalAccessor principal)
-        => ValueOf<WhisparrSyncSettingsView>(
-            await global::WhisparrSync.WhisparrSync.ReadSettingsAsync(
-                principal, options, _tables.Credentials, TestCt));
-
-    private static WhisparrSyncSettingsSaveRequest Saving(
-        string address, KeyWriteSignal signal, string? apiKey)
+    private static WhisparrSyncSettingsSaveRequest Saving(string address, KeyWriteSignal signal, string? apiKey)
         => new(new WhisparrSyncConnectionSaveRequest(address, signal, apiKey));
 
     private static WhisparrSyncSettingsSaveRequest Choosing(
-        QualityProfileChoice profile, string? listFrom = StoredAddress)
+        QualityProfileChoice profile, string? listFrom = WhisparrDouble.Address)
         => new(null, QualityProfile: profile, QualityProfileAddress: listFrom);
-
-    private async Task<WhisparrSyncSettingsView> SaveAsync(
-        OptionsStore options, WhisparrSyncSettingsSaveRequest request)
-        => (await SaveReportedAsync(options, request)).Settings;
-
-    private async Task<WhisparrSyncSettingsSaveResult> SaveReportedAsync(
-        OptionsStore options, WhisparrSyncSettingsSaveRequest request)
-    {
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        var whisparr = new NamingInstance().Access(options, _tables.Credentials);
-        return ValueOf<WhisparrSyncSettingsSaveResult>(
-            await global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
-                request,
-                Configure(),
-                whisparr,
-                gate,
-                new FixedClock(Now),
-                RenamerHost.WithoutRenamer().Renaming(whisparr, gate),
-                TestCt));
-    }
-
-    private async Task<CallbackView> RegisterAsync(
-        OptionsStore options,
-        OptionsWriteGate gate,
-        NotificationPort notifications,
-        HostLockdownPort? lockdown = null)
-        => ValueOf<CallbackView>(
-            await global::WhisparrSync.WhisparrSync.RegisterCallbackAsync(
-                new RegisterCallbackRequest(null),
-                TestRequest.From(CoveOrigin),
-                Configure(),
-                ExtensionId,
-                new CallbackAddressing(
-                    options,
-                    _tables.Secrets,
-                    lockdown ?? new HostLockdownPort(null),
-                    new FixedClock(Now)),
-                new CallbackRegistering(
-                    gate,
-                    _tables.Credentials,
-                    notifications,
-                    new RegistrationGate(),
-                    () => []),
-                TestCt));
-
-    // Commits the production secret-position write while the create is in flight, which is what a
-    // delivery arriving mid-registration does. The competing write is the real one, so it lands on
-    // the same connection record a delivery lands on.
-    private static NotificationPort DeliveringDuringTheCreate(
-        OptionsStore options, OptionsWriteGate gate, CallbackSecretPosition position)
-        => new(
-            TestWhisparrClient.SourceOf(
-                new CreateInFlightClient(
-                    new RecordingWhisparrClient().TakingARegistrationOf(
-                        CoveOrigin + "/api/extensions/" + ExtensionId + "/callback"),
-                    ct => global::WhisparrSync.WhisparrSync.RecordDeliveryAsync(
-                        options, gate, position, null, ct))),
-            "/api/extensions/" + ExtensionId + "/callback",
-            NullLogger<NotificationPort>.Instance);
-
-    // Reads what the store holds and fails every write.
-    private sealed class RefusingWrites(IExtensionStore held) : IExtensionStore
-    {
-        public Task<string?> GetAsync(string key, CancellationToken ct = default) => held.GetAsync(key, ct);
-
-        public Task SetAsync(string key, string value, CancellationToken ct = default)
-            => throw new IOException("the store is down");
-
-        public Task DeleteAsync(string key, CancellationToken ct = default)
-            => throw new IOException("the store is down");
-
-        public Task<Dictionary<string, string>> GetAllAsync(CancellationToken ct = default)
-            => held.GetAllAsync(ct);
-    }
-
-    // A connection that has been tested once.
-    private static async Task<(FakeStore Store, OptionsStore Options)> SeededAsync()
-    {
-        var store = new FakeStore();
-        var options = new OptionsStore(store, NullLogger.Instance);
-        await options.SaveAsync(
-            new WhisparrSyncOptions
-            {
-                Connection = new WhisparrSyncConnection
-                {
-                    RecordedVersion = "5.0.0.320",
-                    LastReachableAtUtc = Reached,
-                },
-            },
-            TestCt);
-
-        store.GetKeys.Clear();
-        return (store, options);
-    }
 }

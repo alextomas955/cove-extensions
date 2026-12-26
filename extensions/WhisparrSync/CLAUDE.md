@@ -54,7 +54,7 @@ default export must match byte for byte. On a mismatch the host renders the tab 
 with no error. Verify agreement between the actual manifest and bundle registrations. Follow the
 root testing policy when choosing how to exercise that contract.
 
-## Which half of the outbound seam a request belongs in
+## Generated or hand-composed request to Whisparr
 
 Use the generated client package `Whisparr5.Net`.
 

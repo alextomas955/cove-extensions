@@ -1,264 +1,137 @@
-using System.Net.Http.Json;
+using System.Net;
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
-// A success status is not the evidence. The command's identifier is taken off the answer to the
-// post and read back off the instance, and only that read licenses the sentence saying the instance
-// holds the search. The command bodies below carry the member set the pinned instance's command
-// resource declares, read from that server's source. Which status a just-posted command reports is
-// not measured, so confirmation is identifier equality alone.
+// Whisparr answers a search with the command it made. Cove asks for that command once, and only that
+// answer lets it say that Whisparr has the search. The scene tab and the Missing tab both send one.
 public sealed class SceneSearchReadBackTests
 {
-    private const string SceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
+    private const string InTheSceneTab = "scene/1/search";
 
-    private const int SceneOnTheInstance = 812;
+    private const string InTheMissingTab = "entity/studio/1/missing/" + ExampleLibrary.OwnedScene + "/search";
 
-    private const int CommandOnTheInstance = 9001;
-
-    private const string Search = "search";
-
-    private static string HeldSceneRow(bool monitored)
-        => $$"""[{"id":{{SceneOnTheInstance}},"monitored":{{(monitored ? "true" : "false")}}}]""";
-
-    private static string CommandRow(int commandId)
-        => $$"""
-        {"id":{{commandId}},"name":"MoviesSearch","commandName":"Movies Search","priority":"normal","status":"queued","result":"unknown","trigger":"manual","queued":"2026-01-01T00:00:00Z"}
-        """;
-
-    // A success carrying no identifier a caller could ask about afterwards.
-    private const string CommandRowWithNoReadableId =
-        """{"name":"MoviesSearch","status":"queued"}""";
-
-    // An unmonitored scene is searched too: the instance runs a search posted through its API
-    // whether or not it monitors the scene.
+    // Whisparr runs a search that is asked for by its API for a scene it does not monitor too. How far
+    // the command has come says nothing about whether Whisparr has it.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ThePostedCommandIsWhatIsAskedAboutAndTheSceneIsWhatIsSearchedFor(bool monitored)
+    [InlineData(true, "queued")]
+    [InlineData(false, "completed")]
+    [InlineData(true, "failed")]
+    public async Task ASearchNamesTheSceneAndIsConfirmedByOneReadOfItsOwnCommand(bool monitored, string status)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored));
-        Confirming(host, CommandOnTheInstance);
+        await using var host = await ExampleLibrary.StartAsync(held: true, monitored);
+        host.Whisparr.Answering = sent =>
+        {
+            if (ReadsACommand(sent))
+            {
+                host.Whisparr.Commands[^1]["status"] = status;
+            }
 
-        var result = await host.SceneActionAsync(coveId, Search);
+            return null;
+        };
+        host.Whisparr.Forget();
 
-        // The whole answer, so a member claiming a file, a release or a queue would have to be
-        // added here as well as declared.
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, true), result);
+        var said = await host.PostAsync<SceneActionResult>(InTheSceneTab);
 
-        var searched = Assert.Single(host.Client.Acting);
-        Assert.Equal(nameof(IWhisparrClient.SearchScenesAsync), searched.Verb);
-        Assert.Equal([SceneOnTheInstance], searched.EntityIds);
-
-        var asked = Assert.Single(
-            host.Client.IdAndBodyCalls,
-            call => call.Verb == nameof(IWhisparrClient.ReadCommandAsync));
-        Assert.Equal(CommandOnTheInstance, asked.Id);
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: true), said);
+        var search = Assert.Single(host.Whisparr.Writes);
+        Assert.Equal(("POST command", "MoviesSearch"), (search.ToString(), search.Json!["name"]!.GetValue<string>()));
+        Assert.Equal(
+            [host.Whisparr.Scenes[0]["id"]!.GetValue<int>()],
+            search.Json["movieIds"]!.AsArray().Select(id => id!.GetValue<int>()));
+        Assert.Equal(
+            $"command/{host.Whisparr.Commands[^1]["id"]}", Assert.Single(host.Whisparr.Requests, ReadsACommand).Route);
     }
 
-    // The instance answers a whole command resource under a success, so a status assertion cannot
-    // tell this case from the confirmed one.
-    [Fact]
-    public async Task AReadBackNamingAnotherCommandIsNeitherConfirmedNorARefusal()
+    // Without an id there is nothing to ask for, so the search is not taken as accepted.
+    [Theory]
+    [InlineData(201, """{"name":"MoviesSearch","status":"queued"}""")]
+    [InlineData(201, """{"id":"8123","name":"MoviesSearch"}""")]
+    [InlineData(201, """{"id":""")]
+    [InlineData(201, "")]
+    [InlineData(400, """{"id":8123,"name":"MoviesSearch"}""")]
+    public async Task ASearchAnsweredWithNoCommandIsRefusedAndNothingIsAskedAfterIt(int status, string body)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.SearchScenesAsync),
-                RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)))
-            .Answering(
-                nameof(IWhisparrClient.ReadCommandAsync),
-                RecordingWhisparrClient.Json(200, CommandRow(CommandOnTheInstance + 1)));
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        AnswerTheSearchWith(host, status, body);
 
-        var result = await host.SceneActionAsync(coveId, Search);
+        var scene = await host.PostAsync<SceneActionResult>(InTheSceneTab);
+        var missing = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.InstanceRefused, SearchIsWithWhisparr: false), scene);
+        Assert.Equal(MissingSceneActionRefusal.InstanceRefused, missing.Refusal);
+        Assert.DoesNotContain(host.Whisparr.Requests, ReadsACommand);
     }
 
-    [Fact]
-    public async Task APostNamingNoReadableCommandIdIsRefusedAndNothingIsAskedAbout()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
-        host.Client.Answering(
-            nameof(IWhisparrClient.SearchScenesAsync),
-            RecordingWhisparrClient.Json(201, CommandRowWithNoReadableId));
-
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(SceneRefusalKind.InstanceRefused, result.Refusal);
-        Assert.False(result.SearchIsWithWhisparr);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadCommandAsync), host.Client.Verbs);
-    }
-
-    // The status arrived and only the body is past the read limit, so a success status still says
-    // that the instance took the command.
+    // The status arrived, and only the body is longer than Cove reads.
     [Theory]
     [InlineData(201, SceneRefusalKind.None)]
     [InlineData(400, SceneRefusalKind.InstanceRefused)]
-    public async Task APostAnsweredTooLargeToReadIsRefusedOnlyWhereItsStatusSaysSo(
-        int status, SceneRefusalKind expected)
+    public async Task ASearchAnsweredWithTooLongABodyIsRefusedOnlyWhereItsStatusSaysSo(
+        int status, SceneRefusalKind refusal)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
-        host.Client.Answering(
-            nameof(IWhisparrClient.SearchScenesAsync),
-            RecordingWhisparrClient.TooLargeToRead() with { StatusCode = status });
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        AnswerTheSearchWith(
+            host, status, new JsonObject { ["id"] = 1, ["name"] = new string('s', (int)WhisparrTransport.MaxResponseBytes) }
+                .ToJsonString());
 
-        var result = await host.SceneActionAsync(coveId, Search);
+        var said = await host.PostAsync<SceneActionResult>(InTheSceneTab);
 
-        Assert.Equal(new SceneActionResult(expected, SearchIsWithWhisparr: false), result);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadCommandAsync), host.Client.Verbs);
+        Assert.Equal(new SceneActionResult(refusal, SearchIsWithWhisparr: false), said);
+        Assert.DoesNotContain(host.Whisparr.Requests, ReadsACommand);
+    }
+
+    [Theory]
+    [InlineData(200, """{"id":99999,"name":"MoviesSearch","status":"queued"}""")]
+    [InlineData(200, """{"name":"MoviesSearch"}""")]
+    [InlineData(200, "")]
+    [InlineData(404, "")]
+    [InlineData(0, "")]
+    public async Task ASearchWhoseCommandIsNotReadBackIsAcceptedAndNotConfirmed(int status, string body)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        host.Whisparr.Answering = sent =>
+        {
+            if (!ReadsACommand(sent))
+            {
+                return null;
+            }
+
+            return status == 0
+                ? WhisparrDouble.Lost()
+                : WhisparrDouble.Json((HttpStatusCode)status, body);
+        };
+
+        var scene = await host.PostAsync<SceneActionResult>(InTheSceneTab);
+        var missing = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
+
+        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), scene);
+        Assert.Equal(
+            new MissingSceneActionResult(MissingSceneState.Monitored, MissingSceneActionRefusal.SearchNotConfirmed),
+            missing);
     }
 
     [Fact]
-    public async Task AReadBackThatNeverArrivesIsNeitherConfirmedNorARefusal()
+    public async Task TheMissingTabConfirmsItsSearchTheSameWay()
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
-        host.Client.Answering(
-            nameof(IWhisparrClient.SearchScenesAsync),
-            RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)));
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
+        await using var host = await ExampleLibrary.StartAsync(held: true);
 
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), result);
-    }
-
-    // The calls are counted rather than read off the result, because a loop that settles after one
-    // iteration produces the same result as a single read.
-    [Fact]
-    public async Task OneCommandReadPerSearchAndNoSecond()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
-        Confirming(host, CommandOnTheInstance);
-
-        await host.SceneActionAsync(coveId, Search);
+        var said = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
         Assert.Equal(
-            [
-                nameof(IWhisparrClient.ReadMetadataSourceAsync),
-                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-                nameof(IWhisparrClient.FindSceneExclusionAsync),
-                nameof(IWhisparrClient.SearchScenesAsync),
-                nameof(IWhisparrClient.ReadCommandAsync),
-            ],
-            host.Client.Verbs);
-    }
-
-    // The Missing tab's cases sit here rather than beside the card's, so the two surfaces' evidence
-    // for one verb is stated in one place and a divergence is visible.
-    [Fact]
-    public async Task TheMissingTabsSearchConfirmsFromTheSameReadBack()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        SceneAnswering(host, HeldSceneRow(monitored: true));
-        Confirming(host, CommandOnTheInstance);
-
-        var result = await MissingSearchAsync(host, studioId);
-
-        Assert.Equal(MissingSceneActionRefusal.None, result.Refusal);
-        var asked = Assert.Single(
-            host.Client.IdAndBodyCalls,
-            call => call.Verb == nameof(IWhisparrClient.ReadCommandAsync));
-        Assert.Equal(CommandOnTheInstance, asked.Id);
-    }
-
-    [Fact]
-    public async Task TheMissingTabsSearchIsRefusedWhenThePostNamesNoReadableCommandId()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        SceneAnswering(host, HeldSceneRow(monitored: true));
-        host.Client.Answering(
-            nameof(IWhisparrClient.SearchScenesAsync),
-            RecordingWhisparrClient.Json(201, CommandRowWithNoReadableId));
-
-        var result = await MissingSearchAsync(host, studioId);
-
-        Assert.Equal(MissingSceneActionRefusal.InstanceRefused, result.Refusal);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadCommandAsync), host.Client.Verbs);
-    }
-
-    [Fact]
-    public async Task TheMissingTabsSearchIsNotConfirmedWhenTheReadBackNeverArrives()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        SceneAnswering(host, HeldSceneRow(monitored: true));
-        host.Client.Answering(
-            nameof(IWhisparrClient.SearchScenesAsync),
-            RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)));
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadCommandAsync));
-
-        var result = await MissingSearchAsync(host, studioId);
-
+            new MissingSceneActionResult(MissingSceneState.Monitored, MissingSceneActionRefusal.None), said);
         Assert.Equal(
-            new MissingSceneActionResult(
-                MissingSceneState.Monitored, MissingSceneActionRefusal.SearchNotConfirmed),
-            result);
+            $"command/{host.Whisparr.Commands[^1]["id"]}", Assert.Single(host.Whisparr.Requests, ReadsACommand).Route);
     }
 
-    // Asserted per route rather than once. The two answer in different vocabularies, and a
-    // read-back added to one and not the other is the inconsistency this pairing catches.
-    [Fact]
-    public async Task NeitherSurfaceReportsASearchWhisparrDoesNotHoldAsASuccess()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        var coveId = await host.SeedStudioSceneAsync(
-            studioId, MonitorHost.StoredEndpoint, SceneId);
-        SceneAnswering(host, HeldSceneRow(monitored: true));
-        host.Client
-            .Answering(
-                nameof(IWhisparrClient.SearchScenesAsync),
-                RecordingWhisparrClient.Json(201, CommandRow(CommandOnTheInstance)))
-            .Answering(
-                nameof(IWhisparrClient.ReadCommandAsync),
-                RecordingWhisparrClient.Json(404, ""));
+    private static void AnswerTheSearchWith(WhisparrSyncHost host, int status, string body)
+        => host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command")
+            ? WhisparrDouble.Json((HttpStatusCode)status, body)
+            : null;
 
-        var onTheSceneTab = await host.SceneActionAsync(coveId, Search);
-        var onTheMissingTab = await MissingSearchAsync(host, studioId);
-
-        Assert.False(onTheSceneTab.SearchIsWithWhisparr);
-        Assert.Equal(MissingSceneActionRefusal.SearchNotConfirmed, onTheMissingTab.Refusal);
-    }
-
-    // A post and a read-back that both name the same command.
-    private static void Confirming(MonitorHost host, int commandId)
-        => host.Client
-            .Answering(
-                nameof(IWhisparrClient.SearchScenesAsync),
-                RecordingWhisparrClient.Json(201, CommandRow(commandId)))
-            .Answering(
-                nameof(IWhisparrClient.ReadCommandAsync),
-                RecordingWhisparrClient.Json(200, CommandRow(commandId)));
-
-    private static void SceneAnswering(MonitorHost host, string row)
-        => host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(200, row));
-
-    private static async Task<int> SeedSceneAsync(MonitorHost host, string row)
-    {
-        SceneAnswering(host, row);
-        return await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-    }
-
-    private static async Task<MissingSceneActionResult> MissingSearchAsync(
-        MonitorHost host, int studioId)
-    {
-        var answered = await host.PostRawAsync(
-            "studio", studioId, $"missing/{SceneId}/search", "{}");
-        answered.EnsureSuccessStatusCode();
-        return (await answered.Content.ReadFromJsonAsync<MissingSceneActionResult>(
-            TestContext.Current.CancellationToken))!;
-    }
+    private static bool ReadsACommand(SentRequest sent)
+        => sent.Method == HttpMethod.Get && sent.Route.StartsWith("command/", StringComparison.Ordinal);
 }

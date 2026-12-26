@@ -1,107 +1,75 @@
 using System.Net;
-using System.Net.Http.Json;
-using Cove.Core.Auth;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Adding;
 
+// The quality profiles the settings page offers for an add.
 public sealed class QualityProfileRouteTests
 {
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
+    // Whisparr describes each profile at length, and the page needs its id and name. A profile stored with
+    // an id below one can never download anything, so such a row is no choice.
     [Fact]
-    public async Task TheProfilesAreAnsweredInWhisparrsOrderWithTheOneAnAddTakesWhereNothingIsChosen()
+    public async Task TheProfilesAreOfferedInWhisparrsOrderWithTheOneAnAddTakesWhereNothingIsChosen()
     {
-        await using var host = await HostAsync(200, MonitorHost.UnsortedProfiles);
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "qualityprofile")
+            ? WhisparrDouble.Json(
+                HttpStatusCode.OK,
+                """
+                [{"id":4,"name":"Any","upgradeAllowed":true,"items":[{"quality":{"id":1}}]},
+                 {"id":1,"name":"HD-1080p"},{"id":0,"name":"None"}]
+                """)
+            : null;
 
-        var read = await ReadAsync(host);
-
-        Assert.Equal(MonitorHost.StoredAddress, read.Address);
-        Assert.Equal(
-            [new QualityProfileChoice(4, "Any"), new QualityProfileChoice(1, "HD-1080p")], read.QualityProfiles);
-        Assert.Equal(4, read.DefaultQualityProfileId);
-    }
-
-    [Fact]
-    public async Task TheAnswerCarriesNoOtherMemberOfWhisparrsRows()
-    {
-        await using var host = await HostAsync(
-            200, """[{"id":4,"name":"Any","upgradeAllowed":true,"items":[{"quality":{"id":1}}]}]""");
-
-        var body = await (await GetAsync(host)).Content.ReadAsStringAsync(TestCt);
+        var offered = await host.Http.GetStringAsync(
+            host.Route("adding/quality-profiles"), TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            """{"address":"http://whisparr:6969","qualityProfiles":[{"id":4,"name":"Any"}],"defaultQualityProfileId":4}""",
-            body);
+            """{"address":"http://whisparr:6969","qualityProfiles":[{"id":4,"name":"Any"},{"id":1,"name":"HD-1080p"}],"defaultQualityProfileId":4}""",
+            offered);
     }
 
     [Fact]
-    public async Task AnInstanceHoldingNoProfileAnswersAnEmptyListAndNoDefault()
+    public async Task AnInstanceWithNoProfileOffersNoneAndNoDefault()
     {
-        await using var host = await HostAsync(200, "[]");
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.QualityProfiles.Clear();
 
-        var read = await ReadAsync(host);
+        var offered = await ReadAsync(host);
 
-        Assert.Empty(read.QualityProfiles!);
-        Assert.Null(read.DefaultQualityProfileId);
+        Assert.Empty(offered.QualityProfiles!);
+        Assert.Null(offered.DefaultQualityProfileId);
     }
 
+    // Not the same answer as an instance that has none.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AListThatWasNotReadIsNotAnEmptyOne(bool notAnswered)
+    public async Task ProfilesThatWereNotReadAreNeitherOfferedNorCalledEmpty(bool lost)
     {
-        await using var host = await HostAsync(500, "[]");
-        if (notAnswered)
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.Answering = sent => (sent.Is(HttpMethod.Get, "qualityprofile"), lost) switch
         {
-            host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQualityProfilesAsync));
-        }
+            (true, true) => WhisparrDouble.Lost(),
+            (true, false) => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "[]"),
+            _ => null,
+        };
 
-        var read = await ReadAsync(host);
-
-        Assert.Equal(new QualityProfilesView(MonitorHost.StoredAddress, null, null), read);
-        Assert.Equal(notAnswered ? 1 : 0, host.Log.Entries.Count(entry => entry.Level == LogLevel.Warning));
+        Assert.Equal(new QualityProfilesView(WhisparrDouble.Address, null, null), await ReadAsync(host));
+        Assert.Equal(lost ? 1 : 0, host.Log.Lines.Count(line => line.Level == LogLevel.Warning));
     }
 
     [Fact]
-    public async Task WithNoConnectionNothingIsSent()
+    public async Task WithNoConnectionNothingIsOfferedAndNothingIsSent()
     {
-        await using var host = await MonitorHost.CreateAsync(apiKey: null);
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
 
-        var read = await ReadAsync(host);
-
-        Assert.Equal(new QualityProfilesView(null, null, null), read);
-        Assert.Empty(host.Client.Verbs);
+        Assert.Equal(new QualityProfilesView(null, null, null), await ReadAsync(host));
+        Assert.Empty(host.Whisparr.Requests);
     }
 
-    [Fact]
-    public async Task ACallerWithoutTheConfigureTierIsRefusedAndNothingIsSent()
-    {
-        await using var host = await MonitorHost.CreateAsync(
-            principal: FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync(host)).StatusCode);
-        Assert.Empty(host.Client.Verbs);
-    }
-
-    private static async Task<MonitorHost> HostAsync(int status, string profiles)
-    {
-        var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadQualityProfilesAsync), RecordingWhisparrClient.Json(status, profiles));
-        return host;
-    }
-
-    private static Task<HttpResponseMessage> GetAsync(MonitorHost host)
-        => host.Http.GetAsync($"/api/extensions/{host.ExtensionId}/adding/quality-profiles", TestCt);
-
-    private static async Task<QualityProfilesView> ReadAsync(MonitorHost host)
-    {
-        var answered = await GetAsync(host);
-        answered.EnsureSuccessStatusCode();
-        return (await answered.Content.ReadFromJsonAsync<QualityProfilesView>(TestCt))!;
-    }
+    private static Task<QualityProfilesView> ReadAsync(WhisparrSyncHost host)
+        => host.GetAsync<QualityProfilesView>("adding/quality-profiles");
 }

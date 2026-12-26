@@ -9,7 +9,7 @@ namespace WhisparrSync.Whisparr;
 internal static class SceneDownloadReading
 {
     internal static async Task<IReadOnlyDictionary<int, SceneDownload>> ReadAsync(
-        IWhisparrClient instance,
+        WhisparrInstance instance,
         WhisparrBinding binding,
         IReadOnlyList<int> sceneIds,
         ILogger log,

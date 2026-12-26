@@ -1,6 +1,6 @@
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Options;
 
@@ -8,10 +8,6 @@ namespace WhisparrSync.Tests.Options;
 // because a value read back off the record under test would agree with it after someone changes it.
 public sealed class AdvancedOptionDefaultsTests
 {
-    private const string RequestHost = "http://cove.internal:5073";
-
-    private const string ExtensionId = "com.alextomas955.whisparrsync";
-
     [Fact]
     public void TheDefaultMonitorScopeIsFutureScenes()
         => Assert.Equal(MonitorScope.FutureScenes, new WhisparrSyncOptions().DefaultMonitorScope);
@@ -50,28 +46,26 @@ public sealed class AdvancedOptionDefaultsTests
     public void ThereAreNoRefusalsByDefault()
         => Assert.Empty(new WhisparrSyncOptions().InstanceSettings.ImportRefusals);
 
-    // The host comes from the default record, not from a blank literal, so a non-blank default
-    // fails here too.
+    // The default is blank, so the address Whisparr is given is the one the request came in on.
     [Fact]
-    public void AnUnsetCallbackHostFallsBackToTheRequestHost()
+    public async Task AnUnsetCallbackHostFallsBackToTheRequestHost()
     {
-        var resolved = CallbackAddress.ResolveHost(new WhisparrSyncOptions().CallbackHost, RequestHost);
+        await using var host = await WhisparrSyncHost.StartAsync();
 
-        Assert.Equal(RequestHost, resolved);
-        Assert.Equal(
-            RequestHost + CallbackAddress.RouteFor(ExtensionId),
-            CallbackAddress.WithoutSecret(resolved, ExtensionId));
+        var callback = await host.GetAsync<CallbackView>("callback/status");
+
+        Assert.Equal("http://localhost" + host.Route("callback"), callback.RegisteredAddress);
     }
 
     // The page submits no value for any of them. A save that rebuilt the record from the request
     // would return an operator's settings to their defaults and discard the import state with them.
     [Theory]
     [MemberData(nameof(SavesThePageCanSubmit))]
-    public void ASettingsSaveLeavesEveryOptionThePageHasNoControlForAlone(
+    public async Task ASettingsSaveLeavesEveryOptionThePageHasNoControlForAlone(
         WhisparrSyncSettingsSaveRequest save)
     {
-        var defaults = new WhisparrSyncOptions();
-        var configured = defaults with
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var configured = (await host.StoredOptionsAsync()) with
         {
             DefaultMonitorScope = MonitorScope.AllScenes,
             MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
@@ -100,28 +94,22 @@ public sealed class AdvancedOptionDefaultsTests
                 ],
             },
         };
+        await host.StoreOptionsAsync(configured);
 
-        AssertTheyMatch(defaults, SettingsProjector.Apply(defaults, save, null, DateTimeOffset.UnixEpoch));
-        AssertTheyMatch(configured, SettingsProjector.Apply(configured, save, null, DateTimeOffset.UnixEpoch));
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
+
+        // The connection is what the page does submit.
+        var after = await host.StoredOptionsAsync();
+        Assert.Equal(
+            WhisparrSyncOptions.Persisted(configured with { Connection = null }),
+            WhisparrSyncOptions.Persisted(after with { Connection = null }));
     }
 
     public static TheoryData<WhisparrSyncSettingsSaveRequest> SavesThePageCanSubmit()
         => new(
             new WhisparrSyncSettingsSaveRequest(null),
             new WhisparrSyncSettingsSaveRequest(
-                new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "k")),
+                new WhisparrSyncConnectionSaveRequest(WhisparrDouble.Address, KeyWriteSignal.Replace, "k")),
             new WhisparrSyncSettingsSaveRequest(
                 new WhisparrSyncConnectionSaveRequest("http://whisparr-elsewhere:6969", KeyWriteSignal.Clear, null)));
-
-    private static void AssertTheyMatch(WhisparrSyncOptions before, WhisparrSyncOptions after)
-    {
-        Assert.Equal(before.DefaultMonitorScope, after.DefaultMonitorScope);
-        Assert.Equal(before.MetadataProviderEndpoints, after.MetadataProviderEndpoints);
-        Assert.Equal(before.CallbackHost, after.CallbackHost);
-        Assert.Equal(before.UpgradeBehavior, after.UpgradeBehavior);
-        Assert.Equal(before.PerformersInWhisparr, after.PerformersInWhisparr);
-        Assert.Equal(before.BackstopIntervalSeconds, after.BackstopIntervalSeconds);
-        Assert.Equal(before.ImportHealth, after.ImportHealth);
-        Assert.Equal(before.InstanceSettings.ImportRefusals, after.InstanceSettings.ImportRefusals);
-    }
 }
