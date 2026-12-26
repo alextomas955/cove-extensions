@@ -4678,24 +4678,22 @@
       "MissingTrackOutcome": {
         "enum": [
           "added",
-          "noIdentifier",
-          "noAddDefaults",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "refused",
-          "notStarted",
+          "notAdded",
           "notConfirmed"
         ]
       },
       "MissingTrackResult": {
         "required": [
-          "outcome"
+          "outcome",
+          "refusal"
         ],
         "type": "object",
         "properties": {
           "outcome": {
             "$ref": "#/components/schemas/MissingTrackOutcome"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/MonitorRefusalKind"
           },
           "goneQualityProfile": {
             "type": [

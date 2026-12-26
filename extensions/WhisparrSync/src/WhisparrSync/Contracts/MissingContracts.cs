@@ -25,47 +25,14 @@ public enum MissingSceneState
 }
 
 /// <summary>What adding an entity for its catalogue turned out to be.</summary>
-/// <remarks>
-/// The backend answers with a kind, and the sentence a reader sees is a frontend constant.
-/// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingTrackOutcome
 {
     /// <summary>The instance now holds the entity and is tracking its catalogue.</summary>
     Added,
 
-    /// <summary>The library names no identifier the instance could be told about.</summary>
-    NoIdentifier,
-
-    /// <summary>
-    /// The instance declares no quality profile or no library root, so no add could be composed.
-    /// </summary>
-    NoAddDefaults,
-
-    /// <summary>
-    /// The library root this entity's own files sit under is one the instance has agreed no
-    /// spelling for, so no add could be composed for it.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="NoAddDefaults"/>, which is the instance declaring no profile or no
-    /// root at all. Here what is unsettled is which of those roots holds this entity's files, which
-    /// is a folder mapping rather than a Whisparr setting.
-    /// </remarks>
-    NoAgreedRootForThisEntity,
-
-    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
-    NoRootFolderInThisLibraryPath,
-
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
-    ChosenQualityProfileGone,
-
-    /// <summary>The add was sent and the instance refused it.</summary>
-    Refused,
-
-    /// <summary>
-    /// Nothing was sent, or nothing whole arrived, so the add is not known to have taken.
-    /// </summary>
-    NotStarted,
+    /// <summary>The add is not known to have taken, and the refusal says why.</summary>
+    NotAdded,
 
     /// <summary>
     /// The instance accepted the change, and the read after it did not show it, so what the instance
@@ -78,10 +45,13 @@ public enum MissingTrackOutcome
 /// <remarks>
 /// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
 /// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
-/// the instance in it. Each is null beside every other outcome.
+/// the instance in it. Each is null beside every other refusal.
 /// </remarks>
 public sealed record MissingTrackResult(
-    MissingTrackOutcome Outcome, string? GoneQualityProfile = null, string? LibraryPath = null);
+    MissingTrackOutcome Outcome,
+    MonitorRefusalKind Refusal,
+    string? GoneQualityProfile = null,
+    string? LibraryPath = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>

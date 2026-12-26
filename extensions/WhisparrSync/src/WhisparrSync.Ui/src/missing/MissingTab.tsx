@@ -34,8 +34,8 @@ import { deriveGridState, fillNames, layoutFor, listNotReadSentence } from "./mi
 import { selectionReport } from "./missingSelectionLogic";
 import type {
   MissingPageView,
-  MissingTrackOutcome,
   MissingUnmatchedVideos,
+  MonitorRefusalKind,
   WhisparrEntityKind,
 } from "../wire";
 import type { RunReport } from "../common/lib/runReport";
@@ -64,18 +64,25 @@ import { useMissingUrlState } from "./useMissingUrlState";
 // Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
 const CARD_SIZE_ENTITY = "videos";
 
-// What each answer to the add that tracks the entity's catalogue says, with its name slots still to
-// fill. Total by type, so an outcome added to the wire enum fails this build.
-const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
-  added: "",
-  noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
-  noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
+// What each refusal of the add that tracks the entity's catalogue says, with its name slots still to
+// fill. Total by type, so a kind added to the wire enum fails this build.
+const TRACK_REFUSAL: Record<MonitorRefusalKind, string> = {
+  none: "",
+  notConfigured: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  callerMayNotReachThisEntity: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  noIdentityInThisNamespace: NO_PROVIDER_ID_FOR_ENTITY,
+  severalIdentitiesInThisNamespace: NO_PROVIDER_ID_FOR_ENTITY,
+  noQualityProfile: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
+  noRootFolder: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
   noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
-  refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
-  notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
-  notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
+  didNotReachWhisparr: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  instanceRefused: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  answerTooLargeToRead: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  metadataSourceNotRead: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  instanceHoldsNoSuchEntity: ADD_TO_WHISPARR_DID_NOT_TAKE,
+  instanceDidNotReportTheChange: ADD_TO_WHISPARR_NOT_CONFIRMED,
 };
 
 // Red is for a refused press or a failed run only.
@@ -87,7 +94,7 @@ const REPORT_KIND: Record<RunReport["tone"], StatusKind> = {
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
-    ? fillRefusal(fillNames(TRACK_REFUSAL[track.outcome], provider, entityName), track)
+    ? fillRefusal(fillNames(TRACK_REFUSAL[track.refusal], provider, entityName), track)
     : null;
 }
 
