@@ -65,7 +65,7 @@ describe("what the last registration came to", () => {
 
   // Whisparr can have the webhook, so the sentence does not say that Cove could not register it.
   it("says that the change did not finish where no answer came", () => {
-    const press = { kind: "unanswered", sent: SENT } as const;
+    const press = { kind: "unanswered", sent: SENT, notTaken: false } as const;
     expect(registrationOutcome(press, null, null)).toEqual({
       kind: "error",
       sentence: "Cove could not finish the change. Try again.",
@@ -225,13 +225,6 @@ describe("the standing note about the less private form", () => {
 });
 
 describe("the four-way read the status renders through", () => {
-  // Never-checked is the genuine zero. It is not an answer saying the callback is absent.
-  it("treats a never-checked answer as the genuine zero and any other as content", () => {
-    expect(registrationRead(callback({ status: "notCheckedYet" }), false).hasContent).toBe(false);
-    expect(registrationRead(callback({ status: "notRegistered" }), false).hasContent).toBe(true);
-    expect(registrationRead(callback({ status: "registered" }), false).hasContent).toBe(true);
-  });
-
   it("is reading before an answer arrives and failed when the read failed", () => {
     expect(registrationRead(null, false)).toEqual({
       reading: true,
@@ -254,13 +247,11 @@ describe("the four-way read the status renders through", () => {
     expect(deriveAsyncRegionState(read)).toEqual({ status: "content", outage: true });
   });
 
-  // The control on the assertion above. With nothing to keep, a failed re-read must not become a
-  // failure state: the failure branch would replace the genuine zero with an error.
-  it("does not turn a failed re-read into a failure when there is nothing to keep", () => {
+  it("does not call a status that was never checked stale after a failed re-read", () => {
     const read = registrationRead(callback({ status: "notCheckedYet" }), true);
 
-    expect(read).toEqual({ reading: false, failed: false, hasContent: false });
-    expect(deriveAsyncRegionState(read)).toEqual({ status: "empty", outage: false });
+    expect(read).toEqual({ reading: false, failed: false, hasContent: true });
+    expect(deriveAsyncRegionState(read)).toEqual({ status: "content", outage: false });
   });
 });
 

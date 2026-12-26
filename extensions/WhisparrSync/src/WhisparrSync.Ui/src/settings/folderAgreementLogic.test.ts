@@ -229,7 +229,7 @@ test.each<{ comes: string; press: FolderPress; kind: string; sentence: string; s
   },
   {
     comes: "no answer",
-    press: { kind: "unanswered", sent: SENT },
+    press: { kind: "unanswered", sent: SENT, notTaken: false },
     kind: "error",
     sentence: "Cove could not finish the change. Try again.",
     settled: false,

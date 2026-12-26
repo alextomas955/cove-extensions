@@ -9,7 +9,6 @@ import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../common/ui/copy";
 import type { StatusOutcome } from "../common/ui/OutcomeLine";
 import { hasFailed, requestFailure } from "./changeFailureLogic";
 import {
-  folderAgreementTriedSentence,
   FOLDER_AGREEMENT_NO_PATH,
   FOLDER_AGREEMENT_SAME_PATH,
   FOLDER_MORE_THAN_ONE_RESOLVED,
@@ -159,7 +158,7 @@ export function folderSaveOutcome(
   if (hasFailed(press)) return { kind: "error", sentence: requestFailure(press) };
   if (press.kind !== "answered") return null;
 
-  const { outcome, refusal, tried } = press.answer;
+  const { outcome, refusal } = press.answer;
   switch (outcome) {
     case "stored":
       return { kind: "success", sentence: FOLDER_SAVE_STORED };
@@ -172,11 +171,8 @@ export function folderSaveOutcome(
     case "refused": {
       // The server names a reason on every refusal. The wire type holds it nullable because the
       // settled outcomes carry none.
-      if (refusal === null) {
-        return { kind: "error", sentence: folderAgreementTriedSentence(tried) };
-      }
       const sentence =
-        refusal === "nothingResolved"
+        refusal === null || refusal === "nothingResolved"
           ? folderNotAtPath(press.sent.body.instancePath)
           : refusalSentence(refusal, checkAgainOffered);
       return { kind: "error", sentence };

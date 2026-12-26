@@ -88,7 +88,7 @@ test.each<[string, CardPress["press"], boolean]>([
 });
 
 test.each<[string, RunPress, boolean]>([
-  ["why no job was started is dropped", { kind: "unanswered", sent: RUN }, false],
+  ["why no job was started is dropped", { kind: "unanswered", sent: RUN, notTaken: false }, false],
   [
     "a job that was started stays",
     { kind: "answered", sent: RUN, answer: { jobId: "job-1" } },

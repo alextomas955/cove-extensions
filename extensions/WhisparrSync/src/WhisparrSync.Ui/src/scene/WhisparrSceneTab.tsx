@@ -74,13 +74,6 @@ function Scene({
   const region = deriveAsyncRegionState(scene.read);
   const view = scene.view;
   const mark = sceneMark(view, region.status === "reading");
-  const couldNotBeRead = (
-    <SceneProblem
-      reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
-      coveLinks={coveLinks}
-      onTryAgain={scene.readRefused ? null : scene.readAgain}
-    />
-  );
 
   return (
     <>
@@ -110,10 +103,13 @@ function Scene({
             />
           )
         }
-        // Unreachable: every successful read carries a view and sets `hasContent`. It is given
-        // the failed node so that reaching it states something.
-        empty={couldNotBeRead}
-        failed={couldNotBeRead}
+        failed={
+          <SceneProblem
+            reason={scene.readRefused ? STATUS_NEEDS_VIDEOS_VIEW : statusNotRead("scene")}
+            coveLinks={coveLinks}
+            onTryAgain={scene.readRefused ? null : scene.readAgain}
+          />
+        }
       />
     </>
   );

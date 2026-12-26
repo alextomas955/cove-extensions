@@ -97,7 +97,6 @@ export function SyncLibrarySection({
             // The line beside the controls says that a count runs.
             reading={null}
             content={counts === null ? null : <Figures counts={counts} />}
-            empty={null}
             outageNotice={<StatusText kind="error">{failure}</StatusText>}
             failed={<StatusText kind="error">{failure}</StatusText>}
           />

@@ -66,7 +66,10 @@ const inFlight = (sent: MissingBulkVerb): CardPress => ({
   readSince: false,
 });
 
-const UNANSWERED: CardPress = { press: { kind: "unanswered", sent: "monitor" }, readSince: false };
+const UNANSWERED: CardPress = {
+  press: { kind: "unanswered", sent: "monitor", notTaken: false },
+  readSince: false,
+};
 
 describe("a row the provider gave no value for is omitted", () => {
   it("omits the date and studio row when the scene names neither", () => {

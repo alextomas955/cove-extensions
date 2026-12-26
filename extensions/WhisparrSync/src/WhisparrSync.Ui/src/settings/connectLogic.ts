@@ -25,19 +25,20 @@ export type TestPress = Press<{ readonly body: ConnectionTestRequest }, Connecti
 
 function sentenceForKind(
   kind: Exclude<ConnectionFailureKind, "connected">,
-  values: Pick<ConnectionTestView, "address" | "version" | "otherApplication">,
+  { version, otherApplication }: ConnectionTestView,
+  address: string,
 ): string {
   switch (kind) {
     case "notConfigured":
       return fullAddressNeeded(CONNECT_ADDRESS);
     case "unreachable":
-      return connectionFailure("unreachable", values.address);
+      return connectionFailure("unreachable", address);
     case "keyRejected":
       return KEY_REFUSED;
     case "notWhisparr":
-      return connectionFailure("notWhisparr", values.address);
+      return connectionFailure("notWhisparr", address);
     case "versionNotManaged":
-      return connectVersionNotManagedSentence(values.version, values.otherApplication);
+      return connectVersionNotManagedSentence(version, otherApplication);
   }
 }
 
@@ -109,7 +110,10 @@ export function testOutcome(test: TestPress, address: string): StatusOutcome | n
       const { kind } = test.answer;
       return kind === "connected"
         ? { kind: "success", sentence: connectedSentence(test.answer.version) }
-        : { kind: "error", sentence: sentenceForKind(kind, test.answer) };
+        : {
+            kind: "error",
+            sentence: sentenceForKind(kind, test.answer, test.answer.address ?? address),
+          };
     }
   }
 }

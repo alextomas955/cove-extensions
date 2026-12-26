@@ -282,7 +282,7 @@ export const WHISPARR_REFUSED_THE_READ =
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
   "Whisparr's answer is too large for Cove to read.";
 
-/** The text of a heading that names Whisparr, beside the product's mark. */
+/** Whisparr's name alone: a heading beside its mark, or a control whose state is not read yet. */
 export const WHISPARR_LOGO_NAME = "Whisparr";
 
 /** Each stage of Whisparr's queue, in Whisparr's own words and this product's sentence case. */
