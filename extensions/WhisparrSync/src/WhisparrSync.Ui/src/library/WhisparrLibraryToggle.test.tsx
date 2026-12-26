@@ -17,8 +17,8 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 const { WhisparrLibraryToggle } = await import("./WhisparrLibraryToggle");
 const { requestCardStatus } = await import("./cardStatusStore");
 const { libraryStatusOn, toggleLibraryStatus } = await import("./libraryToggleStore");
-const { COULD_NOT_REACH_WHISPARR, HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } =
-  await import("../common/ui/copy");
+const { COULD_NOT_REACH_WHISPARR } = await import("../common/ui/copy");
+const { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } = await import("./libraryCopy");
 
 const NO_PLACE_FOR_A_BADGE =
   "Hide Whisparr status. Select Grid to see Whisparr status on the cards.";

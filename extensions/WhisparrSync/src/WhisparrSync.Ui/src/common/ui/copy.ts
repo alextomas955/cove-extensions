@@ -10,28 +10,6 @@ import type {
   WhisparrEntityKind,
 } from "../../wire";
 
-/** The library toolbar control's own name while the card badges are hidden. */
-export const SHOW_WHISPARR_STATUS = "Show Whisparr status";
-
-/** The same control's name once the badges are on. */
-export const HIDE_WHISPARR_STATUS = "Hide Whisparr status";
-
-/** What the row's counts are over, stated before them. */
-export const ON_THIS_PAGE = "On this page";
-
-/** The same, on a page so long that Cove draws only the cards near the reader. */
-export const ON_SCREEN = "On screen";
-
-/** The row while its cards are still being read, with or without the counts so far beside it. */
-export const CHECKING_WHISPARR = "Checking Whisparr";
-
-/** The badges are on where the display mode draws none, said on the control that turned them on. */
-export const NO_PLACE_FOR_A_CARD_STATUS_HERE = "Select Grid to see Whisparr status on the cards.";
-
-/** The same on a group's items, which can all be images or galleries with Grid already selected. */
-export const NO_PLACE_FOR_A_GROUP_ITEM_STATUS_HERE =
-  "Whisparr status shows only on video cards in Grid.";
-
 /**
  * Each scene verb's label on the surfaces that offer it and in its job title. The scene tab's add
  * is the exception, with a label of its own.
@@ -79,9 +57,6 @@ export function statusNotRead(noun: string): string {
  */
 export const STATUS_NEEDS_VIDEOS_VIEW =
   "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
-
-/** The library page's status request failed, said where the count row reads it again. */
-export const STATUS_COULD_NOT_BE_READ = "Cove could not read the Whisparr status.";
 
 /**
  * A change whose answer was lost, or that did not reach Whisparr. The failure can be in Cove's own
@@ -181,7 +156,7 @@ function editPlaceOf(noun: "scene" | WhisparrEntityKind): string {
 }
 
 // A tab takes "on", a dialog takes "in".
-function underRemoteIds(noun: "scene" | WhisparrEntityKind): string {
+export function underRemoteIds(noun: "scene" | WhisparrEntityKind): string {
   return `under "Remote IDs" ${noun === "scene" ? "on" : "in"} ${editPlaceOf(noun)}`;
 }
 
@@ -466,40 +441,10 @@ export const WORKING_IN_WHISPARR = "Working";
 export const MARKER_DOWNLOADED = "Downloaded";
 
 // A video is a scene in Whisparr.
-const nounOfCard = (kind: LibraryCardKind) => (kind === "video" ? "scene" : kind);
+export const nounOfCard = (kind: LibraryCardKind) => (kind === "video" ? "scene" : kind);
 
 /** The marker for an entity the instance could not be told which one it is, so was never asked. */
 export const MARKER_NOT_LINKED = "No usable ID";
-
-/**
- * What to check for the cards Whisparr was never asked about. A page read does not say whether a
- * card's ID is missing or there are several, so the sentence holds for both.
- *
- * @param kind which kind of card the page holds
- * @param source the source the page was read in, or null where the answer named none
- */
-export function noUsableIdHelp(kind: LibraryCardKind, source: MetadataSource | null): string {
-  const noun = nounOfCard(kind);
-  const check = `Check the IDs ${underRemoteIds(noun)}.`;
-  return source === null
-    ? check
-    : `Whisparr finds ${noun}s only by ${SOURCE_NAME[source]} ID. ${check}`;
-}
-
-/**
- * Why one card was never asked about, for its chip's title.
- *
- * @param kind which kind of card the page holds
- * @param source the source the page was read in, or null where the answer named none
- */
-export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | null): string {
-  const noun = nounOfCard(kind);
-  const lacks =
-    source === null
-      ? `Cove has no usable ID for this ${noun} from the metadata source Whisparr uses.`
-      : `Cove has no usable ${SOURCE_NAME[source]} ID for this ${noun}.`;
-  return `${lacks} ${noUsableIdHelp(kind, source)}`;
-}
 
 /** The name Cove's list page heads the catalogue tab's toolbar with. */
 export const MISSING_TITLE = "Missing";
@@ -563,11 +508,6 @@ export function openSceneName(title: string, provider: string = THE_METADATA_SOU
 /** The off-screen text after a link that opens a new tab. */
 export const OPENS_IN_A_NEW_TAB = "(opens in a new tab)";
 
-/** The name of the Wiki link beside one Whisparr health message, unique per message. */
-export function wikiLinkName(message: string): string {
-  return `Wiki: ${message} ${OPENS_IN_A_NEW_TAB}`;
-}
-
 /** The link that opens an item's own page in Whisparr's web interface, in a new tab. */
 export const OPEN_IN_WHISPARR = "Open in Whisparr";
 
@@ -581,22 +521,9 @@ export function nameWithReason(name: string, reason: string): string {
   return `${name}. ${reason}`;
 }
 
-/**
- * `n` with a separator every three digits.
- *
- * Hand-written rather than `Intl.NumberFormat` or `toLocaleString`: a locale-dependent rendering
- * makes the same value read differently in two places. The server's own side of these sentences
- * uses the invariant culture, which produces this same grouping.
- */
+/** `n` with a separator every three digits, in one locale so that a number reads the same everywhere. */
 export function groupThousands(n: number): string {
-  const whole = Math.trunc(Math.abs(n));
-  const digits = String(whole);
-  let grouped = "";
-  for (let i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 === 0) grouped += ",";
-    grouped += digits[i];
-  }
-  return n < 0 ? `-${grouped}` : grouped;
+  return n.toLocaleString("en-US");
 }
 
 /**
@@ -806,47 +733,11 @@ export const READ_IS_STALE = "Cove could not read this again. These are the last
 /** A region's content has not arrived yet. */
 export const LOADING = "Loading…";
 
-/**
- * An address field holds no scheme Cove can send a request over.
- *
- * @param field the field's own label
- */
-export function fullAddressNeeded(field: string): string {
-  return `Enter the full ${field}, with http:// or https://.`;
-}
-
 /** A key Whisparr turned down, stated beside the key field, whose helper says where the key is. */
 export const KEY_REFUSED = "Whisparr refused the API key.";
 
 /** The same, said on a page that is not the settings page. */
 export const KEY_REFUSED_ELSEWHERE = `${KEY_REFUSED} Copy the key from Whisparr's Settings → General into ${SETTINGS_PATH}.`;
-
-const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
-
-/**
- * A connection failure, worded the same for the connection test and for the stored setup check.
- *
- * @param reason why the connection failed
- * @param address the address Cove tried, or null where the surface does not hold it
- */
-export function connectionFailure(
-  reason: "unreachable" | "keyRejected" | "notWhisparr",
-  address: string | null,
-): string {
-  switch (reason) {
-    case "unreachable":
-      if (address === null) {
-        return "Cove could not reach Whisparr. Start Whisparr, or correct the address.";
-      }
-      return LOOPBACK_ADDRESS.test(address)
-        ? `Cove could not reach Whisparr at ${address}. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`
-        : `Whisparr did not answer at ${address}. Check that it is running.`;
-    case "keyRejected":
-      return `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`;
-    case "notWhisparr":
-      return `${address ?? "The Whisparr address"} is not the Whisparr API. Check the address and any URL base.`;
-  }
-}
 
 /**
  * What each setup check is called, on the checklist and in the reason a control states. The
@@ -864,90 +755,8 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
   monitorNewItems: "Monitor New Items",
 };
 
-/**
- * What to change, for each reason a setup check fails or warns, in one line. Total by type, so a
- * reason added to the wire enum fails this build. Stated on the settings page beside Check again,
- * so no sentence asks for a fresh check.
- */
-export const SETUP_FAILURE: Record<SetupFailureReason, string> = {
-  notConfigured: "Enter Whisparr's address and API key.",
-  unreachable: connectionFailure("unreachable", null),
-  keyRejected: connectionFailure("keyRejected", null),
-  notWhisparr: connectionFailure("notWhisparr", null),
-  versionNotManaged: "The address answers as an app other than Whisparr v5. Connect Whisparr v5.",
-  sourceUnread: `Finish the first-time setup in Whisparr and select ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
-  rootsUnreadable: "Cove could not read Whisparr's root folders.",
-  noRootFolders: "Add a root folder in Whisparr's Settings → Media Management.",
-  rootNotInCoveLibrary:
-    "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
-  renameFoldersOn:
-    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management. It moves linked files out of the folders Cove made for them.',
-  renameFoldersUnreadable:
-    'Cove could not read Whisparr\'s "Automatically Rename Folders and Files" setting.',
-  renamingOn:
-    'Renamer and Whisparr both rename files. Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
-  renamingUnreadable: "Renamer is on, and Cove could not read whether Whisparr renames files too.",
-  hardLinksOff:
-    'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management.',
-  hardLinksUnreadable: "Cove could not read Whisparr's hard-link setting.",
-  notWritable:
-    "Cove cannot write in this library path. Give the user Cove runs as write access to it. In Docker, run Cove as the user that owns the folder.",
-  linkRefused:
-    "Cove can write here, but this drive does not allow hard links. Move the library to a drive that does.",
-  notRegistered: "Whisparr does not have Cove's import webhook yet.",
-  registrationUnreadable: "Cove could not read Whisparr's connections.",
-  noMetadataServer:
-    "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
-  monitorNewItemsOff:
-    'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes.',
-  monitorNewItemsUnreadable: 'Cove could not read Whisparr\'s "Monitor New Items" setting.',
-};
-
-/**
- * A root folder that matched no library path, where a library path's own reading says why. The
- * folder prompt under the check lists that library path, so a stated path can settle it.
- */
-export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  "Cove does not know which of its library paths this is. Enter the missing path below.";
-
-/**
- * A root folder that matched no library path while a library path held no scanned video, so Cove
- * could not ask Whisparr about that path. It replaces the root folder sentence: a stated path is
- * refused for the same reason.
- */
-export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
-  "Cove needs one scanned video to find this folder. See Library paths below.";
-
-/** What the setup card marks a check that warns with. */
-export const SETUP_WARNING = "Warning";
-
-/** What the setup card marks a check that failed with. */
-export const SETUP_FAILED = "Failed";
-
-/**
- * The disclosure holding the checks that passed.
- *
- * @param when how long ago the checks ran, as the page words an age
- */
-export function setupPassedChecks(count: number, when: string): string {
-  return `${counted(count, "check")} passed ${when}`;
-}
-
-/** Heads the setup card until the setup is finished. */
-export const SETUP_TITLE = "Set up Whisparr Sync";
-
-/** Heads the setup card when the connection of a finished setup fails. */
-export const SETUP_STOPPED = "Whisparr Sync has stopped";
-
-/** The control that runs every check again. */
-export const SETUP_CHECK_AGAIN = "Check again";
-
 /** The checks have not answered yet. */
 export const SETUP_IS_BEING_CHECKED = "Checking the Whisparr Sync setup";
-
-/** The checks did not answer, said on the settings page, where Check again sits. */
-export const SETUP_COULD_NOT_BE_READ =
-  "Cove could not check the Whisparr Sync setup. Select Check again.";
 
 /** The checks did not answer, said off the settings page, where no Check again control is. */
 export const SETUP_COULD_NOT_BE_READ_ELSEWHERE =
@@ -963,10 +772,6 @@ export const SETUP_NEEDS_VIDEOS_VIEW =
  */
 export const CHANGE_NEEDS_CONFIGURE_PERMISSION =
   "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
-
-/** The checks ran again, and that run did not answer. */
-export const SETUP_CHECK_AGAIN_FAILED =
-  "Cove could not run the checks again. This is the last result.";
 
 /**
  * Why a control that changes Whisparr is unavailable while a setup check fails.
@@ -986,18 +791,6 @@ export function setupIncompleteReason(
     return `Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
   }
   return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Finish the setup in ${SETTINGS_PATH}.`;
-}
-
-/**
- * Why a control on the settings page is unavailable while a setup check fails. The page lists the
- * check itself, so this names no way to it.
- *
- * @param kind the first check that failed, or undefined where the answer named none
- */
-export function unavailableUntilCheckPasses(kind: SetupCheckKind | undefined): string {
-  return kind === undefined
-    ? "Unavailable until every setup check passes."
-    : `Unavailable until the ${SETUP_CHECK_NAME[kind]} check passes.`;
 }
 
 /** Why the server refused a run: a setup check failed when it was asked. In the server's order. */

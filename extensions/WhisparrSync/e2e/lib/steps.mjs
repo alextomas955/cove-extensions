@@ -6,11 +6,9 @@ import { createApiClient, expect } from "@cove-extensions/e2e";
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
-import {
-  selectionPanelName,
-  SETUP_CHECK_AGAIN,
-} from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { selectionPanelName } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
+import { SETUP_CHECK_AGAIN } from "../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import {
   CALLBACK_ROUTE,
   CALLBACK_STATUS_ROUTE,

@@ -50,36 +50,14 @@ test("a card nobody registered has no reading, so the badges are silent until as
   expect(pageStatusOf("studio").registered).toBe(0);
 });
 
-test("a row carrying no reading answers null, which is a card with no badge", async () => {
-  answering({ rows: [{ coveId: 1, reading: null }], refusal: "none" });
-
-  register(1);
-  await settle();
-
-  expect(cardStatusOf("studio", 1).reading).toBeNull();
-  expect(
-    cardStatusOf("studio", 1).settled,
-    "the read answered and the card still reads as loading",
-  ).toBe(true);
-});
-
-test("a row carrying a reading answers it unchanged", async () => {
-  const reading: Sent<LibraryCardReading> = { state: "monitored", inLibrary: null };
-  answering({ rows: [{ coveId: 2, reading }], refusal: "none" });
-
-  register(2);
-  await settle();
-
-  expect(cardStatusOf("studio", 2).reading).toEqual(reading);
-});
-
-test("one request carries every card registered in the same tick", async () => {
+test("one request carries every card registered in the same tick, and each reads its own row", async () => {
+  const reading: Sent<LibraryCardReading> = { state: "notAdded", inLibrary: null };
+  // A row with no reading is a card with no badge.
   answering({
     rows: [
-      { coveId: 3, reading: { state: "notAdded", inLibrary: null } },
+      { coveId: 3, reading },
       { coveId: 4, reading: null },
     ],
-    refusal: "none",
   });
 
   register(3);
@@ -87,12 +65,16 @@ test("one request carries every card registered in the same tick", async () => {
   await settle();
 
   expect(hostCalls, "two cards on one page cost two requests").toHaveLength(1);
-  expect(pageStatusOf("studio").registered).toBe(2);
-
   const [sent] = hostCalls;
-  expect(sent.route).toBe(STATUS);
-  expect(sent.method).toBe("POST");
+  expect([sent.method, sent.route]).toEqual(["POST", STATUS]);
   expect(sent.body).toEqual({ coveIds: [3, 4] });
+  expect(pageStatusOf("studio").registered).toBe(2);
+  expect(cardStatusOf("studio", 3).reading).toEqual(reading);
+  expect(cardStatusOf("studio", 4).reading).toBeNull();
+  expect(
+    cardStatusOf("studio", 4).settled,
+    "the read answered and the card still reads as loading",
+  ).toBe(true);
 });
 
 test("the page's own reason is readable with no card carrying one", async () => {

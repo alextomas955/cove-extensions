@@ -6,12 +6,12 @@ import { HELPER_CLASS } from "@cove-extensions/ui-shared";
 
 import type { SetupCheckItem, SetupSetting } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
-import { SETUP_FAILURE, SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { fixOutcome } from "./settingFixLogic";
-import { SETTING_FIX } from "./settingsCopy";
+import { SETUP_FAILURE, SETTING_FIX } from "./settingsCopy";
 import { useKeptFocus } from "./useKeptFocus";
 import type { UseSettingFix } from "./useSettingFix";
 

@@ -6,9 +6,11 @@
  */
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
-import { connectionFailure, fullAddressNeeded, KEY_REFUSED } from "../common/ui/copy";
+import { KEY_REFUSED } from "../common/ui/copy";
 import type { StatusOutcome } from "../common/ui/OutcomeLine";
 import {
+  connectionFailure,
+  fullAddressNeeded,
   CONNECT_ADDRESS,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   CONNECT_NEEDS_AN_ADDRESS_FIRST,

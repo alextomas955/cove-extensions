@@ -7,7 +7,6 @@
  */
 import { useId, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
-import { notLinkedReason } from "../common/ui/copy";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
@@ -16,6 +15,7 @@ import type { LibraryCardKind } from "../wire";
 import type { CardStatus } from "./cardStatusStore";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
+import { notLinkedReason } from "./libraryCopy";
 
 // The video card mounts the slot bare, so the badge draws the card body's own padding and its
 // left edge lines up with the title. The studio and performer tiles already pad the slot.

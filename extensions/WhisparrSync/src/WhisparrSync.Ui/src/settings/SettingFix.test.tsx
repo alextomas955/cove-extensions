@@ -1,0 +1,301 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
+import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import {
+  HEALTHY,
+  permissionDenial,
+  SETUP_READY,
+  WHISPARR_VERSION,
+} from "../common/lib/testAnswers";
+import type { SetupCheckItem, SetupCheckView, SetupSettingResult } from "../wire";
+import { Status, RENAMING_ON, check, UNREACHABLE, reading } from "./testSetupStatusCard";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+
+beforeEach(() => {
+  resetHost();
+  onRoute("GET", "whisparr-health", HEALTHY);
+});
+
+afterEach(cleanup);
+
+const BY_HAND = {
+  renameFolders:
+    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab). It moves linked files out of the folders Cove made for them.',
+  hardLinks:
+    'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management (opens in a new tab).',
+};
+
+const SETTINGS_LEFT = [
+  {
+    setting: "renameFolders",
+    failing: check("renaming", "failed", "renameFoldersOn"),
+    button: "Turn it off",
+    says: 'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
+  },
+  {
+    setting: "hardLinks",
+    failing: check("hardLinks", "failed", "hardLinksOff"),
+    button: "Turn it on",
+    says: 'Cove turned on "Use Hardlinks instead of Copy" in Whisparr.',
+  },
+] as const;
+
+const leaving = (failing: SetupCheckItem) =>
+  reading(check("connection", "passed"), check("callback", "passed"), failing);
+
+test.each(SETTINGS_LEFT)(
+  "$button changes $setting in Whisparr, reads the setup again and moves focus to what came of it",
+  async ({ setting, failing, button, says }) => {
+    const user = userEvent.setup();
+    onRoute("GET", "setup", leaving(failing));
+    onRoute("POST", "setup/setting", (): SetupSettingResult => {
+      onRoute("GET", "setup", SETUP_READY);
+      return { outcome: "done" };
+    });
+    render(withQueryClient(<Status />));
+
+    await user.click(await screen.findByRole("button", { name: button }));
+
+    expect(
+      await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+    ).toBeTruthy();
+    expect(callsTo("POST", "setup/setting").map((call) => call.body)).toEqual([{ setting }]);
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe(says);
+    });
+  },
+);
+
+test.each(SETTINGS_LEFT)(
+  "a Whisparr that refuses the $setting change gets the steps to do it by hand",
+  async ({ setting, failing, button }) => {
+    const user = userEvent.setup();
+    onRoute("GET", "setup", leaving(failing));
+    onRoute("POST", "setup/setting", { outcome: "refused" });
+    render(withQueryClient(<Status />));
+
+    await user.click(await screen.findByRole("button", { name: button }));
+
+    const step = screen.getByRole("listitem", { current: "step" });
+    await waitFor(() => {
+      expect(step.textContent).toContain(
+        `${BY_HAND[setting]}${button}Whisparr refused the change. Nothing was changed.`,
+      );
+    });
+  },
+);
+
+test.each([
+  {
+    named: "Whisparr does not answer",
+    answer: { outcome: "notAnswered" },
+    says: "Cove could not reach Whisparr. Check that Whisparr is running.",
+  },
+  {
+    named: "Cove fails",
+    answer: errorAnswer(500),
+    says: "Cove could not finish the change. Try again.",
+  },
+] as const)("where $named, the button stays and the check says why", async ({ answer, says }) => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", answer);
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+
+  expect(await screen.findByText(says)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
+});
+
+test("what came of a change is said in the check it was made for alone", async () => {
+  const user = userEvent.setup();
+  onRoute(
+    "GET",
+    "setup",
+    reading(
+      check("connection", "passed"),
+      check("callback", "passed"),
+      ...SETTINGS_LEFT.map(({ failing }) => failing),
+    ),
+  );
+  onRoute("POST", "setup/setting", { outcome: "notAnswered" });
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Turn it on" }));
+
+  const said = await screen.findByText(
+    "Cove could not reach Whisparr. Check that Whisparr is running.",
+  );
+  expect(said.closest("li")?.textContent).toContain("Hard links");
+});
+
+test("why a change was not made stays through later readings, until the check changes", async () => {
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  const takeReading = async (view: SetupCheckView, checkedAtUtc: string) => {
+    onRoute("GET", "setup", { ...view, checkedAtUtc });
+    await act(() => client.invalidateQueries());
+    await screen.findByText(checkedAtUtc);
+  };
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", (): SetupSettingResult => {
+    onRoute("GET", "setup", UNREACHABLE);
+    return { outcome: "notAnswered" };
+  });
+  render(withQueryClient(<Status />, client));
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  const why = "Cove could not reach Whisparr. Check that Whisparr is running.";
+  await screen.findByText(why);
+
+  await takeReading(UNREACHABLE, "2026-12-01T08:59:30Z");
+  expect(screen.getByText(why)).toBeTruthy();
+
+  await takeReading(RENAMING_ON, "2026-12-01T08:59:40Z");
+  expect(screen.queryByText(why)).toBeNull();
+  expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
+
+  // Whisparr stopping a second time is not about the change.
+  await takeReading(UNREACHABLE, "2026-12-01T08:59:50Z");
+  expect(screen.queryByText(why)).toBeNull();
+});
+
+// Cove's own client retries a failed read once.
+test("a setup reading refused after a change is not asked for a second time", async () => {
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  client.setDefaultOptions({ queries: { retry: 1, retryDelay: 0 } });
+  const change = Promise.withResolvers<SetupSettingResult>();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", () => change.promise);
+  render(withQueryClient(<Status />, client));
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  await screen.findByRole("button", { name: /^Turn it off\. / });
+
+  onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
+  change.resolve({ outcome: "done" });
+
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: /^Turn it off/ })).toBeNull();
+  });
+  expect(callsTo("GET", "setup")).toHaveLength(2);
+});
+
+test("why a change was not made goes once the button is pressed again", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", { outcome: "notAnswered" });
+  render(withQueryClient(<Status />));
+  const button = await screen.findByRole("button", { name: "Turn it off" });
+  await user.click(button);
+  await screen.findByText(/^Cove could not reach Whisparr/);
+
+  onRoute("POST", "setup/setting", neverAnswers);
+  await user.click(button);
+
+  expect(screen.queryByText(/^Cove could not reach Whisparr/)).toBeNull();
+});
+
+test("a Whisparr that stopped sends the card back to connecting, and focus goes to why", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", (): SetupSettingResult => {
+    onRoute("GET", "setup", UNREACHABLE);
+    return { outcome: "notAnswered" };
+  });
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toBe(
+      "Cove could not reach Whisparr. Check that Whisparr is running.",
+    );
+  });
+  expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
+});
+
+test("a change that landed though its answer was lost is reported as made", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", () => {
+    onRoute("GET", "setup", {
+      ...SETUP_READY,
+      items: [check("connection", "passed"), check("renaming", "passed")],
+    });
+    return errorAnswer(502, "<html>Bad Gateway</html>");
+  });
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+
+  expect(
+    await screen.findByText(
+      'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/could not finish the change/)).toBeNull();
+});
+
+// The browser reads the setup again when the person comes back from Whisparr's own page.
+test("a refused change keeps its steps through a later reading, until the check passes", async () => {
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", { outcome: "refused" });
+  render(withQueryClient(<Status />, client));
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  await screen.findByText(/Whisparr refused the change/);
+
+  const later = { ...RENAMING_ON, checkedAtUtc: "2026-12-01T08:59:30Z" };
+  onRoute("GET", "setup", later);
+  await act(() => client.invalidateQueries());
+  expect(callsTo("GET", "setup")).toHaveLength(3);
+  expect(screen.getByRole("listitem", { current: "step" }).textContent).toContain(
+    BY_HAND.renameFolders,
+  );
+
+  onRoute("GET", "setup", {
+    ...SETUP_READY,
+    checkedAtUtc: "2026-12-01T08:59:50Z",
+    items: [check("connection", "passed"), check("renaming", "passed")],
+  });
+  await act(() => client.invalidateQueries());
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
+  expect(screen.queryByText(/refused the change|Cove turned off/)).toBeNull();
+});
+
+test("what came of a change goes once the checks run again", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", { outcome: "refused" });
+  onRoute("POST", "setup/check", { ...RENAMING_ON, checkedAtUtc: "2026-12-01T08:59:30Z" });
+  render(withQueryClient(<Status />));
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  await screen.findByText(/Whisparr refused the change/);
+
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+
+  await waitFor(() => {
+    expect(screen.queryByText(/Whisparr refused the change/)).toBeNull();
+  });
+  expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
+});
+
+test("an account that cannot change Whisparr gets the steps to do it by hand and no button", async () => {
+  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
+  onRoute("GET", "setup", RENAMING_ON);
+  render(withQueryClient(<Status />));
+
+  await waitFor(() => {
+    expect(screen.getByRole("listitem", { current: "step" }).textContent).toContain(
+      BY_HAND.renameFolders,
+    );
+  });
+  expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
+});

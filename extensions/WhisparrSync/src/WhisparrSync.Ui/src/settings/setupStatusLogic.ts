@@ -6,6 +6,7 @@
  */
 import type { SetupCheckItem } from "../wire";
 import type { SetupState } from "../common/lib/setupLogic";
+import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   connectionFailure,
   SETUP_COULD_NOT_BE_READ,
@@ -13,9 +14,8 @@ import {
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
   unavailableUntilCheckPasses,
-} from "../common/ui/copy";
-import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
+  FOLDER_PROBE_COULD_NOT_BE_READ,
+} from "./settingsCopy";
 
 export type StepState = "done" | "current" | "upcoming";
 

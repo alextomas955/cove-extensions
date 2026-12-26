@@ -6,8 +6,8 @@ import type { ReactNode } from "react";
 import { hueColor, SUBTITLE_CLASS, useLightScheme } from "@cove-extensions/ui-shared";
 
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { SETUP_FAILED } from "../common/ui/copy";
 import {
+  SETUP_FAILED,
   SETUP_STEP_CHECKS,
   SETUP_STEP_CONNECT,
   SETUP_STEP_DONE,

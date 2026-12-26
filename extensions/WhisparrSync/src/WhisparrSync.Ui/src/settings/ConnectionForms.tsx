@@ -6,7 +6,8 @@ import { useId } from "react";
 
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
+import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
+import { ConnectionFields, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
   CONNECT_SAVE_FAILED,
   CONNECT_TEST,
@@ -17,8 +18,9 @@ import {
 } from "./settingsCopy";
 import { webAddressRefusal } from "./addressLogic";
 import { hasFailed } from "./changeFailureLogic";
-import { testUnavailability } from "./connectLogic";
+import { testUnavailability, testOutcome } from "./connectLogic";
 import { testsStoredConnection } from "./settingsDraftLogic";
+import type { UseSettingsDraft } from "./useSettingsDraft";
 
 interface ConnectFormProps extends ConnectionFieldsProps {
   /** Connect also registers the webhook, and that can turn on Cove's sign-in. */
@@ -90,5 +92,26 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
         <TestResult form={form} id={resultId} />
       </div>
     </>
+  );
+}
+
+/**
+ * What the last test answered. The region is always mounted, so an answer is announced.
+ *
+ * @param failure a failure after the test, such as a save, which replaces its answer
+ */
+function TestResult({
+  form,
+  id,
+  failure = null,
+}: Readonly<{ form: UseSettingsDraft; id: string; failure?: string | null }>) {
+  const outcome: StatusOutcome | null =
+    failure === null
+      ? testOutcome(form.testPress, form.draft.address)
+      : { kind: "error", sentence: failure };
+  return (
+    <div id={id}>
+      <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} coveLinks />
+    </div>
   );
 }

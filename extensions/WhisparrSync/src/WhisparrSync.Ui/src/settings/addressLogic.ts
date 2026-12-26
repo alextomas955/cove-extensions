@@ -5,8 +5,7 @@
  * Relative imports only, so this module runs with no environment.
  */
 import type { WhisparrSyncSettingsView } from "../wire";
-import { fullAddressNeeded } from "../common/ui/copy";
-import { CONNECT_WEB_ADDRESS } from "./settingsCopy";
+import { fullAddressNeeded, CONNECT_WEB_ADDRESS } from "./settingsCopy";
 
 const hasHttpScheme = (address: string) => /^https?:\/\//i.test(address.trim());
 
