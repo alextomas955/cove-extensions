@@ -65,7 +65,7 @@ import {
 } from "./monitoringCopy";
 import type { Press } from "../common/lib/pressLogic";
 import type { FollowedRun } from "../common/lib/runReport";
-import type { SetupState } from "../common/lib/setupLogic";
+import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
@@ -500,18 +500,16 @@ function refusedMenu(
   sentence: string,
   setup: SetupState,
 ): MonitorMenu {
-  // Whisparr answers a wrong API key as a refusal, and only the setup says that the key is why.
-  const keyRefused =
-    refusal === "instanceRefused" && setup.kind === "failed" && setup.reason === "keyRejected";
+  const keyRefused = refusal === "instanceRefused" ? keyRefusedSentence(setup) : null;
   return {
     reason: {
       kind: refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
-      sentence: keyRefused ? setup.sentence : sentence,
+      sentence: keyRefused ?? sentence,
     },
     items: [],
     // Every other refusal answers the same way when asked again.
     offersReadAgain:
-      refusal === "didNotReachWhisparr" || (refusal === "instanceRefused" && !keyRefused),
+      refusal === "didNotReachWhisparr" || (refusal === "instanceRefused" && keyRefused === null),
   };
 }
 

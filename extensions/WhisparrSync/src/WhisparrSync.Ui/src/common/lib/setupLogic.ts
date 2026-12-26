@@ -65,3 +65,11 @@ export function setupStateOf(view: SetupCheckView | undefined, error: unknown): 
     sentence: setupIncompleteReason(step?.kind, reason),
   };
 }
+
+/**
+ * What the setup says where Whisparr refuses the API key, or null where it does not. A read of one
+ * entity answers the same for that key as for another fault.
+ */
+export function keyRefusedSentence(setup: SetupState): string | null {
+  return setup.kind === "failed" && setup.reason === "keyRejected" ? setup.sentence : null;
+}

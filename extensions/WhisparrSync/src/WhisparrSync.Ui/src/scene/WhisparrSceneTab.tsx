@@ -10,7 +10,7 @@ import { ExternalLink } from "lucide-react";
 import { ProgressBar, Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView, SceneDownload } from "../wire";
-import type { SetupState } from "../common/lib/setupLogic";
+import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
@@ -193,13 +193,8 @@ function SceneSurface({
   canChange: boolean;
 }>) {
   const setup = useSetup().state;
-  // The scene read gives one answer for a Whisparr that is not running and one that refuses the API
-  // key. Only the setup says that the key is why.
-  const keyRefused =
-    view.refusal === "didNotReachWhisparr" &&
-    setup.kind === "failed" &&
-    setup.reason === "keyRejected";
-  const refusal = keyRefused ? setup.sentence : sceneReadRefusal(view.refusal, view.source);
+  const keyRefused = view.refusal === "didNotReachWhisparr" ? keyRefusedSentence(setup) : null;
+  const refusal = keyRefused ?? sceneReadRefusal(view.refusal, view.source);
   // Reading again needs the same permission the refused read needed.
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
@@ -230,7 +225,9 @@ function SceneSurface({
           reason={refusal}
           coveLinks={coveLinks}
           // Every other refusal answers the same way when asked again.
-          onTryAgain={view.refusal === "didNotReachWhisparr" && !keyRefused ? tryAgain : null}
+          onTryAgain={
+            view.refusal === "didNotReachWhisparr" && keyRefused === null ? tryAgain : null
+          }
         />
       )}
     </>
