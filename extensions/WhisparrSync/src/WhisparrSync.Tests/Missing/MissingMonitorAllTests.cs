@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Tests.TestSupport;
@@ -422,6 +423,74 @@ public sealed class MissingMonitorAllTests
 
         Assert.Equal(Catalogue, FlipsIn(host).Count);
         Assert.All(FlipsIn(host), call => Assert.True(call.Monitored));
+    }
+
+    // Every selected studio has its own unit closed by then, so the host already holds a line that
+    // counts them. Without a summary from the run, that line is what the reader sees of the stop.
+    [Fact]
+    public async Task ASelectionCancelledWhileAStudiosScenesAreReadSaysThatItStopped()
+    {
+        await using var host = await HostOverAMonitoredStudioAsync();
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        using var stopping = new CancellationTokenSource();
+        host.Client.OnEntityCatalogueRead = () =>
+        {
+            // Linking reads the list too. Only the marking reads the quality profiles.
+            if (host.Client.Verbs.Contains(nameof(IWhisparrClient.ReadQualityProfilesAsync)))
+            {
+                stopping.Cancel();
+                stopping.Token.ThrowIfCancellationRequested();
+            }
+        };
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(AllScenesOf(studioId));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.EndsWith(
+            " 0 scenes monitored, then stopped.",
+            Assert.Single(progress.Summaries),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASelectionWhoseConnectionMovesWhileAStudiosScenesAreReadSaysWhyNothingMoreWasSent()
+    {
+        await using var host = await HostOverAMonitoredStudioAsync();
+        var studioId = await host.SeedStudioAsync(
+            MonitorHost.StoredEndpoint, MonitorHost.StudioRemoteIdValue);
+        host.Client.OnEntityCatalogueRead = () => host.SaveAnotherAddress("http://after-the-save:6969");
+        var progress = new RecordingJobProgress();
+
+        await host.PostBulkAsync(AllScenesOf(studioId));
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Empty(FlipsIn(host));
+        var summary = Assert.Single(progress.Summaries);
+        Assert.StartsWith("0 studios monitored, 1 already monitored.", summary, StringComparison.Ordinal);
+        Assert.EndsWith(" " + ConnectionChangedException.Reason, summary, StringComparison.Ordinal);
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome));
+    }
+
+    private static string AllScenesOf(int studioId)
+        => $$"""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[{{studioId}}]}""";
+
+    // The studio is monitored for all scenes already, and none of the scenes it lists are.
+    private static async Task<MonitorHost> HostOverAMonitoredStudioAsync()
+    {
+        var host = await HostOverAsync(PagedCatalogue());
+        HoldingRows(host, at => 900 + at);
+        AnsweringThePageReads(host);
+        host.Client
+            .AnsweringCatalogueReads(false)
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes));
+        return host;
     }
 
     // The studio whose list was not read still needs Monitor all scenes again, in whichever order the

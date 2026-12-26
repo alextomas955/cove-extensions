@@ -64,6 +64,11 @@ public sealed partial class WhisparrSync
             }
         }
 
+        if (acting.Linking.MarkingRefusal is { } markingRefused)
+        {
+            summary += " " + markingRefused;
+        }
+
         // Every entity's own unit closed with its monitoring, so a later step needs its own.
         if (acting.Linking.LeftWorkUndone)
         {
@@ -249,9 +254,13 @@ public sealed partial class WhisparrSync
         // The sentence a linking step that found setup incomplete ends on, having linked nothing.
         internal string? SetupRefusal { get; private set; }
 
+        // Why the listed scenes were not all marked, where the files are linked already.
+        internal string? MarkingRefusal { get; private set; }
+
         // The setup stopped the step, a file could not be linked, or a listed scene stayed unmarked.
         internal bool LeftWorkUndone
             => SetupRefusal is not null
+                || MarkingRefusal is not null
                 || _tally.Total.LeftFilesUnlinked
                 || ListsNotRead
                 || Marking is { Failed: > 0 };
@@ -328,8 +337,15 @@ public sealed partial class WhisparrSync
 
             if (SetupRefusal is null && !StoppedAnswering)
             {
-                await MarkUnmarkedAsync(
-                    resolved.Binding.BaseAddress.ToString(), scopes, ct).ConfigureAwait(false);
+                try
+                {
+                    await MarkUnmarkedAsync(
+                        resolved.Binding.BaseAddress.ToString(), scopes, ct).ConfigureAwait(false);
+                }
+                catch (ConnectionChangedException changed)
+                {
+                    MarkingRefusal = changed.Message;
+                }
             }
         }
 

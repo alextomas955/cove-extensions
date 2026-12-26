@@ -46,15 +46,16 @@ public static class MissingMonitorAllJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            var marking = await aiming(services, ct).ConfigureAwait(false);
-            if (marking.Mark is null)
-            {
-                return MissingBulkRun.NotStarted(marking.Refusal);
-            }
-
+            SceneMarking marking;
             IReadOnlyList<string>? providerSceneIds;
             try
             {
+                marking = await aiming(services, ct).ConfigureAwait(false);
+                if (marking.Mark is null)
+                {
+                    return MissingBulkRun.NotStarted(marking.Refusal);
+                }
+
                 providerSceneIds = await readScenes(services, batch, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)

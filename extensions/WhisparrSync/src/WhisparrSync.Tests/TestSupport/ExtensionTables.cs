@@ -66,6 +66,15 @@ internal sealed class ExtensionTables : IDisposable
         return this;
     }
 
+    // The same row once a save names another address.
+    public void Moving(string address)
+    {
+        using var context = NewContext();
+        context.Set<WhisparrCredentialEntity>()
+            .Where(row => row.Name == WhisparrCredentialSchema.ConnectionName)
+            .ExecuteUpdate(row => row.SetProperty(stored => stored.Address, address));
+    }
+
     public ExtensionTables HoldingSecret(string secret)
     {
         using var context = NewContext();
