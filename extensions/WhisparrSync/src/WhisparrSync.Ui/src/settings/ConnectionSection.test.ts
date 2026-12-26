@@ -17,7 +17,7 @@ import { CONNECTED, STORED_SETTINGS, WHISPARR_VERSION } from "../common/lib/test
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../wire";
 import { ConnectionControls } from "./ConnectionSection";
 import type { TransientTest } from "./connectLogic";
-import type { SettingsDraft } from "./settingsDraftLogic";
+import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
 
 const STORED = STORED_SETTINGS.connection;
 
@@ -25,15 +25,7 @@ function settingsWith(connection: WhisparrSyncConnectionSettingsView): WhisparrS
   return { ...STORED_SETTINGS, connection };
 }
 
-const NO_DRAFT: SettingsDraft = {
-  address: "http://whisparr:6969",
-  apiKey: "",
-  keyCleared: false,
-  webAddress: "",
-  upgradeBehavior: "add",
-  linkAfterScan: false,
-  performersInWhisparr: "inScenesYouOwn",
-};
+const NO_DRAFT = draftFor(STORED_SETTINGS);
 
 function section(overrides: {
   stored?: WhisparrSyncConnectionSettingsView;

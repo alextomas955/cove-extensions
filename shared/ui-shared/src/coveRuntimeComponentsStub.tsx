@@ -39,6 +39,9 @@ export const EntityReferenceValue: typeof Host.EntityReferenceValue = ({ value }
 );
 
 /** @public */
+export const formatFileSize: typeof Host.formatFileSize = (bytes) => `${String(bytes)} bytes`;
+
+/** @public */
 export const ConfirmDialog: typeof Host.ConfirmDialog = ({
   open,
   title,

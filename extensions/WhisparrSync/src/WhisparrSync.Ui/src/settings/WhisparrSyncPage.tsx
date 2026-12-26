@@ -44,6 +44,7 @@ import {
   unsavedSummary,
 } from "./settingsDraftLogic";
 import { needsAStatedPath, offersCheckAgain, setupSteps, whisparrBase } from "./setupStatusLogic";
+import { useAddChoices } from "./useAddChoices";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
@@ -168,12 +169,13 @@ function Connected({
   if (failing !== null && failing !== heldFailing) setHeldFailing(failing);
   const connecting = failing ?? heldFailing;
   const registers = steps.webhook === "current";
+  const openWhisparrAt = whisparrBase(settings.webAddress, settings.connection.address);
   const webhookForm = (
     <WebhookForm
       registration={registration}
       connectionReason={connectionReason}
       mode={registers ? "setup" : "connection"}
-      whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
+      whisparrBase={openWhisparrAt}
     />
   );
 
@@ -201,6 +203,8 @@ function Connected({
     setup.refused,
   );
 
+  const addChoices = useAddChoices(settings, form, checkAgainOffered);
+
   // Null until a folder needs something here or a press decides it. After that only a press does.
   const [pathsShown, setPathsShown] = useState<boolean | null>(null);
   const askedIsKnown = setup.view !== null || setup.read.failed;
@@ -219,7 +223,7 @@ function Connected({
       <RenamingNotice
         renaming={setup.view?.renaming ?? null}
         connectionReason={connectionReason}
-        whisparrBase={whisparrBase(settings.webAddress, settings.connection.address)}
+        whisparrBase={openWhisparrAt}
       />
 
       <Banner settings={settings} />
@@ -241,6 +245,8 @@ function Connected({
       />
 
       <SettingsCard
+        addChoices={addChoices}
+        whisparrBase={openWhisparrAt}
         behavior={form.draft.upgradeBehavior}
         onBehaviorChange={form.editBehavior}
         linkAfterScan={form.draft.linkAfterScan}
@@ -347,6 +353,9 @@ function Banner({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) 
 function saveOutcome(save: SaveState): SaveOutcome {
   if (save.status === "failed") {
     return { kind: "failed", message: SETTINGS_SAVE_FAILED };
+  }
+  if (save.status === "partlySaved") {
+    return { kind: "partlySaved", message: save.notSaved };
   }
   return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
 }

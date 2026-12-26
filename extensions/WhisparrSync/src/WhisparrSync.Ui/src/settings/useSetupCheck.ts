@@ -3,12 +3,14 @@
  *
  * A fresh reading replaces the held one in the cache, so every surface that reads the setup sees
  * it without a second request. A reading also stores the webhook status and the folders whose
- * Whisparr path it could not work out, so a new one re-reads both.
+ * Whisparr path it could not work out, so a new one re-reads both. It says too whether Whisparr
+ * answers, so what an add can choose from in Whisparr is read again with them.
  */
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  whisparrSyncGetAddChoicesQueryKey,
   whisparrSyncGetCallbackStatusQueryKey,
   whisparrSyncGetFolderMappingsQueryKey,
   whisparrSyncGetSetupCheckOptions,
@@ -46,6 +48,7 @@ export function useSetupCheck(): UseSetupCheck {
     seenCheckedAt.current = checkedAt;
     void queryClient.invalidateQueries({ queryKey: whisparrSyncGetCallbackStatusQueryKey() });
     void queryClient.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: whisparrSyncGetAddChoicesQueryKey() });
   }, [checkedAt, queryClient]);
 
   const running = useMutation({

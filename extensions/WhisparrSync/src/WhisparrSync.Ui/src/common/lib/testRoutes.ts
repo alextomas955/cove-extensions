@@ -31,6 +31,7 @@ type Operation =
       Wire.WhisparrSyncDismissImportBannerResponses
     >
   | On<"POST", Wire.WhisparrSyncRetryImportData, Wire.WhisparrSyncRetryImportResponses>
+  | On<"GET", Wire.WhisparrSyncGetAddChoicesData, Wire.WhisparrSyncGetAddChoicesResponses>
   | On<"GET", Wire.WhisparrSyncGetFolderMappingsData, Wire.WhisparrSyncGetFolderMappingsResponses>
   | On<"PUT", Wire.WhisparrSyncSaveFolderMappingsData, Wire.WhisparrSyncSaveFolderMappingsResponses>
   | On<"GET", Wire.WhisparrSyncGetSetupCheckData, Wire.WhisparrSyncGetSetupCheckResponses>

@@ -5,9 +5,17 @@
  * is kept. No performer choice monitors a performer, so the group says that nothing is downloaded.
  */
 import { useId, type ReactNode } from "react";
-import { HELPER_CLASS, SectionCard, SUBTITLE_CLASS, Toggle } from "@cove-extensions/ui-shared";
+import {
+  HELPER_CLASS,
+  SectionCard,
+  Select,
+  SUBTITLE_CLASS,
+  Toggle,
+} from "@cove-extensions/ui-shared";
 
 import type { PerformersInWhisparr, UpgradeBehavior } from "../wire";
+import { MarkedLine } from "../common/ui/MarkedLine";
+import { PlaceSentence } from "../common/ui/PlaceSentence";
 import {
   PERFORMERS_HELPER,
   PERFORMERS_IN_EVERY_SCENE,
@@ -17,6 +25,10 @@ import {
   PERFORMERS_LEFT_HIDDEN,
   PERFORMERS_LEFT_HIDDEN_CONSEQUENCE,
   PERFORMERS_TITLE,
+  QUALITY_PROFILE_HELPER,
+  QUALITY_PROFILE_TITLE,
+  ROOT_FOLDER_HELPER,
+  ROOT_FOLDER_TITLE,
   SETTINGS_TITLE,
   SYNC_LINK_AFTER_SCAN,
   SYNC_LINK_AFTER_SCAN_HELPER,
@@ -26,8 +38,12 @@ import {
   UPGRADE_KEEPS_BOTH_FILES,
   UPGRADE_TITLE,
 } from "./settingsCopy";
+import type { AddChoiceControl, UseAddChoices } from "./useAddChoices";
 
 export interface SettingsCardProps {
+  addChoices: UseAddChoices;
+  /** Where a browser opens Whisparr, for the sentences that name a page of it. */
+  whisparrBase: string;
   behavior: UpgradeBehavior;
   onBehaviorChange: (next: UpgradeBehavior) => void;
   linkAfterScan: boolean;
@@ -72,6 +88,8 @@ const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
 const ROW_CLASS = "border-t border-border pt-4";
 
 export function SettingsCard({
+  addChoices,
+  whisparrBase,
   behavior,
   onBehaviorChange,
   linkAfterScan,
@@ -82,6 +100,20 @@ export function SettingsCard({
   const linkHelpId = useId();
   return (
     <SectionCard title={SETTINGS_TITLE}>
+      <AddChoiceRow
+        title={QUALITY_PROFILE_TITLE}
+        help={QUALITY_PROFILE_HELPER}
+        control={addChoices.qualityProfile}
+        whisparrBase={whisparrBase}
+      />
+      {addChoices.rootFolder === null ? null : (
+        <AddChoiceRow
+          title={ROOT_FOLDER_TITLE}
+          help={ROOT_FOLDER_HELPER}
+          control={addChoices.rootFolder}
+          whisparrBase={whisparrBase}
+        />
+      )}
       <ChoiceRow
         title={UPGRADE_TITLE}
         choices={UPGRADE_CHOICES}
@@ -116,6 +148,60 @@ export function SettingsCard({
         onChange={onPerformersChange}
       />
     </SectionCard>
+  );
+}
+
+// The host stylesheet has no class for a width between its named ones.
+const SELECT_MAX_WIDTH_PX = 420;
+
+function AddChoiceRow({
+  title,
+  help,
+  control: { field, choose },
+  whisparrBase,
+}: Readonly<{
+  title: string;
+  help: string;
+  control: AddChoiceControl;
+  whisparrBase: string;
+}>) {
+  const id = useId();
+  const { problem, note } = field;
+  const says = problem !== null || note !== null;
+  return (
+    <div className={`${ROW_CLASS} grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3`}>
+      {/* From the sm width on, the name stands level with the text in the select. */}
+      <div className="sm:py-2 sm:pb-0">
+        <h4 className={SUBTITLE_CLASS}>
+          <label htmlFor={id}>{title}</label>
+        </h4>
+        <p id={`${id}-help`} className={`mt-1 ${HELPER_CLASS}`}>
+          {help}
+        </p>
+      </div>
+      <div className="min-w-0 space-y-2 sm:col-span-2">
+        <div style={{ maxWidth: SELECT_MAX_WIDTH_PX }}>
+          <Select
+            id={id}
+            describedBy={says ? `${id}-help ${id}-state` : `${id}-help`}
+            value={field.value}
+            options={field.options}
+            disabled={field.disabled}
+            onChange={choose}
+          />
+        </div>
+        {says && (
+          <div id={`${id}-state`} className="space-y-2">
+            {problem === null ? null : <MarkedLine mark="problem" size="sm" sentence={problem} />}
+            {note === null ? null : (
+              <p className={HELPER_CLASS}>
+                <PlaceSentence sentence={note} whisparrBase={whisparrBase} />
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

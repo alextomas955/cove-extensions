@@ -334,6 +334,93 @@ export const STATUS_TITLE = "Status";
 /** The card holding the choices a person makes. */
 export const SETTINGS_TITLE = "Settings";
 
+/** Names the choice of what quality an add asks for. */
+export const QUALITY_PROFILE_TITLE = "Quality profile";
+
+/** What that choice applies to, and that it changes nothing already added. */
+export const QUALITY_PROFILE_HELPER =
+  "Cove adds studios, performers and scenes with this profile. Those already in Whisparr do not change.";
+
+/** Names the choice of where Whisparr puts what it downloads. */
+export const ROOT_FOLDER_TITLE = "Root folder for new studios and performers";
+
+/** When Cove uses that folder, and what it uses otherwise. */
+export const ROOT_FOLDER_HELPER =
+  "Whisparr puts their downloads here if you have no files of them. If you have files, Cove uses the root folder that holds most of those files.";
+
+/** Where the root folders themselves are changed. */
+export const ROOT_FOLDERS_ARE_IN_WHISPARR =
+  "Add or remove root folders in Whisparr's Settings → Media Management.";
+
+/** Marks the profile or the folder Cove uses while nothing is chosen. */
+export function defaultChoice(name: string): string {
+  return `${name} (default)`;
+}
+
+/** Stands for the default while Whisparr's list is not known. */
+export const DEFAULT_CHOICE = "Default";
+
+/** Stands for the choice where Whisparr has nothing to choose. */
+export const NO_CHOICE = "None";
+
+/** A root folder and the room on its disk. */
+export function rootFolderWithFreeSpace(name: string, size: string): string {
+  return `${name} - ${size} free`;
+}
+
+/** A root folder Whisparr has and cannot reach. */
+export function rootFolderUnavailable(name: string): string {
+  return `${name} - Unavailable`;
+}
+
+/** What was chosen, once Whisparr has it no longer. */
+export function goneFromWhisparr(name: string): string {
+  return `${name} - no longer in Whisparr`;
+}
+
+/** The profiles could not be read. */
+export function qualityProfilesNotRead(checkAgainOffered: boolean): string {
+  return thenCheckAgain("Cove could not read Whisparr's quality profiles.", checkAgainOffered);
+}
+
+/** The root folders could not be read. */
+export function rootFoldersNotRead(checkAgainOffered: boolean): string {
+  return thenCheckAgain("Cove could not read Whisparr's root folders.", checkAgainOffered);
+}
+
+/** Whisparr has no profile to add anything with. */
+export const NO_QUALITY_PROFILE =
+  "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.";
+
+/** Both lists belong to the stored Whisparr, so nothing in them suits another one. */
+export const SAVE_THE_ADDRESS_FIRST = "Save the new Whisparr address first.";
+
+/** The chosen profile is gone, and Cove takes no other by itself. */
+export const QUALITY_PROFILE_IS_GONE =
+  "Choose another profile. Until then, Cove adds nothing to Whisparr.";
+
+const CHOOSE_ANOTHER_ROOT_FOLDER = "Choose another root folder.";
+
+const CHOOSE_ANOTHER_OR_RESTORE = "Choose another, or make it available again.";
+
+/**
+ * The chosen root folder is gone, and Cove takes no other by itself.
+ *
+ * @param nothingIsAdded whether the chosen profile is gone too, which stops every add
+ */
+export function rootFolderIsGone(nothingIsAdded: boolean): string {
+  return nothingIsAdded
+    ? CHOOSE_ANOTHER_ROOT_FOLDER
+    : `${CHOOSE_ANOTHER_ROOT_FOLDER} Until then, Cove adds nothing for studios and performers you have no files of.`;
+}
+
+/** Whisparr has the root folder and cannot reach it. An add still names it. */
+export function rootFolderCannotBeUsed(nothingIsAdded: boolean): string {
+  return nothingIsAdded
+    ? CHOOSE_ANOTHER_OR_RESTORE
+    : `Cove still uses this folder, but Whisparr cannot put downloads in it. ${CHOOSE_ANOTHER_OR_RESTORE}`;
+}
+
 /** The card holding where Cove and Whisparr reach each other, one row for each value. */
 export const CONNECT_TITLE = "Connection";
 
@@ -716,6 +803,12 @@ export const FIELD_NAME_API_KEY = "the API key";
 export const FIELD_NAME_WEB_ADDRESS = "the Whisparr web address";
 
 /** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_QUALITY_PROFILE = "the quality profile";
+
+/** @see FIELD_NAME_ADDRESS */
+export const FIELD_NAME_ROOT_FOLDER = "the root folder";
+
+/** @see FIELD_NAME_ADDRESS */
 // A label that reads as a clause, so it is quoted as the field it names.
 export const FIELD_NAME_UPGRADE_BEHAVIOR = `"${UPGRADE_TITLE}"`;
 
@@ -743,6 +836,16 @@ export const SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS =
 
 /** What the bar says once a save has landed. */
 export const SETTINGS_SAVED = "Settings saved.";
+
+/**
+ * What a save left out, because it was chosen from the lists of the Whisparr stored before.
+ *
+ * @param names what the save held of the two, named as a person would
+ */
+export function addChoicesNotSaved(names: readonly string[]): string {
+  const one = names.length === 1;
+  return `The ${listWithAnd(names)} ${one ? "was" : "were"} not saved, because the Whisparr address changed. Choose ${one ? "it" : "them"} again.`;
+}
 
 /** A save that did not land, said on the bar that sent it. */
 export const SETTINGS_SAVE_FAILED = "Cove could not save the settings. Try again.";
