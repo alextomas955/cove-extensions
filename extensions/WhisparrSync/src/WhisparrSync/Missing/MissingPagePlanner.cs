@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
@@ -38,6 +39,7 @@ internal sealed class MissingPagePlanner(
     MissingIdentityResolver identities,
     ProviderCatalogueSource catalogues,
     OwnedScenePort owned,
+    LibrarySceneIdentityPort library,
     InstanceCatalogueCache cache)
 {
     // The source holds every caller to a number of requests a minute and each cover is one request,
@@ -120,7 +122,7 @@ internal sealed class MissingPagePlanner(
             derived.Excluded,
             cards.Count == 0
                 ? null
-                : await UnmatchedVideosAsync(request, provider.IdentityEndpoint, ct)
+                : await UnmatchedVideosAsync(request, context.Source, provider.IdentityEndpoint, ct)
                     .ConfigureAwait(false),
             derived.Refusal,
             menus,
@@ -128,10 +130,10 @@ internal sealed class MissingPagePlanner(
     }
 
     private async Task<MissingUnmatchedVideos?> UnmatchedVideosAsync(
-        MissingPageRequest request, string identityEndpoint, CancellationToken ct)
+        MissingPageRequest request, MetadataSource source, string identityEndpoint, CancellationToken ct)
     {
-        var videos = await owned
-            .CountWithoutSourceIdAsync(request.Kind, request.CoveId, identityEndpoint, ct)
+        var videos = await library
+            .CountWithoutSourceIdAsync(source, new MonitoredEntity(request.Kind, request.CoveId), ct)
             .ConfigureAwait(false);
 
         return videos.Count == 0

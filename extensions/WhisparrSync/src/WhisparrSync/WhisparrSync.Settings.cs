@@ -13,6 +13,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync;
@@ -76,10 +77,10 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPut(FolderMappingsRoute,
             (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriter options, CoveLibraryPort library,
+             WhisparrAccess whisparr, OptionsWriter options, LibraryRoots libraryRoots,
              FolderAddressPort addressing, CancellationToken ct)
                 => SaveFolderMappingAsync(
-                    request, principal, whisparr, options, library, addressing, ct))
+                    request, principal, whisparr, options, libraryRoots, addressing, ct))
             .WithName("WhisparrSyncSaveFolderMappings")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
@@ -315,7 +316,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             OptionsWriter options,
-            CoveLibraryPort library,
+            LibraryRoots libraryRoots,
             FolderAddressPort addressing,
             CancellationToken ct)
     {
@@ -336,7 +337,7 @@ public sealed partial class WhisparrSync
 
         // The host's own spelling of the root, not the caller's: what is stored has to key the same
         // way the sample-file read and the folder loop key it.
-        if (library.ReadLibraryRoots().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
+        if (libraryRoots.Read().FirstOrDefault(root => SameRoot(root, request.CoveRoot))
             is not { } coveRoot)
         {
             return TypedResults.Ok(Answering(FolderMappingSaveOutcome.NotALibraryRoot));

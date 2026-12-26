@@ -4,10 +4,17 @@ namespace WhisparrSync.Import;
 // placed against the history already read, so the walk imports nothing from it. Skip counts
 // leading records the previous page already carried, and Take counts from there. Continue means
 // the page held nothing past what was skipped and taken, so an older page may hold more.
-// PageNewest is handed back to the next read, where it and the page's oldest instant together say
-// whether a page has already been seen.
 internal sealed record WatermarkReading(
-    bool Refused, int Skip, int Take, bool Continue, DateTimeOffset? Newest, DateTimeOffset? PageNewest);
+    bool Refused, int Skip, int Take, bool Continue, DateTimeOffset? Newest);
+
+// The instants and the ids of the records on one page, both in page order. Ids is null where a record
+// carried none.
+internal sealed record WalkedPage(IReadOnlyList<DateTimeOffset> Instants, IReadOnlyList<string>? Ids)
+{
+    internal DateTimeOffset? Newest => Instants.Count > 0 ? Instants[0] : null;
+
+    internal DateTimeOffset? Oldest => Instants.Count > 0 ? Instants[^1] : null;
+}
 
 // The stop rule a backstop walk runs on: how far into a page it reads, and what the stored mark
 // becomes. A record whose instant equals the mark is taken again, so two sharing one instant may be
@@ -25,25 +32,19 @@ internal static class WatermarkGuard
     // it, because the pages are then not descending through the history. With no predecessor there
     // is no range to repeat, so the range rule cannot fire.
     internal static WatermarkReading Read(
-        IReadOnlyList<DateTimeOffset> instants,
-        DateTimeOffset mark,
-        DateTimeOffset? newest,
-        DateTimeOffset? previousPageOldest,
-        DateTimeOffset? previousPageNewest,
-        IReadOnlyList<string>? ids,
-        IReadOnlyList<string>? previousPageIds)
+        WalkedPage page, DateTimeOffset mark, DateTimeOffset? newest, WalkedPage? previous)
     {
-        var pageNewest = instants.Count > 0 ? instants[0] : (DateTimeOffset?)null;
-        var (identity, skip) = IdentityOf(ids, previousPageIds);
+        var instants = page.Instants;
+        var (identity, skip) = IdentityOf(page.Ids, previous?.Ids);
 
         if (!DescendsWithin(instants)
             || identity == PageIdentity.Repeated
-            || (identity != PageIdentity.Shifted && !DescendsFrom(previousPageOldest, instants)))
+            || (identity != PageIdentity.Shifted && !DescendsFrom(previous?.Oldest, page)))
         {
-            return new WatermarkReading(true, 0, 0, false, newest, pageNewest);
+            return new WatermarkReading(true, 0, 0, false, newest);
         }
 
-        var seen = newest ?? pageNewest;
+        var seen = newest ?? page.Newest;
         var take = 0;
         while (skip + take < instants.Count && instants[skip + take] >= mark)
         {
@@ -57,13 +58,15 @@ internal static class WatermarkGuard
         // from a run of records sharing one instant.
         if (identity == PageIdentity.Unknown
             && take == instants.Count
-            && Repeats(instants, previousPageOldest, previousPageNewest))
+            && previous is not null
+            && page.Newest == previous.Newest
+            && page.Oldest == previous.Oldest)
         {
-            return new WatermarkReading(true, 0, 0, false, seen, pageNewest);
+            return new WatermarkReading(true, 0, 0, false, seen);
         }
 
         return new WatermarkReading(
-            false, skip, take, skip + take == instants.Count && take > 0, seen, pageNewest);
+            false, skip, take, skip + take == instants.Count && take > 0, seen);
     }
 
     // How the records on a page relate to those on the page read before it.
@@ -127,14 +130,6 @@ internal static class WatermarkGuard
         return true;
     }
 
-    private static bool Repeats(
-        IReadOnlyList<DateTimeOffset> instants,
-        DateTimeOffset? previousPageOldest,
-        DateTimeOffset? previousPageNewest)
-        => instants.Count > 0
-            && previousPageNewest == instants[0]
-            && previousPageOldest == instants[^1];
-
     private static bool DescendsWithin(IReadOnlyList<DateTimeOffset> instants)
     {
         for (var index = 1; index < instants.Count; index++)
@@ -148,9 +143,8 @@ internal static class WatermarkGuard
         return true;
     }
 
-    private static bool DescendsFrom(
-        DateTimeOffset? previousPageOldest, IReadOnlyList<DateTimeOffset> instants)
+    private static bool DescendsFrom(DateTimeOffset? previousPageOldest, WalkedPage page)
         => previousPageOldest is not { } boundary
-            || instants.Count == 0
-            || instants[0] <= boundary;
+            || page.Newest is not { } newest
+            || newest <= boundary;
 }

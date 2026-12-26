@@ -78,7 +78,7 @@ internal static class SyncPreviewJob
         try
         {
             await foreach (var identity in identities
-                .SceneIdentities(aimed.Source, ct)
+                .SceneIdentities(aimed.Source, within: null, ct)
                 .WithCancellation(ct)
                 .ConfigureAwait(false))
             {
@@ -105,7 +105,7 @@ internal static class SyncPreviewJob
         return new SyncPreviewView(
             notYetThere,
             alreadyThere,
-            await identities.CountUnidentifiedAsync(aimed.Source, ct).ConfigureAwait(false),
+            (await identities.CountWithoutSourceIdAsync(aimed.Source, within: null, ct).ConfigureAwait(false)).Count,
             withNoFileRecorded,
             clock.GetUtcNow(),
             aimed.Source,

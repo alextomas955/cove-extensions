@@ -5,6 +5,7 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
@@ -31,8 +32,8 @@ public sealed partial class WhisparrSync
 
             var aimed = await AimAsync().ConfigureAwait(false);
             var added = await AddAllMissingPlanner.RunAsync(
-                    services.GetRequiredService<EntitySceneIdentityPort>()
-                        .SceneIdentitiesFor(kind, coveId, aimed.Source, ct),
+                    services.GetRequiredService<LibrarySceneIdentityPort>()
+                        .SceneIdentities(aimed.Source, new MonitoredEntity(kind, coveId), ct),
                     aimed.Register,
                     aimed.RefreshCatalogue,
                     ct)

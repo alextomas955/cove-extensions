@@ -24,60 +24,62 @@ internal sealed class EntityIdentityPort(DbContext db)
     /// What the <paramref name="kind"/> entity <paramref name="coveId"/> names is known as in
     /// <paramref name="source"/>'s namespace.
     /// </summary>
-    /// <remarks>
-    /// The two sources identify entities in namespaces neither shares, so a row in one is no
-    /// identity in the other.
-    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="kind"/> is not a kind this product expresses. A kind resolving to another
     /// kind's identity table would aim this extension's credential at an unrelated entity.
     /// </exception>
     public async Task<IdentityResolution> ResolveAsync(
         WhisparrEntityKind kind, int coveId, MetadataSource source, CancellationToken ct)
+        => (await ResolveEachAsync(kind, [coveId], source, ct).ConfigureAwait(false))[coveId];
+
+    /// <summary>What each of <paramref name="coveIds"/> is known as, by its Cove id, from one query.</summary>
+    /// <remarks>
+    /// The two sources identify entities in namespaces neither shares, so a row in one is no
+    /// identity in the other.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="kind"/> is not a kind this product expresses.
+    /// </exception>
+    public async Task<IReadOnlyDictionary<int, IdentityResolution>> ResolveEachAsync(
+        WhisparrEntityKind kind, IReadOnlyList<int> coveIds, MetadataSource source, CancellationToken ct)
     {
-        var rows = CarriedBy(kind, coveId);
-        if (coveId < 1)
-        {
-            return IdentityResolution.Unmatched;
-        }
-
         var namespaced = IdentityEndpoint.StandardFor(source);
-
-        var carried = await rows.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+        var carried = await CarriedBy(kind, coveIds).ToListAsync(ct).ConfigureAwait(false);
 
         // The endpoint rule is the host's and no provider can translate it into a query, so it is
         // applied in memory. Comparing the two spellings as strings would report an entity the host
-        // treats as identified as carrying none. Distinct values rather than matching rows: two
-        // spellings of one source carrying the same identifier are no ambiguity.
+        // treats as identified as carrying none.
         var named = carried
             .Where(row => IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-            .Select(row => row.RemoteId)
-            .Distinct(StringComparer.Ordinal)
-            .Take(2)
-            .ToList();
+            .ToLookup(row => row.CoveId, row => row.RemoteId);
 
-        return named.Count switch
+        return coveIds.Distinct().ToDictionary(coveId => coveId, coveId => ResolutionOf(named[coveId]));
+    }
+
+    // Distinct values rather than matching rows: two spellings of one source carrying the same
+    // identifier are no ambiguity.
+    private static IdentityResolution ResolutionOf(IEnumerable<string> remoteIds)
+        => remoteIds.Distinct(StringComparer.Ordinal).ToList() switch
         {
-            0 => IdentityResolution.Unmatched,
-            1 => IdentityResolution.At(named[0]),
+            [] => IdentityResolution.Unmatched,
+            [var only] => IdentityResolution.At(only),
             _ => IdentityResolution.Ambiguous,
         };
-    }
 
     // Each kind has its own identity table and indexed column; no table is reachable from another
     // kind's entity without a navigation walk.
-    private IQueryable<CarriedIdentity> CarriedBy(WhisparrEntityKind kind, int coveId)
+    private IQueryable<CarriedIdentity> CarriedBy(WhisparrEntityKind kind, IReadOnlyList<int> coveIds)
         => kind switch
         {
             WhisparrEntityKind.Studio => db.Set<StudioRemoteId>()
-                .Where(row => row.StudioId == coveId)
-                .Select(row => new CarriedIdentity(row.Endpoint, row.RemoteId)),
+                .Where(row => coveIds.Contains(row.StudioId))
+                .Select(row => new CarriedIdentity(row.StudioId, row.Endpoint, row.RemoteId)),
             WhisparrEntityKind.Performer => db.Set<PerformerRemoteId>()
-                .Where(row => row.PerformerId == coveId)
-                .Select(row => new CarriedIdentity(row.Endpoint, row.RemoteId)),
+                .Where(row => coveIds.Contains(row.PerformerId))
+                .Select(row => new CarriedIdentity(row.PerformerId, row.Endpoint, row.RemoteId)),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };
 
-    private sealed record CarriedIdentity(string Endpoint, string RemoteId);
+    private sealed record CarriedIdentity(int CoveId, string Endpoint, string RemoteId);
 }

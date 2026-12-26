@@ -21,7 +21,7 @@ internal sealed class LibraryPathCheck(
     ReportedRootCache rootCache,
     FolderAgreementCache agreementCache,
     FolderAddressPort addressing,
-    CoveLibraryPort library)
+    LibraryRoots libraryRoots)
 {
     // Within the tree, so the host's scan, which the tree's ignore file keeps out, never sees it.
     private const string ProbePrefix = ".setup-probe-";
@@ -51,7 +51,7 @@ internal sealed class LibraryPathCheck(
 
         var target = new FolderAddressTarget(binding, instance);
         var readings = new List<AddressedFolder>();
-        foreach (var coveRoot in library.ReadLibraryRoots())
+        foreach (var coveRoot in libraryRoots.Read())
         {
             readings.Add(await addressing.AgreedRootAsync(target, coveRoot, ct).ConfigureAwait(false));
         }

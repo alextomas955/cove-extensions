@@ -9,7 +9,7 @@ internal static class PathText
 {
     // Not the platform's separator. These paths are a Linux container's whichever machine this code
     // runs on, so taking it from the running process would answer differently in a test.
-    private const string Separator = "/";
+    internal const string Separator = "/";
 
     /// <summary>Whether <paramref name="path"/> is the root itself or sits under it.</summary>
     /// <remarks>

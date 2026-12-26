@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
@@ -171,7 +172,6 @@ internal static class ReflectOwnedJob
         var scenes = new SceneTreeLinking(
             aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
         var entity = new MonitoredEntity(kind, coveId);
-        var anyFolder = false;
         var anyScene = false;
 
         try
@@ -183,8 +183,7 @@ internal static class ReflectOwnedJob
                 .WithCancellation(ct)
                 .ConfigureAwait(false))
             {
-                anyFolder = true;
-                if (row is not { RemoteId: { } remoteId, Folder: { } folder })
+                if (row is not { RemoteId: var remoteId, Folder: { } folder })
                 {
                     continue;
                 }
@@ -196,6 +195,13 @@ internal static class ReflectOwnedJob
             }
 
             tally.Add(await aimed.ListPerformers(entity, ct).ConfigureAwait(false));
+
+            if (!anyScene
+                && await services.GetRequiredService<EntityFolderPort>()
+                    .FilesOf(kind, coveId).AnyAsync(ct).ConfigureAwait(false))
+            {
+                tally.Add(Untaken with { NoIdentifiedScene = true });
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -206,7 +212,7 @@ internal static class ReflectOwnedJob
             return tally.Total with { Ending = RunEnding.StoppedAnswering };
         }
 
-        return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
+        return tally.Total;
     }
 
     // A scene naming no file is placed by the folder its first file sits in, as an entity's run places

@@ -1,7 +1,7 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Addressing;
 
@@ -12,14 +12,14 @@ namespace WhisparrSync.Addressing;
 /// nothing, so opening the page neither records a refusal nor clears one.
 /// </remarks>
 internal sealed class LibraryPathReader(
-    WhisparrAccess whisparr, CoveLibraryPort library, FolderAddressPort addressing)
+    WhisparrAccess whisparr, LibraryRoots libraryRoots, FolderAddressPort addressing)
 {
     public async Task<FolderAgreementView> ReadAsync(CancellationToken ct)
     {
         var stored = (await whisparr.Options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings;
 
         // Two library paths that differ only by a trailing separator are one folder.
-        var roots = library.ReadLibraryRoots()
+        var roots = libraryRoots.Read()
             .DistinctBy(ImportRootRefusals.NormaliseRoot, StringComparer.Ordinal)
             .ToList();
         var known = roots.Select(ImportRootRefusals.NormaliseRoot).ToHashSet(StringComparer.Ordinal);

@@ -12,12 +12,12 @@ namespace WhisparrSync.Library;
 // and the host, so a page of badges that drew nothing leaves a trace.
 internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<LibraryStatusPort> log)
 {
-    // Costs one read for the whole page, bounded by the caller's set and never by what the instance
-    // holds; a card the library names no usable identifier for is not asked about. The instance
-    // arrives per call, not per construction: the connection is a stored setting, so an instance
-    // held from construction would predate it. A dropped read is reported apart from the readings, a
-    // card the instance answered and established nothing about looking exactly like one whose read
-    // dropped. Dropped is why, and None where every read answered.
+    // Costs one query and one request for the whole page, bounded by the caller's set and never by what
+    // the instance holds; a card the library names no usable identifier for is not asked about. The
+    // instance arrives per call, not per construction: the connection is a stored setting, so an
+    // instance held from construction would predate it. A dropped read is reported apart from the
+    // readings, a card the instance answered and established nothing about looking exactly like one
+    // whose read dropped. Dropped is why, and None where every read answered.
     public async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadEntityCardsAsync(
             WhisparrInstance reading,
@@ -27,27 +27,22 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
     {
-        var named = new List<(int CoveId, string? ForeignId)>(coveIds.Count);
-        foreach (var coveId in coveIds)
-        {
-            var identity = await identities.ResolveAsync(kind, coveId, source, ct)
-                .ConfigureAwait(false);
-            named.Add((coveId, identity.ForeignId));
-        }
+        var named = await identities.ResolveEachAsync(kind, coveIds, source, ct).ConfigureAwait(false);
 
-        List<string> asked = [.. named.Select(row => row.ForeignId).OfType<string>().Distinct()];
+        List<string> asked =
+            [.. coveIds.Select(coveId => named[coveId].ForeignId).OfType<string>().Distinct()];
         var (held, dropped) = await BatchedAsync(
                 binding, asked, () => reading.ReadHeldEntitiesAsync(kind, asked, ct), ct)
             .ConfigureAwait(false);
 
         var rows = new List<LibraryStatusRow>(coveIds.Count);
-        foreach (var (coveId, foreignId) in named)
+        foreach (var coveId in coveIds)
         {
             // A library naming no single identifier in the connected namespace answers null rather
             // than a state: no state in the vocabulary means "cannot be asked about".
             rows.Add(new LibraryStatusRow(
                 coveId,
-                foreignId is null ? null : EntityReading(held, foreignId)));
+                named[coveId].ForeignId is { } foreignId ? EntityReading(held, foreignId) : null));
         }
 
         return (rows, dropped);

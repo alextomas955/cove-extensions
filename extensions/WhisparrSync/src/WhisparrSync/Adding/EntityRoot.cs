@@ -1,9 +1,9 @@
+using Cove.Core.Entities;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
@@ -11,9 +11,8 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
 
-/// <summary>How many files of what is being added are under one folder of the library.</summary>
-internal delegate Task<int> CountFilesUnder(
-    EntityFolderPort files, string folder, bool ignoreCase, CancellationToken ct);
+/// <summary>The library's files of what is being added.</summary>
+internal delegate IQueryable<VideoFile> FilesToAdd(EntityFolderPort files);
 
 /// <summary>What an add names, with its root folder chosen among the offered ones.</summary>
 internal delegate Task<AddDefaultsResolution> ChooseRoot(
@@ -39,28 +38,27 @@ internal delegate Task<AddDefaultsResolution> ChooseRoot(
 internal sealed class EntityRoot(
     EntityFolderPort files,
     FolderAddressPort addressing,
-    CoveLibraryPort library,
+    LibraryRoots libraryRoots,
     IExtensionServiceScopeFactory scopes)
 {
-    internal static CountFilesUnder FilesOfEntity(WhisparrEntityKind kind, int coveId)
-        => (files, folder, ignoreCase, ct) => files.FilesUnderAsync(kind, coveId, folder, ignoreCase, ct);
+    internal static FilesToAdd FilesOfEntity(WhisparrEntityKind kind, int coveId)
+        => files => files.FilesOf(kind, coveId);
 
-    internal static CountFilesUnder FilesOfVideo(int videoId)
-        => (files, folder, ignoreCase, ct) => files.VideoFilesUnderAsync(videoId, folder, ignoreCase, ct);
+    internal static FilesToAdd FilesOfVideo(int videoId) => files => files.FilesOf(videoId);
 
     // For a request. Cove's per-principal query filters answer a reader with the rows that reader can
     // see, so a count taken as the caller would report an entity that holds files as holding none, and
     // the add would go to the wrong root with no error.
     // The refusals are recorded because the settings page asks for a folder's path, or for a scanned
     // video in it, only where a check or an add needed the folder.
-    internal ChooseRoot InASystemScope(FolderAddressTarget target, CountFilesUnder countUnder)
+    internal ChooseRoot InASystemScope(FolderAddressTarget target, FilesToAdd filesOf)
         => async (runWide, offered, ct) =>
         {
             var readings = new List<AddressedFolder>();
             var composed = await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
                 services => services.GetRequiredService<EntityRoot>()
-                    .ComposeAsync(target, countUnder, runWide, offered, readings, ct))
+                    .ComposeAsync(target, filesOf, runWide, offered, readings, ct))
                 .ConfigureAwait(false);
 
             await OutboundRefusalProjector.RecordAsync(
@@ -77,25 +75,26 @@ internal sealed class EntityRoot(
     // For a job, which reads as System already. Its root readings are not filed: an add-all-missing
     // run's roots were filed when the route enqueued it, and a bulk monitor files what its own linking
     // pass reads. A selection's run and a whole-catalogue run file none.
-    internal ChooseRoot InThisScope(FolderAddressTarget target, CountFilesUnder countUnder)
-        => (runWide, offered, ct) => ComposeAsync(target, countUnder, runWide, offered, readings: null, ct);
+    internal ChooseRoot InThisScope(FolderAddressTarget target, FilesToAdd filesOf)
+        => (runWide, offered, ct) => ComposeAsync(target, filesOf, runWide, offered, readings: null, ct);
 
     // The root holding most of the entity's files, with no threshold. A tie takes the root the host's
     // configured order names first, so two runs over one configuration choose the same root. No file
     // is moved and nothing is imported into it.
     private async Task<AddDefaultsResolution> ComposeAsync(
         FolderAddressTarget target,
-        CountFilesUnder countUnder,
+        FilesToAdd filesOf,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> offered,
         List<AddressedFolder>? readings,
         CancellationToken ct)
     {
+        var toAdd = filesOf(files);
         string? chosen = null;
         var atChosen = 0;
-        foreach (var coveRoot in library.ReadLibraryRoots())
+        foreach (var coveRoot in libraryRoots.Read())
         {
-            var count = await countUnder(files, coveRoot, false, ct).ConfigureAwait(false);
+            var count = await EntityFolderPort.CountUnderAsync(toAdd, coveRoot, false, ct).ConfigureAwait(false);
 
             // Strictly greater, so the first root of a tie keeps the choice.
             if (count > atChosen)
@@ -119,7 +118,7 @@ internal sealed class EntityRoot(
         }
 
         return await AtTheRootFolderHoldingMostAsync(
-                chosen, atChosen, agreed, runWide, offered, countUnder, ct)
+                chosen, atChosen, agreed, runWide, offered, toAdd, ct)
             .ConfigureAwait(false);
     }
 
@@ -127,13 +126,13 @@ internal sealed class EntityRoot(
     // file is placed at the top of the library root.
     //
     // One count per root folder inside the library root, and none where there is no such folder.
-    private async Task<AddDefaultsResolution> AtTheRootFolderHoldingMostAsync(
+    private static async Task<AddDefaultsResolution> AtTheRootFolderHoldingMostAsync(
         string coveRoot,
         int atCoveRoot,
         string agreed,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> offered,
-        CountFilesUnder countUnder,
+        IQueryable<VideoFile> toAdd,
         CancellationToken ct)
     {
         string[] instanceRoots = [.. offered.Select(one => one.Path)];
@@ -155,7 +154,9 @@ internal sealed class EntityRoot(
                         PathText.PrefixOf(rootFolder),
                         StringComparison.OrdinalIgnoreCase));
                 under.Add((
-                    rootFolder, await countUnder(files, inLibrary, ignoreCase, ct).ConfigureAwait(false)));
+                    rootFolder,
+                    await EntityFolderPort.CountUnderAsync(toAdd, inLibrary, ignoreCase, ct)
+                        .ConfigureAwait(false)));
             }
         }
 
