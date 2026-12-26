@@ -12,8 +12,9 @@ import {
   MISSING_UNMONITOR_ALL,
   MONITOR_ALL_HAS_NOTHING_TO_MARK,
   MONITOR_ALL_LIST_NOT_READ,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
+} from "./missingCopy";
+import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import type { MarkAllVerb, MissingRun } from "./missingRunLogic";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { MissingPageView } from "../wire";
 
@@ -26,12 +27,18 @@ afterEach(cleanup);
 interface Over {
   catalogueSize?: number;
   view?: Partial<MissingPageView>;
-  runUnderWay?: boolean;
+  running?: MissingRun;
   read?: AsyncRead;
   noCatalogue?: boolean;
   pageIsOutgoing?: boolean;
   onRefresh?: () => void;
 }
+
+const RUN: MissingRun = {
+  kind: "everything",
+  verb: "monitor",
+  narrowing: { q: "", filters: {} },
+};
 
 function mountActions(...drawn: Parameters<typeof actions>) {
   return render(actions(...drawn));
@@ -39,47 +46,42 @@ function mountActions(...drawn: Parameters<typeof actions>) {
 
 function actions(
   over: Over = {},
-  onMonitorAll: () => void = () => undefined,
+  onMarkAll: (verb: MarkAllVerb) => void = () => undefined,
   setupReason: string | null = null,
-  onUnmonitorAll: () => void = () => undefined,
 ) {
   return (
     <MissingListActions
       onRefresh={over.onRefresh ?? (() => undefined)}
-      onMonitorAll={onMonitorAll}
-      onUnmonitorAll={onUnmonitorAll}
+      onMarkAll={onMarkAll}
       setupReason={setupReason}
-      runUnderWay={over.runUnderWay ?? false}
-      read={over.read ?? READ}
-      pageIsOutgoing={over.pageIsOutgoing ?? false}
+      running={over.running ?? null}
+      list={{
+        read: over.read ?? READ,
+        pageIsOutgoing: over.pageIsOutgoing ?? false,
+        page:
+          over.noCatalogue === true
+            ? null
+            : { ...missingPage(), catalogueSize: over.catalogueSize ?? 0, ...over.view },
+      }}
       provider="StashDB"
-      catalogue={
-        over.noCatalogue === true
-          ? undefined
-          : {
-              ...missingPage(),
-              catalogueSize: over.catalogueSize ?? 0,
-              ...over.view,
-            }
-      }
     />
   );
 }
 
 test("the whole-catalogue control confirms with the catalogue's own figure before it sends", async () => {
   const user = userEvent.setup();
-  const started: number[] = [];
-  mountActions({ catalogueSize: 665 }, () => started.push(1));
+  const sent: MarkAllVerb[] = [];
+  mountActions({ catalogueSize: 665 }, (verb) => sent.push(verb));
 
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
 
   const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
   expect(dialog.textContent).toContain("all 665 scenes in this list");
   expect(dialog.textContent).toContain("downloads each one when your indexers offer it");
-  expect(started).toEqual([]);
+  expect(sent).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_MONITOR_ALL }));
-  expect(started).toEqual([1]);
+  expect(sent).toEqual(["monitor"]);
 });
 
 // Whisparr cannot be told which of the listed scenes the reader has, so it downloads them again.
@@ -112,14 +114,8 @@ test.each([
 
 test("unmonitor all confirms with its own sentence and sends only the unmonitor", async () => {
   const user = userEvent.setup();
-  const monitored: number[] = [];
-  const unmonitored: number[] = [];
-  mountActions(
-    { catalogueSize: 665 },
-    () => monitored.push(1),
-    null,
-    () => unmonitored.push(1),
-  );
+  const sent: MarkAllVerb[] = [];
+  mountActions({ catalogueSize: 665 }, (verb) => sent.push(verb));
 
   await user.click(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL }));
 
@@ -127,24 +123,23 @@ test("unmonitor all confirms with its own sentence and sends only the unmonitor"
   expect(dialog.textContent).toContain(
     "Whisparr stops monitoring all 665 scenes in this list, across every page. Nothing is deleted.",
   );
-  expect(unmonitored).toEqual([]);
+  expect(sent).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_UNMONITOR_ALL }));
-  expect(unmonitored).toEqual([1]);
-  expect(monitored).toEqual([]);
+  expect(sent).toEqual(["unmonitor"]);
 });
 
 test("cancelling the confirmation sends nothing", async () => {
   const user = userEvent.setup();
-  const started: number[] = [];
-  mountActions({ catalogueSize: 665 }, () => started.push(1));
+  const sent: MarkAllVerb[] = [];
+  mountActions({ catalogueSize: 665 }, (verb) => sent.push(verb));
 
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
   const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(started).toEqual([]);
+  expect(sent).toEqual([]);
 });
 
 // A refused read answers size 0 as well, so the size alone would call an unread list empty.
@@ -183,7 +178,7 @@ test.each([
 
 // A second run over the same list would overlap the one still marking it.
 test("both whole-catalogue controls wait while a run this browser started is still going", () => {
-  mountActions({ catalogueSize: 12, runUnderWay: true });
+  mountActions({ catalogueSize: 12, running: RUN });
 
   for (const label of [MISSING_MONITOR_ALL, MISSING_UNMONITOR_ALL]) {
     const control = screen.getByRole("button", { name: `${label}. ${WAITING_FOR_WHISPARR}` });

@@ -6,8 +6,8 @@
  */
 import type { CriterionDefinition, FindFilter } from "@cove/runtime/components";
 
-import { SORT_BY_RELEASE_DATE, SORT_BY_TITLE } from "../common/ui/copy";
 import type { MissingFacetMenu } from "../wire";
+import { SORT_BY_RELEASE_DATE, SORT_BY_TITLE } from "./missingCopy";
 import type { MissingView } from "./missingUrlLogic";
 
 const RELEASE = "release";

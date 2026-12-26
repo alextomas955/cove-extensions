@@ -1,0 +1,293 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  missingPage,
+  monitoringRefused,
+  monitoringView,
+  SETUP_READY,
+  setupFailing,
+  SOURCE_UNREACHABLE,
+} from "../common/lib/testAnswers";
+import { withQueryClient } from "../common/lib/testQueryClient";
+import type { Sent } from "../common/lib/testRoutes";
+import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
+import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
+import {
+  addProgress,
+  advance,
+  canStillGrow,
+  CARD,
+  fakeClock,
+  lastRead,
+  MISSING,
+  monitorTheSelection,
+  selectionBar,
+  studioNotAsked,
+  tabOver,
+} from "./testMissingTab";
+import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
+
+vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
+vi.mock("@cove/runtime/components", () => import("./testCoveList"));
+
+beforeEach(() => {
+  resetHost();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  window.history.replaceState({}, "", "/");
+});
+
+// The server holds the instance's list between page reads. Refresh is the read that asks for it
+// again, so the server answers it with the list as it has grown since.
+test("Refresh reads the instance's list again, and the first read takes the held one", async () => {
+  const arriving = {
+    cards: [CARD],
+    catalogueSize: 12,
+    providerCatalogueCount: 1205,
+  };
+  tabOver(missingPage({ ...arriving, instanceCatalogueCount: 340 }));
+  onRoute("GET", MISSING, (call) =>
+    missingPage({
+      ...arriving,
+      instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+    }),
+  );
+
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
+});
+
+// After Whisparr comes back, the setup reading and the monitoring read still hold the answers from
+// while it was down. The server answers every read from a held setup reading that found Whisparr
+// unreachable, so the setup is read again before the list.
+test("Refresh reads the setup again, then the list and the entity's monitoring", async () => {
+  tabOver(
+    missingPage(),
+    "allScenes",
+    "/studios/7",
+    setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "unreachable",
+      agreement: null,
+    }),
+  );
+  answerSetupReadAgain(SETUP_READY);
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
+  });
+  expect(screen.getByRole("note").textContent).toBe(
+    "Cove could not reach Whisparr. Check that Whisparr is running.",
+  );
+  const before = hostCalls.length;
+
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
+  });
+  expect(
+    hostCalls
+      .slice(before)
+      .map((call) => `${call.method} ${call.route}`)
+      .sort(),
+  ).toEqual([
+    "GET entity/studio/7/missing",
+    "GET entity/studio/7/monitoring",
+    "POST setup/read-again",
+  ]);
+  expect(hostCalls[before]?.route).toBe("setup/read-again");
+});
+
+const ARRIVING = {
+  cards: [CARD],
+  catalogueSize: 12,
+  providerCatalogueCount: 1205,
+};
+
+test("reads the list again on its own, from the instance, while Whisparr is still adding scenes", async () => {
+  fakeClock();
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
+  onRoute("GET", MISSING, (call) =>
+    missingPage({
+      ...ARRIVING,
+      instanceCatalogueCount: call.query.get("fresh") === "true" ? 600 : 340,
+    }),
+  );
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
+
+  await advance(15_000);
+
+  expect(await screen.findByText(addProgress("600", "1,205"))).toBeDefined();
+});
+
+// One exclusion in Whisparr keeps its list short of the source's count for good, so a count that
+// stops moving is taken as final rather than as scenes still to come.
+test("stops reading once the count stops moving, and says excluded scenes are not added", async () => {
+  fakeClock();
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 1204 }));
+  expect(await screen.findByText(canStillGrow("1,204", "1,205"))).toBeDefined();
+
+  for (let read = 0; read < 8; read++) await advance(15_000);
+
+  expect(
+    await screen.findByText(
+      "Whisparr has 1,204 of about 1,205 scenes for this studio. It does not add scenes that are on its Import List Exclusions.",
+    ),
+  ).toBeDefined();
+  const reads = callsTo("GET", MISSING).length;
+  await advance(60_000);
+  expect(callsTo("GET", MISSING)).toHaveLength(reads);
+});
+
+test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
+  const onePage = missingPage({
+    cards: [CARD],
+    catalogueSize: 1,
+  });
+  tabOver(onePage);
+  onRoute("GET", MISSING, (call) =>
+    call.query.get("fresh") === "true" ? errorAnswer(500) : onePage,
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(
+    await screen.findByText(
+      "Cove could not read this again. These are the last values it read. Select Refresh to try again.",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(CARD.title)).toBeDefined();
+});
+
+test("the tab of a performer's page reads that performer's list", async () => {
+  onRoute("GET", "entity/performer/7/missing", missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("GET", "entity/performer/7/monitoring", monitoringView({ monitored: true }));
+  render(
+    withQueryClient(
+      <WhisparrPerformerMissingTab entityId={7} />,
+      createSetupQueryClient(SETUP_READY),
+    ),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+});
+
+// A page that lands takes away why the run did not start, so a read on the interval would remove a
+// sentence the reader has not yet read.
+test("why a run did not start stays while Whisparr is still adding scenes", async () => {
+  fakeClock();
+  const user = userEvent.setup();
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340, providerName: "a source" }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, SOURCE_UNREACHABLE);
+  await monitorTheSelection(user);
+  const reason = "Cove could not reach a source. Select Refresh to try again.";
+  await within(selectionBar()).findByText(reason);
+  const reads = callsTo("GET", MISSING).length;
+
+  await advance(30_000);
+
+  expect(callsTo("GET", MISSING)).toHaveLength(reads);
+  expect(within(selectionBar()).getByText(reason)).toBeDefined();
+});
+
+// Monitoring the studio from the page's header asks Whisparr for its scenes. A reading that failed
+// says neither, and nobody asked for anything.
+test.each<[string, Sent<EntityMonitoringView>, string[]]>([
+  [
+    "follows the scenes once Whisparr reads them in",
+    monitoringView({ monitored: true, readsCatalogue: true }),
+    ["Whisparr is adding scenes"],
+  ],
+  ["follows nothing where that reading failed", monitoringRefused("didNotReachWhisparr"), []],
+])("%s", async (_, answered, headings) => {
+  tabOver(missingPage({ cards: [CARD], instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
+  studioNotAsked();
+  answerSetupReadAgain();
+  await screen.findByRole("region", { name: "This list is incomplete" });
+
+  onRoute("GET", "entity/studio/7/monitoring", answered);
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("region", { name: "This list is incomplete" })).toBeNull();
+  });
+  expect(screen.queryAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual(
+    headings,
+  );
+});
+
+test("the list is read by itself once the studio was added in Whisparr", async () => {
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ present: false }));
+  onRoute("GET", MISSING, missingPage({ refusal: "entityNotInWhisparr" }));
+  const client = createSetupQueryClient();
+  render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
+  await screen.findByRole("button", { name: "Add to Whisparr…" });
+
+  onRoute("GET", MISSING, missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ readsCatalogue: false }));
+  await act(() =>
+    client.refetchQueries({
+      queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 7 } }),
+    }),
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
+  expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBe("true");
+});
+
+// Cove's server holds Whisparr's list so that a page turn costs no read of Whisparr.
+test("once the count stops moving, a page turn reads the held list", async () => {
+  fakeClock();
+  tabOver(missingPage({ ...ARRIVING, catalogueSize: 80, instanceCatalogueCount: 1204 }));
+  await screen.findByText(canStillGrow("1,204", "1,205"));
+  for (let read = 0; read < 9; read++) await advance(15_000);
+  expect(callsTo("GET", MISSING).at(-1)?.query.get("fresh")).toBe("true");
+
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+
+  await waitFor(() => {
+    expect(lastRead()).toBe("page=2&perPage=40");
+  });
+});
+
+test("a Refresh whose read of Whisparr fails asks Whisparr again on the retry", async () => {
+  const user = userEvent.setup();
+  let reads = 0;
+  tabOver(missingPage());
+  answerSetupReadAgain();
+  onRoute("GET", MISSING, () => {
+    reads += 1;
+    return reads === 2 ? errorAnswer(503) : missingPage({ cards: [CARD], catalogueSize: 80 });
+  });
+  await screen.findByText(CARD.title);
+
+  await user.click(screen.getByRole("button", { name: "Refresh" }));
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(3);
+  });
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  await waitFor(() => {
+    expect(callsTo("GET", MISSING)).toHaveLength(4);
+  });
+
+  expect(callsTo("GET", MISSING).map((call) => call.query.get("fresh"))).toEqual([
+    null,
+    "true",
+    "true",
+    null,
+  ]);
+});

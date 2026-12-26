@@ -71,10 +71,11 @@ function completedRun(
 export function followedRun(
   jobId: string | null,
   { data, isError }: Pick<UseQueryResult<BulkJobStatus, unknown>, "data" | "isError">,
+  isSearch = false,
 ): Run | null {
   if (jobId === null) return null;
   if (isError) return runOf(null);
-  return data === undefined ? { kind: "underWay", queued: false } : runOf(data);
+  return data === undefined ? { kind: "underWay", queued: false } : runOf(data, isSearch);
 }
 
 /** How an ended run went wrong, or null where it did not. Red is for a run that failed alone. */

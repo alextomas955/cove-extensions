@@ -50,7 +50,7 @@ async function readCoveLinks(): Promise<boolean> {
  * trace. A setup refusal names which check failed only in its text, so its sentence names none. A
  * selection over a limit is never sent, because the panel offers no row that would send it.
  */
-export function selectionRefusalSentence(refusal: unknown): string {
+function selectionRefusalSentence(refusal: unknown): string {
   return isSetupRefusal(refusal) ? SETUP_INCOMPLETE_REFUSED : RUN_WAS_NOT_STARTED;
 }
 

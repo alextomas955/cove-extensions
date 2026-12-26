@@ -1,6 +1,6 @@
 /** One scene's data layer: the only place that reads what Whisparr holds for a video. */
 import { useCallback } from "react";
-import { QueryObserver, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
   whisparrSyncExcludeScene,
@@ -18,7 +18,7 @@ import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
 import { followedRun, type Run } from "../common/lib/run";
-import { followRunOptions } from "../common/lib/runCompletion";
+import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -92,11 +92,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // here because the reader can leave the video first, which takes the hooks below away.
     onSuccess: ({ jobId: started }) => {
       if (started === null) return;
-      const stop = new QueryObserver(queryClient, followRunOptions(started)).subscribe((read) => {
-        if (followedRun(started, read)?.kind === "underWay") return;
-        stop();
-        markStale();
-      });
+      whenFollowedRunEnds(queryClient, started, markStale);
     },
     onError: rereadSetup,
   });

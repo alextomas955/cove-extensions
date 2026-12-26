@@ -6,7 +6,7 @@
  * again once it has stopped, and reading it before then reports a state the next entity is about to
  * leave.
  */
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, QueryObserver, type QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@cove-extensions/ui-shared/extensionRequest";
 
 import {
@@ -15,6 +15,7 @@ import {
   type BulkJobState,
   type BulkJobStatus,
 } from "../../wire";
+import { followedRun } from "./run";
 
 /** The states a run stops in. Total by type, so a state added to the wire enum fails this build. */
 const STOPPED: Record<BulkJobState, boolean> = {
@@ -70,6 +71,22 @@ export function followRunOptions(
         state.status === "error" || (state.data !== undefined && runHasStopped(state.data.status));
       return over ? false : delayMs(state.dataUpdateCount);
     },
+  });
+}
+
+/**
+ * Calls `act` once the run that `followRunOptions` follows is over, also where the page that started
+ * it is gone by then.
+ */
+export function whenFollowedRunEnds(
+  queryClient: QueryClient,
+  jobId: string,
+  act: () => void,
+): void {
+  const stop = new QueryObserver(queryClient, followRunOptions(jobId)).subscribe((read) => {
+    if (followedRun(jobId, read)?.kind === "underWay") return;
+    stop();
+    act();
   });
 }
 

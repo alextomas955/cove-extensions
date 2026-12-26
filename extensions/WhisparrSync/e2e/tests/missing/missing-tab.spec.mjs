@@ -2,7 +2,7 @@
 // requests leaves on the instance, and Cove's own pager over its list.
 import { randomUUID } from "node:crypto";
 
-import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { expect, seedCovePerformer, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";

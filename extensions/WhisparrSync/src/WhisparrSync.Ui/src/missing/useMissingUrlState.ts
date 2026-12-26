@@ -2,8 +2,8 @@
  * The catalogue tab's view, kept in the page URL. The tab shell mounts this hook once and hands
  * the view to the controls under it.
  *
- * Hand-built because neither the host's detail-tab URL hook nor its router location module is
- * exported to extensions.
+ * Cove's own `useListUrlState` does not fit. Cove does not export it to extensions, and it writes
+ * plain keys such as `q` and `page`, which Cove deletes from the address on every change of tab.
  */
 import { useCallback, useEffect, useState } from "react";
 
