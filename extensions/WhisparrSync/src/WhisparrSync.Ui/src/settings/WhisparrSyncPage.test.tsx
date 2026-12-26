@@ -12,6 +12,7 @@ import {
   HEALTHY,
   NOTHING_COUNTED,
   permissionDenial,
+  savedAs,
   setupFailing,
   STORED_SETTINGS,
   WHISPARR_VERSION,
@@ -38,7 +39,7 @@ beforeEach(() => {
   resetHost();
   answerSetup();
   onRoute("GET", "settings", STORED_SETTINGS);
-  onRoute("PUT", "settings", STORED_SETTINGS);
+  onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   onRoute("GET", "callback/status", CALLBACK);
   onRoute("GET", "whisparr-health", HEALTHY);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
@@ -347,7 +348,7 @@ test("a first run asks for the connection in the first of three steps, and Conne
   onRoute("POST", "connection/test", () => answer.promise);
   onRoute("PUT", "settings", () => {
     onRoute("GET", "settings", STORED_SETTINGS);
-    return STORED_SETTINGS;
+    return savedAs(STORED_SETTINGS);
   });
   onRoute("POST", "callback/register", CALLBACK);
 
@@ -395,7 +396,7 @@ test("a first run where connecting can turn on Cove's sign-in says so above Conn
   onRoute("POST", "connection/test", CONNECTED);
   onRoute("PUT", "settings", () => {
     onRoute("GET", "settings", STORED_SETTINGS);
-    return STORED_SETTINGS;
+    return savedAs(STORED_SETTINGS);
   });
   onRoute("POST", "callback/register", CALLBACK);
   onRoute("GET", "settings", NOTHING_STORED);
@@ -500,7 +501,7 @@ test("clearing the stored key returns to a first run that claims no connection",
       connection: { ...STORED_SETTINGS.connection, keyIsSet: false },
     };
     onRoute("GET", "settings", view);
-    return view;
+    return savedAs(view);
   });
 
   await user.click(screen.getByRole("button", { name: "Clear stored key" }));

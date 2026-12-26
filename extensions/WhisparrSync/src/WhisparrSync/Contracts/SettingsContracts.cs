@@ -82,8 +82,9 @@ public sealed record WhisparrSyncConnectionSaveRequest(
 /// leaves that value alone. A blank <c>WebAddress</c> or <c>RootFolder</c> clears it, and so does a
 /// <c>QualityProfile</c> whose id is below one.
 /// <para>
-/// A save that changes the address clears the quality profile and the root folder and does not read
-/// the ones it carries, because they were chosen from another instance's lists.
+/// <c>AddChoicesAddress</c> is the address <see cref="AddChoicesView"/> carried beside the lists the
+/// <c>QualityProfile</c> or the <c>RootFolder</c> was chosen from. Neither is stored or cleared where
+/// this save leaves another address stored. A save that changes the address clears the stored ones.
 /// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsSaveRequest(
@@ -93,4 +94,14 @@ public sealed record WhisparrSyncSettingsSaveRequest(
     bool? LinkAfterScan = null,
     PerformersInWhisparr? PerformersInWhisparr = null,
     QualityProfileChoice? QualityProfile = null,
-    string? RootFolder = null);
+    string? RootFolder = null,
+    string? AddChoicesAddress = null);
+
+/// <summary>What one settings save left stored.</summary>
+/// <remarks>
+/// <c>AddChoicesRefused</c> says that the save's quality profile and root folder were not taken,
+/// because they were chosen from the lists of another Whisparr than the one now stored. Everything
+/// else in the save is stored.
+/// </remarks>
+public sealed record WhisparrSyncSettingsSaveResult(
+    WhisparrSyncSettingsView Settings, bool AddChoicesRefused);

@@ -146,7 +146,7 @@ public sealed partial class WhisparrSync
                     .ConfigureAwait(false))
             : new ForbiddenProblem();
 
-    internal static async Task<Results<Ok<WhisparrSyncSettingsView>, ForbiddenProblem>> SaveSettingsAsync(
+    internal static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
         WhisparrAccess whisparr,
@@ -201,7 +201,9 @@ public sealed partial class WhisparrSync
         }
 
         return TypedResults.Ok(
-            await ProjectSettingsAsync(persisted, whisparr.Credentials, ct).ConfigureAwait(false));
+            new WhisparrSyncSettingsSaveResult(
+                await ProjectSettingsAsync(persisted, whisparr.Credentials, ct).ConfigureAwait(false),
+                SettingsProjector.ChoosesFromAnotherWhisparr(request, addressBefore)));
     }
 
     // The configure tier, which is what Cove's own bulk extension-data route already requires to

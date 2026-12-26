@@ -17,6 +17,7 @@ import {
   CONNECTED,
   monitoringView,
   NOTHING_COUNTED,
+  savedAs,
   SETUP_READY,
   STORED_SETTINGS,
 } from "../common/lib/testAnswers";
@@ -27,7 +28,7 @@ import {
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
   type ConnectionTestView,
-  type WhisparrSyncSettingsView,
+  type WhisparrSyncSettingsSaveResult,
 } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -133,16 +134,18 @@ test("a save that writes the connection makes the sections read again, and one t
   // An entity page's answer, held in the cache from a visit before the settings page.
   const entityKey = whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 7 } });
   client.setQueryData(entityKey, monitoringView({ monitored: true }));
-  onRoute("PUT", "settings", (call): WhisparrSyncSettingsView =>
-    call.body !== null &&
-    typeof call.body === "object" &&
-    "connection" in call.body &&
-    call.body.connection !== null
-      ? {
-          ...STORED_SETTINGS,
-          connection: { ...STORED_SETTINGS.connection, address: "http://moved:6969" },
-        }
-      : { ...STORED_SETTINGS, upgradeBehavior: "replace" },
+  onRoute("PUT", "settings", (call) =>
+    savedAs(
+      call.body !== null &&
+        typeof call.body === "object" &&
+        "connection" in call.body &&
+        call.body.connection !== null
+        ? {
+            ...STORED_SETTINGS,
+            connection: { ...STORED_SETTINGS.connection, address: "http://moved:6969" },
+          }
+        : { ...STORED_SETTINGS, upgradeBehavior: "replace" },
+    ),
   );
 
   act(() => {
@@ -401,7 +404,7 @@ test("asking for a removal drops a typed key", async () => {
 
 test("a typed web address is the one a save sends", async () => {
   const hook = await mount();
-  onRoute("PUT", "settings", { ...STORED_SETTINGS, webAddress: "http://localhost:6969" });
+  onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
 
   act(() => {
     hook.result.current.editWebAddress("http://localhost:6969");
@@ -418,7 +421,7 @@ test("a typed web address is the one a save sends", async () => {
 
 test("a setting changed while a save is in flight stays unsaved once the save lands", async () => {
   const hook = await mount();
-  const saved = Promise.withResolvers<WhisparrSyncSettingsView>();
+  const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
   onRoute("PUT", "settings", () => saved.promise);
   act(() => {
     hook.result.current.editWebAddress("http://localhost:6969/");
@@ -433,7 +436,7 @@ test("a setting changed while a save is in flight stays unsaved once the save la
   act(() => {
     hook.result.current.editBehavior("replace");
   });
-  saved.resolve({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" });
+  saved.resolve(savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
 
   await waitFor(() => {
     expect(hook.result.current.save).toEqual({ status: "saved" });
@@ -457,7 +460,7 @@ test("a setting saved elsewhere is not put back by a save of another one", async
   await waitFor(() => {
     expect(hook.result.current.draft.performersInWhisparr).toBe("hiddenByWhisparr");
   });
-  onRoute("PUT", "settings", STORED_SETTINGS);
+  onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   act(() => {
     hook.result.current.saveDraft();
   });
@@ -633,7 +636,7 @@ test.each([
   ],
 ])("an edit to %s clears the report of the last save", async (_name, edit) => {
   const hook = await mount();
-  onRoute("PUT", "settings", STORED_SETTINGS);
+  onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   act(() => {
     hook.result.current.editBehavior("replace");
   });

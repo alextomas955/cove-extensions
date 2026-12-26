@@ -9,8 +9,7 @@ namespace WhisparrSync.Monitoring;
 // run-wide value, but the root does not: registering an entity where none of its files sit leaves
 // the instance holding an entry that can never link anything. An entity owning no file takes the
 // run-wide root, since it has nothing to derive one from, and is refused where that root was chosen
-// and is gone. No folder is composed: folders are built
-// for scenes.
+// and is gone. No folder is composed: folders are built for scenes.
 //
 // Cove stores no path on a studio, so the root is counted from the entity's files and only then
 // resolved to an instance root.
@@ -18,7 +17,8 @@ namespace WhisparrSync.Monitoring;
 // The instance refuses an add at a path that is not exactly one of its root folders, and a library
 // root need not be one: a root folder can be inside it, or hold it. So the add names the root folder
 // that holds the files. Where none does, it names the run-wide root if that one is inside the library
-// root, and otherwise the first one that is. It never names the library root's own path.
+// root, and otherwise the first one that is. An add that would name the chosen root is refused where
+// the instance no longer has it. The library root's own path is never named.
 internal static class EntityRootStep
 {
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
@@ -64,24 +64,20 @@ internal static class EntityRootStep
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
         }
 
-        return await RootFolderHoldingMostAsync(
-                chosen, atChosen, agreed, runWide.RootFolder, instanceRoots, countUnder, ct)
-                .ConfigureAwait(false) is { } rootFolder
-            ? AddDefaultsResolution.At(runWide.At(rootFolder))
-            : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolderInThisLibraryPath);
+        return await AtTheRootFolderHoldingMostAsync(
+                chosen, atChosen, agreed, runWide, instanceRoots, countUnder, ct)
+            .ConfigureAwait(false);
     }
 
     // Files can be in the library root and in none of its root folders: a download for a scene with no
-    // file is placed at the top of the library root. The preferred one then answers where it is one of
-    // them, and the first one otherwise.
-    // Null where no root folder is inside the library root or holds it.
+    // file is placed at the top of the library root.
     //
     // One count per root folder inside the library root, and none where there is no such folder.
-    private static async Task<string?> RootFolderHoldingMostAsync(
+    private static async Task<AddDefaultsResolution> AtTheRootFolderHoldingMostAsync(
         string coveRoot,
         int atCoveRoot,
         string agreed,
-        string preferred,
+        RunWideAdd runWide,
         IReadOnlyList<string> instanceRoots,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
         CancellationToken ct)
@@ -128,9 +124,22 @@ internal static class EntityRootStep
             }
         }
 
-        return most
-            ?? (under.Exists(one => one.RootFolder == preferred)
-                ? preferred
-                : under.Select(one => one.RootFolder).FirstOrDefault());
+        if (most is not null)
+        {
+            return AddDefaultsResolution.At(runWide.At(most));
+        }
+
+        if (under.Count == 0)
+        {
+            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolderInThisLibraryPath);
+        }
+
+        var takesTheRunWideOne = runWide.RootFolderIsGone
+            ? PathCandidateGuard.IsAtOrBelow(runWide.RootFolder, agreed)
+                || PathCandidateGuard.IsAtOrBelow(agreed, runWide.RootFolder)
+            : under.Exists(one => one.RootFolder == runWide.RootFolder);
+        return takesTheRunWideOne
+            ? runWide.WhereNoFileDecides()
+            : AddDefaultsResolution.At(runWide.At(under[0].RootFolder));
     }
 }

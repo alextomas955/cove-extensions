@@ -57,27 +57,6 @@ public enum PerformersInWhisparr
     InEveryScene,
 }
 
-/// <summary>The quality profile the reader chose for what Cove adds.</summary>
-/// <remarks>
-/// Whisparr is asked for the profile by <c>Id</c>. <c>Name</c> is what it was called when it was
-/// chosen, for a sentence about a profile Whisparr no longer has.
-/// </remarks>
-public sealed record ChosenQualityProfile
-{
-    /// <summary>The longest name this keeps.</summary>
-    public const int NameMaxLength = 128;
-
-    private readonly string _name = "";
-
-    public int Id { get; init; }
-
-    public string Name
-    {
-        get => _name;
-        init => _name = BoundedText.Shorten(value, NameMaxLength) ?? "";
-    }
-}
-
 /// <summary>What this extension has learnt about the connected instance, beside the connection.</summary>
 /// <remarks>
 /// The address is not here. It is stored once, in the credential row an outbound request is built
@@ -94,11 +73,7 @@ public sealed record WhisparrSyncConnection
     /// <summary>The longest reported version string this keeps.</summary>
     public const int RecordedVersionMaxLength = 64;
 
-    /// <summary>The longest root folder path this keeps, which is the longest one Linux opens.</summary>
-    public const int RootFolderMaxLength = 4096;
-
     private readonly string? _recordedVersion;
-    private readonly string? _rootFolder;
 
     /// <summary>The version string the instance sent, or null while no test has read one.</summary>
     /// <remarks>
@@ -161,19 +136,8 @@ public sealed record WhisparrSyncConnection
     /// <remarks>A run that was cancelled or reached no instance does not move it.</remarks>
     public DateTimeOffset? LastLibrarySyncAtUtc { get; init; }
 
-    /// <summary>The quality profile every add names, or null where it takes Whisparr's first one.</summary>
-    public ChosenQualityProfile? QualityProfile { get; init; }
-
-    /// <summary>
-    /// The root folder an add names where no file decides one, or null where it takes Whisparr's
-    /// first one.
-    /// </summary>
-    /// <remarks>As the instance spells it.</remarks>
-    public string? RootFolder
-    {
-        get => _rootFolder;
-        init => _rootFolder = BoundedText.Shorten(value, RootFolderMaxLength);
-    }
+    /// <summary>What the reader chose for every add, or null while nothing is chosen.</summary>
+    public ChosenAddValues? ChosenAddValues { get; init; }
 }
 
 /// <summary>What the connected instance answered about the folders it holds.</summary>

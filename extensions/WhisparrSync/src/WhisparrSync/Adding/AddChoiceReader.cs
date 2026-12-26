@@ -16,7 +16,7 @@ internal sealed class AddChoiceReader(WhisparrAccess whisparr)
         var binding = await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false);
         if (binding is null || whisparr.Setup.UnreachableAt(binding.BaseAddress.ToString()))
         {
-            return new AddChoicesView(null, null, null, null);
+            return new AddChoicesView(binding?.Instance, null, null, null, null);
         }
 
         var instance = whisparr.Instances(binding);
@@ -34,6 +34,7 @@ internal sealed class AddChoiceReader(WhisparrAccess whisparr)
         var profileBody = await profiles.ConfigureAwait(false);
         var rootFolderBody = await rootFolders.ConfigureAwait(false);
         return new AddChoicesView(
+            binding.Instance,
             AddChoiceProjector.QualityProfilesIn(profileBody),
             AddChoiceProjector.DefaultQualityProfileIn(profileBody)?.Id,
             AddChoiceProjector.RootFoldersIn(rootFolderBody),

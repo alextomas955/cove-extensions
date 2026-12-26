@@ -26,6 +26,7 @@ public sealed class AddChoiceRouteTests
 
         var read = await ReadAsync(host);
 
+        Assert.Equal(MonitorHost.StoredAddress, read.Address);
         Assert.Equal(
             [new QualityProfileChoice(4, "Any"), new QualityProfileChoice(1, "HD-1080p")], read.QualityProfiles);
         Assert.Equal(4, read.DefaultQualityProfileId);
@@ -35,7 +36,7 @@ public sealed class AddChoiceRouteTests
         Assert.Equal("/films/", read.DefaultRootFolder);
     }
 
-    // Whisparr's own rows carry more than the page shows, its import file rules among them.
+    // importFiles lists the files in the import folder, so it has no limit.
     [Fact]
     public async Task TheAnswerCarriesNoOtherMemberOfWhisparrsRows()
     {
@@ -43,12 +44,15 @@ public sealed class AddChoiceRouteTests
         Answering(
             host,
             """[{"id":4,"name":"Any","upgradeAllowed":true,"items":[{"quality":{"id":1}}]}]""",
-            """[{"id":3,"path":"/films","accessible":true,"freeSpace":1200,"importFiles":true}]""");
+            """
+            [{"id":3,"path":"/films","accessible":true,"freeSpace":1200,"importFiles":
+              [{"id":9,"rootFolderId":3,"path":"/films/import/a.mp4","relativePath":"a.mp4","name":"a"}]}]
+            """);
 
         var body = await (await GetAsync(host)).Content.ReadAsStringAsync(TestCt);
 
         Assert.Equal(
-            """{"qualityProfiles":[{"id":4,"name":"Any"}],"defaultQualityProfileId":4,"rootFolders":[{"path":"/films","accessible":true,"freeSpace":1200}],"defaultRootFolder":"/films"}""",
+            """{"address":"http://whisparr:6969","qualityProfiles":[{"id":4,"name":"Any"}],"defaultQualityProfileId":4,"rootFolders":[{"path":"/films","accessible":true,"freeSpace":1200}],"defaultRootFolder":"/films"}""",
             body);
     }
 
@@ -100,7 +104,7 @@ public sealed class AddChoiceRouteTests
 
         var read = await ReadAsync(host);
 
-        Assert.Equal(new AddChoicesView(null, null, null, null), read);
+        Assert.Equal(new AddChoicesView(null, null, null, null, null), read);
         Assert.Empty(host.Client.Verbs);
     }
 

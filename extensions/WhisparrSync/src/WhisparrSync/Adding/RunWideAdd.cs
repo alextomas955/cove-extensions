@@ -1,12 +1,8 @@
 using WhisparrSync.Monitoring;
-using WhisparrSync.Options;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
-
-/// <summary>What the reader chose for every add, or null where the instance's first one is taken.</summary>
-internal sealed record AddChoices(ChosenQualityProfile? QualityProfile, string? RootFolder);
 
 /// <summary>What every add of one operation names, whatever it adds.</summary>
 /// <remarks>
@@ -23,6 +19,12 @@ internal sealed record RunWideAdd(int QualityProfileId, string RootFolder, bool 
             ? AddDefaultsResolution.Refused(
                 new Refusal(Contracts.MonitorRefusalKind.ChosenRootFolderGone, RootFolder))
             : AddDefaultsResolution.At(At(RootFolder));
+
+    /// <summary>What the add of one scene names, at the place its own files settled.</summary>
+    internal AddDefaultsResolution For(EntityPlacement placement)
+        => placement is { RootFolderPath: { } settled, WantsTheRootFolderThatIsGone: false }
+            ? AddDefaultsResolution.At(At(settled) with { EntityFolderPath = placement.EntityFolderPath })
+            : WhereNoFileDecides();
 }
 
 /// <summary>Add is null on a refusal, and Refusal then says why.</summary>

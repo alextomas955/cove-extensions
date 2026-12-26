@@ -183,7 +183,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WhisparrSyncSettingsView"
+                  "$ref": "#/components/schemas/WhisparrSyncSettingsSaveResult"
                 }
               }
             }
@@ -3579,6 +3579,7 @@
       },
       "AddChoicesView": {
         "required": [
+          "address",
           "qualityProfiles",
           "defaultQualityProfileId",
           "rootFolders",
@@ -3586,6 +3587,12 @@
         ],
         "type": "object",
         "properties": {
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "qualityProfiles": {
             "type": [
               "null",
@@ -5846,6 +5853,27 @@
               "null",
               "string"
             ]
+          },
+          "addChoicesAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WhisparrSyncSettingsSaveResult": {
+        "required": [
+          "settings",
+          "addChoicesRefused"
+        ],
+        "type": "object",
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/WhisparrSyncSettingsView"
+          },
+          "addChoicesRefused": {
+            "type": "boolean"
           }
         }
       },

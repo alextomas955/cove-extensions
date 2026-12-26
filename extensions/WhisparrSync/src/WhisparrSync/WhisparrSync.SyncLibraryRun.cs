@@ -84,6 +84,7 @@ public sealed partial class WhisparrSync
 
             return new SyncLibraryAiming(
                 source,
+                runWide,
                 // A scene the instance holds is found by a lookup and sent no add. Where that lookup
                 // did not answer, the add's own refusal still tells a held scene from a declined one.
                 async (identity, placement, sceneCt) =>
@@ -95,8 +96,13 @@ public sealed partial class WhisparrSync
                         return SyncRegistration.HeldAs(held);
                     }
 
-                    return await AddPlacedSceneAsync(reached, identity, runWide, placement, sceneCt)
-                        .ConfigureAwait(false);
+                    // A scene no add can be composed for is sent nothing, and the rest of the
+                    // library is still offered.
+                    var defaults = runWide.For(placement);
+                    return defaults.Defaults is { } composeWith
+                        ? await AddOwnedSceneAsync(reached, identity, composeWith, sceneCt)
+                            .ConfigureAwait(false)
+                        : SyncRegistration.NotAdded(defaults.Refusal);
                 },
                 MonitorFor(alsoMonitor, reached),
                 Link: AimedAt(reached, services),

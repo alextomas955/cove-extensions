@@ -22,17 +22,38 @@ public static class SettingsProjector
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        var chosen = ChosenAt(options.Connection, stored?.Address);
         return new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
             options.WhisparrWebAddress,
             options.LinkAfterScan is not null,
             options.PerformersInWhisparr,
-            options.Connection?.QualityProfile is { } profile
+            chosen?.QualityProfile is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
                 : null,
-            options.Connection?.RootFolder);
+            chosen?.RootFolder);
     }
+
+    /// <summary>What the reader chose for every add in the Whisparr at <paramref name="address"/>.</summary>
+    /// <remarks>
+    /// Null where nothing was chosen, and where the stored values were chosen in another Whisparr.
+    /// </remarks>
+    internal static ChosenAddValues? ChosenAt(WhisparrSyncConnection? connection, string? address)
+        => connection?.ChosenAddValues is { } chosen
+            && ConnectionTester.IsSameAddress(chosen.Address, address)
+                ? chosen
+                : null;
+
+    /// <summary>
+    /// Whether <paramref name="request"/> carries a quality profile or a root folder that was chosen
+    /// from the lists of another Whisparr than the one this save leaves stored.
+    /// </summary>
+    internal static bool ChoosesFromAnotherWhisparr(
+        WhisparrSyncSettingsSaveRequest request, string? addressBefore)
+        => request is not { QualityProfile: null, RootFolder: null }
+            && !ConnectionTester.IsSameAddress(
+                request.AddChoicesAddress, AddressFor(request.Connection, addressBefore));
 
     /// <summary>
     /// <paramref name="stored"/> with <paramref name="request"/> applied.
@@ -135,12 +156,25 @@ public static class SettingsProjector
         // history mark at the save, so the first catch-up pass reads back to the moment Cove
         // connected. Imports Cove held in between are taken in from there rather than skipped.
         var connected = new WhisparrSyncConnection { BackstopWatermarkUtc = now };
-        if (!ConnectionTester.IsSameAddress(addressBefore, AddressFor(request.Connection, addressBefore)))
+        var address = AddressFor(request.Connection, addressBefore);
+        var kept = ConnectionTester.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
+        return kept with
         {
-            return connected;
+            ChosenAddValues = ApplyToChosen(ChosenAt(kept, address), request, addressBefore),
+        };
+    }
+
+    private static ChosenAddValues? ApplyToChosen(
+        ChosenAddValues? stored, WhisparrSyncSettingsSaveRequest request, string? addressBefore)
+    {
+        if (request is { QualityProfile: null, RootFolder: null }
+            || ChoosesFromAnotherWhisparr(request, addressBefore))
+        {
+            return stored;
         }
 
-        var kept = stored ?? connected;
+        var kept = stored
+            ?? new ChosenAddValues { Address = AddressFor(request.Connection, addressBefore) };
         return kept with
         {
             QualityProfile = request.QualityProfile switch

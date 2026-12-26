@@ -103,10 +103,10 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     ...whisparrSyncSaveSettingsMutation(),
     meta: OWN_FEEDBACK,
     onMutate: () => edit,
-    onSuccess: (view, { body }, sent) => {
+    onSuccess: ({ settings: stored }, { body }, sent) => {
       // What was sent is now what is stored, so the answer is the authority again. The fields stay
       // open during a save, so a member changed since then is still unsaved.
-      queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), view);
+      queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), stored);
       setEdit((held) => changedSince(sent, held));
       // A save that did not write the connection leaves every other section reading what it read.
       if (body.connection === null) return;
@@ -224,8 +224,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
         { body: writeRequestFor(settings, draft) },
         {
           // The pair's own test records no version, so the stored connection is asked once.
-          onSuccess: (view) => {
-            askAboutTheStored(view.connection.address);
+          onSuccess: ({ settings: stored }) => {
+            askAboutTheStored(stored.connection.address);
             onStored();
           },
         },

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -111,10 +110,8 @@ public sealed partial class WhisparrSync
 
         // An add Whisparr turns down because it already holds the scene neither reads nor sets that
         // scene's monitored flag, so the run counts it as refused rather than as already monitored.
-        static SceneRegistration Offered(SyncRegistration added)
-            => added.Registration is SceneRegistration.AlreadyHeld
-                ? SceneRegistration.Refused
-                : added.Registration;
+        static SceneRegistration Offered(SceneRegistration added)
+            => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
     }
 
     private static Task<SceneRegistration> StopsTheRun(string providerSceneId, CancellationToken ct)
@@ -166,7 +163,7 @@ public sealed partial class WhisparrSync
 
     // Add is null where no add could be composed, and Refusal says why.
     private sealed record SceneAdding(
-        Func<string, CancellationToken, Task<SyncRegistration>>? Add, Refusal Refusal);
+        Func<string, CancellationToken, Task<SceneRegistration>>? Add, Refusal Refusal);
 
     // For a scene a reader asked for by name, whose caller answers for the exclusion list.
     //
@@ -188,7 +185,7 @@ public sealed partial class WhisparrSync
 
         return defaults.Defaults is { } composeWith
             ? new SceneAdding(
-                async (providerSceneId, markCt) => SyncRegistration.Offered(
+                async (providerSceneId, markCt) => AddAllMissingPlanner.Classify(
                     await ContainedAsync(
                             () => AddPastDateGateAsync(
                                 target.Instance, providerSceneId, monitored: true, composeWith, markCt),
@@ -198,29 +195,6 @@ public sealed partial class WhisparrSync
                         .ConfigureAwait(false)),
                 MonitorRefusalKind.None)
             : new SceneAdding(null, defaults.Refusal);
-    }
-
-    // The scenes the library holds are offered at the placement their own files settle: a library
-    // spread over several volumes needs each scene registered on the one holding its files, because a
-    // hard link cannot cross a filesystem and the import copies the bytes instead.
-    //
-    // A scene nothing settled a root for takes the run-wide one. Where that one was chosen and is
-    // gone, that scene is sent nothing and the rest of the library is still offered.
-    private Task<SyncRegistration> AddPlacedSceneAsync(
-        MonitoringTarget target,
-        string foreignId,
-        RunWideAdd runWide,
-        EntityPlacement placement,
-        CancellationToken ct)
-    {
-        var defaults = placement.RootFolderPath is { } settled
-            ? AddDefaultsResolution.At(runWide.At(settled))
-            : runWide.WhereNoFileDecides();
-
-        return defaults.Defaults is { } composeWith
-            ? AddOwnedSceneAsync(
-                target, foreignId, composeWith with { EntityFolderPath = placement.EntityFolderPath }, ct)
-            : Task.FromResult(SyncRegistration.NotAdded(defaults.Refusal));
     }
 
     // An add Whisparr accepts takes the scene off its exclusion list, so a scene a person excluded is

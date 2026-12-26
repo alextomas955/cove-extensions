@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -11,7 +12,7 @@ namespace WhisparrSync.Monitoring;
 /// <remarks>
 /// The library run and an entity's own reflect-owned run both place scenes this way, so a scene
 /// linked by either has the same folder, the same names and the same entry. Every figure goes into
-/// the one tally the run carries.
+/// the one tally the run carries. Only a run that adds scenes has a <paramref name="runWide"/>.
 /// </remarks>
 internal sealed class SceneTreeLinking(
     ReflectOwnedAiming aim,
@@ -19,7 +20,8 @@ internal sealed class SceneTreeLinking(
     bool acts,
     TreeAiming tree,
     LinkTally tally,
-    Func<string, CancellationToken, Task<WhisparrResponse?>> readFile)
+    Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
+    RunWideAdd? runWide = null)
 {
     // Where one scene is to be registered: its own folder in the tree, or the declared root
     // reaching its library folder where no folder could be built. In its own folder the instance's
@@ -35,22 +37,27 @@ internal sealed class SceneTreeLinking(
             return SceneInTree.Nowhere;
         }
 
-        if (await InTreeAsync(folder, remoteId, ct).ConfigureAwait(false) is { } placed)
-        {
-            return placed;
-        }
+        // Addressed through the same held reading every folder under that root uses, so it costs no
+        // request beyond the first folder under each.
+        var library = await aim.Address(folder, ct).ConfigureAwait(false);
+        var reached = library.InstancePath is { } onInstance
+            ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots, runWide)
+            : EntityPlacement.Nowhere;
 
-        var (root, unread) = await RootReachingAsync(folder, ct).ConfigureAwait(false);
-        return new SceneInTree(new EntityPlacement(root, null), null, unread);
+        return await InTreeAsync(folder, remoteId, reached, ct).ConfigureAwait(false)
+            ?? new SceneInTree(reached, null, library.Unanswered);
     }
 
+    // reached is taken from the library folder, because the tree is in none of the root folders of a
+    // library path that has several.
+    //
     // Null where the folder sits under no library root, where the build produced no folder, or
     // where the instance cannot be told which path that folder is. Each leaves the caller
     // registering under the root that reaches the library folder, rather than at a path one of
     // the two systems does not hold. A folder under no library root, and a folder built and then
     // not addressed, are tallied here: an entity's own run has no folder pass after it to say so.
     private async Task<SceneInTree?> InTreeAsync(
-        string folder, string remoteId, CancellationToken ct)
+        string folder, string remoteId, EntityPlacement reached, CancellationToken ct)
     {
         // The most specific root: a shallower one would put the entity's tree on a drive its
         // files are not on, where no link can reach them.
@@ -96,30 +103,16 @@ internal sealed class SceneTreeLinking(
             return null;
         }
 
-        if (AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots) is not { } root)
+        if (reached.RootFolderPath is null)
         {
             tally.Add(ReflectOwnedJob.Untaken with { FoldersNotAddressed = 1 });
             return null;
         }
 
         return new SceneInTree(
-            new EntityPlacement(root, onInstance),
+            reached with { EntityFolderPath = onInstance },
             new AddressedTree(
                 addressed.CoveRoot, entityFolder, onInstance, built.Linked + built.AlreadyThere > 0));
-    }
-
-    // The declared root on the same filesystem as this folder, or null where none is. Addressed
-    // through the same held reading every folder under that root uses, so it costs no request
-    // beyond the first folder under each. Unread where the instance gave no answer about it.
-    private async Task<(string? Root, bool Unread)> RootReachingAsync(
-        string folder, CancellationToken ct)
-    {
-        var addressed = await aim.Address(folder, ct).ConfigureAwait(false);
-        return (
-            addressed.InstancePath is { } onInstance
-                ? AddDefaultsProjector.RootReachingFrom(onInstance, instanceRoots)
-                : null,
-            addressed.Unanswered);
     }
 
     // Every link this product made in the entity's own folder is one of that entity's files, so each

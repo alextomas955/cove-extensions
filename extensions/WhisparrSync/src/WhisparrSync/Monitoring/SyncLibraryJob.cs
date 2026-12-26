@@ -1,6 +1,7 @@
 using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -36,11 +37,12 @@ internal sealed record SceneInTree(
 // Resolved when the run starts, not when it was enqueued: the instance can change the profile and
 // the root at any time. Source is the metadata source the instance identifies scenes by, which the
 // library's identifiers are read in. Link carries the same aim an entity's own reflect-owned run is
-// given. Relocate
+// given. RunWide is what an add names where no file decides a root folder. Relocate
 // moves where the instance records one entity to the folder this run built for it. IdentifyFiles
 // pairs the files of one folder with the instance ids the run registered for them, by file name.
 internal sealed record SyncLibraryAiming(
     MetadataSource Source,
+    RunWideAdd RunWide,
     Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>> RegisterScene,
     Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? Monitor,
     ReflectOwnedAiming Link,
@@ -154,7 +156,13 @@ public static class SyncLibraryJob
             acts,
             aimed,
             new SceneTreeLinking(
-                aim, instanceRoots ?? [], acts, aimed.Tree, aimed.Tally, aimed.ReadFile));
+                aim,
+                instanceRoots ?? [],
+                acts,
+                aimed.Tree,
+                aimed.Tally,
+                aimed.ReadFile,
+                aimed.RunWide));
     }
 
     // Carries the total across a walk rather than one per folder, so the run states one line

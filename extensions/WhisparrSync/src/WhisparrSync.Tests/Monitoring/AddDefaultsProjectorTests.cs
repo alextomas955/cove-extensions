@@ -2,7 +2,6 @@ using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
-using WhisparrSync.Refusals;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -25,8 +24,6 @@ public sealed class AddDefaultsProjectorTests
         """[{"id":7,"name":"Studio Default"},{"id":1,"name":"HD-1080p"}]""";
 
     private const string EmptyList = "[]";
-
-    private const string TwoRootFolders = """[{"id":1,"path":"/config/library"},{"id":2,"path":"/films/"}]""";
 
     private const string SceneOnTheProvider = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 
@@ -130,57 +127,26 @@ public sealed class AddDefaultsProjectorTests
             Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
     }
 
-    // The path is matched as Cove compares paths and sent as the instance spells it, because the
-    // instance takes an add only at exactly one of its own.
-    [Theory]
-    [InlineData("/films")]
-    [InlineData("/films/")]
-    public void TheChosenProfileAndRootFolderAreTakenOverTheFirstOffered(string rootFolder)
-    {
-        var resolved = AddDefaultsProjector.From(
-            MonitorHost.UnsortedProfiles, TwoRootFolders, Chosen(1, rootFolder));
-
-        Assert.Equal(new RunWideAdd(1, "/films/"), resolved.Add);
-    }
-
-    [Fact]
-    public void AChosenProfileThatIsNotOfferedIsRefusedByNameAndNotReplaced()
-    {
-        var resolved = AddDefaultsProjector.From(
-            MonitorHost.UnsortedProfiles, TwoRootFolders, Chosen(7, null));
-
-        Assert.Equal(new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, "HD Films"), resolved.Refusal);
-        Assert.Null(resolved.Add);
-    }
-
-    // Whether an add needs it is decided by the files of what is added.
-    [Fact]
-    public void AChosenRootFolderThatIsNotOfferedIsCarriedAsGone()
-    {
-        var resolved = AddDefaultsProjector.From(
-            MonitorHost.UnsortedProfiles, TwoRootFolders, Chosen(1, "/gone"));
-
-        Assert.Equal(new RunWideAdd(1, "/gone", RootFolderIsGone: true), resolved.Add);
-    }
-
     // An instance that offers nothing is a different fact from one that dropped a chosen value.
     [Fact]
     public void AnEmptyListIsTheSameStopWhateverWasChosen()
     {
+        var chosen = new ChosenAddValues
+        {
+            QualityProfile = new ChosenQualityProfile { Id = 1, Name = "HD Films" },
+            RootFolder = "/config/library",
+        };
+
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(EmptyList, TwoRootFolders, Chosen(1, "/films")).Refusal.Kind);
+            AddDefaultsProjector.From(EmptyList, MonitorHost.OneRootFolder, chosen).Refusal.Kind);
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList, Chosen(1, "/films"))
-                .Refusal.Kind);
+            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
     }
 
-    private static AddChoices Chosen(int profileId, string? rootFolder)
-        => new(new ChosenQualityProfile { Id = profileId, Name = "HD Films" }, rootFolder);
-
     private static RunWideResolution Offered(string? profiles, string? rootFolders)
-        => AddDefaultsProjector.From(profiles, rootFolders, new AddChoices(null, null));
+        => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
 
     // The control the two emptiness assertions below rest on: this double does record what acted.
     // The add's own arguments are read back, because a count would hold for a call carrying the
@@ -340,10 +306,10 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             "/g/tmp/whisparr-library",
-            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots));
+            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots).RootFolderPath);
         Assert.Equal(
             "/i/cove-dev/whisparr/library",
-            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots));
+            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots).RootFolderPath);
     }
 
     // A folder on a volume no declared root sits on answers none, so nothing is registered where a
@@ -353,6 +319,6 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Null(
             AddDefaultsProjector.RootReachingFrom(
-                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]));
+                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]).RootFolderPath);
     }
 }

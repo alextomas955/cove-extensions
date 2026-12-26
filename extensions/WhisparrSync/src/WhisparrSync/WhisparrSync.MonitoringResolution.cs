@@ -32,8 +32,9 @@ public sealed partial class WhisparrSync
     {
         internal int? SourceStatus { get; init; }
 
-        // What the reader chose for every add, as it was stored when the target was resolved.
-        internal required AddChoices Choices { get; init; }
+        // What the reader chose for every add in this Whisparr, as it was stored when the target was
+        // resolved. Null where nothing was chosen in it.
+        internal ChosenAddValues? Chosen { get; init; }
 
         internal UnansweredRequests Unanswered { get; } = new();
 
@@ -117,7 +118,7 @@ public sealed partial class WhisparrSync
             WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding))
         {
             SourceStatus = source.StatusCode,
-            Choices = new AddChoices(stored.Connection?.QualityProfile, stored.Connection?.RootFolder),
+            Chosen = SettingsProjector.ChosenAt(stored.Connection, binding.BaseAddress.ToString()),
         };
     }
 
@@ -164,8 +165,8 @@ public sealed partial class WhisparrSync
     // The count is taken inside a System scope. Cove's per-principal query filters answer a reader
     // with the rows that reader can see, so a count taken as the caller would report an entity that
     // holds files as holding none, and the add would go to the wrong root with no error.
-    // The refusals are recorded because the settings page offers a root only once a refusal exists
-    // for it, and the refusal tells the reader to state that folder's path there.
+    // The refusals are recorded because the settings page asks for a folder's path, or for a scanned
+    // video in it, only where a check or an add needed the folder.
     private static Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootThrough(
             IServiceScopeFactory scopes,
@@ -270,7 +271,7 @@ public sealed partial class WhisparrSync
         }
 
         return (
-            AddDefaultsProjector.From(profiles.Body, roots.Body, target.Choices),
+            AddDefaultsProjector.From(profiles.Body, roots.Body, target.Chosen),
             ReportedRootPort.RootsIn(roots) ?? []);
     }
 

@@ -158,6 +158,20 @@ public sealed class FolderMappingRouteTests
         Assert.Empty(host.Client.Verbs);
     }
 
+    // Cove keeps a library path as it was typed. The stated path is stored without the separator.
+    [Fact]
+    public async Task ALibraryPathWrittenWithAndWithoutATrailingSeparatorIsOneLineWithItsStatedPath()
+    {
+        await using var library = await Library.CreateAsync(roots: [CoveRoot + "/", CoveRoot]);
+        await library.StoreAsync(CoveRoot, refusedBefore: false, Mapping);
+
+        var line = Assert.Single((await library.Host.ReadFolderMappingsAsync()).Roots);
+
+        Assert.Equal(CoveRoot + "/", line.Root);
+        Assert.Equal(Mapping, line.Mapping);
+        Assert.Equal(LibraryPathState.Found, line.State);
+    }
+
     [Fact]
     public async Task AStatedPathThatWorksIsThePathInForce()
     {

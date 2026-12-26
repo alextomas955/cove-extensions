@@ -29,6 +29,7 @@ import type {
   SetupCheckView,
   SyncPreviewRead,
   WhisparrHealthView,
+  WhisparrSyncSettingsSaveResult,
   WhisparrSyncSettingsView,
 } from "../../wire";
 import type { Sent } from "./testRoutes";
@@ -104,6 +105,11 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   qualityProfile: null,
   rootFolder: null,
 };
+
+/** What a save answers that left `settings` stored. */
+export function savedAs(settings: WhisparrSyncSettingsView): WhisparrSyncSettingsSaveResult {
+  return { settings, addChoicesRefused: false };
+}
 
 export const CONNECTED: ConnectionTestView = {
   kind: "connected",

@@ -67,6 +67,19 @@ public sealed class ChosenAddValueTests
         Assert.Equal(new AddDefaults(4, "/config/library"), gesture.SingleAdd());
     }
 
+    // What a save leaves that moved the address and then failed. Both profiles have the same id.
+    [Fact]
+    public async Task AChoiceMadeInAnotherWhisparrIsNotUsed()
+    {
+        await using var gesture = await Gesture.CreateAsync(
+            Adder.MonitorStudio, profileId: null, rootFolder: null);
+        await gesture.ChooseAsync(profileId: 1, rootFolder: "/films/", chosenAt: "http://whisparr-before:6969");
+
+        await gesture.MakeAsync();
+
+        Assert.Equal(new AddDefaults(4, "/config/library"), gesture.SingleAdd());
+    }
+
     // The root folder chosen with it is gone too. The profile is the one the reader is told about,
     // because it stops every add.
     [Theory]
@@ -166,7 +179,8 @@ public sealed class ChosenAddValueTests
             return gesture;
         }
 
-        public async Task ChooseAsync(int? profileId, string? rootFolder)
+        public async Task ChooseAsync(
+            int? profileId, string? rootFolder, string chosenAt = MonitorHost.StoredAddress)
         {
             var stored = await Host.Options.LoadAsync(TestCt);
             await Host.Options.SaveAsync(
@@ -174,10 +188,14 @@ public sealed class ChosenAddValueTests
                 {
                     Connection = stored.Connection! with
                     {
-                        QualityProfile = profileId is { } id
-                            ? new ChosenQualityProfile { Id = id, Name = "HD Films" }
-                            : null,
-                        RootFolder = rootFolder,
+                        ChosenAddValues = new ChosenAddValues
+                        {
+                            Address = chosenAt,
+                            QualityProfile = profileId is { } id
+                                ? new ChosenQualityProfile { Id = id, Name = "HD Films" }
+                                : null,
+                            RootFolder = rootFolder,
+                        },
                     },
                 },
                 TestCt);

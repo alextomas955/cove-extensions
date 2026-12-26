@@ -2,6 +2,7 @@ using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -149,14 +150,28 @@ public sealed class EntityRootStepTests
         Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
     }
 
-    // The files name a root folder of their own, so the add does not need the chosen one.
+    // An add could never have named a folder that is not in this library path.
     [Fact]
-    public async Task AChosenRootFolderThatIsGoneDoesNotStopAnEntityWithFiles()
+    public async Task AChosenRootFolderThatIsGoneFromAnotherLibraryPathDoesNotStopAnEntityWithFiles()
     {
         var resolved = await FilesAtTheTopOfTheLibraryAsync(
             new RunWideAdd(4, "/gone", RootFolderIsGone: true));
 
         Assert.Equal(new AddDefaults(4, "/mnt/data/films"), resolved.Defaults);
+    }
+
+    // With the chosen folder still in the instance, each of these adds names it.
+    [Theory]
+    [InlineData("/mnt/data/clips")]
+    [InlineData("/mnt/data")]
+    [InlineData("/mnt")]
+    public async Task AChosenRootFolderThatIsGoneIsRefusedWhereNoOtherOneHoldsAFile(string gone)
+    {
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(
+            new RunWideAdd(4, gone, RootFolderIsGone: true));
+
+        Assert.Equal(new Refusal(MonitorRefusalKind.ChosenRootFolderGone, gone), resolved.Refusal);
+        Assert.Null(resolved.Defaults);
     }
 
     private static Task<AddDefaultsResolution> FilesAtTheTopOfTheLibraryAsync(RunWideAdd runWide)
