@@ -388,10 +388,6 @@ export const NO_METADATA_PROVIDER_CONFIGURED =
 export const NO_PROVIDER_ID_FOR_ENTITY =
   'Cove has no {provider} ID for {entity}. Add it under "Remote IDs" in its Edit dialog.';
 
-/** The page did not say whether it is a studio's or a performer's. */
-export const MISSING_PAGE_KIND_UNKNOWN =
-  "Cove could not tell which studio or performer this page is for. Reload the page.";
-
 /**
  * Whisparr holds no entry for the entity, so it lists no scenes under it. The surface offers the
  * add that makes the list exist.

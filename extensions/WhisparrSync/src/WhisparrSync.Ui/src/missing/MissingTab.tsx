@@ -1,8 +1,6 @@
 /**
- * The catalogue tab, registered once and mounted on all three entity page types.
- *
- * The host passes an entity id and a navigate callback and nothing else, so the kind is read from
- * the address. A route this tab does not recognise states that rather than guessing a kind.
+ * The catalogue tab of a studio's page and of a performer's page. The host passes a tab only the
+ * entity id and a navigate callback, so each page type has a component of its own.
  *
  * Every visual is a host-emitted utility class, because an extension CSS bundle is page-global
  * and would leak onto every host page.
@@ -18,7 +16,6 @@ import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHOSEN_QUALITY_PROFILE_GONE,
   fillRefusal,
-  MISSING_PAGE_KIND_UNKNOWN,
   MISSING_SEARCH,
   MISSING_TITLE,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
@@ -42,7 +39,6 @@ import type {
   WhisparrEntityKind,
 } from "../wire";
 import type { RunReport } from "../common/lib/runReport";
-import { readEntityKind } from "./entityKindLogic";
 import { ListPage, useMultiSelect, type FindFilter } from "@cove/runtime/components";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
@@ -138,21 +134,15 @@ function unmatchedVideosAddress({ sourceDomain }: MissingUnmatchedVideos): strin
   return `${window.location.pathname}?${query.toString()}`;
 }
 
-export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>) {
-  const kind = readEntityKind(window.location.pathname);
-
-  if (kind === null) {
-    return (
-      <p className="rounded-xl border border-dashed border-border p-4 text-sm text-secondary">
-        {MISSING_PAGE_KIND_UNKNOWN}
-      </p>
-    );
-  }
-
-  return <MissingTabFor kind={kind} coveId={entityId} />;
+export function WhisparrStudioMissingTab({ entityId }: Readonly<{ entityId: number }>) {
+  return <MissingTab kind="studio" coveId={entityId} />;
 }
 
-function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
+export function WhisparrPerformerMissingTab({ entityId }: Readonly<{ entityId: number }>) {
+  return <MissingTab kind="performer" coveId={entityId} />;
+}
+
+function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, changeView] = useMissingUrlState();
 
   const { state, refresh, pressCard, pressSelection, markAll, clearTrack, trackEntity, track } =

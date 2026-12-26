@@ -179,7 +179,7 @@ vi.mock("@cove/runtime/components", async (importOriginal) => ({
   },
 }));
 
-const { WhisparrMissingTab } = await import("./MissingTab");
+const { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } = await import("./MissingTab");
 
 const CARD = missingCard({ title: "A scene the library does not hold" });
 const copy = await import("../common/ui/copy");
@@ -219,7 +219,10 @@ function tabOver(
   );
   window.history.replaceState({}, "", address);
   render(
-    withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup, access)),
+    withQueryClient(
+      <WhisparrStudioMissingTab entityId={7} />,
+      createSetupQueryClient(setup, access),
+    ),
   );
 }
 
@@ -1223,7 +1226,7 @@ test("an open confirmation stays when a read of the page answers that nothing is
   onRoute("GET", "entity/studio/7/monitoring", monitoringView({ present: false }));
   window.history.replaceState({}, "", "/studios/7");
   const client = createSetupQueryClient(SETUP_READY);
-  render(withQueryClient(<WhisparrMissingTab entityId={7} />, client));
+  render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   await user.click(await screen.findByRole("menuitem", { name: /^Monitor all scenes/ }));
   const dialog = screen.getByRole("dialog");
@@ -1241,15 +1244,17 @@ test("an open confirmation stays when a read of the page answers that nothing is
   expect(screen.getByRole("dialog")).toBe(dialog);
 });
 
-test("a page that names no studio, performer or tag says so", () => {
-  window.history.replaceState({}, "", "/scenes/7");
-  render(withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(SETUP_READY)));
-
-  expect(
-    screen.getByText(
-      "Cove could not tell which studio or performer this page is for. Reload the page.",
+test("the tab of a performer's page reads that performer's list", async () => {
+  onRoute("GET", "entity/performer/7/missing", missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("GET", "entity/performer/7/monitoring", monitoringView({ monitored: true }));
+  render(
+    withQueryClient(
+      <WhisparrPerformerMissingTab entityId={7} />,
+      createSetupQueryClient(SETUP_READY),
     ),
-  ).toBeDefined();
+  );
+
+  expect(await screen.findByText(CARD.title)).toBeDefined();
 });
 
 test("a search that matches nothing offers Clear search, which reads the list without it", async () => {

@@ -9,8 +9,6 @@ public sealed partial class WhisparrSync
 
     private const string MissingTabKey = "whisparr-missing";
 
-    private const string MissingTabComponentName = "WhisparrMissingTab";
-
     private const string MissingTabLabel = "Missing";
 
     private const int MissingTabOrder = 150;
@@ -98,8 +96,8 @@ public sealed partial class WhisparrSync
             .AddSlot("studio-card-footer", componentName: "WhisparrStudioCardBadge", order: 100)
             .AddSlot("studios-list-row", componentName: "WhisparrStudioLibraryRow", order: 100)
 
-            // One component, registered once per page type. The host passes a tab component only the
-            // entity id and a navigate callback, so the component reads its own kind from its route.
+            // One component for each page type: the host passes a tab component only the entity id and
+            // a navigate callback, so nothing it is given names the kind.
             //
             // Each countEndpoint bakes its own kind: the host substitutes the literal {entityId} and
             // nothing else, so the kind cannot travel as a second placeholder.
@@ -107,7 +105,7 @@ public sealed partial class WhisparrSync
                 pageType: "studio",
                 key: MissingTabKey,
                 label: MissingTabLabel,
-                componentName: MissingTabComponentName,
+                componentName: "WhisparrStudioMissingTab",
                 order: MissingTabOrder,
                 countEndpoint: MissingCountEndpointFor("studio"))
             .AddAction(
@@ -142,7 +140,7 @@ public sealed partial class WhisparrSync
                     pageType: "performer",
                     key: MissingTabKey,
                     label: MissingTabLabel,
-                    componentName: MissingTabComponentName,
+                    componentName: "WhisparrPerformerMissingTab",
                     order: MissingTabOrder,
                     countEndpoint: MissingCountEndpointFor("performer"))
                 .AddSlot(
