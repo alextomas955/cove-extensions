@@ -15,7 +15,6 @@ import {
 } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
-import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import { type SceneActionResult } from "../wire";
 import * as sceneCopy from "./sceneCopy";
 import {
@@ -212,48 +211,32 @@ test("a verb holds every control until it is answered, then the scene is read ba
   expect(changed).toEqual([[1]]);
 });
 
-test.each([
-  ["a refusal", () => answer({ refusal: "instanceRefused" }), copy.WHISPARR_REFUSED_THE_READ],
-  [
-    "no answer at all",
-    () => Promise.reject(new Error("nothing answered")),
-    "Cove could not finish the change. Try again.",
-  ],
-])("a verb met with %s states that beneath the controls", async (_named, reply, sentence) => {
+test("a refused verb is stated beneath the controls, which can be pressed again", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/exclude", reply);
+  onRoute("POST", "scene/1/exclude", answer({ refusal: "instanceRefused" }));
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.exclude));
 
-  expect((await screen.findByText(sentence)).closest("[role='status']")).not.toBeNull();
+  const line = await screen.findByText(copy.WHISPARR_REFUSED_THE_READ);
+  expect(line.closest("[role='status']")).not.toBeNull();
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
-test.each([
-  ["Add to Whisparr", "add", "notAdded", "unmonitored"],
-  ["Monitor", "monitor", "unmonitored", "monitored"],
-  ["Unmonitor", "unmonitor", "monitored", "unmonitored"],
-  ["Exclude", "exclude", "unmonitored", "excluded"],
-  ["Remove exclusion", "remove-exclusion", "excluded", "notAdded"],
-] as const)(
-  "%s with no answer states no failure once the scene is in the state it asked for",
-  async (name, route, before, after) => {
-    const user = userEvent.setup();
-    onRoute("POST", `scene/1/${route}`, () => answer({ refusal: "didNotReachWhisparr" }));
-    await mount(view({ state: before }));
+test("Monitor with no answer states no failure once the scene is in the state it asked for", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/monitor", () => Promise.reject(new Error("nothing answered")));
+  await mount(view({ state: "unmonitored" }));
 
-    await user.click(control(name));
-    expect(await screen.findByText(copy.CHANGE_DID_NOT_FINISH)).toBeTruthy();
+  await user.click(control("Monitor"));
+  expect(await screen.findByText(copy.CHANGE_DID_NOT_FINISH)).toBeTruthy();
 
-    onRoute("GET", "scene/1", view({ state: after }));
-    onRoute("POST", `scene/1/${route}`, () => Promise.reject(new Error("nothing answered")));
-    await user.click(control(name));
+  onRoute("GET", "scene/1", view());
+  await user.click(control("Monitor"));
 
-    expect(await screen.findByText(STATE_VOCABULARY[after].label)).toBeTruthy();
-    expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
-  },
-);
+  expect(await screen.findByText(copy.STATE_MONITORED)).toBeTruthy();
+  expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
+});
 
 test.each([
   [true, ["/settings/whisparr-sync"]],

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { 
-  SceneDetailView,
-  WhisparrEntityState,
-} from "../wire";
+import type { SceneDetailView, WhisparrEntityState } from "../wire";
 import { sceneDetail } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
 import { downloadNotice, fileNotice, sceneControls } from "./sceneControlLogic";

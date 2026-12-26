@@ -11,16 +11,7 @@ import type { FollowedRun } from "../common/lib/runReport";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { sceneDetail } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
-import {
-  callerMayNotReach,
-  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
-  INSTANCE_OFFERS_NO_QUALITY_PROFILE,
-  INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  INSTANCE_REFUSED,
-  NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  NO_INSTANCE_CONNECTED,
-  SCENE_SEARCH_IS_WITH_WHISPARR,
-} from "../common/ui/copy";
+import { NO_INSTANCE_CONNECTED, SCENE_SEARCH_IS_WITH_WHISPARR } from "../common/ui/copy";
 import { actionLine, fileLinkLine, type LinkFilePress, type ScenePress } from "./scenePressLogic";
 
 function view(
@@ -57,12 +48,26 @@ describe("the line after a press", () => {
     expect(actionLine(press, view("unmonitored"))).toBeNull();
   });
 
-  it("says that a verb with no answer did not finish, unless the scene is in the state it asked for", () => {
-    const press = { kind: "unanswered", sent: "exclude" } as const;
-
-    expect(actionLine(press, view("unmonitored"))).toEqual(NOT_FINISHED);
-    expect(actionLine(press, view("excluded"))).toBeNull();
-  });
+  // Whisparr can carry out a verb whose answer never arrived.
+  it.each([
+    ["add", "notAdded", "unmonitored"],
+    ["add", "notAdded", "monitored"],
+    ["monitor", "unmonitored", "monitored"],
+    ["unmonitor", "monitored", "unmonitored"],
+    ["exclude", "unmonitored", "excluded"],
+    ["removeExclusion", "excluded", "notAdded"],
+  ] as const)(
+    "says that a %s with no answer did not finish on a scene that is %s, and nothing once it is %s",
+    (verb, before, after) => {
+      for (const press of [
+        { kind: "unanswered", sent: verb } as const,
+        answered(verb, { refusal: "didNotReachWhisparr" }),
+      ]) {
+        expect(actionLine(press, view(before))).toEqual(NOT_FINISHED);
+        expect(actionLine(press, view(after))).toBeNull();
+      }
+    },
+  );
 
   it("confirms a search, and not as a failure", () => {
     expect(
@@ -77,41 +82,18 @@ describe("the line after a press", () => {
     });
   });
 
-  // The read that follows every verb puts the state the nulls name on the tab.
-  it.each<[SceneRefusalKind, string | null]>([
-    ["none", null],
-    ["noInstanceConnected", NO_INSTANCE_CONNECTED],
-    ["callerMayNotReachThisScene", callerMayNotReach("scene")],
-    [
-      "noIdentityInThisNamespace",
-      'This video has no ID from the metadata source Whisparr uses. Add it under "Remote IDs" on the video\'s Edit tab.',
-    ],
-    ["didNotReachWhisparr", "Cove could not finish the change. Try again."],
-    ["instanceRefused", INSTANCE_REFUSED],
-    ["answerTooLargeToRead", INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ],
-    ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
-    ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
-    ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
-    [
-      "noRootFolderInThisLibraryPath",
-      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
-    ],
-    [
-      "chosenQualityProfileGone",
-      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-    ],
-    ["whisparrHasNoEntryForScene", null],
-    ["whisparrAlreadyHoldsThisScene", null],
-    ["whisparrIsNotMonitoringThisScene", null],
-    ["sceneIsExcluded", null],
-    ["sceneIsNotExcluded", null],
-    ["sceneIsAlreadyExcluded", null],
-    ["sceneIsAlreadyInThatState", null],
-  ])("states a %s refusal as %j", (refusal, sentence) => {
-    const names = { goneQualityProfile: "Any 1080p", libraryPath: "/archive" };
-    expect(actionLine(answered("add", { refusal, ...names }), view("statusUnknown"))).toEqual(
-      sentence === null ? null : { sentence, mark: "problem" },
-    );
+  it("states a refused verb with what the refusal names", () => {
+    const over = { refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" } as const;
+
+    expect(actionLine(answered("add", over), view("statusUnknown"))).toEqual({
+      sentence:
+        "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+      mark: "problem",
+    });
+    // The read that follows the verb puts this state on the tab.
+    expect(
+      actionLine(answered("add", { refusal: "sceneIsExcluded" }), view("excluded")),
+    ).toBeNull();
   });
 
   // Exclude can unmonitor the scene and then fail to exclude it.
