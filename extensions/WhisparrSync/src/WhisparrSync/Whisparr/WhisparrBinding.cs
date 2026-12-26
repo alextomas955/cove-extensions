@@ -22,7 +22,7 @@ namespace WhisparrSync.Whisparr;
 /// <exception cref="ArgumentException">
 /// The address is relative or on a scheme other than http or https, or the key is blank.
 /// </exception>
-public sealed record WhisparrBinding
+internal sealed record WhisparrBinding
 {
     public WhisparrBinding(Uri baseAddress, string apiKey)
     {

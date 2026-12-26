@@ -103,10 +103,6 @@ internal static class SyncLibraryPlanner
         IJobProgress progress,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(progress);
-        ArgumentNullException.ThrowIfNull(walk);
-
         var monitors = source.Monitor is not null;
         var tally = new SyncLibraryTally();
 
@@ -280,8 +276,6 @@ internal static class SyncLibraryPlanner
     // the choice off says nothing about a flag it never set.
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         if (run.NothingToRegister)
         {
             return "Nothing was added. No video in your library has an ID from the metadata source "

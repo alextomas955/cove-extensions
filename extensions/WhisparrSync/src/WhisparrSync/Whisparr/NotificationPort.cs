@@ -19,7 +19,7 @@ namespace WhisparrSync.Whisparr;
 /// When no test passed, nothing was written and the status is what the list read found.
 /// </para>
 /// </remarks>
-public sealed record CallbackRegistrationOutcome(
+internal sealed record CallbackRegistrationOutcome(
     RegistrationStatus Status,
     string? StoredAddress,
     bool Created,
@@ -30,7 +30,7 @@ public sealed record CallbackRegistrationOutcome(
 
 /// <summary>The instance's test of one callback address.</summary>
 /// <remarks><c>Reason</c> is null when the address took the test event.</remarks>
-public sealed record AddressTest(string CallbackAddress, string? Reason);
+internal sealed record AddressTest(string CallbackAddress, string? Reason);
 
 /// <summary>Registers and reads back this extension's callback on one Whisparr instance.</summary>
 /// <remarks>
@@ -104,8 +104,6 @@ internal sealed class NotificationPort(
     public async Task<CallbackRegistrationOutcome> RegisterAsync(
         WhisparrBinding binding, IReadOnlyList<string> callbackAddresses, string secret, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(binding);
-        ArgumentNullException.ThrowIfNull(callbackAddresses);
         ArgumentException.ThrowIfNullOrWhiteSpace(secret);
 
         var instance = instances(binding);
@@ -245,8 +243,6 @@ internal sealed class NotificationPort(
     public async Task<CallbackRegistrationOutcome> ReadAsync(
         WhisparrBinding binding, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(binding);
-
         // An answer that is not a list settles nothing and is not an absent registration. A caller
         // recording this reading would otherwise write "not registered" whenever the key was turned
         // down or the route answered an error, which is the reading a registered instance least

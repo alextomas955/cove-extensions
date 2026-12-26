@@ -9,5 +9,5 @@ namespace WhisparrSync.Whisparr;
 /// derives the root from the path, and the root states the intent.
 /// </para>
 /// </remarks>
-public sealed record AddDefaults(
+internal sealed record AddDefaults(
     int QualityProfileId, string RootFolderPath, string? EntityFolderPath = null);

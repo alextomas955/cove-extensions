@@ -29,8 +29,6 @@ internal sealed partial class WhisparrInstance
     public async Task<IReadOnlyDictionary<int, SceneDownload>> ReadDownloadsAsync(
         IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(sceneIds);
-
         if (sceneIds.Count == 0)
         {
             return new Dictionary<int, SceneDownload>();

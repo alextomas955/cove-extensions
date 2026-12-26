@@ -120,8 +120,6 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
 
     private static async Task StartAsync(int[] batch, CoveLibraryPort library, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(library);
-
         foreach (var files in batch.Chunk(PendingCeiling))
         {
             await library.StartFollowUpScanAsync(files, ct).ConfigureAwait(false);

@@ -18,8 +18,6 @@ internal static class OutboundRefusalProjector
         IReadOnlyList<FolderAddressRefusal>? refused,
         IReadOnlyList<string>? addressed)
     {
-        ArgumentNullException.ThrowIfNull(current);
-
         var replacing = (refused ?? [])
             .Select(refusal => new OutboundRootRefusal
             {
@@ -79,8 +77,6 @@ internal static class OutboundRefusalProjector
     internal static List<OutboundRootMapping> WithMapping(
         IReadOnlyList<OutboundRootMapping> current, string coveRoot, string? instanceRoot)
     {
-        ArgumentNullException.ThrowIfNull(current);
-
         var key = ImportRootRefusals.NormaliseRoot(coveRoot);
         var without = current.Where(entry => entry.CoveRoot != key);
 
@@ -92,8 +88,6 @@ internal static class OutboundRefusalProjector
     internal static string? MappingFor(
         IReadOnlyList<OutboundRootMapping> mappings, string coveRoot)
     {
-        ArgumentNullException.ThrowIfNull(mappings);
-
         var key = ImportRootRefusals.NormaliseRoot(coveRoot);
         return mappings.FirstOrDefault(entry => entry.CoveRoot == key)?.InstanceRoot;
     }

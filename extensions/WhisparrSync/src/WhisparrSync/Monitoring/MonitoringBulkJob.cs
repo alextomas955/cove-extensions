@@ -17,7 +17,7 @@ internal sealed record MonitorBulkBatch(
 }
 
 /// <summary>The bulk monitoring job's id and the line it reports.</summary>
-public static class MonitoringBulkJob
+internal static class MonitoringBulkJob
 {
     public const string JobId = "monitoring-bulk";
 

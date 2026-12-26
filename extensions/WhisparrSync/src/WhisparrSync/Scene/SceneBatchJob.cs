@@ -44,7 +44,7 @@ internal sealed record SceneBatchRun(SelectionCounts Counts, int AlreadyInThatSt
 }
 
 /// <summary>The scene batch job's id, and what each scene of a selection counts as.</summary>
-public static class SceneBatchJob
+internal static class SceneBatchJob
 {
     public const string JobId = "scene-batch";
 
@@ -54,8 +54,6 @@ public static class SceneBatchJob
     internal static string SummaryOf(
         SceneBatchRun run, SceneBatchVerb verb, string? goneQualityProfile = null)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         var ending = run.Counts.Ending;
         var skipped = (run.Counts.Skipped, "skipped");
         var failed = (run.Failed, "failed");

@@ -27,8 +27,6 @@ internal sealed class ImportCore(
     // has moved it.
     public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(candidate);
-
         return gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
     }
 

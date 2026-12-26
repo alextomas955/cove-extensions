@@ -9,7 +9,7 @@ using WhisparrSync.Diagnostics;
 namespace WhisparrSync.Connection;
 
 /// <summary>A secret one inbound request presented, and where it carried it.</summary>
-public sealed record PresentedCallbackSecret(string Value, CallbackSecretPosition Position);
+internal sealed record PresentedCallbackSecret(string Value, CallbackSecretPosition Position);
 
 /// <summary>
 /// Mints this product's own callback secret and compares a presented one against it.
@@ -18,7 +18,7 @@ public sealed record PresentedCallbackSecret(string Value, CallbackSecretPositio
 /// The random source is the cryptographic one. A general-purpose generator is seeded from the clock
 /// and its whole sequence is recoverable from any one output.
 /// </remarks>
-public static class CallbackSecret
+internal static class CallbackSecret
 {
     private const int EntropyBytes = 32;
 

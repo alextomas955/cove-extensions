@@ -12,15 +12,13 @@ internal sealed record AddAllMissingAiming(
     Func<CancellationToken, Task> RefreshCatalogue);
 
 /// <summary>The add-all-missing job's id and the line it reports.</summary>
-public static class AddAllMissingJob
+internal static class AddAllMissingJob
 {
     public const string JobId = "add-all-missing";
 
     // Counts, never a list of scenes: the sentence must not grow with the entity.
     internal static string SummaryOf(AddAllMissingRun run)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         if (run.NothingToRegister)
         {
             return "Nothing was added. No video has an ID from the metadata source Whisparr uses.";

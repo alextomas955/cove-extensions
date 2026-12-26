@@ -32,7 +32,7 @@ namespace WhisparrSync.Linking;
 /// composition that would leave the folder it was built under answers null here as it does there.
 /// </para>
 /// </remarks>
-public static class TreePathGuard
+internal static class TreePathGuard
 {
     internal const string TreeFolder = ".wsync";
 

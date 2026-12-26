@@ -75,8 +75,6 @@ internal sealed partial class WhisparrInstance
     public async Task<SceneExclusionReading> ReduceExclusionsAsync(
         IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(providerSceneIds);
-
         var asked = WhisparrPayloadReader.CallerSpellings(providerSceneIds);
 
         var excluded = new HashSet<string>(StringComparer.Ordinal);

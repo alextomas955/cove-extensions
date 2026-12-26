@@ -60,7 +60,7 @@ internal enum AddedFilesLeft
 }
 
 /// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
-public static class ReflectOwnedJob
+internal static class ReflectOwnedJob
 {
     public const string JobId = "reflect-owned";
 
@@ -155,8 +155,6 @@ public static class ReflectOwnedJob
         IJobProgress? progress,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
         if (aimed is null)
         {
             return Untaken;
@@ -726,8 +724,6 @@ public static class ReflectOwnedJob
     // filesystem paths in a durable place nothing needs them in.
     internal static string SummaryOf(ReflectOwnedRun run)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         return LineFor(run);
     }
 
@@ -747,8 +743,6 @@ public static class ReflectOwnedJob
     // read as a clean pass over every folder.
     internal static string LineFor(ReflectOwnedRun run)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
             && run.FoldersRefused == 0
@@ -888,8 +882,6 @@ public static class ReflectOwnedJob
     // root it could not address.
     internal static string SentenceFor(FolderAddressRefusal refusal, bool anythingLinked)
     {
-        ArgumentNullException.ThrowIfNull(refusal);
-
         if (!string.IsNullOrWhiteSpace(refusal.CoveRoot))
         {
             return "Nothing under " + refusal.CoveRoot + " was linked: "

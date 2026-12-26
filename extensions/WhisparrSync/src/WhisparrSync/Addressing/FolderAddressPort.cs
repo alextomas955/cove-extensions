@@ -19,7 +19,7 @@ internal sealed record FolderAddressTarget(
 /// Exactly one of InstancePath and Refusal is non-null. CoveRoot is blank where the folder sits
 /// under no library root, and is carried either way so a run can report one line per root.
 /// </remarks>
-public sealed record AddressedFolder(
+internal sealed record AddressedFolder(
     string? InstancePath,
     FolderAgreementRefusal? Refusal,
     string CoveRoot,
@@ -117,7 +117,6 @@ internal sealed class FolderAddressPort(
     public async Task<AddressedFolder> AddressAsync(
         FolderAddressTarget target, string folder, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
@@ -160,7 +159,6 @@ internal sealed class FolderAddressPort(
     public async Task<AddressedFolder> ProbeSuppliedRootAsync(
         FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(supplied);
 
@@ -189,7 +187,6 @@ internal sealed class FolderAddressPort(
     public async Task<AddressedFolder> AgreedRootAsync(
         FolderAddressTarget target, string coveRoot, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
         var stated = await StatedForAsync(coveRoot, ct).ConfigureAwait(false);
@@ -209,7 +206,6 @@ internal sealed class FolderAddressPort(
     public async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(
         FolderAddressTarget target, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(coveRoots);
 
         var agreed = new List<AddressedFolder>(coveRoots.Count);

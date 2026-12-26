@@ -7,5 +7,5 @@ namespace WhisparrSync.Whisparr;
 /// true for an entry the instance keeps off its own lists, which it does with a performer it only
 /// knows from a scene's credits.
 /// </remarks>
-public sealed record WhisparrHeldCard(
+internal sealed record WhisparrHeldCard(
     bool? Monitored, bool? HasFile, int? InstanceId = null, string? Path = null, bool? Hidden = null);

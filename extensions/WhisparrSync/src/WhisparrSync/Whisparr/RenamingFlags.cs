@@ -6,7 +6,7 @@ namespace WhisparrSync.Whisparr;
 /// <remarks>
 /// The jav member is neither read nor written: this product handles no jav item.
 /// </remarks>
-public readonly record struct RenamingFlags(bool Movies, bool Scenes)
+internal readonly record struct RenamingFlags(bool Movies, bool Scenes)
 {
     private const string MoviesMember = "renameMovies";
 

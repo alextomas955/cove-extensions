@@ -99,8 +99,6 @@ internal sealed record ReflectOwnedRun(
     // so neither grows with the library. A folder that stopped makes the whole total stopped.
     internal ReflectOwnedRun Plus(ReflectOwnedRun other)
     {
-        ArgumentNullException.ThrowIfNull(other);
-
         return new ReflectOwnedRun(
             other.Ending is RunEnding.Reached ? Ending : other.Ending,
             FoldersAttached + other.FoldersAttached,
@@ -187,10 +185,7 @@ internal static class ReflectOwnedPlanner
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
-        ArgumentNullException.ThrowIfNull(identified);
         ArgumentNullException.ThrowIfNull(instanceRoots);
-        ArgumentNullException.ThrowIfNull(readFile);
-
         return ComposingAsync(instanceFolder, identified, instanceRoots, readFile, ct);
     }
 

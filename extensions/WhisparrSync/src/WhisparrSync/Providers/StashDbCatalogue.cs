@@ -81,8 +81,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         var answered = await AskAsync(CountQuery, Scope(request), ct).ConfigureAwait(false);
         return answered is { } data && data.TryGetProperty("queryScenes", out var result)
             ? ProviderLookup.Number(result, "count")
@@ -95,8 +93,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(aliases);
-
         return await ProviderLookup.FirstDecidedAsync(
             name,
             aliases,

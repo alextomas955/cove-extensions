@@ -20,8 +20,6 @@ internal static class OutboundPair
     internal static async Task<OutboundResolution> ResolveAsync(
         CredentialPort credentials, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(credentials);
-
         var held = await credentials.ReadConnectionAsync(ct).ConfigureAwait(false);
         var apiKey = held?.ApiKey;
 

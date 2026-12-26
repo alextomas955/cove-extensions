@@ -39,10 +39,6 @@ internal static class AddAllMissingPlanner
         Func<CancellationToken, Task> refreshCatalogue,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(identities);
-        ArgumentNullException.ThrowIfNull(register);
-        ArgumentNullException.ThrowIfNull(refreshCatalogue);
-
         var tally = new RegistrationTally();
         var offered = 0;
 

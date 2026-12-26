@@ -12,7 +12,7 @@ namespace WhisparrSync.Missing;
 /// carried no row or the row carried nothing usable. <c>HasFile</c> is the row's own
 /// <c>hasFile</c> flag. <c>FileName</c> is where the file it holds sits under <c>Path</c>.
 /// </remarks>
-public sealed record SceneOnInstance(
+internal sealed record SceneOnInstance(
     MissingSceneState State,
     int? InstanceId,
     string? Path = null,

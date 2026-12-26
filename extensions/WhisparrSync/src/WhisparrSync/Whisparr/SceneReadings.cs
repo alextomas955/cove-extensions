@@ -7,7 +7,7 @@ namespace WhisparrSync.Whisparr;
 /// an absence. A caller that folded them together would render an unread list as an authoritative
 /// "not excluded" on every scene it asked about.
 /// </remarks>
-public sealed record SceneExclusionReading(bool ReadCompleted, IReadOnlySet<string> Excluded)
+internal sealed record SceneExclusionReading(bool ReadCompleted, IReadOnlySet<string> Excluded)
 {
     /// <summary>
     /// The status of the answer to a read that did not complete, or null where no whole answer
@@ -30,7 +30,7 @@ public sealed record SceneExclusionReading(bool ReadCompleted, IReadOnlySet<stri
 /// exclusion Whisparr made itself, for a scene released before the date a studio or performer is
 /// monitored from.
 /// </remarks>
-public sealed record SceneExclusionLookup(bool ReadCompleted, int? ExclusionId, bool ByDateGate = false)
+internal sealed record SceneExclusionLookup(bool ReadCompleted, int? ExclusionId, bool ByDateGate = false)
 {
     /// <summary>No whole answer arrived, so nothing about the instance was established.</summary>
     public static SceneExclusionLookup DidNotComplete { get; } = new(false, null);

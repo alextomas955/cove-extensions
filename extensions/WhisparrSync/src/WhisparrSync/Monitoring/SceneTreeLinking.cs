@@ -152,8 +152,6 @@ internal sealed class SceneTreeLinking(
         string? onlyFile,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(addressed);
-
         var scene = new RegisteredScene(entityId, addressed.OnInstance);
         var linked = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
         var inLibrary = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);

@@ -67,8 +67,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
@@ -139,8 +137,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(aliases);
-
         if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return ProviderIdentityLookup.NotReached;

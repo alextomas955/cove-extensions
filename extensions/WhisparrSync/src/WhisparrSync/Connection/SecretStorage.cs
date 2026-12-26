@@ -9,7 +9,7 @@ namespace WhisparrSync.Connection;
 /// configuration should name it. Separate from the credential table, which holds the key the operator
 /// supplied; this holds one this product minted for itself, per install.
 /// </remarks>
-public sealed class WhisparrSecretEntity
+internal sealed class WhisparrSecretEntity
 {
     /// <summary>
     /// Which of this extension's own secrets the row holds. The primary key, so a second mint under
@@ -25,7 +25,7 @@ public sealed class WhisparrSecretEntity
 }
 
 /// <summary>The secret table's physical schema: the migration the host applies, exactly as it ships.</summary>
-public static class WhisparrSecretSchema
+internal static class WhisparrSecretSchema
 {
     /// <summary>The table this extension owns. Nothing namespaces extension tables in the shared context.</summary>
     public const string TableName = "whisparrsync_secrets";

@@ -130,8 +130,6 @@ internal sealed partial class WhisparrInstance
     public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(foreignIds);
-
         if (foreignIds.Count == 0)
         {
             return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
@@ -159,8 +157,6 @@ internal sealed partial class WhisparrInstance
     public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(foreignIds);
-
         if (foreignIds.Count == 0)
         {
             return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);

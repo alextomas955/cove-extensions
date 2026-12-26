@@ -11,7 +11,7 @@ namespace WhisparrSync.Connection;
 /// prefix. A Cove behind a reverse proxy on a subpath needs the path prefix to produce a working
 /// callback.
 /// </remarks>
-public static class CallbackAddress
+internal static class CallbackAddress
 {
     /// <summary>The query parameter a hand-pasted address carries its secret in.</summary>
     public const string SecretQueryParameter = "s";

@@ -53,9 +53,6 @@ internal sealed class MissingPagePlanner(
     internal async Task<MissingPageView> PlanAsync(
         MissingPageRequest request, MissingPageContext context, ILogger log, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(context);
-
         // Chosen once for the whole plan. A page composed against two catalogues would carry one
         // source's scenes under the other's orderings.
         var catalogue = catalogues(context.Source);
@@ -216,9 +213,6 @@ internal sealed class MissingPagePlanner(
     internal async Task<MissingCountView> CountAsync(
         MissingPageRequest request, MissingPageContext context, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(context);
-
         // Derived the way the page under the tab derives it, so the figure cannot count a scene the
         // page does not show. A figure the reader cannot reconcile with the list is worse than none.
         var derived = await RemainingForAsync(request, context, NullLogger.Instance, ct)

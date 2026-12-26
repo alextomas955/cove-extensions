@@ -50,8 +50,6 @@ internal static class MissingBulkSearch
 {
     internal static string SummaryOf(MissingBulkSearchRun run)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         return run.Outcome switch
         {
             MissingBulkSearchOutcome.Searching => SummaryCounts.SearchStarted(

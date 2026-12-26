@@ -4,7 +4,7 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.Import;
 
 /// <summary>Why a reported path produced no candidate to probe.</summary>
-public enum PathCandidateRefusal
+internal enum PathCandidateRefusal
 {
     /// <summary>The delivery named no path.</summary>
     NoReportedPath,
@@ -28,7 +28,7 @@ public enum PathCandidateRefusal
 /// The candidates are the part of the path below each of them placed under every host library root,
 /// de-duplicated and in the order they were formed. Candidates are empty beside a non-null refusal.
 /// </remarks>
-public sealed record PathCandidateReading(
+internal sealed record PathCandidateReading(
     IReadOnlyList<string> ReportingRoots,
     IReadOnlyList<string> Candidates,
     PathCandidateRefusal? Refusal)
@@ -46,14 +46,14 @@ public sealed record PathCandidateReading(
 /// One candidate path, as <see cref="PathCandidateGuard"/> constructed it, and what a probe found
 /// there.
 /// </summary>
-public sealed record ProbedCandidate(string Path, ProbedPath Probed);
+internal sealed record ProbedCandidate(string Path, ProbedPath Probed);
 
 /// <summary>The one path to import, or why there is none.</summary>
 /// <remarks>
 /// Exactly one of the two members is set, and nothing outside <see cref="PathCandidateGuard"/> can
 /// construct a reading in which that is false.
 /// </remarks>
-public sealed record PathResolution
+internal sealed record PathResolution
 {
     private PathResolution(string? path, ImportRefusalCause? cause)
     {
@@ -103,7 +103,7 @@ public sealed record PathResolution
 /// import takes an absolute path and no root.
 /// </para>
 /// </remarks>
-public static class PathCandidateGuard
+internal static class PathCandidateGuard
 {
     /// <summary>
     /// What <paramref name="path"/> could resolve to: a tail taken below each of
@@ -166,11 +166,8 @@ public static class PathCandidateGuard
     /// refusals, because a misconfigured root and one absent file are different things to act on.
     /// A null <paramref name="reportedSize"/> verifies on presence alone and is not a mismatch.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="probed"/> is null.</exception>
     public static PathResolution Resolve(IReadOnlyList<ProbedCandidate> probed, long? reportedSize)
     {
-        ArgumentNullException.ThrowIfNull(probed);
-
         var verified = probed
             .Where(candidate => Verifies(candidate, reportedSize))
             .Select(candidate => candidate.Path)

@@ -3,7 +3,7 @@ using WhisparrSync.Contracts;
 namespace WhisparrSync.Providers;
 
 /// <summary>The entity whose whole provider catalogue is counted.</summary>
-public sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string ProviderEntityId);
+internal sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string ProviderEntityId);
 
 /// <summary>What a provider is known to call one entity, or why it has no name for it.</summary>
 /// <remarks>
@@ -11,7 +11,7 @@ public sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string Pr
 /// apart so an implementation cannot answer one for the other. Two exact matches would leave the
 /// choice to match order, so ambiguity is its own answer and counts as no identifier.
 /// </remarks>
-public sealed record ProviderIdentityLookup
+internal sealed record ProviderIdentityLookup
 {
     private ProviderIdentityLookup(string? providerEntityId, bool isAmbiguous, bool wasReached)
     {
@@ -43,7 +43,7 @@ public sealed record ProviderIdentityLookup
 /// an address of someone's choosing is not expressible rather than being a value a validation step
 /// has to refuse.
 /// </remarks>
-public interface IProviderCatalogue
+internal interface IProviderCatalogue
 {
     /// <summary>What this provider is called, for a reader being told where a page came from.</summary>
     string ProviderName { get; }

@@ -33,8 +33,6 @@ internal static class WatermarkGuard
         IReadOnlyList<string>? ids,
         IReadOnlyList<string>? previousPageIds)
     {
-        ArgumentNullException.ThrowIfNull(instants);
-
         var pageNewest = instants.Count > 0 ? instants[0] : (DateTimeOffset?)null;
         var (identity, skip) = IdentityOf(ids, previousPageIds);
 

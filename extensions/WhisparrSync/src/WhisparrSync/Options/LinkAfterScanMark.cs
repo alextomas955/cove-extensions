@@ -6,7 +6,7 @@ namespace WhisparrSync.Options;
 /// id. Several files can share one instant, so the instant alone would leave out a file that shares
 /// it with the last one a page reached.
 /// </remarks>
-public sealed record LinkAfterScanMark
+internal sealed record LinkAfterScanMark
 {
     public DateTimeOffset AddedAtUtc { get; init; }
 

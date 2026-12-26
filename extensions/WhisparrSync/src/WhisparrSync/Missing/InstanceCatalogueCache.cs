@@ -41,8 +41,6 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     internal WhisparrEntityCatalogue? Held(
         WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
-        ArgumentNullException.ThrowIfNull(binding);
-
         lock (_gate)
         {
             return _held is { } entry
@@ -63,8 +61,6 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         string foreignId,
         WhisparrEntityCatalogue answer)
     {
-        ArgumentNullException.ThrowIfNull(binding);
-
         lock (_gate)
         {
             _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), answer);

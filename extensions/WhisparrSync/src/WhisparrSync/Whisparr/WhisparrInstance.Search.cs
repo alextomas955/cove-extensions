@@ -16,7 +16,6 @@ internal sealed partial class WhisparrInstance
     public Task<WhisparrResponse> SearchMonitoredAsync(
         WhisparrEntityKind kind, IReadOnlyList<int> entityIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(entityIds);
         ArgumentOutOfRangeException.ThrowIfZero(entityIds.Count);
         WhisparrSyncLog.SearchIssued(log, kind);
 
@@ -34,7 +33,6 @@ internal sealed partial class WhisparrInstance
     // credentials, and a log sink is durable and readable.
     public Task<WhisparrResponse> SearchScenesAsync(IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(sceneIds);
         ArgumentOutOfRangeException.ThrowIfZero(sceneIds.Count);
         WhisparrSyncLog.SceneSearchIssued(log);
 

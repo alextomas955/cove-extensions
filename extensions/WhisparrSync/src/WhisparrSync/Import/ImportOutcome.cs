@@ -5,7 +5,7 @@ namespace WhisparrSync.Import;
 /// This is the extension's own reading, not the answer the inbound route gives: an anonymous caller
 /// is told only whether the event was one this product acts on.
 /// </remarks>
-public enum ImportOutcome
+internal enum ImportOutcome
 {
     /// <summary>Exactly one candidate verified and the host registered it.</summary>
     Imported,

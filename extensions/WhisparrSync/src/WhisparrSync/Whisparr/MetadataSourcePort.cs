@@ -31,7 +31,6 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     /// <summary>Drops the held answer for <paramref name="binding"/>, so the next read asks.</summary>
     public void Forget(WhisparrBinding binding)
     {
-        ArgumentNullException.ThrowIfNull(binding);
         _locked.TryRemove(binding.Instance, out _);
     }
 
@@ -44,9 +43,6 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     public async Task<MetadataSourceReading> ReadAsync(
         WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(instances);
-        ArgumentNullException.ThrowIfNull(binding);
-
         if (_locked.TryGetValue(binding.Instance, out var held))
         {
             return new MetadataSourceReading(held, Answered: true);

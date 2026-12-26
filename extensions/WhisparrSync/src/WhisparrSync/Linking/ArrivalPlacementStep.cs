@@ -49,7 +49,7 @@ internal static class ArrivalPlacementStep
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="arrivalPath"/> is blank.</exception>
-    /// <exception cref="ArgumentNullException">Any other argument is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="coveRoots"/> is null.</exception>
     internal static async Task<string?> PlaceAsync(
         string arrivalPath,
         IReadOnlyList<string> coveRoots,
@@ -58,8 +58,6 @@ internal static class ArrivalPlacementStep
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(arrivalPath);
         ArgumentNullException.ThrowIfNull(coveRoots);
-        ArgumentNullException.ThrowIfNull(heldByTheItem);
-
         if (TreePathGuard.RootOfTreeHolding(arrivalPath, coveRoots) is not { } coveRoot)
         {
             return arrivalPath;

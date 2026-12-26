@@ -79,7 +79,7 @@ public sealed partial class WhisparrSync
                         Ending = marked.Ending,
                         Unfinished = report.Unfinished
                             || marked is
-                            { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
+                        { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
                                 or { Failed: > 0 },
                     };
                 }

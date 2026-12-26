@@ -67,7 +67,7 @@ public enum PerformersInWhisparr
 /// that the instance answered, including one that turned the key down. No other request writes it.
 /// </para>
 /// </remarks>
-public sealed record WhisparrSyncConnection
+internal sealed record WhisparrSyncConnection
 {
     /// <summary>The longest reported version string this keeps.</summary>
     public const int RecordedVersionMaxLength = 64;
@@ -144,7 +144,7 @@ public sealed record WhisparrSyncConnection
 /// How the paths of Cove and of the connected instance pair up: what an operator stated, and what is
 /// still outstanding.
 /// </summary>
-public sealed record WhisparrSyncInstanceSettings
+internal sealed record WhisparrSyncInstanceSettings
 {
     /// <summary>The paths an operator stated for the instance, one per Cove library root.</summary>
     public List<OutboundRootMapping> OutboundMappings { get; init; } = [];
@@ -158,7 +158,7 @@ public sealed record WhisparrSyncInstanceSettings
 
 /// <summary>The rename settings of one instance that were on until Cove turned them off.</summary>
 /// <remarks>Never all false: a record naming no setting is stored as none.</remarks>
-public sealed record RenamingTurnedOff
+internal sealed record RenamingTurnedOff
 {
     public bool Movies { get; init; }
 
@@ -195,7 +195,7 @@ public sealed record RenamingTurnedOff
 /// A fixed member set: a thousand passes leave this the same size as one. The settings page's import
 /// banner reads it.
 /// </remarks>
-public sealed record ImportHealthAggregate
+internal sealed record ImportHealthAggregate
 {
     /// <summary>How many history records a backstop pass could not take, over every pass.</summary>
     /// <remarks>
@@ -206,7 +206,7 @@ public sealed record ImportHealthAggregate
 }
 
 /// <summary>One offending path and why it was not imported.</summary>
-public sealed record ImportRefusalEntry
+internal sealed record ImportRefusalEntry
 {
     /// <summary>The longest reported path this keeps.</summary>
     public const int PathMaxLength = 512;
@@ -238,7 +238,7 @@ public sealed record ImportRefusalEntry
 /// <remarks>
 /// A null source, identifier or size is what the delivery carried, not an absence of the record.
 /// </remarks>
-public sealed record ImportRefusalDelivery
+internal sealed record ImportRefusalDelivery
 {
     /// <summary>The longest identifier kept. A longer one is not kept at all.</summary>
     /// <remarks>A shortened identifier would name a different scene.</remarks>
@@ -261,7 +261,7 @@ public sealed record ImportRefusalDelivery
 /// trailing separator are one entry rather than two.
 /// </para>
 /// </remarks>
-public sealed record ImportRootRefusals
+internal sealed record ImportRootRefusals
 {
     /// <summary>How many of the newest offending paths one root's line holds.</summary>
     public const int NewestPathsKept = 3;
@@ -319,7 +319,7 @@ public sealed record ImportRootRefusals
 /// trailing separator are one entry rather than two.
 /// </para>
 /// </remarks>
-public sealed record OutboundRootRefusal
+internal sealed record OutboundRootRefusal
 {
     /// <summary>How many of the paths asked about one root's entry holds.</summary>
     public const int PathsTriedKept = 3;
@@ -355,7 +355,7 @@ public sealed record OutboundRootRefusal
 /// rebuilds the same way one typed without it does.
 /// </para>
 /// </remarks>
-public sealed record OutboundRootMapping
+internal sealed record OutboundRootMapping
 {
     private readonly string _coveRoot = "";
     private readonly string _instanceRoot = "";
@@ -388,7 +388,7 @@ public sealed record OutboundRootMapping
 /// this extension owns, which that same bulk route cannot reach.
 /// </para>
 /// </remarks>
-public sealed record WhisparrSyncOptions
+internal sealed record WhisparrSyncOptions
 {
     /// <summary>The connection, or null when none has ever been configured.</summary>
     public WhisparrSyncConnection? Connection { get; init; }

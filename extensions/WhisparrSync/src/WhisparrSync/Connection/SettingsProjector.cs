@@ -10,7 +10,7 @@ namespace WhisparrSync.Connection;
 /// No API key passes through here. The outward projection is told only whether one exists, and the
 /// inward mapping hands the submitted field straight to the port's own rule.
 /// </remarks>
-public static class SettingsProjector
+internal static class SettingsProjector
 {
     /// <summary>The settings page's view of <paramref name="options"/>.</summary>
     /// <remarks>
@@ -20,8 +20,6 @@ public static class SettingsProjector
     public static WhisparrSyncSettingsView ToView(
         WhisparrSyncOptions options, WhisparrStoredConnection? stored)
     {
-        ArgumentNullException.ThrowIfNull(options);
-
         return new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
@@ -73,7 +71,6 @@ public static class SettingsProjector
         string? addressBefore,
         DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(request);
 
         return stored with

@@ -49,8 +49,6 @@ internal static class SetupGate
     /// <remarks>The caller states first what was not done.</remarks>
     internal static string IncompleteSentence(SetupCheckView view)
     {
-        ArgumentNullException.ThrowIfNull(view);
-
         return "Whisparr Sync setup is not finished. "
             + (FirstFailing(view) is { } failing
                 ? "The " + Named(failing.Kind) + " check failed. "

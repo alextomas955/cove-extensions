@@ -8,7 +8,7 @@ namespace WhisparrSync.Providers;
 /// IdentityEndpoint is the configured spelling identity rows are written under, not the address the
 /// provider's own API is served at.
 /// </remarks>
-public sealed record ResolvedProvider(
+internal sealed record ResolvedProvider(
     string IdentityEndpoint, string ApiKey, int MaxRequestsPerMinute);
 
 // Nothing in the host applies MaxRequestsPerMinute to an outbound request, so it is a rate this

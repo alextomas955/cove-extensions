@@ -20,7 +20,7 @@ internal sealed record SyncPreviewAiming(
 /// <summary>
 /// The count job's id, the batch size its comparison asks in, and the pass one count goes through.
 /// </summary>
-public static class SyncPreviewJob
+internal static class SyncPreviewJob
 {
     public const string JobId = "sync-preview";
 
@@ -49,8 +49,6 @@ public static class SyncPreviewJob
     // Counts, never a list of scenes: the line must not grow with the library.
     internal static string SummaryOf(SyncPreviewView counted)
     {
-        ArgumentNullException.ThrowIfNull(counted);
-
         var source = counted.Source == MetadataSource.StashDb
             ? StashDbCatalogue.ProviderName
             : ThePornDbCatalogue.ProviderName;

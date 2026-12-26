@@ -10,7 +10,7 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Missing;
 
 /// <summary>Which scenes one enqueued selection is about, and what to do with them.</summary>
-public sealed record MissingBulkBatch(
+internal sealed record MissingBulkBatch(
     WhisparrEntityKind Kind,
     int CoveId,
     IReadOnlyList<string> ProviderSceneIds,
@@ -126,7 +126,7 @@ internal sealed class MissingBulkTally(Refusal addRefusal)
 }
 
 /// <summary>The bulk marking job's id and the scene loop a marking run goes through.</summary>
-public static class MissingBulkJob
+internal static class MissingBulkJob
 {
     public const string JobId = "missing-bulk";
 
@@ -177,8 +177,6 @@ public static class MissingBulkJob
 
     private static string SummaryOf(MissingBulkRun run, string did, string nothing)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
             return $"{nothing} Cove found no scene to send to Whisparr.";

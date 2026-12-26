@@ -73,7 +73,7 @@ internal sealed class LinkTally
 }
 
 /// <summary>The library run's id and its streamed scene loop.</summary>
-public static class SyncLibraryJob
+internal static class SyncLibraryJob
 {
     public const string JobId = "sync-library";
 
@@ -120,8 +120,6 @@ public static class SyncLibraryJob
 
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring, LinkTally linked)
     {
-        ArgumentNullException.ThrowIfNull(linked);
-
         return string.Join(
             ' ',
             SyncLibraryPlanner.SummaryOf(run, monitoring),
@@ -249,11 +247,8 @@ public static class SyncLibraryJob
     /// written inside meets the same refusal, so a line per entity would say the same thing as many
     /// times as the library has entities.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="built"/> is null.</exception>
     internal static ReflectOwnedRun ReportedBuild(TreeBuild built, string coveRoot)
     {
-        ArgumentNullException.ThrowIfNull(built);
-
         return ReflectOwnedJob.Untaken with
         {
             EntitiesGivenAFolder = built.Created ? 1 : 0,

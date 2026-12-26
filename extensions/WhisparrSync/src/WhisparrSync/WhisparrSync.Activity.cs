@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
+using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync;
 

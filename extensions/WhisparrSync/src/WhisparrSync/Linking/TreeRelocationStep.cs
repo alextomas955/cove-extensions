@@ -60,9 +60,6 @@ internal static class TreeRelocationStep
         Func<string, string?, CancellationToken, Task<WhisparrResponse?>> relocate,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(intended);
-        ArgumentNullException.ThrowIfNull(relocate);
-
         if (registeredAt is not { } heldAt || intended.RootFolderPath is not { } root)
         {
             return TreeRelocation.NothingToCompare;
