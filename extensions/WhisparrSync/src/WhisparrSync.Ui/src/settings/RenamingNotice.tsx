@@ -8,7 +8,7 @@ import { useId } from "react";
 import type { StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RenamingAction, WhisparrRenamingView } from "../wire";
-import { useCanChangeWhisparr } from "../common/lib/useSetupReadiness";
+import { useAccess } from "../common/lib/useAccess";
 import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -46,7 +46,7 @@ export function RenamingNotice({
   whisparrBase: string;
 }>) {
   const titleId = useId();
-  const canChange = useCanChangeWhisparr();
+  const { canChange } = useAccess();
   const action = useRenamingAction();
   const notice = renamingNotice(renaming);
   const said = outcomeOf(action, notice);

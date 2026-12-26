@@ -15,6 +15,7 @@ import {
   ADD_TO_WHISPARR_NOT_CONFIRMED,
   catalogueCanStillGrow,
   catalogueStoppedShort,
+  CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHOSEN_QUALITY_PROFILE_GONE,
   ENTRY_OFFER_NOT_READ,
   fillRefusal,
@@ -45,11 +46,8 @@ import type {
 import type { RunReport } from "../common/lib/runReport";
 import { readEntityKind } from "./entityKindLogic";
 import { ListPage, useMultiSelect, type FindFilter } from "@cove/runtime/components";
-import {
-  useCanChangeWhisparr,
-  useCanOpenSettings,
-  useChangeReadiness,
-} from "../common/lib/useSetupReadiness";
+import { useAccess } from "../common/lib/useAccess";
+import { useSetup } from "../common/lib/useSetup";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
@@ -194,9 +192,10 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
   } = useMissing(kind, coveId, view);
   // Where the add control that opened the panel sits, or null while the panel is closed.
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
-  const setupReason = useChangeReadiness();
-  const canChange = useCanChangeWhisparr();
-  const coveLinks = useCanOpenSettings();
+  const setup = useSetup().state;
+  const { canChange, canOpenSettings: coveLinks } = useAccess();
+  // No setup change lifts a missing permission, so it is stated first.
+  const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_CONFIGURE_PERMISSION;
   const entityName = `this ${kind}`;
   const page = state.view;
   const provider = page?.providerName ?? THE_METADATA_SOURCE;

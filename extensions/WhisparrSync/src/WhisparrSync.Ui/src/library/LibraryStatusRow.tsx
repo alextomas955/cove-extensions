@@ -9,7 +9,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Spinner, StatusPill } from "@cove-extensions/ui-shared";
 
-import { useCanOpenSettings, useSetupReadAgain } from "../common/lib/useSetupReadiness";
+import { useAccess } from "../common/lib/useAccess";
+import { useSetupReadAgain } from "../common/lib/useSetup";
 import {
   CHECKING_WHISPARR,
   noUsableIdHelp,
@@ -110,7 +111,7 @@ function LibraryStatusRow({
   // A page where every card is Not linked was not refused, so it still draws its figures.
   const refusedWhole = established === 0 ? refusalSentence : null;
   // Read only while the row states a refusal, so a page that refuses nothing asks nothing of its own.
-  const coveLinks = useCanOpenSettings(refusalSentence !== null);
+  const coveLinks = useAccess(refusalSentence !== null).canOpenSettings;
 
   if (!on) {
     return null;

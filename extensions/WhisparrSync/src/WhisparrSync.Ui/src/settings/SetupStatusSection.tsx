@@ -39,7 +39,6 @@ import {
   SETUP_COULD_NOT_BE_READ,
   SETUP_FAILED,
   SETUP_IS_BEING_CHECKED,
-  SETUP_NEEDS_VIDEOS_VIEW,
   SETUP_STOPPED,
   SETUP_TITLE,
   SETUP_WARNING,
@@ -181,11 +180,11 @@ function CheckedSetupCard({
   fix,
 }: Readonly<CheckedSetupProps & { fix: UseSettingFix }>) {
   // Check again would show a reading that the next read refuses again, so it is not offered.
-  if (setup.refused) {
+  if (setup.state.kind === "notPermitted") {
     return (
       <SectionCard title={SETUP_TITLE}>
         <div className="space-y-3">
-          <ReadFailed sentence={SETUP_NEEDS_VIDEOS_VIEW} />
+          <ReadFailed sentence={setup.state.sentence} />
           {connectionControls}
         </div>
       </SectionCard>

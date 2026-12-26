@@ -46,6 +46,19 @@ export function isPermissionRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;
 }
 
+/** Whether the server refused a press because a setup check failed after the control last read it. */
+export function isSetupRefusal(error: unknown): boolean {
+  return error instanceof ProblemError && error.code === "SETUP_INCOMPLETE";
+}
+
+/**
+ * Whether a press was refused for a reason the control states once it reads again: a setup check
+ * that failed, or a permission the account lost since the control last read it.
+ */
+export function isReadinessRefusal(error: unknown): boolean {
+  return isSetupRefusal(error) || isPermissionRefusal(error);
+}
+
 /**
  * A query's `retry`: once, as Cove's own client retries, but never a permission refusal, which
  * would only be refused again and hold back the sentence that says why. Cove's default also skips a

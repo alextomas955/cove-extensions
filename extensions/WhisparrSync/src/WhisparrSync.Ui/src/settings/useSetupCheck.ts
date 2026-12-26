@@ -20,15 +20,15 @@ import {
   type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
+import { setupStateOf, type SetupState } from "../common/lib/setupLogic";
+import { retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 
 export interface UseSetupCheck {
   readonly read: AsyncRead;
+  readonly state: SetupState;
   /** Null before any reading has answered. */
   readonly view: SetupCheckView | null;
-  /** Cove refused the last read for want of a permission, which reading again needs too. */
-  readonly refused: boolean;
   /** The last check again is still running. */
   readonly checking: boolean;
   /** The last check again produced no answer. */
@@ -63,8 +63,8 @@ export function useSetupCheck(): UseSetupCheck {
 
   return {
     read: asyncReadOf(query),
+    state: setupStateOf(query.data, query.error),
     view: query.data ?? null,
-    refused: isPermissionRefusal(query.error),
     checking: running.isPending,
     checkFailed: running.isError,
     checkAgain: () => {

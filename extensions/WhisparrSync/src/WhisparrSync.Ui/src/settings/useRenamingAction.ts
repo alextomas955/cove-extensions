@@ -9,7 +9,7 @@ import {
   type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
+import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 
 export interface UseRenamingAction {
   /** The action still on its way, or null. */

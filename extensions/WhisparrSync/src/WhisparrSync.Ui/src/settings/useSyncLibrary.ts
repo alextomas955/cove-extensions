@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions, pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
 import { followedRun, type FollowedRun, type RunReport } from "../common/lib/runReport";
-import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
+import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 
 import {
   whisparrSyncGetJobStatus,

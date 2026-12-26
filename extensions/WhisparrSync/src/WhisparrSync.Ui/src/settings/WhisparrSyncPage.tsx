@@ -23,10 +23,9 @@ import {
   UNSAVED_CHANGES,
   WEBHOOK_SECTION_TITLE,
 } from "./settingsCopy";
-import { connectionBlockReason, setupBlockReason } from "../common/lib/setupLogic";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { SETUP_COULD_NOT_BE_READ, TRY_AGAIN, unavailableUntilCheckPasses } from "../common/ui/copy";
+import { TRY_AGAIN } from "../common/ui/copy";
 import { ConnectionRow } from "./ConnectionRow";
 import { ConnectionControls } from "./ConnectionSection";
 import { FolderPrompts } from "./FolderAgreementSection";
@@ -44,7 +43,14 @@ import {
   unsavedFields,
   unsavedSummary,
 } from "./settingsDraftLogic";
-import { needsAStatedPath, offersCheckAgain, setupSteps, whisparrBase } from "./setupStatusLogic";
+import {
+  connectionBlockReason,
+  needsAStatedPath,
+  offersCheckAgain,
+  setupBlockReason,
+  setupSteps,
+  whisparrBase,
+} from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
@@ -155,8 +161,7 @@ function Connected({
   const folders = useFolderAgreement();
   const sync = useSyncLibrary();
   const setup = useSetupCheck();
-  const setupRead = { view: setup.view, failed: setup.read.failed, refused: setup.refused };
-  const connectionReason = connectionBlockReason(setupRead);
+  const connectionReason = connectionBlockReason(setup.state);
   const checks = setup.view?.items ?? [];
   const unsaved = unsavedFields(settings, form.draft);
   const saveReason = saveUnavailability(settings, form.draft);
@@ -201,7 +206,7 @@ function Connected({
   const checkAgainOffered = offersCheckAgain(
     deriveAsyncRegionState(setup.read),
     checks,
-    setup.refused,
+    setup.state.kind === "notPermitted",
   );
 
   const qualityProfile = useQualityProfile(settings, form, checkAgainOffered);
@@ -293,11 +298,7 @@ function Connected({
               recountFailed={sync.recountFailed}
               now={now}
               onCount={sync.count}
-              setupReason={setupBlockReason(
-                setupRead,
-                unavailableUntilCheckPasses,
-                SETUP_COULD_NOT_BE_READ,
-              )}
+              setupReason={setupBlockReason(setup.state)}
               connectionReason={connectionReason}
               syncRunning={sync.syncRunning}
               runResult={sync.runResult}

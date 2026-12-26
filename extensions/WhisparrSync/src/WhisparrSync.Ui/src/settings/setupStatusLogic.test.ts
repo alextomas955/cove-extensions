@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 
 import type { SetupCheckItem, SetupCheckKind, SetupCheckState, SetupFailureReason } from "../wire";
+import { setupStateOf } from "../common/lib/setupLogic";
+import { SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import {
+  connectionBlockReason,
   isBareName,
   needsAStatedPath,
   sentenceFor,
+  setupBlockReason,
   setupSteps,
   webAddressRefusal,
   whisparrBase,
@@ -152,6 +156,57 @@ test("a connection that fails names the stored address, as the connection test d
     sentenceFor(check("connection", "failed", "unreachable"), "http://whisparr:6969"),
   ).toContain("http://whisparr:6969");
 });
+
+// Registering is how the webhook check comes to pass, so its own failure does not stop it.
+test.each([
+  { reading: "every check passed", setup: SETUP_READY, error: null, change: null, connect: null },
+  {
+    reading: "the webhook check failed",
+    setup: setupFailing({
+      kind: "callback",
+      subject: null,
+      reason: "notRegistered",
+      agreement: null,
+    }),
+    error: null,
+    change: "Unavailable until the Import webhook check passes.",
+    connect: null,
+  },
+  {
+    reading: "the connection check failed",
+    setup: setupFailing({
+      kind: "connection",
+      subject: null,
+      reason: "notConfigured",
+      agreement: null,
+    }),
+    error: null,
+    change: "Unavailable until the Whisparr connection check passes.",
+    connect: "Unavailable until the Whisparr connection check passes.",
+  },
+  {
+    reading: "no reading answered yet",
+    setup: undefined,
+    error: null,
+    change: "Checking the Whisparr Sync setup",
+    connect: "Checking the Whisparr Sync setup",
+  },
+  {
+    reading: "a read failed after a ready answer",
+    setup: SETUP_READY,
+    error: new Error("no answer"),
+    change: "Cove could not check the Whisparr Sync setup. Select Check again.",
+    connect: "Cove could not check the Whisparr Sync setup. Select Check again.",
+  },
+])(
+  "a control on the settings page states why it is unavailable: $reading",
+  ({ setup, error, change, connect }) => {
+    const state = setupStateOf(setup, error);
+
+    expect(setupBlockReason(state)).toBe(change);
+    expect(connectionBlockReason(state)).toBe(connect);
+  },
+);
 
 test.each([
   { webAddress: "", base: "http://whisparr:6969" },

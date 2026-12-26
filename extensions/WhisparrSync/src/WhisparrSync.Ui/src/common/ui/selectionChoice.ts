@@ -5,18 +5,14 @@
 import { createElement, useEffect, useState } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
-import {
-  isSetupRefusal,
-  readSetupReadiness,
-  type SelectionReadiness,
-} from "../lib/useSetupReadiness";
-import { whisparrSyncGetAccess, type LibraryCardKind } from "../../wire";
+import { setupStateOf, type SetupState } from "../lib/setupLogic";
+import { isSetupRefusal } from "../lib/wireErrors";
+import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import {
   BULK_CLOSE,
   RUN_WAS_NOT_STARTED,
   selectionPanelName,
   SETUP_INCOMPLETE_REFUSED,
-  SETUP_IS_BEING_CHECKED,
   tooManySelected,
 } from "./copy";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
@@ -84,25 +80,39 @@ interface SelectionOffer<TRow extends ChoiceRow> {
   readonly coveLinks: Promise<boolean>;
 }
 
+/** Read once per press, because a selection handler owns no React tree to hold a query in. */
+async function readSetup(): Promise<SetupState> {
+  try {
+    const { data } = await whisparrSyncGetSetupCheck({ throwOnError: true });
+    return setupStateOf(data, null);
+  } catch (error) {
+    return setupStateOf(undefined, error);
+  }
+}
+
 function problem(text: NoticeText): ChoiceNotice {
   return { kind: "box", tone: "problem", text };
 }
 
 function offered<TRow extends ChoiceRow>(
   { rows, count, kind }: Omit<SelectionOffer<TRow>, "coveLinks">,
-  setup: SelectionReadiness | null,
+  setup: SetupState,
 ): { rows: readonly TRow[]; notice: ChoiceNotice | null } {
-  if (setup === null) {
-    return {
-      rows: rows(null).map((row) => ({ ...row, reason: SETUP_IS_BEING_CHECKED })),
-      notice: { kind: "line", mark: "busy", sentence: SETUP_IS_BEING_CHECKED },
-    };
+  switch (setup.kind) {
+    case "checking":
+      return {
+        rows: rows(null).map((row) => ({ ...row, reason: setup.sentence })),
+        notice: { kind: "line", mark: "busy", sentence: setup.sentence },
+      };
+    case "ready": {
+      const { maxSelected, maxSearched } = setup.limits;
+      return count > maxSelected
+        ? { rows: [], notice: problem(tooManySelected(kind, maxSelected)) }
+        : { rows: rows(maxSearched), notice: null };
+    }
+    default:
+      return { rows: [], notice: problem(noticeTextOf(setup.sentence)) };
   }
-  if (setup.reason !== null) return { rows: [], notice: problem(noticeTextOf(setup.reason)) };
-  if (setup.limits !== null && count > setup.limits.maxSelected) {
-    return { rows: [], notice: problem(tooManySelected(kind, setup.limits.maxSelected)) };
-  }
-  return { rows: rows(setup.limits?.maxSearched ?? null), notice: null };
 }
 
 // The panel opens at once and states that the setup is being read. It stays mounted when the
@@ -116,12 +126,12 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
   anchor: HTMLElement | undefined;
   onChoose: (row: TRow | null) => void;
 }>) {
-  const [read, setRead] = useState<{ setup: SelectionReadiness; links: boolean } | null>(null);
+  const [read, setRead] = useState(() => ({ setup: setupStateOf(undefined, null), links: false }));
 
   useEffect(() => {
     let mounted = true;
     // Both before either is drawn, so a refusal is announced once.
-    void Promise.all([readSetupReadiness(), coveLinks]).then(([setup, links]) => {
+    void Promise.all([readSetup(), coveLinks]).then(([setup, links]) => {
       if (mounted) setRead({ setup, links });
     });
     return () => {
@@ -131,8 +141,8 @@ function ChoiceOnceSetUp<TRow extends ChoiceRow>({
 
   return createElement(ChoiceOverlay<TRow>, {
     name: selectionPanelName(offer.count),
-    ...offered(offer, read?.setup ?? null),
-    coveLinks: read?.links ?? false,
+    ...offered(offer, read.setup),
+    coveLinks: read.links,
     closeLabel: BULK_CLOSE,
     onChoose,
     anchor,

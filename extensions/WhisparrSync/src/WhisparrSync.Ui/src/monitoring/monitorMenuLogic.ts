@@ -31,7 +31,6 @@ import {
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  KEY_REFUSED_ELSEWHERE,
   LINK_MY_FILES_DETAIL,
   METADATA_SOURCE_NOT_READ,
   monitoredScopeResult,
@@ -54,7 +53,6 @@ import {
   SCOPE_FUTURE_SCENES,
   scopeNeedsMonitoring,
   searchAllMonitoredConfirmation,
-  SETUP_IS_BEING_CHECKED,
   severalLinksFromTheInstanceSource,
   statusNotRead,
   STATUS_NEEDS_VIDEOS_VIEW,
@@ -64,6 +62,7 @@ import {
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { FollowedRun } from "../common/lib/runReport";
+import type { SetupState } from "../common/lib/setupLogic";
 import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
@@ -480,14 +479,15 @@ export function controlNotice({
 function refusedMenu(
   refusal: EntityMonitoringView["refusal"],
   sentence: string,
-  setupReason: string | null,
+  setup: SetupState,
 ): MonitorMenu {
   // Whisparr answers a wrong API key as a refusal, and only the setup says that the key is why.
-  const keyRefused = refusal === "instanceRefused" && setupReason === KEY_REFUSED_ELSEWHERE;
+  const keyRefused =
+    refusal === "instanceRefused" && setup.kind === "failed" && setup.reason === "keyRejected";
   return {
     reason: {
       kind: refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
-      sentence: keyRefused ? setupReason : sentence,
+      sentence: keyRefused ? setup.sentence : sentence,
     },
     items: [],
     // Every other refusal answers the same way when asked again.
@@ -502,20 +502,20 @@ function refusedMenu(
  * @param view what the entity's own mount read answered
  * @param inFlight whether a monitor action for this entity is still on its way, which disables every
  * item so two cannot be in flight for one entity
- * @param setupReason why no action can be sent while a setup check fails, or null once all pass. It
- * outranks the in-flight reason, which clears on its own.
+ * @param setup what the setup says of an action. Its reason outranks the in-flight one, which
+ * clears on its own.
  * @param canChange false for an account that cannot change Whisparr, which is offered no item
  */
 export function monitorMenu(
   view: EntityMonitoringView & { kind: SelectableKind },
   inFlight: boolean,
-  setupReason: string | null,
+  setup: SetupState,
   canChange: boolean,
 ): MonitorMenu {
   // The server's kind chooses the sentence. What Whisparr has for the entity is then unknown, so no
   // item can be offered against it.
   const refused = describeMonitorRefusal(view, view, "read");
-  if (refused !== null) return refusedMenu(view.refusal, refused, setupReason);
+  if (refused !== null) return refusedMenu(view.refusal, refused, setup);
 
   if (!canChange) {
     return {
@@ -525,7 +525,7 @@ export function monitorMenu(
     };
   }
 
-  const blocked = setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null);
+  const blocked = setup.sentence ?? (inFlight ? WAITING_FOR_WHISPARR : null);
   const face = (label: string, detail: string | null) => ({ label, reason: blocked, detail });
 
   // The same two rows mean two different things. On an unmonitored entity they are the monitor
@@ -561,12 +561,9 @@ export function monitorMenu(
 
   return {
     reason:
-      setupReason === null
+      setup.kind === "ready"
         ? null
-        : {
-            kind: setupReason === SETUP_IS_BEING_CHECKED ? "busy" : "problem",
-            sentence: setupReason,
-          },
+        : { kind: setup.kind === "checking" ? "busy" : "problem", sentence: setup.sentence },
     items: [...scopes, ...monitor, ...unmonitor, ...secondary],
     offersReadAgain: false,
   };

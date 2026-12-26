@@ -27,7 +27,7 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
 import { reportOfRun } from "../common/lib/runReport";
-import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetupReadiness";
+import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import { selectionRefusalSentence } from "../common/ui/selectionChoice";

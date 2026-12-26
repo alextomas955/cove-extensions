@@ -25,12 +25,12 @@ import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
 import { followedRun, type FollowedRun } from "../common/lib/runReport";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
-import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import {
+  isPermissionRefusal,
   isReadinessRefusal,
-  useRereadSetupOnRefusal,
-  useSetupReadAgain,
-} from "../common/lib/useSetupReadiness";
+  retryUnlessRefused,
+} from "../common/lib/wireErrors";
+import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import {
   showsStateAskedFor,

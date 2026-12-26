@@ -18,12 +18,12 @@ import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
 import { followedRun, type FollowedRun } from "../common/lib/runReport";
+import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import {
+  isPermissionRefusal,
   isReadinessRefusal,
-  useRereadSetupOnRefusal,
-  useSetupReadAgain,
-} from "../common/lib/useSetupReadiness";
-import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
+  retryUnlessRefused,
+} from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { SceneVerb } from "./sceneControlLogic";
 

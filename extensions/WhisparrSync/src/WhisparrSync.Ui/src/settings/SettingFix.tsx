@@ -5,8 +5,8 @@
 import { HELPER_CLASS } from "@cove-extensions/ui-shared";
 
 import type { SetupCheckItem, SetupSetting } from "../wire";
+import { useAccess } from "../common/lib/useAccess";
 import { useKeptFocus } from "../common/lib/useKeptFocus";
-import { useCanChangeWhisparr } from "../common/lib/useSetupReadiness";
 import { SETUP_FAILURE, SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
@@ -30,7 +30,7 @@ export function SettingFix({
   whisparrBase: string;
   fix: UseSettingFix;
 }>) {
-  const canChange = useCanChangeWhisparr();
+  const { canChange } = useAccess();
   const answered = fix.answered?.setting === setting ? fix.answered : null;
   const { reason, why, button } = SETTING_FIX[setting];
   const byHand = !canChange || answered?.outcome === "refused";

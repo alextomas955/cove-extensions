@@ -12,26 +12,17 @@ import { navigateToUrl } from "@cove/runtime/components";
 
 import {
   whisparrSyncGetActivityOptions,
-  whisparrSyncGetSetupCheckOptions,
   type SetupCheckView,
   type WhisparrActivityView,
 } from "../wire";
+import type { SetupState } from "../common/lib/setupLogic";
+import { useAccess } from "../common/lib/useAccess";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
-import {
-  useCanOpenSettings,
-  useSetupReadAgain,
-  useSetupReadiness,
-} from "../common/lib/useSetupReadiness";
-import { retryUnlessRefused } from "../common/lib/wireErrors";
+import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
-import {
-  COULD_NOT_REACH_WHISPARR,
-  SETTINGS_HREF,
-  TRY_AGAIN,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
+import { SETTINGS_HREF, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { describeInstant } from "./relativeTimeLogic";
 import { renamingNotice } from "./renamingLogic";
 import { useNow } from "./useNow";
@@ -50,7 +41,6 @@ import {
   widgetCheckFailed,
   widgetQueueValue,
 } from "./settingsCopy";
-import { widgetStateFor, type WidgetState } from "./widgetStateLogic";
 
 // The look of the "View All" link in Cove's own Home section headers.
 const HEADER_LINK_CLASS =
@@ -59,35 +49,25 @@ const HEADER_LINK_CLASS =
 const PENDING = <span className="text-muted">{WIDGET_VALUE_PENDING}</span>;
 const NOT_READ = <HueText hue="amber">{WIDGET_NOT_READ}</HueText>;
 
-// A notice about the setup carries its own way there.
-const HEADER_LINKS_TO_SETTINGS: Record<WidgetState["kind"], boolean> = {
-  checking: true,
-  unread: true,
-  ready: true,
-  unreachable: true,
-  refused: false,
-  notConnected: false,
-  setupNotFinished: false,
-};
+// A notice about the setup carries its own way there, and one about an outage does not. An account
+// that may not read the setup is offered none.
+function headerLinksToSettings(setup: SetupState): boolean {
+  return setup.kind === "failed" ? setup.reason === "unreachable" : setup.kind !== "notPermitted";
+}
 
 export function WhisparrDashboardWidget() {
   const headingId = useId();
-  const setupReason = useSetupReadiness(widgetCheckFailed);
-  const setup = useQuery({
-    ...whisparrSyncGetSetupCheckOptions(),
-    retry: retryUnlessRefused,
-  }).data;
+  const { state: setup, query } = useSetup();
   // An unread queue is shown only once every setup check passes, so only then is it read again.
   const reconnectPoll = useReconnectPoll<WhisparrActivityView>(
     (state) =>
-      setupReason === null && (state.status === "error" || state.data?.queueCount === null),
+      setup.kind === "ready" && (state.status === "error" || state.data?.queueCount === null),
   );
   const activity = useQuery({
     ...whisparrSyncGetActivityOptions(),
     refetchInterval: reconnectPoll,
   });
-  const canOpenSettings = useCanOpenSettings();
-  const state = widgetStateFor(setupReason, setup);
+  const { canOpenSettings } = useAccess();
 
   return (
     <section aria-labelledby={headingId}>
@@ -96,7 +76,7 @@ export function WhisparrDashboardWidget() {
         <h2 id={headingId} className="min-w-0 truncate text-base font-semibold text-foreground">
           {WIDGET_TITLE}
         </h2>
-        {canOpenSettings && HEADER_LINKS_TO_SETTINGS[state.kind] && (
+        {canOpenSettings && headerLinksToSettings(setup) && (
           <InAppLink href={SETTINGS_HREF} className={HEADER_LINK_CLASS}>
             {WIDGET_OPEN_SETTINGS}
           </InAppLink>
@@ -104,9 +84,9 @@ export function WhisparrDashboardWidget() {
       </div>
       <div className="space-y-2 px-1">
         <WidgetBody
-          state={state}
+          setup={setup}
           activity={activity}
-          renaming={setup?.renaming ?? null}
+          renaming={query.data?.renaming ?? null}
           canOpenSettings={canOpenSettings}
         />
       </div>
@@ -115,12 +95,12 @@ export function WhisparrDashboardWidget() {
 }
 
 function WidgetBody({
-  state,
+  setup,
   activity,
   renaming,
   canOpenSettings,
 }: Readonly<{
-  state: WidgetState;
+  setup: SetupState;
   activity: UseQueryResult<WhisparrActivityView, unknown>;
   renaming: SetupCheckView["renaming"] | null;
   canOpenSettings: boolean;
@@ -128,12 +108,12 @@ function WidgetBody({
   const setupAgain = useSetupReadAgain();
   const now = useNow();
 
-  switch (state.kind) {
-    case "refused":
-      return <p className="text-sm text-secondary">{state.reason}</p>;
-    case "unreachable":
-      return (
-        <WidgetNotice text={noticeTextOf(COULD_NOT_REACH_WHISPARR)}>
+  switch (setup.kind) {
+    case "notPermitted":
+      return <p className="text-sm text-secondary">{setup.sentence}</p>;
+    case "failed":
+      return setup.reason === "unreachable" ? (
+        <WidgetNotice text={noticeTextOf(setup.sentence)}>
           <DisabledControl
             name={TRY_AGAIN}
             variant="ghost"
@@ -146,16 +126,14 @@ function WidgetBody({
             }}
           />
         </WidgetNotice>
-      );
-    case "notConnected":
-      return (
-        <WidgetNotice text={{ title: WIDGET_NOT_CONNECTED, body: null }}>
-          {canOpenSettings && <OpenSettings />}
-        </WidgetNotice>
-      );
-    case "setupNotFinished":
-      return (
-        <WidgetNotice text={{ title: WIDGET_SETUP_NOT_FINISHED, body: state.reason }}>
+      ) : (
+        <WidgetNotice
+          text={
+            setup.reason === "notConfigured"
+              ? { title: WIDGET_NOT_CONNECTED, body: null }
+              : { title: WIDGET_SETUP_NOT_FINISHED, body: widgetCheckFailed(setup.check) }
+          }
+        >
           {canOpenSettings && <OpenSettings />}
         </WidgetNotice>
       );

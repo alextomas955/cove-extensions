@@ -5,12 +5,15 @@
  * Relative imports only, so this module runs with no environment.
  */
 import type { SetupCheckItem } from "../wire";
+import type { SetupState } from "../common/lib/setupLogic";
 import {
   connectionFailure,
   fullAddressNeeded,
+  SETUP_COULD_NOT_BE_READ,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
+  unavailableUntilCheckPasses,
 } from "../common/ui/copy";
 import type { AsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { CONNECT_WEB_ADDRESS, FOLDER_PROBE_COULD_NOT_BE_READ } from "./settingsCopy";
@@ -110,6 +113,29 @@ export function sentenceFor(item: SetupCheckItem, address: string): string | nul
   if (item.agreement === "probeCouldNotBeRead") return FOLDER_PROBE_COULD_NOT_BE_READ;
   // The folder prompt under the checks states why Cove could not work the path out.
   return SETUP_ROOT_NEEDS_A_STATED_PATH;
+}
+
+/**
+ * Why a control of the settings page that changes Whisparr is unavailable, or null. The page lists
+ * the checks and has Check again, so its sentences name no way to it.
+ */
+export function setupBlockReason(setup: SetupState): string | null {
+  switch (setup.kind) {
+    case "unread":
+      return SETUP_COULD_NOT_BE_READ;
+    case "failed":
+      return unavailableUntilCheckPasses(setup.check);
+    default:
+      return setup.sentence;
+  }
+}
+
+/**
+ * Why a control that only needs Whisparr to answer is unavailable, or null. Registering the import
+ * webhook is one: it is how the webhook check comes to pass.
+ */
+export function connectionBlockReason(setup: SetupState): string | null {
+  return setup.kind === "failed" && setup.check !== "connection" ? null : setupBlockReason(setup);
 }
 
 /** Whether a failed root folder check is settled by stating where Whisparr holds a library folder. */

@@ -10,11 +10,9 @@ import { ExternalLink } from "lucide-react";
 import { ProgressBar, Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView, SceneDownload } from "../wire";
-import {
-  useCanChangeWhisparr,
-  useCanOpenSettings,
-  useSetupReadiness,
-} from "../common/lib/useSetupReadiness";
+import type { SetupState } from "../common/lib/setupLogic";
+import { useAccess } from "../common/lib/useAccess";
+import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { DisabledControl } from "../common/ui/DisabledControl";
@@ -31,7 +29,6 @@ import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   downloadStage,
-  KEY_REFUSED_ELSEWHERE,
   OPEN_IN_WHISPARR,
   READ_IS_STALE,
   SCENE_FACT_PROFILE,
@@ -39,7 +36,6 @@ import {
   SCENE_FACT_UPGRADES,
   SCENE_LINK_MY_FILE,
   SCENE_PROFILE_NOT_READ,
-  SETUP_IS_BEING_CHECKED,
   STATUS_NEEDS_VIDEOS_VIEW,
   statusNotRead,
   TRY_AGAIN,
@@ -68,8 +64,7 @@ const QUIET_BUTTON_CLASS =
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const scene = useSceneDetail(entityId);
-  const coveLinks = useCanOpenSettings();
-  const canChange = useCanChangeWhisparr();
+  const { canChange, canOpenSettings: coveLinks } = useAccess();
   const heading = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
 
@@ -182,12 +177,14 @@ function SceneSurface({
   /** False for an account that cannot change Whisparr. */
   canChange: boolean;
 }>) {
-  const setupReason = useSetupReadiness();
+  const setup = useSetup().state;
   // The scene read gives one answer for a Whisparr that is not running and one that refuses the API
   // key. Only the setup says that the key is why.
   const keyRefused =
-    view.refusal === "didNotReachWhisparr" && setupReason === KEY_REFUSED_ELSEWHERE;
-  const refusal = keyRefused ? setupReason : sceneReadRefusal(view.refusal, view.source);
+    view.refusal === "didNotReachWhisparr" &&
+    setup.kind === "failed" &&
+    setup.reason === "keyRejected";
+  const refusal = keyRefused ? setup.sentence : sceneReadRefusal(view.refusal, view.source);
   // Reading again needs the same permission the refused read needed.
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
@@ -210,7 +207,7 @@ function SceneSurface({
           view={view}
           coveLinks={coveLinks}
           canChange={canChange}
-          setupReason={setupReason}
+          setup={setup}
           tryAgain={tryAgain}
         />
       ) : (
@@ -230,14 +227,14 @@ function ReadScene({
   view,
   coveLinks,
   canChange,
-  setupReason,
+  setup,
   tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   coveLinks: boolean;
   canChange: boolean;
-  setupReason: string | null;
+  setup: SetupState;
   tryAgain: (() => void) | null;
 }>) {
   const offered = sceneControls(view);
@@ -245,8 +242,8 @@ function ReadScene({
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
   const acting = scene.acting || scene.linking;
-  const checkingSetup = setupReason === SETUP_IS_BEING_CHECKED;
-  const blocked = setupReason ?? (acting ? WAITING_FOR_WHISPARR : null);
+  const checkingSetup = setup.kind === "checking";
+  const blocked = setup.sentence ?? (acting ? WAITING_FOR_WHISPARR : null);
 
   const verbLine =
     acting || !scene.verbIsLatest
@@ -271,7 +268,7 @@ function ReadScene({
       });
 
   // Not drawn for controls that cannot be pressed.
-  const captions = setupReason === null ? captionsFor(offered, verbLine) : [];
+  const captions = setup.kind === "ready" ? captionsFor(offered, verbLine) : [];
 
   return (
     <>
@@ -279,8 +276,8 @@ function ReadScene({
         <p className="text-sm text-secondary">{offered.explanation}</p>
       )}
       {unread !== null && <Problem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />}
-      {canChange && setupReason !== null && !checkingSetup && (
-        <Problem reason={setupReason} coveLinks={coveLinks} />
+      {canChange && setup.sentence !== null && !checkingSetup && (
+        <Problem reason={setup.sentence} coveLinks={coveLinks} />
       )}
       {file !== null && (
         <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
@@ -322,7 +319,7 @@ function ReadScene({
           {canChange && (checkingSetup || acting) ? (
             <span className="inline-flex items-center gap-2 text-sm text-secondary">
               <Spinner />
-              {checkingSetup ? SETUP_IS_BEING_CHECKED : WAITING_FOR_WHISPARR}
+              {checkingSetup ? setup.sentence : WAITING_FOR_WHISPARR}
             </span>
           ) : (
             // The notice shows this sentence, and is not a live region.

@@ -9,7 +9,7 @@ import {
   type SetupSetting,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
+import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 import type { FixAnswer } from "./settingFixLogic";
 
 export interface UseSettingFix {

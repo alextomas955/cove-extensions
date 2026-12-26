@@ -2,13 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { EntityMonitoringView, MonitorRefusalKind } from "../wire";
-import {
-  SCOPE_ALL_SCENES,
-  SCOPE_FUTURE_SCENES,
-  SETUP_IS_BEING_CHECKED,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
-import { monitoringView } from "../common/lib/testAnswers";
+import { SCOPE_ALL_SCENES, SCOPE_FUTURE_SCENES, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { setupStateOf } from "../common/lib/setupLogic";
+import { monitoringView, SETUP_READY, setupFailing } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   bulkMonitorActions,
@@ -28,6 +24,12 @@ import {
   type SelectableKind,
 } from "./monitorMenuLogic";
 import type { FollowedRun } from "../common/lib/runReport";
+
+const READY = setupStateOf(SETUP_READY, null);
+const WEBHOOK_FAILS = setupStateOf(
+  setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  null,
+);
 
 // The kinds the menu is opened from. A tag has no Whisparr entry.
 const ENTITY_KINDS: readonly SelectableKind[] = ["studio", "performer"];
@@ -111,7 +113,7 @@ describe("the item set is written down for every combination the wire enums allo
   it("offers no secondary action while Whisparr does not hold the entity, or its answer did not say", () => {
     for (const kind of ENTITY_KINDS) {
       for (const present of [false, null]) {
-        const menu = monitorMenu(view({ kind, present, monitored: false }), false, null, true);
+        const menu = monitorMenu(view({ kind, present, monitored: false }), false, READY, true);
         expect(secondaries(menu.items), `${kind} ${String(present)}`).toEqual([]);
       }
     }
@@ -120,7 +122,7 @@ describe("the item set is written down for every combination the wire enums allo
   // An add without monitoring: Whisparr holds the catalogue and wants none of it.
   it("offers all three secondary actions on a held entity it does not monitor", () => {
     for (const kind of ENTITY_KINDS) {
-      const menu = monitorMenu(view({ kind, present: true, monitored: false }), false, null, true);
+      const menu = monitorMenu(view({ kind, present: true, monitored: false }), false, READY, true);
       expect(secondaries(menu.items), kind).toEqual([
         "addAllMissing",
         "reflectOwned",
@@ -132,7 +134,7 @@ describe("the item set is written down for every combination the wire enums allo
   it("offers no unmonitor row on an entity it does not monitor", () => {
     for (const kind of ENTITY_KINDS) {
       for (const present of [false, true, null]) {
-        const menu = monitorMenu(view({ kind, present, monitored: false }), false, null, true);
+        const menu = monitorMenu(view({ kind, present, monitored: false }), false, READY, true);
 
         expect(
           menu.items.some((item) => item.item === "unmonitor"),
@@ -143,7 +145,7 @@ describe("the item set is written down for every combination the wire enums allo
   });
 
   it("states what each secondary action does", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
 
     expect(menu.items.flatMap((item) => (item.item === "secondary" ? [item.detail] : []))).toEqual([
       "Adds and links your scenes that Whisparr does not have. Nothing is downloaded.",
@@ -154,7 +156,7 @@ describe("the item set is written down for every combination the wire enums allo
 
   it("offers all three secondary actions on every monitored entity", () => {
     for (const kind of ENTITY_KINDS) {
-      const menu = monitorMenu(view({ kind, monitored: true }), false, null, true);
+      const menu = monitorMenu(view({ kind, monitored: true }), false, READY, true);
       expect(secondaries(menu.items), kind).toEqual([
         "addAllMissing",
         "reflectOwned",
@@ -166,13 +168,13 @@ describe("the item set is written down for every combination the wire enums allo
 
 describe("the studio menu", () => {
   it("holds only the two scope options while Whisparr does not have it", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: false }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: false }), false, READY, true);
 
     expect(menu.items.map((item) => item.item)).toEqual(["scope", "scope"]);
   });
 
   it("holds the scope pair, the unmonitor item and the three actions once it is monitored", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
 
     expect(menu.items.map((item) => item.item)).toEqual([
       "scope",
@@ -185,7 +187,7 @@ describe("the studio menu", () => {
   });
 
   it("names the three actions against hand-written literals", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
 
     expect(menu.items.flatMap((item) => (item.item === "secondary" ? [item.label] : []))).toEqual([
       "Add my scenes",
@@ -195,7 +197,7 @@ describe("the studio menu", () => {
   });
 
   it("offers the unmonitor item under the menu's own name for that verb", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
     const unmonitor = menu.items.find((item) => item.item === "unmonitor");
 
     expect(unmonitor?.label).toBe("Unmonitor");
@@ -206,7 +208,7 @@ describe("the studio menu", () => {
 describe("the scope pair", () => {
   it("reads the narrower scope first, whatever the state", () => {
     for (const monitored of [false, true]) {
-      const menu = monitorMenu(view({ kind: "studio", monitored }), false, null, true);
+      const menu = monitorMenu(view({ kind: "studio", monitored }), false, READY, true);
 
       expect(scopeLabels(menu.items), String(monitored)).toEqual([
         SCOPE_FUTURE_SCENES,
@@ -221,7 +223,7 @@ describe("the scope pair", () => {
       const menu = monitorMenu(
         view({ kind: "studio", present: true, monitored: false, scope }),
         false,
-        null,
+        READY,
         true,
       );
 
@@ -235,7 +237,7 @@ describe("the scope pair", () => {
   it("marks the scope the read reported once the entity is monitored", () => {
     const marked = (scope: MonitorScopeChoice) =>
       selectedScopes(
-        monitorMenu(view({ kind: "studio", monitored: true, scope }), false, null, true).items,
+        monitorMenu(view({ kind: "studio", monitored: true, scope }), false, READY, true).items,
       );
 
     expect(marked("allScenes")).toEqual([SCOPE_ALL_SCENES]);
@@ -246,7 +248,7 @@ describe("the scope pair", () => {
     const menu = monitorMenu(
       view({ kind: "studio", monitored: true, scope: null }),
       false,
-      null,
+      READY,
       true,
     );
 
@@ -257,14 +259,14 @@ describe("the scope pair", () => {
 
 describe("a performer", () => {
   it("is offered one plain monitor item and no scope option at all", () => {
-    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, null, true);
+    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, READY, true);
 
     expect(scopeLabels(menu.items)).toEqual([]);
     expect(menu.items.map((item) => item.item)).toEqual(["monitor"]);
   });
 
   it("names that one item for the verb rather than for a scope it is not offered", () => {
-    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, null, true);
+    const menu = monitorMenu(view({ kind: "performer", monitored: false }), false, READY, true);
     const monitor = menu.items.find((item) => item.item === "monitor");
 
     expect(monitor?.label).toBe("Monitor");
@@ -283,7 +285,7 @@ describe("one refusal, one sentence", () => {
           libraryPath: "/archive",
         }),
         false,
-        null,
+        READY,
         true,
       );
 
@@ -308,7 +310,7 @@ describe("one refusal, one sentence", () => {
       const menu = monitorMenu(
         view({ kind: "performer", refusal, source: "thePornDb" }),
         false,
-        null,
+        READY,
         true,
       );
 
@@ -319,7 +321,7 @@ describe("one refusal, one sentence", () => {
   it("offers to read again only where Whisparr can answer differently", () => {
     const offered = MONITOR_REFUSAL_KINDS.filter(
       (refusal) =>
-        monitorMenu(view({ kind: "studio", refusal }), false, null, true).offersReadAgain,
+        monitorMenu(view({ kind: "studio", refusal }), false, READY, true).offersReadAgain,
     );
 
     expect(offered).toEqual(["didNotReachWhisparr", "instanceRefused"]);
@@ -330,19 +332,26 @@ describe("one refusal, one sentence", () => {
       "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.";
     const refused = view({ kind: "studio", refusal: "instanceRefused" });
 
-    const menu = monitorMenu(refused, false, keyRefused, true);
+    const menu = monitorMenu(
+      refused,
+      false,
+      setupStateOf(
+        setupFailing({ kind: "connection", subject: null, reason: "keyRejected", agreement: null }),
+        null,
+      ),
+      true,
+    );
     expect(menu.reason).toEqual({ kind: "problem", sentence: keyRefused });
     expect(menu.offersReadAgain).toBe(false);
 
-    const failingElsewhere = "Whisparr Sync setup is not finished.";
-    expect(monitorMenu(refused, false, failingElsewhere, true).reason?.sentence).toBe(
+    expect(monitorMenu(refused, false, WEBHOOK_FAILS, true).reason?.sentence).toBe(
       EXPECTED_READ_NOTICE.instanceRefused,
     );
   });
 
   it("states a missing permission as a permission, and every other refusal as a problem", () => {
     const kindOf = (refusal: MonitorRefusalKind) =>
-      monitorMenu(view({ kind: "studio", refusal }), false, null, true).reason?.kind;
+      monitorMenu(view({ kind: "studio", refusal }), false, READY, true).reason?.kind;
 
     expect(kindOf("callerMayNotReachThisEntity")).toBe("permission");
     expect(kindOf("notConfigured")).toBe("problem");
@@ -369,10 +378,8 @@ describe("one refusal, one sentence", () => {
 
 describe("an account that cannot change Whisparr", () => {
   it("is offered no row and is told which permission it needs", () => {
-    for (const setupReason of [null, "Whisparr Sync setup is not finished."]) {
-      expect(
-        monitorMenu(view({ kind: "studio", monitored: true }), false, setupReason, false),
-      ).toEqual({
+    for (const setup of [READY, WEBHOOK_FAILS]) {
+      expect(monitorMenu(view({ kind: "studio", monitored: true }), false, setup, false)).toEqual({
         reason: {
           kind: "permission",
           sentence:
@@ -500,7 +507,7 @@ describe("an action already on its way", () => {
   it("disables every item and says what is being waited for", () => {
     for (const kind of ENTITY_KINDS) {
       for (const monitored of [false, true]) {
-        const menu = monitorMenu(view({ kind, monitored }), true, null, true);
+        const menu = monitorMenu(view({ kind, monitored }), true, READY, true);
 
         expect(menu.items.length, `${kind} ${String(monitored)}`).toBeGreaterThan(0);
         for (const item of menu.items) {
@@ -512,7 +519,8 @@ describe("an action already on its way", () => {
 });
 
 describe("a setup check that fails", () => {
-  const SETUP_FAILED = "Whisparr Sync setup is not finished.";
+  const SETUP_FAILED =
+    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
   // The server refuses every verb until the setup passes, and a wait clears on its own, so the setup
   // reason is the one each row states.
@@ -522,7 +530,7 @@ describe("a setup check that fails", () => {
         const menu = monitorMenu(
           view({ kind, present: true, monitored: true }),
           inFlight,
-          SETUP_FAILED,
+          WEBHOOK_FAILS,
           true,
         );
 
@@ -537,14 +545,15 @@ describe("a setup check that fails", () => {
 
   it("states a check still on its way as a wait", () => {
     expect(
-      monitorMenu(view({ kind: "studio" }), false, SETUP_IS_BEING_CHECKED, true).reason?.kind,
+      monitorMenu(view({ kind: "studio" }), false, setupStateOf(undefined, null), true).reason
+        ?.kind,
     ).toBe("busy");
   });
 });
 
 describe("the verbs this build carries out", () => {
   function secondaryItem(action: SecondaryAction): MonitorMenuItem {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
     const item = menu.items.find((entry) => entry.item === "secondary" && entry.action === action);
     if (item === undefined) throw new Error(`the menu offers no ${action} row`);
     return item;
@@ -571,7 +580,7 @@ describe("the verbs this build carries out", () => {
     const verbs = new Set<string>();
     for (const kind of ENTITY_KINDS) {
       for (const monitored of [false, true]) {
-        for (const item of monitorMenu(view({ kind, present: true, monitored }), false, null, true)
+        for (const item of monitorMenu(view({ kind, present: true, monitored }), false, READY, true)
           .items) {
           verbs.add(routeFor(item, monitored));
         }
@@ -642,7 +651,7 @@ const NEW_RELEASES_FOR_ONE =
 
 describe("the rows that are confirmed before they are sent", () => {
   it("confirms the two scopes and the search on a studio, and nothing else", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
 
     expect(
       Object.fromEntries(
@@ -735,7 +744,7 @@ describe("a selection's rows", () => {
 
 describe("no count reaches this layer", () => {
   it("reads nothing off the view but the five fields the read carries", () => {
-    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, null, true);
+    const menu = monitorMenu(view({ kind: "studio", monitored: true }), false, READY, true);
 
     for (const text of menu.items.map((item) => item.label)) {
       expect(/\d/.test(text), text).toBe(false);

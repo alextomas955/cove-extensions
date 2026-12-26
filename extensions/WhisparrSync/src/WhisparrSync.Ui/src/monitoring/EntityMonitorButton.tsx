@@ -11,11 +11,8 @@ import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Spinner } from "@cove-extensions/ui-shared";
 
-import {
-  useCanChangeWhisparr,
-  useCanOpenSettings,
-  useSetupReadiness,
-} from "../common/lib/useSetupReadiness";
+import { useAccess } from "../common/lib/useAccess";
+import { useSetup } from "../common/lib/useSetup";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import {
   ChoiceOverlay,
@@ -303,9 +300,8 @@ function MonitorControl({
   kind,
   monitoring,
 }: Readonly<{ kind: SelectableKind; monitoring: Monitoring }>) {
-  const setupReason = useSetupReadiness();
-  const canChange = useCanChangeWhisparr();
-  const coveLinks = useCanOpenSettings();
+  const setup = useSetup().state;
+  const { canChange, canOpenSettings: coveLinks } = useAccess();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<{
     item: MonitorMenuItem;
@@ -330,7 +326,7 @@ function MonitorControl({
   // A failed read still opens, so the reason is stated on screen rather than only in a hover title
   // that a touch reader never sees.
   let menu: MonitorMenu | null = null;
-  if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setupReason, canChange);
+  if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setup, canChange);
   else if (region.status === "failed") menu = readFailedMenu(kind, monitoring.readRefused);
 
   const latest = latestOutcome(monitoring, menu?.reason ?? null, kind);
