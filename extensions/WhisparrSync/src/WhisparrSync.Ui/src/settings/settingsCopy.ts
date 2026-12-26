@@ -493,10 +493,13 @@ export function connectVersionNotManagedSentence(
   version: string | null,
   otherApplication: string | null,
 ): string {
-  const found = version ?? "an unnamed version";
-  return otherApplication === null
-    ? `That address is Whisparr ${found}. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.`
-    : `That address is ${otherApplication} ${found}. Enter the Whisparr v5 address.`;
+  if (otherApplication !== null) {
+    const found = version === null ? otherApplication : `${otherApplication} ${version}`;
+    return `That address is ${found}. Enter the Whisparr v5 address.`;
+  }
+  return version === null
+    ? "That address is not Whisparr v5. Enter the Whisparr v5 address."
+    : `That address is Whisparr ${version}. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.`;
 }
 
 export const TEST_IS_STILL_RUNNING = "The test is running.";
