@@ -14,7 +14,6 @@ namespace WhisparrSync.Whisparr;
 /// </remarks>
 public sealed record WhisparrStatusDocument(
     string? Version,
-    string? Branch,
     string? AppName)
 {
     /// <summary>
@@ -43,7 +42,6 @@ public sealed record WhisparrStatusDocument(
 
             return new WhisparrStatusDocument(
                 TextOf(root, "version"),
-                TextOf(root, "branch"),
                 TextOf(root, "appName"));
         }
         catch (JsonException)

@@ -3700,13 +3700,6 @@
           "versionNotManaged"
         ]
       },
-      "ConnectionSetting": {
-        "enum": [
-          "address",
-          "apiKey",
-          null
-        ]
-      },
       "ConnectionTestRequest": {
         "required": [
           "address",
@@ -3732,10 +3725,8 @@
         "required": [
           "kind",
           "version",
-          "branch",
           "otherApplication",
-          "address",
-          "missingSetting"
+          "address"
         ],
         "type": "object",
         "properties": {
@@ -3743,12 +3734,6 @@
             "$ref": "#/components/schemas/ConnectionFailureKind"
           },
           "version": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "branch": {
             "type": [
               "null",
               "string"
@@ -3764,16 +3749,6 @@
             "type": [
               "null",
               "string"
-            ]
-          },
-          "missingSetting": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ConnectionSetting"
-              }
             ]
           }
         }

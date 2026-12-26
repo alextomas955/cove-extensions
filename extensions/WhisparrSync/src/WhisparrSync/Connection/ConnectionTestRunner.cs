@@ -53,8 +53,7 @@ internal sealed class ConnectionTestRunner(
         var resolution = await OutboundPair.ResolveAsync(credentials, ct).ConfigureAwait(false);
         if (resolution.Binding is not { } binding)
         {
-            return ConnectionTestView.NotConfigured(
-                resolution.Missing!.Value, resolution.Address?.ToString());
+            return ConnectionTestView.NotConfigured(resolution.Address?.ToString());
         }
 
         var view = await tester

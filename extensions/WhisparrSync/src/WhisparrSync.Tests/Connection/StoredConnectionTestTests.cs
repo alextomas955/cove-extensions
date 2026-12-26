@@ -94,12 +94,12 @@ public sealed class StoredConnectionTestTests
 
     // Clearing the key leaves the address saved beside a blank one.
     [Theory]
-    [InlineData(null, null, ConnectionSetting.Address, null)]
-    [InlineData("", WhisparrDouble.ApiKey, ConnectionSetting.Address, null)]
-    [InlineData(WhisparrDouble.Address, "", ConnectionSetting.ApiKey, WhisparrDouble.Address + "/")]
-    [InlineData(WhisparrDouble.Address, "   ", ConnectionSetting.ApiKey, WhisparrDouble.Address + "/")]
-    public async Task ASavedConnectionThatIsNotWholeNamesWhatIsMissingAndSendsNothing(
-        string? address, string? key, ConnectionSetting missing, string? shown)
+    [InlineData(null, null, null)]
+    [InlineData("", WhisparrDouble.ApiKey, null)]
+    [InlineData(WhisparrDouble.Address, "", WhisparrDouble.Address + "/")]
+    [InlineData(WhisparrDouble.Address, "   ", WhisparrDouble.Address + "/")]
+    public async Task ASavedConnectionThatIsNotWholeIsNotConfiguredAndSendsNothing(
+        string? address, string? key, string? shown)
     {
         await using var host = await WhisparrSyncHost.StartAsync(connected: address is not null);
         await using (var db = host.NewContext())
@@ -109,26 +109,25 @@ public sealed class StoredConnectionTestTests
                 TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(ConnectionTestView.NotConfigured(missing, shown), await TestAsync(host));
+        Assert.Equal(ConnectionTestView.NotConfigured(shown), await TestAsync(host));
 
         Assert.Empty(host.Whisparr.Requests);
     }
 
     [Theory]
-    [InlineData("file:///etc/passwd", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
-    [InlineData("ftp://whisparr:6969", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
-    [InlineData("whisparr:6969", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
-    [InlineData("not an address", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
-    [InlineData("", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
-    [InlineData(WhisparrDouble.Address, "", ConnectionSetting.ApiKey)]
-    public async Task ATypedConnectionNoRequestCanBeSentToSendsNone(
-        string address, string key, ConnectionSetting missing)
+    [InlineData("file:///etc/passwd", WhisparrDouble.ApiKey)]
+    [InlineData("ftp://whisparr:6969", WhisparrDouble.ApiKey)]
+    [InlineData("whisparr:6969", WhisparrDouble.ApiKey)]
+    [InlineData("not an address", WhisparrDouble.ApiKey)]
+    [InlineData("", WhisparrDouble.ApiKey)]
+    [InlineData(WhisparrDouble.Address, "")]
+    public async Task ATypedConnectionNoRequestCanBeSentToSendsNone(string address, string key)
     {
         await using var host = await StartAsync();
 
         var view = await TestAsync(host, address, key);
 
-        Assert.Equal((ConnectionFailureKind.NotConfigured, missing), (view.Kind, view.MissingSetting!.Value));
+        Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
         Assert.Empty(host.Whisparr.Requests);
     }
 
@@ -183,13 +182,12 @@ public sealed class StoredConnectionTestTests
     {
         await using var host = await StartAsync();
         host.Whisparr.SystemStatus["version"] = "5." + new string('0', 256);
-        host.Whisparr.SystemStatus["branch"] = new string('b', 256);
 
         var view = await TestAsync(host);
         host.Whisparr.SystemStatus["appName"] = new string('a', 256);
         var other = await TestAsync(host);
 
-        Assert.Equal((64, 64), (view.Version!.Length, view.Branch!.Length));
+        Assert.Equal(64, view.Version!.Length);
         Assert.Equal(64, other.OtherApplication!.Length);
         Assert.Equal(64, (await RecordedAsync(host)).Version!.Length);
     }

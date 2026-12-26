@@ -124,10 +124,8 @@ export function qualityProfiles(overrides: Partial<QualityProfilesView> = {}): Q
 export const CONNECTED: ConnectionTestView = {
   kind: "connected",
   version: WHISPARR_VERSION,
-  branch: null,
   otherApplication: null,
   address: "http://whisparr:6969",
-  missingSetting: null,
 };
 
 /** A webhook Whisparr holds. */

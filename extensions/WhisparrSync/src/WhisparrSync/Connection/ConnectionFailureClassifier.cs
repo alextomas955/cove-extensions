@@ -76,9 +76,8 @@ public static class ConnectionFailureClassifier
             return ConnectionFailureKind.VersionNotManaged;
         }
 
-        // The detector owns the version-major reading, so the refusal and the success are decided
-        // from one place.
-        return VersionDetector.Read(document).Managed
+        // The version's major decides, and nothing else the document says.
+        return document.Version.StartsWith("5.", StringComparison.Ordinal)
             ? ConnectionFailureKind.Connected
             : ConnectionFailureKind.VersionNotManaged;
     }
