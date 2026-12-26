@@ -163,9 +163,8 @@ internal static class WhisparrBodyProjector
     // outright. The instance validates it for emptiness and then replaces it with what its metadata
     // provider answers, so no value sent here survives. Both halves are pinned.
     //
-    // The path is set only where the caller composed one, so a body without a folder carries the
-    // member no more than it did before this product built folders, and the instance derives the
-    // path from the root as it always has.
+    // The path is set only where the caller composed one. Without it the instance derives the path
+    // from the root.
     //
     // A scene the library already holds is added unmonitored: monitored with no file is the state
     // Whisparr downloads, so a monitored add of an owned scene invites a duplicate.

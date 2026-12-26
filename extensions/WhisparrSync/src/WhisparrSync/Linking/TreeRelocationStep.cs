@@ -48,8 +48,7 @@ internal sealed record TreeRelocation(RelocationAct Act, WhisparrResponse? Answe
 /// </para>
 /// <para>
 /// The folder is sent only where the caller built one. Where none was built the entity is moved onto
-/// the root reaching its files, which is where an entity registered before this product built
-/// folders sits.
+/// the root reaching its files.
 /// </para>
 /// </remarks>
 internal static class TreeRelocationStep
