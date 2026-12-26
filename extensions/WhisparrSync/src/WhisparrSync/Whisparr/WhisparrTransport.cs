@@ -24,10 +24,6 @@ internal sealed class WhisparrTransport(
     // The header the instance authenticates an API request with.
     internal const string ApiKeyHeader = "X-Api-Key";
 
-    // Newest-first is the only order a walk that stops at a stored position can read, so the order
-    // belongs to the verb rather than to a call.
-    internal const string NewestFirstSortKey = "date";
-
     // A login redirect is a real deployment; an unbounded chain of them is not.
     internal const int MaxRedirects = 3;
 
@@ -84,19 +80,6 @@ internal sealed class WhisparrTransport(
     internal static HttpMessageHandler CreateHandler()
         => new SameInstanceRedirectHandler(
             MaxRedirects, new SocketsHttpHandler { AllowAutoRedirect = false });
-
-    // Without a trailing separator the instance reads the spelling as a partial name and answers
-    // the names its parent holds that start with it. The separator already in the spelling is the
-    // one appended, so a path rooted on a drive letter keeps its own.
-    internal static string WithTrailingSeparator(string directory)
-    {
-        if (directory.EndsWith('/') || directory.EndsWith('\\'))
-        {
-            return directory;
-        }
-
-        return directory + (directory.Contains('\\') ? '\\' : '/');
-    }
 
     // Relative-Uri composition drops the last segment of a base that does not end in a separator,
     // which would turn a URL base of /whisparr into a request at the site root instead.

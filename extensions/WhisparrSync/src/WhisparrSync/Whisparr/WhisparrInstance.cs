@@ -35,6 +35,10 @@ internal sealed partial class WhisparrInstance(
     internal const string ScenePath = "api/v5/movie";
     internal const string NotificationPath = "api/v5/notification";
 
+    // Newest-first is the only order a walk that stops at a stored position can read, so the order
+    // belongs to the verb rather than to a call.
+    private const string NewestFirstSortKey = "date";
+
     // The identifier comes from a stored identity row rather than from a caller. The generated client
     // escapes it as one path segment, so a value carrying a separator names no other route.
     private static string Named(string foreignId)
@@ -107,7 +111,7 @@ internal sealed partial class WhisparrInstance(
             (WhisparrApi.HistoryApi api) => api.GetHistoryAsync(
                 page: page,
                 pageSize: pageSize,
-                sortKey: WhisparrTransport.NewestFirstSortKey,
+                sortKey: NewestFirstSortKey,
                 sortDirection: Whisparr5.Net.Model.SortDirection.Descending,
                 includeMovie: true,
                 cancellationToken: ct));
