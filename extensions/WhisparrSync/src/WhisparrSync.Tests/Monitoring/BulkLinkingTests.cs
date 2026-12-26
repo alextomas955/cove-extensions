@@ -6,7 +6,7 @@ namespace WhisparrSync.Tests.Monitoring;
 
 // The link step of a selection. It starts once every studio is monitored, so a studio that waits for
 // its scenes holds no later one back.
-public sealed class BulkReflectOwnedTests
+public sealed class BulkLinkingTests
 {
     private const string Second = "11111111-1111-4111-8111-111111111113";
 

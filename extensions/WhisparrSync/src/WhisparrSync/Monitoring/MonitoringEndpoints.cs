@@ -105,7 +105,7 @@ internal sealed class MonitoringEndpoints(
     //
     // Order: identity, so a refusal costs no request; then the entity, because one the instance
     // holds keeps its own add defaults and reading them would invite sending them over a user's
-    // values; then the defaults. An accepted monitor enqueues the reflect-owned run rather than
+    // values; then the defaults. An accepted monitor enqueues the linking job rather than
     // awaiting it, which would make the click as long as the entity.
     private async Task<Results<Ok<EntityMonitoringView>, BadRequest, ForbiddenProblem>>
         MonitorAsync(

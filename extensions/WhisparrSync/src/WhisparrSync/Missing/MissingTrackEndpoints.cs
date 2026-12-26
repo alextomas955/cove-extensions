@@ -84,7 +84,7 @@ internal sealed class MissingTrackEndpoints(
     }
 
     // The same operation the entity monitor button is carried out by, followed by the same
-    // reflect-owned run, so the two cannot come to behave differently for one gesture.
+    // linking job, so the two cannot come to behave differently for one gesture.
     private async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
         WhisparrEntityKind kind,
         int coveId,

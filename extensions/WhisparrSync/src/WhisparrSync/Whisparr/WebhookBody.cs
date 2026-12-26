@@ -3,12 +3,12 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary>The webhook of this extension as Whisparr's list of connections spells it.</summary>
+/// <summary>One webhook as Whisparr's connection routes spell it.</summary>
 /// <remarks>
 /// A webhook whose address ends in this extension's own callback route is this extension's, whatever
 /// it is named.
 /// </remarks>
-internal static class WebhookBody
+internal sealed class WebhookBody
 {
     // The custom header the registration asks the instance to send the secret under, which is what
     // this product's own callbacks are recognised by.
@@ -46,15 +46,31 @@ internal static class WebhookBody
     // one it already held.
     private static readonly string[] ImportTriggers = ["onDownload", "onUpgrade"];
 
-    internal static bool IsWebhook(JsonObject entry)
+    private WebhookBody(JsonObject json) => Json = json;
+
+    internal JsonObject Json { get; }
+
+    // The address Whisparr calls, or null where the entry has none.
+    internal string? Address => FieldValue(Json, UrlField)?.ToString();
+
+    internal int Id
+        => WhisparrPayloadReader.PositiveId(Json)
+            ?? throw new InvalidOperationException(
+                "A listed notification carried no id, so there is nothing to update in place.");
+
+    private static bool IsWebhook(JsonObject entry)
         => WhisparrPayloadReader.Text(entry, "implementation") == WebhookImplementation;
+
+    internal static WebhookBody? OfferedIn(IEnumerable<JsonObject> kinds)
+        => kinds.FirstOrDefault(IsWebhook) is { } schema ? new WebhookBody(schema) : null;
 
     // A webhook added by hand carries whatever name the person gave it, so an entry is also this
     // extension's when it is a Webhook calling this extension's route.
-    internal static JsonObject? RegistrationIn(JsonArray list, string callbackRoute)
-        => list.OfType<JsonObject>()
-                .FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "name") == RegistrationName)
-            ?? list.OfType<JsonObject>().FirstOrDefault(entry => Calls(entry, callbackRoute));
+    internal static WebhookBody? RegistrationIn(IEnumerable<JsonObject> list, string callbackRoute)
+        => (list.FirstOrDefault(entry => WhisparrPayloadReader.Text(entry, "name") == RegistrationName)
+            ?? list.FirstOrDefault(entry => Calls(entry, callbackRoute))) is { } listed
+                ? new WebhookBody(listed)
+                : null;
 
     private static bool Calls(JsonObject entry, string callbackRoute)
         => IsWebhook(entry)
@@ -63,49 +79,39 @@ internal static class WebhookBody
             && Uri.TryCreate(text, UriKind.Absolute, out var parsed)
             && parsed.AbsolutePath.TrimEnd('/').EndsWith(callbackRoute, StringComparison.OrdinalIgnoreCase);
 
-    // The address Whisparr calls, or null where the entry has none.
-    internal static string? UrlOf(JsonObject listed) => FieldValue(listed, UrlField)?.ToString();
-
-    internal static int IdOf(JsonObject listed)
-        => WhisparrPayloadReader.PositiveId(listed)
-            ?? throw new InvalidOperationException(
-                "A listed notification carried no id, so there is nothing to update in place.");
-
     // The implementation identifiers and the trigger flags are echoed from the schema entry the
     // instance returned, never written as literals.
-    internal static JsonObject Created(
-        JsonObject schema, string callbackAddress, string secret)
+    internal WebhookBody Created(string callbackAddress, string secret)
     {
         var body = new JsonObject
         {
             ["name"] = RegistrationName,
-            ["implementation"] = schema["implementation"]?.DeepClone(),
-            ["implementationName"] = schema["implementationName"]?.DeepClone(),
-            ["configContract"] = schema["configContract"]?.DeepClone(),
+            ["implementation"] = Json["implementation"]?.DeepClone(),
+            ["implementationName"] = Json["implementationName"]?.DeepClone(),
+            ["configContract"] = Json["configContract"]?.DeepClone(),
             ["tags"] = new JsonArray(),
         };
 
-        foreach (var flag in TriggerFlagsOf(schema))
+        foreach (var flag in TriggerFlagsOf(Json))
         {
             body[flag] = !IsSelfRaised(flag);
         }
 
         body[FieldsMember] = FieldsFor(callbackAddress, secret);
-        return body;
+        return new WebhookBody(body);
     }
 
     // Built from what the instance returned rather than from a fresh object, so fields that build
     // carries and this one does not survive the write. The import triggers are turned on, because an
     // entry without them delivers no import. Every other trigger stays as the person set it.
-    internal static JsonObject Updated(
-        JsonObject listed, string callbackAddress, string secret)
+    internal WebhookBody Updated(string callbackAddress, string secret)
     {
-        var body = (JsonObject)listed.DeepClone();
+        var body = (JsonObject)Json.DeepClone();
         var replacing = FieldsFor(callbackAddress, secret)
             .OfType<JsonObject>()
             .ToDictionary(field => WhisparrPayloadReader.Text(field, "name")!, field => field, StringComparer.Ordinal);
 
-        if (FieldValue(listed, HeadersField) is JsonArray held && replacing[HeadersField][ValueMember] is JsonArray sent)
+        if (FieldValue(Json, HeadersField) is JsonArray held && replacing[HeadersField][ValueMember] is JsonArray sent)
         {
             foreach (var header in held.OfType<JsonObject>().Where(IsNotTheSecret))
             {
@@ -138,7 +144,7 @@ internal static class WebhookBody
         }
 
         body[FieldsMember] = merged;
-        return body;
+        return new WebhookBody(body);
     }
 
     private static bool IsNotTheSecret(JsonObject header)

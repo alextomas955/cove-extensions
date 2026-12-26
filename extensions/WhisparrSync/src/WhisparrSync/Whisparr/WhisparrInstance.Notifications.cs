@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json.Nodes;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -24,16 +23,16 @@ internal sealed partial class WhisparrInstance
     /// Never re-issued on a failure. The instance refuses a duplicate name, but that refusal cannot
     /// be told from a real one, so no second attempt is made.
     /// </remarks>
-    public Task<WhisparrAnswer<string>> CreateNotificationAsync(JsonNode body, CancellationToken ct)
-        => ActAsync(HttpMethod.Post, NotificationPath, body, Connections, ct);
+    public Task<WhisparrAnswer<string>> CreateNotificationAsync(WebhookBody body, CancellationToken ct)
+        => ActAsync(HttpMethod.Post, NotificationPath, body.Json, Connections, ct);
 
     /// <summary>Replaces the notification with <paramref name="id"/>.</summary>
     /// <inheritdoc cref="CreateNotificationAsync" path="/remarks"/>
-    public Task<WhisparrAnswer<string>> UpdateNotificationAsync(int id, JsonNode body, CancellationToken ct)
+    public Task<WhisparrAnswer<string>> UpdateNotificationAsync(int id, WebhookBody body, CancellationToken ct)
         => ActAsync(
             HttpMethod.Put,
             string.Create(CultureInfo.InvariantCulture, $"{NotificationPath}/{id}"),
-            body,
+            body.Json,
             Connections,
             ct);
 
@@ -46,6 +45,6 @@ internal sealed partial class WhisparrInstance
     /// failures when the address answered with an error, and 500 with a message when it made no
     /// connection to the address.
     /// </remarks>
-    public Task<WhisparrAnswer<string>> TestNotificationAsync(JsonNode body, CancellationToken ct)
-        => ActAsync(HttpMethod.Post, NotificationPath + "/test", body, Connections, ct);
+    public Task<WhisparrAnswer<string>> TestNotificationAsync(WebhookBody body, CancellationToken ct)
+        => ActAsync(HttpMethod.Post, NotificationPath + "/test", body.Json, Connections, ct);
 }
