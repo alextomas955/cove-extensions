@@ -95,17 +95,23 @@ describe("what is stated beneath the action row", () => {
     },
     instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
     noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
-    noRootFolderInThisLibraryPath: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+    noRootFolderInThisLibraryPath: {
+      sentence:
+        "Whisparr has no root folder for /archive/$&. Add one in Whisparr's Settings → Media Management.",
+      kind: "error",
+    },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
     searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
   };
 
-  it("reads every outcome as the sentence copy declares for it", () => {
+  // The path holds a pattern that a replacement string would read as the text it replaces.
+  it("reads every outcome as its sentence, and a path with no root folder by its own name", () => {
     for (const refusal of membersOf(EXPECTED)) {
-      expect(cardActionLine({ ...CARD_ACTION_AT_REST, refusal }), refusal).toEqual(
-        EXPECTED[refusal],
-      );
+      expect(
+        cardActionLine({ ...CARD_ACTION_AT_REST, refusal, libraryPath: "/archive/$&" }),
+        refusal,
+      ).toEqual(EXPECTED[refusal]);
     }
   });
 

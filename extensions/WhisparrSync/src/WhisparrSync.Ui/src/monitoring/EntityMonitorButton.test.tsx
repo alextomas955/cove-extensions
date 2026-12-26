@@ -12,6 +12,7 @@ import {
   resetHost,
   type RouteAnswer,
 } from "../common/lib/testHost";
+import type { Sent } from "../common/lib/testRoutes";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
   jobStatus,
@@ -36,8 +37,8 @@ import {
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
+  type AddAllMissingEnqueued,
   type BulkJobState,
-  type ReflectOwnedEnqueued,
 } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
@@ -48,7 +49,7 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 type Answer<Given> = () => Given | Promise<Given>;
 let readAnswer: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
 let changeAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/monitor">>;
-let jobAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/reflect-owned">>;
+let jobAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/add-all-missing">>;
 
 const ENTITIES_MOUNTED = [
   "studio/1",
@@ -60,8 +61,16 @@ const ENTITIES_MOUNTED = [
 const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
 const JOBS = ["reflect-owned", "add-all-missing"] as const;
 
-const STARTED: ReflectOwnedEnqueued = { jobId: "job-1", refusal: "none" };
-const DECLINED: ReflectOwnedEnqueued = { jobId: null, refusal: "instanceRefused" };
+const STARTED: Sent<AddAllMissingEnqueued> = {
+  jobId: "job-1",
+  refusal: "none",
+  libraryPath: null,
+};
+const DECLINED: Sent<AddAllMissingEnqueued> = {
+  jobId: null,
+  refusal: "instanceRefused",
+  libraryPath: null,
+};
 
 beforeEach(() => {
   resetHost();
@@ -889,6 +898,26 @@ test("a run whose status cannot be read any more has the entity read again", asy
   expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
 });
 
+test("Add my scenes names the library path that has no root folder", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => ({
+    jobId: null,
+    refusal: "noRootFolderInThisLibraryPath",
+    libraryPath: "/archive",
+  });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_ADD_ALL_MISSING }));
+
+  await waitFor(() => {
+    expect(notices()).toEqual([
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+    ]);
+  });
+});
+
 test("a run that completed states its own result line and reads the entity again", async () => {
   const user = userEvent.setup();
   readAnswer = () => monitoringView({ monitored: true });
@@ -1290,7 +1319,7 @@ test.each(PAGES)(
   "an action settling for a %s no longer on screen shows only when the reader comes back to it",
   async (kind, page) => {
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<ReflectOwnedEnqueued>();
+    const answer = Promise.withResolvers<Sent<AddAllMissingEnqueued>>();
     jobAnswer = () => answer.promise;
     readAnswer = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();

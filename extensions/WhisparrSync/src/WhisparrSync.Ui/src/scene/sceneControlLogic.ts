@@ -23,7 +23,9 @@ import {
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
+  namingThePath,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  NO_ROOT_FOLDER_FOR_THE_PATH,
   noLinkFromTheInstanceSource,
   NO_INSTANCE_CONNECTED,
   SCENE_ADD,
@@ -214,7 +216,7 @@ const SENTENCE_FOR_A_VERB_REFUSAL: Record<SceneRefusalKind, string | null> = {
   instanceOffersNoQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   instanceOffersNoRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
   whisparrIsNotMonitoringThisScene: null,
@@ -268,6 +270,8 @@ export interface SceneActionOutcome {
   /** The last verb produced no answer at all. */
   readonly failed: boolean;
   readonly refusal: SceneRefusalKind | null;
+  /** The library path the refusal names, or null where it names none. */
+  readonly libraryPath: string | null;
   readonly source: MetadataSource | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
@@ -287,7 +291,9 @@ export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
     action.verb === "exclude" && action.refusal === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
       : verbRefusal(action.refusal, action.source);
-  if (refused !== null) return { sentence: refused, failed: true };
+  if (refused !== null) {
+    return { sentence: namingThePath(refused, action.libraryPath), failed: true };
+  }
   if (action.searchIsWithWhisparr) {
     return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false };
   }

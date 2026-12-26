@@ -6,7 +6,9 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   MISSING_SCENE_IS_EXCLUDED,
+  namingThePath,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  NO_ROOT_FOLDER_FOR_THE_PATH,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
   SEARCH_WITH_NO_ENTRY,
@@ -51,6 +53,8 @@ export interface CardActionState {
    */
   readonly optimistic: MissingSceneState | null;
   readonly refusal: MissingSceneActionRefusal | null;
+  /** The library path the refusal names, or null where it names none. */
+  readonly libraryPath: string | null;
   /** The last press produced no answer at all. */
   readonly failed: boolean;
   /** The last press was a search Whisparr took. */
@@ -61,6 +65,7 @@ export const CARD_ACTION_AT_REST: CardActionState = {
   inFlight: null,
   optimistic: null,
   refusal: null,
+  libraryPath: null,
   failed: false,
   searchSent: false,
 };
@@ -84,7 +89,7 @@ const LINE_FOR: Record<MissingSceneActionRefusal, CardLine | null> = {
   },
   instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
   noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
-  noRootFolderInThisLibraryPath: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+  noRootFolderInThisLibraryPath: { sentence: NO_ROOT_FOLDER_FOR_THE_PATH, kind: "error" },
   whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
   sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
   searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
@@ -99,7 +104,10 @@ export function cardActionLine(action: CardActionState): CardLine | null {
     return LINE_FOR.didNotReachWhisparr;
   }
   if (action.refusal !== null) {
-    return LINE_FOR[action.refusal];
+    const line = LINE_FOR[action.refusal];
+    return line === null
+      ? null
+      : { ...line, sentence: namingThePath(line.sentence, action.libraryPath) };
   }
   return action.searchSent ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" } : null;
 }

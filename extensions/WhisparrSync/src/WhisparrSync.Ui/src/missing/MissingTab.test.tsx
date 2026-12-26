@@ -354,9 +354,9 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
     missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
   tabOver(listing(2));
   const whisparr = studioNotAsked();
-  onRoute("POST", "entity/studio/7/missing/track", (): MissingTrackResult => {
+  onRoute("POST", "entity/studio/7/missing/track", (): Sent<MissingTrackResult> => {
     whisparr.asked = true;
-    return { outcome: "added" };
+    return { outcome: "added", libraryPath: null };
   });
 
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
@@ -384,7 +384,7 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
 test("a request Whisparr did not take is stated in the notice, which still offers the control", async () => {
   tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
   studioNotAsked();
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "refused" });
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "refused", libraryPath: null });
 
   await userEvent
     .setup()
@@ -743,7 +743,7 @@ const NEIGHBOUR = missingCard({
 test("a press waits on its own card alone, and a refusal puts that card back as it was", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
-  const answer = Promise.withResolvers<MissingSceneActionResult>();
+  const answer = Promise.withResolvers<Sent<MissingSceneActionResult>>();
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, () => answer.promise);
 
   const [pressed, neighbour] = await screen.findAllByRole("article");
@@ -758,7 +758,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   expect(within(pressed).queryByText("Monitored")).toBeNull();
   expect(monitorIn(neighbour)).toBeNull();
 
-  answer.resolve({ state: "notAdded", refusal: "instanceRefused" });
+  answer.resolve({ state: "notAdded", refusal: "instanceRefused", libraryPath: null });
 
   expect(
     await within(pressed).findByText(
@@ -1016,7 +1016,10 @@ test("an add Whisparr cannot place links the settings path in the sentence benea
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "noAgreedRootForThisEntity" });
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "noAgreedRootForThisEntity",
+    libraryPath: null,
+  });
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
@@ -1046,7 +1049,10 @@ test.each([
       },
     );
     onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
-    onRoute("POST", "entity/studio/7/missing/track", { outcome: "noAgreedRootForThisEntity" });
+    onRoute("POST", "entity/studio/7/missing/track", {
+      outcome: "noAgreedRootForThisEntity",
+      libraryPath: null,
+    });
 
     await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
     await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
@@ -1065,11 +1071,48 @@ test.each([
   },
 );
 
+test("an add in a library path with no root folder names the path", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
+  onRoute("POST", "entity/studio/7/missing/track", {
+    outcome: "noRootFolderInThisLibraryPath",
+    libraryPath: "/archive",
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(
+    await screen.findByText(
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+    ),
+  ).toBeDefined();
+});
+
+test("a card's add in a library path with no root folder names the path", async () => {
+  tabOver(missingPage({ cards: [CARD] }));
+  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
+    state: "notAdded",
+    refusal: "noRootFolderInThisLibraryPath",
+    libraryPath: "/archive",
+  });
+
+  const card = await screen.findByRole("article");
+  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
+
+  expect(
+    await within(card).findByText(
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+    ),
+  ).toBeDefined();
+});
+
 test("a refused add names the page's source, and opening the panel again clears it", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "noIdentifier" });
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "noIdentifier", libraryPath: null });
   const refusal =
     'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.';
 
@@ -1090,7 +1133,7 @@ test("an add Whisparr took and Cove could not confirm says so and reads the tab 
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly", "monitorAllScenes"] });
-  onRoute("POST", "entity/studio/7/missing/track", { outcome: "notConfirmed" });
+  onRoute("POST", "entity/studio/7/missing/track", { outcome: "notConfirmed", libraryPath: null });
 
   await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
   const reads = callsTo("GET", MISSING).length;

@@ -18,8 +18,10 @@ import {
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_SEARCH,
   MISSING_TITLE,
+  namingThePath,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_PROVIDER_ID_FOR_ENTITY,
+  NO_ROOT_FOLDER_FOR_THE_PATH,
   ONLY_NEW_RELEASES_LISTED,
   SELECT_SHOWN,
   showUnmatchedVideos,
@@ -82,7 +84,7 @@ const TRACK_REFUSAL: Record<MissingTrackOutcome, string> = {
   noIdentifier: NO_PROVIDER_ID_FOR_ENTITY,
   noAddDefaults: WHISPARR_HOLDS_NO_ADD_DEFAULTS,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
-  noRootFolderInThisLibraryPath: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   refused: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notStarted: ADD_TO_WHISPARR_DID_NOT_TAKE,
   notConfirmed: ADD_TO_WHISPARR_NOT_CONFIRMED,
@@ -108,7 +110,10 @@ function entryChoiceOf(
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
-    ? fillNames(TRACK_REFUSAL[track.outcome], provider, entityName)
+    ? namingThePath(
+        fillNames(TRACK_REFUSAL[track.outcome], provider, entityName),
+        track.libraryPath,
+      )
     : null;
 }
 

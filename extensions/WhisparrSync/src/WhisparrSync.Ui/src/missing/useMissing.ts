@@ -22,6 +22,7 @@ import {
   type MissingEntryOffer,
   type MissingPageView,
   type MissingTrackOutcome,
+  type MissingTrackResult,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
@@ -57,7 +58,12 @@ export type TrackState =
   | { readonly kind: "atRest" }
   | { readonly kind: "inFlight" }
   | { readonly kind: "added" }
-  | { readonly kind: "refused"; readonly outcome: MissingTrackOutcome };
+  | {
+      readonly kind: "refused";
+      readonly outcome: MissingTrackOutcome;
+      /** The library path the refusal names, or null where it names none. */
+      readonly libraryPath: string | null;
+    };
 
 /** What the read of how the entity can be added is doing. */
 export type EntryOfferState =
@@ -519,11 +525,11 @@ function entryOfferOf(query: {
 function trackOf(mutation: {
   isPending: boolean;
   isError: boolean;
-  data: { outcome: MissingTrackOutcome } | undefined;
+  data: MissingTrackResult | undefined;
 }): TrackState {
   if (mutation.isPending) return { kind: "inFlight" };
-  if (mutation.isError) return { kind: "refused", outcome: "notStarted" };
+  if (mutation.isError) return { kind: "refused", outcome: "notStarted", libraryPath: null };
   if (mutation.data === undefined) return { kind: "atRest" };
-  const outcome = mutation.data.outcome;
-  return outcome === "added" ? { kind: "added" } : { kind: "refused", outcome };
+  const { outcome, libraryPath = null } = mutation.data;
+  return outcome === "added" ? { kind: "added" } : { kind: "refused", outcome, libraryPath };
 }

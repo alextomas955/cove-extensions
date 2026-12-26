@@ -257,6 +257,7 @@ function ReadScene({
           state: view.state,
           failed: scene.actionFailed,
           refusal: scene.actionRefusal,
+          libraryPath: scene.actionLibraryPath,
           source: view.source,
           searchIsWithWhisparr: scene.searchIsWithWhisparr,
         });

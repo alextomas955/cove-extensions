@@ -40,8 +40,8 @@ function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailV
   return sceneDetail({ state: "monitored", ...overrides });
 }
 
-function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return { refusal: "none", searchIsWithWhisparr: false, ...overrides };
+function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneActionResult> {
+  return { refusal: "none", searchIsWithWhisparr: false, libraryPath: null, ...overrides };
 }
 
 async function mount(
@@ -622,6 +622,23 @@ test("an add the instance cannot place is stated on screen with the settings pat
   expect(link.parentElement?.textContent).toBe(
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
   );
+});
+
+test("an add in a library path with no root folder names the path", async () => {
+  onRoute(
+    "POST",
+    "scene/1/add",
+    answer({ refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" }),
+  );
+  await mount(view({ state: "notAdded" }));
+
+  await userEvent.setup().click(control(copy.SCENE_ADD));
+
+  expect(
+    await screen.findByText(
+      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
+    ),
+  ).toBeTruthy();
 });
 
 test.each([

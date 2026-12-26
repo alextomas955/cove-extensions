@@ -328,8 +328,25 @@ export const INSTANCE_OFFERS_NO_QUALITY_PROFILE =
 export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
   "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.";
 
+/** The settings card where the path of a Cove folder in Whisparr is entered. */
+const LIBRARY_PATHS_CARD = "Connection";
+
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
-export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Connection" in ${SETTINGS_PATH}.`;
+export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "${LIBRARY_PATHS_CARD}" in ${SETTINGS_PATH}.`;
+
+/** Whisparr has no root folder that covers a library path. `namingThePath` fills the path. */
+export const NO_ROOT_FOLDER_FOR_THE_PATH =
+  "Whisparr has no root folder for {path}. Add one in Whisparr's Settings → Media Management.";
+
+/**
+ * Fills the `{path}` slot of a sentence that has one.
+ *
+ * @param libraryPath the library path the refused answer carries, as Whisparr spells it
+ */
+export function namingThePath(sentence: string, libraryPath: string | null | undefined): string {
+  // A function, because a replacement string gives `$` a meaning and a folder name can hold one.
+  return sentence.replace("{path}", () => libraryPath ?? "");
+}
 
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR =

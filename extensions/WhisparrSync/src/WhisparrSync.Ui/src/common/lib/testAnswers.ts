@@ -182,6 +182,7 @@ export function monitoringView(
     whisparrUrl: null,
     readsCatalogue: null,
     jobId: null,
+    libraryPath: null,
     ...overrides,
   };
 }
