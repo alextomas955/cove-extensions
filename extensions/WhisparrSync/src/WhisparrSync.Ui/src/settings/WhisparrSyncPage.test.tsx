@@ -432,6 +432,23 @@ test("a first run where connecting can turn on Cove's sign-in says so above Conn
   });
 });
 
+test("a first run whose webhook status was not read stores the pair and registers nothing", async () => {
+  onRoute("GET", "callback/status", errorAnswer(500));
+  onRoute("POST", "connection/test", CONNECTED);
+  onRoute("PUT", "settings", () => {
+    onRoute("GET", "settings", STORED_SETTINGS);
+    return savedAs(STORED_SETTINGS);
+  });
+
+  await connect();
+
+  await waitFor(() => {
+    expect(callsTo("POST", "connection/test")).toHaveLength(2);
+  });
+  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  expect(callsTo("POST", "callback/register")).toEqual([]);
+});
+
 test("a pair Whisparr turned down on a first run is not stored", async () => {
   onRoute("POST", "connection/test", { ...CONNECTED, kind: "keyRejected", version: null });
 
@@ -931,6 +948,37 @@ test("a profile the server did not take leaves the form, and the page reads the 
   expect(await screen.findByRole("option", { name: "Everything (default)" })).toBeDefined();
   expect(profile().value).toBe("");
   expect(callsTo("GET", "callback/status").length).toBeGreaterThan(webhookReads);
+});
+
+test("a save of a new address takes the profiles of the Whisparr before it off the page at once", async () => {
+  onRoute("GET", "adding/quality-profiles", TWO_PROFILES);
+  onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
+  const user = await openPage();
+  await screen.findByRole("option", { name: "HD-1080p" });
+  await retypeAddress(user);
+  await user.type(screen.getByLabelText("API key"), "the-key");
+
+  onRoute("GET", "adding/quality-profiles", neverAnswers);
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("Settings saved.")).toBeDefined();
+  expect(screen.queryByRole("option", { name: "HD-1080p" })).toBeNull();
+});
+
+test("Check again reads the webhook status, the library paths and Whisparr's messages again", async () => {
+  const user = await openPage();
+  const reads = () =>
+    ["callback/status", "addressing/folder-mappings", "whisparr-health"].map(
+      (route) => callsTo("GET", route).length,
+    );
+  const before = reads();
+
+  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  await user.click(screen.getByRole("button", { name: "Check again" }));
+
+  await waitFor(() => {
+    expect(reads()).toEqual(before.map((count) => count + 1));
+  });
 });
 
 test("Check again reads Whisparr's profiles again", async () => {

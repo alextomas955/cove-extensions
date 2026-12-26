@@ -247,6 +247,44 @@ test.each([
   expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
 });
 
+test("what came of a change is said in the check it was made for alone", async () => {
+  const user = userEvent.setup();
+  onRoute(
+    "GET",
+    "setup",
+    reading(
+      check("connection", "passed"),
+      check("callback", "passed"),
+      ...SETTINGS_LEFT.map(({ failing }) => failing),
+    ),
+  );
+  onRoute("POST", "setup/setting", { outcome: "notAnswered" });
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Turn it on" }));
+
+  const said = await screen.findByText(
+    "Cove could not reach Whisparr. Check that Whisparr is running.",
+  );
+  expect(said.closest("li")?.textContent).toContain("Hard links");
+});
+
+test("why a change was not made goes once a later reading arrives", async () => {
+  const user = userEvent.setup();
+  const client = createTestQueryClient();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/setting", { outcome: "notAnswered" });
+  render(withQueryClient(<Status />, client));
+  await user.click(await screen.findByRole("button", { name: "Turn it off" }));
+  await screen.findByText(/^Cove could not reach Whisparr/);
+
+  onRoute("GET", "setup", { ...RENAMING_ON, checkedAtUtc: "2026-12-01T08:59:30Z" });
+  await act(() => client.invalidateQueries());
+
+  expect(screen.queryByText(/^Cove could not reach Whisparr/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Turn it off" })).toBeTruthy();
+});
+
 test("a Whisparr that stopped sends the card back to connecting, and focus goes to why", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", RENAMING_ON);

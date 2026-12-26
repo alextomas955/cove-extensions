@@ -218,6 +218,16 @@ test("an offer made before Renamer was turned on again gives way to what holds n
   expect(screen.getByRole("region", { name: "Renamer names your files" })).not.toBeNull();
 });
 
+test("a dismissed notice that gives way to a later offer says nothing under it", async () => {
+  const user = await openPage(RENAMER_ON);
+  answerAction("done", { ...RENAMER_OFF.renaming, acknowledged: true });
+
+  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  expect(await screen.findByRole("region", { name: "Renamer is off" })).not.toBeNull();
+  expect(screen.queryByText("Notice dismissed.")).toBeNull();
+});
+
 test.each([
   ["500", errorAnswer(500), "Cove could not finish the change. Nothing was changed. Try again."],
   [
