@@ -73,7 +73,7 @@ async function printWhereItStopped({ api, cove, indexer, instance, target, whisp
     videos: async () => (await api.get("/api/videos?perPage=100")).text,
     "Whisparr's log": () =>
       inWhisparr(
-        "grep -hiE 'Nullable|NotificationService|Cove Whisparr Sync|OnDownload|webhook' /config/logs/*.txt | grep -v Migration | sort -u | tail -n 12",
+        "grep -hiE 'Nullable|NotificationService|Cove Whisparr Sync|OnDownload|webhook' /config/logs/*.txt | grep -v Migration | sort -u | tail -c 2000",
       ),
     // The extension logs a contained failure and logs nothing for a delivery it ignored.
     "Cove's log": async () =>
