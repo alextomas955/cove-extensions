@@ -15,6 +15,7 @@ import {
   identityOf,
   mediaUnder,
   namesIn,
+  openOtherDrive,
   sharedBetweenBothProducts,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
@@ -33,16 +34,9 @@ test("a file that changes drive leaves a name behind, and that name is taken bac
   const { owned } = connected;
   const cove = isolatedCove.container;
 
-  // The mount is root-owned after the restart the install performs, so Cove cannot write to it.
-  await sharedBetweenBothProducts(cove, OTHER_DRIVE);
+  await openOtherDrive(cove);
   await cove.exec(["mkdir", "-p", MOVED_TO], { user: "root" });
   await sharedBetweenBothProducts(cove, MOVED_TO);
-
-  const [here, there] = [await identityOf(cove, COVE_SHARED), await identityOf(cove, OTHER_DRIVE)];
-  expect(
-    here?.device === there?.device,
-    `the premise did not hold: ${COVE_SHARED} and ${OTHER_DRIVE} are one device (${String(here?.device)}), so nothing below is a cross-drive move`,
-  ).toBe(false);
 
   const entityFolder = `${COVE_SHARED}/${TREE_FOLDER}/${owned.registeredAs}`;
 

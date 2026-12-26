@@ -6,7 +6,7 @@ import { tailContainerLog } from "@cove-extensions/e2e/harness";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { videoDetail, videoPathsIn, videosIn } from "../../lib/cove-videos.mjs";
+import { pathsOf, videoDetail, videoPathsIn, videosIn } from "../../lib/cove-videos.mjs";
 import { placeForDelivery } from "../../lib/delivery-steps.mjs";
 import {
   instanceSettings,
@@ -102,10 +102,9 @@ test("history from before the connection is never imported, and a pass imports b
   const videos = await videosIn(api);
   expect(videos, "the backstop did not join both files into one item").toHaveLength(1);
   const held = await videoDetail(api, videos[0].id);
-  expect(
-    held.files.map((file) => file.path).sort(),
-    "a pass imported the file recorded before the connection",
-  ).toEqual(expected);
+  expect(pathsOf(held), "a pass imported the file recorded before the connection").toEqual(
+    expected,
+  );
   expect(held.remoteIds).toEqual([
     { endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: await declaredSceneIdentifier(instance) },
   ]);

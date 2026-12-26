@@ -14,7 +14,10 @@ export const searching = (roster) => roster.filter((name) => SEARCH_COMMAND.test
  * read as an instance holding nothing.
  */
 export async function instanceRead(api, route, expected, holds) {
-  const answered = await api.get(route);
+  return bodyOf(await api.get(route), route, expected, holds);
+}
+
+function bodyOf(answered, route, expected, holds) {
   if (answered.status !== 200 || !holds(answered.json)) {
     throw new Error(
       `whisparr instance: ${route} answered ${String(answered.status)} with no ${expected}: ${String(answered.text).slice(0, 300)}`,
@@ -67,93 +70,56 @@ export async function whisparrAcquisitionSurface(api) {
   return { indexers: indexers.length, downloadClients: clients.length };
 }
 
-const MEDIA_MANAGEMENT_ROUTE = "/api/v5/config/mediamanagement";
-const isSettings = (json) => typeof json === "object" && json !== null && !Array.isArray(json);
-
-/** Every media management setting the instance holds, as it reports them. */
-export const mediaManagement = (api) =>
-  instanceRead(api, MEDIA_MANAGEMENT_ROUTE, "settings", isSettings);
-
 /**
- * Rewrites the instance's media-management settings with `change` applied, and answers with what
- * the instance then reports.
+ * Changes the named members of one settings resource, and answers with everything the instance then
+ * reports.
  *
  * The whole resource is read and written back, because these config routes replace what they are
  * sent: a body carrying only the change would blank the rest.
  */
-export async function changeMediaManagement(api, change) {
-  const current = await mediaManagement(api);
-  const written = await api.put(MEDIA_MANAGEMENT_ROUTE, { ...current, ...change });
-  if (written.status >= 300) {
-    throw new Error(
-      `whisparr instance: PUT ${MEDIA_MANAGEMENT_ROUTE} answered ${String(written.status)}: ${String(written.text).slice(0, 300)}`,
-    );
-  }
-  return await mediaManagement(api);
-}
-
-const HARD_LINK_SETTING = "copyUsingHardlinks";
-
-/** Turns the instance's hard-link setting on or off, and its reading of media info off. */
-export async function setHardLinks(instance, on) {
-  const reported = await changeMediaManagement(instance, {
-    [HARD_LINK_SETTING]: on,
-    enableMediaInfo: false,
-  });
-  if (reported[HARD_LINK_SETTING] !== on) {
-    throw new Error(
-      `setHardLinks: the instance reports ${HARD_LINK_SETTING}=${JSON.stringify(reported[HARD_LINK_SETTING])} after being asked for ${String(on)}, so the run below is not the one the spec names`,
-    );
-  }
-}
-
-const RENAME_FOLDERS_SETTING = "autoRenameFolders";
-
-/** Turns the instance's automatic folder rename on or off. */
-export async function setRenameFolders(instance, on) {
-  const reported = await changeMediaManagement(instance, { [RENAME_FOLDERS_SETTING]: on });
-  if (reported[RENAME_FOLDERS_SETTING] !== on) {
-    throw new Error(
-      `setRenameFolders: the instance reports ${RENAME_FOLDERS_SETTING}=${JSON.stringify(reported[RENAME_FOLDERS_SETTING])} after being asked for ${String(on)}, so the check below is not about what this spec set`,
-    );
-  }
-}
-
-const NAMING_PATH = "/api/v5/config/naming";
-
-/** Every naming setting the instance holds, as it reports them. */
-export const namingSettings = (instance) =>
-  instanceRead(
-    instance,
-    NAMING_PATH,
-    "naming settings",
-    (json) => typeof json?.standardSceneFormat === "string",
-  );
-
-/**
- * Changes the named naming settings and answers with everything the instance then reports.
- *
- * The whole resource is read and written back, because these config routes replace what they are
- * sent.
- */
-export async function changeNaming(instance, change) {
-  const wanted = { ...(await namingSettings(instance)), ...change };
-  const written = await instance.put(NAMING_PATH, wanted);
-
-  const reported = await namingSettings(instance);
+async function changeSettings(instance, route, read, change) {
+  const written = await instance.put(route, { ...(await read(instance)), ...change });
+  const reported = await read(instance);
   const refused = Object.keys(change).filter((member) => reported[member] !== change[member]);
-  if (refused.length > 0) {
+  if (written.status >= 300 || refused.length > 0) {
     throw new Error(
-      `changeNaming: PUT ${NAMING_PATH} answered ${String(written.status)} and left ${refused.join(", ")} as it was: ${String(written.text).slice(0, 300)}`,
+      `whisparr instance: PUT ${route} answered ${String(written.status)} and left [${refused.join(", ")}] as it was: ${String(written.text).slice(0, 300)}`,
     );
   }
   return reported;
 }
 
+const MEDIA_MANAGEMENT_ROUTE = "/api/v5/config/mediamanagement";
+const isObject = (json) => typeof json === "object" && json !== null && !Array.isArray(json);
+
+/** Every media management setting the instance holds, as it reports them. */
+export const mediaManagement = (api) =>
+  instanceRead(api, MEDIA_MANAGEMENT_ROUTE, "settings", isObject);
+
+/** Changes the named media management settings. */
+export const changeMediaManagement = (instance, change) =>
+  changeSettings(instance, MEDIA_MANAGEMENT_ROUTE, mediaManagement, change);
+
+const NAMING_ROUTE = "/api/v5/config/naming";
+
+/** Every naming setting the instance holds, as it reports them. */
+export const namingSettings = (instance) =>
+  instanceRead(
+    instance,
+    NAMING_ROUTE,
+    "naming settings",
+    (json) => typeof json?.standardSceneFormat === "string",
+  );
+
+/** Changes the named naming settings. */
+export const changeNaming = (instance, change) =>
+  changeSettings(instance, NAMING_ROUTE, namingSettings, change);
+
 /** One entity as the instance holds it right now, or null where it holds none. */
 export async function whisparrEntity(api, kind, foreignId) {
-  const read = await api.get(`/api/v5/${kind}/${encodeURIComponent(foreignId)}`);
-  return read.status === 200 ? read.json : null;
+  const route = `/api/v5/${kind}/${encodeURIComponent(foreignId)}`;
+  const answered = await api.get(route);
+  return answered.status === 404 ? null : bodyOf(answered, route, kind, isObject);
 }
 
 const isList = Array.isArray;

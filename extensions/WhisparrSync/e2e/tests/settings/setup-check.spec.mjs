@@ -25,7 +25,7 @@ import {
   visit,
   whisparrTab,
 } from "../../lib/page-steps.mjs";
-import { mediaManagement, setHardLinks, setRenameFolders } from "../../lib/whisparr-instance.mjs";
+import { changeMediaManagement, mediaManagement } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
@@ -70,7 +70,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   const { api, instance, studio, studioMonitored } = connected;
 
   // Renaming goes first because its sentence is the longer one, which the viewport check needs.
-  await setRenameFolders(instance, true);
+  await changeMediaManagement(instance, { autoRenameFolders: true });
   await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
   const blockSentence = setupIncompleteReason("renaming");
 
@@ -111,13 +111,13 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await fixIt(page, SETTING_FIX.renameFolders);
 
   const linking = await mediaManagement(instance);
-  await setHardLinks(instance, false);
+  await changeMediaManagement(instance, { copyUsingHardlinks: false });
   await expectOnlyFailing(page, baseUrl, "hardLinks", SETTING_FIX.hardLinks);
   await fixIt(page, SETTING_FIX.hardLinks);
   expect(
     await mediaManagement(instance),
     "the button changed another media management setting",
-  ).toEqual({ ...linking, enableMediaInfo: false });
+  ).toEqual(linking);
 
   await monitorStudio(page, baseUrl, studio, studioMonitored);
 });

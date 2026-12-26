@@ -7,11 +7,11 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { ROUTE as RENAMER_ROUTE } from "../../../../Renamer/e2e/lib/renamer-fixtures.mjs";
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { cleanupStack, ownFile, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
-import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
-import { videoDetail, videosIn } from "../../lib/cove-videos.mjs";
+import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { pathsOf, videoDetail, videosIn } from "../../lib/cove-videos.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
-import { identityOf, libraryMediaUnder, sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
+import { libraryMediaUnder, openOtherDrive } from "../../lib/tree-steps.mjs";
 import {
   historyRows,
   instanceState,
@@ -19,26 +19,12 @@ import {
   rescan,
 } from "../../lib/whisparr-instance.mjs";
 
-const COVE_SHARED = "/shared";
-
-/** A tmpfs mount only Cove has, so a file that moves there is copied. */
-const OTHER_DRIVE = "/data2";
-
 const RENAME_BUDGET_MS = 90_000;
 const PASS_BUDGET_MS = 60_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ stashdbStub: true, renamer: "enabled" });
-
-/** Lets Cove write the other drive, which its restart leaves to root, and insists it is another. */
-async function openOtherDrive(cove) {
-  await sharedBetweenBothProducts(cove, OTHER_DRIVE);
-  const [here, there] = [await identityOf(cove, COVE_SHARED), await identityOf(cove, OTHER_DRIVE)];
-  expect(there.device, `${COVE_SHARED} and ${OTHER_DRIVE} are one filesystem`).not.toBe(
-    here.device,
-  );
-}
 
 /** Makes the Renamer name every updated video after its title, in `folderRoot` where one is given. */
 async function renameAutomatically(api, folderRoot = "") {
@@ -70,8 +56,6 @@ async function anotherHistoryPass({ api, instance, whisparr }) {
     { timeoutMs: PASS_BUDGET_MS, label: "a history pass after the rename" },
   );
 }
-
-const pathsOf = (video) => video.files.map((file) => file.path);
 
 for (const { where, folderRoot } of [
   { where: "in the library folder it arrived in", folderRoot: undefined },
