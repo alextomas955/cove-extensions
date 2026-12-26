@@ -115,6 +115,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
   const registration = useRegistration();
   const now = useNow();
   const { view } = registration;
+  const base = whisparrBase(settings);
 
   return (
     <div className="space-y-4">
@@ -139,10 +140,16 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               }
             />
           </SectionCard>
-          <ImportBanner whisparrBase={whisparrBase(settings)} />
+          <ImportBanner whisparrBase={base} />
         </>
       ) : (
-        <Connected settings={settings} form={form} registration={registration} now={now} />
+        <Connected
+          settings={settings}
+          whisparrBase={base}
+          form={form}
+          registration={registration}
+          now={now}
+        />
       )}
     </div>
   );
@@ -150,11 +157,13 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
 
 function Connected({
   settings,
+  whisparrBase,
   form,
   registration,
   now,
 }: Readonly<{
   settings: WhisparrSyncSettingsView;
+  whisparrBase: string;
   form: UseSettingsDraft;
   registration: UseRegistration;
   now: number;
@@ -176,13 +185,12 @@ function Connected({
   if (failing !== null && failing !== heldFailing) setHeldFailing(failing);
   const connecting = failing ?? heldFailing;
   const registers = steps.webhook === "current";
-  const openWhisparrAt = whisparrBase(settings);
   const webhookForm = (
     <WebhookForm
       registration={registration}
       connectionReason={connectionReason}
       mode={registers ? "setup" : "connection"}
-      whisparrBase={openWhisparrAt}
+      whisparrBase={whisparrBase}
     />
   );
 
@@ -219,14 +227,16 @@ function Connected({
       <RenamingNotice
         renaming={setup.view?.renaming ?? null}
         connectionReason={connectionReason}
-        whisparrBase={openWhisparrAt}
+        whisparrBase={whisparrBase}
       />
 
-      <ImportBanner whisparrBase={openWhisparrAt} />
+      <ImportBanner whisparrBase={whisparrBase} />
 
       <SetupStatusCard
         setup={setup}
+        steps={steps}
         settings={settings}
+        whisparrBase={whisparrBase}
         now={now}
         registration={registration}
         connectionControls={connecting ? connectionControls : null}
@@ -240,7 +250,7 @@ function Connected({
         onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
       />
 
-      <SettingsCard qualityProfile={qualityProfile} whisparrBase={openWhisparrAt} form={form} />
+      <SettingsCard qualityProfile={qualityProfile} whisparrBase={whisparrBase} form={form} />
 
       {/* While the connection fails, its form is in the setup card and nothing below can act. */}
       {!connecting && (

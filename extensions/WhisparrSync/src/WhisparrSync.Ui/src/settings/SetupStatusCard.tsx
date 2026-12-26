@@ -36,7 +36,6 @@ import {
   WEBHOOK_STATUS_NOT_READ,
   webhookReachedSentence,
 } from "./settingsCopy";
-import { whisparrBase } from "./addressLogic";
 import { hasFailed } from "./changeFailureLogic";
 import {
   describeRegistration,
@@ -48,7 +47,7 @@ import { SettingFix } from "./SettingFix";
 import { CheckList, PassedChecks, Reason } from "./SetupChecks";
 import { SetupSteps } from "./SetupSteps";
 import { fixableSetting, fixOutcome } from "./settingFixLogic";
-import { isDrawnAsFailed, setupSteps } from "./setupStatusLogic";
+import { isDrawnAsFailed, type SetupProgress } from "./setupStatusLogic";
 import type { UseRegistration } from "./useRegistration";
 import type { UseSetupCheck } from "./useSetupCheck";
 import { useSettingFix, type UseSettingFix } from "./useSettingFix";
@@ -56,7 +55,11 @@ import { WhisparrMessages } from "./WhisparrMessages";
 
 interface SetupStatusCardProps {
   setup: UseSetupCheck;
+  /** Where the reading of `setup` puts the person. */
+  steps: SetupProgress;
   settings: WhisparrSyncSettingsView;
+  /** Where a browser opens Whisparr, for the sentences that name a page of it. */
+  whisparrBase: string;
   /** The instant the last test's and the last import's ages are measured from. */
   now: number;
   /** The import webhook's status as last read. */
@@ -89,7 +92,7 @@ export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
         <OutcomeLine
           kind={said?.kind ?? "muted"}
           sentence={said?.sentence ?? null}
-          whisparrBase={whisparrBase(props.settings)}
+          whisparrBase={props.whisparrBase}
           className={said === null ? undefined : "mt-2"}
           coveLinks
         />
@@ -103,7 +106,9 @@ export const LIBRARY_SYNC_ID = "whisparr-library-sync";
 
 function Card({
   setup,
+  steps,
   settings,
+  whisparrBase,
   now,
   registration,
   connectionControls,
@@ -126,17 +131,15 @@ function Card({
   }
   const { view } = setup;
   const items = view?.items ?? [];
-  const steps = setupSteps(items);
   const region = deriveAsyncRegionState(setup.read);
   const checkAgain = <CheckAgain setup={setup} fix={fix} />;
-  const base = whisparrBase(settings);
   const reasonOf = (item: SetupCheckItem, lead = false) => {
     const setting = fixableSetting(item);
     return setting === null ? (
       <Reason
         item={item}
         address={settings.connection.address}
-        whisparrBase={base}
+        whisparrBase={whisparrBase}
         failed={lead && isDrawnAsFailed(item)}
       />
     ) : (
@@ -144,7 +147,7 @@ function Card({
         setting={setting}
         items={items}
         checking={setup.press.kind === "inFlight"}
-        whisparrBase={base}
+        whisparrBase={whisparrBase}
         fix={fix}
       />
     );
@@ -175,7 +178,7 @@ function Card({
         />
         {onGoToSync !== null && <NextStep onGoToSync={onGoToSync} />}
         <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
-        <WhisparrMessages whisparrBase={base} />
+        <WhisparrMessages whisparrBase={whisparrBase} />
         <PassedChecks
           items={items.filter((item) => item.state === "passed")}
           when={describeInstant(view.checkedAtUtc, now)}

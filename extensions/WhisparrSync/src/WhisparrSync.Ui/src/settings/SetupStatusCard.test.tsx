@@ -13,6 +13,8 @@ import {
   STORED_SETTINGS,
   WHISPARR_VERSION,
 } from "../common/lib/testAnswers";
+import { whisparrBase } from "./addressLogic";
+import { setupSteps } from "./setupStatusLogic";
 import type {
   CallbackView,
   SetupCheckItem,
@@ -52,10 +54,13 @@ function Status({
   registration?: { view: CallbackView | null; readFailed: boolean };
   onGoToSync?: (() => void) | null;
 }>) {
+  const setup = useSetupCheck();
   return (
     <SetupStatusCard
-      setup={useSetupCheck()}
+      setup={setup}
+      steps={setupSteps(setup.view?.items ?? [])}
       settings={SETTINGS}
+      whisparrBase={whisparrBase(SETTINGS)}
       now={Date.parse("2026-12-01T09:00:00Z")}
       registration={registration}
       connectionControls={<button type="button">Test connection</button>}
