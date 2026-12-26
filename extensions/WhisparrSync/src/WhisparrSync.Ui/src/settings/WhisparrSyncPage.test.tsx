@@ -27,6 +27,7 @@ import type {
   FolderAgreementView,
   WhisparrSyncSettingsView,
 } from "../wire";
+import { whisparrSyncGetSetupCheckQueryKey } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -963,6 +964,57 @@ test("a save of a new address takes the profiles of the Whisparr before it off t
 
   expect(await screen.findByText("Settings saved.")).toBeDefined();
   expect(screen.queryByRole("option", { name: "HD-1080p" })).toBeNull();
+});
+
+test("a background setup reading reads the webhook status, the library paths and the profiles again only when Whisparr stops answering or answers again", async () => {
+  const unreachable = setupFailing({
+    kind: "connection",
+    subject: null,
+    reason: "unreachable",
+    agreement: null,
+  });
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  const reads = () =>
+    ["callback/status", "addressing/folder-mappings", "adding/quality-profiles"].map(
+      (route) => callsTo("GET", route).length,
+    );
+  const takeReading = async (view: typeof unreachable) => {
+    answerSetup(view);
+    await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() }));
+    // The page has drawn the reading, and what it asks for has been sent.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  };
+  await takeReading({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  const answering = reads();
+
+  await takeReading({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:01:00Z" });
+  expect(reads()).toEqual(answering);
+
+  await takeReading({ ...unreachable, checkedAtUtc: "2026-12-01T10:02:00Z" });
+  const stopped = reads();
+  expect(stopped).toEqual(answering.map((count) => count + 1));
+
+  await takeReading({ ...unreachable, checkedAtUtc: "2026-12-01T10:03:00Z" });
+  expect(reads()).toEqual(stopped);
+
+  await takeReading({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:04:00Z" });
+  expect(reads()).toEqual(stopped.map((count) => count + 1));
+});
+
+test("a save of a new address reads the webhook status once until the setup answers for it", async () => {
+  const user = await openPage();
+  await retypeAddress(user);
+  await user.type(screen.getByLabelText("API key"), "the-key");
+  const before = callsTo("GET", "callback/status").length;
+
+  onRoute("GET", "setup", neverAnswers);
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("Settings saved.")).toBeDefined();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(callsTo("GET", "callback/status")).toHaveLength(before + 1);
 });
 
 test("Check again reads the webhook status, the library paths and Whisparr's messages again", async () => {

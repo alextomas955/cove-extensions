@@ -3,9 +3,10 @@
  * not answer, and the press that takes a fresh one.
  *
  * A fresh reading replaces the held one in the cache, so every surface that reads the setup sees
- * it without a second request. A reading also stores the webhook status and the folders whose
- * Whisparr path it could not work out, so a new one re-reads both. It says too whether Whisparr
- * answers, so Whisparr's quality profiles are read again with them.
+ * it without a second request. A reading that reaches Whisparr also stores the webhook status and
+ * the folders whose Whisparr path it could not work out. Both are read again, with Whisparr's
+ * quality profiles, when Whisparr stops answering or answers again, and after Check again. Another
+ * reading asked for in the background changes none of them.
  */
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ import {
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
 import { useSetup } from "../common/lib/useSetup";
+import { connectionBlockReason } from "./setupStatusLogic";
 
 export type UseSetupCheck = ReturnType<typeof useSetupCheck>;
 
@@ -28,21 +30,28 @@ export function useSetupCheck() {
   const queryClient = useQueryClient();
   const { state, query } = useSetup();
 
-  // A reading already held at mount was stored before the records were read.
   const checkedAt = query.data?.checkedAtUtc;
-  const seenCheckedAt = useRef(checkedAt);
+  const answers = connectionBlockReason(state) === null;
+  const dropped = state.kind === "checking";
+  // A reading already held at mount was stored before the records were read.
+  const seenAnswers = useRef(answers);
+  const askedFor = useRef(false);
   useEffect(() => {
-    if (checkedAt === undefined || checkedAt === seenCheckedAt.current) return;
-    seenCheckedAt.current = checkedAt;
+    if (answers === seenAnswers.current && !askedFor.current) return;
+    seenAnswers.current = answers;
+    askedFor.current = false;
+    // A save of a new connection dropped the reading, and reads all three again itself.
+    if (dropped) return;
     void queryClient.invalidateQueries({ queryKey: whisparrSyncGetCallbackStatusQueryKey() });
     void queryClient.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() });
     void queryClient.invalidateQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
-  }, [checkedAt, queryClient]);
+  }, [checkedAt, answers, dropped, queryClient]);
 
   const running = useMutation({
     ...whisparrSyncRunSetupCheckMutation(),
     meta: OWN_FEEDBACK,
     onSuccess: (view) => {
+      askedFor.current = true;
       queryClient.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
       // The card this reading heads also states whether Whisparr reports any issue.
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetWhisparrHealthQueryKey() });
