@@ -5,19 +5,14 @@
  * a host-emitted utility class, because an extension CSS bundle is page-global and would leak
  * onto every host page.
  */
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { ExternalLink } from "lucide-react";
-import { ProgressBar, Spinner } from "@cove-extensions/ui-shared";
+import { useEffect, useRef, type RefObject } from "react";
 
-import type { SceneDetailView, SceneDownload } from "../wire";
-import { keyRefusedSentence, type SetupState } from "../common/lib/setupLogic";
+import type { SceneDetailView } from "../wire";
+import { keyRefusedSentence } from "../common/lib/setupLogic";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { DisabledControl } from "../common/ui/DisabledControl";
-import { Notice, noticeTextOf } from "../common/ui/Notice";
-import { MarkedOutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
   NOT_LINKED_MARKER,
@@ -26,41 +21,16 @@ import {
 } from "../common/ui/stateVocabularyLogic";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
-  CHANGE_NEEDS_CONFIGURE_PERMISSION,
-  DOWNLOAD_STAGE,
-  OPEN_IN_WHISPARR,
   READ_IS_STALE,
   STATUS_NEEDS_VIDEOS_VIEW,
   statusNotRead,
-  TRY_AGAIN,
-  VERB_LABEL,
-  WAITING_FOR_WHISPARR,
   WHISPARR_LOGO_NAME,
 } from "../common/ui/copy";
-import {
-  SCENE_FACT_PROFILE,
-  SCENE_FACT_QUALITY,
-  SCENE_FACT_UPGRADES,
-  SCENE_LINK_MY_FILE,
-  SCENE_PROFILE_NOT_READ,
-} from "./sceneCopy";
-import {
-  actionLine,
-  downloadNotice,
-  fileLinkLine,
-  fileNotice,
-  isHeld,
-  linkUnderWay,
-  sceneControls,
-  sceneMark,
-  sceneReadRefusal,
-  type SceneControls,
-  type SceneMark,
-} from "./sceneControlLogic";
+import { sceneMark, type SceneMark } from "./sceneControlLogic";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
-
-const QUIET_BUTTON_CLASS =
-  "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
+import { sceneReadRefusal } from "./sceneRefusalLogic";
+import { Problem } from "./SceneProblem";
+import { ReadScene } from "./ReadScene";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
   const focused = useRef<Element | null>(null);
@@ -158,25 +128,6 @@ function MarkChip({ mark }: Readonly<{ mark: SceneMark }>) {
   return mark === "notLinked" ? <NotLinkedChip /> : <StateChip state={mark} />;
 }
 
-function Problem({
-  reason,
-  coveLinks,
-  onTryAgain = null,
-}: Readonly<{
-  reason: string;
-  coveLinks: boolean;
-  /** Null where a new read would answer the same. */
-  onTryAgain?: (() => void) | null;
-}>) {
-  return (
-    <Notice tone="problem" text={noticeTextOf(reason)} coveLinks={coveLinks}>
-      {onTryAgain !== null && (
-        <DisabledControl name={TRY_AGAIN} reason={null} onClick={onTryAgain} variant="ghost" fill />
-      )}
-    </Notice>
-  );
-}
-
 function SceneSurface({
   scene,
   view,
@@ -232,203 +183,5 @@ function SceneSurface({
         />
       )}
     </>
-  );
-}
-
-function ReadScene({
-  scene,
-  view,
-  coveLinks,
-  canChange,
-  setup,
-  tryAgain,
-}: Readonly<{
-  scene: SceneDetail;
-  view: SceneDetailView;
-  coveLinks: boolean;
-  canChange: boolean;
-  setup: SetupState;
-  tryAgain: (() => void) | null;
-}>) {
-  const offered = sceneControls(view);
-  const underWay = linkUnderWay(scene.linkRun);
-  const unread = partNotRead(view);
-  const file = canChange ? fileNotice(view, underWay) : null;
-  const acting = scene.press.kind === "inFlight" || scene.linkPress.kind === "inFlight";
-  const checkingSetup = setup.kind === "checking";
-  const blocked = setup.sentence ?? (acting ? WAITING_FOR_WHISPARR : null);
-
-  const verbLine = scene.verbIsLatest ? actionLine(scene.press, view) : null;
-  const line = scene.verbIsLatest
-    ? verbLine
-    : fileLinkLine(scene.linkPress, scene.linkRun, view.source);
-
-  // Not drawn for controls that cannot be pressed.
-  const captions = setup.kind === "ready" ? captionsFor(offered, verbLine) : [];
-
-  return (
-    <>
-      {offered.explanation !== null && (
-        <p className="text-sm text-secondary">{offered.explanation}</p>
-      )}
-      {unread !== null && <Problem reason={unread} coveLinks={coveLinks} onTryAgain={tryAgain} />}
-      {canChange && setup.sentence !== null && !checkingSetup && (
-        <Problem reason={setup.sentence} coveLinks={coveLinks} />
-      )}
-      {file !== null && (
-        <Notice tone={file.tone} text={file.text} coveLinks={coveLinks}>
-          <DisabledControl
-            name={underWay?.controlName ?? SCENE_LINK_MY_FILE}
-            onClick={scene.linkFile}
-            fill
-            busy={underWay !== null}
-            reason={blocked ?? underWay?.reason ?? null}
-          />
-        </Notice>
-      )}
-      {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
-      {view.download != null && <Download download={view.download} coveLinks={coveLinks} />}
-      {isHeld(view.state) && <SceneFacts view={view} />}
-      {canChange && offered.controls.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            {offered.controls.map((control) => (
-              <DisabledControl
-                // One control that changes its name, so it keeps focus through the press.
-                key={control.verb === "unmonitor" ? "monitor" : control.verb}
-                name={control.label}
-                onClick={() => {
-                  scene.act(control.verb);
-                }}
-                variant={control.variant}
-                fill
-                reason={blocked}
-              />
-            ))}
-          </div>
-          {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
-        </div>
-      )}
-      {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_CONFIGURE_PERMISSION}</p>}
-      <div>
-        <p role="status" aria-live="polite">
-          {canChange && (checkingSetup || acting) ? (
-            <span className="inline-flex items-center gap-2 text-sm text-secondary">
-              <Spinner />
-              {checkingSetup ? setup.sentence : WAITING_FOR_WHISPARR}
-            </span>
-          ) : (
-            // The notice shows this sentence, and is not a live region.
-            underWay !== null && <span className="sr-only">{underWay.sentence}</span>
-          )}
-        </p>
-        <MarkedOutcomeLine outcome={line} coveLinks={coveLinks} />
-      </div>
-      <SceneFooter
-        whisparrUrl={view.whisparrUrl ?? null}
-        exclude={
-          canChange && offered.offersExclude ? (
-            <DisabledControl
-              name={VERB_LABEL.exclude}
-              onClick={() => {
-                scene.act("exclude");
-              }}
-              variant="plain"
-              className={QUIET_BUTTON_CLASS}
-              reason={blocked}
-            />
-          ) : null
-        }
-      />
-    </>
-  );
-}
-
-function SceneFooter({
-  whisparrUrl,
-  exclude,
-}: Readonly<{ whisparrUrl: string | null; exclude: ReactNode }>) {
-  if (whisparrUrl === null && exclude === null) return null;
-  return (
-    <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-      {whisparrUrl === null ? (
-        <span />
-      ) : (
-        <a
-          href={whisparrUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
-        >
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          {OPEN_IN_WHISPARR}
-        </a>
-      )}
-      {exclude}
-    </div>
-  );
-}
-
-// What a search can download is not drawn over the line that says a search started.
-function captionsFor(offered: SceneControls, verbLine: Outcome | null): string[] {
-  const download = verbLine === null || verbLine.mark === "problem" ? offered.caption : null;
-  return [download, offered.excludeCaption].filter((sentence) => sentence !== null);
-}
-
-/** The part of Whisparr's answer that did not arrive, or null where all of it did. */
-function partNotRead(view: SceneDetailView): string | null {
-  if (view.state === "statusUnknown") return statusNotRead("scene");
-  return view.profileReadDidNotComplete ? SCENE_PROFILE_NOT_READ : null;
-}
-
-function Download({
-  download,
-  coveLinks,
-}: Readonly<{ download: SceneDownload; coveLinks: boolean }>) {
-  const blocked = downloadNotice(download);
-  return blocked === null ? (
-    <DownloadProgress download={download} />
-  ) : (
-    <Notice tone="problem" text={blocked} coveLinks={coveLinks} />
-  );
-}
-
-function DownloadProgress({ download }: Readonly<{ download: SceneDownload }>) {
-  const stage = DOWNLOAD_STAGE[download.stage];
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3 text-sm text-foreground">
-        <span>{stage}</span>
-        {download.percent !== null && <span>{`${String(download.percent)}%`}</span>}
-      </div>
-      {download.percent !== null && <ProgressBar percent={download.percent} label={stage} />}
-    </div>
-  );
-}
-
-function SceneFacts({ view }: Readonly<{ view: SceneDetailView }>) {
-  const facts = (
-    [
-      [SCENE_FACT_QUALITY, view.qualityName],
-      [SCENE_FACT_PROFILE, view.qualityProfileName],
-      [SCENE_FACT_UPGRADES, view.cutoffName],
-    ] as const
-  ).flatMap(([label, named]) => (named === null ? [] : [{ label, named }]));
-
-  if (facts.length === 0) return null;
-
-  return (
-    <dl className="space-y-2">
-      {facts.map((fact) => (
-        <div key={fact.label} className="flex items-center gap-3 text-sm">
-          <dt className="text-secondary">{fact.label}</dt>
-          {/* An instance-supplied name has no length bound, so it truncates and carries the whole
-              of itself in the title. */}
-          <dd className="min-w-0 flex-1 truncate text-right text-foreground" title={fact.named}>
-            {fact.named}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }

@@ -22,16 +22,9 @@ import {
   NO_INSTANCE_CONNECTED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
 } from "../common/ui/copy";
-import {
-  actionLine,
-  downloadNotice,
-  fileLinkLine,
-  fileNotice,
-  sceneControls,
-  sceneReadRefusal,
-  type LinkFilePress,
-  type ScenePress,
-} from "./sceneControlLogic";
+import { downloadNotice, fileNotice, sceneControls } from "./sceneControlLogic";
+import { actionLine, fileLinkLine, type LinkFilePress, type ScenePress } from "./scenePressLogic";
+import { sceneReadRefusal } from "./sceneRefusalLogic";
 
 function view(
   state: WhisparrEntityState,
