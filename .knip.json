@@ -17,14 +17,7 @@
     },
     "extensions/WhisparrSync/src/WhisparrSync.Ui": {
       "vite": false,
-      "entry": [
-        "src/index.ts",
-        "src/common/lib/wireClient.ts",
-        "src/common/ui/copy.ts",
-        "src/common/ui/AsyncRegion.tsx",
-        "src/common/ui/StateChip.tsx",
-        "vite.config.ts"
-      ],
+      "entry": ["src/index.ts", "src/common/lib/wireClient.ts", "vite.config.ts"],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "shared/ui-shared": {
