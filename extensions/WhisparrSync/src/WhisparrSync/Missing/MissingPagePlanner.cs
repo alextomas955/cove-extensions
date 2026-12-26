@@ -29,7 +29,7 @@ internal sealed record MissingPageContext(
     WhisparrBinding Binding,
     MetadataSource Source,
     ResolvedProvider? Provider,
-    IWhisparrClient Instance,
+    WhisparrInstance Instance,
     Uri PageAddress);
 
 // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before it

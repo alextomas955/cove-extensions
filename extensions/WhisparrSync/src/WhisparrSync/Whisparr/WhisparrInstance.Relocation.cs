@@ -7,6 +7,26 @@ namespace WhisparrSync.Whisparr;
 // Moving where the instance records an entity, leaving the entity files where they are.
 internal sealed partial class WhisparrInstance
 {
+    /// <summary>
+    /// Moves the scene <paramref name="entityId"/> names to <paramref name="entityFolderPath"/>
+    /// under <paramref name="rootFolderPath"/>, leaving its files where they are.
+    /// </summary>
+    /// <remarks>
+    /// A null <paramref name="entityFolderPath"/> keeps the entity's own folder name and moves it
+    /// under the new root, which is where an entity registered before this product built folders
+    /// for entities sits.
+    /// <para>
+    /// No file is moved or copied: only where the instance records the entity changes. The request
+    /// carries no transfer parameter at all, so adding that parameter is the edit that could move
+    /// terabytes.
+    /// </para>
+    /// <para>
+    /// The instance rewrites its own file record to the new folder without reading it, so it reports
+    /// a file at a path that is absent until the folder is read again. This member issues that
+    /// re-read as part of the same call, which is why the caller has to have built the new folder and
+    /// its links before it calls.
+    /// </para>
+    /// </remarks>
     // One read, one update, then the re-read of the new folder. The update's body is the resource
     // the read answered and names no transfer parameter, which is what leaves the files where they
     // are. For an entry that holds a file the re-read is not optional: the update rewrites the

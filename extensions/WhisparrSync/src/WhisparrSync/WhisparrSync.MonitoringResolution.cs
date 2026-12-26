@@ -23,7 +23,7 @@ public sealed partial class WhisparrSync
     // Unanswered counts the contained requests sent through this target.
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
-        IWhisparrClient Instance,
+        WhisparrInstance Instance,
         MonitorScope DefaultMonitorScope,
         MetadataSource? Source,
         bool SourceAnswered,

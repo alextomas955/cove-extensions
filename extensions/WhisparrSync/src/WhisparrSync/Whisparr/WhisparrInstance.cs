@@ -5,18 +5,29 @@ using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// One instance, bound to the address and key it answers on. Presence here is a scene add, and a
-// studio or performer the scene names arrives as a side effect of one.
-//
-// No member takes an address or key: both arrive on the binding, so a read and the write after it
-// cannot name different instances. Requests go through the generated Whisparr client, except the
-// verbs hand-composed onto the routes below and sent through the transport, so the same bounds
-// apply.
+/// <summary>One Whisparr instance, bound to the address and key it answers on.</summary>
+/// <remarks>
+/// No member takes an address or a key, so a read cannot name a different instance from the write
+/// after it. No member takes a caller-supplied path and none takes an HTTP verb, so no call site can
+/// compose a request of its own.
+/// <para>
+/// Two members can make the instance download: <see cref="SearchMonitoredAsync"/> and
+/// <see cref="SearchScenesAsync"/>. No other member issues a search, and every add and refresh
+/// composes its own acquisition-suppressing flags. The two search members are sent once and never
+/// re-issued, because a second search is a second download.
+/// </para>
+/// <para>
+/// The status read is not here: a connection test runs it before any binding exists, so it lives on
+/// the transport.
+/// </para>
+/// </remarks>
+// Presence here is a scene add, and a studio or performer the scene names arrives as a side effect
+// of one. Requests go through the generated Whisparr client, except the verbs hand-composed onto the
+// routes below and sent through the transport, so the same bounds apply.
 internal sealed partial class WhisparrInstance(
     WhisparrBinding binding,
     WhisparrTransport transport,
     ILogger log)
-    : IWhisparrClient
 {
     // Relative, so they compose onto a base address carrying a URL base (a reverse-proxy subpath).
     internal const string ExclusionsPath = "api/v5/exclusions";
@@ -31,25 +42,57 @@ internal sealed partial class WhisparrInstance(
         return foreignId;
     }
 
+    /// <summary>Reads the library roots the instance reports for itself.</summary>
+    /// <remarks>
+    /// The instance's own root folders are not carried on the import event it sends, so a consumer
+    /// resolving a reported file path against its root has no other source for them.
+    /// </remarks>
     public Task<WhisparrResponse> ReadRootFoldersAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IRootFolderApi>().GetRootfolderAsync(ct));
 
+    /// <summary>Reads which metadata source the instance identifies scenes by.</summary>
+    /// <remarks>
+    /// An instance reads its scenes from exactly one source, and a scene's foreign id is the
+    /// identifier that source issued. The answer says whether that choice is locked: until it is, the
+    /// instance's owner can still change it.
+    /// </remarks>
     public Task<WhisparrResponse> ReadMetadataSourceAsync(CancellationToken ct)
         => GeneratedReadAsync(
             api => api.Api<WhisparrApi.IMetadataSourceApi>().GetConfigMetadatasourceAsync(ct));
 
+    /// <summary>Reads the instance's whole general settings resource.</summary>
+    /// <remarks>
+    /// A read, for the setup check's Monitor New Items reading. Like the naming resource, the route
+    /// replaces what it is sent. Nothing writes this one back.
+    /// </remarks>
     public Task<WhisparrResponse> ReadHostSettingsAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IHostConfigApi>().GetConfigHostAsync(ct));
 
+    /// <summary>Reads the quality profiles the instance offers.</summary>
+    /// <remarks>
+    /// An add cannot be composed without one, and which profiles exist is the instance's own.
+    /// </remarks>
     public Task<WhisparrResponse> ReadQualityProfilesAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IQualityProfileApi>().GetQualityprofileAsync(ct));
 
+    /// <summary>Reads the instance's own health check messages.</summary>
     public Task<WhisparrResponse> ReadHealthAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IHealthApi>().GetHealthAsync(ct));
 
+    /// <summary>Reads the instance's queue counts, one object however long the queue is.</summary>
     public Task<WhisparrResponse> ReadQueueStatusAsync(CancellationToken ct)
         => GeneratedReadAsync(api => api.Api<WhisparrApi.IQueueStatusApi>().GetQueueStatusAsync(ct));
 
+    /// <summary>
+    /// Reads one page of the instance's import history, with each record's own metadata entity.
+    /// </summary>
+    /// <remarks>
+    /// The newest-first order is asked for and not relied on: a caller reads the page's own order and
+    /// refuses one it cannot walk. Pages count from one.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="page"/> or <paramref name="pageSize"/> is below one.
+    /// </exception>
     public Task<WhisparrResponse> ReadHistoryAsync(int page, int pageSize, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
@@ -65,6 +108,11 @@ internal sealed partial class WhisparrInstance(
                 cancellationToken: ct));
     }
 
+    /// <summary>Reads the command <paramref name="commandId"/> names back off the instance.</summary>
+    /// <remarks>
+    /// Establishes that the instance holds the command and nothing about anything being downloaded.
+    /// The identifier comes off the answer to the post rather than from a caller.
+    /// </remarks>
     public Task<WhisparrResponse> ReadCommandAsync(int commandId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(commandId, 1);

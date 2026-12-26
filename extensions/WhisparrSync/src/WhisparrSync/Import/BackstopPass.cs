@@ -250,7 +250,7 @@ internal sealed class BackstopPass(
         BackstopPassOutcome? Refusal, JsonArray? Records, IReadOnlyList<DateTimeOffset>? Instants);
 
     private static async Task<HistoryPage> ReadHistoryPageAsync(
-        IWhisparrClient instance, int page, CancellationToken ct)
+        WhisparrInstance instance, int page, CancellationToken ct)
     {
         if (await ReadPageAsync(instance, page, ct).ConfigureAwait(false) is not { } answer)
         {
@@ -271,7 +271,7 @@ internal sealed class BackstopPass(
     // Null where the instance could not be reached, which the walk reports as a refusal rather than
     // raising: a pass that cannot read is not a pass that failed.
     private static async Task<WhisparrResponse?> ReadPageAsync(
-        IWhisparrClient instance, int page, CancellationToken ct)
+        WhisparrInstance instance, int page, CancellationToken ct)
     {
         try
         {
