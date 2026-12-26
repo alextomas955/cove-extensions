@@ -239,8 +239,8 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2124, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a scene status read was contained ({Failure}); the page states no status was read")]
-    internal static partial void SceneStatusReadContained(ILogger logger, string failure);
+        Message = "[WhisparrSync] the scene list of a studio or performer was not read from Whisparr ({Failure}); none of its scenes is known")]
+    internal static partial void WorksReadContained(ILogger logger, string failure);
 
 
     [LoggerMessage(

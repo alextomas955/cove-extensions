@@ -2,6 +2,7 @@ using System.IO.Pipelines;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -59,19 +60,44 @@ public sealed class EntityCatalogueReadTests
         Assert.Empty(page.Cards);
     }
 
+    // A studio Whisparr does not hold is an answer, so nothing failed and nothing is logged.
     [Theory]
-    [InlineData(HttpStatusCode.NotFound, "", MissingRefusalKind.EntityNotInWhisparr)]
-    [InlineData(HttpStatusCode.InternalServerError, "[]", MissingRefusalKind.WhisparrCatalogueNotRead)]
-    [InlineData(HttpStatusCode.OK, "{}", MissingRefusalKind.WhisparrCatalogueNotRead)]
-    [InlineData(HttpStatusCode.OK, "", MissingRefusalKind.WhisparrCatalogueNotRead)]
-    public async Task AnAnswerThatIsNoListIsRefusedForItsCause(
-        HttpStatusCode status, string answer, MissingRefusalKind refusal)
+    [InlineData(HttpStatusCode.NotFound, "", MissingRefusalKind.EntityNotInWhisparr, null)]
+    [InlineData(
+        HttpStatusCode.InternalServerError, "[]", MissingRefusalKind.WhisparrCatalogueNotRead, "answered 500")]
+    [InlineData(HttpStatusCode.OK, "{}", MissingRefusalKind.WhisparrCatalogueNotRead, "JsonException")]
+    [InlineData(
+        HttpStatusCode.OK, "", MissingRefusalKind.WhisparrCatalogueNotRead,
+        "JsonException caused by JsonReaderException")]
+    public async Task AnAnswerThatIsNoListIsRefusedForItsCauseAndLoggedOnce(
+        HttpStatusCode status, string answer, MissingRefusalKind refusal, string? failure)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         AnswerTheListWith(host, () => WhisparrDouble.Json(status, answer));
 
         Assert.Equal(refusal, (await host.MissingPageAsync()).Refusal);
+
+        Assert.Equal(failure is null ? [] : [ListNotRead(failure)], LinesOf(host));
     }
+
+    // Asked a second time, because no whole answer came.
+    [Fact]
+    public async Task AListThatIsCutShortTwiceIsRefusedAndLoggedOnce()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        AnswerTheListWith(host, WhisparrDouble.CutShort);
+
+        Assert.Equal(MissingRefusalKind.WhisparrCatalogueNotRead, (await host.MissingPageAsync()).Refusal);
+
+        Assert.Equal([ListNotRead("IOException")], LinesOf(host));
+    }
+
+    private static string ListNotRead(string failure)
+        => $"[WhisparrSync] the scene list of a studio or performer was not read from Whisparr ({failure}); none "
+            + "of its scenes is known";
+
+    private static IEnumerable<string> LinesOf(WhisparrSyncHost host)
+        => host.Log.Lines.Where(line => line.Level >= LogLevel.Warning).Select(line => line.Message);
 
     private static void AnswerTheListWith(WhisparrSyncHost host, Func<HttpResponseMessage> answer)
         => host.Whisparr.Answering = sent

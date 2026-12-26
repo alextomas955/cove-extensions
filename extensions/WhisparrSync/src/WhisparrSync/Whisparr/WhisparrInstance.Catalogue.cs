@@ -145,6 +145,7 @@ internal sealed partial class WhisparrInstance
 
         if (!response.IsSuccessStatusCode)
         {
+            WhisparrSyncLog.WorksReadContained(log, $"answered {(int)response.StatusCode}");
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
         }
 
@@ -175,7 +176,7 @@ internal sealed partial class WhisparrInstance
             catch (JsonException failure)
             {
                 // Not a list of rows at all, which establishes nothing about the catalogue.
-                WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
+                WhisparrSyncLog.WorksReadContained(log, WhisparrSyncLog.Classify(failure));
                 return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
             }
             catch (AnswerTooLargeException)

@@ -122,7 +122,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
-            WhisparrSyncLog.SceneStatusReadContained(log, WhisparrSyncLog.Classify(failure));
+            WhisparrSyncLog.WorksReadContained(log, WhisparrSyncLog.Classify(failure));
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
         }
     }
