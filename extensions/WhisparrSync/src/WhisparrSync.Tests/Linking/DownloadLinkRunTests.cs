@@ -7,7 +7,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Renaming;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Renaming;
+namespace WhisparrSync.Tests.Linking;
 
 // The job that links what Whisparr has just downloaded into the library, for a reader who has Renamer.
 // Each download comes in through the webhook, and the worker starts the job.

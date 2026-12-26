@@ -12,7 +12,9 @@ internal static class LibraryServiceRegistration
         services.AddScoped<LibrarySceneIdentityPort>();
         services.AddScoped<SyncCount>();
         services.AddScoped<CountWhatWouldSyncJob>();
-        services.AddScoped<SyncLibraryToWhisparrJob>();
+        services.AddScoped<SyncLibraryAiming>();
+        services.AddScoped<SyncLibraryWalk>();
+        services.AddScoped<SyncLibraryJob>();
 
         // Filled by a job in one scope and read by a later request in another.
         services.AddSingleton<SyncPreviewCache>();

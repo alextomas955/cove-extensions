@@ -1,4 +1,3 @@
-using WhisparrSync.Monitoring;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;

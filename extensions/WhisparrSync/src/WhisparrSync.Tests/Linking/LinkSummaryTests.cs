@@ -1,28 +1,28 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Linking;
 
 // The one line a run is reported by. A bare "0 imported by Whisparr." reads as a clean pass, so the
 // reason has to be in it. Each sentence is written out here, because one composed from the source would
 // agree with a sentence that changed.
-public sealed class ReflectOwnedSummaryTests
+public sealed class LinkSummaryTests
 {
     private const string Folder = "G:/Downloads/P";
 
     private const string Tried = "/data/Blue Harbor/scene 1.mp4";
 
-    private static readonly Dictionary<string, ReflectOwnedRun> Runs = new()
+    private static readonly Dictionary<string, LinkRun> Runs = new()
     {
-        ["0 imported by Whisparr."] = ReflectOwnedJob.Untaken,
+        ["0 imported by Whisparr."] = new LinkRun(),
         ["2 imported by Whisparr, 1 folder refused. Nothing under G:/Downloads/P was linked: Whisparr has no "
             + "file of the right size at /data/Blue Harbor/scene 1.mp4."]
             = Refused(FolderAgreementRefusal.NothingResolved) with { FilesAttached = 2, FoldersRefused = 1 },
         ["Nothing under G:/Downloads/P was linked: Whisparr has no file of the right size at "
             + "/data/Blue Harbor/scene 1.mp4. Nothing under H:/Second was linked: Whisparr has no root folder. "
             + "Add one in Whisparr's Settings → Media Management."]
-            = ReflectOwnedJob.Untaken with
+            = new LinkRun
             {
                 AddressRefusals =
                 [
@@ -43,7 +43,7 @@ public sealed class ReflectOwnedSummaryTests
         // A folder in no library path names no path, and beside a count it speaks for some folders only.
         ["6,015 imported by Whisparr. Some folders were not linked: These folders are not in a Cove library "
             + "path."]
-            = ReflectOwnedJob.Untaken with
+            = new LinkRun
             {
                 FilesAttached = 6015,
                 AddressRefusals = [new("", FolderAgreementRefusal.FolderUnderNoLibraryRoot, [])],
@@ -58,19 +58,19 @@ public sealed class ReflectOwnedSummaryTests
             },
         ["Nothing under /data was linked: Cove cannot write inside that library path. Nothing under /data2 was "
             + "linked: Cove cannot write inside that library path."]
-            = ReflectOwnedJob.Untaken with { RootsWithNoTree = ["/data", "/data2"] },
+            = new LinkRun { RootsWithNoTree = ["/data", "/data2"] },
         ["1 folder created, 3 files linked, 3 imported by Whisparr. Nothing under /data2 was linked: Cove "
             + "cannot write inside that library path."]
-            = ReflectOwnedJob.Untaken with
+            = new LinkRun
             {
-                EntitiesGivenAFolder = 1,
+                FoldersCreated = 1,
                 LinksMade = 3,
                 FilesAttached = 3,
                 RootsWithNoTree = ["/data2"],
             },
-        ["0 imported by Whisparr, 4 links removed."] = ReflectOwnedJob.Untaken with { LinksRemoved = 4 },
+        ["0 imported by Whisparr, 4 links removed."] = new LinkRun { LinksRemoved = 4 },
         ["0 imported by Whisparr, 2 waiting for a later job."]
-            = ReflectOwnedJob.Untaken with { LinksWaiting = 2 },
+            = new LinkRun { LinksWaiting = 2 },
     };
 
     public static TheoryData<string> Lines => [.. Runs.Keys];
@@ -78,8 +78,8 @@ public sealed class ReflectOwnedSummaryTests
     [Theory]
     [MemberData(nameof(Lines))]
     public void ARunIsReportedByItsCountsAndThenByWhatItLeftUndone(string line)
-        => Assert.Equal(line, ReflectOwnedJob.SummaryOf(Runs[line]));
+        => Assert.Equal(line, LinkSummary.Of(Runs[line]));
 
-    private static ReflectOwnedRun Refused(FolderAgreementRefusal refusal)
-        => ReflectOwnedJob.Untaken with { FoldersNotAddressed = 1, AddressRefusals = [new(Folder, refusal, [Tried])] };
+    private static LinkRun Refused(FolderAgreementRefusal refusal)
+        => new LinkRun { AddressRefusals = [new(Folder, refusal, [Tried])] };
 }

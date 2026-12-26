@@ -86,7 +86,11 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.ParentFolder!.Path == coveFolder)
+            .Join(
+                db.Set<Folder>().Where(folder => folder.Path == coveFolder),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, _) => file)
             .Join(
                 db.Set<VideoRemoteId>().AsNoTracking(),
                 file => file.VideoId,

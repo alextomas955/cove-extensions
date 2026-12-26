@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Library;
 
 // Whisparr imports a file it cannot hard link by copying it, and reports a successful import. A
 // library folder that shares no first folder with a root folder can be on another drive. So a file in

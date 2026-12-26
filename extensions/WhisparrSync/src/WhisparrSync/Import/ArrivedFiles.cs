@@ -39,8 +39,13 @@ internal sealed class ArrivedFiles(
 
     internal bool IsInsideATree(string path) => TreePathGuard.IsInsideATree(path, libraryRoots.Read());
 
+    // Whisparr reports a link Cove gave it as if it had imported a new file. Its bytes are in the library
+    // already, so registering it would add a second row for one file. Only a link Cove made has the
+    // identity of its own file as its name, so a real download into the same folder is still an arrival.
     internal bool IsALinkComposedHere(string path)
-        => HandedOverLinkGuard.NamesALinkComposedHere(path, libraryRoots.Read(), TreeLinkPort.Identify);
+        => IsInsideATree(path)
+            && TreeLinkPort.Identify(path) is { } file
+            && TreePathGuard.IsComposedName(PathText.LeafOf(path), file.Identity);
 
     // Null where there is no file to size.
     internal static long? SizeAt(string path) => ImportPathPort.Probe(path).Size;
@@ -93,7 +98,6 @@ internal sealed class ArrivedFiles(
     }
 
     // Where the library keeps a new file, or null where it cannot be placed.
-    internal Task<string?> PlacedAsync(string path, string? beside, CancellationToken ct)
-        => ArrivalPlacementStep.PlaceAsync(
-            path, libraryRoots.Read(), _ => Task.FromResult(beside), ct);
+    internal string? Placed(string path, string? beside, CancellationToken ct)
+        => ArrivalPlacementStep.Place(path, libraryRoots.Read(), beside, ct);
 }

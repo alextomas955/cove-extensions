@@ -5,7 +5,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Api;
+namespace WhisparrSync.Tests.Library;
 
 // A sync of the library, from the press to what Whisparr holds afterwards.
 public sealed class SyncLibraryRouteTests

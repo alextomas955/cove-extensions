@@ -1,7 +1,6 @@
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Library;
@@ -80,14 +79,6 @@ internal static class OwnedSceneOffer
                 HasFile: card.HasFile)
             : null;
 
-    // Null unless the reader asked, so monitoring costs only where it was asked for. One request at
-    // a time: the instance's command queue is the shared resource.
-    internal static Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? MonitorFor(
-        bool alsoMonitor, WhisparrTarget target)
-        => alsoMonitor
-            ? (identity, offered, ct) => MonitorOfferedSceneAsync(target, identity, offered, ct)
-            : null;
-
     // The flag is set by the instance's own numeric scene id, which this product does not hold:
     // taken off an accepted add's answer or the lookup's row, or off one read of a scene whose add
     // was refused as already held.
@@ -95,7 +86,7 @@ internal static class OwnedSceneOffer
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A held scene is
     // sent no add, so the list is read here for it. A scene that is monitored already gains nothing
     // from the write, so it is not asked about.
-    private static async Task<SceneMonitorTally> MonitorOfferedSceneAsync(
+    internal static async Task<SceneMonitorTally> MonitorAsync(
         WhisparrTarget target,
         string identity,
         SyncRegistration offered,

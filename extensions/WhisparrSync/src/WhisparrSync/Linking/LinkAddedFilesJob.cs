@@ -1,9 +1,6 @@
-using Cove.Core.Interfaces;
 using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Jobs;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -14,18 +11,19 @@ internal sealed class LinkAddedFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
     AddedFilesLinkState state,
-    LinkingSizes sizes,
-    IServiceProvider services)
+    AddedFilesPosition position,
+    AddedFilesLinking linking,
+    IExtensionServiceScopeFactory scopes)
 {
-    internal static bool IsPending(JobQueue jobs)
-        => jobs.Find(ReflectOwnedJob.AddedFilesJobId, JobStatus.Pending) is not null;
+    internal const string JobId = "link-added-files";
 
-    internal static void Enqueue(JobQueue jobs)
-        => jobs.EnqueueUnless<LinkAddedFilesJob>(
-            [JobStatus.Pending],
-            ReflectOwnedJob.AddedFilesJobId,
-            "Link the files a Cove scan added",
-            (job, progress, ct) => job.RunAsync(progress, ct));
+    private const string MoreFilesLeft =
+        "Cove added more files than one job takes. The job after each later scan takes the next "
+        + "ones.";
+
+    private const string AnswerUnread =
+        "Whisparr's answer about some scenes could not be read, so the job stopped. The job after "
+        + "the next scan tries their files again.";
 
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
@@ -39,31 +37,27 @@ internal sealed class LinkAddedFilesJob(
             return;
         }
 
-        ReflectOwnedRun run;
-        AddedFilesLeft? left;
-        try
-        {
-            (run, left) = await ReflectOwnedJob.RunAddedFilesAsync(
-                    services,
-                    aimCt => aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, aimCt),
-                    sizes.AddedFilesInOnePage,
-                    afterScan,
-                    row => state.ReadsThrough = row,
-                    ct)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            state.ReadsThrough = 0;
-        }
+        var (run, left) = await position.ReadAsync(ct).ConfigureAwait(false) is { } after
+            && await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false)
+                is { } target
+                ? await linking.RunAsync(target, after, afterScan, ct).ConfigureAwait(false)
+                : (new LinkRun(), null);
 
-        await OutboundRefusalProjector.RecordAsync(
-                services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
-            .ConfigureAwait(false);
+        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
-        new RunReport(ReflectOwnedJob.SummaryOf(run, left))
+        new RunReport(LinkSummary.Of(run) + SentenceFor(left))
         {
             Unfinished = run.LeftFilesUnlinked || left is AddedFilesLeft.UnreadAnswer,
         }.End(progress, ct);
     }
+
+    private static string SentenceFor(AddedFilesLeft? left)
+        => left switch
+        {
+            null => string.Empty,
+            AddedFilesLeft.MoreFiles => " " + MoreFilesLeft,
+            AddedFilesLeft.UnreadAnswer => " " + AnswerUnread,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(left), left, "This reason has no sentence written down for it."),
+        };
 }

@@ -24,53 +24,25 @@ internal sealed record TreeSweep(
             NotComposedHere + other.NotComposedHere);
 }
 
-/// <summary>
-/// Takes back the names in a tree whose library files the library no longer holds.
-/// </summary>
+/// <summary>Takes back the links in the folders for links whose library files are gone.</summary>
 /// <remarks>
-/// Its own pass, apart from the one that builds an entity's folder, because the two are reached
-/// differently. A folder is built for an entity the library offers, which is an entity that owns
-/// files; the names to take back are in the tree whether the library still offers their entity or
-/// not, and the case a removal exists for is a reader deleting an entity's last file, which drops
-/// that entity out of the library altogether.
+/// Its own pass over the folders on disk, apart from the one that builds them. The library no longer names
+/// a scene whose last file was deleted, and that is the case a removal is for.
 /// <para>
-/// It reads one name, decides it and forgets it, holding no folder listing and no set of any
-/// entity's identities: each of those is a collection the size of an entity, and an entity reaches
-/// the size of the library. Whether a name's file is still in the library is the name count from
-/// that name's own reading, which is one call about one name.
+/// It reads one name, decides it and forgets it. Whether the library still has the file is the count of
+/// names in that one reading.
 /// </para>
 /// </remarks>
-internal sealed class TreeSweepStep(TimeProvider clock)
+internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots)
 {
-    /// <summary>Takes back the names in every tree under <paramref name="coveRoots"/>.</summary>
-    /// <remarks>
-    /// Over the folders the tree itself holds, not over the entities the library offered.
-    /// <para>
-    /// <paramref name="libraryReadToTheEnd"/> is whether the run reached the end of the library. A
-    /// run that stopped short lists nothing and removes nothing: it establishes nothing about the
-    /// files it never reached, so it can say nothing about which names have no library file left.
-    /// </para>
-    /// <para>
-    /// A folder the tree holds that no entity of this product's is kept in is passed over like any
-    /// other: every name in it is decided by the same check, and a name this extension did not
-    /// compose is left where it is. That is what a folder the instance built for itself inside the
-    /// tree is made of.
-    /// </para>
-    /// </remarks>
-    internal TreeSweep Over(
-        IReadOnlyList<string> coveRoots,
-        bool libraryReadToTheEnd,
-        CancellationToken ct)
+    // Only for a walk that reached the end of the library. One that stopped has settled nothing about the
+    // files it did not reach.
+    internal TreeSweep Sweep(CancellationToken ct)
     {
-        if (!libraryReadToTheEnd)
-        {
-            return TreeSweep.Nothing;
-        }
-
         var swept = TreeSweep.Nothing;
         try
         {
-            foreach (var coveRoot in coveRoots)
+            foreach (var coveRoot in roots.Read())
             {
                 if (TreePathGuard.TreeRootUnder(coveRoot) is { } treeRoot)
                 {
@@ -80,8 +52,7 @@ internal sealed class TreeSweepStep(TimeProvider clock)
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Stopped rather than failed. A name already taken back was one no library file
-            // answered to, so there is nothing to undo, and the pass answers what it did.
+            // What was taken back had no library file, so there is nothing to undo.
         }
 
         return swept;

@@ -102,7 +102,7 @@ internal sealed class ImportCore(
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
         // also keeps the dedupe that makes the two ingest channels register one file once.
         var held = await files.HeldFileOfAsync(candidate, path, repointedTo, ct).ConfigureAwait(false);
-        if ((held.Same?.Path ?? await files.PlacedAsync(path, held.Beside, ct).ConfigureAwait(false))
+        if ((held.Same?.Path ?? files.Placed(path, held.Beside, ct))
             is not { } libraryPath)
         {
             return await RefusedAsync(

@@ -1,5 +1,4 @@
 using WhisparrSync.Import;
-using WhisparrSync.Monitoring;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
@@ -14,6 +13,8 @@ namespace WhisparrSync.Linking;
 internal sealed class LinkDownloadsJob(
     SceneLinking linking, ImportFollowUp followUp, CoveLibraryPort library)
 {
+    internal const string JobId = "link-new-downloads";
+
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
         var downloads = followUp.Renamer.Take();
@@ -27,10 +28,10 @@ internal sealed class LinkDownloadsJob(
                         download.VideoId, download.RemoteId, download.FileId))],
                     (scene, handedOver) =>
                     {
-                        answered.Add(scene.FileId!.Value);
+                        answered.Add(scene.CoveId);
                         if (handedOver)
                         {
-                            linked.Add(scene.FileId.Value);
+                            linked.Add(scene.CoveId);
                         }
                     },
                     progress,
@@ -50,14 +51,14 @@ internal sealed class LinkDownloadsJob(
             if (setupIsReady && !ct.IsCancellationRequested)
             {
                 followUp.Renamer.Unanswered(
-                    downloads.Where(download => !answered.Contains(download.FileId)));
+                    downloads.Where(download => !answered.Contains(download.VideoId)));
             }
 
             foreach (var download in downloads)
             {
                 if (!ct.IsCancellationRequested
                     && download.TellRenamer
-                    && linked.Contains(download.FileId)
+                    && linked.Contains(download.VideoId)
                     && !await library.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
                         .ConfigureAwait(false))
                 {

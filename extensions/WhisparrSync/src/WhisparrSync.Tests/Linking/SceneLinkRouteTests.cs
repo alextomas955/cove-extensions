@@ -4,7 +4,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Scene;
+namespace WhisparrSync.Tests.Linking;
 
 // Link my file on the scene's own tab: a link to the file in a folder of the scene's own, which
 // Whisparr's entry then points at.

@@ -7,11 +7,13 @@ namespace WhisparrSync.Library;
 // a person can change while a run is queued.
 internal sealed class CountWhatWouldSyncJob(SyncCount count)
 {
+    internal const string JobId = "sync-preview";
+
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
         if (await count.CountAsync(ct).ConfigureAwait(false) is { } counted)
         {
-            new RunReport(SyncPreviewJob.SummaryOf(counted)).End(progress, ct);
+            new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
         }
     }
 }

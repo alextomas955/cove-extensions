@@ -22,7 +22,7 @@ internal static class EntityLinkEndpoints
         endpoints.MapPost("/entity/{kind}/{coveId}/reflect-owned",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
              EntityJobs jobs, CancellationToken ct)
-                => ReflectOwnedEntityAsync(
+                => LinkEntityFilesAsync(
                     route, principal, targets, identities, jobs, ct))
             .WithName("WhisparrSyncReflectOwned")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
@@ -34,7 +34,7 @@ internal static class EntityLinkEndpoints
     // Enqueued rather than awaited, so a caller does not hold a request thread for the length of
     // an entity's folder set.
     private static async Task<Results<Ok<ReflectOwnedEnqueued>, Accepted<ReflectOwnedEnqueued>, BadRequest, ForbiddenProblem>>
-        ReflectOwnedEntityAsync(
+        LinkEntityFilesAsync(
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,

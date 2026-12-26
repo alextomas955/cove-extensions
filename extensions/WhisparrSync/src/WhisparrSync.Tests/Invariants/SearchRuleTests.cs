@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
@@ -88,7 +88,7 @@ public sealed class SearchRuleTests
 
         // Both jobs ran to the end and handed Whisparr their file.
         Assert.Equal(
-            [ReflectOwnedJob.AddedFilesJobId, ReflectOwnedJob.DownloadsJobId],
+            [LinkAddedFilesJob.JobId, LinkDownloadsJob.JobId],
             host.Jobs.GetAllJobs()
                 .Where(job => job.Status == JobStatus.Completed)
                 .Select(job => job.Type.Split(':')[^1])

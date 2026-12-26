@@ -9,7 +9,7 @@ using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Linking;
 
 // "Link after a scan": the job a library scan of Cove's starts for the files it added, and the one that
 // saving a video starts when the video has got an id since. Both read on from a stored position.

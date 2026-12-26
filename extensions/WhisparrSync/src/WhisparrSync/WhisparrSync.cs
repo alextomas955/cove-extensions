@@ -31,8 +31,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
 
     private ExtensionIdentity Identity => new(Id, Name);
 
-    // Null until InitializeAsync, which the host calls before it dispatches any event.
-    private IExtensionServiceScopeFactory? _scopes;
+    private AddedFilesLinkQueue? _addedFiles;
 
     // Defaults to a no-op logger so the generated [LoggerMessage] methods never dereference null.
     // The generator binds to this field by its ILogger type.
@@ -70,7 +69,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         IServiceProvider services, CancellationToken ct = default)
     {
         _log = services.GetRequiredService<ILogger<WhisparrSync>>();
-        _scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
+        _addedFiles = services.GetRequiredService<AddedFilesLinkQueue>();
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 

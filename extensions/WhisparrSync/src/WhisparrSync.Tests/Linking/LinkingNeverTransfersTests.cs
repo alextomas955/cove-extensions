@@ -3,11 +3,11 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Linking;
 
 // "Link my files" never moves a file out of the library and never deletes one. Read out of what
 // reaches Whisparr, because Whisparr is what would move it.
-public sealed class ReflectOwnedNeverTransfersTests
+public sealed class LinkingNeverTransfersTests
 {
     // Whisparr offers exactly two import modes. "copy" links where it can, and "move" takes the file
     // out of the library. No other command and no delete is sent.

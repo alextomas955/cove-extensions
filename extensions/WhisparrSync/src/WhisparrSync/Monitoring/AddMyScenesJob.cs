@@ -82,11 +82,9 @@ internal sealed class AddMyScenesJob(
                 };
             }
 
-            var linked = await ReflectOwnedJob.RunAsync(
-                    services,
+            var linked = await services.GetRequiredService<EntityLinking>().RunAsync(
                     await aiming.AtAsync(linkAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false),
-                    kind,
-                    coveId,
+                    new MonitoredEntity(kind, coveId),
                     progress,
                     ct)
                 .ConfigureAwait(false);
@@ -96,7 +94,7 @@ internal sealed class AddMyScenesJob(
 
             return adding with
             {
-                Summary = adding.Summary + " " + ReflectOwnedJob.SummaryOf(linked),
+                Summary = adding.Summary + " " + LinkSummary.Of(linked),
                 Ending = linked.Ending,
                 Unfinished = adding.Unfinished || linked.LeftFilesUnlinked,
             };

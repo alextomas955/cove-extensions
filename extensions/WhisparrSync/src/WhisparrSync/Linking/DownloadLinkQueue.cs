@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using WhisparrSync.Jobs;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 
@@ -48,7 +47,7 @@ internal sealed class DownloadLinkQueue(RenamerFollowUp renamer, SetupReadingHol
     private void Enqueue()
         => jobs.EnqueueUnless<LinkDownloadsJob>(
             [JobStatus.Pending],
-            ReflectOwnedJob.DownloadsJobId,
+            LinkDownloadsJob.JobId,
             "Link new downloads",
             (job, progress, ct) => job.RunAsync(progress, ct));
 }

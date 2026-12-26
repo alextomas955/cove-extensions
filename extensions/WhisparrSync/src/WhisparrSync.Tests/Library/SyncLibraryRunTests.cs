@@ -4,7 +4,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Library;
 
 // One sync of the library: the folder each scene is added at, and what Cove's job list is told on the way.
 public sealed class SyncLibraryRunTests

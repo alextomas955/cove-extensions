@@ -9,7 +9,6 @@ using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -80,8 +79,8 @@ internal static class SceneLinkEndpoints
             : "one scene";
 
         return jobs.Enqueue<LinkSceneFileJob>(
-            ReflectOwnedJob.JobId,
+            LinkEntityFilesJob.JobId,
             $"Link my file, {scene}",
-            (job, progress, runCt) => job.RunAsync(new SceneToLink(coveId, remoteId), progress, runCt));
+            (job, progress, runCt) => job.RunAsync(new SceneToLink(coveId, remoteId, FileId: null), progress, runCt));
     }
 }

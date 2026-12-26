@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Linking;
 
 // What "Link my files" hands to Whisparr for a scene Whisparr holds, over a library folder on this
 // disk. Whisparr deletes its record of a file it is handed again and imports it anew, so a file it
@@ -147,6 +147,41 @@ public sealed class HandOverTests
         Assert.Equal(
             InWhisparr(host, Assert.Single(LinksIn(host))),
             Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>());
+    }
+
+    // Whisparr answers its own spelling of the folder. Compared letter by letter, each run would move the
+    // scene again.
+    [Theory]
+    [InlineData("in capitals")]
+    [InlineData("with backslashes")]
+    [InlineData("with a slash at the end")]
+    public async Task ASceneRecordedInItsFolderUnderAnotherSpellingIsNotMovedAgain(string spelled)
+    {
+        await using var host = await StartAsync();
+        await LinkAsync(host);
+        var folder = host.Whisparr.Scenes[0]["path"]!.GetValue<string>();
+        host.Whisparr.Scenes[0]["path"] = spelled switch
+        {
+            "in capitals" => folder.ToUpperInvariant(),
+            "with backslashes" => folder.Replace('/', '\\'),
+            _ => folder + "/",
+        };
+        host.Whisparr.Forget();
+
+        Assert.Equal("1 file linked, 1 imported by Whisparr.", await LinkAsync(host));
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // Its file could be copied rather than linked, so it gets none.
+    [Fact]
+    public async Task ASceneWhoseFolderWhisparrDoesNotSayIsNotMovedAndGetsNoFile()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Scenes[0].Remove("path");
+
+        Assert.Equal(
+            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.", await LinkAsync(host));
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     // Whisparr drops its record of the scene's file when the folder it is moved to holds none.

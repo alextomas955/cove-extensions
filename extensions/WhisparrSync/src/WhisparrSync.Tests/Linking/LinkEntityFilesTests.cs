@@ -4,11 +4,11 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Linking;
 
 // "Link my files" for one studio or performer: the press, which scenes its job reads, what it waits for
 // and why it links nothing. HandOverTests says what it does with a scene Whisparr holds.
-public sealed class ReflectOwnedRouteTests
+public sealed class LinkEntityFilesTests
 {
     private const string NotReady =
         "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in "

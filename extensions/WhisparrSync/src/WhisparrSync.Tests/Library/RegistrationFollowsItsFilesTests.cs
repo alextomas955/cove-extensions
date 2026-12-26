@@ -4,7 +4,7 @@ using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Library;
 
 // A sync of a library in two folders, which Whisparr has a root folder for each of. A scene Whisparr has
 // follows its file from one to the other.

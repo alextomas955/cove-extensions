@@ -25,7 +25,7 @@ internal sealed class PerformerLister(
     //
     // What is held is bounded by the entity's catalogue, which the works read already caps, and
     // never by the library. A catalogue that could not be read lists nothing rather than a part.
-    internal async Task<ReflectOwnedRun> ListForEntityAsync(
+    internal async Task<LinkRun> ListForEntityAsync(
         MonitoredEntity entity,
         WhisparrTarget target,
         CancellationToken ct)
@@ -34,14 +34,14 @@ internal sealed class PerformerLister(
             .PerformersInWhisparr;
         if (listing == PerformersInWhisparr.HiddenByWhisparr || target.Source is not { } source)
         {
-            return ReflectOwnedJob.Untaken;
+            return new LinkRun();
         }
 
         var identity = await identities.ResolveAsync(entity.Kind, entity.CoveId, target, ct)
             .ConfigureAwait(false);
         if (identity.Value is not { } foreignId)
         {
-            return ReflectOwnedJob.Untaken;
+            return new LinkRun();
         }
 
         var catalogue = target.Counted(
@@ -58,7 +58,7 @@ internal sealed class PerformerLister(
         }
 
         var (listed, all) = await ListCreditedAsync(scenes, target, ct).ConfigureAwait(false);
-        return all ? ReflectOwnedJob.Untaken with { PerformersListed = listed } : NotAllListed(listed);
+        return all ? new LinkRun { PerformersListed = listed } : NotAllListed(listed);
     }
 
     internal async Task ListForScenesAsync(
@@ -134,7 +134,7 @@ internal sealed class PerformerLister(
                 .Where(entry => !hiddenByAPerson.Contains(entry.Key))
                 .Chunk(sizes.PerformersInOneWrite))
             {
-                int[] ids = [.. written.Select(entry => entry.Value.InstanceId!.Value)];
+                int[] ids = [.. written.Select(entry => entry.Value.InstanceId).OfType<int>()];
                 var shown = target.Counted(
                     await target.Instance.ListPerformersAsync(ids, ct).ConfigureAwait(false));
                 if (!shown.Taken)
@@ -160,8 +160,8 @@ internal sealed class PerformerLister(
         return (listed, true);
     }
 
-    private static ReflectOwnedRun NotAllListed(int listed)
-        => ReflectOwnedJob.Untaken with { PerformersListed = listed, PerformersNotAllListed = true };
+    private static LinkRun NotAllListed(int listed)
+        => new LinkRun { PerformersListed = listed, PerformersNotAllListed = true };
 
     // The scenes the library holds, asked one chunk at a time as the missing surface asks them.
     private async Task<IReadOnlyList<WhisparrCatalogueScene>> OwnedAmongAsync(

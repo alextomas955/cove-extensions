@@ -31,11 +31,11 @@ internal sealed class BulkLinking(
     private bool _aimed;
 
     internal IReadOnlyList<FolderAddressRefusal> AddressRefusals
-        => _tally.Total.AddressRefusals ?? [];
+        => _tally.Total.AddressRefusals;
 
     // Null where no instance was reached to aim at, which the summary states as an absence
     // rather than as a run that linked nothing.
-    internal ReflectOwnedRun? Summary => _aimed ? _tally.Total : null;
+    internal LinkRun? Summary => _aimed ? _tally.Total : null;
 
     // Why the linking step ended before its first file: the setup is incomplete, or the job was
     // cancelled.
@@ -97,8 +97,8 @@ internal sealed class BulkLinking(
             foreach (var coveId in _monitored.TakeWhile(_ => !StoppedAnswering))
             {
                 ct.ThrowIfCancellationRequested();
-                _tally.Add(await ReflectOwnedJob
-                    .RunAsync(services, aimed, kind, coveId, progress, ct)
+                _tally.Add(await services.GetRequiredService<EntityLinking>()
+                    .RunAsync(aimed, new MonitoredEntity(kind, coveId), progress, ct)
                     .ConfigureAwait(false));
             }
         }
@@ -108,7 +108,7 @@ internal sealed class BulkLinking(
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _tally.Add(ReflectOwnedJob.Untaken with { Ending = RunEnding.Cancelled });
+            _tally.Add(new LinkRun { Ending = RunEnding.Cancelled });
         }
 
         if (NotLinkedBecause is null && _tally.Total.Ending is RunEnding.Reached)

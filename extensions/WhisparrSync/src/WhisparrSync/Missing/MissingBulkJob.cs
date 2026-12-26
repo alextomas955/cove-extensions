@@ -3,7 +3,6 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -107,7 +106,7 @@ internal sealed class MissingBulkTally(Refusal addRefusal)
 
         var registration = await mark(providerSceneId, ct).ConfigureAwait(false);
         _counts.Record(registration);
-        return SyncLibraryPlanner.OutcomeFor(registration);
+        return RegistrationTally.UnitOutcomeOf(registration);
     }
 
     internal MissingBulkRun StoppedAs(MissingBulkRunOutcome outcome)

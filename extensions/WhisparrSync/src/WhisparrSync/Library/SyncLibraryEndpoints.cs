@@ -10,7 +10,6 @@ using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Setup;
 
@@ -78,7 +77,7 @@ internal static class SyncLibraryEndpoints
         }
 
         var started = jobs.Enqueue<CountWhatWouldSyncJob>(
-            SyncPreviewJob.JobId,
+            CountWhatWouldSyncJob.JobId,
             "Count what would sync",
             (job, progress, runCt) => job.RunAsync(progress, runCt),
             exclusive: false);
@@ -138,7 +137,7 @@ internal static class SyncLibraryEndpoints
 
         var alsoMonitor = request?.AlsoMonitor ?? false;
 
-        var (jobId, started) = jobs.EnqueueUnless<SyncLibraryToWhisparrJob>(
+        var (jobId, started) = jobs.EnqueueUnless<SyncLibraryJob>(
             InFlight,
             SyncLibraryJob.JobId,
             "Sync library to Whisparr",

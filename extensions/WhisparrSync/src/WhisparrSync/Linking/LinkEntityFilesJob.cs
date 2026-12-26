@@ -1,5 +1,4 @@
 using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
@@ -12,24 +11,24 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Linking;
 
 /// <summary>Links the files of one studio or performer.</summary>
-/// <remarks>
-/// Everything the run acts through is resolved when the run starts, because the hard-link setting is
-/// the instance's to change between the route's read and the run.
-/// </remarks>
 internal sealed class LinkEntityFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
+    EntityLinking linking,
     ListedSceneMarker marker,
-    IServiceProvider services,
+    IExtensionServiceScopeFactory scopes,
     ILogger<LinkEntityFilesJob> log)
 {
+    // Also the id of the job that links one scene.
+    internal const string JobId = "reflect-owned";
+
     // markListed also monitors the scenes the instance lists that the library does not hold, after
     // the files are linked.
     internal static Task<string> EnqueueAsync(
         EntityJobs jobs, WhisparrEntityKind kind, int coveId, bool markListed, CancellationToken ct)
         => jobs.EnqueueAsync<LinkEntityFilesJob>(
             new MonitoredEntity(kind, coveId),
-            ReflectOwnedJob.JobId,
+            JobId,
             "Link my files",
             (job, progress, runCt) => job.RunAsync(kind, coveId, markListed, progress, runCt),
             ct);
@@ -49,28 +48,24 @@ internal sealed class LinkEntityFilesJob(
             throw RunReport.NothingDone(nothingLinked + " " + refused, progress);
         }
 
-        var run = await ReflectOwnedJob.RunAsync(
-                services,
+        var run = await linking.RunAsync(
                 await aiming.AtAsync(checkedAddress, nothingLinked, ct).ConfigureAwait(false),
-                kind,
-                coveId,
+                new MonitoredEntity(kind, coveId),
                 progress,
                 ct)
             .ConfigureAwait(false);
 
-        await OutboundRefusalProjector.RecordAsync(
-                services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
-            .ConfigureAwait(false);
+        await OutboundRefusalProjector.RecordAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
 
-        WhisparrSyncLog.ReflectOwnedEnded(
+        WhisparrSyncLog.LinkingEnded(
             log,
             kind,
-            run.LinksMade + run.LinksAlreadyThere,
+            run.Linked,
             run.FilesAttached,
             run.FilesRefused,
             run.ScenesWithoutAnEntry);
 
-        var report = new RunReport(ReflectOwnedJob.SummaryOf(run), run.Ending)
+        var report = new RunReport(LinkSummary.Of(run), run.Ending)
         {
             Unfinished = run.LeftFilesUnlinked,
         };

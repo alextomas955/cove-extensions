@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Linking;
 
 namespace WhisparrSync.Monitoring;
 
@@ -32,7 +33,7 @@ internal static class MonitoringBulkJob
         WhisparrEntityKind kind,
         MonitorBulkVerb verb,
         int alreadyInThatState,
-        ReflectOwnedRun? linking = null)
+        LinkRun? linking = null)
     {
         var changed = run.Succeeded - alreadyInThatState;
 
@@ -65,7 +66,7 @@ internal static class MonitoringBulkJob
 
         return line
             + (linking is { } linked
-                ? " " + ReflectOwnedJob.SummaryOf(linked)
+                ? " " + LinkSummary.Of(linked)
                 : string.Empty);
     }
 

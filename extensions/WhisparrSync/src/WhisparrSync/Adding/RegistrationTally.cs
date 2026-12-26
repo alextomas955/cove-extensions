@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using Cove.Core.Interfaces;
+
 namespace WhisparrSync.Adding;
 
 internal enum SceneRegistration
@@ -79,4 +82,19 @@ internal sealed class RegistrationTally
                     nameof(registration), registration, "This is not a registration outcome.");
         }
     }
+
+    // A scene Whisparr already had is skipped, because nothing changed. A moved one succeeded, because the
+    // run did change something.
+    internal static JobUnitOutcome UnitOutcomeOf(SceneRegistration registration)
+        => registration switch
+        {
+            SceneRegistration.Registered or SceneRegistration.Moved => JobUnitOutcome.Succeeded,
+            SceneRegistration.AlreadyHeld
+                or SceneRegistration.Excluded
+                or SceneRegistration.NotHeld => JobUnitOutcome.Skipped,
+            SceneRegistration.NotAdded
+                or SceneRegistration.Refused
+                or SceneRegistration.Unanswered => JobUnitOutcome.Failed,
+            _ => throw new UnreachableException(),
+        };
 }

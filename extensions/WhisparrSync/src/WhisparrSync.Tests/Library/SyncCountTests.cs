@@ -11,7 +11,7 @@ using WhisparrSync.Tests.TestSupport;
 namespace WhisparrSync.Tests.Library;
 
 // The count a reader sees before a sync. It is taken by a job and read back by the page.
-public sealed class SyncPreviewJobTests
+public sealed class SyncCountTests
 {
     [Fact]
     public async Task TheCountComparesEachSceneWithWhisparrAndTheJobSaysTheSame()
@@ -77,8 +77,8 @@ public sealed class SyncPreviewJobTests
     public async Task ALibraryLargerThanOnePartIsCountedToItsEnd()
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        await AddScenesAsync(host, SyncPreviewJob.ChunkSize + 3);
-        for (var held = 1; held <= SyncPreviewJob.ChunkSize; held++)
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
+        for (var held = 1; held <= SyncCount.ScenesInOneQuestion; held++)
         {
             host.Whisparr.HoldsFile(
                 host.Whisparr.Holds(host.Whisparr.Knows(Id(held))), $"/config/library/{Id(held)}/scene.mp4", 1);
@@ -87,9 +87,9 @@ public sealed class SyncPreviewJobTests
         await CountAsync(host);
 
         var view = (await ReadAsync(host)).View!;
-        Assert.Equal((3, SyncPreviewJob.ChunkSize), (view.NotYetThere, view.AlreadyThere));
+        Assert.Equal((3, SyncCount.ScenesInOneQuestion), (view.NotYetThere, view.AlreadyThere));
         Assert.Equal(
-            [SyncPreviewJob.ChunkSize, 3],
+            [SyncCount.ScenesInOneQuestion, 3],
             host.Whisparr.Requests.Where(IsPart).Select(sent => sent.Json!.AsArray().Count));
     }
 
@@ -100,7 +100,7 @@ public sealed class SyncPreviewJobTests
     public async Task APartWhisparrDidNotAnswerFailsTheJobAndNoCountIsShown(bool timedOut)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        await AddScenesAsync(host, SyncPreviewJob.ChunkSize + 3);
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
         host.Whisparr.Answering = _ => (host.Whisparr.Requests.Count(IsPart) < 2, timedOut) switch
         {
             (true, _) => null,
@@ -120,7 +120,7 @@ public sealed class SyncPreviewJobTests
     public async Task ACountThatIsStoppedIsNotAFailedOneAndNoCountIsShown()
     {
         await using var host = await WhisparrSyncHost.StartAsync();
-        await AddScenesAsync(host, SyncPreviewJob.ChunkSize + 3);
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
         using var stopping = new CancellationTokenSource();
         host.Whisparr.Arriving = sent => IsPart(sent) ? stopping.CancelAsync() : Task.CompletedTask;
 
@@ -171,7 +171,7 @@ public sealed class SyncPreviewJobTests
         => Assert.Equal(
             "1,200 not yet in Whisparr, 3,400 already in Whisparr (56 with no file recorded), "
                 + "7 skipped with no StashDB ID.",
-            SyncPreviewJob.SummaryOf(new SyncPreviewView(
+            SyncCount.SummaryOf(new SyncPreviewView(
                 1200, 3400, 7, 56, DateTimeOffset.UnixEpoch, MetadataSource.StashDb, IdentityEndpoint.StashDb)));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
