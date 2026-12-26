@@ -251,7 +251,7 @@ public sealed class WhisparrClientTransportTests
 
         var failure = await Assert.ThrowsAsync<TaskCanceledException>(
             () => PostAsync(http, server.Address, TimeSpan.FromMilliseconds(100))
-                .WaitAsync(TimeSpan.FromSeconds(10), Ct));
+                .WaitAsync(WhisparrSyncHost.Budget, Ct));
 
         Assert.IsType<TimeoutException>(failure.InnerException);
     }

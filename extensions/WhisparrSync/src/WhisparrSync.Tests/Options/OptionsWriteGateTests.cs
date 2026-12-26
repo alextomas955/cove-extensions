@@ -18,8 +18,6 @@ public sealed class OptionsWriteGateTests
         {"connection":{"backstopWatermarkUtc":"{{StoredWatermark}}"},"backstopIntervalSeconds":"every so often"}
         """;
 
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -37,7 +35,7 @@ public sealed class OptionsWriteGateTests
         // either waiting for the gate or, with no gate, at a load of its own.
         await HappenedOrLapsedAsync(() => Task.FromResult(parked.Arrived >= 2));
         parked.Release();
-        await Task.WhenAll(web, behavior).WaitAsync(Budget, Ct);
+        await Task.WhenAll(web, behavior).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
         var stored = await host.StoredOptionsAsync();
         Assert.Equal("https://whisparr.example.net", stored.WhisparrWebAddress);
@@ -63,7 +61,7 @@ public sealed class OptionsWriteGateTests
         Assert.Equal("http://first:6969", (await host.StoredConnectionAsync())?.Address);
 
         parked.Release();
-        await Task.WhenAll(first, second).WaitAsync(Budget, Ct);
+        await Task.WhenAll(first, second).WaitAsync(WhisparrSyncHost.Budget, Ct);
         Assert.Equal("http://second:6969", (await host.StoredConnectionAsync())?.Address);
     }
 
@@ -88,7 +86,7 @@ public sealed class OptionsWriteGateTests
             () => SaveAsync(host, new { upgradeBehavior = "replace" }));
 
         host.Store.Reading = () => Task.CompletedTask;
-        var answered = await SaveAsync(host, new { upgradeBehavior = "replace" }).WaitAsync(Budget, Ct);
+        var answered = await SaveAsync(host, new { upgradeBehavior = "replace" }).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
         Assert.Equal(UpgradeBehavior.Replace, answered.UpgradeBehavior);
     }
@@ -112,11 +110,11 @@ public sealed class OptionsWriteGateTests
             stored => stored with { UpgradeBehavior = UpgradeBehavior.Replace },
             cancelling.Token);
         await cancelling.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned.WaitAsync(Budget, Ct));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => abandoned.WaitAsync(WhisparrSyncHost.Budget, Ct));
 
         parked.Release();
-        await held.WaitAsync(Budget, Ct);
-        await SaveAsync(host, new { linkAfterScan = true }).WaitAsync(Budget, Ct);
+        await held.WaitAsync(WhisparrSyncHost.Budget, Ct);
+        await SaveAsync(host, new { linkAfterScan = true }).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
         var stored = await host.StoredOptionsAsync();
         Assert.NotNull(stored.LinkAfterScan);
@@ -178,7 +176,7 @@ public sealed class OptionsWriteGateTests
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _arrived;
 
-        public Task Begun => _begun.Task.WaitAsync(Budget, Ct);
+        public Task Begun => _begun.Task.WaitAsync(WhisparrSyncHost.Budget, Ct);
 
         public int Arrived => Volatile.Read(ref _arrived);
 

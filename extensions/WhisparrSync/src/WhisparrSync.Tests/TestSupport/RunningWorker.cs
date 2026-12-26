@@ -15,10 +15,6 @@ internal sealed class RunningWorker : IAsyncDisposable
     public static readonly TimeSpan PassInterval =
         TimeSpan.FromSeconds(WhisparrSyncOptions.DefaultBackstopIntervalSeconds);
 
-    // Bounds a broken run. A working one is never waited for, and a busy machine takes far longer over
-    // one than a free one.
-    private static readonly TimeSpan Budget = TimeSpan.FromMinutes(3);
-
     private readonly CancellationTokenSource _stopping = new();
     private readonly SemaphoreSlim _taken = new(0);
     private readonly MovableClock _clock;
@@ -79,7 +75,7 @@ internal sealed class RunningWorker : IAsyncDisposable
     /// <summary>Answers once the body has taken one more wake.</summary>
     public async Task TakenAsync()
     {
-        var taken = _taken.WaitAsync(Budget, TestContext.Current.CancellationToken);
+        var taken = _taken.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);
         if (await Task.WhenAny(taken, Body) == Body)
         {
             await Body;
@@ -92,7 +88,7 @@ internal sealed class RunningWorker : IAsyncDisposable
     public async Task StopAsync()
     {
         await _stopping.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Body.WaitAsync(Budget, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Body.WaitAsync(WhisparrSyncHost.Budget, CancellationToken.None));
     }
 
     public async ValueTask DisposeAsync()

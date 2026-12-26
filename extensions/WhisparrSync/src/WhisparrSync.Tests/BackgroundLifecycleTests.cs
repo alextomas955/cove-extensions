@@ -153,7 +153,7 @@ public sealed class BackgroundLifecycleTests
         };
 
         worker.Fire(RunningWorker.Period);
-        await await stopping.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await await stopping.Task.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);
 
         Assert.True(worker.Body.IsCanceled);
         Assert.Empty(host.Whisparr.Requests);

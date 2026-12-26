@@ -480,7 +480,7 @@ public sealed class BackstopPassTests
         await using var worker = RunningWorker.Start(host);
 
         worker.Fire(RunningWorker.PassInterval);
-        await asked.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await asked.Task.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);
         var stopping = worker.StopAsync();
         stopped.SetException(new OperationCanceledException());
         await stopping;

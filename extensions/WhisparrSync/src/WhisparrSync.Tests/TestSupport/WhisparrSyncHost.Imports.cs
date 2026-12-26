@@ -32,13 +32,12 @@ internal sealed partial class WhisparrSyncHost
 
     /// <summary>Sends <paramref name="body"/> to the callback route as it is, so a case can see it read.</summary>
     public Task<HttpContext> CallbackAsync(
-        Stream body, string? secret, long? declaredLength = null, string query = "")
+        Stream body, string? secret, long? declaredLength = null)
         => _app.GetTestServer().SendAsync(
             context =>
             {
                 context.Request.Method = HttpMethods.Post;
                 context.Request.Path = Route("callback");
-                context.Request.QueryString = new QueryString(query);
                 context.Request.ContentType = "application/json";
                 context.Request.ContentLength = declaredLength;
                 context.Request.Body = body;

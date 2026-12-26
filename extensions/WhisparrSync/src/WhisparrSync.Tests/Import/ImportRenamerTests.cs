@@ -171,7 +171,7 @@ public sealed class ImportRenamerTests
     // Renamer is told away from the delivery and the pass, so neither says when the file is left to the scan.
     private static async Task UntilScannedAsync(WhisparrSyncHost host, RunningWorker worker, int scans)
     {
-        using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var budget = new CancellationTokenSource(WhisparrSyncHost.Budget);
         while (host.Scans.Started.Count < scans)
         {
             budget.Token.ThrowIfCancellationRequested();

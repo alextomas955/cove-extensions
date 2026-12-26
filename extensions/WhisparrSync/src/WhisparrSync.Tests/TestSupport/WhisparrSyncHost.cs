@@ -43,6 +43,10 @@ namespace WhisparrSync.Tests.TestSupport;
 /// </remarks>
 internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 {
+    /// <summary>How long a case waits for what a working run does at once.</summary>
+    /// <remarks>Long, because a machine that runs several suites takes far longer than a free one.</remarks>
+    public static readonly TimeSpan Budget = TimeSpan.FromMinutes(2);
+
     // One object for the whole run. Cove builds its database model again for each new one.
     [ModuleInitializer]
     internal static void AddTheTablesToCovesModel()
