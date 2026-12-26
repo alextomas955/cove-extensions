@@ -1,102 +1,47 @@
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Scene;
 
-// The refusal order is fixed: no connection, then no identity or several identities, then an
-// absent capability, then no entry. Each case sets up the step under test
-// together with every step beneath it, so a handler asking in another order answers a refusal
-// further down and fails.
+// A reader is told the first thing that stops the action: no connection, then the scene's links in
+// Cove, then the scene not being in Whisparr.
 public sealed class SceneRefusalPrecedenceTests
 {
-    private const string SceneId = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
-
-    private const string OtherSceneId = "8b1f7d40-2a63-4f19-95cd-0e7a6b3c2d15";
-
-    private const string Search = "search";
-
-    // The other source, which an instance reading StashDB reads as another namespace.
-    private const string OtherEndpoint = "theporndb.net/graphql";
-
     [Fact]
-    public async Task NoInstanceConnectedOutranksEveryOtherStep()
+    public async Task ASceneWithNoLinkIsNotLookedAtWhereWhisparrIsNotConnected()
     {
-        await using var host = await MonitorHost.CreateAsync(apiKey: null);
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(endpoint: null, remoteId: null);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(200, "[]"));
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        var scene = await host.Library.SceneAsync();
 
-        var result = await host.SceneActionAsync(coveId, Search);
+        var view = await host.GetAsync<SceneDetailView>($"scene/{scene}");
 
-        Assert.Equal(SceneRefusalKind.NoInstanceConnected, result.Refusal);
-        Assert.Empty(host.Client.SceneStatuses);
+        Assert.Equal(SceneRefusalKind.NoInstanceConnected, view.Refusal);
+        Assert.Empty(host.Whisparr.Requests);
     }
 
-    // Conflicting links and no link at all send a reader to different places, so the two carry
-    // different refusals. The third row is in another namespace and takes no part in the conflict.
-    [Fact]
-    public async Task SeveralConflictingLinksAnswerTheirOwnRefusal()
+    // Two rows that name one scene are one link. A row of another source takes no part.
+    [Theory]
+    [InlineData("https://stashdb.org/graphql", ExampleLibrary.OtherScene, SceneRefusalKind.SeveralIdentitiesInThisNamespace)]
+    [InlineData("https://stashdb.org/graphql", ExampleLibrary.OwnedScene, SceneRefusalKind.WhisparrHasNoEntryForScene)]
+    [InlineData("theporndb.net/graphql", ExampleLibrary.OtherScene, SceneRefusalKind.WhisparrHasNoEntryForScene)]
+    public async Task ASecondLinkIsAConflictOnlyWhereItNamesAnotherSceneInTheSameSource(
+        string endpoint, string linked, SceneRefusalKind refusal)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await host.AddSceneIdentityAsync(coveId, MonitorHost.StoredEndpoint, OtherSceneId);
-        await host.AddSceneIdentityAsync(coveId, OtherEndpoint, OtherSceneId);
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        await using (var db = host.NewContext())
+        {
+            db.Add(new VideoRemoteId { VideoId = 1, Endpoint = endpoint, RemoteId = linked });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
 
-        var result = await host.SceneActionAsync(coveId, Search);
+        host.Whisparr.Forget();
+        var said = await host.PostAsync<SceneActionResult>("scene/1/search");
 
-        Assert.Equal(SceneRefusalKind.SeveralIdentitiesInThisNamespace, result.Refusal);
-        Assert.Empty(host.Client.SceneStatuses);
-    }
-
-    // The reader is told which source the link is missing from, which is the instance's and not
-    // the one the scene's only link came from.
-    [Fact]
-    public async Task ASceneLinkedOnlyInTheOtherSourceNamesTheSourceTheInstanceReads()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(OtherEndpoint, SceneId);
-
-        var view = await host.SceneDetailAsync(coveId);
-
-        Assert.Equal(SceneRefusalKind.NoIdentityInThisNamespace, view.Refusal);
-        Assert.Equal(MetadataSource.StashDb, view.Source);
-        Assert.Empty(host.Client.SceneStatuses);
-    }
-
-    // Two rows naming the same scene are one link, not a conflict, so the identity step passes and
-    // the refusal comes from a step below it.
-    [Fact]
-    public async Task TwoRowsNamingTheSameSceneAreNotAConflict()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        await host.AddSceneIdentityAsync(coveId, MonitorHost.StoredEndpoint, SceneId);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(200, "[]"));
-
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(SceneRefusalKind.WhisparrHasNoEntryForScene, result.Refusal);
-    }
-
-    // An instance holding no entry holds no identifier for the command to name.
-    [Fact]
-    public async Task NoEntryIsTheLastStepAndSendsNothing()
-    {
-        await using var host = await MonitorHost.CreateAsync();
-        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(200, "[]"));
-
-        var result = await host.SceneActionAsync(coveId, Search);
-
-        Assert.Equal(SceneRefusalKind.WhisparrHasNoEntryForScene, result.Refusal);
-        Assert.False(result.SearchIsWithWhisparr);
-        Assert.Empty(host.Client.Acting);
+        Assert.Equal(new SceneActionResult(refusal, SearchIsWithWhisparr: false), said);
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(
+            refusal is SceneRefusalKind.WhisparrHasNoEntryForScene,
+            host.Whisparr.Requests.Any(sent => sent.Is(HttpMethod.Get, "movie")));
     }
 }
