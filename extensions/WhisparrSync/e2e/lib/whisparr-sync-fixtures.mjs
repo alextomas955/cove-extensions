@@ -8,10 +8,10 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { resolveExtensionPaths } from "@cove-extensions/e2e/resolve-extension";
 
 import {
-  BACKSTOP_FLOOR_VARIABLE,
-  BACKSTOP_INTERVAL_FLOOR_SECONDS,
   extensionRoute,
   STASHDB_ENDPOINT,
+  WORKER_PERIOD_SECONDS,
+  WORKER_PERIOD_VARIABLE,
 } from "./contract.mjs";
 
 /** @import { ApiClient } from "@cove-extensions/e2e" */
@@ -21,12 +21,12 @@ export const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
 });
 
 /**
- * An isolated Cove with this extension installed and its backstop floor shortened. A spec taking the
- * shared `isolatedHarnessFixture` instead waits out the shipped interval on every backstop pass.
+ * An isolated Cove with this extension installed and its worker waking often. A spec taking the
+ * shared `isolatedHarnessFixture` instead waits out the shipped period for each thing the worker does.
  */
 export function isolatedCoveFixture() {
   return isolatedHarnessFixture(WHISPARR_SYNC_EXTENSION, {
-    [BACKSTOP_FLOOR_VARIABLE]: String(BACKSTOP_INTERVAL_FLOOR_SECONDS),
+    [WORKER_PERIOD_VARIABLE]: String(WORKER_PERIOD_SECONDS),
   });
 }
 

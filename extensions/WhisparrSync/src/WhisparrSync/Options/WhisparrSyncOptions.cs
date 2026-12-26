@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cove.Extensions.Shared;
@@ -431,41 +430,7 @@ public sealed record OutboundRootMapping
 /// </remarks>
 public sealed record WhisparrSyncOptions
 {
-    public const int DefaultBackstopIntervalSeconds = 900;
-
-    /// <summary>The shortest interval a stored value is honoured at.</summary>
-    /// <remarks>
-    /// A pass cannot run more often than the worker wakes, and the worker builds its wake period from
-    /// this.
-    /// <para>
-    /// Thirty seconds, unless <c>WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS</c> names fewer. That variable is
-    /// for the containerized end-to-end suite, which drives the whole backstop path in a real
-    /// container against a real clock and otherwise spends a wake period waiting on each pass. It is
-    /// read once, and only downward: a larger value, an unparsable one, or none at all leaves the
-    /// thirty standing, so nothing an operator sets can make a deployment sweep less often than it
-    /// does today.
-    /// </para>
-    /// </remarks>
-    public static int BackstopIntervalFloorSeconds { get; } =
-        ShortenedFloorSeconds(Environment.GetEnvironmentVariable(BackstopFloorVariable));
-
-    internal const string BackstopFloorVariable = "WHISPARRSYNC_BACKSTOP_FLOOR_SECONDS";
-
-    internal const int StandardBackstopIntervalFloorSeconds = 30;
-
     private readonly WhisparrSyncInstanceSettings _instanceSettings = new();
-
-    /// <summary>The floor <paramref name="named"/> asks for, where it asks for a shorter one.</summary>
-    /// <remarks>
-    /// Takes the value rather than reading the variable, because the floor is read once into a static
-    /// and a test that set the variable would be testing whichever test ran first.
-    /// </remarks>
-    internal static int ShortenedFloorSeconds(string? named)
-        => int.TryParse(named, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
-            && seconds >= 1
-            && seconds < StandardBackstopIntervalFloorSeconds
-                ? seconds
-                : StandardBackstopIntervalFloorSeconds;
 
     /// <summary>The connection, or null when none has ever been configured.</summary>
     public WhisparrSyncConnection? Connection { get; init; }
@@ -505,23 +470,6 @@ public sealed record WhisparrSyncOptions
     /// https URL, means the address Cove reaches Whisparr on.
     /// </remarks>
     public string WhisparrWebAddress { get; init; } = "";
-
-    /// <summary>How long a backstop pass waits before the next one, in seconds.</summary>
-    /// <remarks>
-    /// Settable so the containerized end-to-end suite can drive the whole backstop path in a real
-    /// container rather than against a fake clock. Read through <see cref="BackstopInterval"/>, which
-    /// applies the floor.
-    /// </remarks>
-    public int BackstopIntervalSeconds { get; init; } = DefaultBackstopIntervalSeconds;
-
-    /// <summary>The interval a backstop pass is actually gated on.</summary>
-    /// <remarks>
-    /// The floor is applied on the read rather than by refusing a save, so a value that never passed
-    /// through a save is still floored.
-    /// </remarks>
-    [JsonIgnore]
-    public TimeSpan BackstopInterval
-        => TimeSpan.FromSeconds(Math.Max(BackstopIntervalSeconds, BackstopIntervalFloorSeconds));
 
     public ImportHealthAggregate ImportHealth { get; init; } = new();
 

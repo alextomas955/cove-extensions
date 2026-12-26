@@ -99,11 +99,6 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] what an import left to do could not be started; the next wake tries again")]
     internal static partial void FollowUpFaulted(ILogger logger, Exception failure);
 
-    [LoggerMessage(
-        EventId = 2114, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] the stored backstop interval could not be read; this wake worked to the default")]
-    internal static partial void BackstopIntervalUnreadable(ILogger logger, Exception failure);
-
     // The count only: a path list grows with the batch.
     [LoggerMessage(
         EventId = 2109, Level = LogLevel.Information,

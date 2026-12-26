@@ -15,7 +15,7 @@ public sealed class OptionsWriteGateTests
     // The interval is a string where the model declares an int, which is what fails the bind. The
     // watermark is the member a save built on the fallback would replace.
     private const string UnbindableBlob = $$"""
-        {"connection":{"backstopWatermarkUtc":"{{StoredWatermark}}"},"backstopIntervalSeconds":"every so often"}
+        {"connection":{"backstopWatermarkUtc":"{{StoredWatermark}}"},"upgradeBehavior":"every so often"}
         """;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

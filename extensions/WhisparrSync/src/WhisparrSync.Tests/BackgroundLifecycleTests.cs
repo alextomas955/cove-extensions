@@ -11,13 +11,11 @@ public sealed class BackgroundLifecycleTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
 
-    private static readonly int WakeSeconds = (int)RunningWorker.Period.TotalSeconds;
-
     // Cove logs anything but a cancellation as a fault.
     [Fact]
     public async Task TheWorkerRunsUntilItIsStoppedAndEndsAsCancelled()
     {
-        await using var host = await StartAsync(WakeSeconds);
+        await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         await worker.WakeAsync();
         await worker.WakeAsync();
@@ -31,7 +29,7 @@ public sealed class BackgroundLifecycleTests
     [Fact]
     public async Task WakesThatComeDuringAPassStartOneMoreAfterIt()
     {
-        await using var host = await StartAsync(WakeSeconds);
+        await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         var history = host.Whisparr.HoldBack(HttpMethod.Get, "history");
 
@@ -40,7 +38,7 @@ public sealed class BackgroundLifecycleTests
         await history.Asked;
         for (var wake = 0; wake < 3; wake++)
         {
-            worker.Fire(RunningWorker.Period);
+            worker.Fire(RunningWorker.PassInterval);
         }
 
         Assert.Equal(1, Passes(host));
@@ -54,35 +52,17 @@ public sealed class BackgroundLifecycleTests
     [Fact]
     public async Task APassRunsOnTheFirstWakeAndThenOnceInEachInterval()
     {
-        await using var host = await StartAsync(3 * WakeSeconds);
+        await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         var passes = new List<int>();
 
-        for (var wake = 0; wake < 5; wake++)
+        foreach (var after in new[] { 30, (15 * 60) - 1, 1, 30 })
         {
-            await worker.WakeAsync();
+            await worker.WakeAsync(TimeSpan.FromSeconds(after));
             passes.Add(Passes(host));
         }
 
-        Assert.Equal([1, 1, 1, 2, 2], passes);
-    }
-
-    // Raised where the pass takes it neither for an instance that is down nor for a stop.
-    [Fact]
-    public async Task APassThatBreaksIsLoggedAndTheNextOneRuns()
-    {
-        await using var host = await StartAsync(WakeSeconds);
-        await using var worker = RunningWorker.Start(host);
-        host.Whisparr.Answering = sent =>
-            sent.Is(HttpMethod.Get, "history") ? throw new InvalidOperationException("Something else.") : null;
-        await worker.WakeAsync();
-        Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
-
-        host.Whisparr.Answering = null;
-        await worker.WakeAsync();
-
-        Assert.Equal(2, Passes(host));
-        Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
+        Assert.Equal([1, 1, 2, 2], passes);
     }
 
     // The files stay for the wake after it.
@@ -112,33 +92,28 @@ public sealed class BackgroundLifecycleTests
         Assert.Single(host.Scans.Started);
     }
 
-    // A read that takes too long raises a cancellation that nobody asked for. The settings name a shorter
-    // interval than the default, which holds while they cannot be read.
+    // A read that takes too long raises a cancellation that nobody asked for.
     [Theory]
     [InlineData(typeof(InvalidOperationException))]
     [InlineData(typeof(TaskCanceledException))]
-    public async Task SettingsThatCannotBeReadLeaveTheWorkerRunningAtTheDefaultInterval(Type raised)
+    public async Task APassThatBreaksIsLoggedAndTheNextOneRuns(Type raised)
     {
-        await using var host = await StartAsync(WakeSeconds);
+        await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         host.Store.Reading = () => throw (Exception)Activator.CreateInstance(raised)!;
-
-        await worker.WakeAsync();
-        await worker.WakeAsync();
+        await worker.PassAsync();
         Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
 
-        await worker.PassAsync();
-        Assert.Equal(2, Logged(host, "a backstop pass ended in an unexpected failure"));
-
         host.Store.Reading = () => Task.CompletedTask;
-        await worker.WakeAsync();
+        await worker.PassAsync();
         Assert.Equal(1, Passes(host));
+        Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
     }
 
     [Fact]
     public async Task AStopInsideAStepEndsTheWorkerAsCancelledAndIsNotLoggedAsAFailure()
     {
-        await using var host = await StartAsync(WakeSeconds);
+        await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         var stopping = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Store.Reading = () =>
@@ -180,7 +155,7 @@ public sealed class BackgroundLifecycleTests
     [Fact]
     public async Task ARenamerTurnedOnTurnsWhisparrsRenamingOffAtTheNextWake()
     {
-        await using var host = await StartAsync(intervalSeconds: 100 * WakeSeconds);
+        await using var host = await StartAsync();
         await using var worker = RunningWorker.Start(host);
         SetRenaming(host, true);
         await worker.WakeAsync();
@@ -207,24 +182,20 @@ public sealed class BackgroundLifecycleTests
     [Fact]
     public async Task EachPassTurnsOffRenamingThatWasTurnedOnAgainBesideRenamer()
     {
-        await using var host = await StartAsync(WakeSeconds);
+        await using var host = await StartAsync();
         host.Renamer.Install();
         await using var worker = RunningWorker.Start(host);
 
         for (var pass = 0; pass < 2; pass++)
         {
             SetRenaming(host, true);
-            await worker.WakeAsync();
+            await worker.PassAsync();
             Assert.False(Renames(host));
         }
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync(int intervalSeconds)
-    {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
-        await host.StoreOptionsAsync((await host.StoredOptionsAsync()) with { BackstopIntervalSeconds = intervalSeconds });
-        return host;
-    }
+    private static Task<WhisparrSyncHost> StartAsync()
+        => WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
 
     // Recorded before the connection, so that no pass reads it.
     private static Task DeliverAsync(WhisparrSyncHost host)

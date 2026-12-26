@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
-using WhisparrSync.Options;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync;
@@ -13,14 +12,6 @@ namespace WhisparrSync;
 // capabilities, FullExtensionBase does not implement it.
 public sealed partial class WhisparrSync : IBackgroundExtension
 {
-    // A pass cannot run more often than a wake, so the wake period is also the backstop interval's
-    // floor, and the two are one value rather than two that can drift apart.
-    private static readonly TimeSpan WorkerPeriod =
-        TimeSpan.FromSeconds(WhisparrSyncOptions.BackstopIntervalFloorSeconds);
-
-    private static readonly TimeSpan DefaultInterval =
-        TimeSpan.FromSeconds(WhisparrSyncOptions.DefaultBackstopIntervalSeconds);
-
     /// <summary>Runs until the host cancels <paramref name="ct"/>.</summary>
     /// <remarks>
     /// Every await takes <paramref name="ct"/>. The host stops this worker by cancelling the token
@@ -50,7 +41,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
 
         try
         {
-            using var period = new PeriodicTimer(WorkerPeriod, clock);
+            using var period = new PeriodicTimer(WorkerSchedule.WakePeriod, clock);
 
             // Before every instant the clock can report, so the first wake after a start runs a pass.
             var lastPassStartedAt = DateTimeOffset.MinValue;
@@ -61,7 +52,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
             while (await period.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
                 // Before the interval gate: the live channel's batch is covered whether or not this
-                // wake is a backstop wake, so the follow-up does not wait on the backstop interval.
+                // wake runs a pass, so the follow-up does not wait for the next pass.
                 await ContainedAsync(
                     () => FollowUpAsync(scopes, followUp.Scan, ct),
                     WhisparrSyncLog.FollowUpFaulted,
@@ -76,22 +67,8 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                     WhisparrSyncLog.FollowUpFaulted,
                     ct).ConfigureAwait(false);
 
-                // Read each wake rather than once at the start, so a change to the interval takes
-                // effect within one wake. A read that failed falls back to the default rather than
-                // to a remembered value whose staleness nothing reports.
-                var interval = await ContainedAsync(
-                    () => RunAsSystem.RunInSystemScopeAsync(
-                        scopes,
-                        async scope => (await scope
-                                .GetRequiredService<OptionsStore>()
-                                .LoadAsync(ct)
-                                .ConfigureAwait(false))
-                            .BackstopInterval),
-                    DefaultInterval,
-                    WhisparrSyncLog.BackstopIntervalUnreadable,
-                    ct).ConfigureAwait(false);
-
-                var passIsDue = clock.GetUtcNow() - lastPassStartedAt >= interval;
+                var now = clock.GetUtcNow();
+                var passIsDue = now - lastPassStartedAt >= WorkerSchedule.PassInterval;
 
                 // The host reports no change to the installed extensions, so a Renamer that was just
                 // turned on is noticed here. Asking the host sends nothing: Whisparr is asked on that
@@ -113,7 +90,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                     continue;
                 }
 
-                lastPassStartedAt = clock.GetUtcNow();
+                lastPassStartedAt = now;
                 if (!callbackIsReached)
                 {
                     callbackIsReached = await ContainedAsync(

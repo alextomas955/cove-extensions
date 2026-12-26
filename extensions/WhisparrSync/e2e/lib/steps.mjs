@@ -12,7 +12,6 @@ import {
 } from "../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { WHISPARR_MONITORED } from "../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
-  BACKSTOP_INTERVAL_FLOOR_SECONDS,
   CALLBACK_ROUTE,
   CALLBACK_STATUS_ROUTE,
   CAPTURED_DELIVERY,
@@ -340,24 +339,6 @@ export async function importRefusals(api) {
   return instanceSettings(await storedOptions(api))[REFUSALS] ?? [];
 }
 
-/** Rewrites the stored options blob with `change` applied. */
-async function writeOptions(api, change) {
-  const written = await api.put(`${DATA_ROUTE}/${OPTIONS_KEY}`, JSON.stringify(change));
-  expect(written.status, `PUT the options key answered: ${written.text.slice(0, 300)}`).toBe(200);
-}
-
-/**
- * Stores `options` with the backstop interval at the floor and restarts the worker, so passes run
- * from now on at the shortest interval.
- *
- * The settings page has no control for the interval, so it is written through Cove's own
- * extension-data route.
- */
-export async function armBackstop(api, options) {
-  await writeOptions(api, { ...options, BackstopIntervalSeconds: BACKSTOP_INTERVAL_FLOOR_SECONDS });
-  await restartWorker(api);
-}
-
 /** Stores one upgrade behaviour, leaving the stored credential alone, and answers with what took. */
 export async function chooseUpgradeBehavior(api, behavior) {
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, upgradeBehavior: behavior });
@@ -367,8 +348,11 @@ export async function chooseUpgradeBehavior(api, behavior) {
   return saved.json?.settings.upgradeBehavior;
 }
 
-/** Stops and starts the extension, which makes the background worker run again. */
-async function restartWorker(api) {
+/**
+ * Stops and starts the extension. The first wake of a started worker always reads Whisparr's history,
+ * and the next one that does comes a quarter of an hour later.
+ */
+export async function restartWorker(api) {
   const disabled = await api.post(DISABLE_ROUTE);
   expect(
     disabled.status,

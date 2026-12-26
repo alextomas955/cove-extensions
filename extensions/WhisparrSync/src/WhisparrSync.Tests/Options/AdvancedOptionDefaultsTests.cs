@@ -36,13 +36,6 @@ public sealed class AdvancedOptionDefaultsTests
         => Assert.Equal(PerformersInWhisparr.InScenesYouOwn, new WhisparrSyncOptions().PerformersInWhisparr);
 
     [Fact]
-    public void TheBackstopIntervalDefaultsToFifteenMinutes()
-    {
-        Assert.Equal(900, new WhisparrSyncOptions().BackstopIntervalSeconds);
-        Assert.Equal(TimeSpan.FromMinutes(15), new WhisparrSyncOptions().BackstopInterval);
-    }
-
-    [Fact]
     public void ThereAreNoRefusalsByDefault()
         => Assert.Empty(new WhisparrSyncOptions().InstanceSettings.ImportRefusals);
 
@@ -72,7 +65,6 @@ public sealed class AdvancedOptionDefaultsTests
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,
             PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
-            BackstopIntervalSeconds = 60,
             ImportHealth = new ImportHealthAggregate { RecordsContained = 2 },
             InstanceSettings = new()
             {

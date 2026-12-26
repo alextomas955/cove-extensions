@@ -174,58 +174,6 @@ public sealed class WhisparrSyncOptionsTests
         Assert.Equal(MonitorScope.FutureScenes, load.Options.DefaultMonitorScope);
     }
 
-    // The blob is hand-written, because the point of flooring on the read is that a value which
-    // never passed through a save is still floored.
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-5)]
-    [InlineData(29)]
-    public async Task AStoredIntervalBelowTheFloorReadsBackAsTheFloor(int stored)
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        await host.StoreBlobAsync($$"""{ "BackstopIntervalSeconds": {{stored}} }""");
-
-        var loaded = await host.StoredOptionsAsync();
-
-        Assert.Equal(stored, loaded.BackstopIntervalSeconds);
-        Assert.Equal(TimeSpan.FromSeconds(30), loaded.BackstopInterval);
-    }
-
-    [Theory]
-    [InlineData("1", 1)]
-    [InlineData("2", 2)]
-    [InlineData("29", 29)]
-    public void AVariableNamingAShorterFloorShortensIt(string named, int expected)
-        => Assert.Equal(expected, WhisparrSyncOptions.ShortenedFloorSeconds(named));
-
-    // Only downward, so nothing an operator sets can make a deployment sweep less often than it
-    // does with the variable absent.
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData("0")]
-    [InlineData("-5")]
-    [InlineData("30")]
-    [InlineData("900")]
-    [InlineData("twenty")]
-    [InlineData("2.5")]
-    [InlineData("0x2")]
-    public void AVariableThatNamesNoShorterFloorLeavesTheStandardOneStanding(string? named)
-        => Assert.Equal(
-            WhisparrSyncOptions.StandardBackstopIntervalFloorSeconds,
-            WhisparrSyncOptions.ShortenedFloorSeconds(named));
-
-    [Fact]
-    public async Task AStoredIntervalAboveTheFloorIsHonoured()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        await host.StoreBlobAsync("""{ "BackstopIntervalSeconds": 45 }""");
-
-        Assert.Equal(
-            TimeSpan.FromSeconds(45), (await host.StoredOptionsAsync()).BackstopInterval);
-    }
-
     [Fact]
     public void ARootIsHeldUnderOneSpellingWhateverSeparatorItArrivesWith()
     {
@@ -458,7 +406,6 @@ public sealed class WhisparrSyncOptionsTests
         UpgradeBehavior = UpgradeBehavior.Replace,
         PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
         WhisparrWebAddress = "https://whisparr.example.net",
-        BackstopIntervalSeconds = 600,
         ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
         LinkAfterScan = new()
         {

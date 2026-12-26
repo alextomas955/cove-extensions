@@ -7,10 +7,10 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import {
-  armBackstop,
   instanceSettings,
   placeForDelivery,
   readOptions,
+  restartWorker,
   storedConnection,
   storedOptions,
   videoDetail,
@@ -61,8 +61,6 @@ test("history from before the connection is never imported, and a pass imports b
   expect(await videosIn(api), "Cove already held a video").toEqual([]);
   const before = await instanceState(instance);
 
-  await armBackstop(api, configured);
-
   // Two files of the instance's one scene, each recorded after the connection.
   const later = [await placeForDelivery(isolatedCove), await placeForDelivery(isolatedCove)];
   for (const [index, file] of later.entries()) {
@@ -73,6 +71,8 @@ test("history from before the connection is never imported, and a pass imports b
       expectedTotal: SEEDED_ROWS + 2 + index,
     });
   }
+
+  await restartWorker(api);
 
   const expected = later.map((file) => file.covePath).sort();
   await pollUntil(
