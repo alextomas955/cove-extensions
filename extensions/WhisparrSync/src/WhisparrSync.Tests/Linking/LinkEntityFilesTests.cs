@@ -86,9 +86,7 @@ public sealed class LinkEntityFilesTests
         var progress = await host.LinkEntityAsync();
 
         Assert.Equal(
-            "No files were linked: Whisparr has no root folder, so Cove could not check whether an import would "
-                + "copy the data.",
-            progress.Summaries[^1]);
+            "No files were linked. Cove could not read Whisparr's root folders.", progress.Summaries[^1]);
         Assert.Empty(host.Whisparr.Writes);
     }
 

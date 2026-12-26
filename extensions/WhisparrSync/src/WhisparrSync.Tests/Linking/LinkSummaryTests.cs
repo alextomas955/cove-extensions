@@ -68,6 +68,10 @@ public sealed class LinkSummaryTests
                 FilesAttached = 3,
                 RootsWithNoTree = ["/data2"],
             },
+        ["No files were linked. Cove could not read Whisparr's root folders."] = LinkRun.RootsUnread,
+        ["2 files linked, 2 imported by Whisparr. Some files were not linked. Cove could not read Whisparr's "
+            + "root folders."]
+            = LinkRun.RootsUnread.Plus(new LinkRun { LinksMade = 2, FilesAttached = 2 }),
         ["0 imported by Whisparr, 4 links removed."] = new LinkRun { LinksRemoved = 4 },
         ["0 imported by Whisparr, 2 waiting for a later job."]
             = new LinkRun { LinksWaiting = 2 },

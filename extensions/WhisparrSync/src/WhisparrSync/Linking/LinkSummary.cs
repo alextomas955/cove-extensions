@@ -17,12 +17,7 @@ internal static class LinkSummary
         "Some files were not linked: Whisparr has their scene under a different root folder from "
         + "the files. Nothing was copied.";
 
-    // States that the check was not made, not that nothing was found to hand over. An instance that
-    // could not be asked answers the same empty root list as one declaring none, and an import
-    // across two roots copies the bytes in full.
-    private const string NoRootToCompareSentence =
-        "No files were linked: Whisparr has no root folder, so Cove could not check whether an "
-        + "import would copy the data.";
+    private const string RootsNotReadSentence = "Cove could not read Whisparr's root folders.";
 
     // A scope of new releases only leaves this true of every older scene. The run never adds the entry
     // itself, so that choice stands.
@@ -116,7 +111,7 @@ internal static class LinkSummary
     {
         var linked = run.FilesAttached > 0 || run.Linked > 0;
         var reasons = Carrying(
-            NothingHandedOver(run),
+            NothingHandedOver(run, linked),
             run.AddressRefusals.Count,
             string.Join(' ', run.AddressRefusals.Select(refusal => SentenceFor(refusal, linked))));
 
@@ -179,12 +174,14 @@ internal static class LinkSummary
     }
 
     // Why nothing reached the instance at all, which is a different fact from a share of a run's
-    // files being left out, and is stated before any of those.
-    private static string NothingHandedOver(LinkRun run)
+    // files being left out, and is stated before any of those. In a run over several studios the root
+    // folders can be read for one and not for the next.
+    private static string NothingHandedOver(LinkRun run, bool anythingLinked)
     {
         if (run.RootsCouldNotBeRead)
         {
-            return NoRootToCompareSentence;
+            return (anythingLinked ? "Some files were not linked. " : "No files were linked. ")
+                + RootsNotReadSentence;
         }
 
         return run.NoIdentifiedScene ? NoIdentifiedSceneSentence : string.Empty;

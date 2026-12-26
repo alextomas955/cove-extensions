@@ -407,7 +407,7 @@ public sealed class AddedFilesLinkTests
 
         var said = (await host.RunJobsAsync()).Summaries[^1];
 
-        Assert.StartsWith("No files were linked: Whisparr has no root folder", said, StringComparison.Ordinal);
+        Assert.Equal("No files were linked. Cove could not read Whisparr's root folders.", said);
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal((TurnedOn, 0), await PositionAsync(host));
     }
