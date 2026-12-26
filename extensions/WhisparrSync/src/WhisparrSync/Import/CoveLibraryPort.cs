@@ -102,18 +102,17 @@ internal sealed class CoveLibraryPort(
         await SaveAsync(ct).ConfigureAwait(false);
     }
 
-    // One backstop pass runs every record over this context. Rows a save refused would be sent again
-    // with each later save, so every later record would fail on them.
+    // One backstop pass runs every record over this context. Rows left on it make each later save
+    // slower, and rows a save refused would be sent again, so every later record would fail on them.
     private async Task SaveAsync(CancellationToken ct)
     {
         try
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }
-        catch
+        finally
         {
             db.ChangeTracker.Clear();
-            throw;
         }
     }
 

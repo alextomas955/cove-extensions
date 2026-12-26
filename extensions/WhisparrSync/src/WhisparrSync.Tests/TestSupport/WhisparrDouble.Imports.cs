@@ -1,0 +1,63 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace WhisparrSync.Tests.TestSupport;
+
+// What this instance reports about a file it imported: a history record and a webhook delivery.
+internal sealed partial class WhisparrDouble
+{
+    /// <summary>
+    /// Imports a download for a scene onto the disk, and answers what the webhook would send about it.
+    /// </summary>
+    /// <param name="foreignId">The scene. It is added here where this instance does not hold it.</param>
+    /// <param name="path">Where the instance puts the file, below a folder a case has mounted.</param>
+    /// <param name="at">When. The history names whole seconds only.</param>
+    /// <param name="content">What the file holds. By default it names the path.</param>
+    public JsonObject Downloads(string foreignId, string path, DateTimeOffset at, string? content = null)
+    {
+        var real = OnThisMachine(path)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(real)!);
+        File.WriteAllText(real, content ?? "an invented download, first at " + path);
+        return Reports(foreignId, path, new FileInfo(real).Length, at);
+    }
+
+    /// <summary>As <see cref="Downloads"/>, for a file that is not where the instance says it is.</summary>
+    public JsonObject Reports(string foreignId, string path, long size, DateTimeOffset at)
+    {
+        var scene = Find(Scenes, foreignId)
+            ?? Holds(_known.TryGetValue(foreignId, out var known) ? known : Knows(foreignId));
+        var file = HoldsFile(scene, path, size);
+        var seconds = at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+        var record = Captured("GET history")["records"]![0]!.DeepClone().AsObject();
+        record["id"] = Next();
+        record["movieId"] = Id(scene);
+        record["date"] = seconds;
+        record["movie"] = scene.DeepClone();
+        record["data"]!["fileId"] = Spelled(Id(file));
+        record["data"]!["importedPath"] = path;
+        record["data"]!["size"] = size.ToString(CultureInfo.InvariantCulture);
+        var newer = History.TakeWhile(other => string.CompareOrdinal(other!["date"]!.GetValue<string>(), seconds) > 0);
+        History.Insert(newer.Count(), record);
+
+        var delivery = Parsed("download-delivery").AsObject();
+        var movie = delivery["movie"]!;
+        movie["id"] = Id(scene);
+        movie["title"] = Text(scene, "title");
+        movie["folderPath"] = Text(scene, "path");
+        movie["stashId"] = foreignId;
+        if (Text(MetadataSource, "sceneMetadataSource") == "tpdb")
+        {
+            movie.AsObject().Remove("stashId");
+            movie["tpdbId"] = foreignId;
+        }
+
+        var taken = delivery["movieFile"]!;
+        taken["id"] = Id(file);
+        taken["path"] = path;
+        taken["relativePath"] = Text(file, "relativePath");
+        taken["size"] = size;
+        taken["dateAdded"] = at.UtcDateTime;
+        return delivery;
+    }
+}
