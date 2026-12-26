@@ -107,7 +107,7 @@ async function readBatch(
 
     return {
       answers: new Map(view.rows.map((row) => [String(row.coveId), row.reading])),
-      moreNotAnswered: view.moreNotAnswered ?? false,
+      moreNotAnswered: view.moreNotAnswered,
     };
   } catch (error) {
     // Every way the request itself can fail lands here, and each draws no badge on any card.

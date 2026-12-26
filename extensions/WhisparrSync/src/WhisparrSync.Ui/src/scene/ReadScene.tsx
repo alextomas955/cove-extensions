@@ -79,7 +79,7 @@ export function ReadScene({
         </Notice>
       )}
       {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
-      {view.download != null && <Download download={view.download} coveLinks={coveLinks} />}
+      {view.download !== null && <Download download={view.download} coveLinks={coveLinks} />}
       {isHeld(view.state) && <SceneFacts view={view} />}
       {canChange && offered.controls.length > 0 && (
         <div className="space-y-2">
@@ -117,7 +117,7 @@ export function ReadScene({
         <MarkedOutcomeLine outcome={line} coveLinks={coveLinks} />
       </div>
       <SceneFooter
-        whisparrUrl={view.whisparrUrl ?? null}
+        whisparrUrl={view.whisparrUrl}
         exclude={
           canChange && offered.offersExclude ? (
             <DisabledControl

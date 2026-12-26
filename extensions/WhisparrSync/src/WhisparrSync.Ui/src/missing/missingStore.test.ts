@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import type { RunReport } from "../common/lib/runReport";
 import { missingCard, missingPage } from "../common/lib/testAnswers";
+import type { MissingSceneActionResult } from "../wire";
 import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
 
-const MONITORED = { refusal: "none", state: "monitored", searchIsWithWhisparr: false } as const;
+const MONITORED: MissingSceneActionResult = {
+  refusal: "none",
+  state: "monitored",
+  searchIsWithWhisparr: false,
+  goneQualityProfile: null,
+  libraryPath: null,
+};
 const SEARCHED = { ...MONITORED, searchIsWithWhisparr: true };
 
 // One card, named after its page so one landing can be told apart from another.
@@ -144,9 +151,9 @@ describe("what the selection's own verb leaves behind", () => {
     const scene = "scene-on-page-1";
     store.beginCardAction(STUDIO, scene, "search");
     store.cardActionSettled(STUDIO, scene, {
+      ...MONITORED,
       refusal: "whisparrHasNoEntryForScene",
       state: "notAdded",
-      searchIsWithWhisparr: false,
     });
 
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("notAdded");

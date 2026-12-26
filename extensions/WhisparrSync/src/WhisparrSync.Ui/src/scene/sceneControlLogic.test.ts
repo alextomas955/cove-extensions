@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { SceneDetailView, WhisparrEntityState } from "../wire";
 import { sceneDetail } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import { downloadNotice, fileNotice, sceneControls } from "./sceneControlLogic";
 
 function view(
   state: WhisparrEntityState,
-  over: Partial<Omit<Sent<SceneDetailView>, "state">> = {},
-): Sent<SceneDetailView> {
+  over: Partial<Omit<SceneDetailView, "state">> = {},
+): SceneDetailView {
   return sceneDetail({ ...over, state });
 }
 

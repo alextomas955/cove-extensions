@@ -6,10 +6,10 @@ import { pageFigures, tallyReadings } from "./libraryTallyLogic";
 
 test("the four states partition the cards that were answered for", () => {
   const tally = tallyReadings([
-    { state: "monitored" },
-    { state: "unmonitored" },
-    { state: "notAdded" },
-    { state: "excluded" },
+    { state: "monitored", inLibrary: false },
+    { state: "unmonitored", inLibrary: false },
+    { state: "notAdded", inLibrary: false },
+    { state: "excluded", inLibrary: false },
   ]);
 
   expect(tally.states).toEqual({
@@ -23,17 +23,17 @@ test("the four states partition the cards that were answered for", () => {
 });
 
 test("a card nothing can be said for is counted nowhere at all", () => {
-  const tally = tallyReadings([null, null, { state: "monitored" }]);
+  const tally = tallyReadings([null, null, { state: "monitored", inLibrary: false }]);
 
   expect(tally.counted).toBe(1);
   expect(tally.states.statusUnknown).toBe(0);
 });
 
 test("a file nothing established is not counted as one the instance does not hold", () => {
-  const tally = tallyReadings([{ state: "monitored" }, { state: "monitored", inLibrary: null }]);
+  const tally = tallyReadings([{ state: "monitored", inLibrary: null }]);
 
   expect(tally.inLibrary).toBe(0);
-  expect(tally.counted).toBe(2);
+  expect(tally.counted).toBe(1);
 });
 
 test("nothing on the page is every count at zero", () => {
@@ -56,7 +56,7 @@ test.each([
   (perPage, totalCount, scope) => {
     const figures = pageFigures({
       kind: "video",
-      tally: tallyReadings([{ state: "monitored" }]),
+      tally: tallyReadings([{ state: "monitored", inLibrary: false }]),
       page: { totalCount, filter: { perPage }, registered: 1, answered: 1 },
       statesAReason: false,
     });

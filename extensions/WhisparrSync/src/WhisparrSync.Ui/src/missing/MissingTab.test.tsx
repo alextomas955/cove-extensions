@@ -25,7 +25,6 @@ import {
   YEAR,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMissingPageQueryKey,
@@ -206,7 +205,7 @@ afterEach(() => {
 });
 
 function tabOver(
-  view: Sent<MissingPageView>,
+  view: MissingPageView,
   scope: MonitorScope = "allScenes",
   address = "/studios/7",
   setup: SetupCheckView = SETUP_READY,
@@ -358,7 +357,7 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
     missingPage({ instanceCatalogueCount, providerCatalogueCount: 1231 });
   tabOver(listing(2));
   const whisparr = studioNotAsked();
-  onRoute("POST", "entity/studio/7/missing/track", (): Sent<MissingTrackResult> => {
+  onRoute("POST", "entity/studio/7/missing/track", (): MissingTrackResult => {
     whisparr.asked = true;
     return { outcome: "added", refusal: "none", goneQualityProfile: null, libraryPath: null };
   });
@@ -563,7 +562,7 @@ test.each([
 test("while a search is read, its count is not stated and no page of it is asked for", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 412 }));
-  const answer = Promise.withResolvers<Sent<MissingPageView>>();
+  const answer = Promise.withResolvers<MissingPageView>();
   onRoute("GET", MISSING, (call) =>
     call.query.get("q") === "sea"
       ? answer.promise
@@ -752,7 +751,7 @@ const NEIGHBOUR = missingCard({
 test("a press waits on its own card alone, and a refusal puts that card back as it was", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
-  const answer = Promise.withResolvers<Sent<MissingSceneActionResult>>();
+  const answer = Promise.withResolvers<MissingSceneActionResult>();
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, () => answer.promise);
 
   const [pressed, neighbour] = await screen.findAllByRole("article");
@@ -947,9 +946,7 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
 const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
 
 // The studio's list, which holds one more scene without its year filter than with it.
-function tabFilteredTo2024(
-  wholeList: () => Sent<MissingPageView> | Promise<Sent<MissingPageView>>,
-): void {
+function tabFilteredTo2024(wholeList: () => MissingPageView | Promise<MissingPageView>): void {
   tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=year%3A2024");
   onRoute("GET", MISSING, (call) =>
     call.query.has("filters")
@@ -970,7 +967,7 @@ const WHOLE_LIST = missingPage({
 
 test("Monitor all listed waits for the list a cleared filter asks for, then confirms its count", async () => {
   const user = userEvent.setup();
-  const answer = Promise.withResolvers<Sent<MissingPageView>>();
+  const answer = Promise.withResolvers<MissingPageView>();
   tabFilteredTo2024(() => answer.promise);
   await screen.findByText(CARD.title);
 

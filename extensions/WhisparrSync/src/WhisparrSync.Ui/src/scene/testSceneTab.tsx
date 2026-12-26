@@ -3,18 +3,17 @@ import { render, screen } from "@testing-library/react";
 
 import { onRoute } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { Sent } from "../common/lib/testRoutes";
 import { sceneDetail } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import { type SceneActionResult, type SceneDetailView } from "../wire";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
 
-export function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
+export function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
   return sceneDetail({ state: "monitored", ...overrides });
 }
 
-export function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneActionResult> {
+export function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
   return {
     refusal: "none",
     searchIsWithWhisparr: false,
@@ -25,7 +24,7 @@ export function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<S
 }
 
 export async function mount(
-  answered: Sent<SceneDetailView>,
+  answered: SceneDetailView,
   setup = createSetupQueryClient(),
 ): Promise<void> {
   onRoute("GET", "scene/1", answered);

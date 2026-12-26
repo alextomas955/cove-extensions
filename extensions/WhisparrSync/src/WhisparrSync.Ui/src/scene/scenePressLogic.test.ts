@@ -10,14 +10,13 @@ import type {
 import type { FollowedRun } from "../common/lib/runReport";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { sceneDetail } from "../common/lib/testAnswers";
-import type { Sent } from "../common/lib/testRoutes";
 import { NO_INSTANCE_CONNECTED, SCENE_SEARCH_IS_WITH_WHISPARR } from "../common/ui/copy";
 import { actionLine, fileLinkLine, type LinkFilePress, type ScenePress } from "./scenePressLogic";
 
 function view(
   state: WhisparrEntityState,
-  over: Partial<Omit<Sent<SceneDetailView>, "state">> = {},
-): Sent<SceneDetailView> {
+  over: Partial<Omit<SceneDetailView, "state">> = {},
+): SceneDetailView {
   return sceneDetail({ ...over, state });
 }
 
