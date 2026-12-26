@@ -16,6 +16,10 @@ internal sealed partial class WhisparrDouble
     public JsonObject HoldsPerformer(string foreignId, bool monitored = true)
         => HoldsEntity(Performers, "POST performer", foreignId, monitored);
 
+    /// <summary>Holds a studio or performer, by the kind as the routes spell it.</summary>
+    public JsonObject Holds(string kind, string foreignId, bool monitored = true)
+        => kind == "studio" ? HoldsStudio(foreignId, monitored) : HoldsPerformer(foreignId, monitored);
+
     private HttpResponseMessage? Entities(SentRequest sent)
         => EntityRoutes(sent, "studio", Studios, "studioIds", "RefreshStudios", "studioForeignId")
             ?? EntityRoutes(

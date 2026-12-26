@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Adding;
@@ -609,52 +608,6 @@ internal sealed class MonitorHost : IAsyncDisposable
         await _db.SaveChangesAsync(TestCt);
     }
 
-    public void RenameFolder(string from, string to)
-        => _db.Set<Folder>()
-            .Where(folder => folder.Path == from)
-            .ExecuteUpdate(setters => setters.SetProperty(folder => folder.Path, to));
-
-    // Folder paths sort as a linguistic collation sorts them, which puts "blacked" before "Brazzers".
-    // SQLite compares text by its bytes unless a column says otherwise, so without this every case
-    // orders paths the one way a PostgreSQL database created under a C locale does. The table is
-    // recreated with the column declared case-insensitive, so it has to be called before anything
-    // is seeded.
-    public async Task SortFolderPathsIgnoringCaseAsync()
-    {
-        var folders = _db.Model.FindEntityType(typeof(Folder))!;
-        var table = folders.GetTableName()!;
-        var column = folders.FindProperty(nameof(Folder.Path))!
-            .GetColumnName(StoreObjectIdentifier.Table(table, folders.GetSchema()));
-
-        var statements = new List<string>();
-        await using (var read = _connection.CreateCommand())
-        {
-            read.CommandText =
-                "SELECT sql FROM sqlite_master WHERE tbl_name = $table AND sql IS NOT NULL ORDER BY type DESC";
-            read.Parameters.AddWithValue("$table", table);
-            await using var rows = await read.ExecuteReaderAsync(TestCt);
-            while (await rows.ReadAsync(TestCt))
-            {
-                statements.Add(rows.GetString(0));
-            }
-        }
-
-        var declared = $"\"{column}\" TEXT NOT NULL";
-        if (!statements[0].Contains(declared, StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException($"The {table} table does not declare {declared}.");
-        }
-
-        statements[0] = statements[0].Replace(
-            declared, declared + " COLLATE NOCASE", StringComparison.Ordinal);
-
-        await using var rebuild = _connection.CreateCommand();
-        rebuild.CommandText = string.Join(
-            ";\n",
-            ["PRAGMA foreign_keys = OFF", $"DROP TABLE \"{table}\"", .. statements, "PRAGMA foreign_keys = ON"]);
-        await rebuild.ExecuteNonQueryAsync(TestCt);
-    }
-
     // An instance reaching the library at the library's own spelling, as one sharing Cove's mount
     // does. The listing names the file the addressing probes each configured root with, so a case
     // composes it once its files are seeded.
@@ -780,14 +733,6 @@ internal sealed class MonitorHost : IAsyncDisposable
     {
         using var content = new StringContent(body, Encoding.UTF8, "application/json");
         return await Http.PostAsync(RouteBase + "/scenes/batch", content, TestCt);
-    }
-
-    // Both the kind segment and the body are sent as given, so a case can name a kind the route
-    // answers for nothing and an id array of any length.
-    public async Task<HttpResponseMessage> PostLibraryStatusAsync(string kind, string body)
-    {
-        using var content = new StringContent(body, Encoding.UTF8, "application/json");
-        return await Http.PostAsync($"{RouteBase}/library/{kind}/status", content, TestCt);
     }
 
     public Task<HttpResponseMessage> ReflectOwnedAsync(string kind, int coveId)

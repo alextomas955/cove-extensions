@@ -1,319 +1,128 @@
 using System.Net;
-using System.Text.Json.Nodes;
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
 using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Providers;
 
-// Every answer here is a recording of a live call, not a document written to suit the lookup.
-// The library holds no tag identifier, so a tag page always takes this path.
+// An entity Cove holds no identifier for is looked up by its name, and Whisparr is asked for the
+// scenes of the identifier that is found. The names are ones both providers answered when recorded.
 public sealed class ProviderNameLookupTests
 {
-    private const string StashDbFixture = "stashdb-2026-09-name-lookups.json";
-    private const string ThePornDbFixture = "theporndb-2026-09-name-lookups.json";
+    private const string Id = "44444444-4444-4444-8444-444444444444";
 
-    private const string StashDbSpelling = "https://stashdb.org/graphql";
-    private const string ThePornDbSpelling = "https://theporndb.net/graphql";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task AStudioNamedExactlyResolvesOnStashDb()
+    [Theory]
+    [InlineData(false, WhisparrEntityKind.Studio, "Brazzers", "eec95cdd-9f58-4fc7-b7d1-e98786453d27")]
+    [InlineData(false, WhisparrEntityKind.Performer, "Mia Malkova", "6a167db8-80b6-485a-841c-8bbaf0292a82")]
+    [InlineData(true, WhisparrEntityKind.Studio, "Brazzers", "e3b61b3e-0c20-4bea-9441-b88430ed6317")]
+    [InlineData(true, WhisparrEntityKind.Performer, "Mia Malkova", "dcf62cfa-c156-481d-b176-1f061e61546b")]
+    public async Task AnEntityIsFoundByItsWholeName(
+        bool fromThePornDb, WhisparrEntityKind kind, string name, string found)
     {
-        var catalogue = StashDbOver(StashDb("findStudioExact"));
+        await using var host = await StartAsync(fromThePornDb, kind, name);
 
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "Brazzers", [], TestCt);
+        Assert.Equal(MissingRefusalKind.EntityNotInWhisparr, await RefusalAsync(host, kind));
+        Assert.Contains(host.Whisparr.Requests, sent => sent.Route == $"{Route(kind)}/{found}/works");
+    }
 
-        Assert.False(found.IsAmbiguous);
+    // Both list several performers named Jessica, and both search on a part of a name.
+    [Theory]
+    [InlineData(false, WhisparrEntityKind.Performer, "Jessica")]
+    [InlineData(false, WhisparrEntityKind.Performer, "Jessic")]
+    [InlineData(false, WhisparrEntityKind.Studio, "Brazz")]
+    [InlineData(true, WhisparrEntityKind.Performer, "Jessica")]
+    [InlineData(true, WhisparrEntityKind.Performer, "Jessic")]
+    [InlineData(true, WhisparrEntityKind.Studio, "Brazz")]
+    public async Task ANameThatIsNotTheWholeNameOfExactlyOneEntityFindsNone(
+        bool fromThePornDb, WhisparrEntityKind kind, string name)
+    {
+        await using var host = await StartAsync(fromThePornDb, kind, name);
+
+        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, await RefusalAsync(host, kind));
+        Assert.Single(host.Whisparr.Requests, IsLookup);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAliasIsTriedAfterTheName(bool fromThePornDb)
+    {
+        await using var host = await StartAsync(
+            fromThePornDb, WhisparrEntityKind.Studio, "No Such Studio", "Brazzers");
+
+        Assert.Equal(MissingRefusalKind.EntityNotInWhisparr, await RefusalAsync(host, WhisparrEntityKind.Studio));
+        Assert.Equal(2, host.Whisparr.Requests.Count(IsLookup));
+    }
+
+    // Read as a name nobody has, a refusal would say Whisparr Sync cannot match the entity. The alias
+    // would be asked for next if the search went on.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "{}")]
+    [InlineData(HttpStatusCode.OK, """{"message":"Unauthenticated.","errors":[{"message":"not authorized"}]}""")]
+    public async Task ARefusalIsNotReadAsANameNobodyHas(HttpStatusCode status, string answer)
+    {
+        foreach (var fromThePornDb in new[] { false, true })
+        {
+            await using var host = await StartAsync(
+                fromThePornDb, WhisparrEntityKind.Studio, "Brazzers", "Brazzers Exxtra");
+            host.Whisparr.Answering = sent => IsLookup(sent) ? WhisparrDouble.Json(status, answer) : null;
+
+            Assert.Equal(MissingRefusalKind.ProviderUnreachable, await RefusalAsync(host, WhisparrEntityKind.Studio));
+            Assert.Single(host.Whisparr.Requests, IsLookup);
+        }
+    }
+
+    // ThePornDB orders a search by relevance and answers it in pages. The limit keeps the cost of a
+    // common word down.
+    [Theory]
+    [InlineData(29, MissingRefusalKind.EntityNotInWhisparr, 1)]
+    [InlineData(30, MissingRefusalKind.EntityNotInWhisparr, 2)]
+    [InlineData(400, MissingRefusalKind.NoProviderIdForEntity, ThePornDbCatalogue.MaxLookupPages)]
+    public async Task ASearchOnThePornDbReadsOnUntilTheNameOrItsLimit(
+        int listedBefore, MissingRefusalKind refusal, int pages)
+    {
+        await using var host = await StartAsync(true, WhisparrEntityKind.Studio, "Example");
+        for (var at = 0; at < listedBefore; at++)
+        {
+            host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example " + at, Guid.NewGuid().ToString());
+        }
+
+        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example", Id);
+
+        Assert.Equal(refusal, await RefusalAsync(host, WhisparrEntityKind.Studio));
         Assert.Equal(
-            StashDbAnswer("findStudioExact")["findStudio"]!["id"]!.GetValue<string>(),
-            found.ProviderEntityId);
+            Enumerable.Range(1, pages).Select(page => $"?q=Example&page={page}"),
+            host.Whisparr.Requests.Where(IsLookup).Select(sent => sent.Address.Query));
     }
 
-    [Fact]
-    public async Task AStudioTheProviderDoesNotNameResolvesToNothingOnStashDb()
+    private static async Task<WhisparrSyncHost> StartAsync(
+        bool fromThePornDb, WhisparrEntityKind kind, string name, params string[] aliases)
     {
-        var catalogue = StashDbOver(StashDb("findStudioAbsent"));
+        var host = await WhisparrSyncHost.StartAsync();
+        if (fromThePornDb)
+        {
+            host.TakeScenesFromThePornDb();
+        }
 
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "ZZZ No Such Studio Here 12345", [], TestCt);
-
-        Assert.True(found.WasReached);
-        Assert.Null(found.ProviderEntityId);
-        Assert.False(found.IsAmbiguous);
+        await using var db = host.NewContext();
+        db.Add(kind == WhisparrEntityKind.Studio
+            ? new Studio
+            {
+                Name = name,
+                NameKey = name.ToLowerInvariant(),
+                Aliases = [.. aliases.Select(alias => new StudioAlias { Alias = alias })],
+            }
+            : new Performer { Name = name, IdentityKey = name.ToLowerInvariant() });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return host;
     }
 
-    // StashDB's plain findTag query answers null for a word that is an alias of a canonical tag,
-    // so only the alias-aware query finds it.
-    [Fact]
-    public async Task ATagIsAskedForThroughTheAliasAwareQueryOnStashDb()
-    {
-        var (catalogue, handler) = StashDbRecording(StashDb("findTagOrAlias"));
+    private static async Task<MissingRefusalKind> RefusalAsync(WhisparrSyncHost host, WhisparrEntityKind kind)
+        => (await host.GetAsync<MissingPageView>($"entity/{Route(kind)}/1/missing")).Refusal;
 
-        var found = await catalogue.LookUpByNameAsync(WhisparrEntityKind.Tag, "Anal", [], TestCt);
+    private static string Route(WhisparrEntityKind kind) => kind.ToString().ToLowerInvariant();
 
-        Assert.Equal(
-            StashDbAnswer("findTagOrAlias")["findTagOrAlias"]!["id"]!.GetValue<string>(),
-            found.ProviderEntityId);
-        Assert.Contains("findTagOrAlias(", handler.Requests[0].Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("findTag(name", handler.Requests[0].Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task APerformerNamedExactlyOnceResolvesOnStashDb()
-    {
-        var catalogue = StashDbOver(StashDb("performerExact"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Mia Malkova", [], TestCt);
-
-        Assert.NotNull(found.ProviderEntityId);
-        Assert.False(found.IsAmbiguous);
-    }
-
-    // StashDB really does carry several performers under one name, separated only by its own
-    // disambiguation field.
-    [Fact]
-    public async Task SeveralExactMatchesResolveToNoIdentifierOnStashDb()
-    {
-        var catalogue = StashDbOver(StashDb("performerDuplicate"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Jessica", [], TestCt);
-
-        Assert.True(found.IsAmbiguous);
-        Assert.Null(found.ProviderEntityId);
-    }
-
-    // StashDB's search matches on a substring, so a near match answers rows that no name matches.
-    [Fact]
-    public async Task OnlyNearMatchesResolveToNothingOnStashDb()
-    {
-        var catalogue = StashDbOver(StashDb("performerDuplicate"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Jessic", [], TestCt);
-
-        Assert.Null(found.ProviderEntityId);
-        Assert.False(found.IsAmbiguous);
-    }
-
-    [Fact]
-    public async Task AnAliasIsTriedAfterTheNameOnStashDb()
-    {
-        var (catalogue, handler) = StashDbRecording(
-            StashDb("findStudioAbsent"), StashDb("findStudioExact"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "ZZZ No Such Studio Here 12345", ["Brazzers"], TestCt);
-
-        Assert.NotNull(found.ProviderEntityId);
-        Assert.Equal(2, handler.Requests.Count);
-    }
-
-    [Fact]
-    public async Task ASiteNamedExactlyResolvesToTheIdentifierCoveStoresOnThePornDb()
-    {
-        var (catalogue, _) = ThePornDbOver(ThePornDb("sitesExact"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "Brazzers", [], TestCt);
-
-        Assert.Equal("e3b61b3e-0c20-4bea-9441-b88430ed6317", found.ProviderEntityId);
-    }
-
-    [Fact]
-    public async Task ASiteTheProviderDoesNotNameResolvesToNothingOnThePornDb()
-    {
-        var (catalogue, _) = ThePornDbOver(ThePornDb("sitesAbsent"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "ZZZ No Such Site Here 12345", [], TestCt);
-
-        Assert.True(found.WasReached);
-        Assert.Null(found.ProviderEntityId);
-        Assert.False(found.IsAmbiguous);
-    }
-
-    // ThePornDB names a tag by a number, which is what its scene route reads.
-    [Fact]
-    public async Task ATagResolvesToTheProvidersNumericIdentifierOnThePornDb()
-    {
-        var (catalogue, handler) = ThePornDbOver(ThePornDb("tagsExactOnFirstPage"));
-
-        var found = await catalogue.LookUpByNameAsync(WhisparrEntityKind.Tag, "Anal", [], TestCt);
-
-        Assert.Equal("70", found.ProviderEntityId);
-        Assert.Single(handler.Targets);
-    }
-
-    // ThePornDB's search is relevance-ordered and pages at thirty, so an exact name can fall past
-    // the first page.
-    [Fact]
-    public async Task AnExactNameOnTheSecondPageIsReachedOnThePornDb()
-    {
-        var (catalogue, handler) = ThePornDbOver(
-            ThePornDb("tagsExactOnFirstPage"), ThePornDb("tagsSecondPage"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Tag, "Double Anal Penetration (DAP)", [], TestCt);
-
-        Assert.NotNull(found.ProviderEntityId);
-        Assert.Equal(2, handler.Targets.Count);
-        Assert.Contains("page=2", handler.Targets[1], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task TheWalkStopsAtTheProvidersLastPageOnThePornDb()
-    {
-        var (catalogue, handler) = ThePornDbOver(
-            ThePornDb("tagsExactOnFirstPage"), ThePornDb("tagsSecondPage"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Tag, "No Such Tag Here 12345", [], TestCt);
-
-        Assert.Null(found.ProviderEntityId);
-        Assert.Equal(2, handler.Targets.Count);
-    }
-
-    // The bound keeps a lookup's cost off the number of entities carrying a common word.
-    [Fact]
-    public async Task TheWalkStopsAtItsOwnBoundOnThePornDb()
-    {
-        var (catalogue, handler) = ThePornDbOver(ThePornDb("performersDuplicate"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Jessic", [], TestCt);
-
-        Assert.Null(found.ProviderEntityId);
-        Assert.Equal(ThePornDbCatalogue.MaxLookupPages, handler.Targets.Count);
-    }
-
-    [Fact]
-    public async Task SeveralExactMatchesResolveToNoIdentifierOnThePornDb()
-    {
-        var (catalogue, _) = ThePornDbOver(ThePornDb("performersDuplicate"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Jessica", [], TestCt);
-
-        Assert.True(found.IsAmbiguous);
-        Assert.Null(found.ProviderEntityId);
-    }
-
-    [Fact]
-    public async Task APerformerNamedExactlyOnceResolvesOnThePornDb()
-    {
-        var (catalogue, _) = ThePornDbOver(ThePornDb("performersExact"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Mia Malkova", [], TestCt);
-
-        Assert.Equal("dcf62cfa-c156-481d-b176-1f061e61546b", found.ProviderEntityId);
-    }
-
-    // A refusal read as an absence becomes a settled fact about the library with no way to retry.
-    // The alias is supplied so the single request means something: without one, a walk that carried
-    // on would stop anyway and the count would pass for the wrong reason.
-    [Fact]
-    public async Task ARefusedCredentialIsNotAnUnnamedEntityOnStashDb()
-    {
-        var (catalogue, handler) = StashDbAnswering((HttpStatusCode.Unauthorized, "{}"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "Brazzers", ["Brazzers Exxtra"], TestCt);
-
-        Assert.Equal(ProviderIdentityLookup.NotReached, found);
-        Assert.Single(handler.Requests);
-    }
-
-    // StashDB states an expired key as an errors member inside a 200 response.
-    [Fact]
-    public async Task ARefusalInsideASuccessStatusIsNotAnUnnamedEntityOnStashDb()
-    {
-        var (catalogue, handler) = StashDbAnswering(
-            (HttpStatusCode.OK, """{"errors":[{"message":"not authorized"}]}"""));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Performer, "Mia Malkova", ["Mia"], TestCt);
-
-        Assert.Equal(ProviderIdentityLookup.NotReached, found);
-        Assert.Single(handler.Requests);
-    }
-
-    [Fact]
-    public async Task ARefusedCredentialIsNotAnUnnamedEntityOnThePornDb()
-    {
-        var (catalogue, handler) = ThePornDbAnswering((HttpStatusCode.Unauthorized, "{}"));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Studio, "Brazzers", ["Brazzers Exxtra"], TestCt);
-
-        Assert.Equal(ProviderIdentityLookup.NotReached, found);
-        Assert.Single(handler.Targets);
-    }
-
-    // ThePornDB states its refusal as a message member inside a 200 response.
-    [Fact]
-    public async Task ARefusalStatedInTheBodyIsNotAnUnnamedEntityOnThePornDb()
-    {
-        var (catalogue, handler) = ThePornDbAnswering(
-            (HttpStatusCode.OK, """{"message":"Unauthenticated."}"""));
-
-        var found = await catalogue.LookUpByNameAsync(
-            WhisparrEntityKind.Tag, "Anal", ["Anal Sex"], TestCt);
-
-        Assert.Equal(ProviderIdentityLookup.NotReached, found);
-        Assert.Single(handler.Targets);
-    }
-
-    private static JsonObject StashDbAnswer(string label)
-        => JsonNode.Parse(ProbeFixtures.Read(StashDbFixture))!["cases"]![label]!["response"]!["data"]!
-            .DeepClone()
-            .AsObject();
-
-    private static string StashDb(string label)
-        => JsonNode.Parse(ProbeFixtures.Read(StashDbFixture))!["cases"]![label]!["response"]!
-            .DeepClone()
-            .ToJsonString();
-
-    private static string ThePornDb(string label)
-        => JsonNode.Parse(ProbeFixtures.Read(ThePornDbFixture))!["cases"]![label]!["response"]!
-            .DeepClone()
-            .ToJsonString();
-
-    private static StashDbCatalogue StashDbOver(params string[] answers)
-        => StashDbRecording(answers).Catalogue;
-
-    private static (StashDbCatalogue Catalogue, BodyRecordingHandler Handler) StashDbRecording(
-        params string[] answers)
-        => StashDbAnswering([.. answers.Select(answer => (HttpStatusCode.OK, answer))]);
-
-    private static (StashDbCatalogue Catalogue, BodyRecordingHandler Handler) StashDbAnswering(
-        params (HttpStatusCode Status, string Answer)[] answers)
-    {
-        var handler = BodyRecordingHandler.AnsweringInTurn(answers);
-
-        var catalogue = TestProviderCatalogues.StashDbCatalogueOver(
-            new HttpClient(handler) { BaseAddress = new Uri(StashDbSpelling) }, StashDbSpelling);
-
-        return (catalogue, handler);
-    }
-
-    private static (ThePornDbCatalogue Catalogue, BodyRecordingHandler Handler) ThePornDbOver(
-        params string[] answers)
-        => ThePornDbAnswering([.. answers.Select(answer => (HttpStatusCode.OK, answer))]);
-
-    private static (ThePornDbCatalogue Catalogue, BodyRecordingHandler Handler) ThePornDbAnswering(
-        params (HttpStatusCode Status, string Answer)[] answers)
-    {
-        var handler = BodyRecordingHandler.AnsweringInTurn(answers);
-
-        var catalogue = TestProviderCatalogues.ThePornDbCatalogueOver(
-            new HttpClient(handler), ThePornDbSpelling);
-
-        return (catalogue, handler);
-    }
+    private static bool IsLookup(SentRequest sent)
+        => sent.Address.Host is "stashdb.org" or "api.theporndb.net";
 }

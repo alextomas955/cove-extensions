@@ -1,72 +1,188 @@
-using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Monitoring;
+using WhisparrSync.Tests.Invariants;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// A connection failure reading as unreachable can only be settled against a real socket, so the
-// cases below open one against a port nothing listens on and a name that cannot resolve. The client
-// is built with the settings it ships with, so the timeout, the redirect cap and the certificate
-// policy under test are the ones a user gets. The composed request, the retry decision and the
-// returned content type are read off a stub handler instead, because a real socket answers with
-// nothing that says what was sent.
-//
-// The read bound holds however the client was constructed, so the cases driving it build their own
-// HttpClient and none calls Configure. The attempt bound is the client's own timeout, so that case
-// sets a short one rather than waiting out the shipped number.
+// What every request to Whisparr is held to: how often it is sent, where a redirect may take it, and
+// how much of an answer is read. Most requests go through the generated client. The queue, the lists
+// that are read as they arrive and a few writes are put together by hand, so a rule is driven through
+// both. The last cases open a real socket, because what they measure is the framework's own answer.
 public sealed class WhisparrClientTransportTests
 {
-    // Synthetic and authorises nothing: no instance is reached at either address below.
-    private const string SomeKey = "0e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact]
-    public async Task AClosedPort_ReachesTheUnreachableKind()
-    {
-        var view = await TestAsync($"http://127.0.0.1:{ClosedLoopbackPort()}");
-
-        Assert.Equal(ConnectionFailureKind.Unreachable, view.Kind);
-        Assert.Null(view.Version);
-    }
-
-    // The .invalid top-level domain is reserved as permanently unresolvable, so the resolver has
-    // one right answer here.
-    [Fact]
-    public async Task AnUnresolvableHost_ReachesTheUnreachableKind()
-    {
-        var view = await TestAsync("http://no-such-whisparr-host.invalid:6969");
-
-        Assert.Equal(ConnectionFailureKind.Unreachable, view.Kind);
-        Assert.Null(view.Version);
-    }
-
-    // No request is made for these addresses, so nothing was unreachable and the answer is that
-    // the connection is not configured.
     [Theory]
-    [InlineData("file:///etc/passwd")]
-    [InlineData("ftp://whisparr:6969")]
-    [InlineData("whisparr:6969")]
-    [InlineData("not an address")]
-    [InlineData("")]
-    public async Task AnAddressNoSocketCanBeOpenedTo_IsRefusedWithoutARequest(string address)
-        => Assert.Equal(ConnectionFailureKind.NotConfigured, (await TestAsync(address)).Kind);
+    [InlineData("scene/1", "movie")]
+    [InlineData("entity/studio/1/missing", "studio/" + ExampleLibrary.Studio + "/works")]
+    public async Task AReadThatGotNoAnswerIsSentASecondTime(string below, string route)
+    {
+        await using var host = await StartAsync(held: true);
+        var lost = false;
+        host.Whisparr.AnsweringAfter = sent =>
+        {
+            if (lost || !sent.Is(HttpMethod.Get, route))
+            {
+                return null;
+            }
+
+            lost = true;
+            throw new HttpRequestException("The connection was lost.");
+        };
+
+        var view = await host.GetAsync<JsonNode>(below);
+
+        Assert.Equal("none", view["refusal"]!.GetValue<string>());
+        Assert.Equal(2, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, route)));
+    }
 
     [Fact]
-    public async Task NoKey_IsRefusedWithoutARequest()
-        => Assert.Equal(
-            ConnectionFailureKind.NotConfigured,
-            (await NewTester().TestAsync("http://127.0.0.1:6969", "   ", TestContext.Current.CancellationToken)).Kind);
+    public async Task AReadThatWasRefusedIsNotSentAgain()
+    {
+        await using var host = await StartAsync(held: true);
+        AnswerWith(host, "movie", () => new HttpResponseMessage(HttpStatusCode.Unauthorized));
 
-    // Whisparr sends the first header of a large studio's works only once it has built them all, and
-    // no read can outlast the client's own timeout.
+        await host.GetAsync<SceneDetailView>("scene/1");
+
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "movie"));
+    }
+
+    // Whisparr did what it was asked and the answer was lost on the way. Sent again, an add is made
+    // twice and a search downloads twice.
+    [Theory]
+    [InlineData(false, "scene/1/add", "POST movie")]
+    [InlineData(false, "entity/studio/1/missing/track", "POST studio")]
+    [InlineData(false, "entity/performer/1/missing/track", "POST performer")]
+    [InlineData(true, "entity/studio/1/unmonitor", "PUT studio/editor")]
+    [InlineData(true, "scene/1/unmonitor", "PATCH movie/4")]
+    [InlineData(true, "scene/1/exclude", "POST exclusions")]
+    [InlineData(true, "scene/1/search", "POST command")]
+    [InlineData(true, "entity/studio/1/search-all-monitored", "POST command")]
+    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
+    public async Task AWriteWhoseAnswerWasLostIsNotSentAgain(bool held, string below, string write)
+    {
+        await using var host = await StartAsync(held);
+        host.Whisparr.AnsweringAfter = sent => sent.ToString() == write
+            ? throw new HttpRequestException("The connection was lost.")
+            : null;
+
+        using var answered = await host.Http.PostAsync(
+            host.Route(below), new StringContent("{}", Encoding.UTF8, "application/json"), Ct);
+
+        Assert.Single(host.Whisparr.Requests, sent => sent.ToString() == write);
+    }
+
+    [Theory]
+    [InlineData("movie", HttpStatusCode.MovedPermanently)]
+    [InlineData("movie", HttpStatusCode.TemporaryRedirect)]
+    [InlineData("queue", HttpStatusCode.TemporaryRedirect)]
+    public async Task TheKeyIsNotSentToAnotherHostAnAnswerNames(string route, HttpStatusCode status)
+    {
+        await using var host = await StartAsync(held: true);
+        AnswerWith(host, route, () => Redirect(status, "http://elsewhere:6969/api/v5/" + route));
+
+        await host.GetAsync<SceneDetailView>("scene/1");
+
+        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, route));
+    }
+
+    // A proxy in front of Whisparr asks for the encrypted address this way.
+    [Fact]
+    public async Task AReadSentToTheEncryptedAddressOfTheSameHostIsFollowed()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Answering = sent => sent.Route == "movie" && sent.Address.Scheme == Uri.UriSchemeHttp
+            ? Redirect(HttpStatusCode.MovedPermanently, "https://whisparr" + sent.Address.PathAndQuery)
+            : null;
+
+        Assert.Equal(WhisparrEntityState.Monitored, (await host.GetAsync<SceneDetailView>("scene/1")).State);
+    }
+
+    // Whisparr answers an address that leaves out its URL base this way.
+    [Fact]
+    public async Task AWriteSentToTheUrlBaseOfTheSameWhisparrKeepsItsMethodAndBody()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.Answering = sent => sent switch
+        {
+            { Address.AbsolutePath: "/whisparr/api/v5/notification/1" }
+                => WhisparrDouble.Json(HttpStatusCode.Accepted, sent.Body!),
+            _ when sent.Is(HttpMethod.Put, "notification/1")
+                => Redirect(HttpStatusCode.TemporaryRedirect, "/whisparr/api/v5/notification/1"),
+            _ => null,
+        };
+
+        await host.PostAsync<CallbackView>("callback/register");
+
+        var sent = host.Whisparr.Writes.TakeLast(2).ToList();
+        Assert.Equal("PUT /whisparr/api/v5/notification/1", sent[1].ToString());
+        Assert.Equal(sent[0].Body, sent[1].Body);
+    }
+
+    // The answer would arrive whole a second time as well, so it is not asked for again.
+    [Fact]
+    public async Task AnAnswerPastTheLimitIsSaidToBeTooLargeAndIsAskedForOnce()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Studios[0]["overview"] = new string('o', (int)WhisparrTransport.MaxResponseBytes);
+
+        var view = await host.GetAsync<EntityMonitoringView>("entity/studio/1/monitoring");
+
+        Assert.Equal((MonitorRefusalKind.AnswerTooLargeToRead, null), (view.Refusal, view.Present));
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.Studio));
+    }
+
+    // Shortened to the limit, the answer would no longer be JSON. Here it is whole, so read past the
+    // limit it would show the download.
+    [Fact]
+    public async Task TheLimitHoldsForARequestPutTogetherByHandToo()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.Queue.Add(Downloading(host));
+        Assert.NotNull((await host.GetAsync<SceneDetailView>("scene/1")).Download);
+
+        host.Whisparr.Queue[0]!["title"] = new string('t', (int)WhisparrTransport.MaxResponseBytes);
+
+        Assert.Null((await host.GetAsync<SceneDetailView>("scene/1")).Download);
+    }
+
+    // Left in place, the mark is not JSON, and the answer would read as one that says nothing. The name
+    // is not ASCII, so its bytes and its characters are not as many.
+    [Fact]
+    public async Task AnAnswerWithAByteOrderMarkIsReadWholeWithoutIt()
+    {
+        await using var host = await StartAsync(held: true);
+        host.Whisparr.QualityProfiles[0]!["name"] = "Mélodie";
+        host.Whisparr.Queue.Add(Downloading(host));
+        var queue = new JsonObject { ["records"] = host.Whisparr.Queue.DeepClone() };
+        host.Whisparr.Answering = sent => sent.ToString() switch
+        {
+            "GET qualityprofile" => Marked(host.Whisparr.QualityProfiles),
+            "GET queue" => Marked(queue),
+            _ => null,
+        };
+
+        var view = await host.GetAsync<SceneDetailView>("scene/1");
+
+        Assert.Equal("Mélodie", view.QualityProfileName);
+        Assert.Equal(SceneDownloadStage.Downloading, view.Download?.Stage);
+
+        static HttpResponseMessage Marked(JsonNode body) => new(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(body.ToJsonString())]),
+        };
+    }
+
+    // Whisparr sends the first header of a large studio's list only once it has made all of it, and no
+    // read can last longer than the client's own limit.
     [Fact]
     public void TheShippedClientWaitsAsLongAsAReadOfALargeStudioMayTake()
     {
@@ -77,429 +193,143 @@ public sealed class WhisparrClientTransportTests
         Assert.Equal(WhisparrTransport.LibraryReadTimeout, configured.Timeout);
     }
 
-    [Theory]
-    [InlineData(HttpStatusCode.MovedPermanently)]
-    [InlineData(HttpStatusCode.TemporaryRedirect)]
-    public async Task TheKeyIsNotSentToAnotherHostAnAnswerNames(HttpStatusCode status)
+    [Fact]
+    public async Task APortNothingListensOnIsUnreachable()
     {
-        var instance = new RedirectingHandler(status, "http://elsewhere:6969/api/v5/history");
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var address = $"http://{listener.LocalEndpoint}";
+        listener.Stop();
+        using var http = ShippedClient();
 
-        var answered = await RedirectedThrough(instance)
-            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
+        var view = await new ConnectionTester(
+                TestWhisparrClient.TransportOver(http), NullLogger<ConnectionTester>.Instance)
+            .TestAsync(address, WhisparrDouble.ApiKey, Ct);
 
-        Assert.All(instance.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, answered.Outcome());
+        Assert.Equal(ConnectionFailureKind.Unreachable, view.Kind);
     }
 
-    // Followed, a 301 turns the POST into a GET, and the list the GET answers with is a success. Over
-    // a real socket and the shipped handler, because the framework's own redirect is what does that.
+    // Followed by the framework, a 301 turns the POST into a GET, and the list the GET is answered with
+    // is a success.
     [Fact]
     public async Task AWriteAnsweredWithAMoveIsRefusedRatherThanReportedAsDone()
     {
-        var (port, served) = Serving(
+        await using var server = new OneAnswerServer(
             "HTTP/1.1 301 Moved Permanently\r\nLocation: /whisparr/api/v5/notification\r\n"
-                + "Content-Length: 0\r\nConnection: close\r\n\r\n",
-            _ => Task.CompletedTask,
-            connections: 1);
-        using var http = NewHttpClient();
+                + "Content-Length: 0\r\nConnection: close\r\n\r\n");
+        using var http = ShippedClient();
 
-        var answered = await TestWhisparrClient
-            .Over(http, baseAddress: new Uri($"http://127.0.0.1:{port}"), apiKey: SomeKey)
-            .CreateNotificationAsync(new JsonObject(), TestContext.Current.CancellationToken);
+        var answered = await PostAsync(http, server.Address, WhisparrTransport.RequestTimeout);
 
-        Assert.Equal(301, answered.StatusCode);
-        Assert.Equal(MonitorRefusalKind.InstanceRefused, answered.Outcome());
-        await served;
+        Assert.Equal((301, MonitorRefusalKind.InstanceRefused), (answered.StatusCode, answered.Outcome()));
     }
 
-    // Whisparr answers an address without its URL base this way.
+    // The framework reports a body that ended early as a kind of IOException and not as an
+    // HttpRequestException. What contains a failed request looks for both.
     [Fact]
-    public async Task AWriteSentToTheUrlBaseOfTheSameInstanceKeepsItsMethodAndBody()
+    public async Task ABodyThatEndsBeforeItsDeclaredLengthIsAFailureThatIsContained()
     {
-        var instance = new RedirectingHandler(
-            HttpStatusCode.TemporaryRedirect, "/whisparr/api/v5/notification");
+        await using var server = new OneAnswerServer(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n[{\"id\":1}]");
+        using var http = ShippedClient();
 
-        var answered = await RedirectedThrough(instance)
-            .CreateNotificationAsync(
-                new JsonObject { ["name"] = "Cove" }, TestContext.Current.CancellationToken);
-
-        Assert.Equal(MonitorRefusalKind.None, answered.Outcome());
-        Assert.Equal(
-            (HttpMethod.Post, "/whisparr/api/v5/notification", "{\"name\":\"Cove\"}"),
-            (instance.Requests[^1].Method,
-                instance.Requests[^1].Address.AbsolutePath,
-                instance.Requests[^1].Body));
-    }
-
-    [Fact]
-    public async Task AReadSentToTheEncryptedAddressOfTheSameHostIsFollowed()
-    {
-        var instance = new RedirectingHandler(
-            HttpStatusCode.MovedPermanently, "https://whisparr/api/v5/history");
-
-        var answered = await RedirectedThrough(instance)
-            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
-
-        Assert.Equal(MonitorRefusalKind.None, answered.Outcome());
-        Assert.Equal("https", instance.Requests[^1].Address.Scheme);
-    }
-
-    // The empty body is asserted because the value the bound was passed reading is the value that
-    // must not travel onward.
-    [Fact]
-    public async Task AnAnswerLargerThanThisClientWillReadIsRefusedAsThatRatherThanAsTheInstanceRefusing()
-    {
-        var handler = BodyRecordingHandler.AnsweringPastTheReadBound();
-        using var http = new HttpClient(handler);
-
-        var answered = await ReadThroughAsync(handler);
-
-        Assert.Equal(
-            MonitorRefusalKind.AnswerTooLargeToRead, MonitoringProjector.Classify(answered).Refusal);
-        Assert.Equal(
-            MonitoringProjector.EntityReading.Refused, MonitoringProjector.Classify(answered).Reading);
-        Assert.Empty(answered.Body);
-    }
-
-    // The expected value is the literal the handler was given, not anything computed from the
-    // client. The title carries characters outside ASCII, which a read counting bytes as characters
-    // gets wrong.
-    [Fact]
-    public async Task AnAnswerInsideTheBoundIsReturnedWhole()
-    {
-        const string sent = """[{"id":1,"title":"Vixen Mélodie","quality":"WEBDL-1080p"}]""";
-        var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, sent);
-        using var http = new HttpClient(handler);
-
-        var answered = await ReadThroughAsync(handler);
-
-        Assert.Equal(sent, answered.Body);
-        Assert.Equal(MonitorRefusalKind.None, answered.Refusal);
-    }
-
-    // The read class carries more than one attempt, and an attempt is re-issued only where the send
-    // reached nothing. An answer past the bound is an answer.
-    [Fact]
-    public async Task AnAnswerLargerThanTheBoundIsReadOnce()
-    {
-        var handler = BodyRecordingHandler.AnsweringPastTheReadBound();
-        using var http = new HttpClient(handler);
-
-        await ReadThroughAsync(handler);
-
-        Assert.Single(handler.Requests);
-    }
-
-    // Which type is raised decides which filters contain it, so it is read off a real socket. The
-    // framework reports a stream that ended before its declared length as HttpIOException, which
-    // derives from IOException and not from HttpRequestException. A filter naming only the request
-    // type would let this reach a route whose declared results hold no failure.
-    [Fact]
-    public async Task ABodyThatEndsBeforeItsDeclaredLengthRaisesAnIoFailureRatherThanARequestFailure()
-    {
-        var (port, served) = Serving(
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n",
-            async stream =>
-            {
-                await stream.WriteAsync(Encoding.ASCII.GetBytes("""[{"id":1}]"""));
-                await stream.FlushAsync();
-            },
-            connections: WhisparrTransport.ReadAttempts);
-        using var http = new HttpClient();
-
-        var failure = await Assert.ThrowsAnyAsync<Exception>(() => ReadThroughAsync(http, port));
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => TestWhisparrClient.TransportOver(http)
+            .ReadStatusAsync(server.Address, WhisparrDouble.ApiKey, Ct));
 
         Assert.IsAssignableFrom<IOException>(failure);
-        Assert.False(
-            failure is HttpRequestException,
-            $"{failure.GetType().FullName} is an HttpRequestException, so a filter naming only that "
-                + "type would still contain a truncated answer and this case proves nothing");
-        await served;
+        Assert.True(OutboundFailure.Contained(failure, Ct));
     }
 
-    // A hand-composed request asks for the headers and reads the body itself, so the framework's own
-    // timeout is satisfied before the body phase begins and a stalled body would otherwise end when
-    // the server gives up. The notification create is such a request. The bound is read as an
-    // elapsed time, because a property would agree with itself. TimeoutException as the cause is
-    // what tells this bound from the caller's own token, and TaskCanceledException as the type is
-    // what carries it into the unreachable classification.
+    // Such a request asks for the headers first and reads the body itself, and the framework's own
+    // limit ends with the headers. The cause tells this limit from the caller's own token.
     [Fact]
-    public async Task AnAnswerThatStallsAfterItsHeadersIsBoundedByTheBudgetOfItsRequest()
+    public async Task ABodyThatStallsAfterItsHeadersIsGivenUpOnInTheTimeOfItsRequest()
     {
-        var stalling = new TaskCompletionSource();
-        var (port, served) = Serving(
-            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n",
-            _ => stalling.Task,
-            connections: 1);
-        var bound = TimeSpan.FromMilliseconds(400);
-        using var http = NewHttpClient();
-        var started = Stopwatch.StartNew();
+        await using var server = new OneAnswerServer(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n", keepOpen: true);
+        using var http = ShippedClient();
 
         var failure = await Assert.ThrowsAsync<TaskCanceledException>(
-            () => TestWhisparrClient.TransportOver(http).SendAsync(
-                new Uri($"http://127.0.0.1:{port}"),
-                SomeKey,
-                HttpMethod.Post,
-                "api/v5/notification",
-                new JsonObject(),
-                bound,
-                TestContext.Current.CancellationToken));
+            () => PostAsync(http, server.Address, TimeSpan.FromMilliseconds(100))
+                .WaitAsync(WhisparrSyncHost.Budget, Ct));
 
-        started.Stop();
         Assert.IsType<TimeoutException>(failure.InnerException);
-        Assert.True(
-            started.Elapsed < TimeSpan.FromSeconds(5),
-            $"the read ran for {started.Elapsed} against a {bound} bound, so the bound held nothing");
-        stalling.SetResult();
-        await served;
     }
 
-    // A framework-level string read skips the encoding preamble before decoding; Encoding.GetString
-    // does not. Without the skip the body begins U+FEFF and every projector that parses it answers
-    // null, which reads as the entity being absent with nothing saying why.
-    [Fact]
-    public async Task AnAnswerCarryingAByteOrderMarkIsDecodedWithoutIt()
+    private static async Task<WhisparrSyncHost> StartAsync(bool held)
     {
-        const string sent = """[{"id":1,"title":"Vixen Mélodie"}]""";
-        var handler = BodyRecordingHandler.AnsweringWithAByteOrderMarkAhead(sent);
-        using var http = new HttpClient(handler);
-
-        var answered = await ReadThroughAsync(handler);
-
-        Assert.Equal(sent, answered.Body);
-        Assert.NotNull(JsonNode.Parse(answered.Body));
+        var host = await ExampleLibrary.StartAsync(held);
+        host.Whisparr.Forget();
+        return host;
     }
 
-    // A proxy subpath is the case relative composition gets wrong: a base whose path does not end
-    // in a separator drops its last segment, which would aim the request at the site root.
-    // The query is transcribed by hand rather than composed from the client's own constants.
-    [Fact]
-    public async Task TheHistoryReadComposesOntoASubpathAndCarriesTheKey()
+    private static void AnswerWith(WhisparrSyncHost host, string route, Func<HttpResponseMessage> answer)
+        => host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, route) ? answer() : null;
+
+    private static HttpResponseMessage Redirect(HttpStatusCode status, string location)
     {
-        var handler = StubHandler.Answering(Answer(200, "application/json", "{}"));
-        using var http = new HttpClient(handler);
-
-        await TestWhisparrClient.Over(
-                http,
-                handler,
-                baseAddress: new Uri("http://whisparr:6969/whisparr"),
-                apiKey: SomeKey)
-            .ReadHistoryAsync(2, 50, TestContext.Current.CancellationToken);
-
-        var request = Assert.Single(handler.Requests);
-        Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal("/whisparr/api/v5/history", request.RequestUri?.AbsolutePath);
-        Assert.Equal(
-            "?page=2&pageSize=50&sortKey=date&sortDirection=descending&includeMovie=true",
-            request.RequestUri?.Query);
-        Assert.Equal(SomeKey, Assert.Single(request.Headers.GetValues(WhisparrTransport.ApiKeyHeader)));
+        var answer = new HttpResponseMessage(status) { Content = new StringContent("") };
+        answer.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+        return answer;
     }
 
-    [Fact]
-    public async Task AReadThatReachedNothingIsIssuedASecondTime()
+    private static JsonObject Downloading(WhisparrSyncHost host) => new()
     {
-        var handler = StubHandler.Failing(1, Answer(200, "application/json", "[]"));
-        using var http = new HttpClient(handler);
+        ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone(),
+        ["status"] = "downloading",
+        ["size"] = 1000,
+        ["sizeleft"] = 550,
+    };
 
-        var response = await TestWhisparrClient.Over(http, handler).ReadHistoryAsync(1,
-            10,
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(2, handler.Requests.Count);
-        Assert.Equal(200, response.StatusCode);
-    }
-
-    // Re-issuing an answer that arrived would double every request an instance refuses.
-    [Fact]
-    public async Task AnUnwelcomeStatusIsAnAnswerAndIsNotReIssued()
-    {
-        var handler = StubHandler.Answering(Answer(401, null, ""));
-        using var http = new HttpClient(handler);
-
-        var response = await TestWhisparrClient.Over(http, handler).ReadHistoryAsync(1,
-            10,
-            TestContext.Current.CancellationToken);
-
-        Assert.Single(handler.Requests);
-        Assert.Equal(401, response.StatusCode);
-        Assert.Null(response.ContentType);
-    }
-
-    // A header this client normalised would be a fact about this client rather than the instance.
-    [Fact]
-    public async Task TheContentTypeIsReturnedAsItWasReceived()
-    {
-        var handler = StubHandler.Answering(Answer(200, "application/json; charset=utf-8", "{}"));
-        using var http = new HttpClient(handler);
-
-        var response = await TestWhisparrClient.Over(http, handler).ReadHistoryAsync(1,
-            10,
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal("application/json; charset=utf-8", response.ContentType);
-    }
-
-    [Theory]
-    [InlineData(0, 10)]
-    [InlineData(1, 0)]
-    [InlineData(-1, 10)]
-    public async Task APageOrPageSizeBelowOneIsRefusedWithoutARequest(int page, int pageSize)
-    {
-        var handler = StubHandler.Answering(Answer(200, "application/json", "{}"));
-        using var http = new HttpClient(handler);
-
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => TestWhisparrClient.Over(http, handler).ReadHistoryAsync(page,
-                pageSize,
-                TestContext.Current.CancellationToken));
-
-        Assert.Empty(handler.Requests);
-    }
-
-    private static IWhisparrClient RedirectedThrough(RedirectingHandler instance)
-        => TestWhisparrClient.Over(
-            new SameInstanceRedirectHandler(WhisparrTransport.MaxRedirects, instance), apiKey: SomeKey);
-
-    // Any read member reaches the same send, and this one is what the other transport cases drive.
-    private static Task<WhisparrResponse> ReadThroughAsync(HttpMessageHandler handler)
-        => TestWhisparrClient.Over(handler, apiKey: SomeKey)
-            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
-
-    private static Task<WhisparrResponse> ReadThroughAsync(HttpClient http, int port)
-        => TestWhisparrClient
-            .Over(http, baseAddress: new Uri($"http://127.0.0.1:{port}"), apiKey: SomeKey)
-            .ReadHistoryAsync(1, 10, TestContext.Current.CancellationToken);
-
-    private static async Task<ConnectionTestView> TestAsync(string address)
-        => await NewTester().TestAsync(address, SomeKey, TestContext.Current.CancellationToken);
-
-    private static HttpResponseMessage Answer(int status, string? contentType, string body)
-    {
-        var response = new HttpResponseMessage((HttpStatusCode)status)
-        {
-            Content = new StringContent(body),
-        };
-        response.Content.Headers.ContentType =
-            contentType is null ? null : MediaTypeHeaderValue.Parse(contentType);
-        return response;
-    }
-
-    // The HttpClient outlives this call by design: it is handed to a client whose own lifetime is the
-    // test's, and disposing it here would abort the request under test.
-    private static ConnectionTester NewTester()
-        => new(
-            TestWhisparrClient.TransportOver(NewHttpClient()),
-            NullLogger<ConnectionTester>.Instance);
-
-    private static HttpClient NewHttpClient()
+    // The limits and the handler a user's requests go through, down to the socket.
+    private static HttpClient ShippedClient()
     {
         var http = new HttpClient(WhisparrTransport.CreateHandler());
         WhisparrTransport.Configure(http);
         return http;
     }
 
-    // A port the operating system has just confirmed is free, then released. Asking for one is what
-    // makes this a port nothing listens on rather than a number this file guessed at.
-    private static int ClosedLoopbackPort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
+    private static Task<WhisparrResponse> PostAsync(HttpClient http, Uri address, TimeSpan budget)
+        => TestWhisparrClient.TransportOver(http).SendAsync(
+            address, WhisparrDouble.ApiKey, HttpMethod.Post, "api/v5/notification", new JsonObject(), budget, Ct);
 
-    // A real socket rather than a message handler, because these cases measure the type the
-    // framework itself raises out of a response stream; a handler can only raise the type it was
-    // written to raise. The connection count is the read class's attempt count, not one: a failure
-    // the client re-issues after reaches a stopped listener on its second attempt.
-    private static (int Port, Task Served) Serving(
-        string head, Func<NetworkStream, Task> then, int connections)
+    // Gives each connection the same bytes, and closes it after them unless it is kept open.
+    private sealed class OneAnswerServer : IAsyncDisposable
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var served = Task.Run(async () =>
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _ended = new();
+        private readonly Task _served;
+
+        public OneAnswerServer(string answer, bool keepOpen = false)
         {
-            try
-            {
-                for (var answered = 0; answered < connections; answered++)
-                {
-                    using var accepted = await listener.AcceptTcpClientAsync();
-                    await using var stream = accepted.GetStream();
-                    var request = new byte[8192];
-                    var requested = await stream.ReadAsync(request);
-                    if (requested == 0)
-                    {
-                        return;
-                    }
+            _listener.Start();
+            Address = new Uri($"http://{_listener.LocalEndpoint}");
+            _served = ServeAsync(Encoding.ASCII.GetBytes(answer), keepOpen);
+        }
 
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes(head));
-                    await stream.FlushAsync();
-                    await then(stream);
+        public Uri Address { get; }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _ended.CancelAsync();
+            await _served.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            _listener.Stop();
+            _ended.Dispose();
+        }
+
+        private async Task ServeAsync(byte[] answer, bool keepOpen)
+        {
+            while (!_ended.IsCancellationRequested)
+            {
+                using var client = await _listener.AcceptTcpClientAsync(_ended.Token);
+                await using var stream = client.GetStream();
+                _ = await stream.ReadAsync(new byte[8192], _ended.Token);
+                await stream.WriteAsync(answer, _ended.Token);
+                if (keepOpen)
+                {
+                    await Task.Delay(Timeout.Infinite, _ended.Token);
                 }
             }
-            finally
-            {
-                listener.Stop();
-            }
-        });
-        return (port, served);
-    }
-
-    // Answers its first request with one redirect and every later one with an empty list.
-    private sealed class RedirectingHandler(HttpStatusCode status, string location) : HttpMessageHandler
-    {
-        public List<(HttpMethod Method, Uri Address, string? Body)> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add((
-                request.Method,
-                request.RequestUri!,
-                request.Content is { } content
-                    ? await content.ReadAsStringAsync(cancellationToken)
-                    : null));
-            if (Requests.Count > 1)
-            {
-                return Answer(200, "application/json", "[]");
-            }
-
-            var redirect = Answer((int)status, "text/html", string.Empty);
-            redirect.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
-            return redirect;
-        }
-    }
-
-    // Sits below the client and above the socket, which is the layer the composed URI, the headers
-    // and the retry decision live at.
-    private sealed class StubHandler(int failuresFirst, HttpResponseMessage answer) : HttpMessageHandler
-    {
-        public List<HttpRequestMessage> Requests { get; } = [];
-
-        public static StubHandler Answering(HttpResponseMessage answer) => new(0, answer);
-
-        public static StubHandler Failing(int failuresFirst, HttpResponseMessage answer)
-            => new(failuresFirst, answer);
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Requests.Add(request);
-            return Requests.Count <= failuresFirst
-                ? throw new HttpRequestException("the stub reached nothing")
-                : Task.FromResult(answer);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                answer.Dispose();
-            }
-
-            base.Dispose(disposing);
         }
     }
 }

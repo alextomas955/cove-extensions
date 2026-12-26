@@ -65,7 +65,7 @@ internal sealed partial class WhisparrDouble
     }
 
     private static HttpResponseMessage Data(string member, JsonObject? answer)
-        => Ok(new JsonObject { ["data"] = new JsonObject { [member] = answer } });
+        => Ok(new JsonObject { ["data"] = new JsonObject { [member] = answer?.DeepClone() } });
 
     private HttpResponseMessage ThePornDb(SentRequest sent)
     {

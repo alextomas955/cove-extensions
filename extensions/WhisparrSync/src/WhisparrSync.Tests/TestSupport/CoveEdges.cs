@@ -8,11 +8,21 @@ using Microsoft.Extensions.Logging;
 namespace WhisparrSync.Tests.TestSupport;
 
 /// <summary>Cove's importer. It records the file as Cove does, and starts no scan.</summary>
+/// <remarks>
+/// A new scene gets no title. A scene with none that is given a file is named after that file. Cove
+/// also announces each import to its extensions, and that is left to <see cref="Announcing"/>.
+/// </remarks>
 internal sealed class RecordingScanService(LibrarySeed library) : IScanService
 {
     public List<ScanOperationOptions?> Started { get; } = [];
 
     public List<(string Path, int? VideoId)> Imported { get; } = [];
+
+    /// <summary>What an import of a path raises, or null for one that is taken.</summary>
+    public Func<string, Exception?> Refusing { get; set; } = _ => null;
+
+    /// <summary>Awaited with the file's row before an import returns, where Cove announces it.</summary>
+    public Func<int, Task> Announcing { get; set; } = _ => Task.CompletedTask;
 
     public string StartScan(ScanOperationOptions? options = null)
     {
@@ -23,8 +33,26 @@ internal sealed class RecordingScanService(LibrarySeed library) : IScanService
     public async Task<int> ImportDownloadedVideoAsync(string path, int? videoId, CancellationToken ct = default)
     {
         Imported.Add((path, videoId));
-        var held = videoId ?? await library.SceneAsync();
-        await library.FileAsync(path, held, new FileInfo(path).Length);
+        if (Refusing(path) is { } refusal)
+        {
+            throw refusal;
+        }
+
+        var held = videoId ?? await library.UntitledSceneAsync();
+        if (videoId is not null)
+        {
+            await library.ChangeAsync<Video>(held, video => video.Title = string.IsNullOrWhiteSpace(video.Title)
+                ? Path.GetFileNameWithoutExtension(path)
+                : video.Title);
+        }
+
+        if (await library.FileAtAsync(path) is { } known)
+        {
+            await library.ChangeAsync<VideoFile>(known, file => file.VideoId = held);
+            return held;
+        }
+
+        await Announcing(await library.FileAsync(path, held, new FileInfo(path).Length));
         return held;
     }
 
@@ -42,16 +70,24 @@ internal sealed class RecordingScanService(LibrarySeed library) : IScanService
 }
 
 /// <summary>Cove's own reading of a metadata server, which finds a record for every scene.</summary>
+/// <remarks>As in Cove, the record is put on the scene it is handed and nothing is saved.</remarks>
 internal sealed class RecordingMetadataServerService : IMetadataServerService
 {
     public List<(int VideoId, string Endpoint, string RemoteId)> Merged { get; } = [];
+
+    /// <summary>What the record does to the scene, and whether there was one.</summary>
+    public Func<Video, Task<bool>> Merging { get; set; } = video =>
+    {
+        video.Title = "Title from the provider";
+        return Task.FromResult(true);
+    };
 
     public Task<bool> MergeVideoAsync(
         Video video, string endpoint, string videoId, MetadataServerVideoImportRequestDto? importConfig,
         CancellationToken ct)
     {
         Merged.Add((video.Id, endpoint, videoId));
-        return Task.FromResult(true);
+        return Merging(video);
     }
 }
 

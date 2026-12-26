@@ -148,8 +148,8 @@ internal sealed partial class WhisparrDouble
             return Json(HttpStatusCode.BadRequest, ProbeFixtures.Read(Recorded + "scene-add-unknown-identifier.json"));
         }
 
-        // An add takes a scene off the exclusion list. One that is not on it and is older than the
-        // studio's date is put there instead.
+        // An add of an excluded scene is taken, and ends the exclusion. The first add of a scene that a
+        // date leaves out excludes it.
         if (Exclusions.RemoveAll(row => Text(row, "foreignId") == foreignId) == 0 && GateOver(known) is { } gated)
         {
             Excludes(foreignId, gated);
@@ -197,9 +197,14 @@ internal sealed partial class WhisparrDouble
     }
 
     private string? GateOver(KnownScene scene)
-        => IsBefore(scene, Studios.Find(row => Text(row, "foreignId") == scene.StudioId))
-            ? "studioAfterDate"
-            : null;
+    {
+        if (scene.StudioId is { } studioId && IsBefore(scene, Find(Studios, studioId)))
+        {
+            return "studioAfterDate";
+        }
+
+        return scene.PerformerIds.Any(id => IsBefore(scene, Find(Performers, id))) ? "performerAfterDate" : null;
+    }
 
     private static bool IsBefore(KnownScene scene, JsonObject? entity)
         => entity is not null

@@ -30,39 +30,9 @@ internal static class SafetyInvariant
 }
 
 // The safety invariants reachable by driving this product, over doubles that record every
-// request's arguments. The routes and commands the seam can send are pinned in
-// SeamRouteAndCommandTests.
+// request's arguments. Which of them search is in SearchRuleTests.
 public sealed class SafetyInvariantTests
 {
-    // Driven over a connection that reaches nothing, which is the one failure a read is re-issued
-    // after. Each grabbing member leaves one attempt behind: a second would be a second download of
-    // the same entity.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
-    public async Task AnEntitySearchThatReachedNothingIsNotIssuedASecondTime()
-    {
-        var handler = BodyRecordingHandler.ReachingNothing();
-        var grabbing = TestWhisparrClient.Over(handler);
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => grabbing.SearchMonitoredAsync(WhisparrEntityKind.Studio, [4], TestCt));
-
-        Assert.Single(handler.Requests);
-    }
-
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NoAutoRetriedGrab)]
-    public async Task ASceneSearchThatReachedNothingIsNotIssuedASecondTime()
-    {
-        var handler = BodyRecordingHandler.ReachingNothing();
-        var grabbing = TestWhisparrClient.Over(handler);
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => grabbing.SearchScenesAsync([41], TestCt));
-
-        Assert.Single(handler.Requests);
-    }
-
     // The backstop's own reading is asserted first: a pass that walked nowhere would leave an empty
     // log, and an empty log satisfies every emptiness assertion below it.
     [Fact]
@@ -354,80 +324,39 @@ public sealed class SafetyInvariantTests
                 NullLogger.Instance);
     }
 
-    // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before
-    // it is paged, so a page never needs more fetched to fill it.
-    [Theory]
+    // Whisparr lists every scene of a studio at once and has no page of them. A read for each card would
+    // send one request more for each scene it lists. The last request asks StashDB for its scene count.
+    [Fact]
     [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    [InlineData(0, 0, 40)]
-    [InlineData(10, 0, 30)]
-    [InlineData(0, 7, 33)]
-    [InlineData(10, 7, 23)]
-    public async Task APageCarriesAtMostThePerPageItAskedForAndFewerOnceRowsWereRemoved(
-        int owned, int excluded, int expected)
+    public async Task APageCostsOneReadOfEachListAndNoneForACard()
     {
-        var scenes = PageOfScenes(40);
-        var instance = Listing(scenes);
-        foreach (var scene in scenes.Skip(owned).Take(excluded))
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        var scenes = Enumerable.Range(0, 40).Select(at => $"scene-{at}").ToList();
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        foreach (var scene in scenes)
         {
-            instance.Excluded[scene] = 1;
+            host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio));
         }
 
-        var view = await DeriveAsync(scenes, [.. scenes.Take(owned)], instance);
+        foreach (var owned in scenes.Take(10))
+        {
+            await host.Library.SceneAsync(owned, studioId: 1);
+        }
 
-        Assert.Equal(expected, view.Cards.Count);
-    }
+        foreach (var excluded in scenes.Skip(10).Take(7))
+        {
+            host.Whisparr.Excludes(excluded);
+        }
 
-    // The instance narrows that route by no parameter, so a read per card would transfer the whole
-    // list once per card to answer questions one read already answered.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    public async Task TheExclusionListIsReadOncePerDerivationAndNeverOncePerCard()
-    {
-        var scenes = PageOfScenes(40);
-        var instance = Listing(scenes);
+        // The checks of the setup are read once and held, so they are no cost of the page.
+        await host.GetAsync<SetupCheckView>("setup");
+        host.Whisparr.Forget();
 
-        await DeriveAsync(scenes, [], instance);
+        var page = await host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
+        Assert.Equal(scenes.Skip(17).Order(), page.Cards.Select(card => card.ProviderSceneId).Order());
         Assert.Equal(
-            scenes,
-            Assert.Single(instance.ExclusionReads));
-    }
-
-    // A page of cards costs one read of the entity's own list and one of the exclusion list, and no
-    // per-scene read: each card's state is the flag on the row it came from.
-    [Fact]
-    [Trait(SafetyInvariant.Trait, SafetyInvariant.NothingGrowsWithTheLibrary)]
-    public async Task APageCostsOneReadAndNeverOnePerCard()
-    {
-        var scenes = PageOfScenes(40);
-        var instance = Listing(scenes);
-
-        var view = await DeriveAsync(scenes, [], instance);
-
-        Assert.Equal(40, view.Cards.Count);
-        Assert.Equal(
-            [nameof(IWhisparrClient.ReadEntityCatalogueAsync), nameof(IWhisparrClient.ReduceExclusionsAsync)],
-            instance.Verbs.Order());
-    }
-
-    private static List<string> PageOfScenes(int count)
-        => [.. Enumerable.Range(0, count).Select(index => $"scene-{index}")];
-
-    private static RecordingWhisparrClient Listing(List<string> scenes)
-        => new RecordingWhisparrClient().Listing(
-            "an-entity", [.. scenes.Select(id => RecordingWhisparrClient.CatalogueScene(id))]);
-
-    // Driven through its real ports, so the counts a case asserts are the ones actually spent.
-    private static Task<MissingPageView> DeriveAsync(
-        List<string> scenes, string[] owned, RecordingWhisparrClient instance)
-    {
-        var planner = MissingPlanning.PlannerOver(
-            new StubProviderCatalogue(scenes.Count), new RecordingOwnedScenes(owned), identity: "an-entity");
-
-        return planner.PlanAsync(
-            MissingPlanning.Request(menusAlreadyHeld: true),
-            MissingPlanning.Context(instance),
-            NullLogger.Instance,
-            TestContext.Current.CancellationToken);
+            ["GET exclusions", "GET queue", $"GET studio/{ExampleLibrary.Studio}/works", "POST /graphql"],
+            host.Whisparr.Requests.Select(sent => sent.ToString()).Order());
     }
 }

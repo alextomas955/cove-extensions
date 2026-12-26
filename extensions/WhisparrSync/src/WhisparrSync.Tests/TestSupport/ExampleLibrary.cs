@@ -19,7 +19,7 @@ internal static class ExampleLibrary
 
     /// <param name="held">Whether Whisparr already holds all of it.</param>
     /// <param name="monitored">Whether Whisparr monitors what it holds.</param>
-    /// <param name="clock">The clock of the host, or none for the real one.</param>
+    /// <param name="clock">The clock the extension runs on, or null for the real one.</param>
     public static async Task<WhisparrSyncHost> StartAsync(
         bool held, bool monitored = true, TimeProvider? clock = null)
     {

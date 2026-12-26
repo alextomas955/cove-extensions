@@ -7,6 +7,13 @@ namespace WhisparrSync.Tests.TestSupport;
 // Commands, the queue, the history and exclusions.
 internal sealed partial class WhisparrDouble
 {
+    // The ones this product sends, out of the many Whisparr has. It refuses a name it does not have.
+    private static readonly HashSet<string> CommandNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ManualImport", "MoviesSearch", "PerformersSearch", "RefreshPerformers", "RefreshStudios", "RescanMovie",
+        "StudiosSearch",
+    };
+
     public JsonArray Queue { get; } = [];
 
     public JsonArray History { get; } = [];
@@ -22,7 +29,10 @@ internal sealed partial class WhisparrDouble
             case "GET command":
                 return Ok(ListOf(Commands));
             case "POST command":
-                return Created(Run(sent.Json!.AsObject()));
+                var command = sent.Json!.AsObject();
+                return CommandNames.Contains(Text(command, "name")!)
+                    ? Created(Run(command))
+                    : Json(HttpStatusCode.BadRequest, $"\"Unknown command type: {Text(command, "name")}\"");
             case "GET queue":
                 return Ok(Paged("GET queue", sent, Queue));
             case "GET history":
@@ -41,9 +51,9 @@ internal sealed partial class WhisparrDouble
                 return Created(Added(Exclusions, added));
         }
 
-        if (IdUnder(sent, "command") is { } command)
+        if (IdUnder(sent, "command") is { } started)
         {
-            return Commands.Find(row => Id(row) == command) is { } ran ? Ok(ran) : NotFound();
+            return Commands.Find(row => Id(row) == started) is { } ran ? Ok(ran) : NotFound();
         }
 
         if (IdUnder(sent, "exclusions") is not { } id)

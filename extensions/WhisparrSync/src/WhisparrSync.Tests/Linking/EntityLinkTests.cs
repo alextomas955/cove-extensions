@@ -1,4 +1,7 @@
+using Cove.Core.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
+using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
@@ -39,9 +42,100 @@ public sealed class EntityLinkTests
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "command"));
     }
 
-    // The job reads the setup before it asks for the studio, and stops there where no link can be made.
+    // The second file is in another folder. Neither name says which is which, so both are compared.
     [Fact]
-    public async Task WhereNoFolderForLinksCanBeMadeNothingIsLinkedOrImportedAndTheRunSaysWhy()
+    public async Task EveryFileOfASceneGetsItsOwnNameInOneFolder()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        await host.AddFileAsync(library + "/elsewhere/scene.mp4", videoId: 1);
+
+        var said = await LinkAsync(host, "studio");
+
+        var links = WhisparrSyncHost.LinksIn(library);
+        Assert.StartsWith("1 folder created, 2 files linked", said, StringComparison.Ordinal);
+        Assert.Equal(2, links.Count);
+        Assert.Single(links.Select(Path.GetDirectoryName).Distinct());
+        Assert.Single(links, link => WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
+        Assert.Single(links, link => WhisparrSyncHost.IsOneFile(library + "/elsewhere/scene.mp4", link));
+    }
+
+    [Fact]
+    public async Task AFileRenamedSinceTheLastRunKeepsItsOneLink()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        await LinkAsync(host, "studio");
+        var links = WhisparrSyncHost.LinksIn(library);
+        File.Move(library + "/owned/scene.mp4", library + "/owned/renamed.mp4");
+        await using (var db = host.NewContext())
+        {
+            (await db.VideoFiles.SingleAsync(file => file.VideoId == 1, Ct)).Basename = "renamed.mp4";
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var said = await LinkAsync(host, "studio");
+
+        Assert.StartsWith("1 file linked", said, StringComparison.Ordinal);
+        Assert.Equal(links, WhisparrSyncHost.LinksIn(library));
+    }
+
+    // Some filesystems report a new volume number after a restart, and a link is named after it.
+    [Fact]
+    public async Task AFileOnAVolumeThatChangedItsNumberKeepsItsOneLink()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        await LinkAsync(host, "studio");
+        var link = Assert.Single(WhisparrSyncHost.LinksIn(library));
+        var earlier = Path.GetDirectoryName(link)!.Replace('\\', '/') + "/1" + Path.GetFileName(link);
+        File.Move(link, earlier);
+
+        await LinkAsync(host, "studio");
+
+        Assert.Equal([earlier], WhisparrSyncHost.LinksIn(library));
+    }
+
+    [Fact]
+    public async Task AFileThatIsGoneFromTheDiskIsPassedOverAndTheRunSaysSo()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        File.Delete(await host.AddFileAsync(library + "/elsewhere/scene.mp4", videoId: 1));
+
+        var said = await LinkAsync(host, "studio");
+
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
+        Assert.EndsWith(
+            "Some files were not linked: Cove could not create a hard link to them. Give the account Cove "
+                + "runs as write access to those files.",
+            said,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OneFileAboveEveryLinkKeepsCovesScanOut()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+
+        await LinkAsync(host, "studio");
+
+        Assert.NotEmpty(WhisparrSyncHost.LinksIn(library));
+        var ignore = Assert.Single(
+            Directory.GetFiles(library, TreePathGuard.IgnoreFileName, SearchOption.AllDirectories));
+        Assert.Equal(library + "/.wsync/.coveignore", ignore.Replace('\\', '/'));
+        Assert.Equal("*\n", await File.ReadAllTextAsync(ignore, Ct));
+    }
+
+    // The job reads the setup before it asks for the studio, and stops there where no link can be made.
+    // Without the file that keeps Cove's scan out, the scan would read each link as a second file.
+    [Theory]
+    [InlineData("")]
+    [InlineData("/" + TreePathGuard.IgnoreFileName)]
+    [InlineData("/" + ExampleLibrary.OwnedScene)]
+    public async Task WhereNoFolderForLinksCanBeMadeNothingIsLinkedOrImportedAndTheRunSaysWhy(string blocked)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var library = host.LibraryFolder;
@@ -49,7 +143,20 @@ public sealed class EntityLinkTests
 
         var running = LinkAsync(host, "studio");
         await answer.Asked;
-        WhisparrSyncHost.BlockLinksIn(library);
+        if (blocked.Length == 0)
+        {
+            WhisparrSyncHost.BlockLinksIn(library);
+        }
+        else if (blocked == "/" + TreePathGuard.IgnoreFileName)
+        {
+            File.Delete(library + "/.wsync" + blocked);
+            Directory.CreateDirectory(library + "/.wsync" + blocked);
+        }
+        else
+        {
+            await File.WriteAllTextAsync(library + "/.wsync" + blocked, "in the way", Ct);
+        }
+
         answer.Release();
         var said = await running;
 
@@ -57,9 +164,51 @@ public sealed class EntityLinkTests
             $"Nothing under {library} was linked: Cove cannot write inside that library path.",
             said,
             StringComparison.Ordinal);
-        Assert.Empty(WhisparrSyncHost.LinksIn(library));
+        Assert.DoesNotContain(
+            WhisparrSyncHost.LinksIn(library),
+            link => WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
         Assert.Empty(host.Whisparr.SceneFiles);
         Assert.True(File.Exists(library + "/owned/scene.mp4"));
+    }
+
+    // A drive that is not mounted, for example. A folder made in its place would look to Cove like a
+    // library path that has lost all of its files.
+    [Fact]
+    public async Task ALibraryFolderThatIsNotThereIsNotMade()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        var absent = library + "/drive";
+        host.Configuration.CovePaths.Add(new CovePath { Path = absent });
+        await host.Library.FileAsync(
+            absent + "/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
+
+        await LinkAsync(host, "studio");
+
+        Assert.False(Directory.Exists(absent));
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
+    }
+
+    [Fact]
+    public async Task ARunThatIsStoppedKeepsTheLinksItMade()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var library = host.LibraryFolder;
+        await host.AddFileAsync(
+            library + "/zlast/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "manualimport")
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var said = await LinkAsync(host, "studio", stopping);
+
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.StartsWith("1 folder created, 1 file linked", said, StringComparison.Ordinal);
+        Assert.EndsWith(", then cancelled.", said, StringComparison.Ordinal);
+        Assert.True(WhisparrSyncHost.IsOneFile(
+            library + "/owned/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
     }
 
     [Fact]
@@ -83,9 +232,12 @@ public sealed class EntityLinkTests
             StringComparison.Ordinal);
     }
 
-    private static async Task<string> LinkAsync(WhisparrSyncHost host, string kind)
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<string> LinkAsync(
+        WhisparrSyncHost host, string kind, CancellationTokenSource? stopping = null)
     {
         Assert.NotNull((await host.PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/1/reflect-owned")).JobId);
-        return (await host.RunJobsAsync()).Summaries[^1];
+        return (await host.RunJobsAsync(stopping)).Summaries[^1];
     }
 }

@@ -10,6 +10,10 @@ internal sealed partial class WhisparrDouble
     /// <summary>Lets this instance see a folder of this machine at <paramref name="instancePath"/>.</summary>
     public void Mount(string instancePath, string folder) => _mounts[instancePath] = folder;
 
+    /// <summary>Every folder this instance was asked to list, in order.</summary>
+    public IReadOnlyList<string?> FoldersListed
+        => [.. Requests.Where(sent => sent.Is(HttpMethod.Get, "filesystem")).Select(sent => sent.Query("path"))];
+
     private HttpResponseMessage? Files(SentRequest sent)
         => sent.ToString() switch
         {

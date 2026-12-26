@@ -1,3 +1,4 @@
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
@@ -8,8 +9,6 @@ namespace WhisparrSync.Tests.Whisparr;
 // call count, because two calls that both created is also two calls.
 public sealed class RegistrationGateTests
 {
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
-
     [Fact]
     public async Task ASecondRegistrationDoesNotEnterWhileTheFirstIsInside()
     {
@@ -28,7 +27,7 @@ public sealed class RegistrationGateTests
                 }
 
                 firstIsInside.Release();
-                await releaseFirst.WaitAsync(Budget, TestContext.Current.CancellationToken);
+                await releaseFirst.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);
                 Interlocked.Decrement(ref inside);
                 return 1;
             },
@@ -37,7 +36,7 @@ public sealed class RegistrationGateTests
         // The second is issued only once the first is provably inside, so this is a real overlap
         // attempt rather than two calls that happened to be ordered.
         Assert.True(
-            await firstIsInside.WaitAsync(Budget, TestContext.Current.CancellationToken),
+            await firstIsInside.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken),
             "the first call never reached its critical section");
 
         var second = gate.RunAsync(
@@ -76,6 +75,6 @@ public sealed class RegistrationGateTests
         // The control on the test above: a gate that leaked its slot on a throw would satisfy every
         // mutual-exclusion assertion there and deadlock the next registration for the process's life.
         var after = gate.RunAsync(_ => Task.FromResult(7), TestContext.Current.CancellationToken);
-        Assert.Equal(7, await after.WaitAsync(Budget, TestContext.Current.CancellationToken));
+        Assert.Equal(7, await after.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken));
     }
 }

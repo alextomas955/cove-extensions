@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.IO.Pipelines;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -8,205 +8,99 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
+// Whisparr answers every scene it lists for a studio in one array, with no paging, and the page of
+// missing scenes is made from it.
 public sealed class EntityCatalogueReadTests
 {
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // A studio's works answer lists every scene the instance knows for it in one array, so a large
-    // studio's answer passes the size any one buffered answer is read to.
+    // The recorded row has an overview of full length, so this is the answer a real large studio gives.
     [Fact]
-    public async Task AWorksAnswerLargerThanTheReadBoundIsReadWhole()
+    public async Task ALargeStudioIsListedWholeThoughItsAnswerPassesTheLimitOfAnyOtherRead()
     {
-        var overview = new string('o', 4096);
-        var rows = new JsonArray();
-        for (var index = 0; index < 2100; index++)
+        const int Listed = 15_000;
+        var recorded = JsonNode.Parse(
+            ProbeFixtures.Read("whisparr-v5-5.0.0.320-movie-by-stashid.json"))!["response"]![0]!.AsObject();
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var sent = 0L;
+        AnswerTheListWith(host, () => Streaming(Listed, index =>
         {
-            rows.Add(new JsonObject
-            {
-                ["id"] = index + 1,
-                ["foreignId"] = "scene-" + index.ToString(CultureInfo.InvariantCulture),
-                ["title"] = "Scene " + index.ToString(CultureInfo.InvariantCulture),
-                ["itemType"] = "scene",
-                ["overview"] = overview,
-                ["monitored"] = false,
-                ["hasFile"] = false,
-            });
-        }
+            recorded["id"] = index + 1;
+            recorded["foreignId"] = $"scene-{index}";
+            var row = recorded.ToJsonString();
+            sent += row.Length;
+            return row;
+        }));
 
-        var answer = rows.ToJsonString();
-        Assert.True(Encoding.UTF8.GetByteCount(answer) > WhisparrTransport.MaxResponseBytes);
+        var page = await ReadAsync(host);
 
-        var catalogue = await Over(HttpStatusCode.OK, answer)
-            .ReadEntityCatalogueAsync(WhisparrEntityKind.Studio, "a-studio", TestCt);
-
-        Assert.Equal(WhisparrCatalogueRefusal.None, catalogue.Refusal);
-        Assert.Equal(2100, catalogue.Scenes!.Count);
-        var last = catalogue.Scenes[^1];
-        Assert.Equal(("scene-2099", "Scene 2099", 2100), (last.ProviderSceneId, last.Title, last.InstanceSceneId));
+        Assert.True(sent > WhisparrTransport.MaxResponseBytes);
+        Assert.Equal(MissingRefusalKind.None, page.Refusal);
+        Assert.Equal((Listed, Listed), (page.InstanceCatalogueCount, page.CatalogueSize));
     }
 
-    // The recorded row carries a full-length overview, so fifteen thousand of it is the answer a
-    // real large studio gives.
-    [Fact]
-    public async Task AStudioOfFifteenThousandRecordedRowsIsReadWhole()
-    {
-        var recorded = JsonNode.Parse(ProbeFixtures.Read(RecordedMovie))!["response"]![0]!.AsObject();
-
-        var catalogue = await Over(Streaming(15_000, index =>
-            {
-                var row = recorded.DeepClone().AsObject();
-                row["id"] = index + 1;
-                row["foreignId"] = "scene-" + index.ToString(CultureInfo.InvariantCulture);
-                return row.ToJsonString();
-            }))
-            .ReadEntityCatalogueAsync(WhisparrEntityKind.Studio, "a-studio", TestCt);
-
-        Assert.Equal(WhisparrCatalogueRefusal.None, catalogue.Refusal);
-        Assert.Equal(15_000, catalogue.Scenes!.Count);
-    }
-
-    // The filler sits in a field the projection drops, so what the read would hold is a few scenes
-    // and what it would read is the whole of an answer no instance should send.
-    [Fact]
-    public async Task AWorksAnswerLongerThanItsBoundIsRefusedRatherThanListedInPart()
+    // Listed in part, the page would state that nothing else is missing. The filler stands in a member
+    // that is not kept, so the first case is about what is read and the second about what is held.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnAnswerPastEitherLimitIsRefusedAndNoPartOfItIsShown(bool tooManyBytes)
     {
         var filler = new string('p', 1024 * 1024);
-        var rows = (int)(WhisparrTransport.MaxWorksResponseBytes / filler.Length) + 2;
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        AnswerTheListWith(host, () => tooManyBytes
+            ? Streaming(
+                (int)(WhisparrTransport.MaxWorksResponseBytes / filler.Length) + 2,
+                index => $$"""{"id":{{index + 1}},"foreignId":"scene-{{index}}","path":"{{filler}}"}""")
+            : Streaming(
+                WhisparrInstance.MaxCatalogueScenes + 1, index => $$"""{"foreignId":"s{{index}}"}"""));
 
-        var catalogue = await Over(Streaming(rows, index => new JsonObject
-        {
-            ["id"] = index + 1,
-            ["foreignId"] = "scene-" + index.ToString(CultureInfo.InvariantCulture),
-            ["itemType"] = "scene",
-            ["path"] = filler,
-        }.ToJsonString()))
-            .ReadEntityCatalogueAsync(WhisparrEntityKind.Studio, "a-studio", TestCt);
+        var page = await ReadAsync(host);
 
-        Assert.Equal(WhisparrCatalogueRefusal.TooLargeToRead, catalogue.Refusal);
-        Assert.Null(catalogue.Scenes);
-    }
-
-    [Fact]
-    public async Task AWorksAnswerListingMoreScenesThanItsBoundIsRefusedRatherThanListedInPart()
-    {
-        var catalogue = await Over(Streaming(WhisparrInstance.MaxCatalogueScenes + 1, index =>
-                "{\"foreignId\":\"s" + index.ToString(CultureInfo.InvariantCulture) + "\"}"))
-            .ReadEntityCatalogueAsync(WhisparrEntityKind.Performer, "a-performer", TestCt);
-
-        Assert.Equal(WhisparrCatalogueRefusal.TooLargeToRead, catalogue.Refusal);
-        Assert.Null(catalogue.Scenes);
+        Assert.Equal(MissingRefusalKind.WhisparrCatalogueTooLarge, page.Refusal);
+        Assert.Empty(page.Cards);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.NotFound, "", WhisparrCatalogueRefusal.EntityNotHeld)]
-    [InlineData(HttpStatusCode.InternalServerError, "[]", WhisparrCatalogueRefusal.NotReached)]
-    [InlineData(HttpStatusCode.OK, "{}", WhisparrCatalogueRefusal.NotReached)]
-    [InlineData(HttpStatusCode.OK, "", WhisparrCatalogueRefusal.NotReached)]
-    public async Task AnAnswerThatListsNoRowsIsRefusedForItsCause(
-        HttpStatusCode status, string answer, WhisparrCatalogueRefusal refusal)
+    [InlineData(HttpStatusCode.NotFound, "", MissingRefusalKind.EntityNotInWhisparr)]
+    [InlineData(HttpStatusCode.InternalServerError, "[]", MissingRefusalKind.WhisparrCatalogueNotRead)]
+    [InlineData(HttpStatusCode.OK, "{}", MissingRefusalKind.WhisparrCatalogueNotRead)]
+    [InlineData(HttpStatusCode.OK, "", MissingRefusalKind.WhisparrCatalogueNotRead)]
+    public async Task AnAnswerThatIsNoListIsRefusedForItsCause(
+        HttpStatusCode status, string answer, MissingRefusalKind refusal)
     {
-        var catalogue = await Over(status, answer)
-            .ReadEntityCatalogueAsync(WhisparrEntityKind.Performer, "a-performer", TestCt);
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        AnswerTheListWith(host, () => WhisparrDouble.Json(status, answer));
 
-        Assert.Equal(refusal, catalogue.Refusal);
-        Assert.Null(catalogue.Scenes);
+        Assert.Equal(refusal, (await ReadAsync(host)).Refusal);
     }
 
-    private const string RecordedMovie = "whisparr-v5-5.0.0.320-movie-by-stashid.json";
+    private static Task<MissingPageView> ReadAsync(WhisparrSyncHost host)
+        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
-    private static IWhisparrClient Over(HttpStatusCode status, string answer)
-        => TestWhisparrClient.Over(BodyRecordingHandler.Answering(status, answer));
+    private static void AnswerTheListWith(WhisparrSyncHost host, Func<HttpResponseMessage> answer)
+        => host.Whisparr.Answering = sent
+            => sent.Is(HttpMethod.Get, $"studio/{ExampleLibrary.Studio}/works") ? answer() : null;
 
-    private static IWhisparrClient Over(HttpMessageHandler handler) => TestWhisparrClient.Over(handler);
-
-    // Composed as it is read, so an answer of any length costs the test one row at a time.
-    private static StreamingHandler Streaming(int count, Func<int, string> row)
-        => new StreamingHandler(() => new RowStream(count, row));
-
-    private sealed class StreamingHandler(Func<Stream> body) : HttpMessageHandler
+    // Made as it is read, so an answer of any length costs the case one row at a time.
+    private static HttpResponseMessage Streaming(int count, Func<int, string> row)
     {
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StreamContent(body()),
-            });
-    }
+        var body = new Pipe();
+        _ = WriteAsync();
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body.Reader.AsStream()) };
 
-    private sealed class RowStream(int count, Func<int, string> row) : Stream
-    {
-        private int _next = -1;
-        private bool _closed;
-        private ReadOnlyMemory<byte> _pending;
-
-        public override bool CanRead => true;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => throw new NotSupportedException();
-
-        public override long Position
+        async Task WriteAsync()
         {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count)
-            => Read(buffer.AsSpan(offset, count));
-
-        public override int Read(Span<byte> buffer)
-        {
-            while (_pending.IsEmpty)
+            for (var index = 0; index < count; index++)
             {
-                if (_closed)
+                var written = await body.Writer.WriteAsync(
+                    Encoding.UTF8.GetBytes((index == 0 ? "[" : ",") + row(index)));
+                if (written.IsCompleted)
                 {
-                    return 0;
+                    return;
                 }
-
-                _pending = Encoding.UTF8.GetBytes(NextText());
             }
 
-            var copied = Math.Min(buffer.Length, _pending.Length);
-            _pending.Span[..copied].CopyTo(buffer);
-            _pending = _pending[copied..];
-            return copied;
-        }
-
-        public override ValueTask<int> ReadAsync(
-            Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(Read(buffer.Span));
-
-        public override Task<int> ReadAsync(
-            byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => Task.FromResult(Read(buffer.AsSpan(offset, count)));
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        private string NextText()
-        {
-            var at = _next++;
-            if (at < 0)
-            {
-                return "[";
-            }
-
-            if (at < count)
-            {
-                return (at > 0 ? "," : string.Empty) + row(at);
-            }
-
-            _closed = true;
-            return "]";
+            await body.Writer.WriteAsync("]"u8.ToArray());
+            await body.Writer.CompleteAsync();
         }
     }
 }

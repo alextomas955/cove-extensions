@@ -298,7 +298,7 @@ internal sealed class ImportCore(
         }
         else
         {
-            followUp.Scan.Note(file.FileId);
+            followUp.NoteUnlessRenaming(file.FileId);
         }
     }
 

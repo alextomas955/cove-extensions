@@ -1,364 +1,231 @@
 using System.Net;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
-public sealed class StoredConnectionTestTests : IDisposable
+// What one connection test answers, and which of it is recorded. A reading is recorded only of the
+// connection that is saved, because the page states it as that connection's.
+public sealed class StoredConnectionTestTests
 {
-    private const string StoredAddress = "http://whisparr:6969";
-    private const string HeldAddress = "http://whisparr-moved:6969";
-    private const string StoredKey = "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f";
     private static readonly DateTimeOffset Reached = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
+
     private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly ExtensionTables _tables = new();
-
-    public void Dispose() => _tables.Dispose();
-
     [Fact]
-    public async Task ASuccessfulStoredTestRecordsTheVersionAndWhenTheInstanceAnswered()
+    public async Task ATestOfTheSavedConnectionRecordsTheVersionAndWhenWhisparrAnswered()
     {
-        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
-        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
-        var runner = NewRunner(instance, options, KeyPort());
+        await using var host = await StartAsync();
+        host.Whisparr.SystemStatus["version"] = "5.0.0.321";
 
-        var view = await runner.TestStoredAsync(TestCt);
+        var view = await TestAsync(host);
 
-        Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
-        var call = Assert.Single(instance.Calls);
-        Assert.Equal(new Uri("http://whisparr:6969/api/v5/system/status"), call.Target);
-        Assert.Equal(StoredKey, call.ApiKey);
-
-        var stored = await ConnectionAsync(options);
-        Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Now, stored.LastReachableAtUtc);
+        Assert.Equal((ConnectionFailureKind.Connected, "5.0.0.321"), (view.Kind, view.Version));
+        Assert.Equal(("5.0.0.321", Now), await RecordedAsync(host));
+        var sent = Assert.Single(host.Whisparr.Requests);
+        Assert.Equal(WhisparrDouble.Address + "/api/v5/system/status", sent.Address.AbsoluteUri);
+        Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey);
     }
 
-    // Every outbound request resolves its address from the row that holds the key, so the stored
-    // test has to probe that address as well. A blob address left behind by a save that moved the
-    // instance names a connection nothing sends to, and a success against it would be read as one.
+    // The reader may only be considering what is typed in the form.
     [Fact]
-    public async Task TheStoredTestProbesTheAddressHeldWithTheKey()
+    public async Task ATestOfAnotherAddressRecordsNothing()
     {
-        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
-        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
-        var held = _tables.Holding(HeldAddress, StoredKey).Credentials;
+        await using var host = await StartAsync();
+        host.Whisparr.Answering = sent => sent.Address.AbsolutePath == "/other/api/v5/system/status"
+            ? WhisparrDouble.Json(HttpStatusCode.OK, """{"appName":"Whisparr","version":"5.9.9.9999"}""")
+            : null;
 
-        await NewRunner(instance, options, held).TestStoredAsync(TestCt);
+        var view = await TestAsync(host, WhisparrDouble.Address + "/other", "another-key");
 
-        var call = Assert.Single(instance.Calls);
-        Assert.Equal(new Uri("http://whisparr-moved:6969/api/v5/system/status"), call.Target);
-        Assert.Equal(StoredKey, call.ApiKey);
+        Assert.Equal((ConnectionFailureKind.Connected, "5.9.9.9999"), (view.Kind, view.Version));
+        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
     }
 
-    // A transient test describes an instance the user may only be considering, so a success there
-    // is not a reading of the stored one.
+    // It did reach the saved instance, with what may be another key.
     [Fact]
-    public async Task ASuccessfulTransientTestLeavesTheRecordedVersionAlone()
+    public async Task ATestOfTheSavedAddressAsTypedRecordsOnlyThatWhisparrAnswered()
     {
-        var options = await SeededAsync("5.0.0.320", Reached);
-        var runner = NewRunner(StatusRecordingHandler.Reporting("5.9.9.9999"), options, KeyPort());
+        await using var host = await StartAsync();
+        host.Whisparr.SystemStatus["version"] = "5.0.0.321";
 
-        await runner.TestTransientAsync("http://whisparr-somewhere-else:6969", "another-key", TestCt);
+        await TestAsync(host, "  HTTP://WHISPARR:6969/ ", WhisparrDouble.ApiKey);
 
-        var stored = await ConnectionAsync(options);
-        Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Reached, stored.LastReachableAtUtc);
+        Assert.Equal(("5.0.0.320", Now), await RecordedAsync(host));
     }
 
-    // A transient test aimed at the stored address did reach the stored instance, so reachability
-    // is true of it. It still read no version of the stored connection.
-    [Fact]
-    public async Task ATransientTestOfTheStoredAddressRecordsReachabilityOnly()
-    {
-        var options = await SeededAsync("5.0.0.320", Reached);
-        var runner = NewRunner(StatusRecordingHandler.Reporting("5.9.9.9999"), options, KeyPort());
-
-        await runner.TestTransientAsync(StoredAddress + "/", "a-key-typed-in-the-field", TestCt);
-
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(Now, stored.LastReachableAtUtc);
-        Assert.Equal("5.0.0.320", stored.RecordedVersion);
-    }
-
-    // An instance that turned the key down was still reached, so the two recorded lines differ.
-    [Fact]
-    public async Task ARejectedKeyRecordsReachabilityAndLeavesTheVersionReading()
-    {
-        var options = await SeededAsync("5.0.0.320", Reached);
-        var runner = NewRunner(StatusRecordingHandler.RejectingTheKey(), options, KeyPort());
-
-        var view = await runner.TestStoredAsync(TestCt);
-
-        Assert.Equal(ConnectionFailureKind.KeyRejected, view.Kind);
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(Now, stored.LastReachableAtUtc);
-        Assert.Equal("5.0.0.320", stored.RecordedVersion);
-    }
-
-    [Fact]
-    public async Task AnInstanceThatAnsweredNothingRecordsNothing()
-    {
-        var options = await SeededAsync("5.0.0.320", Reached);
-        var runner = NewRunner(StatusRecordingHandler.ReachingNothing(), options, KeyPort());
-
-        await runner.TestStoredAsync(TestCt);
-
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(Reached, stored.LastReachableAtUtc);
-    }
-
-    [Fact]
-    public async Task AnUnsetAddressRefusesByNamingTheAddressAndMakesNoRequest()
-    {
-        var options = await SeededAsync(null, null);
-        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
-
-        // The row holds the key alone, which is the only way an address can be unset.
-        var view = await NewRunner(instance, options, _tables.Holding("", StoredKey).Credentials)
-            .TestStoredAsync(TestCt);
-
-        Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
-        Assert.Equal(ConnectionSetting.Address, view.MissingSetting);
-        Assert.Empty(instance.Calls);
-    }
-
-    [Fact]
-    public async Task NothingStoredRefusesByNamingTheAddressAndMakesNoRequest()
-    {
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
-
-        var view = await NewRunner(instance, options, _tables.Credentials)
-            .TestStoredAsync(TestCt);
-
-        Assert.Equal(ConnectionSetting.Address, view.MissingSetting);
-        Assert.Empty(instance.Calls);
-    }
-
-    // The control is the configured pair sent through the same runner afterwards, so the empty call
-    // log is evidence rather than the only thing the case could report.
-    [Fact]
-    public async Task ATransientTestOfAnUnconfiguredPairSendsNothing()
-    {
-        var options = await SeededAsync(null, null);
-        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
-        var runner = NewRunner(instance, options, KeyPort());
-
-        var view = await runner.TestTransientAsync(" ", " ", TestCt);
-
-        Assert.Empty(instance.Calls);
-        Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
-
-        Assert.Equal(
-            ConnectionFailureKind.Connected,
-            (await runner.TestTransientAsync(StoredAddress, StoredKey, TestCt)).Kind);
-        Assert.Single(instance.Calls);
-    }
-
-    // Clearing the key leaves the address stored beside a blank one.
+    // Whisparr answers a wrong key with no content type, and an address that is not Whisparr's can
+    // answer any path with a page.
     [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task AnUnsetKeyRefusesByNamingTheKeyAndMakesNoRequest(string key)
+    [InlineData(401, null, "", ConnectionFailureKind.KeyRejected)]
+    [InlineData(200, "text/html", "<html></html>", ConnectionFailureKind.NotTheWhisparrApi)]
+    [InlineData(
+        200, "application/json", """{"appName":"Whisparr","version":"3.3.8.1097"}""",
+        ConnectionFailureKind.VersionNotManaged)]
+    public async Task AnAnswerThatIsNoConnectionRecordsOnlyThatSomethingAnswered(
+        int status, string? contentType, string body, ConnectionFailureKind kind)
     {
-        var options = await SeededAsync(null, null);
-        var instance = StatusRecordingHandler.Reporting("5.0.0.320");
+        await using var host = await StartAsync();
+        host.Whisparr.Answering = _ =>
+        {
+            var answer = new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(body) };
+            answer.Content.Headers.ContentType = contentType is null ? null : new(contentType);
+            return answer;
+        };
 
-        var view = await NewRunner(instance, options, _tables.Holding(StoredAddress, key).Credentials)
-            .TestStoredAsync(TestCt);
+        Assert.Equal(kind, (await TestAsync(host)).Kind);
 
-        Assert.Equal(ConnectionFailureKind.NotConfigured, view.Kind);
-        Assert.Equal(ConnectionSetting.ApiKey, view.MissingSetting);
-        // The echoed address is the rebuilt form, which is what drops any credentials embedded in it.
-        Assert.Equal(StoredAddress + "/", view.Address);
-        Assert.Empty(instance.Calls);
+        Assert.Equal(("5.0.0.320", Now), await RecordedAsync(host));
+    }
+
+    [Fact]
+    public async Task ATestThatReachesNothingRecordsNothing()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Unreachable = true;
+
+        Assert.Equal(ConnectionFailureKind.Unreachable, (await TestAsync(host)).Kind);
+
+        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
+    }
+
+    // Clearing the key leaves the address saved beside a blank one.
+    [Theory]
+    [InlineData(null, null, ConnectionSetting.Address, null)]
+    [InlineData("", WhisparrDouble.ApiKey, ConnectionSetting.Address, null)]
+    [InlineData(WhisparrDouble.Address, "", ConnectionSetting.ApiKey, WhisparrDouble.Address + "/")]
+    [InlineData(WhisparrDouble.Address, "   ", ConnectionSetting.ApiKey, WhisparrDouble.Address + "/")]
+    public async Task ASavedConnectionThatIsNotWholeNamesWhatIsMissingAndSendsNothing(
+        string? address, string? key, ConnectionSetting missing, string? shown)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync(connected: address is not null);
+        await using (var db = host.NewContext())
+        {
+            await db.Set<WhisparrCredentialEntity>().ExecuteUpdateAsync(
+                row => row.SetProperty(saved => saved.Address, address).SetProperty(saved => saved.ApiKey, key),
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(ConnectionTestView.NotConfigured(missing, shown), await TestAsync(host));
+
+        Assert.Empty(host.Whisparr.Requests);
     }
 
     [Theory]
-    [InlineData(StoredAddress, StoredAddress + "/", true)]
-    [InlineData(StoredAddress, "HTTP://WHISPARR:6969", true)]
-    [InlineData(StoredAddress, "  " + StoredAddress + "  ", true)]
+    [InlineData("file:///etc/passwd", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
+    [InlineData("ftp://whisparr:6969", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
+    [InlineData("whisparr:6969", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
+    [InlineData("not an address", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
+    [InlineData("", WhisparrDouble.ApiKey, ConnectionSetting.Address)]
+    [InlineData(WhisparrDouble.Address, "", ConnectionSetting.ApiKey)]
+    public async Task ATypedConnectionNoRequestCanBeSentToSendsNone(
+        string address, string key, ConnectionSetting missing)
+    {
+        await using var host = await StartAsync();
+
+        var view = await TestAsync(host, address, key);
+
+        Assert.Equal((ConnectionFailureKind.NotConfigured, missing), (view.Kind, view.MissingSetting!.Value));
+        Assert.Empty(host.Whisparr.Requests);
+    }
+
+    // Two addresses are the saved one in another spelling, and neither discards a reading.
+    [Theory]
     [InlineData("http://whisparr:80", "http://whisparr/", true)]
     [InlineData("https://whisparr.example/base", "https://whisparr.example:443/base/", true)]
     [InlineData("http://whisparr", "https://whisparr", false)]
-    [InlineData(StoredAddress, StoredAddress + ":6970", false)]
-    [InlineData(StoredAddress, "https://whisparr-other:6969", false)]
-    public void AnotherSpellingOfOneAddressIsNotAChangeOfAddress(
-        string stored, string typed, bool same)
+    [InlineData("http://whisparr:6969", "http://whisparr:6970", false)]
+    [InlineData("http://whisparr:6969", "http://whisparr-other:6969", false)]
+    public void AnotherSpellingOfOneAddressIsNotAChangeOfAddress(string stored, string typed, bool same)
         => Assert.Equal(same, ConnectionTester.IsSameAddress(stored, typed));
 
-    // The competing writer is the production secret-position write. It lands on the connection
-    // record this path read before it asked the instance anything.
+    // A delivery records its own reading on the same connection while the test waits for its answer.
     [Fact]
-    public async Task AStoredTestKeepsAWriteCommittedWhileTheProbeWasInFlight()
+    public async Task WhatIsWrittenWhileTheTestWaitsIsKept()
     {
-        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        var instance = StatusRecordingHandler.Reporting(
-            "5.0.0.320",
-            ct => global::WhisparrSync.WhisparrSync.RecordDeliveryAsync(
-                options, gate, CallbackSecretPosition.OutOfBand, null, ct));
-
-        var view = await new ConnectionTestRunner(
-                instance.Tester(),
-                options,
-                gate,
-                KeyPort(),
-                new FixedClock(Now))
-            .TestStoredAsync(TestCt);
-
-        Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(CallbackSecretPosition.OutOfBand, stored.LastCallbackSecretPosition);
-        Assert.Equal("5.0.0.320", stored.RecordedVersion);
-        Assert.Equal(Now, stored.LastReachableAtUtc);
-    }
-
-    // Shortening here keeps the one write that records a reading from putting an oversized value
-    // in the settings blob.
-    [Fact]
-    public async Task AnOverLongReportedVersionIsStoredShortened()
-    {
-        var options = await SeededAsync(recordedVersion: null, lastReachableAt: null);
-        var reported = "5." + new string('0', 256);
-        var runner = NewRunner(StatusRecordingHandler.Reporting(reported), options, KeyPort());
-
-        await runner.TestStoredAsync(TestCt);
-
-        var stored = await ConnectionAsync(options);
-        Assert.Equal(64, stored.RecordedVersion?.Length);
-    }
-
-    // A Whisparr of another major answers the same status route, so the refusal rests on the version
-    // the tester reads and reports. The version is echoed so the page can say which build answered.
-    [Theory]
-    [InlineData("3.3.8.1097")]
-    [InlineData("2.2.0.231")]
-    public async Task AWhisparrOfAnotherMajorIsRefusedAsAVersionNotManaged(string version)
-    {
-        var view = await ViewOfAsync(version, "develop", "Whisparr");
-
-        Assert.Equal(ConnectionFailureKind.VersionNotManaged, view.Kind);
-        Assert.Equal(version, view.Version);
-    }
-
-    // An empty name names no application, so the page reports the version rather than an unnamed
-    // other application.
-    [Fact]
-    public async Task AnEmptyApplicationNameNamesNoOtherApplication()
-    {
-        var view = await ViewOfAsync("4.0", "develop", "");
-
-        Assert.Equal(ConnectionFailureKind.VersionNotManaged, view.Kind);
-        Assert.Equal("4.0", view.Version);
-        Assert.Null(view.OtherApplication);
-    }
-
-    // The instance chooses these three readings, so the projection shortens them. The ordinary
-    // document is the control: a projection that dropped all three would satisfy the length
-    // assertions on their own.
-    [Fact]
-    public async Task TheEchoedReadingsAreShortenedWhereTheViewIsProjected()
-    {
-        var overLong = new string('x', 256);
-
-        var shortened = await ViewOfAsync("3." + overLong, overLong, overLong);
-
-        Assert.Equal(64, shortened.Version?.Length);
-        Assert.Equal(64, shortened.Branch?.Length);
-        Assert.Equal(64, shortened.OtherApplication?.Length);
-
-        var ordinary = await ViewOfAsync("5.0.0.320", "develop", "Radarr");
-
-        Assert.Equal("5.0.0.320", ordinary.Version);
-        Assert.Equal("develop", ordinary.Branch);
-        Assert.Equal("Radarr", ordinary.OtherApplication);
-    }
-
-    // The competing writer here is a settings save that moved the address. The probe answered about
-    // the instance the row named when it started, so none of its readings describes the instance
-    // the record now names.
-    [Fact]
-    public async Task AStoredTestWhoseAddressMovedUnderTheProbeRecordsNoneOfWhatItRead()
-    {
-        var options = await SeededAsync(null, null);
-        var credentials = KeyPort();
-        var instance = StatusRecordingHandler.Reporting(
-            "5.0.0.320",
-            ct => credentials.ApplyAsync(CredentialWrite.Keep, HeldAddress, Now, ct));
-
-        var view = await NewRunner(instance, options, credentials).TestStoredAsync(TestCt);
-
-        // The view reports the probe that was made; it is only the record that is withheld.
-        Assert.Equal(ConnectionFailureKind.Connected, view.Kind);
-        var stored = await ConnectionAsync(options);
-        Assert.Null(stored.RecordedVersion);
-        Assert.Null(stored.LastReachableAtUtc);
-    }
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    // Driven through the real tester over the recording client seam, so the projection under test
-    // is the one the route reaches rather than a view a double assembled.
-    private static async Task<ConnectionTestView> ViewOfAsync(
-        string version, string branch, string appName)
-    {
-        var handler = BodyRecordingHandler.Answering(
-            HttpStatusCode.OK,
-            $$"""
-            { "appName": "{{appName}}", "version": "{{version}}", "branch": "{{branch}}" }
-            """);
-        using var http = new HttpClient(handler);
-        WhisparrTransport.Configure(http);
-
-        return await new ConnectionTester(
-                TestWhisparrClient.TransportOver(http, handler),
-                NullLogger<ConnectionTester>.Instance)
-            .TestAsync(StoredAddress, StoredKey, TestCt);
-    }
-
-    private static ConnectionTestRunner NewRunner(
-        StatusRecordingHandler instance,
-        OptionsStore options,
-        CredentialPort credentials)
-        => new(
-            instance.Tester(),
-            options,
-            new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance),
-            credentials,
-            new FixedClock(Now));
-
-    private CredentialPort KeyPort() => _tables.Holding(StoredAddress, StoredKey).Credentials;
-
-    private static async Task<WhisparrSyncConnection> ConnectionAsync(OptionsStore options)
-    {
-        var connection = (await options.LoadAsync(TestCt)).Connection;
-        Assert.NotNull(connection);
-        return connection;
-    }
-
-    private static async Task<OptionsStore> SeededAsync(
-        string? recordedVersion,
-        DateTimeOffset? lastReachableAt)
-    {
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        await options.SaveAsync(
-            new WhisparrSyncOptions
+        await using var host = await StartAsync();
+        await host.FinishSetupAsync();
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "system/status"))
             {
-                Connection = new WhisparrSyncConnection
-                {
-                    RecordedVersion = recordedVersion,
-                    LastReachableAtUtc = lastReachableAt,
-                },
-            },
-            TestCt);
+                using var delivered = await host.DeliverAsync(new { eventType = "Test" });
+                delivered.EnsureSuccessStatusCode();
+            }
+        };
 
-        return options;
+        await TestAsync(host);
+
+        Assert.Equal(("5.0.0.320", Now), await RecordedAsync(host));
+        Assert.Equal(
+            CallbackSecretPosition.OutOfBand,
+            (await host.StoredOptionsAsync()).Connection!.LastCallbackSecretPosition);
     }
+
+    // The answer is about the instance that was saved when the test began.
+    [Fact]
+    public async Task ATestWhoseAddressIsMovedWhileItWaitsRecordsNothing()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Arriving = _ => host.MoveConnectionAsync("http://whisparr-moved:6969");
+
+        Assert.Equal(ConnectionFailureKind.Connected, (await TestAsync(host)).Kind);
+
+        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
+    }
+
+    // Whatever answers chooses these, and one of them is kept with the settings.
+    [Fact]
+    public async Task WhatTheAnswerNamesIsShortened()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.SystemStatus["version"] = "5." + new string('0', 256);
+        host.Whisparr.SystemStatus["branch"] = new string('b', 256);
+
+        var view = await TestAsync(host);
+        host.Whisparr.SystemStatus["appName"] = new string('a', 256);
+        var other = await TestAsync(host);
+
+        Assert.Equal((64, 64), (view.Version!.Length, view.Branch!.Length));
+        Assert.Equal(64, other.OtherApplication!.Length);
+        Assert.Equal(64, (await RecordedAsync(host)).Version!.Length);
+    }
+
+    [Theory]
+    [InlineData("Radarr", "Radarr")]
+    [InlineData("", null)]
+    [InlineData("whisparr", null)]
+    public async Task AnotherApplicationIsNamedAndOneWithNoNameIsNot(string appName, string? other)
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.SystemStatus["appName"] = appName;
+        host.Whisparr.SystemStatus["version"] = "4.0";
+
+        var view = await TestAsync(host);
+
+        Assert.Equal((ConnectionFailureKind.VersionNotManaged, "4.0", other), (view.Kind, view.Version, view.OtherApplication));
+    }
+
+    // A saved connection that was reached before the case, on another day.
+    private static async Task<WhisparrSyncHost> StartAsync()
+    {
+        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
+        await host.StoreOptionsAsync(new WhisparrSyncOptions
+        {
+            Connection = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320", LastReachableAtUtc = Reached },
+        });
+        return host;
+    }
+
+    private static Task<ConnectionTestView> TestAsync(
+        WhisparrSyncHost host, string? address = null, string? apiKey = null)
+        => host.PostAsync<ConnectionTestView>("connection/test", new { address, apiKey });
+
+    private static async Task<(string? Version, DateTimeOffset? Reached)> RecordedAsync(WhisparrSyncHost host)
+        => (await host.StoredOptionsAsync()).Connection is { } connection
+            ? (connection.RecordedVersion, connection.LastReachableAtUtc)
+            : (null, null);
 }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
@@ -9,10 +10,6 @@ namespace WhisparrSync.Tests.Whisparr;
 // registry, where registering is the test's own callback and can be held open.
 public sealed class GeneratedClientRegistryTests
 {
-    // Long enough that a loaded machine does not report a wait as a hang, short enough that a
-    // genuine hang ends the run rather than blocking it.
-    private static readonly TimeSpan Held = TimeSpan.FromSeconds(30);
-
     private static readonly WhisparrTarget SomePair =
         new(new Uri("http://whisparr:6969"), "0123456789abcdef0123456789abcdef");
 
@@ -29,7 +26,7 @@ public sealed class GeneratedClientRegistryTests
         var registry = new GeneratedClientRegistry(_ =>
         {
             registering.Set();
-            released.Wait(Held);
+            released.Wait(WhisparrSyncHost.Budget);
 
             var services = new ServiceCollection();
             services.AddSingleton<ProviderProbe>();
@@ -40,19 +37,26 @@ public sealed class GeneratedClientRegistryTests
 
         GeneratedClientRegistry.Lease? reached = null;
         ObjectDisposedException? refused = null;
-        var reaching = Task.Run(() =>
-        {
-            try
-            {
-                reached = registry.Reach(SomePair);
-            }
-            catch (ObjectDisposedException caught)
-            {
-                refused = caught;
-            }
-        });
 
-        Assert.True(registering.Wait(Held), "the registration never started");
+        // On a thread of its own, because it is blocked there and the other cases can hold every
+        // thread of the pool.
+        var reaching = Task.Factory.StartNew(
+            () =>
+            {
+                try
+                {
+                    reached = registry.Reach(SomePair);
+                }
+                catch (ObjectDisposedException caught)
+                {
+                    refused = caught;
+                }
+            },
+            TestContext.Current.CancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+
+        Assert.True(registering.Wait(WhisparrSyncHost.Budget), "the registration never started");
         var disposing = Task.Run(registry.Dispose);
         released.Set();
         await Task.WhenAll(reaching, disposing);

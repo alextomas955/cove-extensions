@@ -1,71 +1,53 @@
-using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Identity;
+using System.Net;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Whisparr;
 
-// The second answer always names the other source, so a read answered from what was held and a read
-// sent again give different sources.
+// How often Whisparr is asked which metadata source it takes its scenes from. Each case changes the
+// source between two reads, so a held answer and a new one differ.
 public sealed class MetadataSourcePortTests
 {
-    private static readonly WhisparrBinding Instance = new(new Uri("http://whisparr:6969/"), "a-key");
+    private const string Elsewhere = "http://another-whisparr:6969";
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task ALockedAnswerIsHeldAndNotAskedForAgain()
+    // Whisparr refuses to change a source it has locked.
+    [Theory]
+    [InlineData(true, "StashDB", 1)]
+    [InlineData(false, "ThePornDB", 2)]
+    public async Task ALockedSourceIsAskedForOnceAndAnyOtherOnEachRead(bool locked, string second, int asked)
     {
-        var client = Answering(
-            """{"sceneMetadataSource":"stashDb","locked":true}""",
-            """{"sceneMetadataSource":"tpdb","locked":true}""");
-        var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
+        await using var host = await StartAsync(locked);
 
-        var first = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
-        var second = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
+        Assert.Equal("StashDB", (await ReadAsync(host)).ProviderName);
+        host.Whisparr.MetadataSource["sceneMetadataSource"] = "tpdb";
+        Assert.Equal(second, (await ReadAsync(host)).ProviderName);
 
-        Assert.Equal(MetadataSource.StashDb, first.Source);
-        Assert.Equal(MetadataSource.StashDb, second.Source);
-        Assert.Equal([nameof(IWhisparrClient.ReadMetadataSourceAsync)], client.Verbs);
-    }
-
-    // The instance accepts a change to an unlocked source, so the next request reads it again.
-    [Fact]
-    public async Task AnUnlockedAnswerIsAskedForAgainOnTheNextRead()
-    {
-        var client = Answering(
-            """{"sceneMetadataSource":"stashDb","locked":false}""",
-            """{"sceneMetadataSource":"tpdb","locked":false}""");
-        var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
-
-        var first = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
-        var second = await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
-
-        Assert.Equal(MetadataSource.StashDb, first.Source);
-        Assert.Equal(MetadataSource.ThePornDb, second.Source);
-        Assert.Equal(2, client.Verbs.Count);
+        Assert.Equal(asked, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "config/metadatasource")));
     }
 
     [Fact]
-    public async Task ALockedAnswerIsHeldForItsOwnAddressOnly()
+    public async Task ALockedSourceIsHeldForItsOwnAddressOnly()
     {
-        var client = Answering(
-            """{"sceneMetadataSource":"stashDb","locked":true}""",
-            """{"sceneMetadataSource":"tpdb","locked":true}""");
-        var port = new MetadataSourcePort(NullLogger<MetadataSourcePort>.Instance);
+        await using var host = await StartAsync(locked: true);
+        await ReadAsync(host);
+        host.Whisparr.MetadataSource["sceneMetadataSource"] = "tpdb";
+        host.Whisparr.Answering = sent => sent.Address.ToString() == Elsewhere + "/api/v5/config/metadatasource"
+            ? WhisparrDouble.Json(HttpStatusCode.OK, host.Whisparr.MetadataSource.ToJsonString())
+            : null;
 
-        await port.ReadAsync(TestWhisparrClient.SourceOf(client), Instance, TestCt);
-        var elsewhere = await port.ReadAsync(
-            TestWhisparrClient.SourceOf(client),
-            new WhisparrBinding(new Uri("http://another-whisparr:6969/"), "a-key"),
-            TestCt);
+        await host.MoveConnectionAsync(Elsewhere);
 
-        Assert.Equal(MetadataSource.ThePornDb, elsewhere.Source);
+        Assert.Equal("ThePornDB", (await ReadAsync(host)).ProviderName);
     }
 
-    private static RecordingWhisparrClient Answering(string first, string second)
-        => new RecordingWhisparrClient().Answering(
-            nameof(IWhisparrClient.ReadMetadataSourceAsync),
-            RecordingWhisparrClient.Json(200, first),
-            RecordingWhisparrClient.Json(200, second));
+    private static async Task<WhisparrSyncHost> StartAsync(bool locked)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.MetadataSource["locked"] = locked;
+        await host.Library.StudioAsync(ExampleLibrary.Studio);
+        return host;
+    }
+
+    private static Task<MissingPageView> ReadAsync(WhisparrSyncHost host)
+        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 }

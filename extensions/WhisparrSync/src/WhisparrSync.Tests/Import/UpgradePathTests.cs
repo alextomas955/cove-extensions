@@ -1,177 +1,120 @@
-using Microsoft.Extensions.Logging.Abstractions;
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
-using WhisparrSync.Identity;
-using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The core-level assertions are on the argument the host import seam received, not on how often it
-// was called: passing the existing item's key is the entire difference between a second item and
-// the same item now holding two files, and a call count cannot see it.
+// A second download for a scene that has a file. Whisparr has deleted its earlier file by then.
 public sealed class UpgradePathTests
 {
-    private const string WhisparrRoot = "/whisparr-media";
-    private const string RemoteId = "e1a5c0d2-0000-4000-8000-000000000005";
-    private const long ReportedSize = 10;
+    private const string Root = WhisparrDouble.RootFolder;
 
-    [Fact]
-    public async Task ARedeliveryNamingADifferentFileIsImportedOntoTheItemTheIdentifierNames()
-    {
-        var ingest = new Ingest();
-        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
+    private const string Scene = ExampleLibrary.OtherScene;
 
-        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync("upgrade.mp4"));
-
-        Assert.Equal(("/data/upgrade.mp4", (int?)7), Assert.Single(ingest.Library.Imported));
-    }
-
-    // The control: an identifier naming nothing is imported with no key at all, so the key above is
-    // there because the identifier resolved and not because one is always passed.
-    [Fact]
-    public async Task ARedeliveryWhoseIdentifierNamesNoItemIsImportedAsANewOne()
-    {
-        var ingest = new Ingest();
-
-        Assert.Equal(ImportOutcome.Imported, await ingest.DeliverAsync("first.mp4"));
-
-        Assert.Equal(("/data/first.mp4", (int?)null), Assert.Single(ingest.Library.Imported));
-    }
-
-    // The identifier is authenticated only by the shared secret the callback checks, so attaching a
-    // file to the wrong item on a coincidental match would be a write into the library driven by an
-    // unsigned value.
-    [Fact]
-    public async Task AnIdentifierTwoItemsCarryReachesNoHostImportAndDetachesNothing()
-    {
-        var ingest = new Ingest();
-        ingest.Library.IdentityIsAmbiguous = true;
-        await ingest.StoreAsync(UpgradeBehavior.Replace);
-
-        Assert.Equal(ImportOutcome.RefusedAmbiguousIdentity, await ingest.DeliverAsync("upgrade.mp4"));
-
-        Assert.Empty(ingest.Library.Imported);
-        Assert.Empty(ingest.Library.Detached);
-    }
-
-    [Fact]
-    public async Task ARedeliveryNamingTheSamePathReachesNoHostImportAndDetachesNothing()
-    {
-        var ingest = new Ingest();
-        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-        ingest.Library.Holds("/data/held.mp4", 7);
-        await ingest.StoreAsync(UpgradeBehavior.Replace);
-
-        Assert.Equal(ImportOutcome.AlreadyHeld, await ingest.DeliverAsync("held.mp4"));
-
-        Assert.Empty(ingest.Library.Imported);
-        Assert.Empty(ingest.Library.Detached);
-    }
-
-    // A Cove scan can take the upgrade in as a video of its own before the delivery arrives. Two
-    // videos carrying the identifier would have every later delivery of the scene refused.
-    [Fact]
-    public async Task AnUpgradeAScanGaveItsOwnVideoIsListedAndLeavesTheIdentifierOnOneVideo()
-    {
-        var ingest = new Ingest();
-        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-        ingest.Library.Holds("/data/upgrade.mp4", 9);
-
-        Assert.Equal(ImportOutcome.RefusedHeldByAnotherVideo, await ingest.DeliverAsync("upgrade.mp4"));
-
-        Assert.Empty(ingest.Library.Stamped);
-        Assert.Empty(ingest.Library.Imported);
-        Assert.Equal(
-            ImportRefusalCause.HeldByAnotherVideo,
-            Assert.Single(Assert.Single(
-                (await ingest.StoredAsync()).InstanceSettings.ImportRefusals).NewestPaths).Cause);
-    }
-
-    [Fact]
-    public async Task UnderTheDefaultBehaviourTheSupersededRowIsLeftAttached()
-    {
-        var ingest = new Ingest();
-        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-
-        await ingest.DeliverAsync("upgrade.mp4");
-
-        Assert.Empty(ingest.Library.Detached);
-    }
-
-    // An instance that wrote the earlier file into the library itself deletes that file on an upgrade.
-    // The file in the other folder has the same answer from the disk while its drive is not connected.
-    [Fact]
-    public async Task UnderTheDefaultBehaviourOnlyAFileGoneFromTheFolderOfTheUpgradeIsDetached()
-    {
-        var ingest = new Ingest();
-        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-        ingest.Library.Holds("/data/scene/deleted.mp4", 7);
-        ingest.Library.Holds("/data/scene/kept.mp4", 7);
-        ingest.Library.Holds("/data/elsewhere/unreadable.mp4", 7);
-        ingest.Paths.Present["/data/scene/kept.mp4"] = ReportedSize;
-
-        await ingest.DeliverAsync("scene/upgrade.mp4");
-
-        var detached = Assert.Single(ingest.Library.Detached);
-        Assert.Equal(7, detached.VideoId);
-        Assert.Equal([ingest.Library.Held["/data/scene/deleted.mp4"].FileId], detached.Files);
-    }
-
-    [Fact]
-    public async Task UnderTheOtherBehaviourTheSupersededRowIsDetachedFromTheItem()
-    {
-        var ingest = new Ingest();
-        ingest.Library.ExistingIdentities.Add((7, "https://stashdb.org/graphql", RemoteId));
-        ingest.Library.HeldBefore = [31, 32];
-        await ingest.StoreAsync(UpgradeBehavior.Replace);
-
-        await ingest.DeliverAsync("upgrade.mp4");
-
-        var detached = Assert.Single(ingest.Library.Detached);
-        Assert.Equal(7, detached.VideoId);
-        Assert.Equal([31, 32], detached.Files);
-    }
-
-    [Fact]
-    public async Task AFirstImportDetachesNothingUnderEitherBehaviour()
-    {
-        var ingest = new Ingest();
-        await ingest.StoreAsync(UpgradeBehavior.Replace);
-
-        await ingest.DeliverAsync("first.mp4");
-
-        Assert.Empty(ingest.Library.Detached);
-    }
+    private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed class Ingest
+    // The file in the other folder answers the same as a deleted one while its drive is not connected.
+    // Cove played the deleted one, and never moves off it by itself.
+    [Fact]
+    public async Task ByDefaultOnlyAFileGoneFromTheFolderOfTheUpgradeLeavesTheScene()
     {
-        public FakeStore Store { get; } = new();
+        await using var host = await StartAsync(UpgradeBehavior.Add);
+        var folder = host.LibraryFolder;
+        var scene = await host.Library.SceneAsync(Scene);
+        await host.Library.FileAsync(folder + "/scene/deleted.mp4", scene);
+        await host.AddFileAsync(folder + "/scene/kept.mp4", scene);
+        await host.Library.FileAsync(folder + "/elsewhere/unreadable.mp4", scene);
 
-        public RecordingLibrary Library { get; } = new(reached: true, ["/data"]);
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + "/scene/upgrade.mp4", Now));
 
-        public StubPaths Paths { get; } = new();
+        Assert.Equal(
+            [
+                new(folder + "/elsewhere/unreadable.mp4", scene),
+                new(folder + "/scene/deleted.mp4", null),
+                new(folder + "/scene/kept.mp4", scene),
+                new(folder + "/scene/upgrade.mp4", scene),
+            ],
+            await FilesAsync(host));
+        Assert.Equal(folder + "/scene/upgrade.mp4", await PlayedAsync(host, scene));
+    }
 
-        public Task StoreAsync(UpgradeBehavior behaviour)
-            => new OptionsStore(Store, NullLogger.Instance).SaveAsync(
-                new WhisparrSyncOptions { UpgradeBehavior = behaviour }, Ct);
-
-        public Task<WhisparrSyncOptions> StoredAsync()
-            => new OptionsStore(Store, NullLogger.Instance).LoadAsync(Ct);
-
-        public Task<ImportOutcome> DeliverAsync(string basename)
+    // Cove plays a scene's primary file. Renamer can have renamed the upgrade before the earlier file is
+    // taken off the scene.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("A Title.mp4")]
+    public async Task WithReplaceTheUpgradeIsTheOneFileOfTheSceneAndTheOneCovePlays(string? renamedTo)
+    {
+        await using var host = await StartAsync(UpgradeBehavior.Replace);
+        var folder = host.LibraryFolder;
+        var scene = await host.Library.SceneAsync(Scene);
+        var earlier = await host.AddFileAsync(folder + "/first/earlier.mp4", scene);
+        if (renamedTo is not null)
         {
-            Paths.Present["/data/" + basename] = ReportedSize;
-            return ImportCores.Over(WhisparrRoot, Library, Paths, Store)
-                .IngestAsync(
-                    new ImportCandidate(
-                        MetadataSource.StashDb,
-                        WhisparrRoot + "/" + basename,
-                        ReportedSize,
-                        RemoteId),
-                    Ct);
+            host.Scans.Announcing = file =>
+                host.Library.ChangeAsync<VideoFile>(file, row => row.Basename = renamedTo);
         }
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + "/second/upgrade.mp4", Now));
+
+        var upgrade = folder + "/second/" + (renamedTo ?? "upgrade.mp4");
+        Assert.Equal([new(earlier, null), new(upgrade, scene)], await FilesAsync(host));
+        Assert.Equal(upgrade, await PlayedAsync(host, scene));
+        Assert.Equal(1, (await host.VideoAsync(scene)).FileCount);
+        Assert.True(File.Exists(earlier));
+    }
+
+    [Fact]
+    public async Task WithReplaceAFileThatIsReportedAgainStaysOnItsScene()
+    {
+        await using var host = await StartAsync(UpgradeBehavior.Replace);
+        var delivery = host.Whisparr.Downloads(Scene, Root + "/first/scene.mp4", Now);
+        await host.DeliverTakenAsync(delivery);
+        var files = await host.FilesAsync();
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Equal(files, await host.FilesAsync());
+    }
+
+    // Cove's importer cannot take a file it has on no scene unless it is told which one it is for.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileTakenOffItsSceneGoesBackOnItOrIsListedWhereNoSceneIsKnown(bool known)
+    {
+        await using var host = await StartAsync(UpgradeBehavior.Replace);
+        var folder = host.LibraryFolder;
+        var delivery = host.Whisparr.Downloads(Scene, Root + "/first/scene.mp4", Now);
+        await host.Library.FileAsync(folder + "/first/scene.mp4");
+        var scene = known ? await host.Library.SceneAsync(Scene) : (int?)null;
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Equal([new(folder + "/first/scene.mp4", scene)], await FilesAsync(host));
+        Assert.Equal(
+            known ? [] : [("", Root + "/first/scene.mp4", ImportRefusalCause.HeldWithoutScene)],
+            await host.RefusedAsync());
+    }
+
+    private static async Task<WhisparrSyncHost> StartAsync(UpgradeBehavior behavior)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        await host.FinishSetupAsync();
+        await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { UpgradeBehavior = behavior });
+        return host;
+    }
+
+    // Without the file every finished setup starts with.
+    private static async Task<IEnumerable<LibraryFile>> FilesAsync(WhisparrSyncHost host)
+        => (await host.FilesAsync()).Where(file => file.Path != host.LibraryFolder + "/held/scene.mp4");
+
+    private static async Task<string> PlayedAsync(WhisparrSyncHost host, int scene)
+    {
+        await using var db = host.NewContext();
+        return (await db.FindAsync<VideoFile>([(await host.VideoAsync(scene)).PrimaryFileId!.Value], Ct))!.Path;
     }
 }
