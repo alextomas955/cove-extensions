@@ -1,6 +1,6 @@
 {
   "recordedAgainst": "Whisparr 5.0.0.320",
-  "note": "Recorded in this order from an empty instance whose metadata came from a local stub, so every identifier and name is invented. Stack traces, trace identifiers, the quality items and the host's credentials are removed.",
+  "note": "Recorded in this order from an empty instance whose metadata came from a local stub, so every identifier and name is invented. Stack traces, the quality items and the host's credentials are removed. Trace identifiers are replaced by zeros, and the free space by a round number.",
   "answers": [
     {
       "request": "GET /api/v5/config/metadatasource",

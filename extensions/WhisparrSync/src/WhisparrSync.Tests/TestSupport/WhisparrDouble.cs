@@ -61,8 +61,9 @@ internal sealed class WhisparrDouble : HttpMessageHandler
     private static readonly ConcurrentDictionary<(string Request, int? Status), string> Texts = new();
 
     private static readonly Lazy<IReadOnlyList<JsonElement>> Answers = new(() =>
-        [.. JsonDocument.Parse(ProbeFixtures.Read(Recorded + "answers.json"))
-            .RootElement.GetProperty("answers").EnumerateArray()]);
+        [.. new[] { "adds-of-held.json", "answers.json" }.SelectMany(recording => JsonDocument
+            .Parse(ProbeFixtures.Read(Recorded + recording))
+            .RootElement.GetProperty("answers").EnumerateArray())]);
 
     private readonly Lock _gate = new();
     private readonly List<SentRequest> _requests = [];
@@ -171,7 +172,10 @@ internal sealed class WhisparrDouble : HttpMessageHandler
         string title = "Example Scene", string date = "2020-01-01")
         => _known[foreignId] = new KnownScene(foreignId, title, date, studioId, performerIds ?? []);
 
-    /// <summary>Adds the scene to this instance, as an earlier add would have.</summary>
+    /// <summary>
+    /// Adds the scene to this instance, as an earlier add would have. What it names and this instance
+    /// does not hold comes with it: the studio unmonitored, and each performer unmonitored and hidden.
+    /// </summary>
     public JsonObject Holds(KnownScene scene, bool monitored = true)
     {
         var row = Captured("POST movie").AsObject();
@@ -184,10 +188,21 @@ internal sealed class WhisparrDouble : HttpMessageHandler
         row["releaseDate"] = scene.Date + "T00:00:00Z";
         row["studioForeignId"] = scene.StudioId;
         row["performerForeignIds"] = new JsonArray([.. scene.PerformerIds.Select(id => (JsonNode)id)]);
+        row["performerNames"] = new JsonArray([.. scene.PerformerIds.Select(_ => (JsonNode)"Example Performer")]);
         row["monitored"] = monitored;
         row["rootFolderPath"] = RootFolder;
         MoveTo(row, $"{RootFolder}/scenes/{scene.Title} [{scene.ForeignId}]");
         Scenes.Add(row);
+        if (scene.StudioId is { } studioId && Find(Studios, studioId) is null)
+        {
+            HoldsStudio(studioId, monitored: false);
+        }
+
+        foreach (var performerId in scene.PerformerIds.Where(id => Find(Performers, id) is null))
+        {
+            HoldsPerformer(performerId, monitored: false)["visibility"] = "hidden";
+        }
+
         return row;
     }
 
@@ -324,32 +339,12 @@ internal sealed class WhisparrDouble : HttpMessageHandler
     {
         if (sent.Is(HttpMethod.Post, route))
         {
-            var body = sent.Json!.AsObject();
-            var foreignId = Text(body, "foreignId")!;
-
-            // An add of an entity it already holds answers as the first one did.
-            var row = Find(held, foreignId)
-                ?? HoldsEntity(held, "POST " + route, foreignId, monitored: true);
-            Apply(row, body);
-            Synced(refresh, ids, Id(row));
-            return Created(row);
+            return AddEntity(sent.Json!.AsObject(), route, held, ids, refresh);
         }
 
         if (sent.Is(HttpMethod.Put, route + "/editor"))
         {
-            var body = sent.Json!.AsObject();
-            var asked = body[ids]!.AsArray().Select(id => id!.GetValue<int>()).ToList();
-            var missing = asked.Find(id => held.TrueForAll(row => Id(row) != id));
-            if (missing != 0)
-            {
-                return Json(
-                    HttpStatusCode.NotFound,
-                    Captured("PUT studio/editor", 404).ToJsonString().Replace("9999", Spelled(missing), StringComparison.Ordinal));
-            }
-
-            var changed = held.Where(row => asked.Contains(Id(row))).ToList();
-            changed.ForEach(row => Apply(row, body));
-            return Accepted(ListOf(changed));
+            return EditEntities(sent.Json!.AsObject(), held, ids);
         }
 
         if (sent.Is(HttpMethod.Post, route + "/list"))
@@ -371,6 +366,53 @@ internal sealed class WhisparrDouble : HttpMessageHandler
         return parts is [_, _, "works"]
             ? Ok(AsWorks(Scenes.Where(scene => Links(scene[link], parts[1]))))
             : Ok(named);
+    }
+
+    private HttpResponseMessage AddEntity(
+        JsonObject body, string route, List<JsonObject> held, string ids, string refresh)
+    {
+        var foreignId = Text(body, "foreignId")!;
+        var already = Find(held, foreignId);
+        if (already is not null && Text(already, "visibility") == "visible")
+        {
+            return route == "studio"
+                ? Created(already)
+                : Json(HttpStatusCode.Conflict, Captured("POST performer", 409).ToJsonString());
+        }
+
+        var row = already ?? HoldsEntity(held, "POST " + route, foreignId, monitored: true);
+        Apply(row, body);
+        row["visibility"] = "visible";
+        if (already is null || Flag(row, "monitored"))
+        {
+            Synced(refresh, ids, Id(row));
+        }
+
+        return Created(row);
+    }
+
+    private static HttpResponseMessage EditEntities(JsonObject body, List<JsonObject> held, string ids)
+    {
+        var asked = body[ids]!.AsArray().Select(id => id!.GetValue<int>()).ToList();
+        var missing = asked.Find(id => held.TrueForAll(row => Id(row) != id));
+        if (missing != 0)
+        {
+            return Json(
+                HttpStatusCode.NotFound,
+                Captured("PUT studio/editor", 404).ToJsonString().Replace("9999", Spelled(missing), StringComparison.Ordinal));
+        }
+
+        var changed = held.Where(row => asked.Contains(Id(row))).ToList();
+        foreach (var row in changed)
+        {
+            Apply(row, body);
+            if (Flag(row, "monitored"))
+            {
+                row["visibility"] = "visible";
+            }
+        }
+
+        return Accepted(ListOf(changed));
     }
 
     private HttpResponseMessage? SceneRoutes(SentRequest sent)
@@ -541,8 +583,9 @@ internal sealed class WhisparrDouble : HttpMessageHandler
             _ => ([], "", false),
         };
 
+        // A scene it adds brings the performers it credits, into the list read here.
         foreach (var entity in held.Where(row => Flag(row, "monitored")
-            && body[ids]!.AsArray().Any(id => id!.GetValue<int>() == Id(row))))
+            && body[ids]!.AsArray().Any(id => id!.GetValue<int>() == Id(row))).ToList())
         {
             var foreignId = Text(entity, "foreignId")!;
             foreach (var scene in _known.Values.Where(known => Find(Scenes, known.ForeignId) is null
@@ -579,11 +622,12 @@ internal sealed class WhisparrDouble : HttpMessageHandler
     private JsonObject HoldsEntity(
         List<JsonObject> held, string captured, string foreignId, bool monitored)
     {
-        var row = Captured(captured).AsObject();
+        var row = Find(held, foreignId) ?? Added(held, Captured(captured).AsObject());
         row["foreignId"] = foreignId;
         row["monitored"] = monitored;
+        row["visibility"] = "visible";
         row["whisparrMonitorNewItems"] = true;
-        return Added(held, row);
+        return row;
     }
 
     // What an add or an edit states is kept, and what it leaves out stays as it was.
