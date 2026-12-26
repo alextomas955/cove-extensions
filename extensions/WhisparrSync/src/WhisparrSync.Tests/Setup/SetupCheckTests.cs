@@ -351,7 +351,14 @@ public sealed class SetupCheckTests
         Assert.Equal(
             Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkRefused) with { Subject = folder },
             Single(reading, SetupCheckKind.LibraryWritable));
-        Assert.Single(host.Log.Lines, line => line.Message.Contains(
+        Assert.Equal(1, Refusals());
+
+        // A save drops the held reading. The check after it meets the same refusal and says it again.
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { });
+        await ReadAsync(host);
+        Assert.Equal(2, Refusals());
+
+        int Refusals() => host.Log.Lines.Count(line => line.Message.Contains(
             $"refused a hard link in {tree}: ", StringComparison.Ordinal));
     }
 

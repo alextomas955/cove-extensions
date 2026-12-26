@@ -188,17 +188,18 @@ public sealed class CallbackBodyTests
     // The type is the caller's own text, so a line break in it would start a line of theirs in the log.
     // Each type is logged once for as long as the process runs, so no other case may send this one.
     [Fact]
-    public async Task AnEventTypeThisProductDoesNotActOnIsLoggedOnOneLine()
+    public async Task AnEventTypeThisProductDoesNotActOnIsLoggedOnceOnOneLine()
     {
         await using var host = await StartAsync();
         var delivery = Download(host);
         delivery["eventType"] = "Grab\r\n[2099-01-01 ERR] Forged\tline";
 
         await host.DeliverTakenAsync(delivery);
+        await host.DeliverTakenAsync(delivery);
 
-        Assert.Contains(
-            (LogLevel.Information, "[WhisparrSync] Whisparr sent the event type Grab??[2099-01-01 ERR] Forged?line, which this product does not act on"),
-            host.Log.Lines);
+        Assert.Equal(
+            [(LogLevel.Information, "[WhisparrSync] Whisparr sent the event type Grab??[2099-01-01 ERR] Forged?line, which this product does not act on")],
+            host.Log.Lines.Where(line => line.Message.Contains("sent the event type", StringComparison.Ordinal)));
     }
 
     private static Task<WhisparrSyncHost> StartAsync()
