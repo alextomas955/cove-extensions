@@ -45,27 +45,27 @@ internal sealed class NotificationPort(
     // The registration is found again by this name first, so changing it leaves the old registration
     // in place and delivering, and creates a second. The instance does not refuse a second entry
     // under this name when the address matches, so its callers register one at a time.
-    internal const string RegistrationName = "Cove Whisparr Sync";
+    private const string RegistrationName = "Cove Whisparr Sync";
 
     private const string FieldsMember = "fields";
 
-    internal const string UrlField = "url";
+    private const string UrlField = "url";
 
-    internal const string MethodField = "method";
+    private const string MethodField = "method";
 
     // The Webhook connection's list-of-headers field, which carries the secret as a custom request
     // header.
-    internal const string HeadersField = "headers";
+    private const string HeadersField = "headers";
 
     // The schema's select value for POST.
-    internal const int PostMethod = 1;
+    private const int PostMethod = 1;
 
-    internal const string WebhookImplementation = "Webhook";
+    private const string WebhookImplementation = "Webhook";
 
     // The property name and error code a duplicate-name refusal reports.
-    internal const string DuplicateNameProperty = "Name";
+    private const string DuplicateNameProperty = "Name";
 
-    internal const string DuplicateNameErrorCode = "PredicateValidator";
+    private const string DuplicateNameErrorCode = "PredicateValidator";
 
     // A trigger the instance raises on its own schedule says nothing about its library, so those are
     // left off. Everything else the instance's own schema declares is subscribed.
@@ -79,9 +79,9 @@ internal sealed class NotificationPort(
 
     // What a test that got no answer within the transport's bound reports, and a connection the
     // instance found nothing at.
-    internal const string NoAnswer = "no answer";
+    private const string NoAnswer = "no answer";
 
-    internal const string ConnectionRefused = "the connection was refused";
+    private const string ConnectionRefused = "the connection was refused";
 
     // The prefixes the instance puts before the failure a webhook test met. They name the test, not
     // the failure.

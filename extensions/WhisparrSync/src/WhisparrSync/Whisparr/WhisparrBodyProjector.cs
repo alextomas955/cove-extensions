@@ -16,26 +16,26 @@ namespace WhisparrSync.Whisparr;
 // value answers a raw database message, not a validation failure. Both are always present.
 internal static class WhisparrBodyProjector
 {
-    internal const bool NoAcquisition = false;
+    private const bool NoAcquisition = false;
 
     // The spelling the instance was measured accepting an add-time date gate in. It reads the same
     // value back in a date-only spelling, so a later comparison compares dates, not strings.
-    internal const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+    private const string AfterDateFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     // How the editor resource spells a gate to remove.
     private const string NoDateGate = "";
 
     // The three search commands are the verbs that download.
-    internal const string StudiosSearchCommand = "StudiosSearch";
+    private const string StudiosSearchCommand = "StudiosSearch";
 
-    internal const string PerformersSearchCommand = "PerformersSearch";
+    private const string PerformersSearchCommand = "PerformersSearch";
 
     // The spelling the instance was measured accepting, together with the id-array member below
     // that it honours. A name the instance does not register is refused outright, and an id
     // member it does not declare is dropped, leaving the command to run over nothing.
-    internal const string ScenesSearchCommand = "MoviesSearch";
+    private const string ScenesSearchCommand = "MoviesSearch";
 
-    internal const string SceneIdsProperty = "movieIds";
+    private const string SceneIdsProperty = "movieIds";
 
     internal const string RefreshStudiosCommand = "RefreshStudios";
 
@@ -196,11 +196,11 @@ internal static class WhisparrBodyProjector
     // written and no file is moved, and it is what replaces the file record a relocation rewrites
     // without reading: straight after a move the instance reports a file at the old name under the
     // new folder, which is a path nothing holds, and this is the call that corrects it.
-    internal const string RescanSceneCommand = "RescanMovie";
+    private const string RescanSceneCommand = "RescanMovie";
 
     // A scalar id. The command declares no id array: one sent is dropped, and the command then
     // rescans every scene in the library.
-    internal const string RescanSceneIdProperty = "movieId";
+    private const string RescanSceneIdProperty = "movieId";
 
     internal static (string Name, JsonObject Payload) RescanScene(int sceneId)
     {
