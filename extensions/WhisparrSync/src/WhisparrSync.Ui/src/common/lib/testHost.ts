@@ -44,13 +44,15 @@ class ErrorAnswer {
 }
 
 /** What one route can answer: its own success body, or a failure. */
-export type RouteAnswer<M extends Method, Route extends string> = [AnswerOf<M, Route>] extends [
-  never,
-]
-  ? never
-  : AnswerOf<M, Route> | ErrorAnswer;
+export type RouteAnswer<M extends Method, Route extends string> = AnswerOf<M, Route> | ErrorAnswer;
 
 type Reply<Given> = Given | ((call: HostCall) => Given | Promise<Given>);
+
+// `never` for a route the server does not have. A function that never answers gives no value to
+// check, so the route itself has to refuse it.
+type RouteReply<M extends Method, Route extends string> = [AnswerOf<M, Route>] extends [never]
+  ? never
+  : Reply<RouteAnswer<M, Route>>;
 
 type AnyAnswer = Answer | ErrorAnswer;
 
@@ -68,7 +70,7 @@ export const hostCalls: HostCall[] = [];
 export function onRoute<M extends Method, Route extends string>(
   method: M,
   route: Route,
-  reply: Reply<RouteAnswer<M, Route>>,
+  reply: RouteReply<M, Route>,
 ): void;
 export function onRoute(method: string, route: string, reply: Reply<AnyAnswer>): void {
   scripted.set(`${method} ${route}`, typeof reply === "function" ? reply : () => reply);
