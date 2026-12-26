@@ -85,6 +85,14 @@ test.each<
     { kind: "warning", sentence: RUN_START_NOT_CONFIRMED },
   ],
   [
+    "a press Cove did not take",
+    { kind: "unanswered", sent: TICKED, notTaken: true },
+    null,
+    null,
+    true,
+    { kind: "error", sentence: RUN_WAS_NOT_STARTED },
+  ],
+  [
     "a press Cove's setup stopped",
     { kind: "refused", sent: TICKED, by: "setup" },
     null,

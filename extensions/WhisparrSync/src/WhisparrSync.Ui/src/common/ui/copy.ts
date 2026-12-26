@@ -94,7 +94,7 @@ export const NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES =
 /** The monitor verb at the wider scope, named for what it does with what Whisparr already lists. */
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
-/** Cove answered a press that starts a job, and the answer names no job. */
+/** Cove answered a press that starts a job, and started none. */
 export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Try again.";
 
 /** The same press with no answer. The job can still run. */

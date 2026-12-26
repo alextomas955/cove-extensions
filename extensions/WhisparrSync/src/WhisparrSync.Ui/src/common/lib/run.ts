@@ -9,6 +9,7 @@ import {
   RUN_RESULT_NOT_READ,
   RUN_START_NOT_CONFIRMED,
   RUN_WAS_CANCELLED,
+  RUN_WAS_NOT_STARTED,
 } from "../ui/copy";
 import type { FailedPress } from "./pressLogic";
 
@@ -17,8 +18,9 @@ export function startFailure(press: FailedPress<unknown>): {
   readonly kind: "error" | "warning";
   readonly sentence: string;
 } {
-  return press.kind === "refused"
-    ? { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] }
+  if (press.kind === "refused") return { kind: "error", sentence: PRESS_WAS_REFUSED[press.by] };
+  return press.notTaken === true
+    ? { kind: "error", sentence: RUN_WAS_NOT_STARTED }
     : { kind: "warning", sentence: RUN_START_NOT_CONFIRMED };
 }
 

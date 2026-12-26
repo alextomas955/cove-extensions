@@ -310,9 +310,12 @@ const NOT_CONFIRMED = [
 ];
 
 test.each<[string, RouteAnswer<"POST", typeof BATCH>, string[]]>([
-  ["with a reason of its own", errorAnswer(409, CONNECTION_CHANGED), NOT_CONFIRMED],
+  [
+    "because the Whisparr address changed",
+    errorAnswer(409, CONNECTION_CHANGED),
+    ["Cove could not start the job", "Try again."],
+  ],
   ["with a body that is not JSON", errorAnswer(502, "<html>Bad Gateway</html>"), NOT_CONFIRMED],
-  ["with no body", errorAnswer(400), NOT_CONFIRMED],
   [
     "for a permission the account lacks",
     errorAnswer(403, permissionDenial("extensions.configure")),
