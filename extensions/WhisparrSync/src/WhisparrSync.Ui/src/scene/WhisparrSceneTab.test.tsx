@@ -14,6 +14,7 @@ import {
 } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import type { Sent } from "../common/lib/testRoutes";
 import {
   jobStatus,
   permissionDenial,
@@ -35,7 +36,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
+function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
   return sceneDetail({ state: "monitored", ...overrides });
 }
 
@@ -43,7 +44,10 @@ function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
   return { refusal: "none", searchIsWithWhisparr: false, ...overrides };
 }
 
-async function mount(answered: SceneDetailView, setup = createSetupQueryClient()): Promise<void> {
+async function mount(
+  answered: Sent<SceneDetailView>,
+  setup = createSetupQueryClient(),
+): Promise<void> {
   onRoute("GET", "scene/1", answered);
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, setup));
   await screen.findByText(STATE_VOCABULARY[answered.state].label);

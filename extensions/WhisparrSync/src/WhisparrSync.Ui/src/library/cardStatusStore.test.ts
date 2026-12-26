@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { LibraryCardReading, LibraryStatusView } from "../wire";
 import { callsTo, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
 
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 
@@ -45,7 +46,7 @@ afterEach(() => {
   releases = [];
 });
 
-function answering(view: Partial<LibraryStatusView>): void {
+function answering(view: Partial<Sent<LibraryStatusView>>): void {
   onRoute("POST", STATUS, libraryStatus({ kind: "studio", ...view }));
 }
 
@@ -69,7 +70,7 @@ test("a row carrying no reading answers null, which is a card with no badge", as
 });
 
 test("a row carrying a reading answers it unchanged", async () => {
-  const reading: LibraryCardReading = { state: "monitored" };
+  const reading: Sent<LibraryCardReading> = { state: "monitored", inLibrary: null };
   answering({ rows: [{ coveId: 2, reading }], refusal: "none" });
 
   register(2);
@@ -81,7 +82,7 @@ test("a row carrying a reading answers it unchanged", async () => {
 test("one request carries every card registered in the same tick", async () => {
   answering({
     rows: [
-      { coveId: 3, reading: { state: "notAdded" } },
+      { coveId: 3, reading: { state: "notAdded", inLibrary: null } },
       { coveId: 4, reading: null },
     ],
     refusal: "none",
@@ -169,7 +170,7 @@ test("a page whose cards all answered states no reason after a page that failed"
   releases = [];
 
   answering({
-    rows: [{ coveId: 501, reading: { state: "monitored" } }],
+    rows: [{ coveId: 501, reading: { state: "monitored", inLibrary: null } }],
     refusal: "none",
   });
   register(501);
@@ -189,7 +190,7 @@ function truncatingAt(perPage: number, refusal: LibraryStatusView["refusal"] = "
       kind: "studio",
       rows: answered.map((coveId) => ({
         coveId,
-        reading: { state: "monitored" },
+        reading: { state: "monitored", inLibrary: null },
       })),
       refusal,
       moreNotAnswered: answered.length < asked.length,

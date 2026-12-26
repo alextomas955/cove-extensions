@@ -25,6 +25,7 @@ import {
   YEAR,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
+import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMissingPageQueryKey,
@@ -179,7 +180,7 @@ vi.mock("@cove/runtime/components", async (importOriginal) => ({
 
 const { WhisparrMissingTab } = await import("./MissingTab");
 
-const CARD = missingCard();
+const CARD = missingCard({ title: "A scene the library does not hold" });
 const copy = await import("../common/ui/copy");
 
 /** The line above the cards while Whisparr can still be adding the studio's scenes. */
@@ -203,14 +204,18 @@ afterEach(() => {
 });
 
 function tabOver(
-  view: MissingPageView,
+  view: Sent<MissingPageView>,
   scope: MonitorScope = "allScenes",
   address = "/studios/7",
   setup: SetupCheckView = SETUP_READY,
   access: AccessView = FULL_ACCESS,
 ) {
   onRoute("GET", "entity/studio/7/missing", view);
-  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ monitored: true, scope }));
+  onRoute(
+    "GET",
+    "entity/studio/7/monitoring",
+    monitoringView({ monitored: true, scope, readsCatalogue: true }),
+  );
   window.history.replaceState({}, "", address);
   render(
     withQueryClient(<WhisparrMissingTab entityId={7} />, createSetupQueryClient(setup, access)),
@@ -498,7 +503,9 @@ test("says only new releases are followed and how to get the older scenes, under
 });
 
 test("says the source has no scenes, rather than that every scene is owned, when it counts none", async () => {
-  tabOver(missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 0 }));
+  tabOver(
+    missingPage({ instanceCatalogueCount: 0, providerCatalogueCount: 0, providerName: "a source" }),
+  );
 
   expect(
     await screen.findByText(
@@ -508,7 +515,7 @@ test("says the source has no scenes, rather than that every scene is owned, when
 });
 
 test("alerts that the list could not be read when Whisparr did not answer, rather than that every scene is owned", async () => {
-  tabOver(missingPage({ refusal: "whisparrCatalogueNotRead" }));
+  tabOver(missingPage({ refusal: "whisparrCatalogueNotRead", providerName: "a source" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.",
@@ -546,7 +553,7 @@ test.each([
 test("while a search is read, its count is not stated and no page of it is asked for", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 412 }));
-  const answer = Promise.withResolvers<MissingPageView>();
+  const answer = Promise.withResolvers<Sent<MissingPageView>>();
   onRoute("GET", MISSING, (call) =>
     call.query.get("q") === "sea"
       ? answer.promise
@@ -693,7 +700,13 @@ test("a refused read after a page landed takes away the pager and the gap line t
 // Whisparr lists a studio's own scenes and never its sub-studios', so an empty list is the reader
 // owning all of them and no setting would add more.
 test("says every scene is owned when a studio has nothing missing", async () => {
-  tabOver(missingPage({ instanceCatalogueCount: 12, providerCatalogueCount: 12 }));
+  tabOver(
+    missingPage({
+      instanceCatalogueCount: 12,
+      providerCatalogueCount: 12,
+      providerName: "a source",
+    }),
+  );
 
   expect(
     await screen.findByText("You own every scene a source has for this studio."),
@@ -768,7 +781,7 @@ function selectionBar(): HTMLElement {
 
 test("a run that was not started says why in the selection bar, and above the cards once nothing is ticked", async () => {
   const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1, providerName: "a source" }));
   onRoute("POST", `${MISSING}/bulk-monitor`, SOURCE_UNREACHABLE);
 
   await monitorTheSelection(user);
@@ -812,7 +825,9 @@ test("a run that left scenes unchanged says how many in the selection bar, which
 const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
 
 // The studio's list, which holds one more scene without its year filter than with it.
-function tabFilteredTo2024(wholeList: () => MissingPageView | Promise<MissingPageView>): void {
+function tabFilteredTo2024(
+  wholeList: () => Sent<MissingPageView> | Promise<Sent<MissingPageView>>,
+): void {
   tabOver(missingPage(), "allScenes", "/studios/7?wsmFilters=year%3A2024");
   onRoute("GET", MISSING, (call) =>
     call.query.has("filters")
@@ -833,7 +848,7 @@ const WHOLE_LIST = missingPage({
 
 test("Monitor all listed waits for the list a cleared filter asks for, then confirms its count", async () => {
   const user = userEvent.setup();
-  const answer = Promise.withResolvers<MissingPageView>();
+  const answer = Promise.withResolvers<Sent<MissingPageView>>();
   tabFilteredTo2024(() => answer.promise);
   await screen.findByText(CARD.title);
 

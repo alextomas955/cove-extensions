@@ -118,7 +118,7 @@ test("a reason from a list page the reader has left is not stated on the next on
     "POST",
     "library/video/status",
     libraryStatus({
-      rows: [{ coveId: 2, reading: { state: "monitored" } }],
+      rows: [{ coveId: 2, reading: { state: "monitored", inLibrary: false } }],
     }),
   );
 

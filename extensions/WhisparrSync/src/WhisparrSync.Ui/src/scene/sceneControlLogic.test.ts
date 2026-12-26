@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SceneDetailView, SceneRefusalKind, WhisparrEntityState } from "../wire";
 import { sceneDetail } from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   callerMayNotReach,
@@ -30,8 +31,8 @@ const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
 function view(
   state: WhisparrEntityState,
-  over: Partial<Omit<SceneDetailView, "state">> = {},
-): SceneDetailView {
+  over: Partial<Omit<Sent<SceneDetailView>, "state">> = {},
+): Sent<SceneDetailView> {
   return sceneDetail({ ...over, state });
 }
 

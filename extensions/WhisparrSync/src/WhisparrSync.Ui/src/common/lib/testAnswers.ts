@@ -1,8 +1,9 @@
 /**
  * The server's answers, for the unit tests and for the browser specs.
  *
- * A test passes as an override every value its assertions read, so the defaults here can change
- * without moving any assertion. Node loads this file as it stands, so it imports types only.
+ * The comment on a builder function says what its defaults mean. A test whose assertions read any
+ * other value passes that value itself, so a default can change without moving an assertion. Node
+ * loads this file as it stands, so it imports types only.
  */
 import type {
   AccessView,
@@ -28,6 +29,7 @@ import type {
   WhisparrHealthView,
   WhisparrSyncSettingsView,
 } from "../../wire";
+import type { Sent } from "./testRoutes";
 
 export const WHISPARR_VERSION = "5.0.0.320";
 
@@ -161,10 +163,13 @@ export function bannerOf(...roots: ImportBannerRootLine[]): ImportBannerView {
   return { roots, recordsContained: 0 };
 }
 
-/** The monitoring of a studio Whisparr holds and does not monitor. */
+/**
+ * The monitoring of a studio Whisparr holds and does not monitor, as a change answers it. Only the
+ * monitoring read carries `readsCatalogue` and `whisparrUrl`.
+ */
 export function monitoringView(
-  overrides: Partial<EntityMonitoringView> = {},
-): EntityMonitoringView {
+  overrides: Partial<Sent<EntityMonitoringView>> = {},
+): Sent<EntityMonitoringView> {
   return {
     kind: "studio",
     present: true,
@@ -172,12 +177,15 @@ export function monitoringView(
     refusal: "none",
     scope: null,
     source: null,
+    whisparrUrl: null,
+    readsCatalogue: null,
+    jobId: null,
     ...overrides,
   };
 }
 
 /** A scene Whisparr holds and does not monitor. */
-export function sceneDetail(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
+export function sceneDetail(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
   return {
     refusal: "none",
     state: "unmonitored",
@@ -187,6 +195,8 @@ export function sceneDetail(overrides: Partial<SceneDetailView> = {}): SceneDeta
     profileReadDidNotComplete: false,
     source: null,
     coveFileNotInWhisparr: false,
+    download: null,
+    whisparrUrl: null,
     ...overrides,
   };
 }
@@ -212,11 +222,21 @@ export function jobStatus(
 }
 
 /** The status of the cards one library page asked about. */
-export function libraryStatus(overrides: Partial<LibraryStatusView> = {}): LibraryStatusView {
-  return { kind: "video", rows: [], refusal: "none", ...overrides };
+export function libraryStatus(
+  overrides: Partial<Sent<LibraryStatusView>> = {},
+): Sent<LibraryStatusView> {
+  return {
+    kind: "video",
+    rows: [],
+    refusal: "none",
+    moreNotAnswered: false,
+    source: null,
+    ...overrides,
+  };
 }
 
-export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
+/** A scene the metadata source lists and Whisparr does not hold. */
+export function missingCard(overrides: Partial<Sent<MissingCard>> = {}): Sent<MissingCard> {
   return {
     providerSceneId: "9d1f0e5c-0000-4000-8000-000000000001",
     title: "A scene the library does not hold",
@@ -228,11 +248,14 @@ export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
     performers: [],
     tags: [],
     state: "notAdded",
+    download: null,
+    whisparrUrl: null,
     ...overrides,
   };
 }
 
-export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPageView {
+/** A Missing tab page that was read and lists nothing. */
+export function missingPage(overrides: Partial<Sent<MissingPageView>> = {}): Sent<MissingPageView> {
   return {
     cards: [],
     catalogueSize: 0,

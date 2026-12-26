@@ -5,6 +5,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MARKER_NOT_LINKED, STATE_MONITORED, STATE_STATUS_UNKNOWN } from "../common/ui/copy";
 import { callsTo, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
 import type { LibraryStatusView } from "../wire";
 import {
   WhisparrPerformerCardBadge,
@@ -34,7 +35,10 @@ afterEach(() => {
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
-function answering(rows: LibraryStatusView["rows"], source?: LibraryStatusView["source"]): void {
+function answering(
+  rows: Sent<LibraryStatusView>["rows"],
+  source: LibraryStatusView["source"] = null,
+): void {
   for (const kind of ["studio", "video", "performer"] as const) {
     onRoute("POST", `library/${kind}/status`, libraryStatus({ kind, rows, source }));
   }
@@ -100,7 +104,7 @@ test("a badge sends nothing at all until a reader asks for the badges", async ()
 });
 
 test("the answered reading is drawn on the card, and a row with none says it is not linked", async () => {
-  answering([{ coveId: 7, reading: { state: "monitored" } }]);
+  answering([{ coveId: 7, reading: { state: "monitored", inLibrary: null } }]);
   showBadges();
 
   render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);
@@ -187,7 +191,7 @@ test.each([
 // What the server sends for a card whose batch was dropped or whose read failed: it is on the list,
 // and neither presence nor the monitored flag was established.
 test("a card whose status could not be read draws Unknown, the word the row counts it under", async () => {
-  answering([{ coveId: 7, reading: { state: "statusUnknown" } }]);
+  answering([{ coveId: 7, reading: { state: "statusUnknown", inLibrary: null } }]);
   showBadges();
 
   const { container } = render(<WhisparrStudioCardBadge studio={HOST_OBJECT} />);

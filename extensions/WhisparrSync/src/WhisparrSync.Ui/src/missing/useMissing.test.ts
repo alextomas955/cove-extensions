@@ -19,6 +19,7 @@ import {
   permissionDenial,
 } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import type { EntityMonitoringView, MissingBulkEnqueued, MissingPageView } from "../wire";
 
@@ -32,7 +33,7 @@ const SECOND_SCENE = "3c0a6b21-9f7d-4c58-a3e2-71b0d4f5e8a9";
 const MISSING = "entity/studio/42/missing";
 const STARTED: MissingBulkEnqueued = { jobId: "job-1", refusal: "none" };
 
-function pageAnswer(...cards: string[]): MissingPageView {
+function pageAnswer(...cards: string[]): Sent<MissingPageView> {
   return missingPage({ cards: cards.map((providerSceneId) => missingCard({ providerSceneId })) });
 }
 
@@ -159,7 +160,7 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
   onRoute(
     "GET",
     "entity/studio/42/monitoring",
-    monitoringView({ monitored: true, scope: "allScenes" }),
+    monitoringView({ monitored: true, scope: "allScenes", readsCatalogue: true }),
   );
   onRoute(
     "GET",
@@ -192,7 +193,7 @@ test("a refusal the selection states holds back the reads Whisparr's arriving sc
 
 // Monitoring the studio from the header asks Whisparr for its scenes. A reading that failed carries
 // null, and nobody asked for anything.
-test.each<[string, Partial<EntityMonitoringView>, boolean]>([
+test.each<[string, Partial<Sent<EntityMonitoringView>>, boolean]>([
   ["once Whisparr reads in the studio's scenes", { monitored: true, readsCatalogue: true }, true],
   [
     "not where that reading failed",
@@ -232,7 +233,7 @@ test("reads the list by itself once the studio was added in Whisparr", async () 
   });
 
   onRoute("GET", MISSING, pageAnswer(FIRST_SCENE));
-  onRoute("GET", "entity/studio/42/monitoring", monitoringView());
+  onRoute("GET", "entity/studio/42/monitoring", monitoringView({ readsCatalogue: false }));
   await act(() =>
     client.refetchQueries({
       predicate: ({ queryKey }) => JSON.stringify(queryKey).includes("onitoring"),
@@ -252,7 +253,7 @@ test("once the count stops moving, a page turn reads the held list", async () =>
   onRoute(
     "GET",
     "entity/studio/42/monitoring",
-    monitoringView({ monitored: true, scope: "allScenes" }),
+    monitoringView({ monitored: true, scope: "allScenes", readsCatalogue: true }),
   );
   onRoute(
     "GET",
@@ -309,7 +310,7 @@ test("unmonitoring the whole list asks its own route and sends no scene", async 
 
 // A read in flight over content keeps the content, so the grid never blanks between pages.
 test("keeps the previous page on screen while the next one is read", async () => {
-  const second = Promise.withResolvers<MissingPageView>();
+  const second = Promise.withResolvers<Sent<MissingPageView>>();
   onRoute("GET", MISSING, (call) =>
     call.query.get("page") === "2" ? second.promise : pageAnswer(FIRST_SCENE),
   );
