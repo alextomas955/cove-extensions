@@ -252,13 +252,6 @@ public sealed class SetupCheckTests
         Assert.Equal(SetupCheckState.Passed, Single(await ReadAsync(host), SetupCheckKind.Renaming).State);
     }
 
-    // A Cove whose extension list cannot be asked gives no reason to complain about a setting.
-    [Theory]
-    [InlineData("""{"renameMovies":true,"renameScenes":true}""")]
-    [InlineData(null)]
-    public void WhisparrsOwnRenamingPassesWhereCoveCannotSayWhetherRenamerIsActive(string? naming)
-        => Assert.Null(SetupCheck.RenamingReason(renamerActive: null, naming));
-
     [Theory]
     [InlineData("""{"renameMovies":true,"renameScenes":false}""", SetupFailureReason.RenamingOn)]
     [InlineData("""{"renameMovies":false,"renameScenes":true}""", SetupFailureReason.RenamingOn)]
@@ -446,13 +439,6 @@ public sealed class SetupCheckTests
         Assert.Equal(
             new WhisparrRenamingView(active, false, true, false, active), (await ReadAsync(host)).Renaming);
     }
-
-    [Fact]
-    public void WhatCoveTurnedOffIsStillToBeShownWhereCoveCannotSayWhetherRenamerIsActive()
-        => Assert.Equal(
-            new WhisparrRenamingView(null, false, true, false, false),
-            WhisparrRenamingView.From(
-                null, EverythingAcknowledged, """{"renameMovies":true,"renameScenes":false}""", foldersOn: true));
 
     private static readonly RenamingTurnedOff EverythingAcknowledged = new()
     {

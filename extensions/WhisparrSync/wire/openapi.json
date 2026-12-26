@@ -5616,10 +5616,7 @@
         "type": "object",
         "properties": {
           "renamerActive": {
-            "type": [
-              "null",
-              "boolean"
-            ]
+            "type": "boolean"
           },
           "renameMoviesTurnedOff": {
             "type": "boolean"

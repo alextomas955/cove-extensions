@@ -25,20 +25,19 @@ export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActio
 
 /**
  * `renamerNames` while Renamer is active and the person has not dismissed the notice, `offer` once
- * Renamer is off and the settings can be turned back on, or null where nothing is owed. Nothing is
- * said while Cove cannot tell whether Renamer is active, because either notice would claim it.
+ * Renamer is off and the settings can be turned back on, or null where nothing is owed.
  */
 export function renamingNotice(
   renaming: WhisparrRenamingView | null,
 ): "renamerNames" | "offer" | null {
   if (renaming === null) return null;
   const naming = renaming.renameMoviesTurnedOff || renaming.renameScenesTurnedOff;
-  if (renaming.renamerActive === true) {
+  if (renaming.renamerActive) {
     const owed = naming || renaming.renameFoldersTurnedOff;
     return owed && !renaming.acknowledged ? "renamerNames" : null;
   }
   // The folder setting alone is never offered back, because setup fails while it is on.
-  return naming && renaming.renamerActive === false ? "offer" : null;
+  return naming ? "offer" : null;
 }
 
 const DONE: Record<RenamingAction, StatusOutcome> = {

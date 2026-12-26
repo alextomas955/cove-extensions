@@ -96,7 +96,7 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 // The host reports no change to the installed extensions, so a Renamer that was just
                 // turned on is noticed here. Asking the host sends nothing: Whisparr is asked on that
                 // one wake and with each pass.
-                var renamerIsActive = renamer.IsActive() is true;
+                var renamerIsActive = renamer.IsActive();
                 var renamerCameOn = renamerIsActive && !renamerWasActive;
                 renamerWasActive = renamerIsActive;
                 if (passIsDue || renamerCameOn)

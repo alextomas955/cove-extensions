@@ -1,5 +1,4 @@
 using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace WhisparrSync.Setup;
 
@@ -15,18 +14,16 @@ namespace WhisparrSync.Setup;
 /// each point of use. It changes nothing through the manager.
 /// </para>
 /// </remarks>
-internal sealed class RenamerPresence(IServiceProvider services)
+internal sealed class RenamerPresence(ExtensionManager manager)
 {
     internal const string RenamerId = "com.alextomas955.renamer";
 
-    /// <summary>Whether Renamer is active, or null where the host supplies no manager to ask.</summary>
+    /// <summary>Whether Renamer is installed and enabled.</summary>
     /// <remarks>
     /// Active says nothing about what Renamer renames: its automatic rename is a setting of its own.
     /// </remarks>
-    public bool? IsActive()
+    public bool IsActive()
         // Both questions are needed. The manager reports an extension it has never seen as enabled,
         // and it keeps a disabled one registered.
-        => services.GetService<ExtensionManager>() is { } manager
-            ? manager.GetExtension(RenamerId) is not null && manager.IsEnabled(RenamerId)
-            : null;
+        => manager.GetExtension(RenamerId) is not null && manager.IsEnabled(RenamerId);
 }

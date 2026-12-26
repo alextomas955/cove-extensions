@@ -170,13 +170,13 @@ public sealed record SetupCheckView(
 
 /// <summary>What Cove did about Whisparr's own file naming, and whether the person has seen it.</summary>
 /// <remarks>
-/// <c>RenamerActive</c> is null where Cove could not say. While it is true, the settings named here
-/// were turned off for Renamer. Once it is not, the person may turn the movie and scene settings back
+/// While <c>RenamerActive</c> is true, the settings named here were turned off for Renamer. Once it is
+/// not, the person may turn the movie and scene settings back
 /// on or leave them off, and a change they acknowledged earlier reads as not acknowledged so that it
 /// is offered. The folder setting is not offered, because setup fails while it is on.
 /// </remarks>
 public sealed record WhisparrRenamingView(
-    bool? RenamerActive,
+    bool RenamerActive,
     bool RenameMoviesTurnedOff,
     bool RenameScenesTurnedOff,
     bool RenameFoldersTurnedOff,
@@ -185,7 +185,7 @@ public sealed record WhisparrRenamingView(
     // A setting the instance states as on is left out, so a record the person has made moot is not
     // offered before the next write clears it.
     internal static WhisparrRenamingView From(
-        bool? renamerActive, RenamingTurnedOff? recorded, string? naming, bool foldersOn)
+        bool renamerActive, RenamingTurnedOff? recorded, string? naming, bool foldersOn)
     {
         var standing = recorded?.StillOff(RenamingFlags.In(naming), foldersOn);
         return new WhisparrRenamingView(
@@ -193,7 +193,7 @@ public sealed record WhisparrRenamingView(
             standing is { Movies: true },
             standing is { Scenes: true },
             standing is { Folders: true },
-            standing is { Acknowledged: true } && renamerActive is true);
+            standing is { Acknowledged: true } && renamerActive);
     }
 }
 

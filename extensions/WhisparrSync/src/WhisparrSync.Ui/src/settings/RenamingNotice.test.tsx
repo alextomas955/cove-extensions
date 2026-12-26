@@ -126,7 +126,6 @@ test.each([
     "Renamer is off and only the folder setting was turned off",
     { renamerActive: false, renameFoldersTurnedOff: true },
   ],
-  ["Cove cannot tell whether Renamer is on", { renamerActive: null, renameScenesTurnedOff: true }],
 ])("no notice stands where %s", async (_, renaming) => {
   await openPage(setupRenaming(renaming));
 

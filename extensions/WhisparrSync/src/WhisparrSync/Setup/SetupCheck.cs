@@ -47,8 +47,7 @@ internal sealed class SetupCheck(
         SetupCheckKind.MonitorNewItems,
     ];
 
-    /// <summary>Takes the reading. <paramref name="renamerActive"/> is null where Cove cannot say.</summary>
-    public async Task<SetupReading> RunAsync(bool? renamerActive, CancellationToken ct)
+    public async Task<SetupReading> RunAsync(bool renamerActive, CancellationToken ct)
     {
         var items = new List<SetupCheckItem>();
         var resolution = await OutboundPair.ResolveAsync(whisparr.Credentials, ct)
@@ -206,15 +205,15 @@ internal sealed class SetupCheck(
     /// files. The instance's naming is turned off while Renamer is active, so a flag still on here is
     /// one that was not turned off.
     /// </remarks>
-    internal static SetupFailureReason? RenamingReason(bool? renamerActive, string? naming)
-        => renamerActive is not true
-            ? null
-            : RenamingFlags.In(naming) switch
+    internal static SetupFailureReason? RenamingReason(bool renamerActive, string? naming)
+        => renamerActive
+            ? RenamingFlags.In(naming) switch
             {
                 null => SetupFailureReason.RenamingUnreadable,
                 { Any: true } => SetupFailureReason.RenamingOn,
                 _ => null,
-            };
+            }
+            : null;
 
     private async Task<SetupFailureReason?> ConnectionReasonAsync(
         WhisparrBinding binding, CancellationToken ct)

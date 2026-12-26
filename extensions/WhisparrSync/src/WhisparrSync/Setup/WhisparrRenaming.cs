@@ -35,7 +35,7 @@ internal sealed class WhisparrRenaming(
             return false;
         }
 
-        var active = renamer.IsActive() is true;
+        var active = renamer.IsActive();
         var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
         if (!active && recorded is null)
         {
@@ -123,7 +123,7 @@ internal sealed class WhisparrRenaming(
         }
 
         var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
-        if (renamer.IsActive() is true)
+        if (renamer.IsActive())
         {
             return Answering(RenamingActionOutcome.RenamerActive, recorded);
         }
@@ -145,7 +145,7 @@ internal sealed class WhisparrRenaming(
         }
 
         var recorded = await RecordedAsync(binding, ct).ConfigureAwait(false);
-        if (renamer.IsActive() is true)
+        if (renamer.IsActive())
         {
             return Answering(RenamingActionOutcome.RenamerActive, recorded);
         }
