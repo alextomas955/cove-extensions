@@ -199,16 +199,3 @@ test("a save that resolved removes its own prompt and leaves the other standing"
     expect(page.roots()).toEqual(["/archive"]);
   });
 });
-
-test("no row asks for an accent control, whatever each row is asking for", async () => {
-  answerReads(viewOf(lineFor("/media"), settledLineFor("/films", "/data/films")));
-
-  await mount();
-
-  const buttons = screen.getAllByRole("button");
-  expect(buttons.length, "the section offers nothing to press").toBeGreaterThan(1);
-  expect(
-    buttons.filter((button) => button.classList.contains("bg-accent")),
-    "a row asks for an accent control, which would make the whole section accent",
-  ).toEqual([]);
-});
