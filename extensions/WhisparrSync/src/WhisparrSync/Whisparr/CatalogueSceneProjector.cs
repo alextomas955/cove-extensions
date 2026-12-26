@@ -39,13 +39,8 @@ internal static class CatalogueSceneProjector
 
             // The instance's own row id, where it holds one. A works listing carries a catalogue
             // item the instance may hold no entry for, and such a row carries none.
-            Number(entry, "id"));
+            PositiveId(entry));
     }
-
-    private static int Number(JsonObject row, string field)
-        => row[field] is JsonValue value && value.TryGetValue<int>(out var number) && number > 0
-            ? number
-            : 0;
 
     private static List<WhisparrCataloguePerformer> Performers(JsonObject entry)
     {

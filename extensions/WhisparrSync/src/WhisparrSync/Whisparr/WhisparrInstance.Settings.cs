@@ -1,14 +1,35 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
+using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
-// Turning settings of the instance on or off.
+// The settings of the instance: read whole, and turned on or off.
 internal sealed partial class WhisparrInstance
 {
     internal const string NamingPath = "api/v5/config/naming";
 
     internal const string MediaManagementPath = "api/v5/config/mediamanagement";
+
+    /// <summary>Reads the instance's whole media management resource.</summary>
+    /// <remarks>
+    /// The setup check takes two settings from it. Attaching an owned file transfers no file data
+    /// while the hard-link setting is on, and with it off every import mode duplicates the data. With
+    /// the automatic folder rename on, the instance moves the attached files itself. Nothing is
+    /// attached while either is wrong.
+    /// </remarks>
+    public Task<WhisparrResponse> ReadMediaManagementAsync(CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.MediaManagementConfigApi api) => api.GetConfigMediamanagementAsync(ct));
+
+    /// <summary>Reads the instance's whole naming resource.</summary>
+    /// <remarks>
+    /// These config routes replace what they are sent, so a write that does not carry the whole
+    /// answer back resets every member it leaves out.
+    /// </remarks>
+    public Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.NamingConfigApi api) => api.GetConfigNamingAsync(ct));
 
     /// <summary>
     /// Turns the rename settings <paramref name="members"/> names on or off, and changes nothing else

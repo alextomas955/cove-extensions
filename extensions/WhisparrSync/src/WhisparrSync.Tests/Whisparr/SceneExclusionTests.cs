@@ -47,6 +47,7 @@ public sealed class SceneExclusionTests
     [InlineData(HttpStatusCode.Unauthorized, "[]")]
     [InlineData(HttpStatusCode.InternalServerError, "[]")]
     [InlineData(HttpStatusCode.OK, "<!doctype html><html></html>")]
+    [InlineData(HttpStatusCode.OK, """[{"id":"one","foreignId":"33333333-3333-4333-8333-333333333331"}]""")]
     public async Task NoSceneIsAddedWhereItsExclusionCouldNotBeRead(HttpStatusCode status, string answer)
     {
         await using var host = await StartAsync();
@@ -85,6 +86,21 @@ public sealed class SceneExclusionTests
         Assert.Equal(
             "/api/v5/exclusions",
             Assert.Single(host.Whisparr.Requests, AsksForExclusions).Address.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task ARowThatNamesNoSceneDoesNotHideTheExclusionsAfterIt()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
+        var odd = host.Whisparr.Excludes(ExampleLibrary.OwnedScene);
+        odd["id"] = "one";
+        odd["foreignId"] = 7;
+        host.Whisparr.Excludes(ExampleLibrary.OtherScene);
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal((MissingRefusalKind.None, 1), (page.Refusal, page.ExcludedCount));
     }
 
     // The page says that the list was not read, and still shows the scene. A list cut short names some

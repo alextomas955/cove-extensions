@@ -9,7 +9,7 @@ public sealed record WhisparrCataloguePerformer(string ForeignId, string Name);
 /// rather than an absence read as false.
 /// <para>
 /// InstanceSceneId is the id the instance addresses its own row by, which is not the number the
-/// metadata source issued. Zero where the answer carried none.
+/// metadata source issued. Null where the answer carried none.
 /// </para>
 /// </remarks>
 public sealed record WhisparrCatalogueScene(
@@ -23,7 +23,7 @@ public sealed record WhisparrCatalogueScene(
     IReadOnlyList<string> Tags,
     bool Monitored,
     bool HasFile,
-    int InstanceSceneId);
+    int? InstanceSceneId);
 
 /// <summary>Why an entity's catalogue could not be read from the instance.</summary>
 public enum WhisparrCatalogueRefusal

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Whisparr;
@@ -7,14 +8,6 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance
 {
     internal const string CommandPath = "api/v5/command";
-
-    private static readonly JsonSerializerOptions CommandRowShape = new(JsonSerializerDefaults.Web);
-
-    // The members of a command row that are read, declared with no others so a row costs one small
-    // object dropped before the next. The status is the instance's lowercase enum name.
-    private sealed record CommandRow(string? Name, string? Status, CommandBody? Body);
-
-    private sealed record CommandBody(IReadOnlyList<int>? StudioIds, IReadOnlyList<int>? PerformerIds);
 
     /// <summary>
     /// Whether the instance has a catalogue read queued or running for the
@@ -35,24 +28,22 @@ internal sealed partial class WhisparrInstance
     public async Task<bool?> IsCatalogueReadPendingAsync(
         WhisparrEntityKind kind, int entityId, CancellationToken ct)
     {
-        var command = kind switch
+        var (command, ids) = kind switch
         {
-            WhisparrEntityKind.Studio => "RefreshStudios",
-            WhisparrEntityKind.Performer => "RefreshPerformers",
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(kind), kind, "Whisparr reads no catalogue for this kind."),
+            WhisparrEntityKind.Studio => (WhisparrBodyProjector.RefreshStudiosCommand, "studioIds"),
+            WhisparrEntityKind.Performer => (WhisparrBodyProjector.RefreshPerformersCommand, "performerIds"),
+            _ => throw NoRouteFor(kind),
         };
 
         try
         {
             return await transport
                 .StreamAsync(
-                    binding.BaseAddress,
-                    binding.ApiKey,
+                    binding,
                     CommandPath,
                     WhisparrTransport.RequestTimeout,
                     (response, token) => NamesAPendingReadAsync(
-                        response, row => Pending(row, command, kind, entityId), token),
+                        response, row => Pending(row, command, ids, entityId), token),
                     ct)
                 .ConfigureAwait(false);
         }
@@ -65,15 +56,16 @@ internal sealed partial class WhisparrInstance
         }
     }
 
-    private static bool Pending(CommandRow row, string command, WhisparrEntityKind kind, int entityId)
-        => string.Equals(row.Name, command, StringComparison.Ordinal)
-            && (string.Equals(row.Status, "queued", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(row.Status, "started", StringComparison.OrdinalIgnoreCase))
-            && (kind == WhisparrEntityKind.Studio ? row.Body?.StudioIds : row.Body?.PerformerIds)
-                ?.Contains(entityId) == true;
+    // The status is the instance's lowercase enum name.
+    private static bool Pending(JsonObject row, string command, string ids, int entityId)
+        => WhisparrPayloadReader.Text(row, "name") == command
+            && WhisparrPayloadReader.Text(row, "status") is "queued" or "started"
+            && row["body"] is JsonObject body
+            && body[ids] is JsonArray named
+            && named.Any(one => one is JsonValue value && value.TryGetValue<int>(out var id) && id == entityId);
 
     private async Task<bool?> NamesAPendingReadAsync(
-        HttpResponseMessage response, Func<CommandRow, bool> pending, CancellationToken ct)
+        HttpResponseMessage response, Predicate<JsonObject> pending, CancellationToken ct)
     {
         if (!response.IsSuccessStatusCode)
         {
@@ -82,18 +74,12 @@ internal sealed partial class WhisparrInstance
             return null;
         }
 
-        var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
+        var answer = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await foreach (var row in WhisparrPayloadReader.RowsIn(answer, ct).ConfigureAwait(false))
         {
-            var rows = JsonSerializer.DeserializeAsyncEnumerable<CommandRow>(
-                stream, CommandRowShape, ct);
-
-            await foreach (var row in rows.ConfigureAwait(false))
+            if (pending(row))
             {
-                if (row is not null && pending(row))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 

@@ -16,6 +16,14 @@ internal sealed partial class WhisparrDouble
     public static HttpResponseMessage TooLong(HttpStatusCode status = HttpStatusCode.OK)
         => Json(status, $"\"{new string('o', (int)WhisparrTransport.MaxResponseBytes)}\"");
 
+    /// <summary>An answer that names a character set the framework does not know.</summary>
+    public static HttpResponseMessage InAnUnknownCharacterSet(HttpStatusCode status = HttpStatusCode.OK)
+    {
+        var answer = Json(status, "{}");
+        answer.Content.Headers.ContentType!.CharSet = "no-such-set";
+        return answer;
+    }
+
     /// <summary>Loses the connection to each request on <paramref name="route"/> before it is worked on.</summary>
     public void LosesTheConnectionOn(HttpMethod method, string route)
         => Answering = sent => sent.Is(method, route) ? Lost() : null;

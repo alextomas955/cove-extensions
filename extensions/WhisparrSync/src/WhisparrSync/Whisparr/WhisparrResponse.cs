@@ -5,8 +5,9 @@ namespace WhisparrSync.Whisparr;
 
 /// <summary>What one Whisparr request answered with.</summary>
 /// <remarks>
-/// The content type is the header as received, unparsed. A rejected key answers with none, so an
-/// empty one is a real observation. The body is empty when there was none.
+/// The content type is the header as received, unparsed. Only the connection test reads it, so a
+/// request put together by hand leaves it out. A rejected key answers with none, so an empty one is
+/// a real observation there. The body is empty when there was none.
 /// </remarks>
 public sealed record WhisparrResponse(int StatusCode, string? ContentType, string Body)
 {

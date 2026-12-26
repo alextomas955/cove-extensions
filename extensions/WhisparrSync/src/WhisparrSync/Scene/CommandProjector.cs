@@ -1,4 +1,3 @@
-using System.Text.Json;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
@@ -11,43 +10,17 @@ namespace WhisparrSync.Scene;
 // is not read: which value that is on a given build is unmeasured.
 internal static class CommandProjector
 {
-    internal static int? IdIn(WhisparrResponse posted)
+    internal static int? IdIn(WhisparrResponse answer)
     {
-        ArgumentNullException.ThrowIfNull(posted);
-        return IdentifierIn(posted);
+        ArgumentNullException.ThrowIfNull(answer);
+        return answer.Outcome() is MonitorRefusalKind.None
+            && WhisparrPayloadReader.ObjectIn(answer.Body) is { } command
+                ? WhisparrPayloadReader.PositiveId(command)
+                : null;
     }
 
     // Confirms only that the instance holds the command. It says nothing about progress and
     // nothing about anything having been downloaded.
     internal static bool Confirmed(WhisparrResponse? held, int commandId)
-        => held is not null && IdentifierIn(held) == commandId;
-
-    private static int? IdentifierIn(WhisparrResponse answer)
-    {
-        if (answer.Outcome() is not MonitorRefusalKind.None)
-        {
-            return null;
-        }
-
-        JsonDocument parsed;
-        try
-        {
-            parsed = JsonDocument.Parse(answer.Body);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-
-        using (parsed)
-        {
-            return parsed.RootElement.ValueKind == JsonValueKind.Object
-                && parsed.RootElement.TryGetProperty("id", out var named)
-                && named.ValueKind == JsonValueKind.Number
-                && named.TryGetInt32(out var id)
-                && id >= 1
-                    ? id
-                    : null;
-        }
-    }
+        => held is not null && IdIn(held) == commandId;
 }

@@ -23,8 +23,7 @@ internal static class QueueProjector
         foreach (var row in rows)
         {
             if (row is JsonObject entry
-                && entry["movieId"] is JsonValue named
-                && named.TryGetValue<int>(out var sceneId)
+                && PositiveId(entry, "movieId") is { } sceneId
                 && asked.Contains(sceneId)
                 && !downloads.ContainsKey(sceneId)
                 && DownloadOf(entry) is { } download)

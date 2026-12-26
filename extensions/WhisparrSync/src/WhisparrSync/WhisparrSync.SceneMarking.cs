@@ -79,7 +79,7 @@ public sealed partial class WhisparrSync
         {
             target.Unanswered.ThrowIfStopped();
 
-            if (rows?.GetValueOrDefault(providerSceneId) is not { } row)
+            if (rows?.GetValueOrDefault(providerSceneId) is not { InstanceSceneId: { } sceneId } row)
             {
                 if (adding is null)
                 {
@@ -101,7 +101,7 @@ public sealed partial class WhisparrSync
             return AddAllMissingPlanner.Classify(
                 await ContainedAsync(
                         () => target.Instance.SetSceneMonitoredAsync(
-                            row.InstanceSceneId, monitored, markCt),
+                            sceneId, monitored, markCt),
                         target,
                         _log,
                         markCt)
@@ -149,7 +149,7 @@ public sealed partial class WhisparrSync
         var rows = new Dictionary<string, WhisparrCatalogueScene>(StringComparer.Ordinal);
         foreach (var scene in scenes)
         {
-            if (scene.InstanceSceneId > 0)
+            if (scene.InstanceSceneId is not null)
             {
                 rows[scene.ProviderSceneId] = scene;
             }

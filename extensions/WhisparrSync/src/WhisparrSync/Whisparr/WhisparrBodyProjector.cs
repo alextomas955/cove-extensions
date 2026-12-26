@@ -214,13 +214,13 @@ internal static class WhisparrBodyProjector
     // build adds. Nothing here instructs a transfer: whether files move is a parameter of the
     // request, not of this body.
     //
-    // Null where the answer carries no path to move from, which leaves the caller sending nothing.
+    // Null where the answer names no path as text, which leaves the caller sending nothing.
     internal static JsonObject? MovedSceneFolder(
         JsonObject held, string instanceRoot, string? entityFolderPath)
     {
         ArgumentNullException.ThrowIfNull(held);
 
-        if (held["path"]?.GetValue<string>() is not { Length: > 0 } heldPath)
+        if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
         {
             return null;
         }
@@ -407,7 +407,6 @@ internal static class WhisparrBodyProjector
     // The submit that attaches a file requires a quality, and the unknown one states nothing.
     internal static bool StatesAQuality(JsonObject quality)
         => quality["quality"] is JsonObject named
-            && named["id"] is JsonValue id
-            && id.TryGetValue<int>(out var value)
-            && value != UnknownQualityId;
+            && WhisparrPayloadReader.WholeNumber(named, "id") is { } id
+            && id != UnknownQualityId;
 }

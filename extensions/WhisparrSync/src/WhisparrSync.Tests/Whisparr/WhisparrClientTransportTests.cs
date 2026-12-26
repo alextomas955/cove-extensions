@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -139,6 +140,9 @@ public sealed class WhisparrClientTransportTests
 
         Assert.Equal((MonitorRefusalKind.AnswerTooLargeToRead, null), (view.Refusal, view.Present));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.Studio));
+        Assert.Single(
+            host.Log.Lines,
+            line => line.Message.Contains("whisparr was larger than", StringComparison.Ordinal));
     }
 
     // Shortened to the limit, the answer would no longer be JSON. Here it is whole, so read past the
@@ -182,16 +186,62 @@ public sealed class WhisparrClientTransportTests
         };
     }
 
-    // Whisparr sends the first header of a large studio's list only once it has made all of it, and no
-    // read can last longer than the client's own limit.
-    [Fact]
-    public void TheShippedClientWaitsAsLongAsAReadOfALargeStudioMayTake()
+    // The framework throws where such an answer is read as text.
+    [Theory]
+    [InlineData("movie")]
+    [InlineData("queue")]
+    public async Task AnAnswerInAnUnknownCharacterSetSaysNothingAndIsLogged(string route)
     {
-        using var configured = new HttpClient();
+        await using var host = await StartAsync(held: true);
+        AnswerWith(host, route, () => WhisparrDouble.InAnUnknownCharacterSet());
 
-        WhisparrTransport.Configure(configured);
+        var view = await host.GetAsync<SceneDetailView>("scene/1");
 
-        Assert.Equal(WhisparrTransport.LibraryReadTimeout, configured.Timeout);
+        Assert.Equal(
+            route == "movie" ? SceneRefusalKind.DidNotReachWhisparr : SceneRefusalKind.None, view.Refusal);
+        Assert.Contains(
+            host.Log.Lines,
+            line => line.Message.Contains("character set", StringComparison.Ordinal)
+                && line.Message.Contains("whisparr", StringComparison.Ordinal));
+    }
+
+    // Whisparr took the add, whatever can be read of what it said about it.
+    [Fact]
+    public async Task AWriteAnsweredInAnUnknownCharacterSetIsStillAWriteThatWasTaken()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.AnsweringAfter = sent => sent.Is(HttpMethod.Post, "movie")
+            ? WhisparrDouble.InAnUnknownCharacterSet(HttpStatusCode.Created)
+            : null;
+
+        var said = await host.PostAsync<JsonNode>("scene/1/add");
+
+        Assert.Equal("none", said["refusal"]!.GetValue<string>());
+        Assert.Single(host.Whisparr.Scenes);
+    }
+
+    // Every request goes through the same few clients of the container. An address or a key one of them
+    // held on to would send the next request to the wrong Whisparr.
+    [Fact]
+    public async Task EachRequestGoesToItsOwnAddressWithItsOwnKeyOverOneConnectionPool()
+    {
+        using var whisparr = new WhisparrDouble { Answering = _ => WhisparrDouble.Json(HttpStatusCode.OK, "{}") };
+        var pools = 0;
+        await using var shipped = Shipped(() =>
+        {
+            pools++;
+            return whisparr;
+        });
+        var transport = shipped.GetRequiredService<WhisparrTransport>();
+        (string, string)[] asked = [("one", "a"), ("two", "b"), ("one", "c"), ("one", "a")];
+
+        foreach (var (host, key) in asked)
+        {
+            await transport.ReadStatusAsync(new WhisparrBinding(new Uri($"http://{host}:6969"), key), Ct);
+        }
+
+        Assert.Equal(asked, whisparr.Requests.Select(sent => (sent.Address.Host, sent.ApiKey!)));
+        Assert.Equal(1, pools);
     }
 
     [Fact]
@@ -201,10 +251,10 @@ public sealed class WhisparrClientTransportTests
         listener.Start();
         var address = $"http://{listener.LocalEndpoint}";
         listener.Stop();
-        using var http = ShippedClient();
+        await using var shipped = Shipped();
 
         var view = await new ConnectionTester(
-                TransportOver(http), NullLogger<ConnectionTester>.Instance)
+                shipped.GetRequiredService<WhisparrTransport>(), NullLogger<ConnectionTester>.Instance)
             .TestAsync(address, WhisparrDouble.ApiKey, Ct);
 
         Assert.Equal(ConnectionFailureKind.Unreachable, view.Kind);
@@ -218,43 +268,59 @@ public sealed class WhisparrClientTransportTests
         await using var server = new OneAnswerServer(
             "HTTP/1.1 301 Moved Permanently\r\nLocation: /whisparr/api/v5/notification\r\n"
                 + "Content-Length: 0\r\nConnection: close\r\n\r\n");
-        using var http = ShippedClient();
+        await using var shipped = Shipped();
 
-        var answered = await PostAsync(http, server.Address, WhisparrTransport.RequestTimeout);
+        var answered = await PostAsync(shipped, server.Address, WhisparrTransport.RequestTimeout);
 
         Assert.Equal((301, MonitorRefusalKind.InstanceRefused), (answered.StatusCode, answered.Outcome()));
     }
 
-    // The framework reports a body that ended early as a kind of IOException and not as an
-    // HttpRequestException. What contains a failed request looks for both.
     [Fact]
     public async Task ABodyThatEndsBeforeItsDeclaredLengthIsAFailureThatIsContained()
     {
         await using var server = new OneAnswerServer(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n[{\"id\":1}]");
-        using var http = ShippedClient();
+        await using var shipped = Shipped();
 
-        var failure = await Assert.ThrowsAnyAsync<Exception>(() => TransportOver(http)
-            .ReadStatusAsync(server.Address, WhisparrDouble.ApiKey, Ct));
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() => shipped.GetRequiredService<WhisparrTransport>()
+            .ReadStatusAsync(new WhisparrBinding(server.Address, WhisparrDouble.ApiKey), Ct));
 
-        Assert.IsAssignableFrom<IOException>(failure);
+        Assert.IsAssignableFrom<IOException>(failure.InnerException);
         Assert.True(OutboundFailure.Contained(failure, Ct));
     }
 
-    // Such a request asks for the headers first and reads the body itself, and the framework's own
-    // limit ends with the headers. The cause tells this limit from the caller's own token.
+    // The cause tells this limit from the caller's own token.
     [Fact]
     public async Task ABodyThatStallsAfterItsHeadersIsGivenUpOnInTheTimeOfItsRequest()
     {
         await using var server = new OneAnswerServer(
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n", keepOpen: true);
-        using var http = ShippedClient();
+        await using var shipped = Shipped();
 
         var failure = await Assert.ThrowsAsync<TaskCanceledException>(
-            () => PostAsync(http, server.Address, TimeSpan.FromMilliseconds(100))
+            () => PostAsync(shipped, server.Address, TimeSpan.FromMilliseconds(100))
                 .WaitAsync(WhisparrSyncHost.Budget, Ct));
 
         Assert.IsType<TimeoutException>(failure.InnerException);
+    }
+
+    // The client's own limit ends with the headers of an answer that is read as it arrives.
+    [Fact]
+    public async Task AListThatStallsAfterItsHeadersIsGivenUpOnInTheTimeOfItsRequest()
+    {
+        await using var server = new OneAnswerServer(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n[", keepOpen: true);
+        await using var shipped = Shipped();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => shipped.GetRequiredService<WhisparrTransport>()
+                .StreamAsync(
+                    new WhisparrBinding(server.Address, WhisparrDouble.ApiKey),
+                    "api/v5/command",
+                    TimeSpan.FromMilliseconds(100),
+                    static (answer, ct) => answer.Content.ReadAsStringAsync(ct),
+                    Ct)
+                .WaitAsync(WhisparrSyncHost.Budget, Ct));
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(bool held)
@@ -282,23 +348,27 @@ public sealed class WhisparrClientTransportTests
         ["sizeleft"] = 550,
     };
 
-    // The limits and the handler a user's requests go through, down to the socket.
-    private static HttpClient ShippedClient()
+    // The limits and the handler a user's requests go through, down to the socket where no network is named.
+    private static ServiceProvider Shipped(Func<HttpMessageHandler>? network = null)
     {
-        var http = new HttpClient(WhisparrTransport.CreateHandler());
-        WhisparrTransport.Configure(http);
-        return http;
+        var services = new ServiceCollection();
+        WhisparrTransport.Register(services);
+        if (network is not null)
+        {
+            services.AddHttpClient(WhisparrTransport.BoundedClient).ConfigurePrimaryHttpMessageHandler(network);
+        }
+
+        return services.BuildServiceProvider();
     }
 
-    private static WhisparrTransport TransportOver(HttpClient http)
-        => new(
-            http,
-            new GeneratedClientRegistry(target => WhisparrTransport.Register(target, WhisparrTransport.CreateHandler)),
-            NullLogger<WhisparrTransport>.Instance);
-
-    private static Task<WhisparrResponse> PostAsync(HttpClient http, Uri address, TimeSpan budget)
-        => TransportOver(http).SendAsync(
-            address, WhisparrDouble.ApiKey, HttpMethod.Post, "api/v5/notification", new JsonObject(), budget, Ct);
+    private static Task<WhisparrResponse> PostAsync(IServiceProvider shipped, Uri address, TimeSpan budget)
+        => shipped.GetRequiredService<WhisparrTransport>().SendAsync(
+            new WhisparrBinding(address, WhisparrDouble.ApiKey),
+            HttpMethod.Post,
+            "api/v5/notification",
+            new JsonObject(),
+            budget,
+            Ct);
 
     // Gives each connection the same bytes, and closes it after them unless it is kept open.
     private sealed class OneAnswerServer : IAsyncDisposable

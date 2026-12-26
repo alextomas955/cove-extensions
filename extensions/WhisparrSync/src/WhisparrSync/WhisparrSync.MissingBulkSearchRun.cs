@@ -115,7 +115,7 @@ public sealed partial class WhisparrSync
                 MissingBulkSearchOutcome.NothingToSearch, [], withoutAnEntry, excluded);
         }
 
-        List<int> named = [.. held.Select(providerSceneId => rows[providerSceneId].InstanceSceneId)];
+        List<int> named = [.. held.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
         return await SearchScenesConfirmedAsync(target, named, _log, ct).ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(

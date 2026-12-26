@@ -16,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using WhisparrSync.Connection;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
@@ -30,11 +29,6 @@ namespace WhisparrSync.Tests.TestSupport;
 /// Cove's <see cref="ExtensionServiceOverlay"/> builds the container from the shipped
 /// ConfigureServices, and every request and job runs in a scope of it. What lies outside the product
 /// is replaced: the database, the network, Cove's job list and importer, the clock, and who is asking.
-/// </para>
-/// <para>
-/// One service of the product itself is replaced as well. The clients it makes of Whisparr take
-/// their network from its factory, so <see cref="GeneratedClientRegistry"/> is made here over the
-/// double. What the shipped factory makes is not visible in this host.
 /// </para>
 /// <para>
 /// Cove also refuses a caller before a handler runs. That step is left out, so a refusal here is the
@@ -344,31 +338,11 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     {
         services.ConfigureAll<HttpClientFactoryOptions>(options =>
         {
+            // A handler that expires is held by a timer, which outlives the host and keeps all of it in memory.
             options.HandlerLifetime = Timeout.InfiniteTimeSpan;
             options.HttpMessageHandlerBuilderActions.Add(
                 client => client.PrimaryHandler = OverTheDouble(client.PrimaryHandler));
         });
-        var shipped = services.Single(service => service.ServiceType == typeof(GeneratedClientRegistry));
-        services.Replace(new ServiceDescriptor(
-            shipped.ServiceType,
-            _ => new GeneratedClientRegistry(target => WithoutExpiry(WhisparrTransport.Register(
-                target, () => OverTheDouble(WhisparrTransport.CreateHandler())))),
-            shipped.Lifetime));
-    }
-
-    // A handler that expires is held by a timer, which outlives the host and keeps all of it in memory.
-    private static ServiceProvider WithoutExpiry(ServiceProvider clients)
-    {
-        var options = clients.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>();
-        foreach (var client in clients.GetServices<IConfigureOptions<HttpClientFactoryOptions>>()
-            .OfType<ConfigureNamedOptions<HttpClientFactoryOptions>>()
-            .Select(configured => configured.Name)
-            .Distinct())
-        {
-            options.Get(client).HandlerLifetime = Timeout.InfiniteTimeSpan;
-        }
-
-        return clients;
     }
 
     private HttpMessageHandler OverTheDouble(HttpMessageHandler shipped)

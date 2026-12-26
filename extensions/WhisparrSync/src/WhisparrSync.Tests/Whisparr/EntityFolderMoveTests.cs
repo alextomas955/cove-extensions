@@ -63,10 +63,12 @@ public sealed class EntityFolderMoveTests
         Assert.Empty(update.Address.Query);
     }
 
-    // The "null" answer is a success, so taken as it stands it would count as a move that happened.
+    // "null" and a path that is no text are successes, so taken as they stand they would count as a move
+    // that happened.
     [Theory]
     [InlineData("GET", HttpStatusCode.NotFound, "{}")]
     [InlineData("GET", HttpStatusCode.OK, "null")]
+    [InlineData("GET", HttpStatusCode.OK, """{"path":7}""")]
     [InlineData("PUT", HttpStatusCode.BadRequest, "[]")]
     public async Task AMoveWhisparrDidNotMakeStopsThereAndNothingIsImported(
         string method, HttpStatusCode status, string answer)

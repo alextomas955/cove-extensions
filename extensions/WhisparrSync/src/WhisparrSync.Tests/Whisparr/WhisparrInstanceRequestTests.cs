@@ -194,6 +194,31 @@ public sealed class WhisparrInstanceRequestTests
         Assert.Single(host.Whisparr.SceneFiles);
     }
 
+    // Whisparr lists every command there, and a row that cannot be read says nothing of the others.
+    [Fact]
+    public async Task ACommandThatNamesItsStudioByAWordDoesNotHideTheReadThatIsWaitedFor()
+    {
+        await using var host = await StartAsync(held: true, clock: new WakesAtOnce());
+        var studio = host.Whisparr.Studios[0]["id"]!.GetValue<int>();
+        var odd = host.Whisparr.HoldsCommand("RefreshStudios", "studioIds", studio, "started");
+        odd["body"]!["studioIds"] = new JsonArray("every");
+        var read = host.Whisparr.HoldsCommand("RefreshStudios", "studioIds", studio, "started");
+        var asked = 0;
+        host.Whisparr.Answering = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "command") && ++asked == 2)
+            {
+                read["status"] = "completed";
+            }
+
+            return null;
+        };
+
+        await host.LinkEntityAsync("studio");
+
+        Assert.Equal(2, asked);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "[]")]
     [InlineData(HttpStatusCode.OK, "not json")]

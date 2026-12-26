@@ -169,6 +169,8 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
             await held.ReleasedAsync(cancellationToken);
         }
 
+        // A connection gives no answer to a caller that has stopped, whatever was done for it.
+        cancellationToken.ThrowIfCancellationRequested();
         return answer;
     }
 
@@ -180,9 +182,14 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
             ThePornDbHost => "Authorization",
             _ => WhisparrTransport.ApiKeyHeader,
         };
-        return request.Headers.TryGetValues(header, out var keys)
-            ? string.Join(',', keys).Replace("Bearer ", "", StringComparison.Ordinal)
-            : null;
+        if (!request.Headers.TryGetValues(header, out var keys))
+        {
+            return null;
+        }
+
+        // Whisparr refuses a key with the name of a scheme in front of it, so only ThePornDB's is taken off.
+        var key = string.Join(',', keys);
+        return header == "Authorization" ? key.Replace("Bearer ", "", StringComparison.Ordinal) : key;
     }
 
     private HttpResponseMessage AnswerAt(SentRequest sent)

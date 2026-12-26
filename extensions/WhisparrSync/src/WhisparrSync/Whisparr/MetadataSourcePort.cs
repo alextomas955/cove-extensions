@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -100,16 +99,11 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
         }
 
         var locked = WhisparrPayloadReader.Flag(body, "locked") == true;
-        return SourceNamed(body["sceneMetadataSource"]) is { } source ? (source, locked) : null;
+        return SourceNamed(WhisparrPayloadReader.Text(body, "sceneMetadataSource")) is { } source ? (source, locked) : null;
     }
 
-    private static MetadataSource? SourceNamed(JsonNode? member)
+    private static MetadataSource? SourceNamed(string? named)
     {
-        if (member is not JsonValue value || !value.TryGetValue<string>(out var named))
-        {
-            return null;
-        }
-
         if (string.Equals(named, "stashDb", StringComparison.OrdinalIgnoreCase))
         {
             return MetadataSource.StashDb;

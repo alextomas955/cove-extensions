@@ -3,7 +3,6 @@ using Cove.Plugins;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Whisparr5.Net.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Missing;
@@ -33,7 +32,6 @@ public sealed class CompositionTests
 
     // Each holds what a later request, or the worker, reads. One for each scope would hold nothing.
     [Theory]
-    [InlineData(typeof(GeneratedClientRegistry))]
     [InlineData(typeof(RegistrationGate))]
     [InlineData(typeof(MetadataSourcePort))]
     [InlineData(typeof(ReportedRootCache))]
@@ -61,10 +59,11 @@ public sealed class CompositionTests
     }
 
     // Read from the shipped registrations alone, because the host puts its own network below them. A
-    // client without this handler sends the key wherever a redirect points, and one with the
-    // framework's own time limit gives up on a read of a large library.
-    [Fact]
-    public void EachClientOfWhisparrFollowsRedirectsThroughTheShippedHandlerAlone()
+    // client without this handler sends the key wherever a redirect points.
+    [Theory]
+    [InlineData(WhisparrTransport.BoundedClient)]
+    [InlineData(WhisparrTransport.StreamingClient)]
+    public void EachClientOfWhisparrFollowsRedirectsThroughTheShippedHandlerAlone(string client)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -75,21 +74,9 @@ public sealed class CompositionTests
             CoveVersion = string.Empty,
         });
         using var shipped = services.BuildServiceProvider();
-        using var generated = shipped.GetRequiredService<GeneratedClientRegistry>()
-            .Reach(new WhisparrTarget(new Uri(WhisparrDouble.Address), WhisparrDouble.ApiKey));
 
-        AssertRedirectsAreTheShippedHandlers(
-            generated.Api<IHttpMessageHandlerFactory>().CreateHandler(typeof(ISystemApi).FullName!));
-        AssertRedirectsAreTheShippedHandlers(
-            shipped.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(nameof(WhisparrTransport)));
-        Assert.Equal(
-            WhisparrTransport.LibraryReadTimeout,
-            shipped.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(WhisparrTransport)).Timeout);
-    }
-
-    private static void AssertRedirectsAreTheShippedHandlers(HttpMessageHandler client)
-    {
-        var last = Assert.IsAssignableFrom<DelegatingHandler>(client);
+        var last = Assert.IsAssignableFrom<DelegatingHandler>(
+            shipped.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(client));
         while (last.InnerHandler is DelegatingHandler inner)
         {
             last = inner;

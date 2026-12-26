@@ -6,26 +6,6 @@ namespace WhisparrSync.Whisparr;
 // The reads a linking run takes before it acts, and the submit that attaches what it composed.
 internal sealed partial class WhisparrInstance
 {
-    /// <summary>Reads the instance's whole media management resource.</summary>
-    /// <remarks>
-    /// The setup check takes two settings from it. Attaching an owned file transfers no file data
-    /// while the hard-link setting is on, and with it off every import mode duplicates the data. With
-    /// the automatic folder rename on, the instance moves the attached files itself. Nothing is
-    /// attached while either is wrong.
-    /// </remarks>
-    public Task<WhisparrResponse> ReadMediaManagementAsync(CancellationToken ct)
-        => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IMediaManagementConfigApi>().GetConfigMediamanagementAsync(ct));
-
-    /// <summary>Reads the instance's whole naming resource.</summary>
-    /// <remarks>
-    /// These config routes replace what they are sent, so a write that does not carry the whole
-    /// answer back resets every member it leaves out.
-    /// </remarks>
-    public Task<WhisparrResponse> ReadNamingSettingsAsync(CancellationToken ct)
-        => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.INamingConfigApi>().GetConfigNamingAsync(ct));
-
     /// <summary>What the instance reads out of the file at <paramref name="path"/>.</summary>
     /// <remarks>
     /// The quality and the languages an import must carry come from here rather than from anything
@@ -49,7 +29,7 @@ internal sealed partial class WhisparrInstance
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IManualImportApi>().GetManualimportAsync(
+            (WhisparrApi.ManualImportApi api) => api.GetManualimportAsync(
                 folder: path, filterExistingFiles: false, cancellationToken: ct),
             WhisparrTransport.LibraryReadTimeout);
     }
@@ -61,7 +41,7 @@ internal sealed partial class WhisparrInstance
     /// </remarks>
     public Task<WhisparrResponse> ReadRecordedFilesAsync(int entityId, CancellationToken ct)
         => GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IMovieFileApi>().GetMoviefileAsync(
+            (WhisparrApi.MovieFileApi api) => api.GetMoviefileAsync(
                 movieId: new List<int> { entityId }, cancellationToken: ct));
 
     /// <summary>Attaches the files <paramref name="files"/> describes to what the instance holds.</summary>
@@ -89,13 +69,26 @@ internal sealed partial class WhisparrInstance
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
 
-        var asDirectory = WhisparrTransport.WithTrailingSeparator(directory);
+        var asDirectory = WithTrailingSeparator(directory);
 
         return GeneratedReadAsync(
-            api => api.Api<WhisparrApi.IFileSystemApi>().GetFilesystemAsync(
+            (WhisparrApi.FileSystemApi api) => api.GetFilesystemAsync(
                 path: asDirectory,
                 includeFiles: true,
                 allowFoldersWithoutTrailingSlashes: true,
                 cancellationToken: ct));
+    }
+
+    // Without a trailing separator the instance reads the spelling as a partial name and answers
+    // the names its parent holds that start with it. The separator already in the spelling is the
+    // one appended, so a path rooted on a drive letter keeps its own.
+    private static string WithTrailingSeparator(string directory)
+    {
+        if (directory.EndsWith('/') || directory.EndsWith('\\'))
+        {
+            return directory;
+        }
+
+        return directory + (directory.Contains('\\') ? '\\' : '/');
     }
 }
