@@ -15,7 +15,7 @@ import { ExternalLink, X } from "lucide-react";
 import { HELPER_CLASS, useOverlayKeys } from "@cove-extensions/ui-shared";
 
 import type { WhisparrEntityState } from "../../wire";
-import { BULK_CLOSE, nameWithReason, TRY_AGAIN } from "./copy";
+import { BULK_CLOSE, nameWithReason, OPEN_IN_WHISPARR, TRY_AGAIN } from "./copy";
 import { DisabledControl } from "./DisabledControl";
 import { MarkedLine, type LineMark } from "./MarkedLine";
 import { Notice, type NoticeText } from "./Notice";
@@ -37,13 +37,6 @@ export interface ChoiceRow {
   readonly checked?: boolean;
   /** Draws a divider above the row, so it starts a group of its own. */
   readonly startsGroup?: boolean;
-}
-
-/** A row that opens a page in Whisparr in a new tab, drawn after the choices. */
-export interface ChoiceLink {
-  readonly key: string;
-  readonly label: string;
-  readonly href: string;
 }
 
 /** What the panel states above its rows: a problem or a result in a box, or one small line. */
@@ -170,7 +163,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   name,
   state = null,
   rows,
-  links = [],
+  whisparrUrl = null,
   notice,
   tryAgain = null,
   children,
@@ -183,7 +176,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** What Whisparr has for the entity, beside the heading, or null where no state is stated. */
   state?: WhisparrEntityState | null;
   rows: readonly TRow[];
-  links?: readonly ChoiceLink[];
+  /** The entity's page in Whisparr, which the last row opens in a new tab, or null for no such row. */
+  whisparrUrl?: string | null;
   /** What the panel states above its rows, or null where there is nothing to say. */
   notice: ChoiceNotice | null;
   /** The control in the box that asks again, or null where a new answer would be the same. */
@@ -227,7 +221,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
 
   const noticeId = useId();
   const radioColumn = rows.some((row) => row.checked !== undefined);
-  const empty = rows.length === 0 && links.length === 0;
+  const empty = rows.length === 0 && whisparrUrl === null;
   const offersOnlyTryAgain = empty && tryAgain !== null;
   const leave = () => {
     onChoose(null);
@@ -284,23 +278,24 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
             </Fragment>
           ))}
 
-          {links.length !== 0 && <Separator />}
-          {links.map((link) => (
-            <a
-              key={link.key}
-              role="menuitem"
-              href={link.href}
-              target="_blank"
-              rel="noreferrer"
-              aria-describedby={rows.length === 0 && notice !== null ? noticeId : undefined}
-              onClick={leave}
-              className={ONE_LINE_ROW_CLASS}
-            >
-              {radioColumn && <span className="h-3.5 w-3.5 shrink-0" />}
-              <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
-              <span className="flex-1">{link.label}</span>
-            </a>
-          ))}
+          {whisparrUrl !== null && (
+            <>
+              <Separator />
+              <a
+                role="menuitem"
+                href={whisparrUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-describedby={rows.length === 0 && notice !== null ? noticeId : undefined}
+                onClick={leave}
+                className={ONE_LINE_ROW_CLASS}
+              >
+                {radioColumn && <span className="h-3.5 w-3.5 shrink-0" />}
+                <ExternalLink className={GLYPH_CLASS} aria-hidden="true" />
+                <span className="flex-1">{OPEN_IN_WHISPARR}</span>
+              </a>
+            </>
+          )}
 
           {empty && (
             <button

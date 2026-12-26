@@ -1,17 +1,13 @@
 /** What a background run reports, on the page that started it and over a selection. */
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { whisparrSyncGetJobStatus, type BulkJobStatus, type LibraryCardKind } from "../../wire";
+import type { BulkJobStatus } from "../../wire";
 import {
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
-  RUN_IS_RUNNING,
-  RUN_IS_WAITING,
   RUN_RESULT_NOT_READ,
   RUN_WAS_CANCELLED,
 } from "../ui/copy";
-import { stateOverSelection } from "../ui/selectionChoice";
-import { announceWhenRunEnds } from "./cardsChanged";
 
 /** A run's own line, and what kind of result it is. */
 export interface RunReport {
@@ -66,50 +62,11 @@ export function followedRun(
  * given, because the cards show that. A search changes no card, and neither does a run that found no
  * item, so both are always answered.
  *
- * Read once the wait for the run is over. The wait gives up on a run Cove did not answer for, so the
- * run can still be going.
+ * @param last the status the run stopped with, or null where Cove no longer answers for it
  */
-export async function reportOfRun(jobId: string, isSearch: boolean): Promise<RunReport | null> {
-  let run: BulkJobStatus;
-  try {
-    ({ data: run } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true }));
-  } catch {
-    return RESULT_NOT_READ;
-  }
-
-  if (run.status === "pending") return { tone: "info", line: RUN_IS_WAITING };
-  const report = endedRunReport(run);
-  if (report === null) return { tone: "info", line: RUN_IS_RUNNING };
-  const changedAll = (run.entitiesApplied ?? 0) > 0 && (run.entitiesPassedOver ?? 0) === 0;
-  return isSearch || report.tone !== "info" || !changedAll ? report : null;
-}
-
-/**
- * Repaints the selection's cards when the run ends, then states over them what there is to say of it.
- *
- * It is stated there because the host's Jobs button is gone by the time a short run ends. The cards
- * say which item, so the line names none. Nothing is said once the reader has moved to another page,
- * where those cards are not on screen.
- *
- * @param title the action and the selection it covered, which heads the result
- */
-export async function reportWhenRunEnds(
-  title: string,
-  kind: LibraryCardKind,
-  coveIds: readonly number[],
-  jobId: string,
-  isSearch: boolean,
-  coveLinks: Promise<boolean>,
-): Promise<void> {
-  const page = window.location.href;
-  await announceWhenRunEnds(kind, coveIds, jobId);
-
-  const report = await reportOfRun(jobId, isSearch);
-  if (report === null || window.location.href !== page) return;
-  await stateOverSelection(
-    coveIds.length,
-    report.tone === "info" ? "info" : "problem",
-    { title, body: report.line },
-    coveLinks,
-  );
+export function reportOfRun(last: BulkJobStatus | null, isSearch: boolean): RunReport | null {
+  if (last === null) return RESULT_NOT_READ;
+  const report = endedRunReport(last);
+  const changedAll = (last.entitiesApplied ?? 0) > 0 && (last.entitiesPassedOver ?? 0) === 0;
+  return isSearch || report?.tone !== "info" || !changedAll ? report : null;
 }

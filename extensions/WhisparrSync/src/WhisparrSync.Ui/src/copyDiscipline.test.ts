@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import * as copy from "./common/ui/copy";
+import * as monitoringCopy from "./monitoring/monitoringCopy";
+import * as sceneCopy from "./scene/sceneCopy";
 import * as settingsCopy from "./settings/settingsCopy";
 
 // Whisparr's API models a scene as a movie. That model must not reach a user, so none of these
@@ -25,8 +27,13 @@ const FORBIDDEN_ANYWHERE = [
 
 // Every string constant each copy module exports. The sentence-building functions are skipped. A
 // new copy module is spread in here, or none of these checks reads it.
-const CONSTANTS: [string, string][] = Object.entries({ ...copy, ...settingsCopy }).flatMap(
-  ([name, value]) => (typeof value === "string" ? [[name, value] as [string, string]] : []),
+const CONSTANTS: [string, string][] = Object.entries({
+  ...copy,
+  ...monitoringCopy,
+  ...sceneCopy,
+  ...settingsCopy,
+}).flatMap(([name, value]) =>
+  typeof value === "string" ? [[name, value] as [string, string]] : [],
 );
 
 function contains(sentence: string, phrase: string): boolean {
@@ -197,8 +204,8 @@ describe("the selection count reads at zero, one and many", () => {
 
 describe("a video selection's titles agree with its count", () => {
   it("names one scene and many", () => {
-    expect(copy.sceneBatchTitle("exclude", 1)).toBe("Exclude 1 scene");
-    expect(copy.sceneBatchTitle("exclude", 1200)).toBe("Exclude 1,200 scenes");
-    expect(copy.sceneBatchTitle("removeExclusion", 2)).toBe("Remove exclusion of 2 scenes");
+    expect(sceneCopy.sceneBatchTitle("exclude", 1)).toBe("Exclude 1 scene");
+    expect(sceneCopy.sceneBatchTitle("exclude", 1200)).toBe("Exclude 1,200 scenes");
+    expect(sceneCopy.sceneBatchTitle("removeExclusion", 2)).toBe("Remove exclusion of 2 scenes");
   });
 });

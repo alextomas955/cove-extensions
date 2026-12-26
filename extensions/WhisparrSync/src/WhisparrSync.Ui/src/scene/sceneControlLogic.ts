@@ -6,8 +6,11 @@
  */
 import type {
   MetadataSource,
+  SceneActionResult,
+  SceneBatchVerb,
   SceneDetailView,
   SceneDownload,
+  SceneLinkEnqueued,
   SceneRefusalKind,
   WhisparrEntityState,
 } from "../wire";
@@ -17,9 +20,7 @@ import {
   CHANGE_DID_NOT_FINISH,
   CHOSEN_QUALITY_PROFILE_GONE,
   COULD_NOT_REACH_WHISPARR,
-  DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
-  DOWNLOAD_REASON_IS_IN_WHISPARR,
-  downloadStage,
+  DOWNLOAD_STAGE,
   fillRefusal,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
@@ -32,6 +33,16 @@ import {
   NO_INSTANCE_CONNECTED,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
+  SCENE_SEARCH_NOT_CONFIRMED,
+  severalLinksFromTheInstanceSource,
+  VERB_LABEL,
+  WAITING_FOR_WHISPARR,
+  WHISPARR_REFUSED_THE_READ,
+} from "../common/ui/copy";
+import {
+  DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
+  DOWNLOAD_REASON_IS_IN_WHISPARR,
   SCENE_ADD,
   SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
@@ -43,20 +54,18 @@ import {
   SCENE_LINK_MY_FILE,
   SCENE_LINKING,
   SCENE_NOT_ADDED,
-  SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NOT_CONFIRMED,
-  severalLinksFromTheInstanceSource,
-  VERB_LABEL,
-  WAITING_FOR_WHISPARR,
-  WHISPARR_REFUSED_THE_READ,
-} from "../common/ui/copy";
+} from "./sceneCopy";
+import type { Press } from "../common/lib/pressLogic";
 import type { FollowedRun } from "../common/lib/runReport";
 import type { NoticeText } from "../common/ui/Notice";
 
-export type SceneVerb = "add" | "monitor" | "unmonitor" | "search" | "exclude" | "removeExclusion";
+/** A press on one verb of the tab, which sends the verb alone. */
+export type ScenePress = Press<SceneBatchVerb, SceneActionResult>;
+
+export type LinkFilePress = Press<void, SceneLinkEnqueued>;
 
 interface SceneControl {
-  readonly verb: SceneVerb;
+  readonly verb: SceneBatchVerb;
   readonly label: string;
   readonly variant: "primary" | "ghost";
 }
@@ -80,7 +89,7 @@ export interface SceneStatusLine {
 }
 
 const control = (
-  verb: SceneVerb,
+  verb: SceneBatchVerb,
   variant: SceneControl["variant"] = "ghost",
   label: string = VERB_LABEL[verb],
 ): SceneControl => ({ verb, label, variant });
@@ -176,10 +185,10 @@ const downloadHasFailed = (download: SceneDownload): boolean =>
 /** The notice for a download that needs the reader, or null for one that goes on by itself. */
 export function downloadNotice(download: SceneDownload): NoticeText | null {
   if (download.stage === "importBlocked") {
-    return { title: downloadStage(download.stage), body: DOWNLOAD_NEEDS_A_MANUAL_IMPORT };
+    return { title: DOWNLOAD_STAGE[download.stage], body: DOWNLOAD_NEEDS_A_MANUAL_IMPORT };
   }
   return downloadHasFailed(download) || download.stage === "warning"
-    ? { title: downloadStage(download.stage), body: DOWNLOAD_REASON_IS_IN_WHISPARR }
+    ? { title: DOWNLOAD_STAGE[download.stage], body: DOWNLOAD_REASON_IS_IN_WHISPARR }
     : null;
 }
 
@@ -256,12 +265,12 @@ export function sceneReadRefusal(
   return namingTheSource(kind, source, SENTENCE_FOR_A_READ_REFUSAL[kind]);
 }
 
-function verbRefusal(kind: SceneRefusalKind | null, source: MetadataSource | null) {
-  return kind === null ? null : namingTheSource(kind, source, SENTENCE_FOR_A_VERB_REFUSAL[kind]);
+function verbRefusal(kind: SceneRefusalKind, source: MetadataSource | null): string | null {
+  return namingTheSource(kind, source, SENTENCE_FOR_A_VERB_REFUSAL[kind]);
 }
 
 // The states that show a verb took effect. A search leaves the state as it was.
-const STATES_ASKED_FOR: Record<SceneVerb, readonly WhisparrEntityState[]> = {
+const STATES_ASKED_FOR: Record<SceneBatchVerb, readonly WhisparrEntityState[]> = {
   add: ["unmonitored", "monitored"],
   monitor: ["monitored"],
   unmonitor: ["unmonitored"],
@@ -270,42 +279,50 @@ const STATES_ASKED_FOR: Record<SceneVerb, readonly WhisparrEntityState[]> = {
   removeExclusion: ["notAdded", "unmonitored", "monitored"],
 };
 
-export interface SceneActionOutcome {
-  /** The last verb, or null where none was pressed. */
-  readonly verb: SceneVerb | null;
-  /** The state the tab shows, which is read again after every verb. */
-  readonly state: WhisparrEntityState;
-  /** The last verb produced no answer at all. */
-  readonly failed: boolean;
-  readonly refusal: SceneRefusalKind | null;
-  /** The stored quality profile the refusal names, or null where it names none. */
-  readonly goneQualityProfile: string | null;
-  /** The library path the refusal names, or null where it names none. */
-  readonly libraryPath: string | null;
-  readonly source: MetadataSource | null;
-  /** The last search was read back off the instance under its own command id. */
-  readonly searchIsWithWhisparr: boolean;
+const NOT_FINISHED: SceneStatusLine = { sentence: CHANGE_DID_NOT_FINISH, failed: true };
+
+/**
+ * What the last press on a verb did, or null where the tab already shows it.
+ *
+ * @param view the scene as it was read again after the press
+ */
+export function actionLine(
+  press: ScenePress,
+  { state, source }: Pick<SceneDetailView, "state" | "source">,
+): SceneStatusLine | null {
+  switch (press.kind) {
+    case "atRest":
+    case "inFlight":
+    // The setup and the account are read again after a refused press, and that reading says why.
+    case "refused":
+      return null;
+    case "unanswered":
+      return STATES_ASKED_FOR[press.sent].includes(state) ? null : NOT_FINISHED;
+    case "answered":
+      return answeredLine(press.sent, press.answer, state, source);
+  }
 }
 
-/** What the last press did, or null where the tab already shows it. */
-export function actionLine(action: SceneActionOutcome): SceneStatusLine | null {
-  const unanswered = action.failed || action.refusal === "didNotReachWhisparr";
-  if (unanswered && action.verb !== null && STATES_ASKED_FOR[action.verb].includes(action.state)) {
+function answeredLine(
+  verb: SceneBatchVerb,
+  answer: SceneActionResult,
+  state: WhisparrEntityState,
+  source: MetadataSource | null,
+): SceneStatusLine | null {
+  if (answer.refusal === "didNotReachWhisparr" && STATES_ASKED_FOR[verb].includes(state)) {
     return null;
   }
-  // A failure reads ahead of a refusal: a verb that never arrived cannot also have been declined.
-  if (action.failed) return { sentence: CHANGE_DID_NOT_FINISH, failed: true };
   // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
   // say that nothing was changed.
   const refused =
-    action.verb === "exclude" && action.refusal === "instanceRefused"
+    verb === "exclude" && answer.refusal === "instanceRefused"
       ? WHISPARR_REFUSED_THE_READ
-      : verbRefusal(action.refusal, action.source);
-  if (refused !== null) return { sentence: fillRefusal(refused, action), failed: true };
-  if (action.searchIsWithWhisparr) {
+      : verbRefusal(answer.refusal, source);
+  if (refused !== null) return { sentence: fillRefusal(refused, answer), failed: true };
+  if (answer.searchIsWithWhisparr) {
     return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false };
   }
-  return action.verb === "search" && action.refusal === "none"
+  return verb === "search" && answer.refusal === "none"
     ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, failed: true }
     : null;
 }
@@ -353,20 +370,19 @@ export function fileNotice(
   };
 }
 
-export interface FileLinkOutcome {
-  /** The last Link my file press produced no answer at all. */
-  readonly failed: boolean;
-  readonly refusal: SceneRefusalKind | null;
-  readonly source: MetadataSource | null;
-  readonly run: FollowedRun | null;
-}
-
-/** What the last Link my file press produced. Its result stays once the notice is gone. */
-export function fileLinkLine(link: FileLinkOutcome): SceneStatusLine | null {
-  if (link.failed) return { sentence: CHANGE_DID_NOT_FINISH, failed: true };
-  const refused = verbRefusal(link.refusal, link.source);
+/**
+ * What the last Link my file press produced. Its result stays once the notice is gone.
+ *
+ * @param run the run that press started, or null where it started none
+ */
+export function fileLinkLine(
+  press: LinkFilePress,
+  run: FollowedRun | null,
+  source: MetadataSource | null,
+): SceneStatusLine | null {
+  if (press.kind === "unanswered") return NOT_FINISHED;
+  if (press.kind !== "answered") return null;
+  const refused = verbRefusal(press.answer.refusal, source);
   if (refused !== null) return { sentence: refused, failed: true };
-  return link.run?.state === "ended"
-    ? { sentence: link.run.line, failed: link.run.tone !== "info" }
-    : null;
+  return run?.state === "ended" ? { sentence: run.line, failed: run.tone !== "info" } : null;
 }

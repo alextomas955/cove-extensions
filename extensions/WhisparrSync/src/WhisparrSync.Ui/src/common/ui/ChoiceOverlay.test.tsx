@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ChoiceOverlay, type ChoiceLink, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
+import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
 vi.mock("@cove/runtime/components", () => ({ navigateToUrl }));
@@ -21,7 +21,7 @@ const ROWS: ChoiceRow[] = [
 function draw({
   rows = ROWS,
   notice = null,
-  links,
+  whisparrUrl,
   anchor,
   state,
   tryAgain,
@@ -29,7 +29,7 @@ function draw({
 }: {
   rows?: readonly ChoiceRow[];
   notice?: ChoiceNotice | null;
-  links?: readonly ChoiceLink[];
+  whisparrUrl?: string;
   anchor?: HTMLElement;
   state?: ComponentProps<typeof ChoiceOverlay>["state"];
   tryAgain?: ComponentProps<typeof ChoiceOverlay>["tryAgain"];
@@ -39,7 +39,7 @@ function draw({
     <ChoiceOverlay<ChoiceRow>
       name="Whisparr, 2 selected"
       rows={rows}
-      links={links}
+      whisparrUrl={whisparrUrl}
       notice={notice}
       state={state}
       tryAgain={tryAgain}
@@ -230,7 +230,7 @@ test("a link opens its page in a new tab after a separator, and closes the panel
   const user = userEvent.setup();
   const answers: (ChoiceRow | null)[] = [];
   draw({
-    links: [{ key: "w", label: "Open in Whisparr", href: "http://whisparr:6969/studio/1" }],
+    whisparrUrl: "http://whisparr:6969/studio/1",
     chosen: (row) => answers.push(row),
   });
 
@@ -249,7 +249,7 @@ test("a link opens its page in a new tab after a separator, and closes the panel
 test("a link that takes focus on a panel with no row is described by the reason for it", () => {
   draw({
     rows: [],
-    links: [{ key: "w", label: "Open in Whisparr", href: "http://whisparr:6969/studio/1" }],
+    whisparrUrl: "http://whisparr:6969/studio/1",
     notice: { kind: "line", mark: null, sentence: "Your Cove account cannot change Whisparr." },
   });
 

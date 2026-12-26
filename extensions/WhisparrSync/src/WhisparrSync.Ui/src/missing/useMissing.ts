@@ -30,7 +30,7 @@ import { reportOfRun } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import { selectionRefusalSentence } from "../common/ui/selectionChoice";
+import { selectionRefusalSentence } from "../common/ui/selectionRun";
 import {
   ARRIVAL_REREAD_MS,
   keepsRereading,
@@ -335,12 +335,10 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // The run marks scenes one at a time, so the pills it changes are read again once it has
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
     // are being worked through.
-    void whenRunEnds(jobId)
-      .then(() => reportOfRun(jobId, verb === "search"))
-      .then((report) => {
-        void invalidateEntity(entity);
-        store.runEnded(entity, jobId, report);
-      });
+    void whenRunEnds(jobId).then((last) => {
+      void invalidateEntity(entity);
+      store.runEnded(entity, jobId, reportOfRun(last, verb === "search"));
+    });
   };
 
   const bulkFailed = (entity: MissingEntity, error: unknown) => {

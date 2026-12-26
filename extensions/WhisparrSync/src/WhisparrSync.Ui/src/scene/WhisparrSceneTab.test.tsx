@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, test, expect, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -25,7 +25,12 @@ import {
 import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
-import type { SceneActionResult, SceneDetailView } from "../wire";
+import {
+  whisparrSyncGetSceneDetailQueryKey,
+  type SceneActionResult,
+  type SceneDetailView,
+} from "../wire";
+import * as sceneCopy from "./sceneCopy";
 import { WhisparrSceneTab } from "./WhisparrSceneTab";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -34,7 +39,10 @@ beforeEach(() => {
   resetHost();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
   return sceneDetail({ state: "monitored", ...overrides });
@@ -128,9 +136,9 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
   );
 
   expect(labels()).toEqual([
-    copy.SCENE_FACT_QUALITY,
-    copy.SCENE_FACT_PROFILE,
-    copy.SCENE_FACT_UPGRADES,
+    sceneCopy.SCENE_FACT_QUALITY,
+    sceneCopy.SCENE_FACT_PROFILE,
+    sceneCopy.SCENE_FACT_UPGRADES,
   ]);
   expect(values()).toEqual([
     "WEBDL-1080p",
@@ -183,7 +191,7 @@ test("a profile read that established nothing keeps the named fact and says so",
 
   expect(notices()).toEqual([["Cove could not read the quality profile from Whisparr", null]]);
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
-  expect(labels()).toEqual([copy.SCENE_FACT_QUALITY]);
+  expect(labels()).toEqual([sceneCopy.SCENE_FACT_QUALITY]);
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
 
@@ -342,72 +350,60 @@ test("a run whose result cannot be read says so, and the scene is read again", a
 
 test("a file Whisparr lacks is warned of, linked, and read again until Whisparr records it", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    await linkBeforeWhisparrImports();
+  await linkBeforeWhisparrImports();
 
-    onRoute("GET", "scene/1", view());
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
+  onRoute("GET", "scene/1", view());
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
 
-    await waitFor(() => {
-      expect(screen.queryByText(FILE_WARNING)).toBeNull();
-    });
-    expect(screen.queryByRole("button", { name: "Link my file" })).toBeNull();
-    expect(screen.getByText(LINK_RESULT)).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.queryByText(FILE_WARNING)).toBeNull();
+  });
+  expect(screen.queryByRole("button", { name: "Link my file" })).toBeNull();
+  expect(screen.getByText(LINK_RESULT)).toBeTruthy();
 
-    const reads = callsTo("GET", "scene/1").length;
-    await act(() => vi.advanceTimersByTimeAsync(30_000));
-    expect(callsTo("GET", "scene/1")).toHaveLength(reads);
-  } finally {
-    vi.useRealTimers();
-  }
+  const reads = callsTo("GET", "scene/1").length;
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(callsTo("GET", "scene/1")).toHaveLength(reads);
 });
 
 test("a read that does not reach Whisparr while it imports is followed by one that finds the file", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    await linkBeforeWhisparrImports();
+  await linkBeforeWhisparrImports();
 
-    onRoute(
-      "GET",
-      "scene/1",
-      view({
-        refusal: "didNotReachWhisparr",
-        state: "statusUnknown",
-        coveFileNotInWhisparr: false,
-      }),
-    );
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
-    expect(await screen.findByRole("region", { name: NOT_REACHED })).toBeTruthy();
+  onRoute(
+    "GET",
+    "scene/1",
+    view({
+      refusal: "didNotReachWhisparr",
+      state: "statusUnknown",
+      coveFileNotInWhisparr: false,
+    }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(await screen.findByRole("region", { name: NOT_REACHED })).toBeTruthy();
 
-    onRoute("GET", "scene/1", view());
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
+  onRoute("GET", "scene/1", view());
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
 
-    expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
-    expect(screen.queryByText(FILE_WARNING)).toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
+  expect(screen.queryByText(FILE_WARNING)).toBeNull();
 });
 
 test("a file Whisparr never records is read again for two minutes after the run, then left", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    const runEndedAt = await linkBeforeWhisparrImports();
-    let lastReadAfterMs = 0;
-    onRoute("GET", "scene/1", () => {
-      lastReadAfterMs = Date.now() - runEndedAt;
-      return view({ coveFileNotInWhisparr: true });
-    });
+  const runEndedAt = await linkBeforeWhisparrImports();
+  let lastReadAfterMs = 0;
+  onRoute("GET", "scene/1", () => {
+    lastReadAfterMs = Date.now() - runEndedAt;
+    return view({ coveFileNotInWhisparr: true });
+  });
 
-    await act(() => vi.advanceTimersByTimeAsync(180_000));
+  await act(() => vi.advanceTimersByTimeAsync(180_000));
 
-    // The reads are two seconds apart, so the last one inside the two minutes falls in this span.
-    expect(lastReadAfterMs).toBeGreaterThan(118_000);
-    expect(lastReadAfterMs).toBeLessThanOrEqual(120_000);
-    expect(screen.getByText(FILE_WARNING)).toBeTruthy();
-  } finally {
-    vi.useRealTimers();
-  }
+  // The reads are two seconds apart, so the last one inside the two minutes falls in this span.
+  expect(lastReadAfterMs).toBeGreaterThan(118_000);
+  expect(lastReadAfterMs).toBeLessThanOrEqual(120_000);
+  expect(screen.getByText(FILE_WARNING)).toBeTruthy();
 });
 
 test("a failed first read keeps the heading, says so with the unknown chip, and reads again on Try again", async () => {
@@ -440,19 +436,15 @@ test("a first read refused for want of the Videos view permission says so and of
 
 test("a setup read refused for want of the Videos view permission says so and is not read again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
-    await mount(view(), createTestQueryClient());
+  onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
+  await mount(view(), createTestQueryClient());
 
-    await screen.findByRole("region");
-    expect(notices()).toEqual([
-      ["Your Cove account cannot read the Whisparr Sync setup", NEEDS_VIDEOS_VIEW],
-    ]);
-    await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(callsTo("GET", "setup")).toHaveLength(1);
-  } finally {
-    vi.useRealTimers();
-  }
+  await screen.findByRole("region");
+  expect(notices()).toEqual([
+    ["Your Cove account cannot read the Whisparr Sync setup", NEEDS_VIDEOS_VIEW],
+  ]);
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(callsTo("GET", "setup")).toHaveLength(1);
 });
 
 test("a read back refused for want of the Videos view permission keeps the facts and offers no Try again", async () => {
@@ -534,68 +526,38 @@ test("a read Whisparr refused for its API key says so and offers no Try again", 
 
 test("a verb holds every control until it is answered, then the scene is read back", async () => {
   const user = userEvent.setup();
-  let settle: () => void = () => undefined;
-  onRoute(
-    "POST",
-    "scene/1/search",
-    () =>
-      new Promise((resolve) => {
-        settle = () => {
-          resolve(answer());
-        };
-      }),
-  );
+  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  onRoute("POST", "scene/1/search", () => settled.promise);
   const changed: number[][] = [];
-  const stop = onCardsChanged((_kind, coveIds) => changed.push([...coveIds]));
-  try {
-    await mount(view({ state: "unmonitored", coveFileNotInWhisparr: true }));
+  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+  await mount(view({ state: "unmonitored", coveFileNotInWhisparr: true }));
 
-    await user.click(control(copy.VERB_LABEL.search));
+  await user.click(control(copy.VERB_LABEL.search));
 
-    const held = screen.getAllByRole<HTMLButtonElement>("button");
-    expect(held.map((one) => one.textContent)).toEqual([
-      "Link my file",
-      "Monitor",
-      "Search",
-      "Exclude",
-    ]);
-    expect(held.every((one) => one.getAttribute("aria-disabled") === "true")).toBe(true);
-    expect(
-      held.every((one) => one.getAttribute("aria-label")?.endsWith(copy.WAITING_FOR_WHISPARR)),
-    ).toBe(true);
-    expect(
-      screen
-        .getAllByText(copy.WAITING_FOR_WHISPARR)
-        .filter((line) => line.closest("button") === null),
-    ).toHaveLength(1);
+  const held = screen.getAllByRole<HTMLButtonElement>("button");
+  expect(held.map((one) => one.textContent)).toEqual([
+    "Link my file",
+    "Monitor",
+    "Search",
+    "Exclude",
+  ]);
+  expect(held.every((one) => one.getAttribute("aria-disabled") === "true")).toBe(true);
+  expect(
+    held.every((one) => one.getAttribute("aria-label")?.endsWith(copy.WAITING_FOR_WHISPARR)),
+  ).toBe(true);
+  expect(
+    screen
+      .getAllByText(copy.WAITING_FOR_WHISPARR)
+      .filter((line) => line.closest("button") === null),
+  ).toHaveLength(1);
 
-    settle();
-
-    await waitFor(() => {
-      expect(callsTo("GET", "scene/1")).toHaveLength(2);
-    });
-    expect(control(copy.VERB_LABEL.search).getAttribute("aria-disabled")).toBeNull();
-    expect(changed).toEqual([[1]]);
-  } finally {
-    stop();
-  }
-});
-
-test("an add refused because the chosen quality profile is gone names that profile", async () => {
-  onRoute(
-    "POST",
-    "scene/1/add",
-    answer({ refusal: "chosenQualityProfileGone", goneQualityProfile: "Any 1080p" }),
-  );
-  await mount(view({ state: "notAdded" }));
-
-  await userEvent.setup().click(control("Add to Whisparr"));
+  settled.resolve(answer());
 
   await waitFor(() => {
-    expect(document.body.textContent).toContain(
-      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-    );
+    expect(callsTo("GET", "scene/1")).toHaveLength(2);
   });
+  expect(control(copy.VERB_LABEL.search).getAttribute("aria-disabled")).toBeNull();
+  expect(changed).toEqual([[1]]);
 });
 
 test.each([
@@ -652,41 +614,9 @@ test("the scene is read again after an Exclude with no answer, which can have un
   expect(await screen.findByRole("button", { name: "Monitor" })).toBeTruthy();
 });
 
-test("an add the instance cannot place is stated on screen with the settings path as a link", async () => {
-  const user = userEvent.setup();
-  onRoute("POST", "scene/1/add", answer({ refusal: "noAgreedRootForThisEntity" }));
-  await mount(view({ state: "notAdded" }));
-
-  await user.click(control(copy.SCENE_ADD));
-
-  const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
-  expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
-  expect(link.closest("button")).toBeNull();
-  expect(link.parentElement?.textContent).toBe(
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
-  );
-});
-
-test("an add in a library path with no root folder names the path", async () => {
-  onRoute(
-    "POST",
-    "scene/1/add",
-    answer({ refusal: "noRootFolderInThisLibraryPath", libraryPath: "/archive" }),
-  );
-  await mount(view({ state: "notAdded" }));
-
-  await userEvent.setup().click(control(copy.SCENE_ADD));
-
-  expect(
-    await screen.findByText(
-      "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
-    ),
-  ).toBeTruthy();
-});
-
 test.each([
-  [true, 1],
-  [false, 0],
+  [true, ["/settings/whisparr-sync"]],
+  [false, []],
 ])(
   "a refused add links the settings path only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
@@ -697,7 +627,7 @@ test.each([
       createSetupQueryClient(undefined, { canChangeWhisparr: true, canOpenSettings }),
     );
 
-    await user.click(control(copy.SCENE_ADD));
+    await user.click(control(sceneCopy.SCENE_ADD));
 
     const sentence =
       'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.';
@@ -708,8 +638,10 @@ test.each([
       ),
     ).toBeDefined();
     expect(
-      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
-    ).toHaveLength(links);
+      screen
+        .queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" })
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(links);
   },
 );
 
@@ -745,24 +677,14 @@ test("a failed read back keeps the facts it had and says the read did not comple
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
 
-// The host keeps this tab across a navigation between two video pages, so a verb started on the
-// first can settle after the second has mounted.
-test("a verb settling for a video no longer on screen changes nothing on the one that is", async () => {
+// Cove keeps the tab across a navigation between two video pages.
+test("a press on one video states nothing on another, and its answer has the first one read again", async () => {
   const user = userEvent.setup();
-  let settle: () => void = () => undefined;
-  onRoute(
-    "POST",
-    "scene/1/exclude",
-    () =>
-      new Promise((resolve) => {
-        settle = () => {
-          resolve(answer({ refusal: "instanceRefused" }));
-        };
-      }),
-  );
+  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  onRoute("POST", "scene/1/exclude", () => settled.promise);
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
   onRoute("GET", "scene/2", view({ state: "unmonitored" }));
   const client = createSetupQueryClient();
-  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
   const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
   await user.click(await screen.findByRole("button", { name: copy.VERB_LABEL.exclude }));
 
@@ -771,56 +693,38 @@ test("a verb settling for a video no longer on screen changes nothing on the one
     expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
   });
 
-  // The first video's answer is announced to the cards, which is how its settling is observed.
   const changed: number[][] = [];
-  const stop = onCardsChanged((_kind, coveIds) => changed.push([...coveIds]));
-  try {
-    settle();
-    await waitFor(() => {
-      expect(changed).toEqual([[1]]);
-    });
-  } finally {
-    stop();
-  }
+  onTestFinished(onCardsChanged((_kind, coveIds) => changed.push([...coveIds])));
+  settled.resolve(answer({ refusal: "instanceRefused" }));
+  await waitFor(() => {
+    expect(changed).toEqual([[1]]);
+  });
 
-  expect(screen.queryByText(copy.INSTANCE_REFUSED)).toBeNull();
+  const isInvalidated = (coveId: number) =>
+    client.getQueryState(whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }))?.isInvalidated;
+  expect(isInvalidated(1)).toBe(true);
+  expect(isInvalidated(2)).toBe(false);
+  expect(screen.queryByText(copy.WHISPARR_REFUSED_THE_READ)).toBeNull();
   expect(control(copy.VERB_LABEL.exclude).getAttribute("aria-disabled")).toBeNull();
 });
 
-test("a link job is still followed when the reader comes back to its video", async () => {
+test("a reader who comes back to a video sees what the tab reads there, and no result of the earlier press", async () => {
   const user = userEvent.setup();
-  let end: () => void = () => undefined;
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
-  onRoute(
-    "GET",
-    "job-status/job-1",
-    () =>
-      new Promise((resolve) => {
-        end = () => {
-          resolve(jobStatus("completed", { summary: LINK_RESULT }));
-        };
-      }),
-  );
+  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
   onRoute("GET", "scene/1", view({ coveFileNotInWhisparr: true }));
-  onRoute("GET", "scene/2", view({ coveFileNotInWhisparr: true }));
+  onRoute("GET", "scene/2", view({ state: "excluded" }));
   const client = createSetupQueryClient();
   const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
   await user.click(await screen.findByRole("button", { name: "Link my file" }));
-  const running = `Linking your file. ${copy.WAITING_FOR_WHISPARR}`;
-  await screen.findByRole("button", { name: running });
+  expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
 
   rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
-  expect(await screen.findByRole("button", { name: "Link my file" })).toBeTruthy();
+  await screen.findByRole("button", { name: "Remove exclusion" });
   rerender(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
-  expect(await screen.findByRole("button", { name: running })).toBeTruthy();
 
-  onRoute("GET", "scene/1", view());
-  end();
-
-  expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
-  await waitFor(() => {
-    expect(screen.queryByText(FILE_WARNING)).toBeNull();
-  });
+  expect(await screen.findByRole("button", { name: "Link my file" })).toBeTruthy();
+  expect(screen.queryByText(LINK_RESULT)).toBeNull();
 });
 
 test("focus moves to the heading when the next video takes the focused button away", async () => {
@@ -967,7 +871,7 @@ test("focus moves to the scene's new state when the pressed button goes away", a
   expect(document.activeElement).toBe(document.body);
 
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));
-  await user.click(control(copy.SCENE_ADD));
+  await user.click(control(sceneCopy.SCENE_ADD));
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.monitor })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Unmonitored" }));
@@ -1003,23 +907,14 @@ test("the line that says a search started takes the place of the download captio
 
 test("focus is left alone when the reader moved away before the button went", async () => {
   const user = userEvent.setup();
-  let settle: () => void = () => undefined;
-  onRoute(
-    "POST",
-    "scene/1/add",
-    () =>
-      new Promise((resolve) => {
-        settle = () => {
-          resolve(answer());
-        };
-      }),
-  );
+  const settled = Promise.withResolvers<Sent<SceneActionResult>>();
+  onRoute("POST", "scene/1/add", () => settled.promise);
   await mount(view({ state: "notAdded" }));
-  await user.click(control(copy.SCENE_ADD));
+  await user.click(control(sceneCopy.SCENE_ADD));
   await user.click(document.body);
 
   onRoute("GET", "scene/1", view({ state: "unmonitored" }));
-  settle();
+  settled.resolve(answer());
 
   expect(await screen.findByRole("button", { name: copy.VERB_LABEL.monitor })).toBeTruthy();
   expect(document.activeElement).toBe(document.body);

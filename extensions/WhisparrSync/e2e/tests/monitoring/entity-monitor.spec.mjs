@@ -4,13 +4,15 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  ACTION_ADD_ALL_MISSING,
   SCOPE_FUTURE_SCENES,
   VERB_LABEL,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  ACTION_ADD_ALL_MISSING,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NO_USABLE_ID,
-} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+} from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import { extensionRoute, SETTLE_DWELL_MS, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   confirmAction,

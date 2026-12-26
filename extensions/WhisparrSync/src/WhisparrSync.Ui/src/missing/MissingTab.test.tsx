@@ -917,46 +917,25 @@ test("a search for every ticked scene says that it started, and keeps the ticks"
   expect(line.style.color).toBe(NEUTRAL);
 });
 
-test.each<[string, () => Promise<BulkJobStatus>, string]>([
-  [
-    "gives no answer about how it ended",
-    () => Promise.reject(new Error("nothing answered")),
-    "Cove could not read the job's result. Check Settings → Operations → Jobs.",
-  ],
-  [
-    "is still running once Cove answers again",
-    () => Promise.resolve(jobStatus("running")),
-    "The job is running. Its result will be in Settings → Operations → Jobs.",
-  ],
-  [
-    "still waits once Cove answers again",
-    () => Promise.resolve(jobStatus("pending")),
-    "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.",
-  ],
-])(
-  "a job whose status could not be followed and that %s keeps the ticks and says so",
-  async (_named, lastRead, line) => {
-    fakeClock();
-    const user = userEvent.setup();
-    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-    onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
-    let asked = 0;
-    onRoute("GET", "job-status/job-1", () => {
-      asked++;
-      return asked <= 5 ? Promise.reject(new Error("nothing answered")) : lastRead();
-    });
+test("a job whose status could not be followed keeps the ticks and says so", async () => {
+  fakeClock();
+  const user = userEvent.setup();
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", () => Promise.reject(new Error("nothing answered")));
 
-    await monitorTheSelection(user);
+  await monitorTheSelection(user);
 
-    // Past the last read that the follow sends before it gives up.
-    await advance(15_000);
+  // Past the last read that the follow sends before it gives up.
+  await advance(15_000);
 
-    // The place the sentence names is a link, so no one element holds the whole sentence.
-    await waitFor(() => {
-      expect(selectionBar().textContent).toContain(line);
-    });
-  },
-);
+  // The place the sentence names is a link, so no one element holds the whole sentence.
+  await waitFor(() => {
+    expect(selectionBar().textContent).toContain(
+      "Cove could not read the job's result. Check Settings → Operations → Jobs.",
+    );
+  });
+});
 
 const OLDER = missingCard({ providerSceneId: "a-2023-scene", title: "A scene from 2023" });
 

@@ -30,7 +30,7 @@ import {
   WhisparrVideoLibraryRow,
 } from "./library/LibraryStatusRow";
 import { WhisparrSceneTab } from "./scene/WhisparrSceneTab";
-import { sceneBatchSelected } from "./batch/whisparrBatchSelected";
+import { sceneBatchSelected } from "./scene/sceneBatch";
 import { WhisparrDashboardWidget } from "./settings/WhisparrDashboardWidget";
 
 /**

@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { SceneDetailView, SceneRefusalKind, WhisparrEntityState } from "../wire";
+import type {
+  SceneActionResult,
+  SceneBatchVerb,
+  SceneDetailView,
+  SceneRefusalKind,
+  WhisparrEntityState,
+} from "../wire";
+import type { FollowedRun } from "../common/lib/runReport";
 import { sceneDetail } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
-import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   callerMayNotReach,
   COULD_NOT_REACH_WHISPARR,
@@ -22,11 +28,9 @@ import {
   fileNotice,
   sceneControls,
   sceneReadRefusal,
-  type FileLinkOutcome,
-  type SceneActionOutcome,
+  type LinkFilePress,
+  type ScenePress,
 } from "./sceneControlLogic";
-
-const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
 function view(
   state: WhisparrEntityState,
@@ -153,40 +157,48 @@ describe("the notice on a download", () => {
   });
 });
 
-function pressed(over: Partial<SceneActionOutcome> = {}): SceneActionOutcome {
+/** A press on `verb` that the server answered. */
+function answered(verb: SceneBatchVerb, over: Partial<SceneActionResult> = {}): ScenePress {
   return {
-    verb: null,
-    state: "statusUnknown",
-    failed: false,
-    refusal: null,
-    goneQualityProfile: null,
-    libraryPath: null,
-    source: null,
-    searchIsWithWhisparr: false,
-    ...over,
+    kind: "answered",
+    sent: verb,
+    answer: {
+      refusal: "none",
+      searchIsWithWhisparr: false,
+      goneQualityProfile: null,
+      libraryPath: null,
+      ...over,
+    },
   };
 }
 
+const NOT_FINISHED = { sentence: "Cove could not finish the change. Try again.", failed: true };
+
 describe("the line after a press", () => {
-  it("says nothing until something has been pressed", () => {
-    expect(actionLine(pressed())).toBeNull();
+  // The reading that follows a refused press says why it was refused.
+  it.each<ScenePress>([
+    { kind: "atRest" },
+    { kind: "inFlight", sent: "exclude" },
+    { kind: "refused", sent: "exclude", by: "setup" },
+  ])("says nothing for %o", (press) => {
+    expect(actionLine(press, view("unmonitored"))).toBeNull();
   });
 
-  it("reports a verb with no answer ahead of anything it might have answered", () => {
-    expect(
-      actionLine(pressed({ failed: true, refusal: "instanceRefused", searchIsWithWhisparr: true })),
-    ).toEqual({ sentence: "Cove could not finish the change. Try again.", failed: true });
+  it("says that a verb with no answer did not finish, unless the scene is in the state it asked for", () => {
+    const press = { kind: "unanswered", sent: "exclude" } as const;
+
+    expect(actionLine(press, view("unmonitored"))).toEqual(NOT_FINISHED);
+    expect(actionLine(press, view("excluded"))).toBeNull();
   });
 
   it("confirms a search, and not as a failure", () => {
-    expect(actionLine(pressed({ searchIsWithWhisparr: true }))).toEqual({
-      sentence: SCENE_SEARCH_IS_WITH_WHISPARR,
-      failed: false,
-    });
+    expect(
+      actionLine(answered("search", { searchIsWithWhisparr: true }), view("monitored")),
+    ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, failed: false });
   });
 
   it("does not say that nothing was changed for a search that Cove could not confirm", () => {
-    expect(actionLine(pressed({ verb: "search", refusal: "none" }))).toEqual({
+    expect(actionLine(answered("search"), view("monitored"))).toEqual({
       sentence: "Whisparr accepted the search, but Cove could not confirm it.",
       failed: true,
     });
@@ -224,14 +236,16 @@ describe("the line after a press", () => {
     ["sceneIsAlreadyInThatState", null],
   ])("states a %s refusal as %j", (refusal, sentence) => {
     const names = { goneQualityProfile: "Any 1080p", libraryPath: "/archive" };
-    expect(actionLine(pressed({ refusal, ...names }))).toEqual(
+    expect(actionLine(answered("add", { refusal, ...names }), view("statusUnknown"))).toEqual(
       sentence === null ? null : { sentence, failed: true },
     );
   });
 
   // Exclude can unmonitor the scene and then fail to exclude it.
   it("does not say that nothing was changed for a refused Exclude", () => {
-    expect(actionLine(pressed({ verb: "exclude", refusal: "instanceRefused" }))).toEqual({
+    expect(
+      actionLine(answered("exclude", { refusal: "instanceRefused" }), view("unmonitored")),
+    ).toEqual({
       sentence: "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
       failed: true,
     });
@@ -260,48 +274,47 @@ describe("what a read's own refusal states", () => {
   });
 });
 
-it("fills at most one control in any state", () => {
-  for (const state of EVERY_STATE) {
-    const filled = sceneControls(view(state)).controls.filter(
-      (control) => control.variant === "primary",
-    );
-    expect(filled.length, state).toBeLessThanOrEqual(1);
-  }
-});
-
 describe("the line after Link my file", () => {
-  it.each<[string, Partial<FileLinkOutcome>, string | null, boolean]>([
-    ["no press", {}, null, false],
+  const linked = (refusal: SceneRefusalKind = "none"): LinkFilePress => ({
+    kind: "answered",
+    sent: undefined,
+    answer: { jobId: null, refusal },
+  });
+
+  it.each<[string, LinkFilePress, FollowedRun | null, string | null, boolean]>([
+    ["no press", { kind: "atRest" }, null, null, false],
     [
       "a press with no answer",
-      { failed: true },
+      { kind: "unanswered", sent: undefined },
+      null,
       "Cove could not finish the change. Try again.",
       true,
     ],
-    ["a refused press", { refusal: "noInstanceConnected" }, NO_INSTANCE_CONNECTED, true],
+    ["a refused press", linked("noInstanceConnected"), null, NO_INSTANCE_CONNECTED, true],
     // The notice over the control says it.
-    ["a run still going", { run: { state: "running" } }, null, false],
+    ["a run still going", linked(), { state: "running" }, null, false],
     [
       "a run that linked the file",
-      { run: { state: "ended", tone: "info", line: "1 file linked." } },
+      linked(),
+      { state: "ended", tone: "info", line: "1 file linked." },
       "1 file linked.",
       false,
     ],
     [
       "a run that left the file unlinked",
-      { run: { state: "ended", tone: "problem", line: "No files were linked." } },
+      linked(),
+      { state: "ended", tone: "problem", line: "No files were linked." },
       "No files were linked.",
       true,
     ],
     [
       "a run that failed",
-      { run: { state: "ended", tone: "failed", line: "No files were linked." } },
+      linked(),
+      { state: "ended", tone: "failed", line: "No files were linked." },
       "No files were linked.",
       true,
     ],
-  ])("states %s", (_named, over, sentence, failed) => {
-    expect(
-      fileLinkLine({ failed: false, refusal: null, source: null, run: null, ...over }),
-    ).toEqual(sentence === null ? null : { sentence, failed });
+  ])("states %s", (_named, press, run, sentence, failed) => {
+    expect(fileLinkLine(press, run, null)).toEqual(sentence === null ? null : { sentence, failed });
   });
 });

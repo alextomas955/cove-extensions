@@ -3,13 +3,11 @@
  *
  * The host spreads its slot context as top-level props. Only the Cove id is read; the identifier
  * Whisparr is given is re-resolved on the server.
- *
- * The host's `Studio` and `Performer` types cannot be generated into this bundle's wire types, so
- * these two prop shapes are hand-declared and pinned in a test against the host source.
  */
 import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
+import type { Performer, Studio } from "@cove/host/api/types";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import { useAccess } from "../common/lib/useAccess";
@@ -21,12 +19,10 @@ import {
   type ChoiceRow,
   type RowIcon,
 } from "../common/ui/ChoiceOverlay";
+import { nameWithReason, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import {
   MONITOR_SCOPE_FACT,
   MONITOR_SCOPE_VALUE,
-  nameWithReason,
-  OPEN_IN_WHISPARR,
-  WAITING_FOR_WHISPARR,
   whisparrMonitoredName,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
@@ -35,7 +31,7 @@ import {
   WHISPARR_NOT_MONITORED,
   WHISPARR_STATUS_UNKNOWN,
   WHISPARR_UNREAD,
-} from "../common/ui/copy";
+} from "./monitoringCopy";
 import { MarkedLine } from "../common/ui/MarkedLine";
 import { noticeTextOf } from "../common/ui/Notice";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
@@ -60,7 +56,7 @@ import {
   type Outcome,
   type SelectableKind,
 } from "./monitorMenuLogic";
-import { useMonitoring, type Monitoring } from "./useMonitoring";
+import { useMonitoring } from "./useMonitoring";
 
 /**
  * Cove's own action-row button styling, copied from the host because it cannot be imported across
@@ -124,27 +120,6 @@ function noticeOf({ kind, sentence }: MenuReason): ChoiceNotice {
     : { kind: "line", mark: kind === "busy" ? "busy" : null, sentence };
 }
 
-/** What the reader's own last gesture did, or that Whisparr has not answered it yet. */
-function latestOutcome(
-  monitoring: Monitoring,
-  menuReason: MenuReason | null,
-  kind: SelectableKind,
-): Outcome | null {
-  if (monitoring.acting) return { mark: "busy", sentence: WAITING_FOR_WHISPARR };
-  if (monitoring.actionNotAllowed && menuReason !== null) {
-    return {
-      mark: menuReason.kind === "busy" ? "busy" : "problem",
-      sentence: menuReason.sentence,
-    };
-  }
-  return controlNotice({
-    failed: monitoring.actionFailed,
-    answered: monitoring.answered,
-    run: monitoring.run,
-    about: { kind, source: monitoring.view?.source ?? null },
-  });
-}
-
 /**
  * What stands in the panel, above the rows it is about. A problem that takes the rows away outranks
  * the last gesture's answer, because its box holds the way out. The menu's own reason is stated here
@@ -186,11 +161,13 @@ function useDismissal(
   }, [sentence, notice, trigger, dismiss]);
 }
 
-export function WhisparrStudioActions({ studio }: Readonly<{ studio: { id: number } }>) {
+export function WhisparrStudioActions({ studio }: Readonly<{ studio: Pick<Studio, "id"> }>) {
   return <EntityMonitorControl kind="studio" coveId={studio.id} />;
 }
 
-export function WhisparrPerformerActions({ performer }: Readonly<{ performer: { id: number } }>) {
+export function WhisparrPerformerActions({
+  performer,
+}: Readonly<{ performer: Pick<Performer, "id"> }>) {
   return <EntityMonitorControl kind="performer" coveId={performer.id} />;
 }
 
@@ -274,21 +251,11 @@ function Trigger({
   );
 }
 
-// Cove keeps this across a navigation between two entity pages. A press on the first page is still
-// followed when the reader comes back to it. The key drops an open menu or confirmation, which would
-// otherwise send its press for the second.
 function EntityMonitorControl({
   kind,
   coveId,
 }: Readonly<{ kind: SelectableKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
-  return <MonitorControl key={coveId} kind={kind} monitoring={monitoring} />;
-}
-
-function MonitorControl({
-  kind,
-  monitoring,
-}: Readonly<{ kind: SelectableKind; monitoring: Monitoring }>) {
   const setup = useSetup().state;
   const { canChange, canOpenSettings: coveLinks } = useAccess();
   const [open, setOpen] = useState(false);
@@ -305,20 +272,25 @@ function MonitorControl({
   const noticeRef = useRef<HTMLDivElement>(null);
 
   const view = monitoring.view;
-  const whisparrUrl = view?.whisparrUrl ?? null;
   const monitored = view?.monitored === true;
   const region = deriveAsyncRegionState(monitoring.read);
   const name = controlName(view, region.status === "failed");
 
   // The action or the read that follows it, so no second gesture starts before the first settles.
-  const inFlight = monitoring.acting || (monitoring.read.reading && view !== null);
+  const inFlight =
+    monitoring.press.kind === "inFlight" || (monitoring.read.reading && view !== null);
   // A failed read still opens, so the reason is stated on screen rather than only in a hover title
   // that a touch reader never sees.
   let menu: MonitorMenu | null = null;
   if (view !== null) menu = monitorMenu({ ...view, kind }, inFlight, setup, canChange);
   else if (region.status === "failed") menu = readFailedMenu(kind, monitoring.readRefused);
 
-  const latest = latestOutcome(monitoring, menu?.reason ?? null, kind);
+  const latest = controlNotice(monitoring.press, {
+    kind,
+    view,
+    menuReason: menu?.reason ?? null,
+    run: monitoring.run,
+  });
   const outcome = latest === null || latest.sentence === dismissedSentence ? null : latest;
 
   // One representation of "the menu is on screen", so the outcome's two homes cannot both render.
@@ -356,11 +328,7 @@ function MonitorControl({
           name={name}
           state={monitoring.readRefused ? null : menuState(view, region.status === "failed")}
           rows={openMenu.items.map((item, index, items) => choiceOf(item, index, items))}
-          links={
-            whisparrUrl === null
-              ? []
-              : [{ key: "whisparr", label: OPEN_IN_WHISPARR, href: whisparrUrl }]
-          }
+          whisparrUrl={view?.whisparrUrl}
           notice={menuNotice(openMenu.reason, outcome)}
           tryAgain={
             openMenu.offersReadAgain

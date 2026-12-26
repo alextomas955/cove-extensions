@@ -2,7 +2,6 @@
 import type {
   LibraryCardKind,
   MetadataSource,
-  MonitorScope,
   SceneBatchVerb,
   SceneDownload,
   SceneDownloadStage,
@@ -35,7 +34,7 @@ export const NO_PLACE_FOR_A_GROUP_ITEM_STATUS_HERE =
 
 /**
  * Each scene verb's label on the surfaces that offer it and in its job title. The scene tab's add
- * is the exception and reads {@link SCENE_ADD}.
+ * is the exception, with a label of its own.
  */
 export const VERB_LABEL: Record<SceneBatchVerb, string> = {
   add: "Add",
@@ -45,9 +44,6 @@ export const VERB_LABEL: Record<SceneBatchVerb, string> = {
   exclude: "Exclude",
   removeExclusion: "Remove exclusion",
 };
-
-/** What unmonitoring a studio or performer leaves in place, stated where it is chosen. */
-export const UNMONITOR_KEEPS_MONITORED_SCENES = "Scenes already monitored can still download.";
 
 /**
  * The five names an entity's Whisparr state goes by, wherever one appears.
@@ -67,65 +63,6 @@ export const STATE_EXCLUDED = "Excluded";
 
 /** @see STATE_MONITORED */
 export const STATE_STATUS_UNKNOWN = "Unknown";
-
-/** The entity control's own name before its monitored state has been read. */
-export const WHISPARR_UNREAD = "Whisparr";
-
-/** The entity control's own name while Whisparr does not have the entity. */
-export const WHISPARR_NOT_MONITORED = `Whisparr: ${STATE_NOT_ADDED}`;
-
-/** The same control's name while Whisparr has the entity and does not monitor it. */
-export const WHISPARR_IN_WHISPARR_NOT_MONITORED = `Whisparr: ${STATE_UNMONITORED}`;
-
-/** The same control's name once the connected instance monitors the entity. */
-export const WHISPARR_MONITORED = `Whisparr: ${STATE_MONITORED}`;
-
-/** The same control's name when the read answered a refusal, which states no monitored state. */
-export const WHISPARR_STATUS_UNKNOWN = `Whisparr: ${STATE_STATUS_UNKNOWN}`;
-
-/** The same control's name while no Whisparr is connected. */
-export const WHISPARR_NOT_CONNECTED = "Whisparr: Not connected";
-
-/** The same control's name when Cove holds no usable ID for the entity, so Whisparr was never asked. */
-export const WHISPARR_NO_USABLE_ID = "Whisparr: No usable ID";
-
-/** The label on the row that names a studio's scope, for an account that cannot change it. */
-export const MONITOR_SCOPE_FACT = "Scope";
-
-/** Each monitor scope as that row names it. */
-export const MONITOR_SCOPE_VALUE: Record<MonitorScope, string> = {
-  futureScenes: "New releases",
-  allScenes: "All scenes",
-};
-
-/** Each monitor scope as it reads after "Monitored". */
-const SCOPE_NAME: Record<MonitorScope, string> = {
-  futureScenes: "new releases",
-  allScenes: "all scenes",
-};
-
-/** The entity control's name once Whisparr monitors the entity, with the scope it monitors at. */
-export function whisparrMonitoredName(scope: MonitorScope): string {
-  return `${WHISPARR_MONITORED}, ${SCOPE_NAME[scope]}`;
-}
-
-/** The result line after a monitor scope was changed directly, with no job. */
-export function monitoredScopeResult(scope: MonitorScope): string {
-  return `${STATE_MONITORED}: ${SCOPE_NAME[scope]}.`;
-}
-
-/** The result line after an entity was unmonitored. */
-export function stoppedMonitoringResult(noun: WhisparrEntityKind): string {
-  return `Whisparr stopped monitoring this ${noun}.`;
-}
-
-/** A scope change on an entity Whisparr stopped monitoring after the menu read it. */
-export function scopeNeedsMonitoring(noun: WhisparrEntityKind): string {
-  return `Whisparr does not monitor this ${noun} now. Select the row again to monitor it.`;
-}
-
-/** The result line after Whisparr took a search for everything it monitors for one entity. */
-export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";
 
 /**
  * The entity's Whisparr status could not be read, said beside a control that reads it again.
@@ -152,10 +89,6 @@ export const ACTION_DID_NOT_REACH_WHISPARR =
 
 /** The same on a studio, performer or scene page, where Whisparr can still have made the change. */
 export const CHANGE_DID_NOT_FINISH = "Cove could not finish the change. Try again.";
-
-/** An action on a studio or performer page that Whisparr declined. */
-export const CHANGE_WAS_REFUSED =
-  "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 
 /** Why a control whose job waits for other jobs cannot be pressed. */
 export const JOB_WAITS_FOR_OTHERS = "The job waits for other jobs.";
@@ -197,39 +130,8 @@ export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Try again.";
 /** The overlay's way out when there is nothing to choose between. */
 export const BULK_CLOSE = "Close";
 
-/** The three secondary actions, named as the product names them everywhere it offers them. */
 /** Re-checks the catalogue against the provider and the connected instance. */
 export const ACTION_REFRESH = "Refresh";
-
-export const ACTION_ADD_ALL_MISSING = "Add my scenes";
-export const ACTION_REFLECT_OWNED = "Link my files";
-export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
-
-/** What Add my scenes does, stated on its row. */
-export const ADD_MY_SCENES_DETAIL =
-  "Adds and links your scenes that Whisparr does not have. Nothing is downloaded.";
-
-/** What Link my files does, stated on its row. */
-export const LINK_MY_FILES_DETAIL =
-  "Tells Whisparr which of its scenes you have. Nothing is downloaded.";
-
-/** What a Search all monitored row does, on every surface that offers it. */
-export const SEARCH_ALL_MONITORED_DETAIL = "Whisparr searches now and downloads what it finds.";
-
-/** What each row over a video selection does. */
-export const SCENE_BATCH_DETAIL: Record<SceneBatchVerb, string> = {
-  add: "Nothing is monitored or downloaded.",
-  monitor: "Only scenes in Whisparr. They can download.",
-  unmonitor: "Stops automatic downloads. Nothing is deleted.",
-  search: "Only monitored scenes. Whisparr downloads what it finds.",
-  exclude: "Whisparr stops monitoring them and does not add them again.",
-  removeExclusion: "Whisparr can add them again.",
-};
-
-/** Why the Search row is unavailable over a video selection larger than one search may hold. */
-export function searchLimitReason(max: number): string {
-  return `Select ${groupThousands(max)} or fewer scenes to search.`;
-}
 
 /** What the panel states over a selection larger than any row may act on. */
 export function tooManySelected(kind: LibraryCardKind, max: number) {
@@ -387,16 +289,6 @@ export const WHISPARR_REFUSED_THE_READ =
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
   "Whisparr's answer is too large for Cove to read. Reload the page.";
 
-/** Whisparr answered, and its answer does not say which metadata source it uses. */
-export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
-
-/** The instance answered, and holds no such entry. */
-export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
-
-/** The change was accepted, and the read taken straight after it does not report it. */
-export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
-  "Whisparr accepted the change but does not show it yet. Reload the page.";
-
 /**
  * A search asked for on an entity Whisparr does not hold. A true statement, not a failure, so it
  * renders differently from a failed request.
@@ -407,62 +299,11 @@ export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
 export const MISSING_SCENE_IS_EXCLUDED =
   "This scene is excluded in Whisparr. Remove its exclusion there first.";
 
-/**
- * The accessible name of the product's mark, which carries no text of its own.
- *
- * Its own constant rather than one of the two above. Those name text the reader sees on other
- * surfaces, and an edit to either of them must not rename the mark with it.
- */
+/** The text of a heading that names Whisparr, beside the product's mark. */
 export const WHISPARR_LOGO_NAME = "Whisparr";
 
-/** What the scene tab says of a scene Whisparr does not have. */
-export const SCENE_NOT_ADDED =
-  "Whisparr does not have this scene. Add it to monitor it or to search for it.";
-
-/** What the scene tab says of a scene on Whisparr's exclusion list. */
-export const SCENE_EXCLUDED =
-  "This scene is on Whisparr's exclusion list. Remove the exclusion to add, monitor or search for it.";
-
-/** The scene tab's control that adds the scene. */
-export const SCENE_ADD = "Add to Whisparr";
-
-/** The caption under {@link SCENE_ADD}. */
-export const SCENE_ADD_DOWNLOADS_NOTHING = "Adding a scene downloads nothing.";
-
-/** The label on the scene tab's quality row, which names the file Whisparr has. */
-export const SCENE_FACT_QUALITY = "File quality";
-
-/** The label on the scene tab's profile row. */
-export const SCENE_FACT_PROFILE = "Quality profile";
-
-/** The label on the row naming the quality a profile stops upgrading at, in Whisparr's words. */
-export const SCENE_FACT_UPGRADES = "Upgrades until";
-
-/** The scene was read and its quality profile was not. */
-export const SCENE_PROFILE_NOT_READ = "Cove could not read the quality profile from Whisparr.";
-
-/**
- * What a press on the scene tab can download: the scene again where Cove has a file Whisparr lacks,
- * the scene for the first time where neither has one, or a better file.
- */
-export const SCENE_CAN_DOWNLOAD = {
-  monitored: {
-    again: "Search can download this scene again.",
-    first: "Search can download this scene.",
-    better: "Search can download a better file, up to the quality in Upgrades until.",
-  },
-  unmonitored: {
-    again: "Monitor and Search can download this scene again.",
-    first: "Monitor and Search can download this scene.",
-    better: "Monitor and Search can download a better file, up to the quality in Upgrades until.",
-  },
-} as const;
-
-/** What else Exclude does on a scene Whisparr monitors, after {@link SCENE_CAN_DOWNLOAD}. */
-export const SCENE_EXCLUDE_UNMONITORS = "Exclude also unmonitors it.";
-
-// Whisparr's own queue words, in this product's sentence case.
-const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
+/** Each stage of Whisparr's queue, in Whisparr's own words and this product's sentence case. */
+export const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   queued: "Queued",
   downloading: "Downloading",
   paused: "Paused",
@@ -476,11 +317,6 @@ const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   warning: "Download warning",
 };
 
-/** One stage of Whisparr's queue, in its words. */
-export function downloadStage(stage: SceneDownloadStage): string {
-  return DOWNLOAD_STAGE[stage];
-}
-
 /**
  * Where one scene is in Whisparr's queue, such as "Downloading 45%".
  *
@@ -491,30 +327,6 @@ export function downloadLine(download: SceneDownload): string {
   const stage = DOWNLOAD_STAGE[download.stage];
   return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
 }
-
-/** Where Whisparr states why a download or its import went wrong. */
-export const DOWNLOAD_REASON_IS_IN_WHISPARR = "The reason is in Whisparr's Activity → Queue.";
-
-/** What to do about a download Whisparr did not import by itself. */
-export const DOWNLOAD_NEEDS_A_MANUAL_IMPORT =
-  "Whisparr downloaded this scene but did not import it. Finish the import in Whisparr's Activity → Queue.";
-
-/** Heads the scene tab's notice on a file Cove has and Whisparr does not. */
-export const SCENE_FILE_NOTICE_TITLE = "Whisparr does not have your file";
-
-/** That notice's text on a scene Whisparr does not monitor. */
-export const SCENE_FILE_NOTICE_UNMONITORED =
-  "Link it so that Whisparr knows you have this scene. Nothing is downloaded.";
-
-/** That notice's text on a scene Whisparr monitors. */
-export const SCENE_FILE_NOTICE_MONITORED =
-  "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.";
-
-/** The scene tab's control that hands the file Cove has to Whisparr's entry for the scene. */
-export const SCENE_LINK_MY_FILE = "Link my file";
-
-/** The same control while its job runs. */
-export const SCENE_LINKING = "Linking your file";
 
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
@@ -915,30 +727,6 @@ export function counted(count: number, noun: string): string {
   return `${groupThousands(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** A chosen row and the selection it covers, heading its confirmation and its result. */
-export function sceneBatchTitle(verb: SceneBatchVerb, count: number): string {
-  return `${VERB_LABEL[verb]} ${verb === "removeExclusion" ? "of " : ""}${counted(count, "scene")}`;
-}
-
-/** The same for a row over studios or performers, whose scope and search rows name the scenes. */
-export function monitorSelectionTitle(
-  row: "newReleases" | "allScenes" | "monitor" | "unmonitor" | "searchAllMonitored",
-  count: number,
-  kind: WhisparrEntityKind,
-): string {
-  const covered = counted(count, kind);
-  switch (row) {
-    case "newReleases":
-      return `${SCOPE_FUTURE_SCENES} of ${covered}`;
-    case "allScenes":
-      return `${SCOPE_ALL_SCENES} of ${covered}`;
-    case "searchAllMonitored":
-      return `${ACTION_SEARCH_ALL_MONITORED} scenes of ${covered}`;
-    default:
-      return `${VERB_LABEL[row]} ${covered}`;
-  }
-}
-
 // One entity's own page shows whether Whisparr has it, and a selection does not.
 function addsTheMissingOnes(count: number, kind: WhisparrEntityKind): string[] {
   return count === 1 ? [] : [`Whisparr adds the ${kind}s it does not have.`];
@@ -992,17 +780,6 @@ export const MONITOR_ALL_HAS_NOTHING_TO_MARK = "This list has no scenes.";
 export const MONITOR_ALL_LIST_NOT_READ = "Cove could not read this list.";
 
 /**
- * What the confirmation in front of the search states.
- *
- * @param count how many entities the choice covers
- * @param kind the kind of entity the choice covers
- */
-export function searchAllMonitoredConfirmation(count: number, kind: WhisparrEntityKind): string {
-  const covered = count === 1 ? `this ${kind}` : `these ${kind}s`;
-  return `Whisparr searches for every scene it monitors for ${covered} and downloads what it finds. That can include better files for scenes you have.`;
-}
-
-/**
  * What the confirmation in front of the narrower scope states.
  *
  * @param count how many studios the choice covers
@@ -1014,32 +791,12 @@ export function newReleasesConfirmation(count: number): string {
   ].join(" ");
 }
 
-// Cove can have the file of a scene Whisparr has none for.
-const DOWNLOADS_AN_OWNED_SCENE_AGAIN =
-  "If it does not have your file, it downloads the scene again.";
-
-/** What the confirmation in front of a video selection's monitor states. */
-export function sceneBatchMonitorConfirmation(count: number): string {
-  return `Whisparr can download ${count === 1 ? "this scene when your indexers offer it" : "these scenes when your indexers offer them"}. ${DOWNLOADS_AN_OWNED_SCENE_AGAIN}`;
-}
-
-/** What the confirmation in front of a video selection's search states. */
-export function sceneSearchConfirmation(count: number): string {
-  return `Whisparr searches for ${count === 1 ? "the scene if it monitors it" : "the scenes that it monitors"} and downloads what it finds. ${DOWNLOADS_AN_OWNED_SCENE_AGAIN}`;
-}
-
 /** What the confirmation in front of a Missing-tab selection's search states. */
 export function missingSearchConfirmation(count: number): string {
   return [
     ...entitiesCovered(count, "scene"),
     "Whisparr searches for each selected scene that it has and downloads what it finds. That uses indexer traffic and disk.",
   ].join(" ");
-}
-
-/** What the confirmation in front of a video selection's exclusion states. */
-export function sceneExcludeConfirmation(count: number): string {
-  const [these, them] = count === 1 ? ["this scene", "it"] : ["these scenes", "them"];
-  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again.`;
 }
 
 /** What the confirmation in front of a Missing-tab selection's monitor states. */
