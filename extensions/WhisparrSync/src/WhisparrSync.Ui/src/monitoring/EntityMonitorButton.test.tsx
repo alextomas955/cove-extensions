@@ -992,7 +992,7 @@ test("a job that stops after its running notice was dismissed still says so", as
 
   await user.click(document.body);
   expect(notices()).toEqual([]);
-  state = "failed";
+  state = "cancelled";
 
   await waitFor(
     () => {
