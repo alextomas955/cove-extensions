@@ -22,10 +22,11 @@ import {
   SETTINGS_SAVE_FAILED,
   UNSAVED_CHANGES,
   WEBHOOK_SECTION_TITLE,
+  SETUP_TITLE,
 } from "./settingsCopy";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import { SETUP_TITLE, TRY_AGAIN } from "../common/ui/copy";
+import { TRY_AGAIN } from "../common/ui/copy";
 import { ConnectionRow } from "./ConnectionRow";
 import { ConnectForm, ConnectionControls } from "./ConnectionForms";
 import { FolderPrompts } from "./FolderAgreementSection";

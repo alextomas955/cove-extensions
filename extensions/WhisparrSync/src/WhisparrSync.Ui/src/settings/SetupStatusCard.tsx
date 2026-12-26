@@ -14,17 +14,13 @@ import { IN_TEXT_LINK_CLASS } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { READ_IS_STALE, SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import {
-  READ_IS_STALE,
   SETUP_CHECK_AGAIN,
   SETUP_CHECK_AGAIN_FAILED,
   SETUP_COULD_NOT_BE_READ,
-  SETUP_IS_BEING_CHECKED,
   SETUP_STOPPED,
   SETUP_TITLE,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
-import {
   connectedInstanceSentence,
   connectedTitle,
   lastReachableSentence,

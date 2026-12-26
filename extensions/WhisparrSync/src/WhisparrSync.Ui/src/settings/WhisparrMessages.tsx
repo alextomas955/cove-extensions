@@ -13,9 +13,10 @@ import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "
 import { IN_TEXT_LINK_CLASS, PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { READ_IS_STALE, TRY_AGAIN, wikiLinkName } from "../common/ui/copy";
+import { READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
 import { Disclosure } from "./Disclosure";
 import {
+  wikiLinkName,
   HEALTH_LEAD,
   HEALTH_STATUS_PAGE,
   HEALTH_UNREADABLE,

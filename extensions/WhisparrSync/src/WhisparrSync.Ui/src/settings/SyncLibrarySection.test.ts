@@ -30,12 +30,10 @@ import {
   type SyncPreviewRead,
   type SyncPreviewView,
 } from "../wire";
+import { RUN_WAS_NOT_STARTED } from "../common/ui/copy";
 import {
-  RUN_WAS_NOT_STARTED,
   SETUP_COULD_NOT_BE_READ,
   unavailableUntilCheckPasses,
-} from "../common/ui/copy";
-import {
   minutesAgo,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALREADY_RUNNING,
