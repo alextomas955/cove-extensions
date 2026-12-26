@@ -55,9 +55,18 @@ export async function connectWhisparr(api, whisparr) {
   return saved.json;
 }
 
-/** Creates one Cove studio, optionally carrying the identity rows the connected instance reads. */
-export async function seedCoveStudio(api, { name, remoteIds = [] }) {
-  return created(await api.post("/api/studios", { name, remoteIds }), "POST /api/studios");
+/**
+ * Creates one Cove studio, optionally carrying the identity rows the connected instance reads.
+ *
+ * @param {ApiClient} api
+ * @param {{name: string, remoteIds?: {endpoint: string, remoteId: string}[], parentId?: number}} studio
+ *   `parentId` names the studio this one is part of, which its page then links to
+ */
+export async function seedCoveStudio(api, { name, remoteIds = [], parentId }) {
+  return created(
+    await api.post("/api/studios", { name, remoteIds, parentId }),
+    "POST /api/studios",
+  );
 }
 
 /**

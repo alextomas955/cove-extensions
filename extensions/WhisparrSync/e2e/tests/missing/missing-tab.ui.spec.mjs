@@ -7,13 +7,18 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@cove-extensions/e2e";
 
 import {
+  jobStatus,
   missingCard,
   missingPage,
   PERFORMER,
   SETUP_READY,
   SOURCE_UNREACHABLE,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
-import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import {
+  SETTINGS_PATH,
+  VERB_LABEL,
+  WORKING_IN_WHISPARR,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCards, missingTab, visit } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
@@ -35,16 +40,25 @@ const LARGEST_PAGE = 100;
  * @param {Page} page
  * @param {string} baseUrl
  * @param {ApiClient} api
- * @param {{pageSize?: number, sceneCount?: number, unmatchedVideos?: MissingPageView["unmatchedVideos"]}} [listed]
+ * @param {{pageSize?: number, sceneCount?: number, unmatchedVideos?: MissingPageView["unmatchedVideos"], parent?: {id: number} | null}} [listed]
+ *   `parent` is a studio this one is part of, whose tab lists the same scenes
  * @returns {Promise<{id: number, name: string}>} the studio the tab is open on
  */
 async function openTheTab(
   page,
   baseUrl,
   api,
-  { pageSize = SCENES_ON_A_PAGE, sceneCount = pageSize * 2, unmatchedVideos = null } = {},
+  {
+    pageSize = SCENES_ON_A_PAGE,
+    sceneCount = pageSize * 2,
+    unmatchedVideos = null,
+    parent = null,
+  } = {},
 ) {
-  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  const studio = await seedCoveStudio(api, {
+    name: `Studio ${randomUUID().slice(0, 8)}`,
+    parentId: parent?.id,
+  });
   const scenes = Array.from({ length: sceneCount }, (_, index) =>
     missingCard({
       providerSceneId: randomUUID(),
@@ -56,16 +70,18 @@ async function openTheTab(
   );
 
   await answerRoute(page, "GET", "setup", () => SETUP_READY);
-  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, (query) => {
-    const size = Number(query.get("perPage"));
-    const from = (Number(query.get("page")) - 1) * size;
-    return missingPage({
-      cards: scenes.slice(from, from + size),
-      catalogueSize: scenes.length,
-      facets: [PERFORMER],
-      unmatchedVideos,
+  for (const { id } of parent === null ? [studio] : [studio, parent]) {
+    await answerRoute(page, "GET", `entity/studio/${String(id)}/missing`, (query) => {
+      const size = Number(query.get("perPage"));
+      const from = (Number(query.get("page")) - 1) * size;
+      return missingPage({
+        cards: scenes.slice(from, from + size),
+        catalogueSize: scenes.length,
+        facets: [PERFORMER],
+        unmatchedVideos,
+      });
     });
-  });
+  }
 
   await visit(
     page,
@@ -248,6 +264,46 @@ for (const [width, height] of [
     await expect(missingCards(page).first()).not.toBeInViewport();
   });
 }
+
+test("the tab of another studio that lists the same scenes shows no run and no tick of the first", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const parent = await seedCoveStudio(api, { name: `Parent ${randomUUID().slice(0, 8)}` });
+  const studio = await openTheTab(page, baseUrl, api, { parent });
+  await answerRoute(
+    page,
+    "POST",
+    `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
+    () => ({ jobId: "job-1", refusal: /** @type {const} */ ("none") }),
+  );
+  await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("running"));
+  const cards = missingCards(page);
+  const working = cards.getByText(WORKING_IN_WHISPARR, { exact: true });
+  const ticked = page.getByRole("button", { name: "Deselect scene" });
+  const monitor = page.getByRole("button", { name: VERB_LABEL.monitor, exact: true });
+  /** @param {number} index */
+  const tick = (index) => cards.nth(index).getByRole("button", { name: "Select scene" }).click();
+
+  await tick(0);
+  await monitor.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
+  await expect(working).toHaveCount(1);
+  await tick(1);
+  await expect(ticked).not.toHaveCount(0);
+
+  await page.getByRole("link", { name: `Part of ${parent.name}`, exact: true }).click();
+  await expect(page.getByRole("heading", { name: parent.name })).toBeVisible();
+  await missingTab(page).click();
+  await expect(cards).toHaveCount(SCENES_ON_A_PAGE * 2);
+  await expect(working).toHaveCount(0);
+  await expect(ticked).toHaveCount(0);
+
+  // A selection here is not held back by the run of the first studio.
+  await tick(2);
+  await expect(monitor).toBeEnabled();
+});
 
 // The filter is one of Cove's own, read from the address. Cove shows every video for an address it
 // cannot read. The second matched video stores another spelling of the source's address.
