@@ -190,6 +190,30 @@ public sealed class BulkReflectOwnedTests
     }
 
     [Fact]
+    public async Task AStopBetweenTheMonitoringAndTheLinkingSaysThatNoFilesWereLinked()
+    {
+        await using var host = await LinkingHost();
+        var seeded = await SeedAsync(host, 2);
+        using var stopping = new CancellationTokenSource();
+        await host.PostBulkAsync(Studios, "monitor", seeded.Ids);
+        var progress = new RecordingJobProgress();
+        host.OnSetupReading = () =>
+        {
+            if (progress.Units.Count == 2)
+            {
+                stopping.Cancel();
+                stopping.Token.ThrowIfCancellationRequested();
+            }
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Equal(
+            "2 studios monitored. No files were linked. The job was cancelled.", progress.Summaries[^1]);
+    }
+
+    [Fact]
     public async Task AStopWhileMonitoringLinksNothingAndReachesNoLaterEntity()
     {
         await using var host = await LinkingHost();

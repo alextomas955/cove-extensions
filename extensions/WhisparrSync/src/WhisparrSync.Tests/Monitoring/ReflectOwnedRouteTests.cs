@@ -123,6 +123,31 @@ public sealed class ReflectOwnedRouteTests
         Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
+    [Fact]
+    public async Task AnAllScenesRunThatCannotReadTheMetadataSourceSaysTheOlderScenesWereNotMonitored()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadMetadataSourceAsync),
+                RecordingWhisparrClient.Json(200, """{"sceneMetadataSource":"stashDb","locked":false}"""))
+            .Answering(
+                nameof(IWhisparrClient.ReadStudioAsync),
+                RecordingWhisparrClient.Json(200, MonitorHost.AddedStudioAtAllScenes))
+            .Answering(nameof(IWhisparrClient.SetStudioScopeAsync), RecordingWhisparrClient.Json(202, "{}"));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+        await host.ChangeScopeAsync("studio", studioId, "allScenes");
+
+        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadMetadataSourceAsync));
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(new RecordingJobProgress(), TestCt));
+
+        Assert.Equal(
+            "No files were linked and the older scenes were not monitored. Cove could not read which "
+                + "metadata source Whisparr uses.",
+            failure.Message);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

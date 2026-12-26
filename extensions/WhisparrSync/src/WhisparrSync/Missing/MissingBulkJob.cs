@@ -141,24 +141,34 @@ public static class MissingBulkJob
     /// <summary>The one line the run reports, naming the verb it carried out.</summary>
     internal static string SummaryOf(MissingBulkRun run, MissingBulkVerb verb)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         var did = verb == MissingBulkVerb.Monitor ? "monitored" : "unmonitored";
+
+        return SummaryOf(run, did, $"Nothing was {did}.");
+    }
+
+    // For a job that monitored a studio or performer first. The job's line already says so, and
+    // "Nothing was monitored" would deny it.
+    internal static string SummaryAfterItsEntities(MissingBulkRun run)
+        => SummaryOf(run, "monitored", "No scenes were monitored.");
+
+    private static string SummaryOf(MissingBulkRun run, string did, string nothing)
+    {
+        ArgumentNullException.ThrowIfNull(run);
 
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
-            return $"Nothing was {did}. Cove found no scene to send to Whisparr.";
+            return $"{nothing} Cove found no scene to send to Whisparr.";
         }
 
         if (run.Outcome == MissingBulkRunOutcome.ScenesNotRead)
         {
-            return $"Nothing was {did}. {RunRefusal.ScenesNotRead}";
+            return $"{nothing} {RunRefusal.ScenesNotRead}";
         }
 
         if (run.Outcome == MissingBulkRunOutcome.NotStarted
             || (run.Outcome == MissingBulkRunOutcome.EverySceneFailed && run.NotAdded == run.Failed))
         {
-            return $"Nothing was {did}. {RunRefusal.SentenceFor(run.Refusal)}";
+            return $"{nothing} {RunRefusal.SentenceFor(run.Refusal)}";
         }
 
         var ending = run.Outcome switch
@@ -169,6 +179,7 @@ public static class MissingBulkJob
         };
 
         return SummaryCounts.Outcome(
+                nothing,
                 did,
                 CountedNoun.Scene,
                 run.Marked,

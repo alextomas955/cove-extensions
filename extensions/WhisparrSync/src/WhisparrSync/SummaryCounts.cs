@@ -34,6 +34,8 @@ internal static class SummaryCounts
     internal const string SearchNotConfirmed =
         "Whisparr accepted the search, but Cove could not confirm it.";
 
+    internal const string JobWasCancelled = "The job was cancelled.";
+
     // The first figure always stands, and a later zero is left out: a standing "0 failed" reads as a
     // fault.
     internal static string Figures(params ReadOnlySpan<(int Count, string Words)> figures)
@@ -59,6 +61,16 @@ internal static class SummaryCounts
         int changed,
         RunEnding ending,
         params ReadOnlySpan<(int Count, string Words)> others)
+        => Outcome($"Nothing was {done}.", done, noun, changed, ending, others);
+
+    // nothing is the sentence for a run that changed nothing.
+    internal static string Outcome(
+        string nothing,
+        string done,
+        CountedNoun noun,
+        int changed,
+        RunEnding ending,
+        params ReadOnlySpan<(int Count, string Words)> others)
     {
         List<(int Count, string Words)> stated = [];
         foreach (var other in others)
@@ -74,7 +86,6 @@ internal static class SummaryCounts
             return Closed(Figures([(changed, $"{noun.For(changed)} {done}"), .. stated]), ending);
         }
 
-        var nothing = $"Nothing was {done}.";
         if (stated.Count == 0)
         {
             return AfterASentence(nothing, ending);
@@ -127,7 +138,7 @@ internal static class SummaryCounts
     internal static string AfterASentence(string sentence, RunEnding ending)
         => sentence + ending switch
         {
-            RunEnding.Cancelled => " The job was cancelled.",
+            RunEnding.Cancelled => " " + JobWasCancelled,
             RunEnding.StoppedAnswering
                 => " Whisparr stopped answering. " + RunRefusal.CheckThatItIsRunning,
             _ => string.Empty,

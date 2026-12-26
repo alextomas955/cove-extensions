@@ -31,7 +31,13 @@ public sealed partial class WhisparrSync
             throw NothingDone(NothingLinkedSentence(markListed) + " " + refused, progress);
         }
 
-        var run = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(checkedAddress), progress, ct)
+        var run = await ReflectOwnedJob.RunAsync(
+                kind,
+                coveId,
+                scopes,
+                LinkAimAt(checkedAddress, NothingLinkedSentence(markListed)),
+                progress,
+                ct)
             .ConfigureAwait(false);
 
         await RecordRootReadingsAsync(scopes, run.AddressRefusals).ConfigureAwait(false);
@@ -49,7 +55,7 @@ public sealed partial class WhisparrSync
         var summary = ReflectOwnedJob.SummaryOf(run);
         var stoppedAnswering = run.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
         var leftWorkUndone = run.LeftFilesUnlinked;
-        if (markListed && !ct.IsCancellationRequested && !stoppedAnswering)
+        if (markListed && run.Outcome == ReflectOwnedRunOutcome.Completed)
         {
             var marked = await MarkListedScenesAsync(
                     new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
@@ -58,7 +64,11 @@ public sealed partial class WhisparrSync
                     progress: null,
                     ct)
                 .ConfigureAwait(false);
-            summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
+            if (marked.Outcome != MissingBulkRunOutcome.NothingToMark)
+            {
+                summary += " " + MissingBulkJob.SummaryAfterItsEntities(marked);
+            }
+
             stoppedAnswering |= marked.Outcome == MissingBulkRunOutcome.StoppedAnswering;
             leftWorkUndone |= marked is
             { Outcome: MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted }
@@ -185,20 +195,21 @@ public sealed partial class WhisparrSync
     }
 
     private Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> LinkAimAt(
-        string? checkedAddress)
+        string? checkedAddress, string nothingLinked = NothingLinked)
         => async (services, ct) => await ResolveTargetAsync(
                 WhisparrAccess.ForRun(services, checkedAddress),
                 ct).ConfigureAwait(false) is { } target
-            ? LinkAimingFor(target, services)
+            ? LinkAimingFor(target, services, nothingLinked)
             : null;
 
     // The one statement of an entity's run, reached by the entity's own run and by a selection's
     // per-entity step alike, so a selection cannot behave differently from a click.
-    private EntityLinkAiming LinkAimingFor(MonitoringTarget target, IServiceProvider services)
+    private EntityLinkAiming LinkAimingFor(
+        MonitoringTarget target, IServiceProvider services, string nothingLinked)
     {
         if (target.Source is not { } source)
         {
-            throw new InvalidOperationException(NothingLinked + " " + RunRefusal.SourceNotRead);
+            throw new InvalidOperationException(nothingLinked + " " + RunRefusal.SourceNotRead);
         }
 
         return new EntityLinkAiming(

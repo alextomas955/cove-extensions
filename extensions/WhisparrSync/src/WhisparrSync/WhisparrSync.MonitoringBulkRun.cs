@@ -49,14 +49,14 @@ public sealed partial class WhisparrSync
         // Cancellation is rethrown after the summary, so the host classifies the run as cancelled
         // and the reader still sees what it managed to do. A run whose every entity failed throws for
         // the same reason, behind the cancellation so a stop stays a stop.
-        var summary = acting.Linking.SetupRefusal is { } refused
+        var summary = acting.Linking.NotLinkedBecause is { } refused
             ? MonitoringBulkJob.SummaryOf(run, batch.Kind, batch.Verb, acting.AlreadyInThatState)
                 + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
             : MonitoringBulkJob.SummaryOf(
                 run, batch.Kind, batch.Verb, acting.AlreadyInThatState, acting.Linking.Summary);
         if (acting.Linking.Marking is { } marked)
         {
-            summary += " " + MissingBulkJob.SummaryOf(marked, MissingBulkVerb.Monitor);
+            summary += " " + MissingBulkJob.SummaryAfterItsEntities(marked);
             if (acting.Linking.ListsNotRead
                 && marked.Outcome
                     is not (MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted))
@@ -252,15 +252,16 @@ public sealed partial class WhisparrSync
         // rather than as a run that linked nothing.
         internal ReflectOwnedRun? Summary => _aimed ? _tally.Total : null;
 
-        // The sentence a linking step that found setup incomplete ends on, having linked nothing.
-        internal string? SetupRefusal { get; private set; }
+        // Why the linking step ended before its first file: the setup is incomplete, or the job was
+        // cancelled.
+        internal string? NotLinkedBecause { get; private set; }
 
         // Why the listed scenes were not all marked, where the files are linked already.
         internal string? MarkingRefusal { get; private set; }
 
         // The setup stopped the step, a file could not be linked, or a listed scene stayed unmarked.
         internal bool LeftWorkUndone
-            => SetupRefusal is not null
+            => NotLinkedBecause is not null
                 || MarkingRefusal is not null
                 || _tally.Total.LeftFilesUnlinked
                 || ListsNotRead
@@ -273,7 +274,7 @@ public sealed partial class WhisparrSync
             => _tally.Total.Outcome == ReflectOwnedRunOutcome.StoppedAnswering
                 || Marking?.Outcome == MissingBulkRunOutcome.StoppedAnswering;
 
-        // Null where no entity needed its listed scenes marked.
+        // Null where no entity had a listed scene to mark.
         internal MissingBulkRun? Marking { get; private set; }
 
         // Held apart because Marking sums the runs, and a run that read no list adds nothing to it.
@@ -303,23 +304,15 @@ public sealed partial class WhisparrSync
             {
                 try
                 {
-                    // The instance's settings are read again here, once for the batch: monitoring
-                    // every entity can take long enough for one of them to change.
-                    (SetupRefusal, var checkedAddress) =
-                        await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
-                    if (SetupRefusal is null
-                        && !ConnectionTester.IsSameAddress(
-                            checkedAddress, resolved.Binding.BaseAddress.ToString()))
-                    {
-                        SetupRefusal = ConnectionChangedException.Reason;
-                    }
-
-                    if (SetupRefusal is not null)
+                    NotLinkedBecause = await SetupRefusalAsync(resolved, scopes, ct)
+                        .ConfigureAwait(false);
+                    if (NotLinkedBecause is not null)
                     {
                         return;
                     }
 
-                    var aimed = owner.LinkAimingFor(resolved, services);
+                    var aimed = owner.LinkAimingFor(
+                        resolved, services, NothingLinkedSentence(MarksListed));
                     _aimed = true;
 
                     foreach (var coveId in _monitored.TakeWhile(_ => !StoppedAnswering))
@@ -330,13 +323,18 @@ public sealed partial class WhisparrSync
                             .ConfigureAwait(false));
                     }
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested && !_aimed)
+                {
+                    NotLinkedBecause = SummaryCounts.JobWasCancelled;
+                }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
                     _tally.Add(ReflectOwnedJob.Untaken with { Outcome = ReflectOwnedRunOutcome.Cancelled });
                 }
             });
 
-            if (SetupRefusal is null && !StoppedAnswering)
+            if (NotLinkedBecause is null
+                && _tally.Total.Outcome == ReflectOwnedRunOutcome.Completed)
             {
                 try
                 {
@@ -348,6 +346,22 @@ public sealed partial class WhisparrSync
                     MarkingRefusal = changed.Message;
                 }
             }
+        }
+
+        // The instance's settings are read again here, once for the batch: monitoring every entity can
+        // take long enough for one of them to change.
+        private static async Task<string?> SetupRefusalAsync(
+            MonitoringTarget resolved, IServiceScopeFactory scopes, CancellationToken ct)
+        {
+            var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+            if (refused is not null)
+            {
+                return refused;
+            }
+
+            return ConnectionTester.IsSameAddress(checkedAddress, resolved.Binding.BaseAddress.ToString())
+                ? null
+                : ConnectionChangedException.Reason;
         }
 
         // One reason is stated beside the sum, so two different ones leave none.
@@ -365,11 +379,6 @@ public sealed partial class WhisparrSync
         {
             foreach (var coveId in _unmarked)
             {
-                if (ct.IsCancellationRequested)
-                {
-                    return;
-                }
-
                 var run = await owner
                     .MarkListedScenesAsync(
                         new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
@@ -378,6 +387,11 @@ public sealed partial class WhisparrSync
                         progress: null,
                         ct)
                     .ConfigureAwait(false);
+                if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
+                {
+                    continue;
+                }
+
                 ListsNotRead |= run.Outcome
                     is MissingBulkRunOutcome.ScenesNotRead or MissingBulkRunOutcome.NotStarted;
                 var outcome = run.Outcome
@@ -396,7 +410,8 @@ public sealed partial class WhisparrSync
                         Refusal: ReasonFor(before, run))
                     : run;
 
-                if (run.Outcome == MissingBulkRunOutcome.StoppedAnswering)
+                if (run.Outcome
+                    is MissingBulkRunOutcome.Cancelled or MissingBulkRunOutcome.StoppedAnswering)
                 {
                     return;
                 }
