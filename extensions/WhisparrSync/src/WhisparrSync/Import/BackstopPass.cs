@@ -145,6 +145,7 @@ internal sealed class BackstopPass(
                 mark = new BackstopMark(walked.BackstopWatermarkUtc, walked.BackstopNewestRecordId);
                 return stored with { Connection = walked };
             },
+            replaceUnreadable: false,
             ct).ConfigureAwait(false);
         return (mark, instance);
     }

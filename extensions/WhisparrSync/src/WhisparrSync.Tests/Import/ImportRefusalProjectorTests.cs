@@ -14,7 +14,7 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void TheFirstRefusalForARootOpensThatRootsLine()
     {
-        var folded = ImportRefusalProjector.Refuse(
+        var folded = Refuse(
             [], Root, "/whisparr-media/one.mp4", ImportRefusalCause.NotFoundUnderAnyRoot);
 
         var entry = Assert.Single(folded);
@@ -55,9 +55,9 @@ public sealed class ImportRefusalProjectorTests
             ? Root + "/" + new string('a', ImportRefusalEntry.PathMaxLength)
             : "/whisparr-media/one.mp4";
 
-        var once = ImportRefusalProjector.Refuse(
+        var once = Refuse(
             [], Root, path, ImportRefusalCause.NotFoundUnderAnyRoot);
-        var twice = ImportRefusalProjector.Refuse(
+        var twice = Refuse(
             once, Root, path, ImportRefusalCause.NotFoundUnderAnyRoot);
 
         var entry = Assert.Single(twice);
@@ -73,9 +73,9 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void ARepeatedPathWithANewCauseCarriesTheNewCause()
     {
-        var once = ImportRefusalProjector.Refuse(
+        var once = Refuse(
             [], Root, "/whisparr-media/one.mp4", ImportRefusalCause.NotFoundUnderAnyRoot);
-        var again = ImportRefusalProjector.Refuse(
+        var again = Refuse(
             once, Root, "/whisparr-media/one.mp4", ImportRefusalCause.AmbiguousCandidates);
 
         var entry = Assert.Single(again);
@@ -90,13 +90,13 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void ARepeatedPathWithTheSameCauseCarriesTheNewerDelivery()
     {
-        var once = ImportRefusalProjector.Refuse(
+        var once = Refuse(
             [],
             Root,
             "/whisparr-media/one.mp4",
             ImportRefusalCause.NotFoundUnderAnyRoot,
             new ImportRefusalDelivery { ReportedSize = 10 });
-        var again = ImportRefusalProjector.Refuse(
+        var again = Refuse(
             once,
             Root,
             "/whisparr-media/one.mp4",
@@ -111,8 +111,8 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void EachListedPathKeepsItsOwnCause()
     {
-        var folded = ImportRefusalProjector.Refuse(
-            ImportRefusalProjector.Refuse(
+        var folded = Refuse(
+            Refuse(
                 [], Root, "/whisparr-media/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot),
             Root,
             "/whisparr-media/twice.mp4",
@@ -128,8 +128,8 @@ public sealed class ImportRefusalProjectorTests
     [InlineData("/whisparr-media\\")]
     public void TwoSpellingsOfOneRootFoldIntoOneEntry(string trailing)
     {
-        var folded = ImportRefusalProjector.Refuse(
-            ImportRefusalProjector.Refuse(
+        var folded = Refuse(
+            Refuse(
                 [], Root, "/whisparr-media/one.mp4", ImportRefusalCause.NotFoundUnderAnyRoot),
             trailing,
             "/whisparr-media/two.mp4",
@@ -143,7 +143,7 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void ADeliveryUnderNoRootLandsUnderTheStatedPlaceholder()
     {
-        var folded = ImportRefusalProjector.Refuse(
+        var folded = Refuse(
             [],
             ImportRefusalProjector.NoReportedRoot,
             "/elsewhere/one.mp4",
@@ -169,7 +169,7 @@ public sealed class ImportRefusalProjectorTests
     public void ARefusalIsCountedUnderItsRootOnlyWhenTheRootIsAtFault(
         ImportRefusalCause cause, string line)
     {
-        var folded = ImportRefusalProjector.Refuse([], Root, "/whisparr-media/one.mp4", cause);
+        var folded = Refuse([], Root, "/whisparr-media/one.mp4", cause);
 
         Assert.Equal(line, Assert.Single(folded).Root);
     }
@@ -177,14 +177,14 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void ASuccessTakesThatFileOffEveryOtherLine()
     {
-        var before = ImportRefusalProjector.Refuse(
-            ImportRefusalProjector.Refuse(
+        var before = Refuse(
+            Refuse(
                 [], Other, "/whisparr-other/a.mp4", ImportRefusalCause.AmbiguousIdentity),
             Other,
             "/whisparr-other/b.mp4",
             ImportRefusalCause.HeldWithoutScene);
 
-        var after = ImportRefusalProjector.Succeed(before, Other, "/whisparr-other/a.mp4");
+        var after = Succeed(before, Other, "/whisparr-other/a.mp4");
 
         var line = Assert.Single(after);
         Assert.Equal("", line.Root);
@@ -195,9 +195,9 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void ASuccessForAnotherFileLeavesSetupRefusalsListed()
     {
-        var before = ImportRefusalProjector.Refuse(
-            ImportRefusalProjector.Refuse(
-                ImportRefusalProjector.Refuse(
+        var before = Refuse(
+            Refuse(
+                Refuse(
                     [], Other, "/whisparr-other/a.mp4", ImportRefusalCause.NoWhisparrRootFolders),
                 Other,
                 "/whisparr-other/b.mp4",
@@ -206,7 +206,7 @@ public sealed class ImportRefusalProjectorTests
             "/whisparr-other/c.mp4",
             ImportRefusalCause.OutsideWhisparrRootFolders);
 
-        Assert.Equal(before, ImportRefusalProjector.Succeed(before, Root, "/whisparr-media/new.mp4"));
+        Assert.Equal(before, Succeed(before, Root, "/whisparr-media/new.mp4"));
     }
 
     [Theory]
@@ -228,7 +228,7 @@ public sealed class ImportRefusalProjectorTests
             },
         ];
 
-        var after = ImportRefusalProjector.Succeed(before, Other, "/whisparr-other/a.mp4");
+        var after = Succeed(before, Other, "/whisparr-other/a.mp4");
 
         Assert.Equal(countsAfter, after.Select(line => line.CountSinceLastSuccess));
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
@@ -237,14 +237,14 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void ASuccessOnOneOfThreeRootsLeavesTheOtherTwoAsTheyWere()
     {
-        var before = ImportRefusalProjector.Refuse(
-            ImportRefusalProjector.Refuse(
+        var before = Refuse(
+            Refuse(
                 Refusals(2), Other, "/whisparr-other/one.mp4", ImportRefusalCause.AmbiguousCandidates),
             "/whisparr-third",
             "/whisparr-third/one.mp4",
             ImportRefusalCause.Unreadable);
 
-        var after = ImportRefusalProjector.Succeed(before, Root, "/whisparr-media/1.mp4");
+        var after = Succeed(before, Root, "/whisparr-media/1.mp4");
 
         Assert.Equal(
             before.Where(entry => entry.Root != Root),
@@ -256,7 +256,7 @@ public sealed class ImportRefusalProjectorTests
     {
         var before = Refusals(2);
 
-        Assert.Equal(before, ImportRefusalProjector.Succeed(before, Other, "/whisparr-other/new.mp4"));
+        Assert.Equal(before, Succeed(before, Other, "/whisparr-other/new.mp4"));
     }
 
     // Its control is a count one below the bound, which does move: without it a fold that never counted
@@ -264,14 +264,14 @@ public sealed class ImportRefusalProjectorTests
     [Fact]
     public void TheCountAtItsBoundDoesNotBecomeNegative()
     {
-        var atBound = ImportRefusalProjector.Refuse(
+        var atBound = Refuse(
             [new ImportRootRefusals { Root = Root, CountSinceLastSuccess = int.MaxValue }],
             Root,
             "/whisparr-media/one.mp4",
             ImportRefusalCause.NotFoundUnderAnyRoot);
         Assert.Equal(int.MaxValue, Assert.Single(atBound).CountSinceLastSuccess);
 
-        var belowBound = ImportRefusalProjector.Refuse(
+        var belowBound = Refuse(
             [new ImportRootRefusals { Root = Root, CountSinceLastSuccess = int.MaxValue - 1 }],
             Root,
             "/whisparr-media/one.mp4",
@@ -290,7 +290,7 @@ public sealed class ImportRefusalProjectorTests
             {
                 InstanceSettings = new()
                 {
-                    ImportRefusals = ImportRefusalProjector.Refuse(
+                    ImportRefusals = Refuse(
                         [],
                         Root,
                         "/whisparr-media/one.mp4",
@@ -318,7 +318,7 @@ public sealed class ImportRefusalProjectorTests
         List<ImportRootRefusals> folded = [];
         for (var refusal = 1; refusal <= count; refusal++)
         {
-            folded = ImportRefusalProjector.Refuse(
+            folded = Refuse(
                 folded,
                 Root,
                 $"/whisparr-media/{refusal}.mp4",
@@ -327,4 +327,17 @@ public sealed class ImportRefusalProjectorTests
 
         return folded;
     }
+
+    // A new file that no earlier pass has read, as Whisparr delivers it.
+    private static List<ImportRootRefusals> Refuse(
+        IReadOnlyList<ImportRootRefusals> current,
+        string root,
+        string path,
+        ImportRefusalCause cause,
+        ImportRefusalDelivery? delivery = null)
+        => ImportRefusalProjector.Refuse(current, root, path, cause, delivery, onlyIfListed: false);
+
+    private static List<ImportRootRefusals> Succeed(
+        IReadOnlyList<ImportRootRefusals> current, string root, string path)
+        => ImportRefusalProjector.Succeed(current, root, path, clearsItsRoot: true);
 }

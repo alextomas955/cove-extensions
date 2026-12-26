@@ -51,8 +51,8 @@ internal static class ImportRefusalProjector
         string? root,
         string? path,
         ImportRefusalCause cause,
-        ImportRefusalDelivery? delivery = null,
-        bool onlyIfListed = false)
+        ImportRefusalDelivery? delivery,
+        bool onlyIfListed)
     {
         var key = CountsAgainstItsRoot(cause) ? ImportRootRefusals.NormaliseRoot(root) : NoReportedRoot;
 
@@ -111,7 +111,7 @@ internal static class ImportRefusalProjector
     /// setup never writes the blob to say nothing changed.
     /// </remarks>
     public static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string? root, string? path, bool clearsItsRoot = true)
+        IReadOnlyList<ImportRootRefusals> current, string? root, string? path, bool clearsItsRoot)
     {
         var key = clearsItsRoot ? ImportRootRefusals.NormaliseRoot(root) : null;
 

@@ -29,7 +29,7 @@ public sealed class JobQueueTests
         {
             ranAs = principals.Current?.Kind;
             return Task.CompletedTask;
-        });
+        }, exclusive: true);
 
         await host.RunJobsAsync();
 
@@ -112,5 +112,5 @@ public sealed class JobQueueTests
         {
             working?.Invoke();
             return Task.CompletedTask;
-        });
+        }, exclusive: true);
 }

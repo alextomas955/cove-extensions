@@ -31,13 +31,13 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
 
     /// <summary>The held reading for the stored address, or a fresh one where none is held.</summary>
     public Task<SetupReading> ReadAsync(CancellationToken ct)
-        => ReadingAsync(fresh: false, ct);
+        => ReadingAsync(fresh: false, readAgainSpent: false, ct);
 
     /// <summary>A fresh reading, which replaces the held one.</summary>
     public Task<SetupReading> FreshAsync(CancellationToken ct)
     {
         Drop();
-        return ReadingAsync(fresh: true, ct);
+        return ReadingAsync(fresh: true, readAgainSpent: false, ct);
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
             && UnreachableIn(held.Reading.View)
             && Interlocked.CompareExchange(ref _held, held with { ReadAgainSpent = true }, held) == held;
         return claimed
-            ? ReadingAsync(fresh: true, ct, readAgainSpent: true)
+            ? ReadingAsync(fresh: true, readAgainSpent: true, ct)
             : ReadAsync(ct);
     }
 
@@ -90,7 +90,7 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
         Volatile.Write(ref _held, null);
     }
 
-    private Task<SetupReading> ReadingAsync(bool fresh, CancellationToken ct, bool readAgainSpent = false)
+    private Task<SetupReading> ReadingAsync(bool fresh, bool readAgainSpent, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
             // Read before the connection: a reading of a connection that a save has replaced since is

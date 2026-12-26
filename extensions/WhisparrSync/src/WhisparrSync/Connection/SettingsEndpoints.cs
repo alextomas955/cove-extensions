@@ -128,8 +128,8 @@ internal static class SettingsEndpoints
                         writeCt).ConfigureAwait(false);
                 },
                 stored => SettingsProjector.Apply(stored, request, addressBefore, now),
-                ct,
-                replaceUnreadable: true)
+                replaceUnreadable: true,
+                ct)
             .ConfigureAwait(false);
 
         // The worker notices Renamer turning on, not a new instance under a Renamer already on.

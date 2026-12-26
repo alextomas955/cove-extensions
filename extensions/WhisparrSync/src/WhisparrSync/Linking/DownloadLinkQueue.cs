@@ -50,5 +50,6 @@ internal sealed class DownloadLinkQueue(
             [JobStatus.Pending],
             LinkDownloadsJob.JobId,
             "Link new downloads",
-            (job, progress, ct) => job.RunAsync(progress, ct));
+            (job, progress, ct) => job.RunAsync(progress, ct),
+            exclusive: true);
 }

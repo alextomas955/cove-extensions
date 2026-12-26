@@ -87,7 +87,8 @@ internal static class MonitoringBulkEndpoints
         var jobId = jobs.Enqueue<MonitorSelectionJob>(
             MonitoringBulkJob.JobId,
             $"{rowLabel}, {selected}",
-            (job, progress, ct) => job.RunAsync(batch, progress, ct));
+            (job, progress, ct) => job.RunAsync(batch, progress, ct),
+            exclusive: true);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }

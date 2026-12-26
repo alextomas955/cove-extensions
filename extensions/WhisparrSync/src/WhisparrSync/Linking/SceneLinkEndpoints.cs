@@ -81,6 +81,7 @@ internal static class SceneLinkEndpoints
         return jobs.Enqueue<LinkSceneFileJob>(
             LinkEntityFilesJob.JobId,
             $"Link my file, {scene}",
-            (job, progress, runCt) => job.RunAsync(new SceneToLink(coveId, remoteId, FileId: null), progress, runCt));
+            (job, progress, runCt) => job.RunAsync(new SceneToLink(coveId, remoteId, FileId: null), progress, runCt),
+            exclusive: true);
     }
 }

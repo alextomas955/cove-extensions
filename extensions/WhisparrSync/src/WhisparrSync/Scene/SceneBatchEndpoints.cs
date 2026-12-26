@@ -84,7 +84,8 @@ internal static class SceneBatchEndpoints
         var jobId = jobs.Enqueue<SceneSelectionJob>(
             SceneBatchJob.JobId,
             $"{verbLabel}, {JobQueue.Selected(coveIds.Length, "scene", "scenes")}",
-            (job, progress, ct) => job.RunAsync(batch, progress, ct));
+            (job, progress, ct) => job.RunAsync(batch, progress, ct),
+            exclusive: true);
 
         return TypedResults.Accepted((string?)null, new JobEnqueued(jobId));
     }
