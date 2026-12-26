@@ -8,10 +8,6 @@ namespace WhisparrSync.Tests.Options;
 // because a value read back off the record under test would agree with it after someone changes it.
 public sealed class AdvancedOptionDefaultsTests
 {
-    [Fact]
-    public void TheDefaultMonitorScopeIsFutureScenes()
-        => Assert.Equal(MonitorScope.FutureScenes, new WhisparrSyncOptions().DefaultMonitorScope);
-
     // A blank endpoint means the provider's standard address.
     [Fact]
     public void BothMetadataProviderEndpointsAreBlankByDefault()
@@ -60,7 +56,6 @@ public sealed class AdvancedOptionDefaultsTests
         await using var host = await WhisparrSyncHost.StartAsync();
         var configured = (await host.StoredOptionsAsync()) with
         {
-            DefaultMonitorScope = MonitorScope.AllScenes,
             MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
             CallbackHost = "http://cove.example:8080",
             UpgradeBehavior = UpgradeBehavior.Replace,

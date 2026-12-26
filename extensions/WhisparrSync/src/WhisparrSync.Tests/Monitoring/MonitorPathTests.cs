@@ -71,14 +71,13 @@ public sealed class MonitorPathTests
         Assert.False(add.ContainsKey("addOptions"));
     }
 
+    // The narrow scope chosen wrongly costs one more press. The wide one asks for a whole back catalogue.
     [Theory]
-    [InlineData(MonitorScope.AllScenes, false)]
-    [InlineData(MonitorScope.FutureScenes, false)]
-    [InlineData(MonitorScope.AllScenes, true)]
-    [InlineData(MonitorScope.FutureScenes, true)]
-    public async Task AMonitorThatNamesNoScopeUsesTheSavedOne(MonitorScope saved, bool asSelection)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMonitorThatNamesNoScopeCoversTheFutureScenesOnly(bool asSelection)
     {
-        await using var host = await StartWithSavedScopeAsync(saved);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
 
         if (asSelection)
         {
@@ -89,17 +88,7 @@ public sealed class MonitorPathTests
             await host.PressEntityAsync("monitor");
         }
 
-        Assert.Equal(saved, (await host.ReadEntityAsync()).Scope);
-    }
-
-    [Fact]
-    public async Task TheScopeARequestNamesIsUsedInPlaceOfTheSavedOne()
-    {
-        await using var host = await StartWithSavedScopeAsync(MonitorScope.AllScenes);
-
-        await host.PressEntityAsync("monitor", FutureScenes);
-
-        Assert.NotNull(host.Whisparr.Studios.Single()["afterDate"]);
+        Assert.Equal(MonitorScope.FutureScenes, (await host.ReadEntityAsync()).Scope);
     }
 
     public static TheoryData<string, MonitorRefusalKind> ReadBacks => new()
@@ -382,13 +371,6 @@ public sealed class MonitorPathTests
 
         Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
         Assert.Empty(host.Whisparr.Requests);
-    }
-
-    private static async Task<WhisparrSyncHost> StartWithSavedScopeAsync(MonitorScope saved)
-    {
-        var host = await WhisparrSyncHost.StartReadyAsync(held: false);
-        await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { DefaultMonitorScope = saved });
-        return host;
     }
 
     private static List<string> Sent(WhisparrSyncHost host)

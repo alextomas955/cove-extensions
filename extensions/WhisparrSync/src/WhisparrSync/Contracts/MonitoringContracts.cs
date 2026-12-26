@@ -38,7 +38,7 @@ public enum WhisparrEntityKind
 /// the stored identity row on the server.
 /// </remarks>
 /// <param name="Scope">
-/// How much of the entity's catalogue to cover, or null to take the product's own default. An
+/// How much of the entity's catalogue to cover, or null for the future scenes only. An
 /// unrecognised spelling fails to bind, so no value can arrive as a default the caller did not name.
 /// </param>
 public sealed record MonitorEntityRequest(MonitorScope? Scope);

@@ -439,13 +439,6 @@ public sealed record WhisparrSyncOptions
     internal WhisparrSyncConnection ConnectionOrNew(DateTimeOffset now)
         => Connection ?? new WhisparrSyncConnection { BackstopWatermarkUtc = now };
 
-    /// <summary>The monitor scope used when a caller does not specify one.</summary>
-    /// <remarks>
-    /// The default leaves the existing back catalogue unarmed. Both scopes stay non-grabbing whatever
-    /// this is set to.
-    /// </remarks>
-    public MonitorScope DefaultMonitorScope { get; init; } = MonitorScope.FutureScenes;
-
     /// <summary>Where each metadata source is configured in Cove.</summary>
     /// <remarks>Both slots blank by default, meaning each source's standard address.</remarks>
     public MetadataProviderEndpoints MetadataProviderEndpoints { get; init; } = new();

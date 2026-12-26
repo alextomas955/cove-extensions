@@ -36,7 +36,6 @@ public sealed class WhisparrSyncOptionsTests
         await host.StoreOptionsAsync(Populated());
 
         var blob = await host.StoredBlobAsync();
-        Assert.Contains("\"allScenes\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"replace\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"notFoundUnderAnyRoot\"", blob, StringComparison.Ordinal);
         Assert.Contains("\"ambiguousCandidates\"", blob, StringComparison.Ordinal);
@@ -139,39 +138,6 @@ public sealed class WhisparrSyncOptionsTests
                 ImportRefusalCause.Unreadable,
             ],
             Assert.Single(loaded.InstanceSettings.ImportRefusals).NewestPaths.Select(entry => entry.Cause));
-    }
-
-    [Fact]
-    public async Task ABlobNamingTheWiderScopeLoadsAsTheWiderScope()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        await host.StoreBlobAsync("""{"DefaultMonitorScope": "allScenes"}""");
-
-        var load = await host.Extension.NewOptionsStore().LoadReportedAsync();
-
-        Assert.True(load.Bound);
-        Assert.Equal(MonitorScope.AllScenes, load.Options.DefaultMonitorScope);
-    }
-
-    // Choosing the narrow scope wrongly costs one more gesture. Choosing the wide one wrongly marks
-    // a whole back catalogue wanted, which spends indexer traffic and disk, and narrowing again does
-    // not undo it. So a word the enum does not declare fails the bind, which the store
-    // reports so that nothing saves over the stored configuration. The default is the narrower
-    // scope. Spellings only: the shared enum converter accepts a JSON number and admits an
-    // undefined value, which is true of every enum this product stores.
-    [Theory]
-    [InlineData("\"somethingElse\"")]
-    [InlineData("\"\"")]
-    [InlineData("null")]
-    public async Task AnUnrecognisedScopeSpellingLoadsAsTheNarrowerScope(string stored)
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        await host.StoreBlobAsync(
-            $$"""{"CallbackHost": "https://media.example.com/cove", "DefaultMonitorScope": {{stored}} }""");
-
-        var load = await host.Extension.NewOptionsStore().LoadReportedAsync();
-
-        Assert.Equal(MonitorScope.FutureScenes, load.Options.DefaultMonitorScope);
     }
 
     [Fact]
@@ -396,7 +362,6 @@ public sealed class WhisparrSyncOptionsTests
             LastLibrarySyncAtUtc = ReachableAt.AddMinutes(2),
             ChosenQualityProfile = new() { Address = WhisparrDouble.Address, Id = 4, Name = "HD-1080p" },
         },
-        DefaultMonitorScope = MonitorScope.AllScenes,
         MetadataProviderEndpoints = new()
         {
             StashDb = "http://provider.invalid/graphql",

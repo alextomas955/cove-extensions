@@ -24,7 +24,6 @@ public sealed partial class WhisparrSync
     private sealed record MonitoringTarget(
         WhisparrBinding Binding,
         WhisparrInstance Instance,
-        MonitorScope DefaultMonitorScope,
         MetadataSource? Source,
         bool SourceAnswered,
         Uri PageAddress)
@@ -111,7 +110,6 @@ public sealed partial class WhisparrSync
         return new MonitoringTarget(
             binding,
             instances(binding),
-            stored.DefaultMonitorScope,
             source.Source,
             source.Answered,
             WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, binding))
