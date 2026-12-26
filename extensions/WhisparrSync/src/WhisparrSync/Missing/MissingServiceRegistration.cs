@@ -16,10 +16,11 @@ internal static class MissingServiceRegistration
         services.AddScoped<MissingPagePlanner>();
         services.AddScoped<MissingEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();
+        services.AddScoped<MissingBulkEndpoints>();
+        services.AddScoped<HeldSceneRows>();
         services.AddScoped<SceneMarker>();
-        services.AddScoped<ListedSceneMarker>();
-        services.AddScoped<MissingSelectionJob>();
-        services.AddScoped<MissingListJob>();
+        services.AddScoped<MissingBulkJob>();
+        services.AddScoped<MissingSearchJob>();
         return services;
     }
 }

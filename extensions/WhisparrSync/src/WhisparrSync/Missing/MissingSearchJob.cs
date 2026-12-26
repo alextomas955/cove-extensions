@@ -1,76 +1,37 @@
 using System.Diagnostics;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
-using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Missing;
 
-/// <summary>Marks a selection of missing scenes, or searches for them.</summary>
-internal sealed class MissingSelectionJob(
-    SetupRecheck setup, WhisparrTargets targets, SceneMarker marker, InstanceCatalogueCache cache)
+/// <summary>Which scenes of one studio or performer a run searches for.</summary>
+internal sealed record MissingSearchBatch(
+    WhisparrEntityKind Kind, int CoveId, IReadOnlyList<string> ProviderSceneIds);
+
+/// <summary>Searches for the scenes a reader selected on the Missing tab.</summary>
+internal sealed class MissingSearchJob(SetupRecheck setup, WhisparrTargets targets, HeldSceneRows held)
 {
-    internal async Task RunAsync(MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
-    {
-        await (batch.Verb == MissingBulkVerb.Search
-                ? SearchAsync(batch, progress, ct)
-                : MarkAsync(batch, progress, ct))
-            .ConfigureAwait(false);
-    }
-
-    private async Task<string?> CheckedAddressAsync(CoreJobProgress progress, CancellationToken ct)
-    {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        return refused is null
-            ? checkedAddress
-            : throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
-    }
-
-    private async Task MarkAsync(
-        MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
-    {
-        var checkedAddress = await CheckedAddressAsync(progress, ct).ConfigureAwait(false);
-        MissingBulkRun run;
-        try
-        {
-            run = await MissingBulkJob
-                .RunAsync(
-                    runCt => ComposeSelectionMarkAsync(batch, checkedAddress, runCt),
-                    _ => Task.FromResult<IReadOnlyList<string>?>(batch.ProviderSceneIds),
-                    progress,
-                    ct)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            // The run wrote to the instance, so what the catalogue held describes a state that has
-            // moved. Left held, the page read after this run draws the flags from before it and the
-            // reader sees their own gesture do nothing. A run that threw may have written first.
-            cache.Forget();
-        }
-
-        new RunReport(MissingBulkJob.SummaryOf(run, batch.Verb), run.Ending)
-        {
-            NothingWorked = run.NothingWorked,
-        }.End(progress, ct);
-    }
-
     // A run that sent nothing because Whisparr did not answer or declined is a failed one, and the
     // reader is told why. A stop propagates as a cancellation.
     //
     // A search Whisparr took and did not confirm is a failed unit for each scene: a scene reported as
     // done is one Cove knows is being searched for.
-    private async Task SearchAsync(
-        MissingBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
+    internal async Task RunAsync(MissingSearchBatch batch, IJobProgress progress, CancellationToken ct)
     {
         MissingBulkSearchRun run;
         try
         {
-            var checkedAddress = await CheckedAddressAsync(progress, ct).ConfigureAwait(false);
+            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+            if (refused is not null)
+            {
+                throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
+            }
+
             run = await SearchSelectionAsync(batch, checkedAddress, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException stopped) when (ct.IsCancellationRequested)
@@ -93,7 +54,7 @@ internal sealed class MissingSelectionJob(
     }
 
     // One command carried every scene, so the units are reported from its one answer.
-    private static void ReportUnits(MissingBulkBatch batch, MissingBulkSearchRun run, CoreJobProgress progress)
+    private static void ReportUnits(MissingSearchBatch batch, MissingBulkSearchRun run, IJobProgress progress)
     {
         if (run.Outcome is MissingBulkSearchOutcome.NotStarted or MissingBulkSearchOutcome.ScenesNotRead)
         {
@@ -115,45 +76,12 @@ internal sealed class MissingSelectionJob(
         }
     }
 
-    // Whisparr would monitor a scene on its exclusion list and download it, so a monitoring run
-    // leaves out the selected scenes the list names. A list not read whole cannot say a scene is not
-    // on it, so the run marks none.
-    private async Task<SceneMarking> ComposeSelectionMarkAsync(
-        MissingBulkBatch batch, string? checkedAddress, CancellationToken runCt)
-    {
-        if (await targets.ResolveForRunAsync(checkedAddress, runCt).ConfigureAwait(false) is not { } target)
-        {
-            return SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
-        }
-
-        var marking = await marker.ComposeAsync(batch.Kind, batch.CoveId, batch.Verb, target, runCt)
-            .ConfigureAwait(false);
-        if (marking.Mark is not { } mark || batch.Verb != MissingBulkVerb.Monitor)
-        {
-            return marking;
-        }
-
-        var exclusions = await target.Instance.ReduceExclusionsAsync(batch.ProviderSceneIds, runCt)
-            .ConfigureAwait(false);
-        if (exclusions.Value is not { } excluded)
-        {
-            return SceneMarking.ScenesNotRead;
-        }
-
-        return marking with
-        {
-            Mark = (providerSceneId, markCt) => excluded.Contains(providerSceneId)
-                ? Task.FromResult(SceneRegistration.Excluded)
-                : mark(providerSceneId, markCt),
-        };
-    }
-
     // The command names the instance's own scene ids, and the selection carries the provider's, so
     // the entity's catalogue is read once to translate them. One command carries every scene, so each
     // is searched once. A scene the instance holds no row for has no id to name and is counted apart.
     // So is a scene on the exclusion list, which Whisparr would search for and download.
     private async Task<MissingBulkSearchRun> SearchSelectionAsync(
-        MissingBulkBatch batch, string? checkedAddress, CancellationToken ct)
+        MissingSearchBatch batch, string? checkedAddress, CancellationToken ct)
     {
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
@@ -167,16 +95,16 @@ internal sealed class MissingSelectionJob(
             return MissingBulkSearchRun.NotStarted(target.SourceRefusal);
         }
 
-        var held = await marker.ReadHeldRowsAsync(batch.Kind, batch.CoveId, source, target, ct)
+        var reading = await held.ReadAsync(batch.Kind, batch.CoveId, source, target, ct)
             .ConfigureAwait(false);
-        if (held.Value is not { } rows)
+        if (reading.Value is not { } rows)
         {
-            if (held.Refusal.Kind is MonitorRefusalKind.InstanceHoldsNoSuchEntity)
+            if (reading.Refusal.Kind is MonitorRefusalKind.InstanceHoldsNoSuchEntity)
             {
                 return new MissingBulkSearchRun(MissingBulkSearchOutcome.NothingToSearch, [], selected.Count);
             }
 
-            return held.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead
+            return reading.Refusal.Kind is MonitorRefusalKind.AnswerTooLargeToRead
                 ? MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead)
                 : new MissingBulkSearchRun(MissingBulkSearchOutcome.ScenesNotRead, []);
         }

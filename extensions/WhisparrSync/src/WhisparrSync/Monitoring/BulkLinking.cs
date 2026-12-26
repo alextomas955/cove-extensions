@@ -154,9 +154,9 @@ internal sealed class BulkLinking(
     {
         foreach (var coveId in _unmarked)
         {
-            var run = await services.GetRequiredService<ListedSceneMarker>()
+            var run = await services.GetRequiredService<SceneMarker>()
                 .RunAsync(
-                    new MissingMonitorAllBatch(kind, coveId, TitleSearch: null, Filters: null),
+                    new MissingBulkBatch(kind, coveId, MissingBulkVerb.Monitor),
                     checkedAddress,
                     progress: null,
                     ct)
