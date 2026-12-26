@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Linq.Expressions;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
@@ -11,7 +13,7 @@ namespace WhisparrSync.Monitoring;
 internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
 {
     public async Task<int> FilesUnderAsync(
-        WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
+        WhisparrEntityKind kind, int coveId, string coveRoot, bool ignoreCase, CancellationToken ct)
     {
         var files = FilesOf(kind, coveId);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
@@ -20,19 +22,15 @@ internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
             return 0;
         }
 
-        // Stored paths are the forward-slash form, so a root configured with the other separator
-        // matches nothing without this.
-        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
-
         return await files
             .AsNoTracking()
-            .Where(file => file.Path.StartsWith(prefix))
+            .Where(IsUnder(coveRoot, ignoreCase))
             .CountAsync(ct)
             .ConfigureAwait(false);
     }
 
     public async Task<int> VideoFilesUnderAsync(
-        int videoId, string coveRoot, CancellationToken ct)
+        int videoId, string coveRoot, bool ignoreCase, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         if (videoId < 1)
@@ -40,13 +38,31 @@ internal sealed class EntityFolderPort(DbContext db) : IEntityFolderPort
             return 0;
         }
 
-        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
-
         return await db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.VideoId == videoId && file.Path.StartsWith(prefix))
+            .Where(file => file.VideoId == videoId)
+            .Where(IsUnder(coveRoot, ignoreCase))
             .CountAsync(ct)
             .ConfigureAwait(false);
+    }
+
+    // The database folds both sides, because its upper() can leave letters outside ASCII as they are,
+    // where .NET changes them. EF.Parameter keeps EF from folding the prefix in .NET.
+    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
+        Justification = "Translated to the provider's upper(), never run by the CLR.")]
+    [SuppressMessage("Globalization", "CA1311:Specify a culture",
+        Justification = "Translated to the provider's upper(), never run by the CLR.")]
+    [SuppressMessage("Performance", "CA1862:Use the 'StringComparison' method overloads",
+        Justification = "No provider translates the StringComparison overloads.")]
+    private static Expression<Func<VideoFile, bool>> IsUnder(string coveRoot, bool ignoreCase)
+    {
+        // Stored paths are the forward-slash form, so a root configured with the other separator
+        // matches nothing without this.
+        var prefix = PathCandidateGuard.PrefixOf(coveRoot);
+
+        return ignoreCase
+            ? file => file.Path.ToUpper().StartsWith(EF.Parameter(prefix).ToUpper())
+            : file => file.Path.StartsWith(prefix);
     }
 
     // A studio's videos are reached through the column they carry; a performer's through the join

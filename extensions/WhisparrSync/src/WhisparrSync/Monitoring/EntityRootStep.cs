@@ -1,5 +1,6 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Import;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -12,6 +13,11 @@ namespace WhisparrSync.Monitoring;
 //
 // Cove stores no path on a studio, so the root is counted from the entity's files and only then
 // resolved to an instance root.
+//
+// The instance refuses an add at a path that is not exactly one of its root folders, and a library
+// root need not be one: a root folder can be inside it, or hold it. So the add names the root folder
+// that holds the files, or one inside the library root where none does, never the library root's own
+// path.
 internal static class EntityRootStep
 {
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
@@ -19,12 +25,14 @@ internal static class EntityRootStep
     // configuration choose the same root. No file is moved and nothing is imported into it.
     internal static async Task<AddDefaultsResolution> ComposeAsync(
         AddDefaults runWide,
+        IReadOnlyList<string> instanceRoots,
         IReadOnlyList<string> coveRoots,
-        Func<string, CancellationToken, Task<int>> countUnder,
+        Func<string, bool, CancellationToken, Task<int>> countUnder,
         Func<string, CancellationToken, Task<AddressedFolder>> agreedRoot,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(runWide);
+        ArgumentNullException.ThrowIfNull(instanceRoots);
         ArgumentNullException.ThrowIfNull(coveRoots);
         ArgumentNullException.ThrowIfNull(countUnder);
         ArgumentNullException.ThrowIfNull(agreedRoot);
@@ -33,7 +41,7 @@ internal static class EntityRootStep
         var atChosen = 0;
         foreach (var coveRoot in coveRoots)
         {
-            var count = await countUnder(coveRoot, ct).ConfigureAwait(false);
+            var count = await countUnder(coveRoot, false, ct).ConfigureAwait(false);
 
             // Strictly greater, so the first root of a tie keeps the choice.
             if (count > atChosen)
@@ -51,7 +59,68 @@ internal static class EntityRootStep
         var addressed = await agreedRoot(chosen, ct).ConfigureAwait(false);
 
         return addressed.InstancePath is { } agreed
-            ? AddDefaultsResolution.At(runWide with { RootFolderPath = agreed })
+            && await RootFolderHoldingMostAsync(
+                chosen, atChosen, agreed, instanceRoots, countUnder, ct).ConfigureAwait(false)
+                is { } rootFolder
+            ? AddDefaultsResolution.At(runWide with { RootFolderPath = rootFolder })
             : AddDefaultsResolution.Refused(MonitorRefusalKind.NoAgreedRootForThisEntity);
+    }
+
+    // Files can be in the library root and in none of its root folders: a download for a scene with no
+    // file is placed at the top of the library root. The first root folder inside it then answers.
+    // Null where no root folder is inside the library root or holds it.
+    //
+    // One count per root folder inside the library root, and none where there is no such folder.
+    private static async Task<string?> RootFolderHoldingMostAsync(
+        string coveRoot,
+        int atCoveRoot,
+        string agreed,
+        IReadOnlyList<string> instanceRoots,
+        Func<string, bool, CancellationToken, Task<int>> countUnder,
+        CancellationToken ct)
+    {
+        var holdingAll = PathCandidateGuard.MostSpecificRoot(agreed, instanceRoots);
+        var under = new List<(string RootFolder, int Files)>();
+        foreach (var rootFolder in instanceRoots)
+        {
+            if (rootFolder == holdingAll)
+            {
+                under.Add((rootFolder, atCoveRoot));
+            }
+            else if (PathCandidateGuard.TailBelow(rootFolder, agreed) is { } tail
+                && PathCandidateGuard.CandidateUnder(coveRoot, tail) is { } inLibrary)
+            {
+                // Two root folders that differ only in case are two folders, each with its own files.
+                var ignoreCase = !instanceRoots.Any(other => other != rootFolder
+                    && string.Equals(
+                        PathCandidateGuard.PrefixOf(other),
+                        PathCandidateGuard.PrefixOf(rootFolder),
+                        StringComparison.OrdinalIgnoreCase));
+                under.Add((
+                    rootFolder, await countUnder(inLibrary, ignoreCase, ct).ConfigureAwait(false)));
+            }
+        }
+
+        string? most = null;
+        var atMost = 0;
+        foreach (var (rootFolder, files) in under)
+        {
+            // Root folders nest, and a file belongs to the deepest one that holds it.
+            var deeper = under
+                .Where(other => rootFolder == PathCandidateGuard.MostSpecificRoot(
+                    other.RootFolder,
+                    [.. under.Select(one => one.RootFolder)
+                        .Where(one => PathCandidateGuard.TailBelow(other.RootFolder, one) is not null)]))
+                .Sum(other => other.Files);
+
+            // Strictly greater, so the first root folder of a tie keeps the choice.
+            if (files - deeper > atMost)
+            {
+                most = rootFolder;
+                atMost = files - deeper;
+            }
+        }
+
+        return most ?? under.Select(one => one.RootFolder).FirstOrDefault();
     }
 }

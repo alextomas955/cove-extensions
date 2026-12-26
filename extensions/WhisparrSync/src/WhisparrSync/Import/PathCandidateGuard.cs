@@ -214,11 +214,13 @@ public static class PathCandidateGuard
     }
 
     // The root that is or holds the path, or null. Roots nest, so the deepest one answers: a
-    // shallower one would answer for a path its own child root holds.
+    // shallower one would answer for a path its own child root holds. Two roots can differ only in case
+    // where file names do not ignore it, and then the one spelled as the path is answers.
     internal static string? MostSpecificRoot(string path, IReadOnlyList<string> roots)
         => roots
             .Where(root => IsAtOrBelow(path, root))
             .OrderByDescending(root => Normalize(root).Length)
+            .ThenByDescending(root => PrefixOf(path).StartsWith(PrefixOf(root), StringComparison.Ordinal))
             .FirstOrDefault();
 
     // The part of the path below the root, or null when it is not under it.

@@ -20,13 +20,15 @@ public interface IEntityFolderPort
     /// One scalar, answered by the database, so the cost does not grow with the number of files under
     /// the root. The root's trailing separator is part of the prefix, so a sibling directory whose
     /// name begins with the root's own name is not under it. An id below one answers zero.
+    /// <paramref name="ignoreCase"/> is for a folder the instance spelled: a root folder is kept as
+    /// it was typed, which can differ in case from the name the library read off the disk.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="kind"/> is not a kind this product expresses.
     /// </exception>
     /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
     Task<int> FilesUnderAsync(
-        WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct);
+        WhisparrEntityKind kind, int coveId, string coveRoot, bool ignoreCase, CancellationToken ct);
 
     /// <summary>
     /// How many files the video <paramref name="videoId"/> names holds under
@@ -39,5 +41,6 @@ public interface IEntityFolderPort
     /// zero.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
-    Task<int> VideoFilesUnderAsync(int videoId, string coveRoot, CancellationToken ct);
+    Task<int> VideoFilesUnderAsync(
+        int videoId, string coveRoot, bool ignoreCase, CancellationToken ct);
 }

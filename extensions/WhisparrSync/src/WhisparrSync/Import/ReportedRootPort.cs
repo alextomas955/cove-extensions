@@ -157,7 +157,7 @@ internal sealed class ReportedRootPort(
 
     // Null where the answer is not a list of roots. The shape comes from parsing, and a body that is not an array establishes nothing about what the
     // instance declares, which is not the same as declaring none.
-    private static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
+    internal static IReadOnlyList<string>? RootsIn(WhisparrResponse response)
         => WhisparrPayloadReader.ArrayIn(response.Body) is not { } declared
             ? null
             : [.. declared

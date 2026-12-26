@@ -142,31 +142,33 @@ public sealed partial class WhisparrSync
             SetScope: null,
             MonitorAt: null);
 
-    private static Func<IEntityFolderPort, string, CancellationToken, Task<int>> FilesOfEntity(
+    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
         WhisparrEntityKind kind, int coveId)
-        => (files, coveRoot, ct) => files.FilesUnderAsync(kind, coveId, coveRoot, ct);
+        => (files, coveRoot, ignoreCase, ct)
+            => files.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
 
-    private static Func<IEntityFolderPort, string, CancellationToken, Task<int>> FilesOfVideo(
+    private static Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
         int videoId)
-        => (files, coveRoot, ct) => files.VideoFilesUnderAsync(videoId, coveRoot, ct);
+        => (files, coveRoot, ignoreCase, ct)
+            => files.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
 
     // The count is taken inside a System scope. Cove's per-principal query filters answer a reader
     // with the rows that reader can see, so a count taken as the caller would report an entity that
     // holds files as holding none, and the add would go to the wrong root with no error.
     // The refusals are recorded because the settings page offers a root only once a refusal exists
     // for it, and the refusal tells the reader to state that folder's path there.
-    private static Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>
+    private static Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootThrough(
             IServiceScopeFactory scopes,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder)
-        => async (runWide, ct) =>
+            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+        => async (runWide, instanceRoots, ct) =>
         {
             var readings = new List<AddressedFolder>();
             var composed = await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
                 services => ComposeWithEntityRootAsync(
-                    services, target, countUnder, runWide, readings.Add, ct))
+                    services, target, countUnder, runWide, instanceRoots, readings.Add, ct))
                 .ConfigureAwait(false);
 
             await RecordRootReadingsAsync(
@@ -180,13 +182,14 @@ public sealed partial class WhisparrSync
             return composed;
         };
 
-    private static Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>
+    private static Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
-            Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder)
-        => (runWide, ct) =>
-            ComposeWithEntityRootAsync(services, target, countUnder, runWide, observe: null, ct);
+            Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+        => (runWide, instanceRoots, ct) =>
+            ComposeWithEntityRootAsync(
+                services, target, countUnder, runWide, instanceRoots, observe: null, ct);
 
     // observe is null where nothing files the root readings this composition takes, which is every
     // background run composing through EntityRootIn. An add-all-missing run's roots were read and
@@ -195,8 +198,9 @@ public sealed partial class WhisparrSync
     private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
-        Func<IEntityFolderPort, string, CancellationToken, Task<int>> countUnder,
+        Func<IEntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
         AddDefaults runWide,
+        IReadOnlyList<string> instanceRoots,
         Action<AddressedFolder>? observe,
         CancellationToken ct)
     {
@@ -206,8 +210,9 @@ public sealed partial class WhisparrSync
 
         return EntityRootStep.ComposeAsync(
             runWide,
+            instanceRoots,
             services.GetRequiredService<ICoveLibraryPort>().ReadLibraryRoots(),
-            (coveRoot, countCt) => countUnder(files, coveRoot, countCt),
+            (folder, ignoreCase, countCt) => countUnder(files, folder, ignoreCase, countCt),
             observe is null
                 ? agreedRoot
                 : async (coveRoot, addressCt) =>
@@ -225,7 +230,7 @@ public sealed partial class WhisparrSync
     private static async Task<AddDefaultsResolution?> ReadAddDefaultsAsync(
         MonitoringTarget target,
         ILogger log,
-        Func<AddDefaults, CancellationToken, Task<AddDefaultsResolution>>? composeAdd,
+        Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>>? composeAdd,
         CancellationToken ct)
     {
         var profiles = await ContainedAsync(
@@ -240,12 +245,14 @@ public sealed partial class WhisparrSync
         }
 
         var defaults = AddDefaultsProjector.From(profiles.Body, roots.Body);
-        if (defaults.Defaults is not { } runWide || composeAdd is null)
+        if (defaults.Defaults is not { } runWide
+            || composeAdd is null
+            || ReportedRootPort.RootsIn(roots) is not { } instanceRoots)
         {
             return defaults;
         }
 
-        return await composeAdd(runWide, ct).ConfigureAwait(false);
+        return await composeAdd(runWide, instanceRoots, ct).ConfigureAwait(false);
     }
 
     private static KindActing ActingOn(

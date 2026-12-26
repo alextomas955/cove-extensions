@@ -44,7 +44,8 @@ public enum MissingTrackOutcome
 
     /// <summary>
     /// The library root this entity's own files sit under is one the instance has agreed no
-    /// spelling for, so no add could be composed for it.
+    /// spelling for, or one with none of the instance's root folders inside it or around it, so no
+    /// add could be composed for it.
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="NoAddDefaults"/>, which is the instance declaring no profile or no
@@ -203,7 +204,8 @@ public enum MissingSceneActionRefusal
 
     /// <summary>
     /// The library folder this scene's own files sit in is one the instance has agreed no spelling
-    /// for, so no add can be composed.
+    /// for, or one with none of the instance's root folders inside it or around it, so no add can be
+    /// composed.
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceOffersNoRootFolder"/>, which is the instance offering no
