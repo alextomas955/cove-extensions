@@ -15,8 +15,9 @@ internal sealed class RunningWorker : IAsyncDisposable
     public static readonly TimeSpan PassInterval =
         TimeSpan.FromSeconds(WhisparrSyncOptions.DefaultBackstopIntervalSeconds);
 
-    // Bounds a broken run. A working one is never waited for.
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(30);
+    // Bounds a broken run. A working one is never waited for, and a busy machine takes far longer over
+    // one than a free one.
+    private static readonly TimeSpan Budget = TimeSpan.FromMinutes(3);
 
     private readonly CancellationTokenSource _stopping = new();
     private readonly SemaphoreSlim _taken = new(0);

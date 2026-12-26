@@ -40,17 +40,24 @@ public sealed class GeneratedClientRegistryTests
 
         GeneratedClientRegistry.Lease? reached = null;
         ObjectDisposedException? refused = null;
-        var reaching = Task.Run(() =>
-        {
-            try
+
+        // On a thread of its own, because it is blocked there and the other cases can hold every
+        // thread of the pool.
+        var reaching = Task.Factory.StartNew(
+            () =>
             {
-                reached = registry.Reach(SomePair);
-            }
-            catch (ObjectDisposedException caught)
-            {
-                refused = caught;
-            }
-        });
+                try
+                {
+                    reached = registry.Reach(SomePair);
+                }
+                catch (ObjectDisposedException caught)
+                {
+                    refused = caught;
+                }
+            },
+            TestContext.Current.CancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
 
         Assert.True(registering.Wait(Held), "the registration never started");
         var disposing = Task.Run(registry.Dispose);
