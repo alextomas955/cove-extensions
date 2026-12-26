@@ -186,7 +186,6 @@ public sealed partial class WhisparrSync
                 CancelledBehindASearch = true;
                 throw;
             }
-
         }
 
         private async Task<MonitorRefusalKind?> ActOnOneAsync(int coveId, CancellationToken entityCt)

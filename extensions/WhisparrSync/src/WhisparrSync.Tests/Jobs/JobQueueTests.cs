@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
@@ -77,6 +79,30 @@ public sealed class JobQueueTests
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
         Assert.Single(host.Whisparr.Writes);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Address.Port == new Uri(WhisparrDouble.Address).Port);
+    }
+
+    // A save between the checks of a job and its first request would act on a Whisparr that nothing checked.
+    [Theory]
+    [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""")]
+    [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"searchAllMonitored","entityIds":[1]}""")]
+    [InlineData("scenes/batch", """{"entityType":"video","verb":"unmonitor","coveIds":[1]}""")]
+    [InlineData("entity/studio/1/add-all-missing", null)]
+    [InlineData("entity/studio/1/reflect-owned", null)]
+    public async Task AJobWhoseWhisparrIsReplacedAfterItsChecksSendsNothingToTheOther(string route, string? body)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        await host.PostAsync<JsonObject>(route, body is null ? null : JsonNode.Parse(body));
+        host.Whisparr.Forget();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "config/host")
+            ? host.MoveConnectionAsync("http://elsewhere:6969")
+            : Task.CompletedTask;
+
+        await host.RunJobsAsync();
+
+        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
+        Assert.Empty(host.Whisparr.Writes);
+        var job = Assert.Single(host.Jobs.GetAllJobs());
+        Assert.Equal((JobStatus.Failed, ConnectionChangedException.Reason), (job.Status, job.Error));
     }
 
     private static JobQueue Queue(WhisparrSyncHost host) => host.Services.GetRequiredService<JobQueue>();

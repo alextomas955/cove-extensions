@@ -96,6 +96,21 @@ public sealed class SceneBatchJobTests
             ran.Units);
     }
 
+    // The list can hold many thousands of entries, and each read takes it whole.
+    [Theory]
+    [InlineData("add", false, true)]
+    [InlineData("monitor", true, false)]
+    [InlineData("search", true, true)]
+    public async Task TheExclusionListIsReadOnceForTheWholeSelection(string verb, bool held, bool monitored)
+    {
+        await using var host = await StartAsync(held, monitored);
+
+        var ran = await RunAsync(host, verb, [1, 2]);
+
+        Assert.Equal(2, ran.Units.Count);
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "exclusions"));
+    }
+
     // Whisparr would take each of the three for an excluded scene.
     [Theory]
     [InlineData("add", false, true)]
