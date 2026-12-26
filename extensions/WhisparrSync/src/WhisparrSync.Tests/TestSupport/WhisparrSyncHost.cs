@@ -207,6 +207,14 @@ internal sealed class WhisparrSyncHost : IAsyncDisposable
             : null;
     }
 
+    /// <summary>Saves another address below the settings route, so nothing held in memory is dropped.</summary>
+    public async Task MoveConnectionAsync(string address)
+    {
+        await using var db = NewContext();
+        await db.Set<WhisparrCredentialEntity>()
+            .ExecuteUpdateAsync(row => row.SetProperty(entity => entity.Address, address), Ct);
+    }
+
     /// <summary>
     /// Gives Cove a library folder on this disk, which Whisparr reaches at its own root folder.
     /// </summary>

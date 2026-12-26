@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO.Pipelines;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -69,8 +71,17 @@ internal sealed class WhisparrDouble : HttpMessageHandler
     private readonly Dictionary<string, KnownScene> _known = new(StringComparer.Ordinal);
     private int _minted;
 
-    /// <summary>Asked before the held state. A non-null answer is sent instead.</summary>
+    /// <summary>Awaited as each request arrives, before anything is answered.</summary>
+    public Func<SentRequest, Task> Arriving { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>Asked before the held state. A non-null answer is sent instead, and nothing changes.</summary>
     public Func<SentRequest, HttpResponseMessage?>? Answering { get; set; }
+
+    /// <summary>
+    /// Asked once the request has done its work here. A non-null answer is sent instead, as a proxy in
+    /// front of the instance would, and a throw is a connection lost before the answer.
+    /// </summary>
+    public Func<SentRequest, HttpResponseMessage?>? AnsweringAfter { get; set; }
 
     /// <summary>Answers every request to another host, which is a metadata provider.</summary>
     public Func<SentRequest, HttpResponseMessage> Provider { get; set; }
@@ -208,6 +219,15 @@ internal sealed class WhisparrDouble : HttpMessageHandler
     public static HttpResponseMessage Json(HttpStatusCode status, string body)
         => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
+    /// <summary>An answer whose connection is lost inside its body.</summary>
+    public static HttpResponseMessage CutShort()
+    {
+        var body = new Pipe();
+        body.Writer.Write("{"u8);
+        body.Writer.Complete(new IOException("The connection was lost."));
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body.Reader.AsStream()) };
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -222,13 +242,19 @@ internal sealed class WhisparrDouble : HttpMessageHandler
         lock (_gate)
         {
             _requests.Add(sent);
+        }
+
+        await Arriving(sent);
+        lock (_gate)
+        {
             if (Unreachable)
             {
                 throw new HttpRequestException("Nothing answers at this address.");
             }
 
-            var answer = Answering?.Invoke(sent)
+            var own = Answering?.Invoke(sent)
                 ?? (sent.Address.Host == new Uri(Address).Host ? Answer(sent) : Provider(sent));
+            var answer = AnsweringAfter?.Invoke(sent) ?? own;
             answer.RequestMessage = request;
             return answer;
         }

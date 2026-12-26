@@ -2,44 +2,44 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Auth;
-using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Setup;
 
 public sealed class RenamingRouteTests
 {
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Every page asks the two routes a reader is answered on, and a reading asks Whisparr. A write
     // there would let any viewer change it.
     [Fact]
     public async Task AReaderChangesNothingInWhisparrOnAnySetupRoute()
     {
-        var instance = new NamingInstance(scenes: true);
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead),
-            bytes: instance.Handler,
-            checkedOver: Answering());
-        host.Extensions.Install();
+        await using var host = await StartAsync(scenes: true);
+        host.Renamer.Install();
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.VideosRead);
 
-        var read = await host.Http.GetFromJsonAsync<SetupCheckView>(host.SetupRoute, TestCt);
+        var read = await host.GetAsync<SetupCheckView>("setup");
+
         Assert.Equal(
             SetupFailureReason.RenamingOn,
-            read!.Items.Single(item => item.Kind is SetupCheckKind.Renaming).Reason);
-        Assert.Equal(HttpStatusCode.OK, await PostAsync(host, "/setup/read-again"));
-        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/check"));
-        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "acknowledge"));
-        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "leaveOff"));
-        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(host, "/setup/renaming", "turnBackOn"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await ChangeAsync(host, "renameFolders")).StatusCode);
+            read.Items.Single(item => item.Kind is SetupCheckKind.Renaming).Reason);
+        await host.PostAsync<SetupCheckView>("setup/read-again");
+        foreach (var (below, body) in new (string, object)[]
+        {
+            ("setup/check", new { }),
+            ("setup/renaming", new { action = "acknowledge" }),
+            ("setup/renaming", new { action = "leaveOff" }),
+            ("setup/renaming", new { action = "turnBackOn" }),
+            ("setup/setting", new { setting = "renameFolders" }),
+        })
+        {
+            Assert.Equal(
+                HttpStatusCode.Forbidden, (await host.Http.PostAsJsonAsync(host.Route(below), body, Ct)).StatusCode);
+        }
 
-        Assert.All(
-            instance.Handler.Requests, request => Assert.Equal(HttpMethod.Get, request.Method));
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     // The second reading is taken only where the first is out of date.
@@ -50,48 +50,41 @@ public sealed class RenamingRouteTests
     public async Task ACheckAskedForByAPersonWhoMayConfigureTurnsRenamingOffAndSaysSo(
         bool scenes, bool folders, int readings)
     {
-        var instance = new NamingInstance(scenes: scenes, folders: folders);
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: instance.Handler, checkedOver: Answering());
-        host.Extensions.Install();
+        await using var host = await StartAsync(scenes: scenes, folders: folders);
+        host.Renamer.Install();
 
-        var answered = await SendAsync(host, "/setup/check", null);
-        var view = await answered.Content.ReadFromJsonAsync<SetupCheckView>(TestCt);
+        var view = await host.PostAsync<SetupCheckView>("setup/check");
 
-        Assert.Equal(new RenamingFlags(false, false), instance.Flags);
-        Assert.False(instance.FoldersOn);
-        Assert.Equal(new WhisparrRenamingView(true, false, scenes, folders, false), view!.Renaming);
+        Assert.False(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
+        Assert.False(host.Whisparr.MediaManagement["autoRenameFolders"]!.GetValue<bool>());
+        Assert.Equal(new WhisparrRenamingView(true, false, scenes, folders, false), view.Renaming);
         Assert.Equal(
             SetupCheckState.Passed,
             view.Items.Single(item => item.Kind is SetupCheckKind.Renaming).State);
-        Assert.Equal(readings, host.SetupReadings);
+        Assert.Equal(
+            readings, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "system/status")));
     }
 
     // Anything asked after the connection check takes a whole request timeout of its own.
     [Fact]
     public async Task ACheckOfAWhisparrThatDoesNotAnswerAsksNothingAfterTheConnection()
     {
-        var instance = new NamingInstance(scenes: true);
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: instance.Handler,
-            checkedOver: StatusRecordingHandler.ReachingNothing().Tester());
-        host.Extensions.Install();
+        await using var host = await StartAsync(scenes: true);
+        host.Renamer.Install();
+        host.Whisparr.Unreachable = true;
 
-        var answered = await SendAsync(host, "/setup/check", null);
-        var view = await answered.Content.ReadFromJsonAsync<SetupCheckView>(TestCt);
+        var view = await host.PostAsync<SetupCheckView>("setup/check");
 
-        Assert.Equal(SetupFailureReason.Unreachable, view!.Items[0].Reason);
-        Assert.Empty(instance.Handler.Requests);
+        Assert.Equal(SetupFailureReason.Unreachable, view.Items[0].Reason);
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
     }
 
     [Fact]
     public async Task ThePersonAcknowledgesTheChangeAndTurnsItBackOnOnceRenamerIsOff()
     {
-        var instance = new NamingInstance(movies: true);
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: instance.Handler, checkedOver: Answering());
-        host.Extensions.Install();
-        await PostAsync(host, "/setup/check");
+        await using var host = await StartAsync(movies: true);
+        host.Renamer.Install();
+        await host.PostAsync<SetupCheckView>("setup/check");
 
         Assert.Equal(
             """{"outcome":"done","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":true}}""",
@@ -100,11 +93,12 @@ public sealed class RenamingRouteTests
             """{"outcome":"renamerActive","renaming":{"renamerActive":true,"renameMoviesTurnedOff":true,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":true}}""",
             await ActAsync(host, "turnBackOn"));
 
-        await host.Extensions.DisableAsync();
+        await host.Renamer.DisableAsync();
         Assert.Equal(
             """{"outcome":"done","renaming":{"renamerActive":false,"renameMoviesTurnedOff":false,"renameScenesTurnedOff":false,"renameFoldersTurnedOff":false,"acknowledged":false}}""",
             await ActAsync(host, "turnBackOn"));
-        Assert.Equal(new RenamingFlags(true, false), instance.Flags);
+        Assert.True(host.Whisparr.Naming["renameMovies"]!.GetValue<bool>());
+        Assert.False(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
     }
 
     // The two settings fail setup with or without Renamer, so a person without it needs them too.
@@ -114,85 +108,75 @@ public sealed class RenamingRouteTests
     public async Task ASettingThatFailsSetupIsChangedAndNothingElseIs(
         string setting, string member, bool enabled)
     {
-        var instance = new NamingInstance(scenes: true);
-        instance.MediaManagement[member] = !enabled;
-        var before = instance.MediaManagement.DeepClone();
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: instance.Handler, checkedOver: Answering());
+        await using var host = await StartAsync(scenes: true);
+        host.Whisparr.MediaManagement[member] = !enabled;
+        host.Whisparr.MediaManagement["laterSetting"] = "kept";
+        var before = host.Whisparr.MediaManagement.DeepClone();
 
-        var answered = await ChangeAsync(host, setting);
+        Assert.Equal("""{"outcome":"done"}""", await ChangeAsync(host, setting));
 
-        Assert.Equal("""{"outcome":"done"}""", await answered.Content.ReadAsStringAsync(TestCt));
-        Assert.Equal(enabled, instance.MediaManagement[member]!.GetValue<bool>());
-        instance.MediaManagement[member] = !enabled;
+        Assert.Equal(enabled, host.Whisparr.MediaManagement[member]!.GetValue<bool>());
+        host.Whisparr.MediaManagement[member] = !enabled;
         Assert.True(
-            JsonNode.DeepEquals(before, instance.MediaManagement), instance.MediaManagement.ToJsonString());
-        Assert.True(instance.Flags.Scenes);
+            JsonNode.DeepEquals(before, host.Whisparr.MediaManagement),
+            host.Whisparr.MediaManagement.ToJsonString());
+        Assert.True(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
     }
 
     [Theory]
-    [InlineData(true, "refused")]
-    [InlineData(false, "notAnswered")]
-    public async Task ASettingWhisparrDoesNotSayItChangedIsNotReportedAsDone(bool refuses, string outcome)
+    [InlineData(HttpStatusCode.BadRequest, "refused")]
+    [InlineData(HttpStatusCode.BadGateway, "notAnswered")]
+    public async Task ASettingWhisparrDoesNotSayItChangedIsNotReportedAsDone(
+        HttpStatusCode status, string outcome)
     {
-        var instance = new NamingInstance(folders: true)
-        {
-            RefusesTheWrite = refuses,
-            FailsAfterTheWrite = !refuses,
-        };
-        await using var host = await MonitorHost.CreateAsync(
-            bytes: instance.Handler, checkedOver: Answering());
+        await using var host = await StartAsync(folders: true);
+        host.Whisparr.AnsweringAfter = sent => sent.Method == HttpMethod.Put
+            ? WhisparrDouble.Json(status, """[{"propertyName":"RecycleBin"}]""")
+            : null;
 
-        var answered = await ChangeAsync(host, "renameFolders");
-
-        Assert.Equal(
-            $$"""{"outcome":"{{outcome}}"}""", await answered.Content.ReadAsStringAsync(TestCt));
+        Assert.Equal($$"""{"outcome":"{{outcome}}"}""", await ChangeAsync(host, "renameFolders"));
     }
 
     [Fact]
     public async Task SavingTheConnectionTurnsRenamingOffAndSavingAnotherSettingAsksNothing()
     {
-        var instance = new NamingInstance(scenes: true);
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        using var gate = new OptionsWriteGate(NullLogger<OptionsWriteGate>.Instance);
-        using var tables = new ExtensionTables().Holding("http://whisparr:6969", "a-key");
-        var whisparr = instance.Access(options, tables.Credentials);
-        var renaming = RenamerHost.WithRenamer().Renaming(whisparr, gate);
+        await using var host = await StartAsync(scenes: true);
+        host.Renamer.Install();
 
-        await SaveAsync(new WhisparrSyncSettingsSaveRequest(Connection: null, LinkAfterScan: true));
-        Assert.Empty(instance.Handler.Requests);
+        await host.PutAsync<WhisparrSyncSettingsView>("settings", new { linkAfterScan = true });
+        Assert.Empty(host.Whisparr.Requests);
 
-        await SaveAsync(new WhisparrSyncSettingsSaveRequest(
-            new WhisparrSyncConnectionSaveRequest("http://whisparr:6969", KeyWriteSignal.Replace, "a-key")));
-        Assert.Equal(new RenamingFlags(false, false), instance.Flags);
-
-        Task SaveAsync(WhisparrSyncSettingsSaveRequest request)
-            => global::WhisparrSync.WhisparrSync.SaveSettingsAsync(
-                request,
-                FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure),
-                whisparr,
-                gate,
-                TimeProvider.System,
-                renaming,
-                TestCt);
+        await host.PutAsync<WhisparrSyncSettingsView>(
+            "settings",
+            new
+            {
+                connection = new
+                {
+                    address = WhisparrDouble.Address,
+                    keyWrite = "replace",
+                    apiKey = WhisparrDouble.ApiKey,
+                },
+            });
+        Assert.False(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
     }
 
-    private static ConnectionTester Answering() => StatusRecordingHandler.Reporting("5.0.0.320").Tester();
+    // Renamer is installed by the case, after the settings it is to find are in place.
+    private static async Task<WhisparrSyncHost> StartAsync(
+        bool movies = false, bool scenes = false, bool folders = false)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.Naming["renameMovies"] = movies;
+        host.Whisparr.Naming["renameScenes"] = scenes;
+        host.Whisparr.MediaManagement["autoRenameFolders"] = folders;
+        return host;
+    }
 
-    private static async Task<HttpStatusCode> PostAsync(
-        MonitorHost host, string route, string? action = null)
-        => (await SendAsync(host, route, action)).StatusCode;
+    private static Task<string> ActAsync(WhisparrSyncHost host, string action)
+        => TextAsync(host, "setup/renaming", new { action });
 
-    private static async Task<string> ActAsync(MonitorHost host, string action)
-        => await (await SendAsync(host, "/setup/renaming", action)).Content.ReadAsStringAsync(TestCt);
+    private static Task<string> ChangeAsync(WhisparrSyncHost host, string setting)
+        => TextAsync(host, "setup/setting", new { setting });
 
-    private static Task<HttpResponseMessage> ChangeAsync(MonitorHost host, string setting)
-        => host.Http.PostAsync(
-            host.RouteUnder("/setup/setting"), JsonContent.Create(new { setting }), TestCt);
-
-    private static Task<HttpResponseMessage> SendAsync(MonitorHost host, string route, string? action)
-        => host.Http.PostAsync(
-            host.RouteUnder(route),
-            action is null ? null : JsonContent.Create(new { action }),
-            TestCt);
+    private static async Task<string> TextAsync(WhisparrSyncHost host, string below, object body)
+        => await (await host.Http.PostAsJsonAsync(host.Route(below), body, Ct)).Content.ReadAsStringAsync(Ct);
 }

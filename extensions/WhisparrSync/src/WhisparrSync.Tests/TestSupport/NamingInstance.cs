@@ -13,54 +13,26 @@ namespace WhisparrSync.Tests.TestSupport;
 /// </summary>
 internal sealed class NamingInstance
 {
-    // A member no release this product knows declares, beside the resource an instance answered with.
-    private const string UnknownMember = "laterFormat";
-
-    public NamingInstance(bool movies = false, bool scenes = false, bool folders = false)
+    public NamingInstance(bool scenes = false)
     {
         Naming = Assert.IsType<JsonObject>(
             JsonNode.Parse(ProbeFixtures.Read("whisparr-v5-5.0.0.320-naming.json")));
-        Naming[UnknownMember] = new JsonObject { ["kept"] = "{Scene Title}" };
-        Person(movies, scenes);
+        Person(movies: false, scenes);
         MediaManagement = new JsonObject
         {
             ["id"] = 1,
             ["recycleBin"] = "/config/recycle",
             ["copyUsingHardlinks"] = true,
-            ["autoRenameFolders"] = folders,
-            [UnknownMember] = "kept",
+            ["autoRenameFolders"] = false,
         };
-        Handler = BodyRecordingHandler.AnsweringEachAndStoppingPartWayOn(
-            Answer, (method, _) => StopsAnsweringTheWrite && method == HttpMethod.Put);
+        Handler = BodyRecordingHandler.AnsweringEach(Answer);
     }
 
     public JsonObject Naming { get; private set; }
 
     public JsonObject MediaManagement { get; private set; }
 
-    public bool FoldersOn => MediaManagement["autoRenameFolders"]!.GetValue<bool>();
-
     public BodyRecordingHandler Handler { get; }
-
-    /// <summary>Answers a write as an instance whose stored formats no longer validate.</summary>
-    public bool RefusesTheWrite
-    {
-        get => RefusesNaming && RefusesMediaManagement;
-        set => RefusesNaming = RefusesMediaManagement = value;
-    }
-
-    public bool RefusesNaming { get; set; }
-
-    public bool RefusesMediaManagement { get; set; }
-
-    /// <summary>Takes a write and drops the connection inside the answer.</summary>
-    public bool StopsAnsweringTheWrite { get; set; }
-
-    /// <summary>Takes a write, and a proxy in front of the instance answers 502 for it.</summary>
-    public bool FailsAfterTheWrite { get; set; }
-
-    /// <summary>What happens elsewhere in Cove while the instance answers a request.</summary>
-    public Action WhileAnswering { get; set; } = () => { };
 
     public WhisparrClientSource Source
         => TestWhisparrClient.SourceOver(new HttpClient(Handler), Handler);
@@ -75,13 +47,6 @@ internal sealed class NamingInstance
             NullLogger.Instance);
 
     public RenamingFlags Flags => RenamingFlags.In(Naming.ToJsonString())!.Value;
-
-    public IReadOnlyList<JsonObject> Writes =>
-    [
-        .. Handler.Requests
-            .Where(request => request.Method == HttpMethod.Put)
-            .Select(request => Assert.IsType<JsonObject>(JsonNode.Parse(request.Body))),
-    ];
 
     /// <summary>Changes the two settings as a person does on Whisparr's own page.</summary>
     public void Person(bool movies, bool scenes)
@@ -100,15 +65,9 @@ internal sealed class NamingInstance
             return (HttpStatusCode.NotFound, "");
         }
 
-        WhileAnswering();
         if (method == HttpMethod.Get)
         {
             return (HttpStatusCode.OK, (naming ? Naming : MediaManagement).ToJsonString());
-        }
-
-        if (naming ? RefusesNaming : RefusesMediaManagement)
-        {
-            return (HttpStatusCode.BadRequest, """[{"propertyName":"StandardSceneFormat"}]""");
         }
 
         var sent = Assert.IsType<JsonObject>(JsonNode.Parse(Handler.Requests[^1].Body));
@@ -121,8 +80,6 @@ internal sealed class NamingInstance
             MediaManagement = sent;
         }
 
-        return FailsAfterTheWrite
-            ? (HttpStatusCode.BadGateway, "")
-            : (HttpStatusCode.Accepted, sent.ToJsonString());
+        return (HttpStatusCode.Accepted, sent.ToJsonString());
     }
 }

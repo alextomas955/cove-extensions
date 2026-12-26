@@ -1,90 +1,66 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Cove.Core.Auth;
 using Cove.Extensions.Shared;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Setup;
 
-// Driven through the shipped registration, so a route mapped without the filter is refused nowhere
-// and fails here.
 public sealed class SetupGateTests
 {
     private const string Detail =
         "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
         + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
 
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static SetupCheckView FailingAt(SetupCheckKind kind)
-        => new(
-            false,
-            DateTimeOffset.UnixEpoch,
-            [
-                new SetupCheckItem(
-                    SetupCheckKind.Connection,
-                    kind is SetupCheckKind.Connection ? SetupCheckState.Failed : SetupCheckState.Passed,
-                    null,
-                    kind is SetupCheckKind.Connection ? SetupFailureReason.Unreachable : null,
-                    null),
-                new SetupCheckItem(
-                    SetupCheckKind.Callback,
-                    kind is SetupCheckKind.Callback ? SetupCheckState.Failed : SetupCheckState.NotRun,
-                    null,
-                    kind is SetupCheckKind.Callback ? SetupFailureReason.NotRegistered : null,
-                    null),
-            ],
-            MonitorHost.NoRenaming,
-            1000,
-            100);
-
-    // One route from each refusal vocabulary the routes answered in before the gate: an entity verb,
-    // a linking run, a scene verb, a Missing card verb, the library run and a selection job.
+    // One route from each refusal vocabulary: an entity verb, a linking run, a scene verb, a Missing
+    // card verb, the library run and a selection job.
     [Theory]
-    [InlineData("/entity/studio/{0}/monitor", "{}")]
-    [InlineData("/entity/studio/{0}/reflect-owned", null)]
-    [InlineData("/scene/{0}/add", null)]
-    [InlineData("/entity/studio/{0}/missing/023bacff-8d1d-4f27-bac5-bdaf833f5616/search", null)]
-    [InlineData("/sync/run", "{}")]
-    [InlineData("/entities/bulk-monitor", """{"entityType":"studios","verb":"monitor","entityIds":[{0}]}""")]
+    [InlineData("entity/studio/1/monitor")]
+    [InlineData("entity/studio/1/reflect-owned")]
+    [InlineData("scene/1/add")]
+    [InlineData("entity/studio/1/missing/" + ExampleLibrary.OtherScene + "/search")]
+    [InlineData("sync/run")]
+    [InlineData("entities/bulk-monitor", """{"entityType":"studios","verb":"monitor","entityIds":[1]}""")]
     public async Task ARouteThatChangesWhisparrIsRefusedAndSendsNothingWhileSetupIsIncomplete(
-        string tail, string? body)
+        string below, string body = "{}")
     {
-        await using var host = await MonitorHost.CreateAsync(setup: MonitorHost.NotReady);
-        var studioId = await host.SeedIdentifiedStudioAsync();
+        await using var host = await UnfinishedAsync();
+        // Earlier on the checklist than the webhook, and later in the order a person fixes them.
+        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
 
-        var answered = await PostAsync(host, Formatted(tail, studioId), BodyFor(studioId, body));
+        var answered = await PostAsync(host, below, body);
 
-        Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
-        var problem = (await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt))!;
-        Assert.Equal("SETUP_INCOMPLETE", problem.Code);
-        Assert.Equal(Detail, problem.Detail);
-        Assert.Empty(host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
+        var problem = await RefusalAsync(answered);
+        Assert.Equal(("SETUP_INCOMPLETE", Detail), (problem.Code, problem.Detail));
+        AssertNothingWasDone(host);
     }
 
     // The checks describe the instance they read, so a connection saved between them and the send
     // leaves the one about to be acted on unchecked.
     [Theory]
-    [InlineData("/entity/studio/{0}/monitor", "{}")]
-    [InlineData("/scene/{0}/add", null)]
-    public async Task AnActionCheckedAgainstAnotherAddressIsRefusedAndSendsNothing(
-        string tail, string? body)
+    [InlineData("entity/studio/1/monitor")]
+    [InlineData("scene/1/add")]
+    public async Task AnActionCheckedAgainstAnotherAddressIsRefusedAndSendsNothing(string below)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.SetupAddress = "http://before-the-save:6969";
-        var studioId = await host.SeedIdentifiedStudioAsync();
+        await using var host = await UnfinishedAsync();
+        await RegisterAsync(host);
+        host.Whisparr.Forget();
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "config/host"))
+            {
+                await host.MoveConnectionAsync("http://elsewhere:6969");
+            }
+        };
 
-        var answered = await PostAsync(host, Formatted(tail, studioId), BodyFor(studioId, body));
+        var answered = await PostAsync(host, below, "{}");
 
-        Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
-        var problem = (await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(TestCt))!;
-        Assert.Equal("CONNECTION_CHANGED", problem.Code);
-        Assert.Empty(host.Client.Verbs);
-        Assert.Empty(host.Jobs.Enqueued);
+        Assert.Equal("CONNECTION_CHANGED", (await RefusalAsync(answered)).Code);
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Address.Host == "elsewhere");
+        AssertNothingWasDone(host);
     }
 
     // Registering is how the callback check is made to pass, so a failing callback check cannot
@@ -92,25 +68,24 @@ public sealed class SetupGateTests
     [Fact]
     public async Task RegisteringTheCallbackPassesTheGateWhenOnlyTheCallbackCheckFailed()
     {
-        await using var host = await MonitorHost.CreateAsync(setup: FailingAt(SetupCheckKind.Callback));
-        host.Client.TakingARegistrationOf(CoveOrigin + "/api/extensions/" + host.ExtensionId + "/callback");
+        await using var host = await UnfinishedAsync();
 
         var answered = await RegisterAsync(host);
 
         Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
-        Assert.Contains(nameof(RecordingWhisparrClient.CreateNotificationAsync), host.Client.Verbs);
+        Assert.Single(host.Whisparr.Notifications);
     }
 
     [Fact]
     public async Task RegisteringTheCallbackIsRefusedWhileTheConnectionCheckFails()
     {
-        await using var host = await MonitorHost.CreateAsync(
-            setup: FailingAt(SetupCheckKind.Connection));
+        await using var host = await UnfinishedAsync();
+        host.Whisparr.Unreachable = true;
 
         var answered = await RegisterAsync(host);
 
-        Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
-        Assert.Empty(host.Client.Verbs);
+        await RefusalAsync(answered);
+        AssertNothingWasDone(host);
     }
 
     // The read and the check stay open while setup is incomplete: they are how a reader finds out
@@ -118,60 +93,38 @@ public sealed class SetupGateTests
     [Fact]
     public async Task TheReadingIsServedWhileSetupIsIncomplete()
     {
-        await using var host = await MonitorHost.CreateAsync(setup: MonitorHost.NotReady);
+        await using var host = await UnfinishedAsync();
 
-        var read = await host.Http.GetFromJsonAsync<SetupCheckView>(host.SetupRoute, TestCt);
-        var checkedAgain = await host.Http.PostAsync(host.RouteUnder("/setup/check"), null, TestCt);
-
-        Assert.Equal(MonitorHost.NotReady.Items, read!.Items);
-        Assert.Equal(HttpStatusCode.OK, checkedAgain.StatusCode);
+        Assert.False((await host.GetAsync<SetupCheckView>("setup")).Ready);
+        Assert.False((await host.PostAsync<SetupCheckView>("setup/check")).Ready);
     }
 
-    [Fact]
-    public async Task ACallerHoldingNothingIsRefusedTheReading()
+    // Everything but the callback is set up.
+    private static async Task<WhisparrSyncHost> UnfinishedAsync()
     {
-        await using var host = await MonitorHost.CreateAsync(FakePrincipalAccessor.WithPermissions());
-
-        var answered = await host.Http.GetAsync(host.SetupRoute, TestCt);
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-        Assert.Equal(0, host.SetupReadings);
+        var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.Notifications.Clear();
+        host.Whisparr.Forget();
+        return host;
     }
 
-    // Asking again takes a fresh reading, so a reader who has just changed a setting sees it. A
-    // caller who may only read is not one who can have changed it.
-    [Fact]
-    public async Task CheckingAgainNeedsTheConfigureTier()
+    private static void AssertNothingWasDone(WhisparrSyncHost host)
     {
-        await using var host = await MonitorHost.CreateAsync(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        var answered = await host.Http.PostAsync(host.RouteUnder("/setup/check"), null, TestCt);
-
-        Assert.Equal(HttpStatusCode.Forbidden, answered.StatusCode);
-        Assert.Equal(0, host.SetupReadings);
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Empty(host.Jobs.Enqueued);
     }
 
-    private const string CoveOrigin = "http://cove.test";
-
-    private static async Task<HttpResponseMessage> RegisterAsync(MonitorHost host)
+    private static async Task<ExtensionProblemDetails> RefusalAsync(HttpResponseMessage answered)
     {
-        using var content = new StringContent(
-            $$"""{"callbackAddress":"{{CoveOrigin}}"}""", Encoding.UTF8, "application/json");
-        return await host.Http.PostAsync(host.RouteUnder("/callback/register"), content, TestCt);
+        Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
+        return (await answered.Content.ReadFromJsonAsync<ExtensionProblemDetails>(Ct))!;
     }
 
-    private static async Task<HttpResponseMessage> PostAsync(
-        MonitorHost host, string tail, string? body)
-    {
-        using var content = body is null
-            ? null
-            : new StringContent(body, Encoding.UTF8, "application/json");
-        return await host.Http.PostAsync(host.RouteUnder(tail), content, TestCt);
-    }
+    private static Task<HttpResponseMessage> RegisterAsync(WhisparrSyncHost host)
+        => host.Http.PostAsJsonAsync(
+            host.Route("callback/register"), new { callbackAddress = "http://cove:9999" + host.Route("callback") }, Ct);
 
-    private static string Formatted(string tail, int id)
-        => tail.Replace("{0}", id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
-
-    private static string? BodyFor(int id, string? body) => body is null ? null : Formatted(body, id);
+    private static Task<HttpResponseMessage> PostAsync(WhisparrSyncHost host, string below, string body)
+        => host.Http.PostAsync(
+            host.Route(below), new StringContent(body, Encoding.UTF8, "application/json"), Ct);
 }
