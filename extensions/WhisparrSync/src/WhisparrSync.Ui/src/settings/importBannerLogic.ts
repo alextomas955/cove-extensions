@@ -1,5 +1,14 @@
-import type { ImportBannerView, ImportRetryRequest } from "../wire";
-import { IMPORT_REASONS, type ImportReason } from "./settingsCopy";
+import type { ImportBannerView, ImportRetryRequest, ImportRetryResult } from "../wire";
+import type { Press } from "../common/lib/pressLogic";
+import {
+  IMPORT_NOT_FINISHED,
+  IMPORT_REASONS,
+  IMPORT_TRIED_AGAIN_HELD,
+  IMPORT_TRIED_AGAIN_REFUSED,
+  importedFile,
+  importNoLongerListed,
+  type ImportReason,
+} from "./settingsCopy";
 
 export interface ImportGroup extends ImportReason {
   readonly key: string;
@@ -40,4 +49,42 @@ export function hasUnlistedFiles(view: ImportBannerView | null): boolean {
     (view.recordsContained > 0 ||
       view.roots.some((line) => line.countSinceLastSuccess > line.newestPaths.length))
   );
+}
+
+/** What came of the last Try again, and where it is said. */
+export interface RetryOutcome {
+  /** The file whose row says it, or null where the card does because the file has no row. */
+  readonly path: string | null;
+  readonly failed: boolean;
+  readonly sentence: string;
+}
+
+/**
+ * What the last Try again says, or null before one ends and where the file's own row says it all.
+ *
+ * @param shown the list on screen
+ */
+export function retryOutcome(
+  press: Press<{ readonly body: ImportRetryRequest }, ImportRetryResult>,
+  shown: ImportBannerView | null,
+): RetryOutcome | null {
+  if (press.kind === "atRest" || press.kind === "inFlight") return null;
+  const { path } = press.sent.body;
+  if (press.kind !== "answered") return { path, failed: true, sentence: IMPORT_NOT_FINISHED };
+  switch (press.answer.outcome) {
+    case "inLibrary":
+      return { path: null, failed: false, sentence: importedFile(path) };
+    case "refused":
+      return { path, failed: true, sentence: IMPORT_TRIED_AGAIN_REFUSED };
+    case "held":
+      return { path, failed: true, sentence: IMPORT_TRIED_AGAIN_HELD };
+    case "notRetryable": {
+      // A file still listed says in its own row why it cannot be tried again. The list on screen is
+      // asked too, because the file can be listed again after the answer.
+      const listed = [press.answer.banner, shown].some((banner) =>
+        banner?.roots.some(({ newestPaths }) => newestPaths.some((file) => file.path === path)),
+      );
+      return listed ? null : { path: null, failed: true, sentence: importNoLongerListed(path) };
+    }
+  }
 }

@@ -3,14 +3,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createElement } from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { QueryClient } from "@tanstack/react-query";
 
-import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute, resetHost } from "../common/lib/testHost";
 import { bannerLineFor, bannerOf } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import type { ImportBannerPathLine, ImportBannerView, ImportRefusalCause } from "../wire";
-import { ImportBanner, type ImportBannerProps } from "./ImportBanner";
-import { useImportBanner } from "./useImportBanner";
+import { ImportBanner } from "./ImportBanner";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -22,7 +21,6 @@ const NOT_CHECKED = "Cove could not check for files it did not import";
 const IMPORTED = "a.mp4 is in your Cove library.";
 const NOT_TRIED = "Cove did not try a.mp4 again. It is no longer listed here.";
 
-const ANSWERED: AsyncRead = { reading: false, failed: false, hasContent: true };
 const NOTHING: ImportBannerView = bannerOf();
 
 const refused = (
@@ -34,41 +32,14 @@ const refused = (
 const listing = (...newestPaths: ImportBannerPathLine[]): ImportBannerView =>
   bannerOf({ root: "/media", countSinceLastSuccess: newestPaths.length, newestPaths });
 
-function show(props: Partial<ImportBannerProps>) {
-  return render(
-    createElement(ImportBanner, {
-      read: ANSWERED,
-      view: null,
-      whisparrBase: "http://whisparr:6969",
-      onReread: () => undefined,
-      onDismiss: () => undefined,
-      dismissing: false,
-      dismissFailed: false,
-      onRetry: () => undefined,
-      retryFailed: null,
-      retrying: null,
-      notTakenAgain: null,
-      takenIn: null,
-      noLongerListed: null,
-      ...props,
-    }),
+function mount(
+  answer: Parameters<typeof onRoute<"GET", "import/banner">>[2],
+  client = createTestQueryClient(),
+) {
+  onRoute("GET", "import/banner", answer);
+  render(
+    withQueryClient(createElement(ImportBanner, { whisparrBase: "http://whisparr:6969" }), client),
   );
-}
-
-function ConnectedBanner() {
-  const banner = useImportBanner();
-  return createElement(ImportBanner, {
-    ...banner,
-    whisparrBase: "http://whisparr:6969",
-    onReread: banner.reread,
-    onDismiss: banner.dismiss,
-    onRetry: banner.retry,
-  });
-}
-
-function mount(view: ImportBannerView, client = createTestQueryClient()) {
-  onRoute("GET", "import/banner", view);
-  render(withQueryClient(createElement(ConnectedBanner), client));
   return userEvent.setup();
 }
 
@@ -84,26 +55,56 @@ function groups() {
   ]);
 }
 
-test.each([
-  ["an answer that lists nothing", ANSWERED, NOTHING],
-  ["a read that has not answered", { reading: true, failed: false, hasContent: false }, null],
-])("%s draws nothing", (_, read, view) => {
-  expect(show({ read, view }).container.textContent).toBe("");
+// The first read has answered.
+async function answered(client: QueryClient) {
+  await waitFor(() => {
+    expect(
+      client
+        .getQueryCache()
+        .getAll()
+        .map(({ state }) => state.status),
+    ).toEqual(["success"]);
+  });
+}
+
+test("an answer that lists nothing draws nothing", async () => {
+  const client = createTestQueryClient();
+  mount(NOTHING, client);
+  await answered(client);
+
+  expect(document.body.textContent).toBe("");
 });
 
-test.each([
-  ["the first read failed", { reading: false, failed: true, hasContent: false }, null],
-  ["a later read failed over an empty list", { ...ANSWERED, failed: true }, NOTHING],
-])("says that Cove could not check when %s", (_, read, view) => {
-  show({ read, view });
+test("a read that has not answered draws nothing", async () => {
+  mount(neverAnswers);
 
-  expect(screen.getByRole("region", { name: NOT_CHECKED })).toBeTruthy();
+  await waitFor(() => {
+    expect(callsTo("GET", "import/banner")).toHaveLength(1);
+  });
+  expect(document.body.textContent).toBe("");
+});
+
+test("says that Cove could not check when the first read failed", async () => {
+  mount(errorAnswer(500));
+
+  expect(await screen.findByRole("region", { name: NOT_CHECKED })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: CARD })).toBeNull();
+});
+
+test("says that Cove could not check when a later read failed over an empty list", async () => {
+  const client = createTestQueryClient();
+  mount(NOTHING, client);
+  await answered(client);
+
+  onRoute("GET", "import/banner", errorAnswer(500));
+  await act(() => client.invalidateQueries());
+
+  expect(await screen.findByRole("region", { name: NOT_CHECKED })).toBeTruthy();
   expect(screen.queryByRole("region", { name: CARD })).toBeNull();
 });
 
 test("Try again on a failed check reads the list again", async () => {
-  const user = mount(NOTHING);
-  onRoute("GET", "import/banner", errorAnswer(500));
+  const user = mount(errorAnswer(500));
 
   await user.click(await screen.findByRole("button", { name: "Try again" }));
 
@@ -113,25 +114,28 @@ test("Try again on a failed check reads the list again", async () => {
 });
 
 test("a list that could not be read again stays, with a notice and its own Try again", async () => {
-  const onReread = vi.fn();
-  show({
-    read: { ...ANSWERED, failed: true },
-    view: listing(refused("/media/a.mp4", "unreadable")),
-    onReread,
+  const client = createTestQueryClient();
+  const user = mount(listing(refused("/media/a.mp4", "unreadable")), client);
+  const card = await screen.findByRole("region", { name: CARD });
+
+  onRoute("GET", "import/banner", errorAnswer(500));
+  await act(() => client.invalidateQueries());
+  const notice = await within(card).findByRole("region", {
+    name: "Cove could not read this again",
   });
-
-  const card = screen.getByRole("region", { name: CARD });
-  const notice = within(card).getByRole("region", { name: "Cove could not read this again" });
   expect(notice.textContent).toContain("These are the last values it read.");
-  await userEvent.setup().click(within(notice).getByRole("button", { name: "Try again" }));
+  const reads = callsTo("GET", "import/banner").length;
+  await user.click(within(notice).getByRole("button", { name: "Try again" }));
 
-  expect(onReread).toHaveBeenCalledOnce();
+  await waitFor(() => {
+    expect(callsTo("GET", "import/banner")).toHaveLength(reads + 1);
+  });
   expect(within(card).getByText("/media/a.mp4")).toBeTruthy();
 });
 
-test("files of every root folder stand under the reason they share, with its next step", () => {
-  show({
-    view: bannerOf(
+test("files of every root folder stand under the reason they share, with its next step", async () => {
+  mount(
+    bannerOf(
       {
         root: "/media",
         countSinceLastSuccess: 2,
@@ -146,7 +150,8 @@ test("files of every root folder stand under the reason they share, with its nex
         newestPaths: [refused("/other/c.mp4", "notFoundUnderAnyRoot")],
       },
     ),
-  });
+  );
+  await screen.findByRole("region", { name: CARD });
 
   expect(groups()).toEqual([
     [
@@ -163,13 +168,14 @@ test("files of every root folder stand under the reason they share, with its nex
   ]);
 });
 
-test("a file with no known scene offers the Remote IDs step only where Whisparr sent an ID", () => {
-  show({
-    view: listing(
+test("a file with no known scene offers the Remote IDs step only where Whisparr sent an ID", async () => {
+  mount(
+    listing(
       refused("/media/sent.mp4", "heldWithoutScene"),
       refused("/media/not-sent.mp4", "heldWithoutScene", { hasSceneId: false }),
     ),
-  });
+  );
+  await screen.findByRole("region", { name: CARD });
 
   expect(groups()).toEqual([
     [
@@ -187,12 +193,11 @@ test("a file with no known scene offers the Remote IDs step only where Whisparr 
   expect(screen.getByRole("button", { name: "Try again /media/sent.mp4" })).toBeTruthy();
 });
 
-test("a file whose delivery Cove did not keep is not said to have no ID", () => {
-  show({
-    view: listing(
-      refused("/media/old.mp4", "heldWithoutScene", { canRetry: false, hasSceneId: false }),
-    ),
-  });
+test("a file whose delivery Cove did not keep is not said to have no ID", async () => {
+  mount(
+    listing(refused("/media/old.mp4", "heldWithoutScene", { canRetry: false, hasSceneId: false })),
+  );
+  await screen.findByRole("region", { name: CARD });
 
   expect(groups()).toEqual([
     [
@@ -207,13 +212,17 @@ test("a file whose delivery Cove did not keep is not said to have no ID", () => 
 test.each([
   [true, 1],
   [false, 0],
-])("the card asks for Try again only while a listed file offers it: %s", (canRetry, times) => {
-  show({ view: listing(refused("/media/a.mp4", "unreadable", { canRetry })) });
+])(
+  "the card asks for Try again only while a listed file offers it: %s",
+  async (canRetry, times) => {
+    mount(listing(refused("/media/a.mp4", "unreadable", { canRetry })));
+    await screen.findByRole("region", { name: CARD });
 
-  expect(screen.queryAllByText(/^Fix the reason, then select Try again/)).toHaveLength(times);
-  expect(screen.queryAllByRole("button", { name: "Try again /media/a.mp4" })).toHaveLength(times);
-  expect(screen.queryAllByText("Cove cannot try this file again.")).toHaveLength(1 - times);
-});
+    expect(screen.queryAllByText(/^Fix the reason, then select Try again/)).toHaveLength(times);
+    expect(screen.queryAllByRole("button", { name: "Try again /media/a.mp4" })).toHaveLength(times);
+    expect(screen.queryAllByText("Cove cannot try this file again.")).toHaveLength(1 - times);
+  },
+);
 
 test.each([
   [
@@ -234,28 +243,31 @@ test.each([
     "Cove did not import some files from Whisparr",
     "These",
   ],
-])("%s adds the line about files that are not listed", (_, view, heading, first) => {
-  show({ view });
+])("%s adds the line about files that are not listed", async (_, view, heading, first) => {
+  mount(view);
 
-  expect(screen.getByRole("region", { name: heading }).textContent).toContain(
+  expect((await screen.findByRole("region", { name: heading })).textContent).toContain(
     `${first} files are not listed here. A scan in Settings → Operations → Scan & Generate adds files`,
   );
 });
 
-test("a card that lists every file says nothing about others", () => {
-  show({ view: bannerOf(bannerLineFor("/media", 2, 2)) });
+test("a card that lists every file says nothing about others", async () => {
+  mount(bannerOf(bannerLineFor("/media", 2, 2)));
 
-  expect(screen.getByRole("region", { name: CARD }).textContent).not.toContain("not listed here");
+  expect((await screen.findByRole("region", { name: CARD })).textContent).not.toContain(
+    "not listed here",
+  );
 });
 
-test("while one file runs again its button says so, and no other file offers Try again", () => {
-  show({
-    view: listing(
+test("while one file runs again its button says so, and no other file offers Try again", async () => {
+  onRoute("POST", "import/banner/retry", neverAnswers);
+  const user = mount(
+    listing(
       refused("/media/a.mp4", "notFoundUnderAnyRoot"),
       refused("/media/b.mp4", "notFoundUnderAnyRoot"),
     ),
-    retrying: { root: "/media", path: "/media/a.mp4" },
-  });
+  );
+  await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
 
   const [pressed, other] = ["Trying again /media/a.mp4", "Try again /media/b.mp4"].map((name) =>
     screen.getByRole("button", { name: `${name}. Cove is waiting for Whisparr.` }),

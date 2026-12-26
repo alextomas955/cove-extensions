@@ -53,7 +53,6 @@ import {
   setupSteps,
 } from "./setupStatusLogic";
 import { useFolderAgreement } from "./useFolderAgreement";
-import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
 import { useQualityProfile } from "./useQualityProfile";
 import { useRegistration, type UseRegistration } from "./useRegistration";
@@ -144,7 +143,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               }
             />
           </SectionCard>
-          <Banner settings={settings} />
+          <ImportBanner whisparrBase={whisparrBase(settings)} />
         </>
       ) : (
         <Connected settings={settings} form={form} registration={registration} now={now} />
@@ -238,7 +237,7 @@ function Connected({
         whisparrBase={openWhisparrAt}
       />
 
-      <Banner settings={settings} />
+      <ImportBanner whisparrBase={openWhisparrAt} />
 
       <SetupStatusCard
         setup={setup}
@@ -334,27 +333,6 @@ function Connected({
         onDiscard={form.discard}
       />
     </>
-  );
-}
-
-function Banner({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) {
-  const banner = useImportBanner();
-  return (
-    <ImportBanner
-      read={banner.read}
-      view={banner.view}
-      whisparrBase={whisparrBase(settings)}
-      onReread={banner.reread}
-      onDismiss={banner.dismiss}
-      dismissing={banner.dismissing}
-      dismissFailed={banner.dismissFailed}
-      onRetry={banner.retry}
-      retrying={banner.retrying}
-      retryFailed={banner.retryFailed}
-      notTakenAgain={banner.notTakenAgain}
-      takenIn={banner.takenIn}
-      noLongerListed={banner.noLongerListed}
-    />
   );
 }
 

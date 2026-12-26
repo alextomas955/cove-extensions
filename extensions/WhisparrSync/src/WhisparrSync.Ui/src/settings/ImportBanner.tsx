@@ -8,14 +8,13 @@ import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button, HELPER_CLASS, HueText, SectionCard } from "@cove-extensions/ui-shared";
 
-import type { ImportBannerView, ImportRetryRequest } from "../wire";
+import type { ImportRetryRequest } from "../wire";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { NOTICE_TITLE_CLASS } from "../common/ui/NoticeBox";
 import { MarkedOutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { READ_IS_STALE, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import {
@@ -27,70 +26,44 @@ import {
   IMPORT_NOT_FINISHED,
   IMPORT_SOME_FILES,
   IMPORT_THESE_FILES,
-  IMPORT_TRIED_AGAIN_HELD,
-  IMPORT_TRIED_AGAIN_REFUSED,
   IMPORT_TRYING_AGAIN,
-  importedFile,
   importFilesNotListed,
-  importNoLongerListed,
 } from "./settingsCopy";
-import { hasUnlistedFiles, importGroups, type ListedImportFile } from "./importBannerLogic";
-import type { NotTakenAgain } from "./useImportBanner";
+import {
+  hasUnlistedFiles,
+  importGroups,
+  retryOutcome,
+  type ListedImportFile,
+} from "./importBannerLogic";
+import { useImportBanner } from "./useImportBanner";
 
 // Full width under the text on a narrow screen, and at the end of the row beside it on a wide one.
 const ROW_BUTTON_CLASS = "w-full shrink-0 justify-center sm:w-auto";
 
-export interface ImportBannerProps {
-  read: AsyncRead;
-  view: ImportBannerView | null;
+export function ImportBanner({
+  whisparrBase,
+}: Readonly<{
   /** Where a browser opens Whisparr, so a Whisparr page a next step names is a link. */
   whisparrBase: string;
-  onReread: () => void;
-  onDismiss: () => void;
-  dismissing: boolean;
-  /** Whether the last dismiss did not reach Cove. */
-  dismissFailed: boolean;
-  onRetry: (target: ImportRetryRequest) => void;
-  /** The file whose import is running again, or null. */
-  retrying: ImportRetryRequest | null;
-  /** The file whose last run again did not reach Cove, or null. */
-  retryFailed: string | null;
-  /** The file the last run did not take in, or null. */
-  notTakenAgain: NotTakenAgain | null;
-  /** The file the last run took in, or null. */
-  takenIn: string | null;
-  /** The file that was not run again because the list no longer has it, or null. */
-  noLongerListed: string | null;
-}
-
-export function ImportBanner({
-  read,
-  view,
-  whisparrBase,
-  onReread,
-  onDismiss,
-  dismissing,
-  dismissFailed,
-  onRetry,
-  retrying,
-  retryFailed,
-  notTakenAgain,
-  takenIn,
-  noLongerListed,
-}: Readonly<ImportBannerProps>) {
+}>) {
+  const { read, view, reread, dismissPress, dismiss, retryPress, retry } = useImportBanner();
   const [confirming, setConfirming] = useState(false);
   const state = deriveAsyncRegionState(read);
   const groups = importGroups(view);
   const unlisted = hasUnlistedFiles(view);
-  let retried = takenIn === null ? null : importedFile(takenIn);
-  if (noLongerListed !== null) retried = importNoLongerListed(noLongerListed);
-  const notTried = noLongerListed !== null;
+  const retried = retryOutcome(retryPress, view);
+  const onCard = retried?.path === null ? retried : null;
 
   if (groups.length === 0 && !unlisted) {
     return (
       <>
-        {retried !== null && (
-          <MarkedOutcomeLine sentence={retried} failed={notTried} coveLinks size="xs" />
+        {onCard !== null && (
+          <MarkedOutcomeLine
+            sentence={onCard.sentence}
+            failed={onCard.failed}
+            coveLinks
+            size="xs"
+          />
         )}
         {(state.status === "failed" || state.outage) && (
           <Notice
@@ -99,7 +72,7 @@ export function ImportBanner({
             coveLinks
             heading="h3"
           >
-            <Button variant="ghost" onClick={onReread}>
+            <Button variant="ghost" onClick={reread}>
               {TRY_AGAIN}
             </Button>
           </Notice>
@@ -108,14 +81,13 @@ export function ImportBanner({
     );
   }
 
-  const said = dismissFailed ? IMPORT_NOT_FINISHED : retried;
+  const dismissing = dismissPress.kind === "inFlight";
+  const said =
+    dismissPress.kind === "unanswered" || dismissPress.kind === "refused"
+      ? { failed: true, sentence: IMPORT_NOT_FINISHED }
+      : onCard;
+  const retrying = retryPress.kind === "inFlight" ? retryPress.sent.body.path : null;
   const retryable = groups.some((group) => group.files.some((file) => file.canRetry));
-
-  function outcomeOf(path: string): string | null {
-    if (retryFailed === path) return IMPORT_NOT_FINISHED;
-    if (notTakenAgain?.path !== path) return null;
-    return notTakenAgain.held ? IMPORT_TRIED_AGAIN_HELD : IMPORT_TRIED_AGAIN_REFUSED;
-  }
 
   return (
     <SectionCard
@@ -131,8 +103,8 @@ export function ImportBanner({
       <div>
         <div className={said === null ? undefined : "pb-4"}>
           <MarkedOutcomeLine
-            sentence={said}
-            failed={dismissFailed || notTried}
+            sentence={said?.sentence ?? null}
+            failed={said?.failed ?? false}
             coveLinks
             size="xs"
           />
@@ -140,7 +112,7 @@ export function ImportBanner({
         <div className="space-y-4">
           {state.outage && (
             <Notice tone="problem" text={noticeTextOf(READ_IS_STALE)} coveLinks>
-              <Button variant="ghost" onClick={onReread}>
+              <Button variant="ghost" onClick={reread}>
                 {TRY_AGAIN}
               </Button>
             </Notice>
@@ -159,9 +131,9 @@ export function ImportBanner({
                     key={file.path}
                     file={file}
                     // By path alone: a refusal can move the file to another reason.
-                    outcome={outcomeOf(file.path)}
+                    outcome={retried?.path === file.path ? retried.sentence : null}
                     retrying={retrying}
-                    onRetry={onRetry}
+                    onRetry={retry}
                   />
                 ))}
               </ul>
@@ -195,7 +167,7 @@ export function ImportBanner({
           destructive
           onConfirm={() => {
             setConfirming(false);
-            onDismiss();
+            dismiss();
           }}
           onCancel={() => {
             setConfirming(false);
@@ -214,10 +186,11 @@ function ImportFileRow({
 }: Readonly<{
   file: ListedImportFile;
   outcome: string | null;
-  retrying: ImportRetryRequest | null;
+  /** The path of the file whose import is running again, or null. */
+  retrying: string | null;
   onRetry: (target: ImportRetryRequest) => void;
 }>) {
-  const busy = retrying?.path === file.path;
+  const busy = retrying === file.path;
   return (
     <li className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="min-w-0">
