@@ -803,6 +803,27 @@ test("focus moves to the heading when the next video takes the focused button aw
   expect(document.activeElement).toBe(screen.getByRole("group", { name: /^Whisparr/ }));
 });
 
+// Cove's queue moves to the next video by itself, so a key meant for this one would act on that one.
+test("focus moves to the heading when the next video shows the same button at once", async () => {
+  const user = userEvent.setup();
+  const client = createSetupQueryClient();
+  client.setQueryData(
+    whisparrSyncGetSceneDetailQueryKey({ path: { coveId: 2 } }),
+    view({ state: "unmonitored" }),
+  );
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  const { rerender } = render(withQueryClient(<WhisparrSceneTab entityId={1} />, client));
+  await screen.findByRole("button", { name: copy.VERB_LABEL.monitor });
+  await user.tab();
+
+  rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
+
+  expect(control(copy.VERB_LABEL.monitor)).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("group", { name: "Whisparr, Unmonitored" }));
+  await user.keyboard("{Enter}");
+  expect(callsTo("POST", "scene/2/monitor")).toEqual([]);
+});
+
 const SETUP_NOT_FINISHED = [
   "Whisparr Sync setup is not finished",
   "The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",

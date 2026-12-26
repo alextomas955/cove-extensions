@@ -94,7 +94,8 @@ function Scene({
   const heading = useRef<HTMLDivElement>(null);
 
   // The browser drops focus to the top of the page when the focused button goes away. Focus goes to
-  // the heading, which names the new state.
+  // the heading, which names the new state. Another video's button is never the focused one, even
+  // where it has the same name: Cove's queue moves on by itself, and a key press would act on it.
   useEffect(() => {
     if (focused.current?.isConnected !== false || document.activeElement !== document.body) return;
     heading.current?.focus();
