@@ -51,6 +51,8 @@ internal sealed class NotificationPort(
 
     private const string FieldsMember = "fields";
 
+    private const string ValueMember = "value";
+
     private const string UrlField = "url";
 
     private const string MethodField = "method";
@@ -331,7 +333,7 @@ internal sealed class NotificationPort(
             .OfType<JsonObject>()
             .ToDictionary(field => WhisparrPayloadReader.Text(field, "name")!, field => field, StringComparer.Ordinal);
 
-        if (FieldValue(listed, HeadersField) is JsonArray held && replacing[HeadersField]["value"] is JsonArray sent)
+        if (FieldValue(listed, HeadersField) is JsonArray held && replacing[HeadersField][ValueMember] is JsonArray sent)
         {
             foreach (var header in held.OfType<JsonObject>().Where(IsNotTheSecret))
             {
@@ -374,17 +376,17 @@ internal sealed class NotificationPort(
     private static JsonArray FieldsFor(string callbackAddress, string secret)
         =>
         [
-            new JsonObject { ["name"] = UrlField, ["value"] = callbackAddress },
-            new JsonObject { ["name"] = MethodField, ["value"] = PostMethod },
+            new JsonObject { ["name"] = UrlField, [ValueMember] = callbackAddress },
+            new JsonObject { ["name"] = MethodField, [ValueMember] = PostMethod },
             new JsonObject
             {
                 ["name"] = HeadersField,
-                ["value"] = new JsonArray
+                [ValueMember] = new JsonArray
                 {
                     new JsonObject
                     {
                         ["key"] = SecretHeaderName,
-                        ["value"] = secret,
+                        [ValueMember] = secret,
                     },
                 },
             },
@@ -476,7 +478,7 @@ internal sealed class NotificationPort(
     private static JsonNode? FieldValue(JsonObject entry, string name)
         => (entry[FieldsMember] as JsonArray)?
             .OfType<JsonObject>()
-            .FirstOrDefault(field => WhisparrPayloadReader.Text(field, "name") == name)?["value"];
+            .FirstOrDefault(field => WhisparrPayloadReader.Text(field, "name") == name)?[ValueMember];
 
     // Read off the shape rather than the status: a list route and a validation refusal both answer
     // an array. Each answer is parsed once, so one that is not JSON is logged once. An empty body is
