@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -11,8 +12,10 @@ public sealed class WhisparrSyncOptionsTests
     public void ADefaultRecordHasNoConnection()
         => Assert.Null(new WhisparrSyncOptions().Connection);
 
+    // Compared member by member: put through the serializer, a member it leaves out would be absent from
+    // both sides.
     [Fact]
-    public async Task ARoundTripThroughTheStoreReturnsAnEqualRecord()
+    public async Task EveryMemberIsReadBackAsItWasStored()
     {
         await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         var saved = Populated();
@@ -20,9 +23,7 @@ public sealed class WhisparrSyncOptionsTests
         await host.StoreOptionsAsync(saved);
         var loaded = await host.StoredOptionsAsync();
 
-        Assert.Equal(WhisparrSyncOptions.Persisted(saved), WhisparrSyncOptions.Persisted(loaded));
-        Assert.Equal(2, loaded.InstanceSettings.ImportRefusals.Count);
-        Assert.Equal(2, loaded.InstanceSettings.ImportRefusals[0].NewestPaths.Count);
+        Assert.Equivalent(saved, loaded, strict: true);
     }
 
     // Storing a spelling rather than an ordinal is what keeps a stored blob readable after a member
@@ -32,11 +33,7 @@ public sealed class WhisparrSyncOptionsTests
     {
         await using var host = await WhisparrSyncHost.StartAsync(connected: false);
 
-        await host.StoreOptionsAsync(Populated() with
-        {
-            DefaultMonitorScope = MonitorScope.AllScenes,
-            UpgradeBehavior = UpgradeBehavior.Replace,
-        });
+        await host.StoreOptionsAsync(Populated());
 
         var blob = await host.StoredBlobAsync();
         Assert.Contains("\"allScenes\"", blob, StringComparison.Ordinal);
@@ -56,7 +53,7 @@ public sealed class WhisparrSyncOptionsTests
         bool connected, string address, bool startsAtTheSave)
     {
         var savedAt = new DateTimeOffset(2026, 12, 18, 9, 30, 0, TimeSpan.Zero);
-        await using var host = await WhisparrSyncHost.StartAsync(connected, new FixedClock(savedAt));
+        await using var host = await WhisparrSyncHost.StartAsync(connected, new MovableClock(savedAt));
         if (connected)
         {
             await host.StoreOptionsAsync(Populated());
@@ -474,21 +471,57 @@ public sealed class WhisparrSyncOptionsTests
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);
 
-    private static WhisparrSyncOptions Populated() => new WhisparrSyncOptions
+    // Every member that is stored, and none of them at its default.
+    private static WhisparrSyncOptions Populated() => new()
     {
         Connection = new WhisparrSyncConnection
         {
             RecordedVersion = "5.0.0.320",
             LastReachableAtUtc = ReachableAt,
+            CallbackRegistration = RegistrationStatus.Registered,
+            RenamingTurnedOff = new() { Movies = true, Scenes = true, Folders = true, Acknowledged = true },
+            LastCallbackSecretPosition = CallbackSecretPosition.OutOfBand,
+            LastImportAtUtc = ReachableAt.AddMinutes(1),
             BackstopWatermarkUtc = Watermark,
+            BackstopNewestRecordId = 5_000_000_000,
+            LastLibrarySyncAtUtc = ReachableAt.AddMinutes(2),
+            ChosenQualityProfile = new() { Address = WhisparrDouble.Address, Id = 4, Name = "HD-1080p" },
         },
-        MetadataProviderEndpoints = new MetadataProviderEndpoints { StashDb = "http://provider.invalid/graphql" },
+        DefaultMonitorScope = MonitorScope.AllScenes,
+        MetadataProviderEndpoints = new()
+        {
+            StashDb = "http://provider.invalid/graphql",
+            ThePornDb = "http://another.invalid/graphql",
+        },
         CallbackHost = "https://media.example.com/cove",
-        UpgradeBehavior = UpgradeBehavior.Add,
+        UpgradeBehavior = UpgradeBehavior.Replace,
+        PerformersInWhisparr = PerformersInWhisparr.InEveryScene,
+        WhisparrWebAddress = "https://whisparr.example.net",
         BackstopIntervalSeconds = 600,
         ImportHealth = new ImportHealthAggregate { RecordsContained = 3 },
+        LinkAfterScan = new()
+        {
+            AddedAtUtc = ReachableAt.AddMinutes(3),
+            FileId = 71,
+            FailedRuns = 1,
+            FailedRemoteId = "scene-a",
+            IdentifiedAfterRow = 72,
+            IdentifiedFailedRuns = 2,
+            IdentifiedFailedRemoteId = "scene-b",
+            SinceUtc = ReachableAt.AddMinutes(4),
+        },
         InstanceSettings = new()
         {
+            OutboundMappings = [new() { CoveRoot = "/cove/media", InstanceRoot = "/whisparr/media" }],
+            OutboundRefusals =
+            [
+                new()
+                {
+                    Root = "/cove/archive",
+                    Refusal = FolderAgreementRefusal.NothingResolved,
+                    PathsTried = ["/whisparr/media/scene-a/file.mp4"],
+                },
+            ],
             ImportRefusals =
             [
                 new ImportRootRefusals
@@ -501,6 +534,12 @@ public sealed class WhisparrSyncOptionsTests
                         {
                             Path = "/whisparr/media/scene-b/file.mp4",
                             Cause = ImportRefusalCause.NotFoundUnderAnyRoot,
+                            Delivery = new()
+                            {
+                                Source = MetadataSource.ThePornDb,
+                                RemoteId = "scene-b",
+                                ReportedSize = 5_000_000_000,
+                            },
                         },
                         new ImportRefusalEntry
                         {
