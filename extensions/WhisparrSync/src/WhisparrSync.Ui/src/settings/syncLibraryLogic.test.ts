@@ -18,24 +18,28 @@ const LIBRARY: SyncCounts = {
   alreadyThere: 4,
   skipped: 1648,
   withNoFileRecorded: 0,
+  source: "stashDb",
 };
 const ONE_SCENE: SyncCounts = {
   notYetThere: 1,
   alreadyThere: 0,
   skipped: 0,
   withNoFileRecorded: 0,
+  source: "stashDb",
 };
 const NOTHING: SyncCounts = {
   notYetThere: 0,
   alreadyThere: 0,
   skipped: 0,
   withNoFileRecorded: 0,
+  source: "stashDb",
 };
 const FULLY_HELD: SyncCounts = {
   notYetThere: 0,
   alreadyThere: 5898,
   skipped: 1648,
   withNoFileRecorded: 0,
+  source: "stashDb",
 };
 const FULLY_HELD_WITH_FILES_OUTSTANDING: SyncCounts = { ...FULLY_HELD, withNoFileRecorded: 7 };
 
@@ -50,20 +54,20 @@ const PRESSABLE: SyncControlState = {
 describe("the confirmation names the figures and the consequence", () => {
   // Transcribed by hand. One composed from the module's own clauses would always agree with it.
   it("names what it covers and what it skips, and that it monitors and downloads nothing", () => {
-    expect(syncConfirmation(LIBRARY, "stashDb", false)).toBe(
+    expect(syncConfirmation(LIBRARY, false)).toBe(
       "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
     );
   });
 
   // The switch's helper states the upgrade, so the confirmation leaves it out.
   it("names what monitoring does", () => {
-    expect(syncConfirmation(LIBRARY, "stashDb", true)).toBe(
+    expect(syncConfirmation(LIBRARY, true)).toBe(
       "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one.",
     );
   });
 
   it("reads as one scene at one, and drops the skip clause where nothing is skipped", () => {
-    expect(syncConfirmation(ONE_SCENE, "stashDb", false)).toBe(
+    expect(syncConfirmation(ONE_SCENE, false)).toBe(
       "Adds 1 new scene to Whisparr and links your files to it. Nothing is monitored or downloaded.",
     );
   });
@@ -71,8 +75,13 @@ describe("the confirmation names the figures and the consequence", () => {
   it("names the source the skipped scenes have no ID from", () => {
     expect(
       syncConfirmation(
-        { notYetThere: 4, alreadyThere: 0, skipped: 1, withNoFileRecorded: 0 },
-        "thePornDb",
+        {
+          notYetThere: 4,
+          alreadyThere: 0,
+          skipped: 1,
+          withNoFileRecorded: 0,
+          source: "thePornDb",
+        },
         false,
       ),
     ).toBe(
@@ -81,13 +90,13 @@ describe("the confirmation names the figures and the consequence", () => {
   });
 
   it("covers only the linking where everything is already in Whisparr", () => {
-    expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, "stashDb", false)).toBe(
+    expect(syncConfirmation(FULLY_HELD_WITH_FILES_OUTSTANDING, false)).toBe(
       "Links your files to the 5,898 scenes already in Whisparr, skipping 1,648 with no StashDB ID. Nothing is monitored or downloaded.",
     );
   });
 
   it("says it adds no scenes where nothing was counted", () => {
-    expect(syncConfirmation(NOTHING, "stashDb", false)).toBe(
+    expect(syncConfirmation(NOTHING, false)).toBe(
       "Adds no scenes to Whisparr. Nothing is monitored or downloaded.",
     );
   });

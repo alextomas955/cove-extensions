@@ -3,7 +3,7 @@
  *
  * Relative imports only, so this module runs with no environment.
  */
-import type { MetadataSource, SyncPreviewView } from "../wire";
+import type { SyncPreviewView } from "../wire";
 import {
   SYNC_ALSO_MONITORS_EACH,
   SYNC_IS_COUNTING,
@@ -34,9 +34,9 @@ export function skippedVideosHref(endpoint: string): string {
 
 /**
  * The identified scenes the instance does not hold, the ones it does, the ones carrying no metadata
- * id, and how many of the held entries it records no file against.
+ * id, how many of the held entries it records no file against, and the source of the ids.
  */
-export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "source" | "endpoint">;
+export type SyncCounts = Omit<SyncPreviewView, "countedAt" | "endpoint">;
 
 export interface SyncControlState {
   /** Why nothing can be sent while a setup check fails, or null once every check passed. */
@@ -49,18 +49,10 @@ export interface SyncControlState {
   readonly monitorAlso: boolean;
 }
 
-/**
- * What the confirmation states before the run starts.
- *
- * @param source the source the count was read in, which `SyncCounts` does not carry
- */
-export function syncConfirmation(
-  counts: SyncCounts,
-  source: MetadataSource,
-  monitorAlso: boolean,
-): string {
+/** What the confirmation states before the run starts. */
+export function syncConfirmation(counts: SyncCounts, monitorAlso: boolean): string {
   const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
-  const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, source);
+  const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, counts.source);
   // The switch's own helper states that a monitored scene may upgrade, so this does not repeat it.
   const monitoring = monitorAlso ? SYNC_ALSO_MONITORS_EACH : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
   return `${covers}${skips}. ${monitoring}`;

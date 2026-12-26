@@ -215,7 +215,7 @@ export function SyncLibrarySection({
       {confirming && counts !== null && (
         <PortaledConfirm
           label={SYNC_LIBRARY}
-          message={syncConfirmation(counts, counts.source, monitorAlso)}
+          message={syncConfirmation(counts, monitorAlso)}
           destructive={false}
           onConfirm={() => {
             setConfirming(false);
