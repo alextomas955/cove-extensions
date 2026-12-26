@@ -3,20 +3,13 @@
 // fails.
 import { randomUUID } from "node:crypto";
 
-import {
-  expect,
-  searching,
-  seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-  whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
-import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { fileRowsAfter } from "../../lib/reflect-owned-steps.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { whisparrTab } from "../../lib/page-steps.mjs";
+import { fileRowsAfter, searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
+import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
-const TAB_LABEL = "Whisparr";
 const MONITORED = "Monitored";
 const UNMONITORED = "Unmonitored";
 const NOT_ADDED = "Not added";
@@ -50,8 +43,6 @@ const REREAD_BUDGET_MS = 30_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
-const whisparrTab = (page) => page.getByRole("tab", { name: TAB_LABEL, exact: true }).first();
-
 // Exact, because a disabled control carries its reason in its name. Inside the detail sidebar,
 // because the host's header has a Search button of its own on every page.
 const sceneControl = (page, name) =>
@@ -59,31 +50,10 @@ const sceneControl = (page, name) =>
 
 async function openSceneTab(page, baseUrl, videoId) {
   await visit(page, baseUrl, `/video/${String(videoId)}`, hostDetailTabs(page), "the video page");
-  await expect(whisparrTab(page), `the host drew no ${TAB_LABEL} tab`).toBeVisible({
+  await expect(whisparrTab(page), "the host drew no Whisparr tab").toBeVisible({
     timeout: TAB_BUDGET_MS,
   });
   await whisparrTab(page).click();
-}
-
-/**
- * Seeds one scene on both sides. The instance's entry is written into its own datastore, because an
- * add through its API resolves the identifier against the vendor's metadata service.
- */
-async function seedScene(coveApi, whisparr, { monitored, qualityProfileId }) {
-  const remoteId = randomUUID();
-  const title = `Held ${remoteId.slice(0, 8)}`;
-  await whisparr.seedEntity({
-    kind: "scene",
-    foreignId: remoteId,
-    title,
-    monitored,
-    ...(qualityProfileId === undefined ? {} : { qualityProfileId }),
-  });
-  const video = await seedCoveVideo(coveApi, {
-    title,
-    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
-  });
-  return { ...video, remoteId };
 }
 
 /** One scene's whole movie resource, or undefined where the instance holds none. */
@@ -178,7 +148,8 @@ test.describe("scene tab", () => {
     connected,
   }) => {
     const { api: coveApi, instance, whisparr } = connected;
-    const scene = await seedScene(coveApi, whisparr, {
+    const scene = await seedScene(coveApi, "Held", {
+      whisparr,
       monitored: true,
       qualityProfileId: await seedLongNamedProfile(instance),
     });
@@ -216,23 +187,17 @@ test.describe("scene tab", () => {
     const { api: coveApi, instance, whisparr } = connected;
 
     await test.step("add", async () => {
-      const remoteId = randomUUID();
-      const absent = await seedCoveVideo(coveApi, {
-        title: "Absent",
-        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId }],
-      });
+      const absent = await seedScene(coveApi, "Absent");
       await openSceneTab(page, baseUrl, absent.id);
       await sceneControl(page, ADD).click();
 
       // The instance resolves an add against its own metadata service, which the sealed container
       // cannot reach, so its refusal is what shows that the press arrived.
       await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
-      await expectState(page, instance, remoteId, NOT_ADDED);
+      await expectState(page, instance, absent.remoteId, NOT_ADDED);
     });
 
-    const { id, remoteId } = await seedScene(coveApi, whisparr, {
-      monitored: false,
-    });
+    const { id, remoteId } = await seedScene(coveApi, "Held", { whisparr, monitored: false });
     await openSceneTab(page, baseUrl, id);
     await expectState(page, instance, remoteId, UNMONITORED);
 

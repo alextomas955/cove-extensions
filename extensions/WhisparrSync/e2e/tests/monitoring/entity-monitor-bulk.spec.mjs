@@ -4,14 +4,10 @@
 import { SCOPE_FUTURE_SCENES } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   expect,
-  searching,
   seedCovePerformer,
   seedCoveStudio,
   SPEC_BUDGET_MS,
   test,
-  whisparrAcquisitionSurface,
-  whisparrActivity,
-  whisparrEntity,
 } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
@@ -22,6 +18,12 @@ import {
   selectFirstCards,
   visit,
 } from "../../lib/steps.mjs";
+import {
+  searching,
+  whisparrAcquisitionSurface,
+  whisparrActivity,
+  whisparrEntity,
+} from "../../lib/whisparr-instance.mjs";
 
 const BULK_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;

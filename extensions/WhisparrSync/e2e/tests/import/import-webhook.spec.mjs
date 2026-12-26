@@ -16,7 +16,8 @@ import {
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
-import { whisparrEntity } from "../../lib/whisparr-sync-fixtures.mjs";
+import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
+import { pathsOf } from "../../lib/whisparr-sync-fixtures.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
@@ -47,7 +48,7 @@ test(
     expect(registered, "the delivery did not register exactly one video").toHaveLength(1);
 
     const held = await videoDetail(api, registered[0].id);
-    expect(held.files.map((one) => one.path)).toEqual([file.covePath]);
+    expect(pathsOf(held)).toEqual([file.covePath]);
     expect(held.remoteIds).toEqual([
       { endpoint: STASHDB_STUB_SERVER.endpoint, remoteId: deliveredRemoteId() },
     ]);

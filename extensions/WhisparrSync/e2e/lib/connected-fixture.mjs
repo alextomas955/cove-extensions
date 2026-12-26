@@ -15,7 +15,6 @@ import {
   startProviderStub,
   STASHDB_STUB_SERVER,
 } from "./provider-stub.mjs";
-import { changeNaming, setHardLinks, setRenameFolders } from "./reflect-owned-steps.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   SETUP_CHECK_ROUTE,
@@ -24,11 +23,16 @@ import {
 } from "./contract.mjs";
 import { sharedBetweenBothProducts } from "./tree-steps.mjs";
 import {
+  changeNaming,
+  setHardLinks,
+  setRenameFolders,
+  whisparrEntity,
+} from "./whisparr-instance.mjs";
+import {
   connectWhisparr,
   seedCoveStudio,
   test as base,
   isolatedCoveFixture,
-  whisparrEntity,
 } from "./whisparr-sync-fixtures.mjs";
 
 /**
@@ -335,11 +339,7 @@ export const test = connectedTest.extend({
 export {
   connectWhisparr,
   expect,
-  searching,
   seedCovePerformer,
   seedCoveStudio,
   seedCoveVideo,
-  whisparrAcquisitionSurface,
-  whisparrActivity,
-  whisparrEntity,
 } from "./whisparr-sync-fixtures.mjs";

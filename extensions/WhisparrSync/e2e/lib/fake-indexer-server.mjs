@@ -69,11 +69,10 @@ const infoHash = (file) =>
     .update(bencode(infoFor(file)))
     .digest("hex");
 
+// A date with a year of four digits matches too, from its last two.
 function dateFromQuery(query) {
   const yymmdd = /(\d{2})[.\-/](\d{2})[.\-/](\d{2})(?!\d)/.exec(query ?? "");
   if (yymmdd) return `20${yymmdd[1]}-${yymmdd[2]}-${yymmdd[3]}`;
-  const iso = /(\d{4})[.\-/](\d{2})[.\-/](\d{2})/.exec(query ?? "");
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   return FALLBACK_DATE;
 }
 

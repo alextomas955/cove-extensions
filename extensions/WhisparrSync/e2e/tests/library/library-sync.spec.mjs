@@ -7,14 +7,7 @@
 // afterwards. A search requested as part of an add would not show here either.
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import {
-  expect,
-  searching,
-  seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-  whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   EXTENSION_ID,
   extensionRoute,
@@ -22,6 +15,7 @@ import {
   STASHDB_ENDPOINT,
 } from "../../lib/contract.mjs";
 import { hostJobs, visit } from "../../lib/steps.mjs";
+import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const COUNT = "Count what would sync";

@@ -1,6 +1,5 @@
 // The entity control on Cove's studio and performer pages, against a real Whisparr: where the host
-// draws it, what a press leaves on the instance, and that neither monitoring an entity nor adding its
-// scenes starts a search.
+// draws it, what a press leaves on the instance, and that only the search row starts a search.
 import { randomUUID } from "node:crypto";
 
 import {
@@ -9,6 +8,7 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   ACTION_ADD_ALL_MISSING,
+  ACTION_SEARCH_ALL_MONITORED,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NO_USABLE_ID,
@@ -23,15 +23,17 @@ import {
 } from "../../lib/steps.mjs";
 import {
   expect,
-  searching,
   seedCovePerformer,
   seedCoveStudio,
   seedCoveVideo,
   SPEC_BUDGET_MS,
   test,
+} from "../../lib/connected-fixture.mjs";
+import {
+  searching,
   whisparrAcquisitionSurface,
   whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
+} from "../../lib/whisparr-instance.mjs";
 
 // Typed by hand, because its wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
@@ -60,7 +62,7 @@ async function expectControlLeftOfEdit(page, baseUrl, path) {
   expect(controlBox.x, `${path}: the control is not to the left of Edit`).toBeLessThan(editBox.x);
 }
 
-test("the control is drawn on both detail pages, and monitors a studio, adds its scenes and unmonitors it without starting a search", async ({
+test("the control is drawn on both detail pages, and monitors a studio, adds its scenes and unmonitors it, and starts a search only from its search row", async ({
   page,
   baseUrl,
   connected,
@@ -160,10 +162,25 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   // never will. The roster is not expected to be empty: the instance runs scheduled tasks.
   await page.waitForTimeout(SETTLE_DWELL_MS);
   const after = await whisparrActivity(instance);
-  expect(searching(after.commandNames)).toEqual([]);
+  expect(searching(after.commandNames), "a search was started before one was asked for").toEqual(
+    [],
+  );
   expect(after.queueTotal).toBe(before.queueTotal);
 
   // The menu closes over an action that starts a job, whose result stands under the control.
+  await expect(monitoredMenu(page)).toBeHidden();
+  await monitored.click();
+  await monitoredMenu(page)
+    .getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED, exact: true })
+    .click();
+  await confirmAction(page, ACTION_SEARCH_ALL_MONITORED);
+  // Read off the instance, because the route answers whether or not a command was started.
+  await expect
+    .poll(async () => searching((await whisparrActivity(instance)).commandNames), {
+      timeout: GESTURE_BUDGET_MS,
+    })
+    .not.toEqual([]);
+
   await expect(monitoredMenu(page)).toBeHidden();
   await monitored.click();
   await monitoredMenu(page)

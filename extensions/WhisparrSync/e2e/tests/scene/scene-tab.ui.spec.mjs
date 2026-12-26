@@ -7,11 +7,10 @@ import {
   sceneDetail,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
+import { whisparrTab } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 import { expect, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
-
-/** @import { Page } from "@cove-extensions/e2e" */
 
 // Cove's built-in theme ids, and the key Cove reads the chosen one from before any account setting.
 const THEMES = ["default", "light"];
@@ -19,9 +18,6 @@ const THEME_STORAGE_KEY = "cove-active-theme";
 
 // WCAG 2.2 AA for text below 18.66px bold or 24px regular.
 const AA_TEXT_CONTRAST = 4.5;
-
-/** @param {Page} page */
-const whisparrTab = (page) => page.getByRole("tab", { name: "Whisparr", exact: true }).first();
 
 /**
  * The contrast of `element`'s text against its own fill, which the premise needs to be opaque.

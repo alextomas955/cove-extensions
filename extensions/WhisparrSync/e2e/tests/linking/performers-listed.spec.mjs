@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { linkMyFiles } from "../../lib/steps.mjs";
-import { seedCoveVideo, whisparrEntity } from "../../lib/whisparr-sync-fixtures.mjs";
+import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
+import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 

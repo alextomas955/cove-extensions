@@ -4,8 +4,11 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { expect, SPEC_BUDGET_MS, switchRenamer, test } from "../../lib/connected-fixture.mjs";
 import { SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
-import { namingSettings } from "../../lib/reflect-owned-steps.mjs";
-import { changeMediaManagement, mediaManagement } from "../../lib/whisparr-sync-fixtures.mjs";
+import {
+  changeMediaManagement,
+  mediaManagement,
+  namingSettings,
+} from "../../lib/whisparr-instance.mjs";
 
 // Two wakes of the shipped worker, with room for the write itself.
 const TWO_WAKES_MS = 70_000;

@@ -1,10 +1,7 @@
-// The settings page against a live Cove and a running Whisparr.
-//
-// One test and its own Cove: the settings are instance-global, so a saved connection would reach any
-// spec sharing the instance.
-import { test as base, expect, createApiClient } from "@cove-extensions/e2e";
+// Connect on the settings page, against a running Whisparr that nothing has connected yet.
 import { startWhisparr } from "@cove-extensions/e2e/whisparr";
-import { SPEC_BUDGET_MS } from "../../lib/connected-fixture.mjs";
+
+import { expect, SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_STATUS_ROUTE,
   EXTENSION_ID,
@@ -12,7 +9,6 @@ import {
   SETTINGS_ROUTE,
 } from "../../lib/contract.mjs";
 import { visit } from "../../lib/steps.mjs";
-import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const STATUS_PATH = "/api/v5/system/status";
 
@@ -27,21 +23,15 @@ const WRONG_KEY = "0000000000000000000000000000dead";
 const ANSWER_BUDGET_MS = 60_000;
 
 const test = base.extend({
-  isolatedHarness: isolatedCoveFixture(),
-
-  whisparr: async ({ isolatedHarness }, use) => {
+  whisparr: async ({ isolatedCove }, use) => {
     const instance = await startWhisparr({
-      network: isolatedHarness.container.getNetworkNames()[0],
+      network: isolatedCove.container.getNetworkNames()[0],
     });
     try {
       await use(instance);
     } finally {
       await instance.stop();
     }
-  },
-
-  baseUrl: async ({ isolatedHarness }, use) => {
-    await use(isolatedHarness.baseUrl);
   },
 });
 
@@ -81,15 +71,11 @@ async function openPanel(page, baseUrl) {
 test("the page reports a wrong key, and one Connect stores the connection and connects Whisparr to Cove, and the last control stays clear of the save bar", async ({
   page,
   baseUrl,
-  isolatedHarness,
+  api,
   whisparr,
 }) => {
-  const owner = createApiClient(
-    () => baseUrl,
-    () => isolatedHarness.token,
-  );
   const storedConnection = async () => {
-    const read = await owner.get(SETTINGS_ROUTE);
+    const read = await api.get(SETTINGS_ROUTE);
     expect(read.status, `GET ${SETTINGS_ROUTE} answered: ${read.text.slice(0, 300)}`).toBe(200);
     return read.json.connection;
   };
@@ -138,7 +124,7 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await expect
       .poll(
         async () => {
-          registered = (await owner.get(CALLBACK_STATUS_ROUTE)).json;
+          registered = (await api.get(CALLBACK_STATUS_ROUTE)).json;
           return registered?.status;
         },
         {
