@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
+using WhisparrSync.Options;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -27,7 +28,9 @@ internal sealed partial class WhisparrSyncHost
     /// </remarks>
     public async Task HoldSetupAsync()
     {
-        Assert.True((await PostAsync<SetupCheckView>("setup/check")).Ready);
+        var setup = await PostAsync<SetupCheckView>("setup/check");
+        Assert.DoesNotContain(setup.Items, item => item.State is SetupCheckState.Failed);
+        Assert.True(setup.Ready);
         Whisparr.Forget();
     }
 
@@ -62,6 +65,23 @@ internal sealed partial class WhisparrSyncHost
         await using var db = NewContext();
         db.Add(new StudioRemoteId { StudioId = studioId, Endpoint = endpoint, RemoteId = remoteId });
         await db.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Stores the profile every add names, as the settings page does.</summary>
+    public async Task ChooseProfileAsync(int id, string chosenAt = WhisparrDouble.Address)
+    {
+        var stored = await StoredOptionsAsync();
+        await StoreOptionsAsync(stored with
+        {
+            Connection = stored.Connection! with
+            {
+                ChosenAddValues = new ChosenAddValues
+                {
+                    Address = chosenAt,
+                    QualityProfile = new ChosenQualityProfile { Id = id, Name = "HD Films" },
+                },
+            },
+        });
     }
 
     /// <summary>How a job ends the unit of one selected entity.</summary>
