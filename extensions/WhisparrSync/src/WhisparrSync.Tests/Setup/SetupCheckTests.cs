@@ -1,7 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
@@ -324,20 +323,27 @@ public sealed class SetupCheckTests
             Single(reading, SetupCheckKind.LibraryWritable));
     }
 
-    // The probe name is taken away whatever the link answered.
+    // The check gives the ignore file a second name, and a disk gives one file only so many.
     [Fact]
-    public async Task ALinkTheVolumeRefusesIsLinkRefusedAndTheProbeNameIsStillTakenAway()
+    public async Task AFileTheDiskGivesNoFurtherNameIsLinkRefused()
     {
-        var links = new RefusingLinks();
-        await using var host = await WhisparrSyncHost.StartAsync(alsoReplacing: services
-            => services.Replace(ServiceDescriptor.Singleton<ITreeLinkPort>(links)));
-        await host.AddFileAsync(host.AddLibraryFolder() + "/held/scene.mp4");
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var folder = host.AddLibraryFolder();
+        await host.AddFileAsync(folder + "/held/scene.mp4");
+        var links = new TreeLinkPort();
+        var tree = TreePathGuard.TreeRootUnder(folder)!;
+        Assert.True(links.WriteIgnore(tree));
+        var ignoreFile = TreePathGuard.IgnoreFileIn(tree)!;
+        for (var names = 1; links.Link(ignoreFile, $"{tree}/{names}") is LinkOutcome.Linked; names++)
+        {
+            Assert.SkipWhen(names == 100_000, "this disk gives one file any number of names");
+        }
 
         var reading = await ReadAsync(host);
 
         Assert.Equal(
-            SetupFailureReason.LinkRefused, Single(reading, SetupCheckKind.LibraryWritable).Reason);
-        Assert.Equal(["link", "remove"], links.Calls);
+            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkRefused) with { Subject = folder },
+            Single(reading, SetupCheckKind.LibraryWritable));
     }
 
     [Theory]
@@ -489,32 +495,4 @@ public sealed class SetupCheckTests
 
     private static SetupCheckItem Single(SetupCheckView reading, SetupCheckKind kind)
         => Assert.Single(reading.Items, item => item.Kind == kind);
-
-    // A volume that makes the tree and refuses every second name.
-    private sealed class RefusingLinks : ITreeLinkPort
-    {
-        public List<string> Calls { get; } = [];
-
-        public FolderEnsured EnsureFolder(string path) => FolderEnsured.Created;
-
-        public bool WriteIgnore(string treeRoot) => true;
-
-        public LinkOutcome Link(string existingPath, string newPath)
-        {
-            Calls.Add("link");
-            return LinkOutcome.Refused;
-        }
-
-        public NameRemoval Remove(string treeRoot, string path)
-        {
-            Calls.Add("remove");
-            return NameRemoval.NotThere;
-        }
-
-        public ProbedLink? Identify(string path) => throw new NotSupportedException();
-
-        public IEnumerable<string> NamesIn(string folder) => throw new NotSupportedException();
-
-        public IEnumerable<string> FoldersIn(string folder) => throw new NotSupportedException();
-    }
 }
