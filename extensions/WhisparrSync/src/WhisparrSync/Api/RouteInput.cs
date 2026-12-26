@@ -14,12 +14,12 @@ internal static class RouteInput
     internal static string? Blank(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    // The parse succeeds for an integer that names no member, and every arm reading a kind throws
-    // for one it cannot express, so IsDefined is checked too. Without it, route input reaches a
-    // throw inside a handler whose declared results hold no failure.
+    // The parse takes a number too, also one that no member has, and every arm reading a kind throws for
+    // one it cannot express. So the text has to be the name of what it was read as.
     internal static bool TryReadKind<TKind>(string named, out TKind kind)
         where TKind : struct, Enum
-        => Enum.TryParse(named, ignoreCase: true, out kind) && Enum.IsDefined(kind);
+        => Enum.TryParse(named, ignoreCase: true, out kind)
+            && string.Equals(named, Enum.GetName(kind), StringComparison.OrdinalIgnoreCase);
 
     internal static bool TryReadEntity(EntityRoute route, out WhisparrEntityKind entityKind)
         => TryReadKind(route.Kind, out entityKind) && route.CoveId > 0;
