@@ -8,8 +8,8 @@
 import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
 import type { LibraryCardKind } from "../wire";
-import { noCardSlotSentence, PAGE_REFUSAL_SENTENCES, type ListContext } from "./libraryTallyLogic";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
+import { noCardSlotSentence, PAGE_REFUSAL_SENTENCES, type ListContext } from "./pageReasonLogic";
 import { useLibraryTally } from "./useLibraryTally";
 
 // The list pages that register the control, by the page key Cove gives its slot.

@@ -30,16 +30,13 @@ import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import type { LibraryCardKind } from "../wire";
 import { DownloadedMark } from "./CardStatusBadge";
 import { registerStatusRow, rereadCardStatusPage } from "./cardStatusStore";
+import { pageFigures, rowStateFor, type PageFigures, type RowState } from "./libraryTallyLogic";
+import { useLibraryStatusOn } from "./libraryToggleStore";
 import {
   PAGE_REFUSAL_READS_AGAIN,
   PAGE_REFUSAL_SENTENCES,
-  pageFigures,
-  rowStateFor,
   type ListContext,
-  type PageFigures,
-  type RowState,
-} from "./libraryTallyLogic";
-import { useLibraryStatusOn } from "./libraryToggleStore";
+} from "./pageReasonLogic";
 import { useLibraryTally } from "./useLibraryTally";
 
 const SENTENCE_CLASS = "text-xs text-secondary";

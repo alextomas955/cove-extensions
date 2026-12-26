@@ -15,7 +15,6 @@ import {
   whisparrSyncGetLibraryStatus,
   type LibraryCardKind,
   type LibraryCardReading,
-  type LibraryStatusRefusalKind,
   type MetadataSource,
 } from "../wire";
 import {
@@ -23,16 +22,7 @@ import {
   type BatchCoalescer,
   type FetchedBatch,
 } from "./batchCoalescerLogic";
-
-/**
- * Why a page could not be answered for, including the reasons the browser establishes itself.
- *
- * `LibraryStatusRefusalKind` is the server's vocabulary. A request that produced no body carries a
- * reason of its own rather than one naming a conclusion nobody reached. Cove refusing the caller
- * for want of a permission is told apart, because reading again meets the same refusal.
- */
-export type LibraryPageRefusal =
-  LibraryStatusRefusalKind | "statusCouldNotBeRead" | "statusNotPermitted";
+import type { LibraryPageRefusal } from "./pageReasonLogic";
 
 interface KindRecord {
   readonly cards: BatchCoalescer<LibraryCardReading>;
