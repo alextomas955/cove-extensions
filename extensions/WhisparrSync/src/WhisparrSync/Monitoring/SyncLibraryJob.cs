@@ -112,7 +112,7 @@ public static class SyncLibraryJob
             // of no library file answering to it, which only a walk that reached the end of the
             // library establishes.
             aimed.Tally.Add(ReportedSweep(aimed.Sweep.Over(
-                services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
+                services.GetRequiredService<LibraryRoots>().Read(),
                 registered.Outcome
                     is not (SyncLibraryRunOutcome.Cancelled or SyncLibraryRunOutcome.StoppedAnswering),
                 ct)));

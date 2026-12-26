@@ -4,12 +4,12 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -234,7 +234,7 @@ public sealed partial class WhisparrSync
         var identities = services.GetRequiredService<LibrarySceneIdentityPort>();
 
         return new TreeAiming(
-            services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
+            services.GetRequiredService<LibraryRoots>().Read(),
             new TreeReconcileStep(),
             (remoteId, coveRoot, ct) =>
                 identities.SceneFilePathsUnder(remoteId, source, coveRoot, ct));
@@ -302,7 +302,7 @@ public sealed partial class WhisparrSync
         var reachable = new List<string>();
         var outOfReach = new List<string>();
 
-        foreach (var root in services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots())
+        foreach (var root in services.GetRequiredService<LibraryRoots>().Read())
         {
             var addressed = await agreed(root, ct).ConfigureAwait(false);
             (addressed.InstancePath is null ? outOfReach : reachable).Add(root);

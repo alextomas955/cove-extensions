@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Connection;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync;
 
@@ -37,6 +38,9 @@ public sealed partial class WhisparrSync
             performer.Property(p => p.ForeignId).HasColumnName("foreign_id");
             performer.Property(p => p.Entry).HasColumnName("entry");
         });
+
+        modelBuilder.HasDbFunction(() => StoredPath.Upper(""))
+            .HasName("upper").IsBuiltIn().IsNullable(false);
     }
 
     protected override void DefineMigrations()

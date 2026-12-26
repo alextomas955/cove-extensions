@@ -1,3 +1,4 @@
+using Cove.Core.Entities;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -6,9 +7,9 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -115,15 +116,12 @@ public sealed partial class WhisparrSync
         };
     }
 
-    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
+    private static Func<EntityFolderPort, IQueryable<VideoFile>> FilesOfEntity(
         WhisparrEntityKind kind, int coveId)
-        => (files, coveRoot, ignoreCase, ct)
-            => files.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
+        => port => port.FilesOf(kind, coveId);
 
-    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
-        int videoId)
-        => (files, coveRoot, ignoreCase, ct)
-            => files.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
+    private static Func<EntityFolderPort, IQueryable<VideoFile>> FilesOfVideo(int videoId)
+        => port => port.FilesOf(videoId);
 
     // The count is taken inside a System scope. Cove's per-principal query filters answer a reader
     // with the rows that reader can see, so a count taken as the caller would report an entity that
@@ -134,14 +132,14 @@ public sealed partial class WhisparrSync
         EntityRootThrough(
             IExtensionServiceScopeFactory scopes,
             MonitoringTarget target,
-            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+            Func<EntityFolderPort, IQueryable<VideoFile>> filesOf)
         => async (runWide, rootFolders, ct) =>
         {
             var readings = new List<AddressedFolder>();
             var composed = await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
                 services => ComposeWithEntityRootAsync(
-                    services, target, countUnder, runWide, rootFolders, readings.Add, ct))
+                    services, target, filesOf, runWide, rootFolders, readings.Add, ct))
                 .ConfigureAwait(false);
 
             await RecordRootReadingsAsync(
@@ -159,10 +157,10 @@ public sealed partial class WhisparrSync
         EntityRootIn(
             IServiceProvider services,
             MonitoringTarget target,
-            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
+            Func<EntityFolderPort, IQueryable<VideoFile>> filesOf)
         => (runWide, rootFolders, ct) =>
             ComposeWithEntityRootAsync(
-                services, target, countUnder, runWide, rootFolders, observe: null, ct);
+                services, target, filesOf, runWide, rootFolders, observe: null, ct);
 
     // observe is null where nothing files the root readings this composition takes, which is every
     // background run composing through EntityRootIn. An add-all-missing run's roots were read and
@@ -171,21 +169,22 @@ public sealed partial class WhisparrSync
     private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
         IServiceProvider services,
         MonitoringTarget target,
-        Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
+        Func<EntityFolderPort, IQueryable<VideoFile>> filesOf,
         AddDefaults runWide,
         IReadOnlyList<OfferedRootFolder> rootFolders,
         Action<AddressedFolder>? observe,
         CancellationToken ct)
     {
-        var files = services.GetRequiredService<EntityFolderPort>();
+        var files = filesOf(services.GetRequiredService<EntityFolderPort>());
         var agreedRoot = AgreedRootThrough(
             target, services.GetRequiredService<FolderAddressPort>());
 
         return EntityRootStep.ComposeAsync(
             runWide,
             rootFolders,
-            services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
-            (folder, ignoreCase, countCt) => countUnder(files, folder, ignoreCase, countCt),
+            services.GetRequiredService<LibraryRoots>().Read(),
+            (folder, ignoreCase, countCt)
+                => EntityFolderPort.CountUnderAsync(files, folder, ignoreCase, countCt),
             observe is null
                 ? agreedRoot
                 : async (coveRoot, addressCt) =>

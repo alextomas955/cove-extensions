@@ -100,7 +100,7 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
 /// </remarks>
 internal sealed class FolderAddressPort(
     SampleFilePort samples,
-    CoveLibraryPort library,
+    LibraryRoots libraryRoots,
     ReportedRootPort instanceRoots,
     OptionsStore options,
     FolderAgreementCache cache,
@@ -122,7 +122,7 @@ internal sealed class FolderAddressPort(
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
         // carrying segments an instance root already holds, and the rebuilt candidate then names a
         // path neither system has.
-        if (PathText.MostSpecificRoot(folder, library.ReadLibraryRoots()) is not { } coveRoot)
+        if (PathText.MostSpecificRoot(folder, libraryRoots.Read()) is not { } coveRoot)
         {
             return new AddressedFolder(
                 null, FolderAgreementRefusal.FolderUnderNoLibraryRoot, string.Empty, []);

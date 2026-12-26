@@ -12,6 +12,7 @@ using WhisparrSync.Library;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
@@ -93,7 +94,9 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddSingleton<SyncPreviewCache>();
         services.AddScoped<ReportedRootPort>();
 
+        services.AddScoped<LibraryRoots>();
         services.AddScoped<CoveLibraryPort>();
+        services.AddScoped<ArrivedFiles>();
         // The pending batch is what makes a burst of deliveries one scan instead of one each, and a
         // batch held per scope would be a batch per delivery.
         services.AddSingleton<FollowUpScanCoalescer>();
@@ -110,7 +113,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<BackstopPass>();
         services.AddSingleton<BackstopRefusalTrail>();
         services.AddScoped(services => new ImportCore(
-            services.GetRequiredService<ReportedRootPort>(),
+            services.GetRequiredService<ArrivedFiles>(),
             services.GetRequiredService<CoveLibraryPort>(),
             services.GetRequiredService<OptionsWriting>(),
             services.GetRequiredService<ImportFollowUp>(),
