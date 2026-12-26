@@ -677,7 +677,7 @@ test("a list read refused for want of the Videos view permission says so alone, 
 test("a refused read after a page landed takes away the pager and the gap line too", async () => {
   tabOver(
     missingPage({
-      cards: [missingCard()],
+      cards: [CARD],
       catalogueSize: 100,
       instanceCatalogueCount: 340,
       providerCatalogueCount: 1205,
@@ -1166,7 +1166,7 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   });
   tabOver(
     missingPage({
-      cards: [missingCard()],
+      cards: [CARD],
       catalogueSize: 1,
     }),
     "allScenes",
@@ -1200,13 +1200,10 @@ test.each([
       reason: "rootNotInCoveLibrary",
       agreement: "nothingResolved",
     });
-    tabOver(
-      missingPage({ cards: [missingCard()], catalogueSize: 1 }),
-      "allScenes",
-      "/studios/7",
-      failing,
-      { canChangeWhisparr: true, canOpenSettings },
-    );
+    tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "allScenes", "/studios/7", failing, {
+      canChangeWhisparr: true,
+      canOpenSettings,
+    });
 
     expect((await screen.findByRole("note")).textContent).toBe(
       "Whisparr Sync setup is not finished. The Root folder check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
@@ -1221,7 +1218,7 @@ test("an account that cannot configure extensions is told so once, and every car
   const user = userEvent.setup();
   tabOver(
     missingPage({
-      cards: [missingCard()],
+      cards: [CARD],
       catalogueSize: 1,
     }),
     "allScenes",
