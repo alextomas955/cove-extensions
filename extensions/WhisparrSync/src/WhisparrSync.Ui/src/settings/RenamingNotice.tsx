@@ -5,7 +5,6 @@
  * The line under the box outlives it, because a decision that was carried out takes the box away.
  */
 import { useId } from "react";
-import type { StatusKind } from "@cove-extensions/ui-shared";
 
 import type { RenamingAction, WhisparrRenamingView } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
@@ -14,24 +13,18 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
-import { CHANGE_NOT_TAKEN, requestFailure } from "./changeFailureLogic";
-import { renamingNotice } from "./renamingLogic";
+import { renamingNotice, renamingOutcome } from "./renamingLogic";
 import {
   DOWNLOAD_KEEPS_ITS_RELEASE_NAME,
   RENAMER_IS_OFF,
-  RENAMER_IS_ON_AGAIN,
   RENAMER_NAMES_YOUR_FILES,
-  RENAMING_ALREADY_DECIDED,
   RENAMING_CAN_BE_TURNED_BACK_ON,
   RENAMING_DISMISS,
-  RENAMING_DISMISSED,
-  RENAMING_IS_ON_AGAIN,
   RENAMING_LEAVE_OFF,
-  RENAMING_STAYS_OFF,
   RENAMING_TURN_ON,
   renamingTurnedOff,
 } from "./settingsCopy";
-import { useRenamingAction, type RenamingPress } from "./useRenamingAction";
+import { useRenamingAction } from "./useRenamingAction";
 
 export function RenamingNotice({
   renaming,
@@ -50,7 +43,7 @@ export function RenamingNotice({
   const { press, act } = useRenamingAction();
   const acting = press.kind === "inFlight" ? press.sent.body.action : null;
   const notice = renamingNotice(renaming);
-  const said = outcomeOf(press, notice);
+  const said = renamingOutcome(press, notice);
 
   // The pressed button goes with the box.
   const wrapper = useKeptFocus(notice === null, said !== null);
@@ -116,31 +109,3 @@ export function RenamingNotice({
     </div>
   );
 }
-
-function outcomeOf(
-  press: RenamingPress,
-  notice: ReturnType<typeof renamingNotice>,
-): { kind: StatusKind; sentence: string } | null {
-  if (press.kind === "atRest" || press.kind === "inFlight") return null;
-  if (press.kind !== "answered") return { kind: "error", sentence: requestFailure(press) };
-  const { action } = press.sent.body;
-  const { outcome } = press.answer;
-  switch (outcome) {
-    case "renamerActive":
-      return { kind: "warning", sentence: RENAMER_IS_ON_AGAIN };
-    case "nothingTurnedOff":
-      return { kind: "warning", sentence: RENAMING_ALREADY_DECIDED };
-    case "notAnswered":
-    case "refused":
-      return { kind: "error", sentence: CHANGE_NOT_TAKEN[outcome] };
-    case "done":
-      // Under a later offer it would seem to speak of that one.
-      return action === "acknowledge" && notice !== null ? null : DONE[action];
-  }
-}
-
-const DONE: Record<RenamingAction, { kind: StatusKind; sentence: string }> = {
-  acknowledge: { kind: "muted", sentence: RENAMING_DISMISSED },
-  leaveOff: { kind: "muted", sentence: RENAMING_STAYS_OFF },
-  turnBackOn: { kind: "success", sentence: RENAMING_IS_ON_AGAIN },
-};

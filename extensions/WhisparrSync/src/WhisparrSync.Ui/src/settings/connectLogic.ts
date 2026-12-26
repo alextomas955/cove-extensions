@@ -7,6 +7,7 @@
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import { connectionFailure, fullAddressNeeded, KEY_REFUSED } from "../common/ui/copy";
+import type { StatusOutcome } from "../common/ui/OutcomeLine";
 import {
   CONNECT_ADDRESS,
   CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS,
@@ -86,20 +87,14 @@ export function invalidFieldOf(test: TestPress): "address" | "key" | null {
 }
 
 /**
- * What the last test says beside its control, or a null sentence while there is none.
+ * What the last test says beside its control, or null while there is none.
  *
  * @param address the address the form holds, which a test of the stored connection asks about
  */
-export function testOutcome(
-  test: TestPress,
-  address: string,
-): {
-  kind: "muted" | "error" | "success";
-  sentence: string | null;
-} {
+export function testOutcome(test: TestPress, address: string): StatusOutcome | null {
   switch (test.kind) {
     case "atRest":
-      return { kind: "muted", sentence: null };
+      return null;
     case "inFlight":
       return {
         kind: "muted",

@@ -7,15 +7,18 @@ import {
   INSTANCE_REFUSED,
 } from "../common/ui/copy";
 
+type FailedPress<TSent> = Extract<
+  Press<TSent, unknown>,
+  { readonly kind: "unanswered" | "refused" }
+>;
+
 /** Whether the last press ended without an answer. */
-export function hasFailed(press: Press<unknown, unknown>): boolean {
+export function hasFailed<TSent>(press: Press<TSent, unknown>): press is FailedPress<TSent> {
   return press.kind === "unanswered" || press.kind === "refused";
 }
 
 /** Why a request to change a Whisparr setting did not get as far as an answer. */
-export function requestFailure(
-  press: Extract<Press<unknown, unknown>, { kind: "unanswered" | "refused" }>,
-): string {
+export function requestFailure(press: FailedPress<unknown>): string {
   return press.kind === "refused" && press.by === "permission"
     ? CHANGE_NEEDS_CONFIGURE_PERMISSION
     : ACTION_DID_NOT_REACH_WHISPARR;

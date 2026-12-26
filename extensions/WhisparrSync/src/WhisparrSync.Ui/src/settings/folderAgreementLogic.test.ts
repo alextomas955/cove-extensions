@@ -17,7 +17,7 @@ import {
   opensItsField,
   pathSaveRefusal,
   reasonFor,
-  saveAnswerSentence,
+  folderSaveOutcome,
   saveSettled,
   summaryOf,
   type FolderPress,
@@ -193,14 +193,20 @@ describe("what one save came to", () => {
   it("reads as settled where the path was stored", () => {
     const answer = answered({ outcome: "stored", refusal: null, tried: ["/data/media"] });
 
-    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_STORED);
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "success",
+      sentence: FOLDER_SAVE_STORED,
+    });
     expect(saveSettled(answer)).toBe(true);
   });
 
   it("reads as settled where a blank path removed the stored one", () => {
     const answer = answered({ outcome: "removed", refusal: null, tried: [] });
 
-    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_REMOVED);
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "success",
+      sentence: FOLDER_SAVE_REMOVED,
+    });
     expect(saveSettled(answer)).toBe(true);
   });
 
@@ -211,9 +217,11 @@ describe("what one save came to", () => {
       tried: ["/wrong/media/scene/clip.mp4"],
     });
 
-    expect(saveAnswerSentence(answer, true)).toBe(
-      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
-    );
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "error",
+      sentence:
+        "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
+    });
     expect(saveSettled(answer)).toBe(false);
   });
 
@@ -224,27 +232,39 @@ describe("what one save came to", () => {
       tried: ["/a/scene/clip.mp4", "/b/scene/clip.mp4"],
     });
 
-    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_MORE_THAN_ONE_RESOLVED);
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "error",
+      sentence: FOLDER_MORE_THAN_ONE_RESOLVED,
+    });
   });
 
   it("has its own sentence for a path that is none of Cove's folders", () => {
     const answer = answered({ outcome: "notALibraryRoot", refusal: null, tried: [] });
 
-    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_NOT_A_LIBRARY_ROOT);
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "error",
+      sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
+    });
     expect(saveSettled(answer)).toBe(false);
   });
 
   it("has its own sentence where no instance was connected to ask", () => {
     const answer = answered({ outcome: "notConfigured", refusal: null, tried: [] });
 
-    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_NOT_CONFIGURED);
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "error",
+      sentence: FOLDER_SAVE_NOT_CONFIGURED,
+    });
     expect(saveSettled(answer)).toBe(false);
   });
 
   it("has its own sentence where the save never reached Cove", () => {
     const answer: FolderPress = { kind: "unanswered", sent: SENT };
 
-    expect(saveAnswerSentence(answer, true)).toBe(FOLDER_SAVE_DID_NOT_REACH);
+    expect(folderSaveOutcome(answer, true)).toEqual({
+      kind: "error",
+      sentence: FOLDER_SAVE_DID_NOT_REACH,
+    });
     expect(saveSettled(answer)).toBe(false);
   });
 });

@@ -5,15 +5,12 @@ import {
   whisparrSyncActOnRenamingMutation,
   whisparrSyncGetSetupCheckQueryKey,
   type RenamingAction,
-  type RenamingActionRequest,
-  type RenamingActionResult,
   type SetupCheckView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pressOf, type Press } from "../common/lib/pressLogic";
+import { pressOf } from "../common/lib/pressLogic";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
-
-export type RenamingPress = Press<{ body: RenamingActionRequest }, RenamingActionResult>;
+import type { RenamingPress } from "./renamingLogic";
 
 export function useRenamingAction(): {
   readonly press: RenamingPress;

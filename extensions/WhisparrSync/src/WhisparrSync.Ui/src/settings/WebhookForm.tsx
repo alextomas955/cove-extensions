@@ -37,7 +37,6 @@ import {
   WEBHOOK_CONNECTING,
   WEBHOOK_COPY,
   WEBHOOK_COPY_SECRET,
-  WEBHOOK_REGISTRATION_FAILED,
   WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED,
   WEBHOOK_SECRET_MASK,
   WEBHOOK_STEP_BODY,
@@ -45,11 +44,8 @@ import {
   WEBHOOK_TRYING,
   WEBHOOK_UNREACHED,
   WEBHOOK_URL,
-  webhookReachedSentence,
-  webhookRefusedSentence,
 } from "./settingsCopy";
-import { hasFailed } from "./changeFailureLogic";
-import { registerRefusal } from "./registrationLogic";
+import { registerRefusal, registrationOutcome } from "./registrationLogic";
 import type { UseRegistration } from "./useRegistration";
 
 export function WebhookForm({
@@ -70,20 +66,16 @@ export function WebhookForm({
   const registering = press.kind === "inFlight";
   // Whisparr is trying the addresses Cove found, rather than one typed in.
   const connecting = registering && press.sent.body.callbackAddress === null;
-  const refusal = answer?.refusal ?? null;
   const unreached = answer?.unreached ?? [];
   // The field and the by-hand steps join the setup step once an attempt did not register. After a
   // later one that did, they stay until the step is done.
   const [offered, setOffered] = useState(false);
-  const failed = unreached.length > 0 || refusal !== null;
+  const failed = unreached.length > 0 || (answer !== null && answer.refusal !== null);
   if (failed && !offered) setOffered(true);
   const withAddress = mode === "connection" || failed || offered;
   const address = registration.address ?? (mode === "connection" ? (view?.coveAddress ?? "") : "");
 
-  let registerAnswer: string | null = null;
-  if (hasFailed(press)) registerAnswer = WEBHOOK_REGISTRATION_FAILED;
-  else if (refusal !== null) registerAnswer = webhookRefusedSentence(refusal);
-  else if (reached !== null) registerAnswer = webhookReachedSentence(reached);
+  const said = registrationOutcome(press, answer, reached);
 
   // Directly above the control it warns about.
   const lockOutNote =
@@ -110,11 +102,7 @@ export function WebhookForm({
         </div>
       )}
 
-      <OutcomeLine
-        kind={reached === null ? "error" : "success"}
-        sentence={registerAnswer}
-        coveLinks
-      />
+      <OutcomeLine kind={said?.kind ?? "muted"} sentence={said?.sentence ?? null} coveLinks />
 
       {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">

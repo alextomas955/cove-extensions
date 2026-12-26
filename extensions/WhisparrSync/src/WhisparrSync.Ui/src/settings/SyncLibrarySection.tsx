@@ -6,20 +6,13 @@
  * the run ended reaches this component.
  */
 import { useState, type ReactNode } from "react";
-import {
-  HELPER_CLASS,
-  SectionCard,
-  Spinner,
-  StatusText,
-  Toggle,
-  type StatusKind,
-} from "@cove-extensions/ui-shared";
+import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
 import type { SyncPreviewView } from "../wire";
 import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
 import { InAppLink, PlaceSentence } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { RUN_WAS_NOT_STARTED, groupThousands } from "../common/ui/copy";
@@ -206,10 +199,7 @@ export function SyncLibrarySection({
 }
 
 /** How the last sync this page started came out, or null where it has nothing to say yet. */
-function syncOutcome({ press, runResult }: UseSyncLibrary): {
-  kind: StatusKind;
-  sentence: string;
-} | null {
+function syncOutcome({ press, runResult }: UseSyncLibrary): StatusOutcome | null {
   const notStarted = hasFailed(press) || (press.kind === "answered" && press.answer.jobId === null);
   if (notStarted) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
   return runResult === null

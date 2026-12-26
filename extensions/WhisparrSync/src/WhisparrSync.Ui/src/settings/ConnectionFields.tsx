@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import { Field, INPUT_CLASS, StatusPill, StatusText, TextInput } from "@cove-extensions/ui-shared";
 
 import type { WhisparrSyncSettingsView } from "../wire";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { Disclosure } from "./Disclosure";
@@ -234,13 +234,13 @@ export function TestResult({
   id,
   failure = null,
 }: Readonly<{ form: UseSettingsDraft; id: string; failure?: string | null }>) {
-  const outcome =
+  const outcome: StatusOutcome | null =
     failure === null
       ? testOutcome(form.testPress, form.draft.address)
-      : { kind: "error" as const, sentence: failure };
+      : { kind: "error", sentence: failure };
   return (
     <div id={id}>
-      <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} coveLinks />
+      <OutcomeLine kind={outcome?.kind ?? "muted"} sentence={outcome?.sentence ?? null} coveLinks />
     </div>
   );
 }

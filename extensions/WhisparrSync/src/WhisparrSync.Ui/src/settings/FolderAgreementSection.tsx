@@ -45,13 +45,13 @@ import {
   ROW_CLOSE,
 } from "./settingsCopy";
 import {
+  folderSaveOutcome,
   needOf,
   opensItsField,
   pathInForce,
   pathRemoved,
   pathSaveRefusal,
   reasonFor,
-  saveAnswerSentence,
   saveSettled,
   wordsForNoPath,
   type FolderNeed,
@@ -477,12 +477,13 @@ function AnswerLine({
 }>) {
   const settled = saveSettled(answer);
   const place = useKeptFocus(settled && gone, settled);
+  const said = answer === undefined ? null : folderSaveOutcome(answer, checkAgainOffered);
   return (
     <div id={id} ref={place} tabIndex={-1} className="outline-none">
       <OutcomeLine
-        kind={settled ? "success" : "error"}
-        sentence={answer === undefined ? null : saveAnswerSentence(answer, checkAgainOffered)}
-        className={answer === undefined ? undefined : "pt-2"}
+        kind={said?.kind ?? "muted"}
+        sentence={said?.sentence ?? null}
+        className={said === null ? undefined : "pt-2"}
         coveLinks
       />
     </div>

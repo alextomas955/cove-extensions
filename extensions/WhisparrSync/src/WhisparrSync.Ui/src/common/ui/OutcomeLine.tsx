@@ -41,6 +41,12 @@ export function MarkedOutcomeLine({
   );
 }
 
+/** What a press on the settings page came to. */
+export interface StatusOutcome {
+  readonly kind: StatusKind;
+  readonly sentence: string;
+}
+
 export function OutcomeLine({
   kind,
   sentence,

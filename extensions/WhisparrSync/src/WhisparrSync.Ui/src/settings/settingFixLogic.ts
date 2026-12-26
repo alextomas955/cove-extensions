@@ -7,7 +7,8 @@ import type {
 } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import { membersOf } from "../common/lib/totalTableLogic";
-import { CHANGE_NOT_TAKEN, requestFailure } from "./changeFailureLogic";
+import type { StatusOutcome } from "../common/ui/OutcomeLine";
+import { CHANGE_NOT_TAKEN, hasFailed, requestFailure } from "./changeFailureLogic";
 import { SETTING_FIX } from "./settingsCopy";
 
 export type FixPress = Press<{ body: SetupSettingRequest }, SetupSettingResult>;
@@ -26,7 +27,7 @@ export function fixableSetting({ reason }: SetupCheckItem): SetupSetting | null 
 export function fixOutcome(
   press: FixPress,
   items: readonly SetupCheckItem[],
-): { kind: "success" | "error"; sentence: string; stillFails: boolean } | null {
+): (StatusOutcome & { readonly stillFails: boolean }) | null {
   if (press.kind === "atRest" || press.kind === "inFlight") return null;
   const { setting } = press.sent.body;
   const { check, done } = SETTING_FIX[setting];
@@ -35,7 +36,7 @@ export function fixOutcome(
     (item) => item.kind === check && (item.state === "passed" || item.state === "warning"),
   );
   const landed = { kind: "success", sentence: done, stillFails } as const;
-  if (press.kind !== "answered") {
+  if (hasFailed(press)) {
     return passes ? landed : { kind: "error", sentence: requestFailure(press), stillFails };
   }
   const { outcome } = press.answer;

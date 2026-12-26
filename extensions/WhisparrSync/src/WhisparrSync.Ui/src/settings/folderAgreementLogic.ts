@@ -6,6 +6,8 @@ import type {
 } from "../wire";
 import type { Press } from "../common/lib/pressLogic";
 import { INSTANCE_OFFERS_NO_ROOT_FOLDER } from "../common/ui/copy";
+import type { StatusOutcome } from "../common/ui/OutcomeLine";
+import { hasFailed } from "./changeFailureLogic";
 import {
   folderAgreementTriedSentence,
   FOLDER_AGREEMENT_NO_PATH,
@@ -151,27 +153,35 @@ export function summaryOf(
 }
 
 /** What a save came to, or null before it ends. */
-export function saveAnswerSentence(press: FolderPress, checkAgainOffered: boolean): string | null {
-  if (press.kind === "atRest" || press.kind === "inFlight") return null;
-  if (press.kind !== "answered") return FOLDER_SAVE_DID_NOT_REACH;
+export function folderSaveOutcome(
+  press: FolderPress,
+  checkAgainOffered: boolean,
+): StatusOutcome | null {
+  if (hasFailed(press)) return { kind: "error", sentence: FOLDER_SAVE_DID_NOT_REACH };
+  if (press.kind !== "answered") return null;
 
   const { outcome, refusal, tried } = press.answer;
   switch (outcome) {
     case "stored":
-      return FOLDER_SAVE_STORED;
+      return { kind: "success", sentence: FOLDER_SAVE_STORED };
     case "removed":
-      return FOLDER_SAVE_REMOVED;
+      return { kind: "success", sentence: FOLDER_SAVE_REMOVED };
     case "notALibraryRoot":
-      return FOLDER_SAVE_NOT_A_LIBRARY_ROOT;
+      return { kind: "error", sentence: FOLDER_SAVE_NOT_A_LIBRARY_ROOT };
     case "notConfigured":
-      return FOLDER_SAVE_NOT_CONFIGURED;
-    case "refused":
+      return { kind: "error", sentence: FOLDER_SAVE_NOT_CONFIGURED };
+    case "refused": {
       // The server names a reason on every refusal. The wire type holds it nullable because the
       // settled outcomes carry none.
-      if (refusal === null) return folderAgreementTriedSentence(tried);
-      return refusal === "nothingResolved"
-        ? folderNotAtPath(press.sent.body.instancePath)
-        : refusalSentence(refusal, checkAgainOffered);
+      if (refusal === null) {
+        return { kind: "error", sentence: folderAgreementTriedSentence(tried) };
+      }
+      const sentence =
+        refusal === "nothingResolved"
+          ? folderNotAtPath(press.sent.body.instancePath)
+          : refusalSentence(refusal, checkAgainOffered);
+      return { kind: "error", sentence };
+    }
   }
 }
 

@@ -31,7 +31,7 @@ const NAMED: RefusalValues = {
 };
 
 function sentenceForKind(kind: ConnectionFailureKind, values: RefusalValues): string {
-  const { sentence } = testOutcome(
+  const outcome = testOutcome(
     {
       kind: "answered",
       sent: { body: { address: "http://whisparr:6969", apiKey: "typed" } },
@@ -39,7 +39,7 @@ function sentenceForKind(kind: ConnectionFailureKind, values: RefusalValues): st
     },
     "",
   );
-  return sentence ?? "";
+  return outcome?.sentence ?? "";
 }
 
 describe("the four refusals are never collapsed", () => {

@@ -1,5 +1,8 @@
-import type { CallbackView } from "../wire";
+import type { CallbackView, RegisterCallbackRequest } from "../wire";
+import type { Press } from "../common/lib/pressLogic";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { StatusOutcome } from "../common/ui/OutcomeLine";
+import { hasFailed } from "./changeFailureLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import {
   CALLBACK_NOT_CHECKED_YET,
@@ -8,6 +11,9 @@ import {
   callbackLastImportSentence,
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
+  WEBHOOK_REGISTRATION_FAILED,
+  webhookReachedSentence,
+  webhookRefusedSentence,
 } from "./settingsCopy";
 
 /**
@@ -36,6 +42,24 @@ export function describeRegistration(
         tone: "muted",
       };
   }
+}
+
+/**
+ * What the last registration came to, or null where there is nothing to say of it. The addresses
+ * Whisparr did not reach are listed apart.
+ *
+ * @param answer the last answer, which stays while the next registration runs
+ * @param reached the address it was stored at, or null
+ */
+export function registrationOutcome(
+  press: Press<{ readonly body: RegisterCallbackRequest }, CallbackView>,
+  answer: CallbackView | null,
+  reached: string | null,
+): StatusOutcome | null {
+  if (hasFailed(press)) return { kind: "error", sentence: WEBHOOK_REGISTRATION_FAILED };
+  const refusal = answer?.refusal ?? null;
+  if (refusal !== null) return { kind: "error", sentence: webhookRefusedSentence(refusal) };
+  return reached === null ? null : { kind: "success", sentence: webhookReachedSentence(reached) };
 }
 
 /**
