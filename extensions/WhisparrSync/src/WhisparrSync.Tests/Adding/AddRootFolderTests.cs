@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Adding;
 
 // Which root folder an add names where the files decide it. Whisparr refuses a folder that is not exactly
 // one of its own, and a library folder need not be one: a root folder can be inside it, or hold it.

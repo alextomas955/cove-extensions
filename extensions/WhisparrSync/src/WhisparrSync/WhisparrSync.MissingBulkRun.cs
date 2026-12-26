@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Missing;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;

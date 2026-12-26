@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
@@ -45,7 +46,7 @@ public sealed partial class WhisparrSync
                     ct)
                 .ConfigureAwait(false);
 
-            await RecordRootReadingsAsync(
+            await OutboundRefusalProjector.RecordAsync(
                     services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
                 .ConfigureAwait(false);
 
@@ -137,7 +138,7 @@ public sealed partial class WhisparrSync
                     ct)
                 .ConfigureAwait(false);
 
-            await RecordRootReadingsAsync(
+            await OutboundRefusalProjector.RecordAsync(
                     services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
                 .ConfigureAwait(false);
 
@@ -185,7 +186,7 @@ public sealed partial class WhisparrSync
                 owner._addedFilesLinkReadsThrough = 0;
             }
 
-            await RecordRootReadingsAsync(
+            await OutboundRefusalProjector.RecordAsync(
                     services.GetRequiredService<IExtensionServiceScopeFactory>(), run.AddressRefusals)
                 .ConfigureAwait(false);
 

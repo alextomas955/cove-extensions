@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -181,8 +182,7 @@ public sealed partial class WhisparrSync
             return SyncRegistration.HeldAs(held);
         }
 
-        return await AddOwnedSceneAsync(
-                target,
+        return await target.Registrar(_log).AddOwnedAsync(
                 identity,
                 runWide with
                 {
@@ -289,13 +289,13 @@ public sealed partial class WhisparrSync
     private static async Task<(IReadOnlyList<string> Order, IReadOnlyList<string> OutOfReach)>
         RankedRootsAsync(MonitoringTarget target, IServiceProvider services, CancellationToken ct)
     {
-        var agreed = AgreedRootThrough(target, services.GetRequiredService<FolderAddressPort>());
+        var addressing = services.GetRequiredService<FolderAddressPort>();
         var reachable = new List<string>();
         var outOfReach = new List<string>();
 
         foreach (var root in services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots())
         {
-            var addressed = await agreed(root, ct).ConfigureAwait(false);
+            var addressed = await addressing.AgreedRootAsync(target.Folders, root, ct).ConfigureAwait(false);
             (addressed.InstancePath is null ? outOfReach : reachable).Add(root);
         }
 
@@ -414,7 +414,8 @@ public sealed partial class WhisparrSync
     {
         if (offered.Held is { State: not MissingSceneState.Monitored })
         {
-            switch (await ReadExclusionBeforeActingAsync(target, identity, ct).ConfigureAwait(false))
+            switch (await target.Registrar(_log)
+                .ReadExclusionBeforeActingAsync(identity, ct).ConfigureAwait(false))
             {
                 case { ReadCompleted: false }:
                     return SceneMonitorTally.For(null);

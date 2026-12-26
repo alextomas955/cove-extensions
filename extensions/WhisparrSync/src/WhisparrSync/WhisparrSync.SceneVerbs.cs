@@ -1,8 +1,8 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -21,7 +21,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             LibraryCardIdentityPort sceneCards,
-            IExtensionServiceScopeFactory scopes,
+            EntityRoot roots,
             CancellationToken ct)
     {
         if (!RoutePermissions.MayConfigure(principal))
@@ -36,7 +36,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             await AddSceneResolvedAsync(
-                coveId, known: null, selection: null, whisparr, sceneCards, scopes, ct)
+                coveId, known: null, selection: null, whisparr, sceneCards, roots, ct)
                 .ConfigureAwait(false));
     }
 
@@ -49,7 +49,7 @@ public sealed partial class WhisparrSync
         SceneExclusionReading? selection,
         WhisparrAccess whisparr,
         LibraryCardIdentityPort sceneCards,
-        IExtensionServiceScopeFactory scopes,
+        EntityRoot roots,
         CancellationToken ct)
     {
         var log = whisparr.Log;
@@ -81,21 +81,15 @@ public sealed partial class WhisparrSync
         // per-principal filter would report a video that holds a file as holding none, and the add
         // would go to the wrong root with no error.
         var defaults = await ReadAddDefaultsAsync(
-            target, log, EntityRootThrough(scopes, target, FilesOfVideo(coveId)), ct)
+            target, log, roots.InASystemScope(target.Folders, EntityRoot.FilesOfVideo(coveId)), ct)
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
             return ActionRefused(defaults.Refusal);
         }
 
-        var added = await ContainedAsync(
-            () => AddPastDateGateAsync(
-                target.Instance, ground.Resolved.RemoteId, monitored: false, composeWith, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
-
-        return Classified(added);
+        return Classified(await target.Registrar(log)
+            .AddAsync(ground.Resolved.RemoteId, monitored: false, composeWith, ct).ConfigureAwait(false));
     }
 
     // Sets the monitored flag and nothing else. The instance is asked to look for nothing now.

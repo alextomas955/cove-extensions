@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
@@ -81,7 +82,7 @@ public sealed partial class WhisparrSync
         EntityIdentityPort identities,
         ILogger log,
         MonitorScope scope,
-        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        ChooseRoot chooseRoot,
         CancellationToken ct)
     {
         var (kind, coveId) = entity;
@@ -114,7 +115,7 @@ public sealed partial class WhisparrSync
                 return EntityMonitoringView.Refused(kind, RefusalIn(answer));
         }
 
-        var defaults = await ReadAddDefaultsAsync(target, log, composeAdd, ct).ConfigureAwait(false);
+        var defaults = await ReadAddDefaultsAsync(target, log, chooseRoot, ct).ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
             return EntityMonitoringView.Refused(kind, defaults.Refusal);

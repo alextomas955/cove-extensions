@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -107,7 +108,10 @@ public sealed partial class WhisparrSync
 
         // The catalogue named no row for this scene, which is what the add registers.
         var defaults = await ReadAddDefaultsAsync(
-            target, log, EntityRootThrough(entry.Scopes, target, FilesOfEntity(owning, coveId)), ct)
+            target,
+            log,
+            entry.Roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(owning, coveId)),
+            ct)
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
@@ -118,12 +122,8 @@ public sealed partial class WhisparrSync
             });
         }
 
-        var added = await ContainedAsync(
-            () => AddPastDateGateAsync(
-                target.Instance, providerSceneId, monitored: true, composeWith, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
+        var added = await target.Registrar(log)
+            .AddAsync(providerSceneId, monitored: true, composeWith, ct).ConfigureAwait(false);
 
         // An add can give the instance a row the held copy does not list, and one whose answer did
         // not arrive may still have landed, so the next read reaches the instance.

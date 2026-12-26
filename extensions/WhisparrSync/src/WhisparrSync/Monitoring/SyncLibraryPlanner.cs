@@ -1,41 +1,12 @@
 using System.Globalization;
 using Cove.Core.Interfaces;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
-using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
-
-// The classification travels with the answer rather than being derived here: it is read off the
-// add's own refusal.
-//
-// InstanceId is read off the answer the offer already has, so reaching the entry afterwards costs
-// no further request. Held is the row the lookup answered for a scene the instance already holds,
-// and null where the add's refusal said so instead.
-internal sealed record SyncRegistration(
-    SceneRegistration Registration,
-    WhisparrResponse? Answer,
-    int? InstanceId,
-    SceneOnInstance? Held = null)
-{
-    internal static SyncRegistration Offered(WhisparrResponse? answered)
-        => new(
-            AddAllMissingPlanner.Classify(answered),
-            answered,
-            MonitoringProjector.EntityIdIn(answered?.Body));
-
-    // On the instance's exclusion list, so no add was sent.
-    internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded, null, null);
-
-    // No root folder reaches the scene's files, so no add was sent.
-    internal static SyncRegistration NotAdded { get; } = new(SceneRegistration.NotAdded, null, null);
-
-    // The instance said it holds the scene before any add was sent.
-    internal static SyncRegistration HeldAs(SceneOnInstance row)
-        => new(SceneRegistration.AlreadyHeld, null, row.InstanceId, row);
-}
 
 // Counts only, so nothing here grows with the library. Refused is a scene the instance declined to
 // flag or gave no answer about. LeftOut is a scene a person excluded, which is left unflagged on
@@ -117,7 +88,7 @@ internal sealed record SyncLibraryWalk(
 // and refusals are counted.
 //
 // The classification rides on SyncRegistration. The scene pass composes it through
-// AddAllMissingPlanner.Classify, reused rather than restated: the error code is transcribed from
+// SceneRegistrar.Classify, reused rather than restated: the error code is transcribed from
 // what one instance answered, and a second transcription could drift while both files stayed green.
 internal static class SyncLibraryPlanner
 {

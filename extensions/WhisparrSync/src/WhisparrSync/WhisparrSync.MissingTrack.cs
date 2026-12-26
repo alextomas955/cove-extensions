@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -91,7 +92,7 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        var (identities, jobs, scopes, cache, _) = entry;
+        var (identities, jobs, roots, cache, _) = entry;
 
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(kind, coveId),
@@ -99,7 +100,7 @@ public sealed partial class WhisparrSync
             identities,
             log,
             scope,
-            EntityRootThrough(scopes, target, FilesOfEntity(kind, coveId)),
+            roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(kind, coveId)),
             ct).ConfigureAwait(false);
 
         if (monitoring.Refusal is not MonitorRefusalKind.None)
@@ -158,7 +159,7 @@ public sealed partial class WhisparrSync
             ILogger log,
             CancellationToken ct)
     {
-        var (identities, jobs, scopes, cache, _) = entry;
+        var (identities, jobs, roots, cache, _) = entry;
 
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
@@ -198,7 +199,10 @@ public sealed partial class WhisparrSync
         }
 
         var read = await ReadAddDefaultsAsync(
-                target, log, EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)), ct)
+                target,
+                log,
+                roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(entityKind, coveId)),
+                ct)
             .ConfigureAwait(false);
         if (read.Defaults is not { } defaults)
         {

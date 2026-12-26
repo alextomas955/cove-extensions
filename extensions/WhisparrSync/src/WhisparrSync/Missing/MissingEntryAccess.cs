@@ -1,4 +1,4 @@
-using Cove.Plugins;
+using WhisparrSync.Adding;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 
@@ -9,6 +9,6 @@ namespace WhisparrSync.Missing;
 internal sealed record MissingEntryAccess(
     EntityIdentityPort Identities,
     EntityJobs Jobs,
-    IExtensionServiceScopeFactory Scopes,
+    EntityRoot Roots,
     InstanceCatalogueCache Cache,
     MissingIdentityResolver Resolver);

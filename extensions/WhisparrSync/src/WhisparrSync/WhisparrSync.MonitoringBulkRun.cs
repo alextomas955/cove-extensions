@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -39,7 +40,7 @@ public sealed partial class WhisparrSync
             // are no readings to file.
             if (acting.Target.Resolved is not null)
             {
-                await RecordRootReadingsAsync(
+                await OutboundRefusalProjector.RecordAsync(
                         services.GetRequiredService<IExtensionServiceScopeFactory>(),
                         acting.Linking.AddressRefusals)
                     .ConfigureAwait(false);
@@ -234,7 +235,8 @@ public sealed partial class WhisparrSync
                     identities,
                     owner._log,
                     batch.Scope ?? MonitorScope.FutureScenes,
-                    EntityRootIn(services, resolved, FilesOfEntity(batch.Kind, coveId)),
+                    services.GetRequiredService<EntityRoot>()
+                        .InThisScope(resolved.Folders, EntityRoot.FilesOfEntity(batch.Kind, coveId)),
                     entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
                     batch.Kind, coveId, resolved, identities, owner._log, entityCt).ConfigureAwait(false),

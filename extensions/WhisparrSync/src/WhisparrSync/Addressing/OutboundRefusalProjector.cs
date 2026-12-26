@@ -1,3 +1,5 @@
+using Cove.Plugins;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Addressing;
@@ -51,6 +53,26 @@ internal static class OutboundRefusalProjector
                 },
             },
             ct);
+
+    // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
+    // the run's own cancellation and in a scope of its own, because what a run established about a root
+    // holds whether or not the run finished.
+    internal static async Task RecordAsync(
+        IExtensionServiceScopeFactory scopes, IReadOnlyList<FolderAddressRefusal>? refused)
+    {
+        if (refused is not { Count: > 0 })
+        {
+            return;
+        }
+
+        using var scope = scopes.CreateScope();
+
+        await RecordAsync(
+            scope.ServiceProvider.GetRequiredService<OptionsWriter>(),
+            refused,
+            addressed: null,
+            CancellationToken.None).ConfigureAwait(false);
+    }
 
     // A blank instanceRoot removes the mapping. One entry per root: a second save replaces the
     // first, because a root has one place on the instance.

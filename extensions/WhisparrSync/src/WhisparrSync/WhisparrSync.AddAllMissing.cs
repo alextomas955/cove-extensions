@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -12,7 +13,6 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -64,7 +64,7 @@ public sealed partial class WhisparrSync
             coveId,
             target,
             entry.Identities,
-            EntityRootThrough(entry.Scopes, target, FilesOfEntity(entityKind, coveId)),
+            entry.Roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(entityKind, coveId)),
             ct).ConfigureAwait(false);
         if (resolved.Aiming is null)
         {
@@ -97,7 +97,7 @@ public sealed partial class WhisparrSync
         int coveId,
         MonitoringTarget target,
         EntityIdentityPort identities,
-        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        ChooseRoot chooseRoot,
         CancellationToken ct)
     {
         if (target.Source is not { } source)
@@ -114,7 +114,7 @@ public sealed partial class WhisparrSync
 
         // Composed once for the run rather than once per scene. The agreement is cached per library
         // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        var defaults = await ReadAddDefaultsAsync(target, _log, composeAdd, ct).ConfigureAwait(false);
+        var defaults = await ReadAddDefaultsAsync(target, _log, chooseRoot, ct).ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
             return new AddAllMissingResolution(null, defaults.Refusal);
@@ -126,7 +126,7 @@ public sealed partial class WhisparrSync
                 async (foreignId, registerCt) =>
                 {
                     target.Unanswered.ThrowIfStopped();
-                    return (await AddOwnedSceneAsync(target, foreignId, composeWith, registerCt)
+                    return (await target.Registrar(_log).AddOwnedAsync(foreignId, composeWith, registerCt)
                         .ConfigureAwait(false)).Registration;
                 },
                 async refreshCt =>

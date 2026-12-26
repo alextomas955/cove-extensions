@@ -1,4 +1,5 @@
 using Cove.Core.Interfaces;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;

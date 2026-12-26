@@ -1,5 +1,7 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -84,7 +86,7 @@ public sealed partial class WhisparrSync
                         progress,
                         ct)
                     .ConfigureAwait(false);
-                await RecordRootReadingsAsync(
+                await OutboundRefusalProjector.RecordAsync(
                         services.GetRequiredService<IExtensionServiceScopeFactory>(), linked.AddressRefusals)
                     .ConfigureAwait(false);
 
@@ -109,7 +111,8 @@ public sealed partial class WhisparrSync
                     coveId,
                     target,
                     services.GetRequiredService<EntityIdentityPort>(),
-                    EntityRootIn(services, target, FilesOfEntity(kind, coveId)),
+                    services.GetRequiredService<EntityRoot>()
+                        .InThisScope(target.Folders, EntityRoot.FilesOfEntity(kind, coveId)),
                     ct).ConfigureAwait(false);
 
                 // The request that queued the run resolved the same values, so a refusal here is

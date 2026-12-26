@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -146,7 +147,7 @@ public sealed partial class WhisparrSync
             entry.Identities,
             log,
             request.Scope ?? MonitorScope.FutureScenes,
-            EntityRootThrough(entry.Scopes, target, FilesOfEntity(entityKind, coveId)),
+            entry.Roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(entityKind, coveId)),
             ct).ConfigureAwait(false);
 
         // Enqueued here and not in the resolved member the bulk path also reaches: a selection of a

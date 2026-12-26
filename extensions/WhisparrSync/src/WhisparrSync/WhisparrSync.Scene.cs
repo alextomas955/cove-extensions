@@ -1,11 +1,11 @@
 using Cove.Core.Auth;
 using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -31,10 +31,10 @@ public sealed partial class WhisparrSync
 
         endpoints.MapPost("/scene/{coveId}/add",
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             LibraryCardIdentityPort sceneCards, IExtensionServiceScopeFactory scopes,
+             LibraryCardIdentityPort sceneCards, EntityRoot roots,
              CancellationToken ct)
                 => AddSceneAsync(
-                    coveId, principal, whisparr, sceneCards, scopes, ct))
+                    coveId, principal, whisparr, sceneCards, roots, ct))
             .WithName("WhisparrSyncAddScene")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();

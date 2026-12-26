@@ -1,8 +1,8 @@
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
-using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -152,7 +152,7 @@ public sealed partial class WhisparrSync
                     exclusions,
                     whisparr,
                     sceneCards,
-                    services.GetRequiredService<IExtensionServiceScopeFactory>(),
+                    services.GetRequiredService<EntityRoot>(),
                     ct),
                 SceneBatchVerb.Monitor => SetSceneMonitoringResolvedAsync(
                     monitored: true, coveId, target, exclusions, whisparr, sceneCards, ct),
