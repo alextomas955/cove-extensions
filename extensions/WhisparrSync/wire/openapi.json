@@ -4400,7 +4400,6 @@
           "studioName",
           "description",
           "performers",
-          "tags",
           "state"
         ],
         "type": "object",
@@ -4445,12 +4444,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MissingPerformerChip"
-            }
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
             }
           },
           "state": {

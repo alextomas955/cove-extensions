@@ -261,7 +261,6 @@ public sealed record MissingCard(
     string? StudioName,
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
-    IReadOnlyList<string> Tags,
     MissingSceneState State,
     SceneDownload? Download = null,
     string? WhisparrUrl = null);
