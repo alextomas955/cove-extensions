@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
-import { missingPage, SETUP_READY } from "../common/lib/testAnswers";
+import { missingPage, monitoringView, SETUP_READY } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
 import { type MissingTrackResult, type MonitorRefusalKind } from "../wire";
 import * as copy from "./missingCopy";
@@ -63,6 +63,25 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
   onRoute("GET", MISSING, listing(600));
   await advance(15_000);
   expect(await screen.findByText(addProgress("600", "1,231"))).toBeDefined();
+});
+
+test("a studio added from the tab reads at once as one Whisparr is adding the scenes of", async () => {
+  const user = userEvent.setup();
+  let added = false;
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("GET", "entity/studio/7/monitoring", () =>
+    monitoringView({ present: added, readsCatalogue: added ? true : null }),
+  );
+  onRoute("POST", `${MISSING}/track`, (): Sent<MissingTrackResult> => {
+    added = true;
+    onRoute("GET", MISSING, missingPage({ providerCatalogueCount: 154 }));
+    return { outcome: "added", refusal: "none", goneQualityProfile: null, libraryPath: null };
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(await screen.findByText(addProgress("0", "154"))).toBeDefined();
 });
 
 test("an incomplete list keeps its cards and its toolbar under the notice", async () => {
