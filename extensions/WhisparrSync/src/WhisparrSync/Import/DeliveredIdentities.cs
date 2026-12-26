@@ -16,7 +16,7 @@ internal sealed record DeliveredIdentity(
 
 /// <summary>Finds the scene a delivery names, and gives an imported video that scene's details.</summary>
 internal sealed class DeliveredIdentities(
-    CoveLibraryPort library, ProviderEndpointPort providers, ILogger<DeliveredIdentities> log)
+    VideoDetailsPort videos, ProviderEndpointPort providers, ILogger<DeliveredIdentities> log)
 {
     // A scene imported while this is so would get no details, and only the next delivery of its file
     // could add them. A delivery naming no source carries no identifier to stamp.
@@ -33,12 +33,12 @@ internal sealed class DeliveredIdentities(
             return null;
         }
 
-        var endpoint = IdentityEndpoint.Resolve(source, library.ReadConfiguredMetadataEndpoints());
+        var endpoint = IdentityEndpoint.Resolve(source, videos.ReadConfiguredMetadataEndpoints());
 
         return new DeliveredIdentity(
             endpoint,
             candidate.RemoteId,
-            await library.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
+            await videos.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
     }
 
     // The host's merge with no import configuration overwrites its scalar fields, and no
@@ -51,18 +51,18 @@ internal sealed class DeliveredIdentities(
     public async Task<bool> StampAndEnrichAsync(
         DeliveredIdentity identity, int videoId, CancellationToken ct)
     {
-        if (!await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
+        if (!await videos.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                 .ConfigureAwait(false)
-            && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
+            && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
         {
             return false;
         }
 
         try
         {
-            return await library.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
+            return await videos.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                     .ConfigureAwait(false)
-                && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
+                && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
         }
         catch (EnrichmentNotCommittedException failure)
         {

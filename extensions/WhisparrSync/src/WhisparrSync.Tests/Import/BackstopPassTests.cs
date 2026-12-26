@@ -78,7 +78,7 @@ public sealed class BackstopPassTests
     public async Task TheWalkStopsAtThePageThatHoldsTheMark()
     {
         await using var host = await StartAsync(mark: Noon.AddMinutes(-60));
-        Report(host, (2 * BackstopPass.PageSize) + 1, there: [0, 60, 61]);
+        Report(host, (2 * BackstopWalk.PageSize) + 1, there: [0, 60, 61]);
 
         await RunningWorker.RunOnePassAsync(host);
 
@@ -211,7 +211,7 @@ public sealed class BackstopPassTests
     // says nothing about them, on their own page of the history or on the page after it.
     [Theory]
     [InlineData(3)]
-    [InlineData(BackstopPass.PageSize + 1)]
+    [InlineData(BackstopWalk.PageSize + 1)]
     public async Task FilesThatDidNotArriveStayListedPastOlderFilesThatDid(int records)
     {
         await using var host = await StartAsync(mark: Noon.AddMinutes(-records));
@@ -297,7 +297,7 @@ public sealed class BackstopPassTests
     public async Task AnAnswerThatRepeatsOnePageForEverIsReadTwiceAndKeepsTheMark()
     {
         await using var host = await StartAsync(BeforeAll);
-        for (var n = 0; n < BackstopPass.PageSize; n++)
+        for (var n = 0; n < BackstopWalk.PageSize; n++)
         {
             Missing(host, n, Noon);
         }
@@ -344,7 +344,7 @@ public sealed class BackstopPassTests
     public async Task ASecondThatFillsMoreThanOnePageIsReadToItsEnd()
     {
         await using var host = await StartAsync(BeforeAll);
-        Report(host, BackstopPass.PageSize + 1, there: [0, BackstopPass.PageSize], apart: TimeSpan.Zero);
+        Report(host, BackstopWalk.PageSize + 1, there: [0, BackstopWalk.PageSize], apart: TimeSpan.Zero);
 
         await RunningWorker.RunOnePassAsync(host);
 

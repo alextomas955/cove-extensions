@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
-using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Import;
 
@@ -188,49 +187,17 @@ internal sealed class ImportCore(
 
         if (imported.FileId is { } added)
         {
-            await FollowUpAsync(
-                    reading,
-                    new TakenFile(imported.VideoId, added, repointedTo is null, detailsSaved),
-                    identity,
+            await followUp.StartAsync(
+                    new TakenFile(
+                        imported.VideoId,
+                        added,
+                        identity?.RemoteId,
+                        InATree: reading.Candidates.Any(files.IsInsideATree),
+                        MayBeNew: repointedTo is null,
+                        detailsSaved),
+                    library,
                     ct)
                 .ConfigureAwait(false);
-        }
-    }
-
-    // DetailsSaved is set by the one delivery that gave the video its details.
-    private sealed record TakenFile(int VideoId, int FileId, bool MayBeNew, bool DetailsSaved);
-
-    // Renamer acts on an update, and Cove raises only a creation for a new video, before it has the
-    // details Renamer names it from. So the update is raised here, once: by the delivery that saved the
-    // details, or by the job that links the scene, where a rename would otherwise make Whisparr lose
-    // the file. Both note the file for the scan after the rename. The rename is not waited for, because
-    // it can copy the file to another drive and Whisparr waits for the answer to a delivery.
-    //
-    // Cove itself raises an update for a new file of a video it already has. No answer says when that
-    // rename ends, so while Renamer is active no scan starts before the quiet period.
-    private async Task FollowUpAsync(
-        PathCandidateReading reading,
-        TakenFile file,
-        DeliveredIdentity? identity,
-        CancellationToken ct)
-    {
-        if (!followUp.RenamerPresence.IsActive())
-        {
-            await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
-        }
-        else if (identity is { RemoteId: var remoteId }
-            && !reading.Candidates.Any(files.IsInsideATree))
-        {
-            followUp.Renamer.NoteToLink(new DownloadToLink(
-                file.VideoId, remoteId, file.FileId, file.MayBeNew || file.DetailsSaved));
-        }
-        else if (file.DetailsSaved)
-        {
-            _ = followUp.RenameThenScanAsync(file.VideoId, file.FileId);
-        }
-        else
-        {
-            followUp.NoteUnlessRenaming(file.FileId);
         }
     }
 
@@ -319,10 +286,15 @@ internal sealed class ImportCore(
             // same record has covered it, except for what waited on the item's details.
             if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.RenamerPresence.IsActive()))
             {
-                await FollowUpAsync(
-                        reading,
-                        new TakenFile(holder, row.FileId, MayBeNew: true, detailsSaved),
-                        identity,
+                await followUp.StartAsync(
+                        new TakenFile(
+                            holder,
+                            row.FileId,
+                            identity?.RemoteId,
+                            InATree: reading.Candidates.Any(files.IsInsideATree),
+                            MayBeNew: true,
+                            detailsSaved),
+                        library,
                         ct)
                     .ConfigureAwait(false);
             }

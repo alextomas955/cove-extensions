@@ -11,7 +11,7 @@ namespace WhisparrSync.Linking;
 // linked still needs its previews. They are noted once every rename has finished, because the scan
 // reads their names when it starts.
 internal sealed class LinkDownloadsJob(
-    SceneLinking linking, ImportFollowUp followUp, CoveLibraryPort library)
+    SceneLinking linking, ImportFollowUp followUp, VideoDetailsPort videos)
 {
     internal const string JobId = "link-new-downloads";
 
@@ -59,7 +59,7 @@ internal sealed class LinkDownloadsJob(
                 if (!ct.IsCancellationRequested
                     && download.TellRenamer
                     && linked.Contains(download.VideoId)
-                    && !await library.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
+                    && !await videos.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
                         .ConfigureAwait(false))
                 {
                     await followUp.Renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
