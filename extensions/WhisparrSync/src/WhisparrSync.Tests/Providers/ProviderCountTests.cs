@@ -70,6 +70,24 @@ public sealed class ProviderCountTests
         Assert.Equal(0, (await ReadAsync(host, WhisparrEntityKind.Studio)).ProviderCatalogueCount);
     }
 
+    // An answer that names no total says nothing about how many there are.
+    [Theory]
+    [InlineData(false, """{"data":{"queryScenes":{}}}""")]
+    [InlineData(false, """{"data":{"queryScenes":{"count":null}}}""")]
+    [InlineData(false, """{"data":{"queryScenes":null}}""")]
+    [InlineData(true, """{"data":[]}""")]
+    [InlineData(true, """{"data":[],"meta":{"total":null}}""")]
+    public async Task AProviderThatGivesNoTotalStatesNoCount(bool fromThePornDb, string answer)
+    {
+        await using var host = await StartAsync(fromThePornDb);
+        host.Whisparr.Answering = sent => AsksForACount(sent) ? WhisparrDouble.Json(HttpStatusCode.OK, answer) : null;
+
+        var page = await ReadAsync(host, WhisparrEntityKind.Studio);
+
+        Assert.Equal(MissingRefusalKind.None, page.Refusal);
+        Assert.Null(page.ProviderCatalogueCount);
+    }
+
     // The body is the one ThePornDB sends with its rate limit. In an answer that succeeded it is a
     // refusal.
     [Theory]

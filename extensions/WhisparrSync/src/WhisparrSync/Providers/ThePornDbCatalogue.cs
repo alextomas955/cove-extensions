@@ -89,7 +89,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         }
 
         var answered = (await AskAsync(resolved, ScenesRoute, scope, ct).ConfigureAwait(false)).Body;
-        return answered is null ? null : Number(Meta(answered.Value), "total") ?? 0;
+        return answered is null ? null : ProviderLookup.Number(Meta(answered.Value), "total");
     }
 
     // The scene route answers one row for the identifier Cove stores, carrying several pictures.
@@ -167,13 +167,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         => answer.TryGetProperty("meta", out var meta) && meta.ValueKind == JsonValueKind.Object
             ? meta
             : default;
-
-    private static int? Number(JsonElement row, string property)
-        => row.ValueKind == JsonValueKind.Object
-            && row.TryGetProperty(property, out var value)
-            && value.ValueKind == JsonValueKind.Number
-                ? value.GetInt32()
-                : null;
 
     // An identifier the provider spells as a number on one route and as text on another.
     private static string? Identifier(JsonElement row, string property)
@@ -328,7 +321,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 return decided;
             }
 
-            if (page >= (Number(Meta(answered.Value), "last_page") ?? 1))
+            if (page >= (ProviderLookup.Number(Meta(answered.Value), "last_page") ?? 1))
             {
                 break;
             }

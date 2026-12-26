@@ -97,9 +97,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         ArgumentNullException.ThrowIfNull(request);
 
         var answered = await AskAsync(CountQuery, Scope(request), ct).ConfigureAwait(false);
-        return answered is null || !answered.Value.TryGetProperty("queryScenes", out var result)
-            ? null
-            : Count(result);
+        return answered is { } data && data.TryGetProperty("queryScenes", out var result)
+            ? ProviderLookup.Number(result, "count")
+            : null;
     }
 
     // A studio and a tag are found exactly by the provider itself. A performer has no exact
@@ -147,11 +147,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             WhisparrEntityKind.Tag => TagScopeKey,
             _ => StudioScopeKey,
         };
-
-    private static int Count(JsonElement result)
-        => result.TryGetProperty("count", out var count) && count.ValueKind == JsonValueKind.Number
-            ? count.GetInt32()
-            : 0;
 
     private async Task<ProviderIdentityLookup> FoundByNameAsync(
         string query, string member, string name, CancellationToken ct)
