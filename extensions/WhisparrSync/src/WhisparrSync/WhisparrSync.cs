@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
@@ -155,6 +156,7 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<ISampleFilePort, SampleFilePort>();
         services.AddScoped<FolderAddressPort>();
         services.AddScoped<LibraryPathReader>();
+        services.AddScoped<AddChoiceReader>();
 
         // Holds nothing between calls: each one reaches the filesystem.
         services.AddSingleton<ITreeLinkPort, TreeLinkPort>();

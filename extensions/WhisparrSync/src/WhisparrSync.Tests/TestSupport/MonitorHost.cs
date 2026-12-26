@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -363,6 +364,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 resolved.GetRequiredService<FolderAgreementCache>(),
                 NullLogger<FolderAddressPort>.Instance));
         builder.Services.AddScoped<LibraryPathReader>();
+        builder.Services.AddScoped<AddChoiceReader>();
         host.SceneIdentities = new EntitySceneIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.SceneIdentities);
         host.LibraryScenes = new LibrarySceneIdentityPort(host._db, options);

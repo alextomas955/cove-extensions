@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Whisparr;
@@ -13,9 +13,6 @@ internal sealed record AddDefaultsResolution(AddDefaults? Defaults, MonitorRefus
         => new(defaults, MonitorRefusalKind.None);
 }
 
-// The profile is the first one the instance offered, in the order it offered them. A sort would
-// make the choice depend on this code rather than on the instance.
-//
 // An empty or unreadable list of either refuses before anything is sent. The instance refuses an
 // add naming quality profile id zero, and a fresh instance declares no library root to name.
 internal static class AddDefaultsProjector
@@ -73,23 +70,13 @@ internal static class AddDefaultsProjector
 
     internal static AddDefaultsResolution From(string? qualityProfiles, string? rootFolders)
     {
-        if (FirstOffered(qualityProfiles, "id") is not { } offered
-            || !offered.TryGetValue<int>(out var profileId)
-            || profileId < 1)
+        if (AddChoiceProjector.DefaultQualityProfileIn(qualityProfiles) is not { } profile)
         {
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
         }
 
-        return FirstOffered(rootFolders, "path") is { } named
-            && named.TryGetValue<string>(out var rootFolder)
-            && !string.IsNullOrWhiteSpace(rootFolder)
-                ? AddDefaultsResolution.At(new AddDefaults(profileId, rootFolder))
-                : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
+        return AddChoiceProjector.DefaultRootFolderIn(rootFolders) is { } rootFolder
+            ? AddDefaultsResolution.At(new AddDefaults(profile.Id, rootFolder))
+            : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
     }
-
-    private static JsonValue? FirstOffered(string? offered, string member)
-        => WhisparrPayloadReader.ArrayIn(offered) is { Count: > 0 } array
-            && array[0] is JsonObject first
-                ? first[member] as JsonValue
-                : null;
 }

@@ -493,6 +493,51 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/adding/choices": {
+      "get": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncGetAddChoices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddChoicesView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller holds none of the permissions the route declares, so the Cove host refused it as application/json, or the extension's own handler refused the narrower permission the request names, as application/problem+json. Both are reachable, and the media type is what tells them apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/setup": {
       "get": {
         "tags": [
@@ -3526,6 +3571,48 @@
           }
         }
       },
+      "AddChoicesView": {
+        "required": [
+          "qualityProfiles",
+          "defaultQualityProfileId",
+          "rootFolders",
+          "defaultRootFolder"
+        ],
+        "type": "object",
+        "properties": {
+          "qualityProfiles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/QualityProfileChoice"
+            }
+          },
+          "defaultQualityProfileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "rootFolders": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RootFolderChoice"
+            }
+          },
+          "defaultRootFolder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "BulkJobState": {
         "enum": [
           "pending",
@@ -4860,6 +4947,22 @@
           "inEveryScene"
         ]
       },
+      "QualityProfileChoice": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ReflectOwnedEnqueued": {
         "required": [
           "jobId",
@@ -4938,6 +5041,29 @@
           },
           "renaming": {
             "$ref": "#/components/schemas/WhisparrRenamingView"
+          }
+        }
+      },
+      "RootFolderChoice": {
+        "required": [
+          "path",
+          "accessible",
+          "freeSpace"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "accessible": {
+            "type": "boolean"
+          },
+          "freeSpace": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
           }
         }
       },
