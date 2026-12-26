@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -26,7 +25,8 @@ public sealed class TargetBudgetTests
     public async Task AnAnswerThatDoesNotComeIsGivenUpOnAtTheTargetsOwnBudget(int milliseconds)
     {
         var budget = TimeSpan.FromMilliseconds(milliseconds);
-        using var registry = TestWhisparrClient.RegistryOver(() => new SilentHandler());
+        using var registry = new GeneratedClientRegistry(
+            target => WhisparrTransport.Register(target, () => new SilentHandler()));
         using var apis = registry.Reach(new WhisparrTarget(SomeAddress, SomeKey, budget));
 
         var stopped = await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -57,17 +57,15 @@ public sealed class TargetBudgetTests
 
         public BudgetProbe()
         {
-            var handler = BodyRecordingHandler.Answering(HttpStatusCode.OK, "[]");
-            var http = new HttpClient(handler);
-            WhisparrTransport.Configure(http);
-            _registry = TestWhisparrClient.RegistryOver(() =>
+            var whisparr = new WhisparrDouble();
+            _registry = new(target => WhisparrTransport.Register(target, () =>
             {
                 _handlersAskedFor++;
-                return handler;
-            });
+                return whisparr;
+            }));
             Client = new WhisparrInstance(
                 new WhisparrBinding(SomeAddress, SomeKey),
-                new WhisparrTransport(http, _registry, NullLogger<WhisparrTransport>.Instance),
+                new WhisparrTransport(new HttpClient(whisparr), _registry, NullLogger<WhisparrTransport>.Instance),
                 NullLogger.Instance);
         }
 

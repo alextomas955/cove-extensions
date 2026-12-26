@@ -1,7 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
-using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Monitoring;
 
@@ -12,6 +11,10 @@ public sealed class AddDefaultsProjectorTests
     private const string SortedProfiles = """[{"id":1,"name":"HD-1080p"},{"id":4,"name":"Any"}]""";
 
     private const string ZeroFirstProfile = """[{"id":0,"name":"Any"},{"id":4,"name":"HD-1080p"}]""";
+
+    private const string UnsortedProfiles = """[{"id":4,"name":"Any"},{"id":1,"name":"HD-1080p"}]""";
+
+    private const string OneRootFolder = """[{"id":1,"path":"/config/library","accessible":true}]""";
 
     private const string EmptyList = "[]";
 
@@ -31,15 +34,14 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void TheProfileTakenIsTheFirstOfferedAndNotTheLowestIdAndNotTheFirstByName()
     {
-        var asReceived = Offered(
-            MonitorHost.UnsortedProfiles, MonitorHost.OneRootFolder);
+        var asReceived = Offered(UnsortedProfiles, OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
         Assert.Equal(4, asReceived.Defaults?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
         // assertion above about the order rather than about the pair.
-        var reversed = Offered(SortedProfiles, MonitorHost.OneRootFolder);
+        var reversed = Offered(SortedProfiles, OneRootFolder);
 
         Assert.Equal(1, reversed.Defaults?.QualityProfileId);
     }
@@ -55,7 +57,7 @@ public sealed class AddDefaultsProjectorTests
     [InlineData("""[{"id":"4","name":"Any"}]""")]
     public void NoCompositionEverCarriesAProfileIdBelowOne(string offered)
     {
-        var resolved = Offered(offered, MonitorHost.OneRootFolder);
+        var resolved = Offered(offered, OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
         Assert.Null(resolved.Defaults);
@@ -73,7 +75,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            Offered(offered, MonitorHost.OneRootFolder).Refusal.Kind);
+            Offered(offered, OneRootFolder).Refusal.Kind);
     }
 
     [Theory]
@@ -88,7 +90,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
+            Offered(UnsortedProfiles, offered).Refusal.Kind);
     }
 
     [Theory]
@@ -104,7 +106,7 @@ public sealed class AddDefaultsProjectorTests
         string offered, string expected)
     {
         Assert.Equal(
-            expected, Offered(MonitorHost.UnsortedProfiles, offered).Defaults?.RootFolderPath);
+            expected, Offered(UnsortedProfiles, offered).Defaults?.RootFolderPath);
     }
 
     // An instance that offers nothing is a different fact from one that dropped the chosen profile.
@@ -115,10 +117,10 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(EmptyList, MonitorHost.OneRootFolder, chosen).Refusal.Kind);
+            AddDefaultsProjector.From(EmptyList, OneRootFolder, chosen).Refusal.Kind);
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
+            AddDefaultsProjector.From(UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
     }
 
     // A hard link cannot cross a filesystem. An instance reaching two of the library's volumes mounts

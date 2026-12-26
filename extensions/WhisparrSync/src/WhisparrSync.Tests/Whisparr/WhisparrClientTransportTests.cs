@@ -203,7 +203,7 @@ public sealed class WhisparrClientTransportTests
         using var http = ShippedClient();
 
         var view = await new ConnectionTester(
-                TestWhisparrClient.TransportOver(http), NullLogger<ConnectionTester>.Instance)
+                TransportOver(http), NullLogger<ConnectionTester>.Instance)
             .TestAsync(address, WhisparrDouble.ApiKey, Ct);
 
         Assert.Equal(ConnectionFailureKind.Unreachable, view.Kind);
@@ -233,7 +233,7 @@ public sealed class WhisparrClientTransportTests
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100000\r\n\r\n[{\"id\":1}]");
         using var http = ShippedClient();
 
-        var failure = await Assert.ThrowsAnyAsync<Exception>(() => TestWhisparrClient.TransportOver(http)
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => TransportOver(http)
             .ReadStatusAsync(server.Address, WhisparrDouble.ApiKey, Ct));
 
         Assert.IsAssignableFrom<IOException>(failure);
@@ -289,8 +289,14 @@ public sealed class WhisparrClientTransportTests
         return http;
     }
 
+    private static WhisparrTransport TransportOver(HttpClient http)
+        => new(
+            http,
+            new GeneratedClientRegistry(target => WhisparrTransport.Register(target, WhisparrTransport.CreateHandler)),
+            NullLogger<WhisparrTransport>.Instance);
+
     private static Task<WhisparrResponse> PostAsync(HttpClient http, Uri address, TimeSpan budget)
-        => TestWhisparrClient.TransportOver(http).SendAsync(
+        => TransportOver(http).SendAsync(
             address, WhisparrDouble.ApiKey, HttpMethod.Post, "api/v5/notification", new JsonObject(), budget, Ct);
 
     // Gives each connection the same bytes, and closes it after them unless it is kept open.

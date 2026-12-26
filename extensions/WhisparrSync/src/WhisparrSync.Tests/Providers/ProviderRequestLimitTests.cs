@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
@@ -18,8 +17,7 @@ public sealed class ProviderRequestLimitTests
     {
         var config = TestProviderCatalogues.Configured("https://stashdb.org/graphql");
         config.Scraping.MetadataServers[0].MaxRequestsPerMinute = 1;
-        var handler = BodyRecordingHandler.Answering(
-            HttpStatusCode.OK, """{"data":{"queryScenes":{"count":7,"scenes":[]}}}""");
+        using var stashDb = new WhisparrDouble { ProviderSceneCount = 7 };
         using var pacer = new ProviderPacer();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
@@ -29,11 +27,11 @@ public sealed class ProviderRequestLimitTests
         Assert.False(second.IsCompleted);
         await caller.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
-        Assert.Single(handler.Requests);
+        Assert.Single(stashDb.Requests);
 
         Task<int?> CountAsync(CancellationToken ct)
             => new StashDbCatalogue(
-                new HttpClient(handler),
+                new HttpClient(stashDb),
                 new ProviderEndpointPort(config),
                 new OptionsStore(new FakeStore(), NullLogger.Instance),
                 pacer,
