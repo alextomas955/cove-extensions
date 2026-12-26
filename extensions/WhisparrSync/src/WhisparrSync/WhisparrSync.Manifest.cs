@@ -75,7 +75,8 @@ public sealed partial class WhisparrSync
     /// </para>
     /// <para>
     /// No contribution names an icon, so the host draws the <c>default</c> icon of
-    /// <c>extension.json</c> on each. A host that does not read that field draws its own fallback.
+    /// <c>extension.json</c> on each. A host that does not read that field draws its own fallback,
+    /// and draws the Missing tabs without an icon.
     /// </para>
     /// </remarks>
     public override UIManifest GetUIManifest()
