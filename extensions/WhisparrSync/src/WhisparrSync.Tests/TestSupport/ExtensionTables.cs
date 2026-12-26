@@ -1,7 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Connection;
 using WhisparrSync.Monitoring;
 
@@ -17,10 +16,6 @@ namespace WhisparrSync.Tests.TestSupport;
 // an in-memory database is discarded when its last connection closes.
 internal sealed class ExtensionTables : IDisposable
 {
-    // Read-only, and shared by every case that only needs a configured connection.
-    private static readonly Lazy<ExtensionTables> TestInstance =
-        new(() => new ExtensionTables().Holding("http://whisparr:6969", TestWhisparrClient.ApiKey));
-
     private readonly string _database =
         $"Data Source=whisparrsync-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
 
@@ -34,20 +29,7 @@ internal sealed class ExtensionTables : IDisposable
         context.Database.ExecuteSqlRaw(WhisparrCredentialSchema.Migration001UpSql);
         context.Database.ExecuteSqlRaw(WhisparrSecretSchema.Migration002UpSql);
         context.Database.ExecuteSqlRaw(ListedPerformerSchema.Migration004UpSql);
-
-        // One context for both, as one request scope holds one.
-        var scope = NewContext();
-        Credentials = new CredentialPort(scope);
-        Secrets = new CallbackSecretPort(scope, NullLogger<CallbackSecretPort>.Instance);
     }
-
-    public CredentialPort Credentials { get; }
-
-    public CallbackSecretPort Secrets { get; }
-
-    // A port over a row holding the test instance's address and key, for a case that reads the
-    // connection and never saves one.
-    public static CredentialPort HoldingTheTestInstance() => TestInstance.Value.NewCredentials();
 
     // A port over a context of its own, for a consumer that may be reached alongside another.
     public CredentialPort NewCredentials() => new(NewContext());
@@ -64,15 +46,6 @@ internal sealed class ExtensionTables : IDisposable
         });
         context.SaveChanges();
         return this;
-    }
-
-    // The same row once a save names another address.
-    public void Moving(string address)
-    {
-        using var context = NewContext();
-        context.Set<WhisparrCredentialEntity>()
-            .Where(row => row.Name == WhisparrCredentialSchema.ConnectionName)
-            .ExecuteUpdate(row => row.SetProperty(stored => stored.Address, address));
     }
 
     public ExtensionTables HoldingSecret(string secret)
