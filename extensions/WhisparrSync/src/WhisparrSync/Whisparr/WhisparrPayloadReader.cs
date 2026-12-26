@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -17,6 +18,24 @@ internal static class WhisparrPayloadReader
 
     // Null where the body is not a JSON object at all.
     internal static JsonObject? ObjectIn(string? body) => Parsed(body) as JsonObject;
+
+    // The rows of a list as the answer arrives, each dropped before the next, so a list of any length
+    // costs one row. A row that is not a JSON object is passed over, and a member of another kind than
+    // its reader expects reads as absent, so one odd row hides none of the others. Raises JsonException
+    // where the answer is not a list or does not reach its end.
+    internal static async IAsyncEnumerable<JsonObject> RowsIn(
+        Stream answer, [EnumeratorCancellation] CancellationToken ct)
+    {
+        await foreach (var row in JsonSerializer
+            .DeserializeAsyncEnumerable<JsonNode>(answer, cancellationToken: ct)
+            .ConfigureAwait(false))
+        {
+            if (row is JsonObject entry)
+            {
+                yield return entry;
+            }
+        }
+    }
 
     private static JsonNode? Parsed(string? body)
     {
@@ -59,6 +78,10 @@ internal static class WhisparrPayloadReader
             RenderedText(parent, member), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 ? number
                 : null;
+
+    // Null where the row carries no identifier: absent, zero, or no whole number.
+    internal static int? PositiveId(JsonObject row, string member = "id")
+        => WholeNumber(row, member) is { } id and > 0 and <= int.MaxValue ? (int)id : null;
 
     // Null where the member is absent or is no date. One with no offset is in UTC.
     internal static DateTimeOffset? Instant(JsonObject? parent, string member)

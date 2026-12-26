@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -9,13 +10,6 @@ namespace WhisparrSync.Whisparr;
 // row by row and dropped. One scene is asked for by its identifier.
 internal sealed partial class WhisparrInstance
 {
-    private static readonly JsonSerializerOptions ExclusionRowShape = new(JsonSerializerDefaults.Web);
-
-    // The members of an exclusion row that are read, declared with no others so a row costs one
-    // small object dropped before the next. The id is the row's own, which the removing route
-    // addresses; the foreign id is the scene's.
-    private sealed record ExclusionRow(int Id, string? ForeignId, string? Reason);
-
     // The reasons Whisparr writes on the row it makes when it turns down a scene for its release date.
     private static bool IsDateGate(string? reason)
         => reason is "studioAfterDate" or "performerAfterDate";
@@ -96,7 +90,7 @@ internal sealed partial class WhisparrInstance
         var (read, status) = await OverExclusionRowsAsync(
             row =>
             {
-                if (row.ForeignId is { Length: > 0 } named
+                if (WhisparrPayloadReader.Text(row, "foreignId") is { Length: > 0 } named
                     && asked.TryGetValue(named, out var asAsked))
                 {
                     excluded.Add(asAsked);
@@ -138,29 +132,28 @@ internal sealed partial class WhisparrInstance
                     stashId: Named(foreignId), cancellationToken: ct))
             .ConfigureAwait(false);
 
-        if (answered.Outcome() is not MonitorRefusalKind.None)
+        var rows = answered.Outcome() is MonitorRefusalKind.None
+            ? WhisparrPayloadReader.ArrayIn(answered.Body)
+            : null;
+        if (rows is { Count: 0 })
         {
-            WhisparrSyncLog.ExclusionsReadContained(
-                log, $"answered {answered.StatusCode}", binding.BaseAddress.Host);
-            return SceneExclusionLookup.DidNotComplete;
+            return SceneExclusionLookup.NamesNoExclusion;
         }
 
-        List<ExclusionRow?>? rows;
-        try
+        // Every row names the scene, so one whose own identifier cannot be read is an exclusion that
+        // cannot be addressed and not the absence of one.
+        foreach (var row in rows?.OfType<JsonObject>() ?? [])
         {
-            rows = JsonSerializer.Deserialize<List<ExclusionRow?>>(answered.Body, ExclusionRowShape);
-        }
-        catch (JsonException failure)
-        {
-            WhisparrSyncLog.ExclusionsReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return SceneExclusionLookup.DidNotComplete;
+            if (WhisparrPayloadReader.PositiveId(row) is { } exclusionId)
+            {
+                return SceneExclusionLookup.At(
+                    exclusionId, IsDateGate(WhisparrPayloadReader.Text(row, "reason")));
+            }
         }
 
-        // A non-positive identifier is no address the removing route could take.
-        return rows?.FirstOrDefault(row => row is { Id: >= 1 }) is { } row
-            ? SceneExclusionLookup.At(row.Id, IsDateGate(row.Reason))
-            : SceneExclusionLookup.NamesNoExclusion;
+        WhisparrSyncLog.ExclusionsReadContained(
+            log, $"answered {answered.StatusCode} with no list it could read", binding.BaseAddress.Host);
+        return SceneExclusionLookup.DidNotComplete;
     }
 
     // Reads the whole exclusion list row by row, and answers whether a whole answer arrived and
@@ -170,7 +163,7 @@ internal sealed partial class WhisparrInstance
     // filter value on the route expresses. The answer is read as it arrives and each row is dropped
     // before the next, so nothing here grows with what the instance holds.
     private async Task<(bool Read, int? Status)> OverExclusionRowsAsync(
-        Action<ExclusionRow> visit, CancellationToken ct)
+        Action<JsonObject> visit, CancellationToken ct)
     {
         int? status = null;
         try
@@ -200,7 +193,7 @@ internal sealed partial class WhisparrInstance
     }
 
     private async Task<bool> VisitRowsAsync(
-        HttpResponseMessage response, Action<ExclusionRow> visit, CancellationToken ct)
+        HttpResponseMessage response, Action<JsonObject> visit, CancellationToken ct)
     {
         if (!response.IsSuccessStatusCode)
         {
@@ -211,19 +204,10 @@ internal sealed partial class WhisparrInstance
             return false;
         }
 
-        var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
+        var answer = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await foreach (var row in WhisparrPayloadReader.RowsIn(answer, ct).ConfigureAwait(false))
         {
-            var rows = JsonSerializer.DeserializeAsyncEnumerable<ExclusionRow>(
-                stream, ExclusionRowShape, ct);
-
-            await foreach (var row in rows.ConfigureAwait(false))
-            {
-                if (row is not null)
-                {
-                    visit(row);
-                }
-            }
+            visit(row);
         }
 
         return true;

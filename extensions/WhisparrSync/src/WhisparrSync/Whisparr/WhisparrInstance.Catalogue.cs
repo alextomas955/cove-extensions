@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -180,9 +179,7 @@ internal sealed partial class WhisparrInstance
         {
             try
             {
-                await foreach (var row in JsonSerializer
-                    .DeserializeAsyncEnumerable<JsonNode>(stream, cancellationToken: ct)
-                    .ConfigureAwait(false))
+                await foreach (var row in WhisparrPayloadReader.RowsIn(stream, ct).ConfigureAwait(false))
                 {
                     if (CatalogueSceneProjector.Scene(row) is not { } scene)
                     {
