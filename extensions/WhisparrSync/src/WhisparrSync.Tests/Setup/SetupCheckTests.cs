@@ -344,7 +344,8 @@ public sealed class SetupCheckTests
         await host.AddFileAsync(folder + "/held/scene.mp4");
         var tree = TreePathGuard.TreeRootUnder(folder)!;
         Assert.True(TreeLinkPort.WriteIgnore(tree, new FileRefusalLog(NullLogger<FileRefusalLog>.Instance)));
-        WhisparrSyncHost.UseUpTheNamesOf(TreePathGuard.IgnoreFileIn(tree)!);
+        var ignoreFile = TreePathGuard.IgnoreFileIn(tree)!;
+        WhisparrSyncHost.UseUpTheNamesOf(ignoreFile);
 
         var reading = await ReadAsync(host);
 
@@ -359,7 +360,7 @@ public sealed class SetupCheckTests
         Assert.Equal(2, Refusals());
 
         int Refusals() => host.Log.Lines.Count(line => line.Message.Contains(
-            $"refused a hard link in {tree}: ", StringComparison.Ordinal));
+            $"refused a hard link in {Path.GetDirectoryName(ignoreFile)}: ", StringComparison.Ordinal));
     }
 
     [Theory]
