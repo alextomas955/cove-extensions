@@ -977,6 +977,25 @@ test.each([
   expect(notices()).toEqual([]);
 });
 
+test("a dismissed notice stands again when a later press comes to the same sentence", async () => {
+  const user = userEvent.setup();
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => DECLINED;
+  render(studio(1));
+  await pressReflectOwned(user);
+  await waitFor(() => {
+    expect(notices()).toEqual([REFUSED]);
+  });
+  await user.click(document.body);
+  expect(notices()).toEqual([]);
+
+  await pressReflectOwned(user);
+
+  await waitFor(() => {
+    expect(notices()).toEqual([REFUSED]);
+  });
+});
+
 test("a job that stops after its running notice was dismissed still says so", async () => {
   const user = userEvent.setup();
   readAnswer = () => monitoringView({ monitored: true });

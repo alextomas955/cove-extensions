@@ -378,6 +378,21 @@ test.each([
   expect(callsTo("GET", "access")).toHaveLength(3);
 });
 
+test("a sentence over the selection links nowhere when the access read fails", async () => {
+  onRoute("GET", "access", errorAnswer(500));
+  answerSetup(
+    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  );
+
+  const { running } = await open([1, 2]);
+
+  const box = within(screen.getByRole("status"));
+  expect(box.getByText(/Settings → /)).toBeTruthy();
+  expect(box.queryByRole("link")).toBeNull();
+  await chooseRow(BULK_CLOSE);
+  await running;
+});
+
 // Each run has its own id, so no run an earlier test started reads this one's status.
 let runs = 0;
 
