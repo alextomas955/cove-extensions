@@ -46,8 +46,6 @@ export const IMPORT_TRIED_AGAIN_REFUSED = "Cove tried again and could not import
 export const IMPORT_TRIED_AGAIN_HELD =
   "Cove needs a metadata server to import this file. Add one in Settings → Data Sources & Data → Metadata Servers.";
 
-export const IMPORT_NOT_FINISHED = "Cove could not finish this. Try again.";
-
 export const IMPORT_CANNOT_TRY_AGAIN = "Cove cannot try this file again.";
 
 export const IMPORT_NOT_CHECKED = "Cove could not check for files it did not import";

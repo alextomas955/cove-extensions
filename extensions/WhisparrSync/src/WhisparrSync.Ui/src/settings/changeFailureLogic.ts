@@ -17,7 +17,7 @@ export function hasFailed<TSent>(press: Press<TSent, unknown>): press is FailedP
   return press.kind === "unanswered" || press.kind === "refused";
 }
 
-/** Why a request to change a Whisparr setting did not get as far as an answer. */
+/** Why a request from the settings page did not get as far as an answer. */
 export function requestFailure(press: FailedPress<unknown>): string {
   return press.kind === "refused" && press.by === "permission"
     ? CHANGE_NEEDS_CONFIGURE_PERMISSION

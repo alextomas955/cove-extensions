@@ -24,13 +24,12 @@ import {
   IMPORT_FIX_THEN_TRY_AGAIN,
   IMPORT_IS_BEING_CLEARED,
   IMPORT_NOT_CHECKED,
-  IMPORT_NOT_FINISHED,
   IMPORT_SOME_FILES,
   IMPORT_THESE_FILES,
   IMPORT_TRYING_AGAIN,
   importFilesNotListed,
 } from "./settingsCopy";
-import { hasFailed } from "./changeFailureLogic";
+import { hasFailed, requestFailure } from "./changeFailureLogic";
 import {
   hasUnlistedFiles,
   importGroups,
@@ -78,7 +77,7 @@ export function ImportBanner({
 
   const dismissing = dismissPress.kind === "inFlight";
   const said: Outcome | null = hasFailed(dismissPress)
-    ? { mark: "problem", sentence: IMPORT_NOT_FINISHED }
+    ? { mark: "problem", sentence: requestFailure(dismissPress) }
     : onCard;
   const retrying = retryPress.kind === "inFlight" ? retryPress.sent.body.path : null;
   const retryable = groups.some((group) => group.files.some((file) => file.canRetry));
