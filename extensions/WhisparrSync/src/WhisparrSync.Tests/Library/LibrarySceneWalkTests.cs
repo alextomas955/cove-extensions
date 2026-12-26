@@ -13,17 +13,17 @@ public sealed class LibrarySceneWalkTests
     // The other spelling of the source the library stores.
     private const string StashDbInFull = "https://stashdb.org/graphql";
 
-    // The two other folders come first by name, and one of them is the first library path in Cove. No
-    // folder is at either path, and Whisparr has no root folder there.
+    // The two other folders come first by name, and one of them is the first library path in Cove, in
+    // another letter case. No folder is at either path, and Whisparr has no root folder there.
     [Fact]
     public async Task TheScenesInALibraryFolderWhisparrReachesAreOfferedFirstAndNoSceneIsLeftOut()
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var library = LibraryOf(host);
         var before = library.Insert(library.LastIndexOf('/') + 1, "0-");
-        host.Configuration.CovePaths.Insert(0, new CovePath { Path = before + "1-away" });
-        await AddSceneAsync(host, "under-no-library-path", before + "0-elsewhere/a");
-        await AddSceneAsync(host, "out-of-reach", before + "1-away/a");
+        host.Configuration.CovePaths.Insert(0, new CovePath { Path = before.ToUpperInvariant() + "AWAY" });
+        await AddSceneAsync(host, "under-no-library-path", before + "away too/a");
+        await AddSceneAsync(host, "out-of-reach", before + "away/a");
         await AddSceneAsync(host, "with-no-file");
         await AddSceneAsync(host, "in-reach", library + "/a");
 
@@ -47,6 +47,20 @@ public sealed class LibrarySceneWalkTests
 
         Assert.Equal(["inside-both"], Added(host));
         Assert.StartsWith("1 scene added. ", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ALibraryFolderInsideAnEarlierOneIsReachedInTheOrderOfItsName()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var library = LibraryOf(host);
+        host.Configuration.CovePaths.Add(new CovePath { Path = library + "/media" });
+        await AddSceneAsync(host, "beside-it", library + "/a");
+        await AddSceneAsync(host, "inside-both", library + "/media/a");
+
+        await SyncAsync(host);
+
+        Assert.Equal(["beside-it", "inside-both"], Added(host));
     }
 
     // One of the two folders has the other's name at the start of its own, and one has no scene that can be

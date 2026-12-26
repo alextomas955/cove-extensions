@@ -158,8 +158,8 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     }
 
     /// <summary>
-    /// The same identifiers, each carried under one folder the library holds its files in, with
-    /// every folder the library holds appearing whether or not an identifier was placed under it.
+    /// The same identifiers, each carried under one folder the library holds its files in, and one row
+    /// for every folder the library holds, which names no identifier.
     /// </summary>
     /// <remarks>
     /// The root order is the library roots in the order their folders are to be walked, and a folder
@@ -193,8 +193,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="within"/> names a kind this product does not express.
     /// </exception>
-    // One query, whatever the number of roots. A folder has one row that names no identifier, so a folder
-    // no identifier was placed under still arrives.
+    // One query, whatever the number of roots.
     public async IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
@@ -202,8 +201,6 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        string? inside = null;
-        var carriedHere = true;
 
         await foreach (var row in Walked(rootOrder, VideosOf(within)).AsAsyncEnumerable()
             .WithCancellation(ct).ConfigureAwait(false))
@@ -213,26 +210,10 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                 continue;
             }
 
-            if (!string.Equals(row.Folder, inside, StringComparison.Ordinal))
+            if (row.Endpoint is null || IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
-                if (!carriedHere)
-                {
-                    yield return new LibrarySceneInFolder(inside, null);
-                }
-
-                (inside, carriedHere) = (row.Folder, false);
+                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId);
             }
-
-            if (row.Endpoint is { } endpoint && IdentityEndpoint.Offers(endpoint, row.RemoteId, namespaced))
-            {
-                carriedHere = true;
-                yield return new LibrarySceneInFolder(inside, row.RemoteId);
-            }
-        }
-
-        if (!carriedHere)
-        {
-            yield return new LibrarySceneInFolder(inside, null);
         }
     }
 

@@ -51,7 +51,7 @@ public sealed class OwnedSceneTests
         await host.Library.SceneAsync("c", 1, 1, ThePornDb);
         await host.Library.SceneAsync(" ", 1, 1);
         await host.Library.SceneAsync(null, 1, 1);
-        await host.Library.SceneAsync();
+        await host.Library.SceneAsync("of another");
 
         Assert.Equal(new MissingUnmatchedVideos(3, 5, "stashdb.org"), (await host.MissingPageAsync(kind)).UnmatchedVideos);
     }
