@@ -336,7 +336,7 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
   "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.";
 
 /** The settings card where the path of a Cove folder in Whisparr is entered. */
-const LIBRARY_PATHS_CARD = "Connection";
+export const LIBRARY_PATHS_CARD = "Connection";
 
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "${LIBRARY_PATHS_CARD}" in ${SETTINGS_PATH}.`;

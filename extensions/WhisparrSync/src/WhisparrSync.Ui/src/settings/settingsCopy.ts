@@ -8,7 +8,13 @@ import type {
   WhisparrRenamingView,
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { SETUP_CHECK_NAME, SOURCE_NAME, counted, groupThousands } from "../common/ui/copy.ts";
+import {
+  LIBRARY_PATHS_CARD,
+  SETUP_CHECK_NAME,
+  SOURCE_NAME,
+  counted,
+  groupThousands,
+} from "../common/ui/copy.ts";
 
 /** "a", "a and b", "a, b and c". */
 function listWithAnd(items: readonly string[]): string {
@@ -232,7 +238,7 @@ export const STATUS_TITLE = "Status";
 export const SETTINGS_TITLE = "Settings";
 
 /** The card holding where Cove and Whisparr reach each other, one row for each value. */
-export const CONNECT_TITLE = "Connection";
+export const CONNECT_TITLE = LIBRARY_PATHS_CARD;
 
 /** The row holding the instance Cove works against. */
 export const CONNECT_ROW_TITLE = "Whisparr";
