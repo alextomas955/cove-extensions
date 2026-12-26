@@ -19,9 +19,11 @@ internal static class ExampleLibrary
 
     /// <param name="held">Whether Whisparr already holds all of it.</param>
     /// <param name="monitored">Whether Whisparr monitors what it holds.</param>
-    public static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)
+    /// <param name="clock">The clock the extension runs on, or null for the real one.</param>
+    public static async Task<WhisparrSyncHost> StartAsync(
+        bool held, bool monitored = true, TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync();
+        var host = await WhisparrSyncHost.StartAsync(clock: clock);
         var folder = await host.FinishSetupAsync();
         var studio = await host.Library.StudioAsync(Studio);
         var performer = await host.Library.PerformerAsync(Performer);

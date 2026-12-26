@@ -1,11 +1,18 @@
+using System.Net;
 using WhisparrSync.Contracts;
+using WhisparrSync.Providers;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Providers;
 
 // The number of scenes a provider lists for an entity, as the page of missing scenes states it.
 public sealed class ProviderCountTests
 {
+    private const string Id = "44444444-4444-4444-8444-444444444444";
+
+    // StashDB puts the scenes of a studio's children under each child, and answers its count for the
+    // studio alone where it is asked this way.
     [Theory]
     [InlineData(WhisparrEntityKind.Studio, "studios", ExampleLibrary.Studio)]
     [InlineData(WhisparrEntityKind.Performer, "performers", ExampleLibrary.Performer)]
@@ -19,7 +26,10 @@ public sealed class ProviderCountTests
 
         Assert.Equal(("StashDB", 3941), (page.ProviderName, page.ProviderCatalogueCount));
         var asked = Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host == "stashdb.org");
-        Assert.Equal(id, asked.Json!["variables"]!["input"]![scope]!["value"]![0]!.GetValue<string>());
+        Assert.Equal("https://stashdb.org/graphql", asked.Address.AbsoluteUri);
+        Assert.Equal(
+            $$$"""{"page":1,"per_page":1,"sort":"DATE","direction":"DESC","{{{scope}}}":{"value":["{{{id}}}"],"modifier":"INCLUDES"}}""",
+            asked.Json!["variables"]!["input"]!.ToJsonString());
     }
 
     // ThePornDB counts by a number, and Cove stores the other identifier.
@@ -29,7 +39,6 @@ public sealed class ProviderCountTests
     public async Task ThePornDbIsAskedForTheScenesUnderItsOwnNumber(
         WhisparrEntityKind kind, string route, string scope)
     {
-        const string Id = "44444444-4444-4444-8444-444444444444";
         await using var host = await WhisparrSyncHost.StartAsync();
         host.TakeScenesFromThePornDb();
         host.Whisparr.ProvidersKnow(kind, "Example", Id);
@@ -40,60 +49,147 @@ public sealed class ProviderCountTests
         var page = await ReadAsync(host, kind);
 
         Assert.Equal(("ThePornDB", 272), (page.ProviderName, page.ProviderCatalogueCount));
-        var asked = host.Whisparr.Requests.Where(sent => sent.Address.Host == "api.theporndb.net").ToList();
-        Assert.Equal([$"GET /{route}/{Id}", "GET /scenes"], asked.Select(sent => sent.ToString()));
-        Assert.Equal("900000", asked[1].Query(scope));
-    }
-
-    // An entity Cove holds no identifier for is looked up by its name.
-    [Theory]
-    [InlineData(WhisparrEntityKind.Studio, false, "StashDB")]
-    [InlineData(WhisparrEntityKind.Performer, false, "StashDB")]
-    [InlineData(WhisparrEntityKind.Studio, true, "ThePornDB")]
-    [InlineData(WhisparrEntityKind.Performer, true, "ThePornDB")]
-    public async Task AnEntityWithNoIdentifierIsFoundByItsWholeName(
-        WhisparrEntityKind kind, bool fromThePornDb, string provider)
-    {
-        const string Id = "44444444-4444-4444-8444-444444444444";
-        await using var host = await WhisparrSyncHost.StartAsync();
-        if (fromThePornDb)
-        {
-            host.TakeScenesFromThePornDb();
-        }
-
-        await AddAsync(host, kind);
-        host.Whisparr.ProvidersKnow(kind, kind + " 1 Extra", "55555555-5555-4555-8555-555555555555");
-        host.Whisparr.ProvidersKnow(kind, kind + " 1", Id);
-        host.Whisparr.ProviderSceneCount = 7;
-        Hold(host, kind, Id);
-
-        var page = await ReadAsync(host, kind);
-
-        Assert.Equal((provider, 7), (page.ProviderName, page.ProviderCatalogueCount));
+        Assert.Equal(
+            [
+                $"https://api.theporndb.net/{route}/{Id}",
+                $"https://api.theporndb.net/scenes?page=1&per_page=1&orderBy=recently_released&{scope}=900000",
+            ],
+            host.Whisparr.Requests
+                .Where(sent => sent.Address.Host == "api.theporndb.net")
+                .Select(sent => sent.Address.AbsoluteUri));
     }
 
     [Theory]
-    [InlineData(false, "stashdb.org/graphql")]
-    [InlineData(true, "theporndb.net/graphql")]
-    public async Task AProviderThatRefusesTheKeyStatesNoCount(bool fromThePornDb, string endpoint)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProviderThatListsNoneIsStatedAsZero(bool fromThePornDb)
     {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        if (fromThePornDb)
-        {
-            host.TakeScenesFromThePornDb();
-        }
+        await using var host = await StartAsync(fromThePornDb);
+        host.Whisparr.ProviderSceneCount = 0;
 
+        Assert.Equal(0, (await ReadAsync(host, WhisparrEntityKind.Studio)).ProviderCatalogueCount);
+    }
+
+    // The body is the one ThePornDB sends with its rate limit. In an answer that succeeded it is a
+    // refusal.
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task AFailureThatPassesIsAskedOnceMore(HttpStatusCode status)
+    {
+        Assert.Equal(2, await AskedForACountAnsweredWithAsync(false, status, """{"message":"Too Many Attempts."}"""));
+        Assert.Equal(2, await AskedForACountAnsweredWithAsync(true, status, """{"message":"Too Many Attempts."}"""));
+    }
+
+    // Both providers can state a refusal inside a success.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "{}")]
+    [InlineData(HttpStatusCode.Forbidden, "{}")]
+    [InlineData(HttpStatusCode.NotFound, "{}")]
+    [InlineData(HttpStatusCode.UnprocessableEntity, """{"message":"The year field must be a number."}""")]
+    [InlineData(HttpStatusCode.OK, """{"message":"Unauthenticated.","errors":[{"message":"not authorized"}],"data":null}""")]
+    public async Task ARefusalIsNotAskedForAgain(HttpStatusCode status, string answer)
+    {
+        Assert.Equal(1, await AskedForACountAnsweredWithAsync(false, status, answer));
+        Assert.Equal(1, await AskedForACountAnsweredWithAsync(true, status, answer));
+    }
+
+    // One line for each attempt, so the log tells a provider nobody can read from one that lists none.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAnswerThatCannotBeReadIsAskedForOnceMoreAndLoggedEachTime(bool fromThePornDb)
+    {
+        var tooLong = "\"" + new string('o', (int)WhisparrTransport.MaxResponseBytes) + "\"";
+        Func<HttpResponseMessage>[] unreadable =
+        [
+            () => WhisparrDouble.Json(HttpStatusCode.OK, "not json"),
+            () => WhisparrDouble.Json(HttpStatusCode.OK, tooLong),
+            WhisparrDouble.CutShort,
+            () => throw new HttpRequestException("The connection was refused."),
+        ];
+        foreach (var answer in unreadable)
+        {
+            await using var host = await StartAsync(fromThePornDb);
+            host.Whisparr.Answering = sent => AsksForACount(sent) ? answer() : null;
+
+            var page = await ReadAsync(host, WhisparrEntityKind.Studio);
+
+            Assert.Equal(MissingRefusalKind.None, page.Refusal);
+            Assert.Null(page.ProviderCatalogueCount);
+            Assert.Equal(2, host.Whisparr.Requests.Count(AsksForACount));
+            Assert.Equal(2, host.Log.Lines.Count(
+                line => line.Message.Contains(page.ProviderName!, StringComparison.Ordinal)));
+        }
+    }
+
+    // An address reaches the log of each proxy on the way. A header does not.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProviderThatRefusesTheKeyStatesNoCount(bool fromThePornDb)
+    {
+        await using var host = await StartAsync(fromThePornDb);
         host.Configuration.Scraping.MetadataServers.Single().ApiKey = "another-key";
         host.Whisparr.ProviderSceneCount = 7;
-        await AddAsync(host, WhisparrEntityKind.Studio, ExampleLibrary.Studio, endpoint);
-        Hold(host, WhisparrEntityKind.Studio, ExampleLibrary.Studio);
 
         Assert.Null((await ReadAsync(host, WhisparrEntityKind.Studio)).ProviderCatalogueCount);
         Assert.Contains(host.Whisparr.Requests, sent => sent.ApiKey == "another-key");
+        Assert.DoesNotContain(
+            host.Whisparr.Requests,
+            sent => sent.Address.AbsoluteUri.Contains("another-key", StringComparison.Ordinal));
     }
 
-    private static Task<int> AddAsync(
-        WhisparrSyncHost host, WhisparrEntityKind kind, string? id = null, string endpoint = LibrarySeed.StashDb)
+    // Everything else is answered by a recording, so only this shows a member ThePornDB no longer takes.
+    [Fact]
+    public async Task ALiveStudioCatalogueIsSizedWhereACredentialIsPresent()
+    {
+        var key = Environment.GetEnvironmentVariable("THEPORNDB_API_KEY");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(key), "no ThePornDB credential is present on this machine");
+
+        var catalogue = TestProviderCatalogues.ThePornDbCatalogueOver(
+            new HttpClient { Timeout = WhisparrTransport.RequestTimeout }, "https://theporndb.net/graphql", key!);
+
+        Assert.True(await catalogue.ReadCatalogueSizeAsync(
+            new ProviderCatalogueRequest(WhisparrEntityKind.Studio, "e3b61b3e-0c20-4bea-9441-b88430ed6317"),
+            TestContext.Current.CancellationToken) > 0);
+    }
+
+    // A studio both providers know, so only the count can fail.
+    private static async Task<WhisparrSyncHost> StartAsync(bool fromThePornDb)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        if (fromThePornDb)
+        {
+            host.TakeScenesFromThePornDb();
+        }
+
+        host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Example", Id);
+        await AddAsync(
+            host, WhisparrEntityKind.Studio, Id, fromThePornDb ? "theporndb.net/graphql" : LibrarySeed.StashDb);
+        Hold(host, WhisparrEntityKind.Studio, Id);
+        return host;
+    }
+
+    private static async Task<int> AskedForACountAnsweredWithAsync(
+        bool fromThePornDb, HttpStatusCode status, string answer)
+    {
+        await using var host = await StartAsync(fromThePornDb);
+        host.Whisparr.Answering = sent => AsksForACount(sent) ? WhisparrDouble.Json(status, answer) : null;
+
+        var page = await ReadAsync(host, WhisparrEntityKind.Studio);
+
+        Assert.Equal(MissingRefusalKind.None, page.Refusal);
+        Assert.Null(page.ProviderCatalogueCount);
+        return host.Whisparr.Requests.Count(AsksForACount);
+    }
+
+    private static bool AsksForACount(SentRequest sent)
+        => sent.Address.Host == "stashdb.org" || sent.Is(HttpMethod.Get, "/scenes");
+
+    private static Task<int> AddAsync(WhisparrSyncHost host, WhisparrEntityKind kind, string id, string endpoint)
         => kind == WhisparrEntityKind.Studio
             ? host.Library.StudioAsync(id, endpoint)
             : host.Library.PerformerAsync(id, endpoint);

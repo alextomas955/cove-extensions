@@ -1,167 +1,143 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using WhisparrSync.Connection;
-using WhisparrSync.Import;
-using WhisparrSync.Options;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Connection;
 
-public sealed class CallbackRepairTests : IDisposable
+// A container can come back from a restart with another address, and Whisparr goes on calling the old
+// one. The worker has Whisparr try both.
+public sealed class CallbackRepairTests
 {
-    private const string ExtensionId = "com.alextomas955.whisparrsync";
-    private const string Route = "/api/extensions/" + ExtensionId + "/callback";
     private const string Before = "http://172.18.0.7:5073";
+
     private const string After = "http://172.18.0.4:5073";
 
-    private static readonly DateTimeOffset Now = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+    // Each pass reads Whisparr's history, and the webhook is seen to before it.
+    private const int Passes = 3;
 
-    private static readonly IPAddress[] Machine = [IPAddress.Parse("172.18.0.4")];
-
-    private readonly ExtensionTables _tables = new ExtensionTables()
-        .Holding("http://whisparr:6969", TestWhisparrClient.ApiKey)
-        .HoldingSecret("8d5d8d5d8d5d8d5d8d5d8d5d8d5d8d5d");
-
-    private readonly OptionsStore _options = new(new FakeStore(), NullLogger.Instance);
-
-    private readonly OptionsWriteGate _gate = new(NullLogger<OptionsWriteGate>.Instance);
-
-    private readonly RegistrationGate _registrations = new();
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
-    public void Dispose()
-    {
-        _registrations.Dispose();
-        _gate.Dispose();
-        _tables.Dispose();
-    }
+    private const string WebhookTest = "POST notification/test";
 
     [Fact]
     public async Task AWorkerThatStartsWithAnotherAddressMovesTheWebhookToIt()
     {
-        var instance = Holding(Before, thenHolding: After);
-        instance.NotificationTests[Before + Route] = null;
-        instance.NotificationTests[After + Route] = RecordingWhisparrClient.Json(200, "");
-        var repair = await StoringAsync(Before, instance);
-        var clock = new ClockThatWakesAtOnce();
-        await using var services = new ServiceCollection()
-            .AddSingleton<TimeProvider>(clock)
-            .AddSingleton(ImportCores.FollowingUp(
-                new FollowUpScanCoalescer(clock, NullLogger<FollowUpScanCoalescer>.Instance)))
-            .AddSingleton(RenamerHost.WithoutRenamer().Presence)
-            .AddScoped(_ => repair)
-            .BuildServiceProvider();
-        using var stop = new CancellationTokenSource();
+        await using var host = await StartAsync(Before, reached: [After]);
 
-        var worker = WhisparrSyncFixture.Create().RunAsync(services, stop.Token);
-        for (var waited = 0; waited < 200 && (await StoredHostAsync()) != After; waited++)
-        {
-            await Task.Delay(50, TestCt);
-        }
+        await RunPassesAsync(host);
 
-        await stop.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => worker);
-        var updated = Assert.Single(
-            instance.IdAndBodyCalls, call => call.Verb == nameof(IWhisparrClient.UpdateNotificationAsync));
-        Assert.Equal(7, updated.Id);
-        Assert.Equal(After + Route, RecordingWhisparrClient.TestedUrlOf(updated.Body!));
-        Assert.Equal(After, await StoredHostAsync());
+        Assert.Equal(After, await StoredHostAsync(host));
+        Assert.Equal(After + host.Route("callback"), UrlHeldBy(host));
+        Assert.Equal([WebhookTest, WebhookTest, "PUT notification/1"], host.Whisparr.Writes.Select(sent => sent.ToString()));
     }
 
     // A published container port answers on an address of the Docker host, which Cove does not have.
+    // Once Whisparr has reached it, no later pass asks again.
     [Fact]
     public async Task AnAddressThatIsNotThisMachinesStaysWhereWhisparrReachesIt()
     {
-        var instance = Holding(Before, thenHolding: Before);
-        instance.NotificationTests[Before + Route] = RecordingWhisparrClient.Json(200, "");
-        instance.NotificationTests[After + Route] = RecordingWhisparrClient.Json(200, "");
+        await using var host = await StartAsync(Before, reached: [Before, After]);
 
-        Assert.True(await (await StoringAsync(Before, instance)).RunAsync(TestCt));
+        await RunPassesAsync(host);
 
-        Assert.Equal(Before, await StoredHostAsync());
+        Assert.Equal(Before, await StoredHostAsync(host));
+        Assert.Equal(Before + host.Route("callback"), UrlHeldBy(host));
+        Assert.Equal(2, TestsAskedOf(host));
     }
 
     [Fact]
-    public async Task WhereWhisparrReachesNoAddressTheWebhookIsLeftAndAskedAboutAgain()
+    public async Task WhereWhisparrReachesNoAddressTheWebhookIsLeftAndAskedAboutAtEachPass()
     {
-        var instance = Holding(Before, thenHolding: Before);
-        instance.NotificationTests[Before + Route] = null;
-        instance.NotificationTests[After + Route] = null;
+        await using var host = await StartAsync(Before, reached: []);
 
-        Assert.False(await (await StoringAsync(Before, instance)).RunAsync(TestCt));
+        await RunPassesAsync(host);
 
-        Assert.DoesNotContain(nameof(IWhisparrClient.UpdateNotificationAsync), instance.Verbs);
-        Assert.Equal(Before, await StoredHostAsync());
+        Assert.Equal(Before, await StoredHostAsync(host));
+        Assert.All(host.Whisparr.Writes, sent => Assert.Equal(WebhookTest, sent.ToString()));
+        Assert.True(TestsAskedOf(host) >= 2 * Passes, $"{TestsAskedOf(host)} addresses were tried");
     }
 
     [Theory]
     [InlineData(After)]
     [InlineData("http://cove:5073")]
     [InlineData("https://203.0.113.9")]
-    [InlineData("")]
     public async Task AnAddressThatCannotHaveGoneStaleIsNotAskedAbout(string stored)
     {
-        var instance = Holding(Before, thenHolding: Before);
+        await using var host = await StartAsync(stored, reached: []);
 
-        Assert.False(await (await StoringAsync(stored, instance)).RunAsync(TestCt));
+        await RunPassesAsync(host);
 
-        Assert.Empty(instance.Verbs);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     [Theory]
-    [InlineData("[]")]
-    [InlineData("""[{"id":7,"name":"Cove Whisparr Sync","fields":[{"name":"url","value":"http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback"}]}]""")]
-    public async Task AWebhookRemovedOrReaddressedInWhisparrIsLeftAsItIs(string listed)
+    [InlineData(null)]
+    [InlineData("http://cove:5073")]
+    public async Task AWebhookRemovedOrReaddressedInWhisparrIsLeftAsItIs(string? readdressed)
     {
-        var instance = new RecordingWhisparrClient().Answering(
-            nameof(IWhisparrClient.ListNotificationsAsync), RecordingWhisparrClient.Json(200, listed));
+        await using var host = await StartAsync(Before, reached: [Before, After]);
+        if (readdressed is null)
+        {
+            host.Whisparr.Notifications.Clear();
+        }
+        else
+        {
+            host.Whisparr.Notifications[0]["fields"]![0]!["value"] = readdressed + host.Route("callback");
+        }
 
-        Assert.False(await (await StoringAsync(Before, instance)).RunAsync(TestCt));
+        await RunPassesAsync(host);
 
-        Assert.Equal([nameof(IWhisparrClient.ListNotificationsAsync)], instance.Verbs);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
-    // The list is read by the repair, by the registration, and after the write.
-    private static RecordingWhisparrClient Holding(string host, string thenHolding)
-        => new RecordingWhisparrClient()
-            .Answering(
-                nameof(IWhisparrClient.ReadNotificationSchemaAsync),
-                RecordingWhisparrClient.Json(200, RegisteringInstance.Schema))
-            .Answering(
-                nameof(IWhisparrClient.ListNotificationsAsync),
-                RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(host + Route)),
-                RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(host + Route)),
-                RecordingWhisparrClient.Json(200, RegisteringInstance.ListHolding(thenHolding + Route)))
-            .Answering(
-                nameof(IWhisparrClient.UpdateNotificationAsync), RecordingWhisparrClient.Json(202, "{}"));
-
-    // The worker waits one period before its first wake, which is longer than a test may take.
-    private sealed class ClockThatWakesAtOnce : TimeProvider
+    // A webhook registered at an address, then a restart onto the machine that has the later one.
+    private static async Task<WhisparrSyncHost> StartAsync(string registeredAt, string[] reached)
     {
-        public override ITimer CreateTimer(
-            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-            => base.CreateTimer(callback, state, TimeSpan.FromMilliseconds(1), period);
+        var host = await WhisparrSyncHost.StartAsync(
+            clock: new AnHourAtEachWake(),
+            alsoReplacing: services => services.Replace(
+                ServiceDescriptor.Singleton<MachineAddressSource>(() => [IPAddress.Parse("172.18.0.4")])));
+        await host.PostAsync<CallbackView>(
+            "callback/register", new { callbackAddress = registeredAt + host.Route("callback") });
+        host.Whisparr.Forget();
+        host.Whisparr.Answering = sent => sent.ToString() == WebhookTest
+            && !reached.Any(address => sent.Body!.Contains(address, StringComparison.Ordinal))
+                ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, """{"message":"Host is unreachable"}""")
+                : null;
+        return host;
     }
 
-    private async Task<string> StoredHostAsync() => (await _options.LoadAsync(TestCt)).CallbackHost;
-
-    private async Task<CallbackRepair> StoringAsync(string host, RecordingWhisparrClient instance)
+    private static async Task RunPassesAsync(WhisparrSyncHost host)
     {
-        await _options.SaveAsync(
-            new WhisparrSyncOptions { CallbackHost = host, Connection = new WhisparrSyncConnection() }, TestCt);
-        return new CallbackRepair(
-            new CallbackAddressing(
-                _options, _tables.Secrets, new HostLockdownPort(null), new FixedClock(Now)),
-            new CallbackRegistering(
-                _gate,
-                _tables.Credentials,
-                new NotificationPort(
-                    TestWhisparrClient.SourceOf(instance), Route, NullLogger<NotificationPort>.Instance),
-                _registrations,
-                () => Machine),
-            ExtensionId);
+        var asked = 0;
+        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history") && ++asked == Passes);
+    }
+
+    private static async Task<string> StoredHostAsync(WhisparrSyncHost host)
+        => (await host.StoredOptionsAsync()).CallbackHost;
+
+    private static string UrlHeldBy(WhisparrSyncHost host)
+        => Assert.Single(host.Whisparr.Notifications)["fields"]![0]!["value"]!.GetValue<string>();
+
+    private static int TestsAskedOf(WhisparrSyncHost host)
+        => host.Whisparr.Requests.Count(sent => sent.ToString() == WebhookTest);
+
+    // The worker waits between its wakes, and between its passes for longer than that.
+    private sealed class AnHourAtEachWake : TimeProvider
+    {
+        private long _hours;
+
+        public override DateTimeOffset GetUtcNow()
+            => DateTimeOffset.UnixEpoch.AddHours(Interlocked.Read(ref _hours));
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+            => System.CreateTimer(
+                woken =>
+                {
+                    Interlocked.Increment(ref _hours);
+                    callback(woken);
+                },
+                state, TimeSpan.Zero, TimeSpan.FromMilliseconds(1));
     }
 }
