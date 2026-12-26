@@ -258,6 +258,8 @@ Import such a file yourself, then select **Dismiss all**.
 These settings are always on the page. A change is stored when you select **Save changes** in the
 bar at the foot of the page. **Discard** beside it returns every field to what is stored.
 
+![The Settings card: quality profile, what happens when Whisparr replaces a file, linking after a scan, and which performers show in Whisparr.](./img/settings.jpg)
+
 ### Quality profile
 
 The Whisparr quality profile that Cove gives to each studio, performer and scene it adds. The
@@ -487,6 +489,8 @@ Cove asks for one, or when the path it found is wrong. A change here moves no fi
 The **Library paths** row is always in the **Connection** card. Closed, it says how many of your Cove
 library paths Cove found in Whisparr, such as _All found in Whisparr_ or _1 needs a path_. It opens by
 itself when a path needs something from you.
+
+![The Connection card with Library paths open, listing each Cove library path with its path in Whisparr.](./img/library-paths.jpg)
 
 To set a path:
 
