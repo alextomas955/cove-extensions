@@ -19,7 +19,6 @@ internal sealed record InstanceCataloguePage(
 /// </remarks>
 internal static class InstanceCatalogueLogic
 {
-    internal const string NewestFirst = "release-desc";
     internal const string OldestFirst = "release-asc";
     internal const string TitleAscending = "title-asc";
     internal const string TitleDescending = "title-desc";
