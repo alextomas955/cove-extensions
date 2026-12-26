@@ -139,6 +139,9 @@ public sealed class WhisparrClientTransportTests
 
         Assert.Equal((MonitorRefusalKind.AnswerTooLargeToRead, null), (view.Refusal, view.Present));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + ExampleLibrary.Studio));
+        Assert.Single(
+            host.Log.Lines,
+            line => line.Message.Contains("whisparr was larger than", StringComparison.Ordinal));
     }
 
     // Shortened to the limit, the answer would no longer be JSON. Here it is whole, so read past the

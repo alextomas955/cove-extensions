@@ -129,6 +129,7 @@ internal sealed class SettingsStore : IExtensionStore
 }
 
 /// <summary>Every line this extension logged, which leaves out what Cove and the framework log.</summary>
+/// <remarks>The client of Whisparr it carries counts as this extension, because nobody else brings it.</remarks>
 internal sealed class CapturedLog : ILoggerProvider
 {
     private readonly ConcurrentQueue<(LogLevel Level, string Message)> _lines = new();
@@ -136,7 +137,7 @@ internal sealed class CapturedLog : ILoggerProvider
     public IReadOnlyList<(LogLevel Level, string Message)> Lines => [.. _lines];
 
     public ILogger CreateLogger(string categoryName)
-        => new Category(_lines, categoryName.StartsWith("WhisparrSync", StringComparison.Ordinal));
+        => new Category(_lines, categoryName.StartsWith("Whisparr", StringComparison.Ordinal));
 
     public void Dispose()
     {

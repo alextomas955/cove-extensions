@@ -90,6 +90,7 @@ public sealed class EntityCatalogueReadTests
         Assert.Equal(MissingRefusalKind.WhisparrCatalogueNotRead, (await host.MissingPageAsync()).Refusal);
 
         Assert.Equal([ListNotRead("IOException")], LinesOf(host));
+        Assert.Equal(2, host.Whisparr.Requests.Count(sent => sent.Route.EndsWith("/works", StringComparison.Ordinal)));
     }
 
     private static string ListNotRead(string failure)
