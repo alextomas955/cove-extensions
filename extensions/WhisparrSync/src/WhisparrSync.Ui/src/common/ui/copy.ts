@@ -528,22 +528,9 @@ export function nameWithReason(name: string, reason: string): string {
   return `${name}. ${reason}`;
 }
 
-/**
- * `n` with a separator every three digits.
- *
- * Hand-written rather than `Intl.NumberFormat` or `toLocaleString`: a locale-dependent rendering
- * makes the same value read differently in two places. The server's own side of these sentences
- * uses the invariant culture, which produces this same grouping.
- */
+/** `n` with a separator every three digits, in one locale so that a number reads the same everywhere. */
 export function groupThousands(n: number): string {
-  const whole = Math.trunc(Math.abs(n));
-  const digits = String(whole);
-  let grouped = "";
-  for (let i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 === 0) grouped += ",";
-    grouped += digits[i];
-  }
-  return n < 0 ? `-${grouped}` : grouped;
+  return n.toLocaleString("en-US");
 }
 
 /**
