@@ -75,7 +75,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     // read of it streams the whole list to refuse it.
     internal async Task<WhisparrEntityCatalogue> ReadAsync(
         WhisparrBinding binding,
-        IWhisparrClient instance,
+        WhisparrInstance instance,
         MetadataSource source,
         WhisparrEntityKind kind,
         string foreignId,
@@ -110,7 +110,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     // The read raises where no whole answer arrived, so the failure is contained here and answered
     // as not reached.
     internal static async Task<WhisparrEntityCatalogue> ReadUnheldAsync(
-        IWhisparrClient instance,
+        WhisparrInstance instance,
         WhisparrEntityKind kind,
         string foreignId,
         ILogger log,

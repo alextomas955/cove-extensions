@@ -31,7 +31,7 @@ internal sealed class LibraryPathCheck(
     // served from the shared readings, so a root fixed in Whisparr shows on the next check.
     internal async Task<RootFolderReading> RootFolderItemsAsync(
         WhisparrBinding binding,
-        IWhisparrClient instance,
+        WhisparrInstance instance,
         List<SetupCheckItem> items,
         CancellationToken ct)
     {

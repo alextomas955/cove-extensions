@@ -238,8 +238,8 @@ public sealed partial class WhisparrSync
             return new MissingTrackResult(MissingTrackOutcome.NoIdentifier);
         }
 
-        var acting = HeldActingFor(entityKind, target)(foreignId);
-        var held = await ContainedAsync(() => acting.ReadEntity(ct), target, log, ct)
+        var held = await ContainedAsync(
+            () => target.Instance.ReadEntityAsync(entityKind, foreignId, ct), target, log, ct)
             .ConfigureAwait(false);
         if (held is null)
         {
@@ -251,7 +251,7 @@ public sealed partial class WhisparrSync
         {
             case MonitoringProjector.EntityReading.Held:
                 var outcome = await TrackHeldEntityAsync(
-                        entityKind, held.Body, target, acting, log, ct)
+                        entityKind, held.Body, target, log, ct)
                     .ConfigureAwait(false);
                 cache.Forget();
                 if (outcome is MissingTrackOutcome.Added)
@@ -279,11 +279,9 @@ public sealed partial class WhisparrSync
         WhisparrResponse answered;
         try
         {
-            answered = entityKind == WhisparrEntityKind.Studio
-                ? await target.Instance.TrackStudioCatalogueAsync(foreignId, defaults, ct)
-                    .ConfigureAwait(false)
-                : await target.Instance.TrackPerformerCatalogueAsync(foreignId, defaults, ct)
-                    .ConfigureAwait(false);
+            answered = await target.Instance
+                .TrackCatalogueAsync(entityKind, foreignId, defaults, ct)
+                .ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
@@ -316,7 +314,6 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         string body,
         MonitoringTarget target,
-        HeldActing acting,
         ILogger log,
         CancellationToken ct)
     {
@@ -330,7 +327,8 @@ public sealed partial class WhisparrSync
             return MissingTrackOutcome.Refused;
         }
 
-        var answered = await ContainedAsync(() => acting.Track(entityId, ct), target, log, ct)
+        var answered = await ContainedAsync(
+            () => target.Instance.TrackHeldEntityAsync(kind, entityId, ct), target, log, ct)
             .ConfigureAwait(false);
         var tracked = answered?.Outcome() switch
         {

@@ -19,7 +19,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
     // dropped. Dropped is why, and None where every read answered.
     public async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
         ReadEntityCardsAsync(
-            IWhisparrClient reading,
+            WhisparrInstance reading,
             WhisparrEntityKind kind,
             WhisparrBinding binding,
             MetadataSource source,
@@ -89,7 +89,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities, ILogger<L
     // comes first, a scene that is both excluded and unheld reading as excluded.
     public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
         ReadSceneCardsAsync(
-            IWhisparrClient reading,
+            WhisparrInstance reading,
             WhisparrBinding binding,
             IReadOnlyList<LibraryCardIdentity> identities,
             CancellationToken ct)

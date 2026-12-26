@@ -29,7 +29,7 @@ internal sealed record MissingPageContext(
     WhisparrBinding Binding,
     MetadataSource Source,
     ResolvedProvider? Provider,
-    IWhisparrClient Instance,
+    WhisparrInstance Instance,
     Uri PageAddress);
 
 // The owned scenes and the exclusions are subtracted over the instance's whole catalogue before it
@@ -244,10 +244,9 @@ internal sealed class MissingPagePlanner(
     private async Task<bool> ListIsIncompleteAsync(
         MissingPageContext context, ProviderCatalogueRequest entity, int listed, CancellationToken ct)
     {
-        var held = entity.Kind == WhisparrEntityKind.Studio
-            ? await context.Instance.ReadStudioAsync(entity.ProviderEntityId, ct).ConfigureAwait(false)
-            : await context.Instance.ReadPerformerAsync(entity.ProviderEntityId, ct)
-                .ConfigureAwait(false);
+        var held = await context.Instance
+            .ReadEntityAsync(entity.Kind, entity.ProviderEntityId, ct)
+            .ConfigureAwait(false);
         if (MonitoringProjector.ReadsCatalogueIn(held.Body) != false)
         {
             return false;

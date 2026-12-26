@@ -20,12 +20,29 @@ internal sealed partial class WhisparrInstance
     private static bool IsDateGate(string? reason)
         => reason is "studioAfterDate" or "performerAfterDate";
 
+    /// <summary>
+    /// Excludes the scene <paramref name="foreignId"/> names, under <paramref name="title"/> in the
+    /// instance's exclusion list.
+    /// </summary>
+    /// <remarks>
+    /// Governs what a later catalogue addition takes and retracts nothing the instance already
+    /// holds. Sent once, like every acting request, and it issues no search. A blank title names the
+    /// row by the identifier.
+    /// </remarks>
     public Task<WhisparrResponse> AddSceneExclusionAsync(
         string foreignId, string? title, CancellationToken ct)
         => GeneratedSendAsync(
             api => api.Api<WhisparrApi.IImportListExclusionApi>().PostExclusionsAsync(
                 WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct));
 
+    /// <summary>
+    /// Turns the exclusion <paramref name="exclusionId"/> names, which the instance made itself, into
+    /// one a person made.
+    /// </summary>
+    /// <remarks>
+    /// The instance takes no second exclusion for a scene, so the row it holds is updated. The scene
+    /// stays excluded throughout.
+    /// </remarks>
     public Task<WhisparrResponse> TakeOverSceneExclusionAsync(
         int exclusionId, string foreignId, string? title, CancellationToken ct)
         => GeneratedSendAsync(
@@ -34,6 +51,12 @@ internal sealed partial class WhisparrInstance
                 WhisparrBodyProjector.PersonsSceneExclusion(exclusionId, Named(foreignId), title),
                 ct));
 
+    /// <summary>Removes the exclusion <paramref name="exclusionId"/> names.</summary>
+    /// <remarks>
+    /// Addressed by the exclusion row's own identifier and not by the scene's foreign id, because
+    /// that is what the removing route names. A caller reads the identifier off the instance's own
+    /// exclusion list first.
+    /// </remarks>
     public Task<WhisparrResponse> RemoveSceneExclusionAsync(int exclusionId, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
@@ -42,9 +65,18 @@ internal sealed partial class WhisparrInstance
             api => api.Api<WhisparrApi.IImportListExclusionApi>().DeleteExclusionsByIdAsync(exclusionId, ct));
     }
 
-    // Each row is reduced to one question, so what this holds is the caller's set and never the
-    // instance's. No row cap: one would stop part way and report the rest as not excluded, with
-    // nothing saying so.
+    /// <summary>Which of <paramref name="providerSceneIds"/> the instance's user has excluded.</summary>
+    /// <remarks>
+    /// One request per call. The whole list is read as it arrives and each row is reduced to this
+    /// question and dropped, so the answer is bounded by the caller's own set.
+    /// <para>
+    /// An answer that did not arrive, or could not be read, is answered as a reading that did not
+    /// complete rather than as a list excluding nothing. A partial answer is the case that makes the
+    /// distinction necessary: the rows before the connection dropped are accurate, and every scene
+    /// after them would otherwise be reported as one nobody excluded.
+    /// </para>
+    /// </remarks>
+    // No row cap: one would stop part way and report the rest as not excluded, with nothing saying so.
     public async Task<SceneExclusionReading> ReduceExclusionsAsync(
         IReadOnlyCollection<string> providerSceneIds, CancellationToken ct)
     {
@@ -77,6 +109,22 @@ internal sealed partial class WhisparrInstance
             : SceneExclusionReading.DidNotComplete with { StatusCode = status };
     }
 
+    /// <summary>
+    /// The identifier of the exclusion naming <paramref name="foreignId"/>, or that the list names
+    /// none.
+    /// </summary>
+    /// <remarks>
+    /// The removing route addresses an exclusion by the exclusion row's own identifier, while the
+    /// reduce above answers scene identifiers.
+    /// <para>
+    /// One request, filtered by the instance to the rows naming the scene, so its cost does not grow
+    /// with the list. The instance matches the identifier exactly, as its own exclusion check does.
+    /// </para>
+    /// <para>
+    /// A read that did not complete is held apart from a list naming no exclusion: one claims nothing
+    /// about the instance, the other is the instance stating an absence.
+    /// </para>
+    /// </remarks>
     // The instance filters this route on the stash id key, matched exactly against each row's
     // foreign id in whichever source it reads, and answers a one-row array or an empty one. Its own
     // exclusion check matches exactly too, so no other spelling would stop an add.

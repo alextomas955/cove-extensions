@@ -29,7 +29,7 @@ public sealed partial class WhisparrSync
         }
 
         var read = await ContainedAsync(
-            () => HeldActingFor(kind, target)(foreignId).ReadEntity(ct), target, log, ct)
+            () => target.Instance.ReadEntityAsync(kind, foreignId, ct), target, log, ct)
             .ConfigureAwait(false);
 
         if (read is null)
@@ -93,8 +93,8 @@ public sealed partial class WhisparrSync
             return EntityMonitoringView.Unidentified(kind, identity.Refusal, target.Source);
         }
 
-        var acting = ActingOn(kind, target, scope, foreignId);
-        var read = await ContainedAsync(() => acting.Held.ReadEntity(ct), target, log, ct)
+        var read = await ContainedAsync(
+            () => target.Instance.ReadEntityAsync(kind, foreignId, ct), target, log, ct)
             .ConfigureAwait(false);
         if (read is null)
         {
@@ -106,7 +106,7 @@ public sealed partial class WhisparrSync
         {
             case MonitoringProjector.EntityReading.Held:
                 return await MonitorHeldEntityAsync(
-                        kind, read.Body, scope, target, acting, log, ct)
+                        kind, foreignId, read.Body, scope, target, log, ct)
                     .ConfigureAwait(false);
             case MonitoringProjector.EntityReading.NotHeld:
                 break;
@@ -121,7 +121,10 @@ public sealed partial class WhisparrSync
         }
 
         var added = await ContainedAsync(
-            () => acting.AddMonitored(composeWith, ct), target, log, ct).ConfigureAwait(false);
+            () => target.Instance.AddMonitoredEntityAsync(kind, foreignId, scope, composeWith, ct),
+            target,
+            log,
+            ct).ConfigureAwait(false);
 
         if (added is null)
         {
@@ -136,7 +139,7 @@ public sealed partial class WhisparrSync
 
         await RequestCatalogueReadAfterAddAsync(kind, added.Body, target, log, ct)
             .ConfigureAwait(false);
-        return await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
+        return await ReadBackMonitoredAsync(kind, foreignId, scope, target, log, ct)
             .ConfigureAwait(false);
     }
 
@@ -174,13 +177,14 @@ public sealed partial class WhisparrSync
     // An answer past the read bound keeps its own kind, which claims nothing about the change.
     private static async Task<EntityMonitoringView> ReadBackMonitoredAsync(
         WhisparrEntityKind kind,
+        string foreignId,
         MonitorScope scope,
         MonitoringTarget target,
-        KindActing acting,
         ILogger log,
         CancellationToken ct)
     {
-        var read = await ContainedAsync(() => acting.Held.ReadEntity(ct), target, log, ct)
+        var read = await ContainedAsync(
+            () => target.Instance.ReadEntityAsync(kind, foreignId, ct), target, log, ct)
             .ConfigureAwait(false);
 
         if (read is null)
@@ -209,7 +213,7 @@ public sealed partial class WhisparrSync
     private static bool ExpressesAScope(WhisparrEntityKind kind)
         => kind == WhisparrEntityKind.Studio;
 
-    private sealed record HeldEntity(HeldActing Acting, int EntityId, string Body);
+    private sealed record HeldEntity(int EntityId, string Body);
 
     // Held is null on a refusal, and Refusal then says why. Unidentified marks a refusal from
     // resolving the entity's own links rather than one from the instance.
@@ -235,8 +239,8 @@ public sealed partial class WhisparrSync
             return new HeldEntityReading(null, identity.Refusal, Unidentified: true);
         }
 
-        var acting = HeldActingFor(kind, target)(named);
-        var read = await ContainedAsync(() => acting.ReadEntity(ct), target, log, ct)
+        var read = await ContainedAsync(
+            () => target.Instance.ReadEntityAsync(kind, named, ct), target, log, ct)
             .ConfigureAwait(false);
         if (read is null)
         {
@@ -247,7 +251,7 @@ public sealed partial class WhisparrSync
         return answer.Reading == MonitoringProjector.EntityReading.Held
             && MonitoringProjector.EntityIdIn(read.Body) is { } entityId
                 ? new HeldEntityReading(
-                    new HeldEntity(acting, entityId, read.Body), MonitorRefusalKind.None)
+                    new HeldEntity(entityId, read.Body), MonitorRefusalKind.None)
                 : new HeldEntityReading(null, RefusalIn(answer));
     }
 
@@ -259,7 +263,7 @@ public sealed partial class WhisparrSync
         MonitoringTarget target,
         EntityIdentityPort identities,
         ILogger log,
-        Func<HeldActing, int, bool, CancellationToken, Task<EntityMonitoringView>> change,
+        Func<int, bool, CancellationToken, Task<EntityMonitoringView>> change,
         CancellationToken ct)
     {
         var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, log, ct)
@@ -268,7 +272,7 @@ public sealed partial class WhisparrSync
         return reading switch
         {
             { Held: { } held } => await change(
-                    held.Acting, held.EntityId, MonitoringProjector.MonitoredIn(held.Body), ct)
+                    held.EntityId, MonitoringProjector.MonitoredIn(held.Body), ct)
                 .ConfigureAwait(false),
             { Unidentified: true }
                 => EntityMonitoringView.Unidentified(kind, reading.Refusal, target.Source),
@@ -284,10 +288,10 @@ public sealed partial class WhisparrSync
     // instance reads it unprompted only on an add and on its daily refresh.
     private static async Task<MonitorResolution> MonitorHeldEntityAsync(
         WhisparrEntityKind kind,
+        string foreignId,
         string body,
         MonitorScope scope,
         MonitoringTarget target,
-        KindActing acting,
         ILogger log,
         CancellationToken ct)
     {
@@ -298,9 +302,10 @@ public sealed partial class WhisparrSync
 
         var wasMonitored = MonitoringProjector.MonitoredIn(body);
 
-        var atScope = MonitoringProjector.ScopeIn(kind, monitored: true, body) == scope;
+        var changesScope = ExpressesAScope(kind)
+            && MonitoringProjector.ScopeIn(kind, monitored: true, body) != scope;
 
-        if (wasMonitored && (atScope || acting.Held.SetScope is null))
+        if (wasMonitored && !changesScope)
         {
             // Nothing is sent, so the read in hand is the state.
             return new MonitorResolution(
@@ -314,11 +319,11 @@ public sealed partial class WhisparrSync
         }
 
         var sent = await ContainedAsync(
-                () => (wasMonitored, atScope, acting.Held) switch
+                () => (wasMonitored, changesScope) switch
                 {
-                    (true, _, { SetScope: { } setScope }) => setScope(entityId, scope, ct),
-                    (false, false, { MonitorAt: { } monitorAt }) => monitorAt(entityId, scope, ct),
-                    _ => acting.Held.SetMonitored(entityId, true, ct),
+                    (true, _) => target.Instance.SetStudioScopeAsync(entityId, scope, ct),
+                    (_, true) => target.Instance.MonitorStudioAtAsync(entityId, scope, ct),
+                    _ => target.Instance.SetEntityMonitoredAsync(kind, entityId, monitored: true, ct),
                 },
                 target,
                 log,
@@ -331,7 +336,7 @@ public sealed partial class WhisparrSync
         }
 
         // Classified from a read for the same reason the add branch is, stated at ReadBackMonitoredAsync.
-        var view = await ReadBackMonitoredAsync(kind, scope, target, acting, log, ct)
+        var view = await ReadBackMonitoredAsync(kind, foreignId, scope, target, log, ct)
             .ConfigureAwait(false);
 
         if (view.Refusal is not MonitorRefusalKind.None)

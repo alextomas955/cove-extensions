@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 using WhisparrApi = Whisparr5.Net.Api;
@@ -44,7 +45,7 @@ public sealed class TargetBudgetTests
     {
         using var budgets = new BudgetProbe();
 
-        await budgets.Client.ReadStudioAsync(SomeStudioIdentifier, TestCt);
+        await budgets.Client.ReadEntityAsync(WhisparrEntityKind.Studio, SomeStudioIdentifier, TestCt);
 
         Assert.False(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.RequestTimeout));
         Assert.True(budgets.AsksForAHandler<WhisparrApi.IStudioApi>(WhisparrTransport.LibraryReadTimeout));
