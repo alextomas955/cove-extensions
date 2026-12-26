@@ -36,7 +36,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
     // from before the write the drop followed, so it is not held.
     private int _dropped;
 
-    internal WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>? Held(
+    private WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>>? Held(
         WhisparrBinding binding, MetadataSource source, WhisparrEntityKind kind, string foreignId)
     {
         lock (_gate)
@@ -49,19 +49,6 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
                 && clock.GetUtcNow() - entry.HeldAt < Lifetime
                     ? entry.Answer
                     : null;
-        }
-    }
-
-    internal void Hold(
-        WhisparrBinding binding,
-        MetadataSource source,
-        WhisparrEntityKind kind,
-        string foreignId,
-        WhisparrAnswer<IReadOnlyList<WhisparrCatalogueScene>> answer)
-    {
-        lock (_gate)
-        {
-            _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), answer);
         }
     }
 
@@ -89,7 +76,7 @@ internal sealed class InstanceCatalogueCache(TimeProvider clock)
             {
                 if (_dropped == dropped)
                 {
-                    Hold(binding, source, kind, foreignId, answered);
+                    _held = (binding.Instance, source, kind, foreignId, clock.GetUtcNow(), answered);
                 }
             }
         }

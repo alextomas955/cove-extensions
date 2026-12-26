@@ -19,6 +19,7 @@ internal sealed class MissingEndpoints(
     WhisparrTargets targets,
     ProviderEndpointPort endpoints,
     MissingPagePlanner planner,
+    MissingSetReader sets,
     ILogger<MissingEndpoints> log)
 {
     internal const string CountRoute = "/entity/{kind}/{coveId}/missing/count";
@@ -132,7 +133,7 @@ internal sealed class MissingEndpoints(
 
         try
         {
-            return TypedResults.Ok(await planner.CountAsync(request, context, ct).ConfigureAwait(false));
+            return TypedResults.Ok(await sets.CountAsync(request, context, ct).ConfigureAwait(false));
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {

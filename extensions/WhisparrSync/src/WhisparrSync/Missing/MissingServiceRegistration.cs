@@ -13,6 +13,7 @@ internal static class MissingServiceRegistration
         services.AddSingleton<InstanceCatalogueCache>();
         services.AddScoped<OwnedScenePort>();
         services.AddScoped<MissingIdentityResolver>();
+        services.AddScoped<MissingSetReader>();
         services.AddScoped<MissingPagePlanner>();
         services.AddScoped<MissingEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();

@@ -31,7 +31,7 @@ internal sealed class SceneMarker(
     HeldSceneRows rows,
     AddDefaultsResolver adds,
     ProviderEndpointPort endpoints,
-    MissingPagePlanner planner,
+    MissingSetReader sets,
     InstanceCatalogueCache cache,
     ILogger<SceneMarker> log)
 {
@@ -275,7 +275,7 @@ internal sealed class SceneMarker(
             return null;
         }
 
-        // The planner takes the endpoint owned scenes are matched under from the provider, and reads
+        // The set reader takes the endpoint owned scenes are matched under from the provider, and reads
         // nothing from the provider itself for an entity carrying its own identifier. A library with
         // no metadata server set up therefore marks the same scenes as one with it.
         if (context.Provider is null)
@@ -301,7 +301,7 @@ internal sealed class SceneMarker(
 
         try
         {
-            return await planner.NarrowedSceneIdsAsync(request, context, ct).ConfigureAwait(false);
+            return await sets.NarrowedSceneIdsAsync(request, context, ct).ConfigureAwait(false);
         }
         catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
         {
