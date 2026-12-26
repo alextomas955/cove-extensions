@@ -146,6 +146,28 @@ public sealed class BulkMonitorJobTests
             (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
     }
 
+    // A dropped connection is no Whisparr that has stopped, so only a row of them ends the job.
+    [Fact]
+    public async Task AnAnswerBetweenLostOnesKeepsTheJobGoing()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var lost = new List<int>();
+        for (var number = 1; number <= 4; number++)
+        {
+            lost.Add(await host.AddStudioAsync($"{number:x8}-0000-4000-8000-000000000000"));
+        }
+
+        host.Whisparr.Answering = sent
+            => sent.Route.StartsWith("studio/0000000", StringComparison.Ordinal) ? WhisparrDouble.Lost() : null;
+
+        var progress = await host.RunSelectionAsync("unmonitor", [lost[0], lost[1], 1, lost[2], lost[3]]);
+
+        Assert.Equal("1 studio unmonitored, 4 failed.", progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Completed, host.Jobs.GetAllJobs()[^1].Status);
+        Assert.Equal(4, host.Whisparr.Requests.Select(sent => sent.Route).Distinct().Count(
+            route => route.StartsWith("studio/0000000", StringComparison.Ordinal)));
+    }
+
     [Theory]
     [InlineData("monitor", "1 studio monitored, then cancelled.")]
     [InlineData("searchAllMonitored", "Nothing was searched. The job was cancelled.")]
@@ -166,5 +188,21 @@ public sealed class BulkMonitorJobTests
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Json!["name"]?.GetValue<string>() == "StudiosSearch");
         Assert.DoesNotContain(
             host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "studio/" + Fourth));
+    }
+
+    [Fact]
+    public async Task ASearchCancelledOnceItIsSentSaysThatWhisparrCanStillStartIt()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: true);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.ToString() == "POST command"
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var progress = await host.RunSelectionAsync("searchAllMonitored", [1], stopping: stopping);
+
+        Assert.Single(host.Whisparr.Writes);
+        Assert.Equal("The job was cancelled. Whisparr can still start the search.", progress.Summaries[^1]);
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
     }
 }

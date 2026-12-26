@@ -1,7 +1,7 @@
 namespace WhisparrSync.Whisparr;
 
 /// <summary>One performer an instance names on a catalogue scene.</summary>
-public sealed record WhisparrCataloguePerformer(string ForeignId, string Name);
+internal sealed record WhisparrCataloguePerformer(string ForeignId, string Name);
 
 /// <summary>One scene of an entity's catalogue, as the connected instance holds it.</summary>
 /// <remarks>
@@ -12,7 +12,7 @@ public sealed record WhisparrCataloguePerformer(string ForeignId, string Name);
 /// metadata source issued. Null where the answer carried none.
 /// </para>
 /// </remarks>
-public sealed record WhisparrCatalogueScene(
+internal sealed record WhisparrCatalogueScene(
     string ProviderSceneId,
     string Title,
     string? ReleaseDate,
@@ -26,7 +26,7 @@ public sealed record WhisparrCatalogueScene(
     int? InstanceSceneId);
 
 /// <summary>Why an entity's catalogue could not be read from the instance.</summary>
-public enum WhisparrCatalogueRefusal
+internal enum WhisparrCatalogueRefusal
 {
     /// <summary>Nothing was refused.</summary>
     None,
@@ -53,7 +53,7 @@ public enum WhisparrCatalogueRefusal
 }
 
 /// <summary>What the instance answered when one entity's catalogue was asked for.</summary>
-public sealed record WhisparrEntityCatalogue(
+internal sealed record WhisparrEntityCatalogue(
     IReadOnlyList<WhisparrCatalogueScene>? Scenes, WhisparrCatalogueRefusal Refusal)
 {
     /// <summary>The scenes the instance lists, which may be none.</summary>

@@ -1,14 +1,13 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
-using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
@@ -61,7 +60,7 @@ internal enum AddedFilesLeft
 }
 
 /// <summary>The reflect-owned job's id and the scene walk one entity's run goes through.</summary>
-public static class ReflectOwnedJob
+internal static class ReflectOwnedJob
 {
     public const string JobId = "reflect-owned";
 
@@ -137,33 +136,7 @@ public static class ReflectOwnedJob
         "Some files were not linked: Cove could not create a hard link to them. Give the account "
         + "Cove runs as write access to those files.";
 
-    // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
-    // anonymous reader with zero rows and no error, so an entity holding files would read as empty.
-    internal static Task<ReflectOwnedRun> RunAsync(
-        WhisparrEntityKind kind,
-        int coveId,
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
-        IJobProgress? progress,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
-
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
-        {
-            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
-            {
-                return Untaken;
-            }
-
-            return await RunOneAsync(services, aimed, kind, coveId, progress, ct)
-                .ConfigureAwait(false);
-        });
-    }
-
-    // Takes an open services rather than opening its own scope: a selection is already inside one
-    // elevated to System.
+    // aimed is null where no instance is connected any more.
     //
     // The instance's declared roots are read once for the run. A list that could not be
     // established stops the run before a scene is read, because an import made without the
@@ -174,16 +147,18 @@ public static class ReflectOwnedJob
     // entry by the instance's own id for it, never by what the instance parses out of a file name.
     // A scene whose entry could not be moved into its folder attaches nothing, because an entry
     // recorded elsewhere would have its files copied rather than linked.
-    internal static async Task<ReflectOwnedRun> RunOneAsync(
+    internal static async Task<ReflectOwnedRun> RunAsync(
         IServiceProvider services,
-        EntityLinkAiming aimed,
+        EntityLinkAiming? aimed,
         WhisparrEntityKind kind,
         int coveId,
         IJobProgress? progress,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(aimed);
+        if (aimed is null)
+        {
+            return Untaken;
+        }
 
         var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
             .ReadAsync(ct).ConfigureAwait(false);
@@ -224,76 +199,70 @@ public static class ReflectOwnedJob
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
+            return tally.Total with { Ending = RunEnding.Cancelled };
         }
         catch (WhisparrStoppedAnsweringException)
         {
-            return tally.Total with { Outcome = ReflectOwnedRunOutcome.StoppedAnswering };
+            return tally.Total with { Ending = RunEnding.StoppedAnswering };
         }
 
         return anyFolder && !anyScene ? tally.Total with { NoIdentifiedScene = true } : tally.Total;
     }
 
-    // Runs as System for the reason an entity's run does. A scene naming no file is placed by the
-    // folder its first file sits in, as an entity's run places it. No catalogue read is waited for: the
-    // instance already holds the scene's entry or it does not, and the run says which.
-    // answered is told each scene Whisparr's answers settled, and whether Whisparr took its files or
-    // already records them in the tree. A scene it is not told of can be tried again.
-    internal static Task<ReflectOwnedRun> RunScenesAsync(
+    // A scene naming no file is placed by the folder its first file sits in, as an entity's run places
+    // it. No catalogue read is waited for: the instance already holds the scene's entry or it does not,
+    // and the run says which. answered is told each scene Whisparr's answers settled, and whether
+    // Whisparr took its files or already records them in the tree. A scene it is not told of can be
+    // tried again.
+    internal static async Task<ReflectOwnedRun> RunScenesAsync(
         IReadOnlyList<SceneToLink> linking,
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+        IServiceProvider services,
+        EntityLinkAiming? aimed,
         Action<SceneToLink, bool> answered,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
-
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        if (aimed is null)
         {
-            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            return Untaken;
+        }
+
+        var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+            .ReadAsync(ct).ConfigureAwait(false);
+        if (instanceRoots is null)
+        {
+            return RootsUnread;
+        }
+
+        var cards = services.GetRequiredService<LibraryCardIdentityPort>();
+        var total = new LinkTally();
+        foreach (var scene in linking)
+        {
+            var tally = new LinkTally();
+            bool isAnswered;
+            try
             {
-                return Untaken;
+                aimed.Unanswered.ThrowIfStopped();
+                isAnswered = await LinkSceneAsync(aimed, instanceRoots, cards, scene, tally, ct)
+                    .ConfigureAwait(false);
             }
-
-            var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
-                .ReadAsync(ct).ConfigureAwait(false);
-            if (instanceRoots is null)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                return RootsUnread;
-            }
-
-            var cards = services.GetRequiredService<LibraryCardIdentityPort>();
-            var total = new LinkTally();
-            foreach (var scene in linking)
-            {
-                var tally = new LinkTally();
-                bool isAnswered;
-                try
-                {
-                    aimed.Unanswered.ThrowIfStopped();
-                    isAnswered = await LinkSceneAsync(aimed, instanceRoots, cards, scene, tally, ct)
-                        .ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested)
-                {
-                    total.Add(tally.Total);
-                    return total.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled };
-                }
-                catch (WhisparrStoppedAnsweringException)
-                {
-                    return total.Total with { Outcome = ReflectOwnedRunOutcome.StoppedAnswering };
-                }
-
                 total.Add(tally.Total);
-                if (isAnswered)
-                {
-                    answered(scene, tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
-                }
+                return total.Total with { Ending = RunEnding.Cancelled };
+            }
+            catch (WhisparrStoppedAnsweringException)
+            {
+                return total.Total with { Ending = RunEnding.StoppedAnswering };
             }
 
-            return total.Total;
-        });
+            total.Add(tally.Total);
+            if (isAnswered)
+            {
+                answered(scene, tally.Total is { FilesAttached: > 0, FilesRefused: 0 });
+            }
+        }
+
+        return total.Total;
     }
 
     // False where Whisparr gave no answer that says what it did with the scene.
@@ -347,19 +316,18 @@ public static class ReflectOwnedJob
         yield return path;
     }
 
-    // Runs as System for the reason an entity's run does. Each scene whose file Cove added after the
-    // stored mark goes through the hand-over one scene's run gives it, in the order Cove added the
-    // files. The mark moves after each page Whisparr answered for in full, so a stop keeps what was
-    // linked and the next run starts after it. A file whose scene's answer could not be read stops
-    // the run with the mark just before that file, so the next run tries it again. The run after the
-    // third scan to stop at the same scene steps past it with one log line, so one scene Whisparr
-    // always fails on does not hold back every file after it. Where Whisparr gave no answer about the
-    // library path the file is in, the scans are counted for that path, and the run that steps past
-    // it does so for every file under it. afterScan is false for a run that only a video's update
-    // started, and such a run adds nothing to that count: many of them can fail within one short
-    // outage. A save that turned the setting off while the run went is not undone:
-    // the mark only moves where one is stored. Left is why files after the mark remain,
-    // null where none do.
+    // Each scene whose file Cove added after the stored mark goes through the hand-over one scene's
+    // run gives it, in the order Cove added the files. The mark moves after each page Whisparr
+    // answered for in full, so a stop keeps what was linked and the next run starts after it. A file
+    // whose scene's answer could not be read stops the run with the mark just before that file, so
+    // the next run tries it again. The run after the third scan to stop at the same scene steps past
+    // it with one log line, so one scene Whisparr always fails on does not hold back every file
+    // after it. Where Whisparr gave no answer about the library path the file is in, the scans are
+    // counted for that path, and the run that steps past it does so for every file under it.
+    // afterScan is false for a run that only a video's update started, and such a run adds nothing
+    // to that count: many of them can fail within one short outage. A save that turned the setting
+    // off while the run went is not undone: the mark only moves where one is stored. Left is why
+    // files after the mark remain, null where none do.
     //
     // After the files, the run hands over the scenes Cove identified since it last read Cove's
     // identifier rows, so a file an earlier run passed with no identifier is linked. It reads up to
@@ -372,80 +340,73 @@ public static class ReflectOwnedJob
     // Two saves at once can commit their rows out of number order. So where Cove holds rows the run
     // has not read, it waits after reading the last one, and a lower row still being saved at that
     // moment is there when either pass reads identifiers.
-    internal static Task<(ReflectOwnedRun Run, AddedFilesLeft? Left)> RunAddedFilesAsync(
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<EntityLinkAiming?>> aiming,
+    internal static async Task<(ReflectOwnedRun Run, AddedFilesLeft? Left)> RunAddedFilesAsync(
+        IServiceProvider services,
+        Func<CancellationToken, Task<EntityLinkAiming?>> aiming,
         int pageSize,
         bool afterScan,
         Action<int> readingThrough,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
-        ArgumentNullException.ThrowIfNull(readingThrough);
-
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        var options = services.GetRequiredService<OptionsWriter>();
+        if ((await options.LoadAsync(ct).ConfigureAwait(false)).LinkAfterScan
+                is not { } after
+            || await aiming(ct).ConfigureAwait(false) is not { } aimed)
         {
-            var options = services.GetRequiredService<OptionsWriting>();
-            if ((await options.Store.LoadAsync(ct).ConfigureAwait(false)).LinkAfterScan
-                    is not { } after
-                || await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
+            return (Untaken, null);
+        }
+
+        var lastRow = await services.GetRequiredService<LibraryCardIdentityPort>()
+            .LastIdentifierRowAsync(ct).ConfigureAwait(false);
+        readingThrough(lastRow);
+        if (after.IdentifiedAfterRow is null)
+        {
+            await StartIdentifiedAtAsync(options, lastRow, ct).ConfigureAwait(false);
+        }
+
+        var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
+            .ReadAsync(ct).ConfigureAwait(false);
+        if (instanceRoots is null)
+        {
+            return (RootsUnread, null);
+        }
+
+        var tally = new LinkTally();
+        var scenes = new SceneTreeLinking(
+            aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
+        var linking = new AddedFilesLinking(
+            services.GetRequiredService<LibraryCardIdentityPort>(),
+            aimed,
+            scenes,
+            tally,
+            [],
+            [],
+            afterScan);
+
+        try
+        {
+            if (after.IdentifiedAfterRow is not { } readRow || readRow < lastRow)
             {
-                return (Untaken, null);
-            }
-
-            var lastRow = await services.GetRequiredService<LibraryCardIdentityPort>()
-                .LastIdentifierRowAsync(ct).ConfigureAwait(false);
-            readingThrough(lastRow);
-            if (after.IdentifiedAfterRow is null)
-            {
-                await StartIdentifiedAtAsync(options, lastRow, ct).ConfigureAwait(false);
-            }
-
-            var instanceRoots = await services.GetRequiredService<ReportedRootPort>()
-                .ReadAsync(ct).ConfigureAwait(false);
-            if (instanceRoots is null)
-            {
-                return (RootsUnread, null);
-            }
-
-            var tally = new LinkTally();
-            var scenes = new SceneTreeLinking(
-                aimed.Link, instanceRoots, acts: true, aimed.Tree, tally, aimed.ReadFile);
-            var linking = new AddedFilesLinking(
-                services.GetRequiredService<LibraryCardIdentityPort>(),
-                aimed,
-                scenes,
-                tally,
-                [],
-                [],
-                afterScan);
-
-            try
-            {
-                if (after.IdentifiedAfterRow is not { } readRow || readRow < lastRow)
-                {
-                    await Task.Delay(
-                            IdentifierSaveAllowance, services.GetRequiredService<TimeProvider>(), ct)
-                        .ConfigureAwait(false);
-                }
-
-                var left = await LinkAddedPagesAsync(services, linking, after, pageSize, ct)
+                await Task.Delay(
+                        IdentifierSaveAllowance, services.GetRequiredService<TimeProvider>(), ct)
                     .ConfigureAwait(false);
-                if (left is not AddedFilesLeft.UnreadAnswer)
-                {
-                    left = await LinkIdentifiedPagesAsync(
-                            services, linking, after, lastRow, pageSize, ct)
-                        .ConfigureAwait(false) ?? left;
-                }
+            }
 
-                return (tally.Total, left);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            var left = await LinkAddedPagesAsync(services, linking, after, pageSize, ct)
+                .ConfigureAwait(false);
+            if (left is not AddedFilesLeft.UnreadAnswer)
             {
-                return (tally.Total with { Outcome = ReflectOwnedRunOutcome.Cancelled }, null);
+                left = await LinkIdentifiedPagesAsync(
+                        services, linking, after, lastRow, pageSize, ct)
+                    .ConfigureAwait(false) ?? left;
             }
-        });
+
+            return (tally.Total, left);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return (tally.Total with { Ending = RunEnding.Cancelled }, null);
+        }
     }
 
     // What both passes of one run share. HandedOver is the videos either has handed over. SteppedPast
@@ -470,7 +431,7 @@ public static class ReflectOwnedJob
         int pageSize,
         CancellationToken ct)
     {
-        var options = services.GetRequiredService<OptionsWriting>();
+        var options = services.GetRequiredService<OptionsWriter>();
 
         for (var page = 0; page < AddedFilePagesPerRun; page++)
         {
@@ -522,7 +483,7 @@ public static class ReflectOwnedJob
         int pageSize,
         CancellationToken ct)
     {
-        var options = services.GetRequiredService<OptionsWriting>();
+        var options = services.GetRequiredService<OptionsWriter>();
 
         for (var page = 0; page < AddedFilePagesPerRun; page++)
         {
@@ -578,9 +539,8 @@ public static class ReflectOwnedJob
 
     // Before the first run the file position is still the moment the setting was turned on.
     private static async Task StartIdentifiedAtAsync(
-        OptionsWriting options, int lastRow, CancellationToken ct)
-        => await options.Gate.MutateAsync(
-            options.Store,
+        OptionsWriter options, int lastRow, CancellationToken ct)
+        => await options.MutateAsync(
             stored => stored.LinkAfterScan is { IdentifiedAfterRow: null } mark
                 ? stored with
                 {
@@ -592,9 +552,8 @@ public static class ReflectOwnedJob
     // Moves the row position and its count of failed runs, and keeps the rest of the stored mark. A
     // setting turned off and on again while the run went holds no row, and keeps none.
     private static async Task AdvanceIdentifiedAsync(
-        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
-        => await options.Gate.MutateAsync(
-            options.Store,
+        OptionsWriter options, LinkAfterScanMark reached, CancellationToken ct)
+        => await options.MutateAsync(
             stored => stored.LinkAfterScan is { } mark
                 && mark.IdentifiedAfterRow <= reached.IdentifiedAfterRow
                 ? stored with
@@ -673,9 +632,8 @@ public static class ReflectOwnedJob
     // Moves the file position and its count of failed runs, and keeps the rest of the stored mark.
     // A move to the same file keeps a stored count of failed runs, so each failing run can record it.
     private static async Task AdvanceMarkAsync(
-        OptionsWriting options, LinkAfterScanMark reached, CancellationToken ct)
-        => await options.Gate.MutateAsync(
-            options.Store,
+        OptionsWriter options, LinkAfterScanMark reached, CancellationToken ct)
+        => await options.MutateAsync(
             stored => stored.LinkAfterScan is { } mark
                 && (mark.AddedAtUtc, mark.FileId).CompareTo((reached.AddedAtUtc, reached.FileId)) <= 0
                 ? stored with
@@ -762,15 +720,6 @@ public static class ReflectOwnedJob
         return (Untaken, unread ? remoteId : null);
     }
 
-    // Counts, never a list of folders: the line must not grow with the entity, and it would put
-    // filesystem paths in a durable place nothing needs them in.
-    internal static string SummaryOf(ReflectOwnedRun run)
-    {
-        ArgumentNullException.ThrowIfNull(run);
-
-        return LineFor(run);
-    }
-
     internal static string SummaryOf(ReflectOwnedRun run, AddedFilesLeft? left)
         => SummaryOf(run) + left switch
         {
@@ -781,14 +730,15 @@ public static class ReflectOwnedJob
                 nameof(left), left, "This reason has no sentence written down for it."),
         };
 
+    // Counts, never a list of folders: the line must not grow with the entity, and it would put
+    // filesystem paths in a durable place nothing needs them in.
+    //
     // Read by the entity's own enqueued run and by a selection's linking step alike, so a selection
     // cannot report a run in different words from a click.
     // A run that reached the instance for nothing leads with why instead of its counts: two zeros
     // read as a clean pass over every folder.
-    internal static string LineFor(ReflectOwnedRun run)
+    internal static string SummaryOf(ReflectOwnedRun run)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
             && run.FoldersRefused == 0
@@ -799,7 +749,7 @@ public static class ReflectOwnedJob
             && run.PerformersListed == 0;
         if (didNothing && reasons.Length > 0)
         {
-            return SummaryCounts.AfterASentence(reasons, EndingOf(run));
+            return SummaryCounts.AfterASentence(reasons, run.Ending);
         }
 
         var counts = CountsIn(run);
@@ -833,16 +783,8 @@ public static class ReflectOwnedJob
             "performer listed in Whisparr",
             "performers listed in Whisparr");
 
-        return SummaryCounts.Closed(counts, EndingOf(run));
+        return SummaryCounts.Closed(counts, run.Ending);
     }
-
-    private static RunEnding EndingOf(ReflectOwnedRun run)
-        => run.Outcome switch
-        {
-            ReflectOwnedRunOutcome.Cancelled => RunEnding.Cancelled,
-            ReflectOwnedRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
-        };
 
     // One figure for a name in place, whether this run made it or found it from an earlier one.
     private static int LinkedIn(ReflectOwnedRun run) => run.LinksMade + run.LinksAlreadyThere;
@@ -936,8 +878,6 @@ public static class ReflectOwnedJob
     // root it could not address.
     internal static string SentenceFor(FolderAddressRefusal refusal, bool anythingLinked)
     {
-        ArgumentNullException.ThrowIfNull(refusal);
-
         if (!string.IsNullOrWhiteSpace(refusal.CoveRoot))
         {
             return "Nothing under " + refusal.CoveRoot + " was linked: "
@@ -990,18 +930,10 @@ public static class ReflectOwnedJob
                 "This refusal has no sentence written down for it."),
         };
 
-    // The counts are the one place the run status can say that a completed run left something undone.
-    // Called before the summary, because the host clears a summary when a unit starts.
-    internal static void ReportUnfinished(IJobProgress progress)
-    {
-        using var unit = progress.StartUnit("linking");
-        unit.Complete(JobUnitOutcome.Failed);
-    }
-
     // Stands for a run that reached no scene for any reason. A reason a reader can act on rides on
     // the record rather than on this instance.
     internal static ReflectOwnedRun Untaken { get; } =
-        new(ReflectOwnedRunOutcome.Completed, 0, 0);
+        new(RunEnding.Reached, 0, 0);
 
     // The instance's declared roots could not be read, so nothing was handed over: an import made
     // without the comparison copies the bytes in full rather than linking them.

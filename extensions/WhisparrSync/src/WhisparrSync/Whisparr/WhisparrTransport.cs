@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Whisparr5.Net;
 using Whisparr5.Net.Client;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -54,11 +55,8 @@ internal sealed class WhisparrTransport(
     // Checked before any request, so a file: or ftp: address is refused rather than handed to a
     // handler that would act on it.
     internal static bool IsAddressable(Uri address)
-    {
-        ArgumentNullException.ThrowIfNull(address);
-        return address.IsAbsoluteUri
+        => address.IsAbsoluteUri
             && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
-    }
 
     // One handler for each of the two clients, however many addresses are asked: the address, the key
     // and the time limit are a setting a person edits, so each request brings its own.

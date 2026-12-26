@@ -149,6 +149,7 @@ internal static class WhisparrBodyProjector
     internal static PerformerEditorResource TrackHeldPerformer(int entityId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: true,
@@ -217,8 +218,6 @@ internal static class WhisparrBodyProjector
     internal static JsonObject? MovedSceneFolder(
         JsonObject held, string instanceRoot, string? entityFolderPath)
     {
-        ArgumentNullException.ThrowIfNull(held);
-
         if (WhisparrPayloadReader.Text(held, "path") is not { Length: > 0 } heldPath)
         {
             return null;
@@ -250,7 +249,6 @@ internal static class WhisparrBodyProjector
     // monitored flags are the ones that would make the instance want a performer's scenes.
     internal static PerformerEditorResource ListPerformers(IReadOnlyList<int> performerIds)
     {
-        ArgumentNullException.ThrowIfNull(performerIds);
         ArgumentOutOfRangeException.ThrowIfZero(performerIds.Count);
 
         return new PerformerEditorResource(
@@ -298,7 +296,6 @@ internal static class WhisparrBodyProjector
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(idsProperty);
-        ArgumentNullException.ThrowIfNull(entityIds);
         ArgumentOutOfRangeException.ThrowIfZero(entityIds.Count);
         foreach (var entityId in entityIds)
         {
@@ -375,6 +372,7 @@ internal static class WhisparrBodyProjector
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: monitored,
@@ -398,7 +396,6 @@ internal static class WhisparrBodyProjector
     private static void Require(string foreignId, AddDefaults defaults)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
-        ArgumentNullException.ThrowIfNull(defaults);
         ArgumentException.ThrowIfNullOrWhiteSpace(defaults.RootFolderPath);
         ArgumentOutOfRangeException.ThrowIfLessThan(defaults.QualityProfileId, 1);
     }

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
 
@@ -68,7 +69,7 @@ public sealed class ReflectOwnedPlannerTests
     public void EveryCountOfAPartIsInTheTotalOfTheRun()
     {
         var part = new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed,
+            RunEnding.Reached,
             FoldersAttached: 1,
             FoldersRefused: 2,
             FoldersNotAddressed: 3,
@@ -111,8 +112,8 @@ public sealed class ReflectOwnedPlannerTests
         => Assert.Equal(
             "4 imported by Whisparr, then cancelled.",
             ReflectOwnedJob.SummaryOf(
-                new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 1, 0, FilesAttached: 4)
-                    .Plus(new ReflectOwnedRun(ReflectOwnedRunOutcome.Cancelled, 0, 0))));
+                new ReflectOwnedRun(RunEnding.Reached, 1, 0, FilesAttached: 4)
+                    .Plus(new ReflectOwnedRun(RunEnding.Cancelled, 0, 0))));
 
     // Every scene in a library folder that Cove cannot write in meets the same refusal.
     [Fact]

@@ -5,6 +5,7 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Import;
@@ -163,8 +164,6 @@ internal sealed class CoveLibraryPort(
     public async Task<int> DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(superseded);
-
         // Tracked, because these rows are about to be written. The set is one item's files.
         var held = await db.Set<VideoFile>()
             .Where(file => file.VideoId == videoId)
@@ -211,8 +210,6 @@ internal sealed class CoveLibraryPort(
     /// </remarks>
     public async Task StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(fileIds);
-
         var paths = await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(file => fileIds.Contains(file.Id))

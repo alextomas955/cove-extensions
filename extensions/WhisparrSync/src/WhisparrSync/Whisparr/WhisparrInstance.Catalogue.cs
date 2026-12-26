@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -9,6 +10,9 @@ namespace WhisparrSync.Whisparr;
 // draws from it, and which of a batch it records a file for.
 internal sealed partial class WhisparrInstance
 {
+    // What a read of the works of one studio or performer is about.
+    internal const string EntityScenes = "the scenes of a studio or performer";
+
     // How many scenes one works answer may list. A row can be a few bytes, so the byte bound alone
     // would still admit millions of projected scenes.
     internal const int MaxCatalogueScenes = 100_000;
@@ -60,7 +64,7 @@ internal sealed partial class WhisparrInstance
 
         if (!response.IsSuccessStatusCode)
         {
-            WhisparrSyncLog.WorksReadContained(log, $"answered {(int)response.StatusCode}");
+            NoUsableAnswer(EntityScenes, $"answered {(int)response.StatusCode}");
             return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
         }
 
@@ -91,7 +95,7 @@ internal sealed partial class WhisparrInstance
             catch (JsonException failure)
             {
                 // Not a list of rows at all, which establishes nothing about the catalogue.
-                WhisparrSyncLog.WorksReadContained(log, WhisparrSyncLog.Classify(failure));
+                NoUsableAnswer(EntityScenes, WhisparrSyncLog.Classify(failure));
                 return WhisparrEntityCatalogue.Refused(WhisparrCatalogueRefusal.NotReached);
             }
             catch (AnswerTooLargeException)
@@ -129,8 +133,6 @@ internal sealed partial class WhisparrInstance
     public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldEntitiesAsync(
         WhisparrEntityKind kind, IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(foreignIds);
-
         if (foreignIds.Count == 0)
         {
             return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
@@ -158,8 +160,6 @@ internal sealed partial class WhisparrInstance
     public async Task<IReadOnlyDictionary<string, WhisparrHeldCard>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(foreignIds);
-
         if (foreignIds.Count == 0)
         {
             return new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);

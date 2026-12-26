@@ -109,9 +109,9 @@ dotnet_diagnostic.IDE0060.severity = error
 # flowing and satisfies the rule.
 dotnet_diagnostic.CA1031.severity = warning
 
-# Sonar's C# rules run as a build-time analyzer (see Directory.Build.targets). Four of its rules are
-# turned off here, each because it was measured against this tree and found not to earn its keep. The
-# rest are on and their findings were fixed rather than silenced.
+# Sonar's C# rules run as a build-time analyzer (see Directory.Build.targets). Each rule set to none
+# below was measured against this tree and buys nothing here. The rest are on, and their findings were
+# fixed rather than silenced.
 #
 # S125 (remove commented-out code) fired 4 times, all FALSE: every hit is explanatory prose that
 # happens to contain code-like tokens (`i++`, `->`, `$$title`). Rewriting those sentences to satisfy a
@@ -134,6 +134,10 @@ dotnet_diagnostic.S2325.severity = none
 # return. A Where/FirstOrDefault rewrite loses the early return and adds an enumerator chain for no
 # gain.
 dotnet_diagnostic.S3267.severity = none
+#
+# S3871 (make exceptions public) is for a library whose callers catch them. No other assembly calls an
+# extension: Cove makes the entry class and nothing else, so its exceptions are internal types.
+dotnet_diagnostic.S3871.severity = none
 #
 # S3776 (cognitive complexity), S107 (too many parameters) and S9129 (combine Include chains) take
 # parameters, so the analyzer leaves them off by default while SonarCloud runs them. They are on here

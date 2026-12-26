@@ -12,7 +12,7 @@ namespace WhisparrSync.Missing;
 /// carried no row or the row carried nothing usable. <c>HasFile</c> is the row's own
 /// <c>hasFile</c> flag. <c>FileName</c> is where the file it holds sits under <c>Path</c>.
 /// </remarks>
-public sealed record SceneOnInstance(
+internal sealed record SceneOnInstance(
     MissingSceneState State,
     int? InstanceId,
     string? Path = null,
@@ -27,8 +27,6 @@ internal static class SceneRowProjector
     // differently.
     internal static SceneOnInstance ReadRow(WhisparrResponse answered)
     {
-        ArgumentNullException.ThrowIfNull(answered);
-
         // The per-scene route answers a held scene and an unheld one alike with a list, so a
         // not-found here is the instance stating an absence rather than declining to answer.
         if (answered.StatusCode == 404)

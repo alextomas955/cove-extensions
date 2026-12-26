@@ -8,8 +8,7 @@ namespace WhisparrSync.Connection;
 /// </summary>
 internal sealed class ConnectionTestRunner(
     ConnectionTester tester,
-    OptionsStore options,
-    OptionsWriteGate gate,
+    OptionsWriter options,
     CredentialPort credentials,
     TimeProvider clock)
 {
@@ -29,10 +28,7 @@ internal sealed class ConnectionTestRunner(
         // Compared against the address stored when the gate is held, not the one read earlier: a
         // settings save committed while the probe was in flight may have moved it, and this result
         // then describes an instance the row no longer names.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            options,
-            credentials,
+        await options.MutateCheckingAddressAsync(
             address,
             (stored, stillThere) => stillThere && stored.Connection is { } connection
                 ? stored with { Connection = connection with { LastReachableAtUtc = reachableAt } }
@@ -71,10 +67,7 @@ internal sealed class ConnectionTestRunner(
         // may have committed to the same record while the instance was being asked. Where that
         // writer moved the address, none of the readings is applied: the view still reports
         // the probe that was actually made, and it is only the record that is withheld.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            options,
-            credentials,
+        await options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => stillThere
                 ? fresh with { Connection = Recording(fresh.ConnectionOrNew(now)) }

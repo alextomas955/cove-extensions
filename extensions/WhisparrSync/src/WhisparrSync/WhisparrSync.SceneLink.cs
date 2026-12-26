@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
@@ -15,31 +17,30 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapSceneLinkEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapSceneLinkEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(SceneLinkFileRoute,
+        endpoints.MapPost("/scene/{coveId}/link-file",
             (int coveId, ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
-             LibraryCardIdentityPort sceneCards, BackgroundWork work, CancellationToken ct)
+             LibraryCardIdentityPort sceneCards, JobQueue jobs, CancellationToken ct)
                 => LinkSceneFileAsync(
-                    coveId, principal, whisparr, sceneCards, work, ct))
+                    coveId, principal, whisparr, sceneCards, jobs, ct))
             .WithName("WhisparrSyncLinkSceneFile")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
     // The identifier is resolved here, in the caller's own scope, so a scene the caller cannot see
     // starts no run. The run itself acts as System.
-    private async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<SceneLinkEnqueued>, Accepted<SceneLinkEnqueued>, BadRequest, ForbiddenProblem>>
         LinkSceneFileAsync(
             int coveId,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             LibraryCardIdentityPort sceneCards,
-            BackgroundWork work,
+            JobQueue jobs,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -69,7 +70,7 @@ public sealed partial class WhisparrSync
         return TypedResults.Accepted(
             (string?)null,
             new SceneLinkEnqueued(
-                await EnqueueSceneLinkAsync(work, sceneCards, coveId, remoteId, ct)
+                await EnqueueSceneLinkAsync(jobs, sceneCards, coveId, remoteId, ct)
                     .ConfigureAwait(false),
                 SceneRefusalKind.None));
 
@@ -78,20 +79,18 @@ public sealed partial class WhisparrSync
 
     // Exclusive for the reason an entity's run is: the scene's folder can also be built by a run
     // for its studio or one of its performers.
-    private async Task<string> EnqueueSceneLinkAsync(
-        BackgroundWork work, LibraryCardIdentityPort sceneCards, int coveId, string remoteId,
+    private static async Task<string> EnqueueSceneLinkAsync(
+        JobQueue jobs, LibraryCardIdentityPort sceneCards, int coveId, string remoteId,
         CancellationToken ct)
     {
-        var (jobs, scopes, _) = work;
         var scene = await sceneCards.TitleOfAsync(coveId, ct).ConfigureAwait(false)
             is { Length: > 0 } title
             ? title
             : "one scene";
 
-        return jobs.Enqueue(
-            OwnJobTypePrefix + ReflectOwnedJob.JobId,
-            $"[{Name}] Link my file, {scene}",
-            (progress, ct) => RunSceneLinkAsync(new SceneToLink(coveId, remoteId), scopes, progress, ct),
-            exclusive: true);
+        return jobs.Enqueue<LinkSceneFileJob>(
+            ReflectOwnedJob.JobId,
+            $"Link my file, {scene}",
+            (job, progress, runCt) => job.RunAsync(new SceneToLink(coveId, remoteId), progress, runCt));
     }
 }

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Providers;
@@ -80,8 +81,6 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(request);
-
         var answered = await AskAsync(CountQuery, Scope(request), ct).ConfigureAwait(false);
         return answered is { } data && data.TryGetProperty("queryScenes", out var result)
             ? ProviderLookup.Number(result, "count")
@@ -93,16 +92,12 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     // as whichever the provider returned first.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(aliases);
-
-        return await ProviderLookup.FirstDecidedAsync(
+        => await ProviderLookup.FirstDecidedAsync(
             name,
             aliases,
             candidate => kind == WhisparrEntityKind.Performer
                 ? PerformerByNameAsync(candidate, ct)
                 : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
-    }
 
     // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
     // is the count beside the rows and never the rows themselves.

@@ -11,13 +11,10 @@ namespace WhisparrSync.Scene;
 internal static class CommandProjector
 {
     internal static int? IdIn(WhisparrResponse answer)
-    {
-        ArgumentNullException.ThrowIfNull(answer);
-        return answer.Outcome() is MonitorRefusalKind.None
+        => answer.Outcome() is MonitorRefusalKind.None
             && WhisparrPayloadReader.ObjectIn(answer.Body) is { } command
                 ? WhisparrPayloadReader.PositiveId(command)
                 : null;
-    }
 
     // Confirms only that the instance holds the command. It says nothing about progress and
     // nothing about anything having been downloaded.

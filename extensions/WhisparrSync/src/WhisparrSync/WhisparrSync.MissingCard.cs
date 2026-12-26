@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -18,36 +20,33 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapMissingCardEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapMissingCardEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(MissingSceneMonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
              MissingEntryAccess entry, CancellationToken ct)
                 => MonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncMonitorMissingScene")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(MissingSceneUnmonitorRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor",
             ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
              MissingEntryAccess entry, CancellationToken ct)
                 => UnmonitorMissingSceneAsync(scene, principal, authz, whisparr, entry, ct))
             .WithName("WhisparrSyncUnmonitorMissingScene")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
-        endpoints.MapPost(MissingSceneSearchRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/search",
             ([AsParameters] MissingSceneRoute addressed, ICurrentPrincipalAccessor principal,
              [FromServices] IAuthorizationService authz, WhisparrAccess whisparr,
              [FromServices] InstanceCatalogueCache cache, CancellationToken ct)
                 => SearchMissingSceneAsync(addressed, principal, authz, whisparr, cache, ct))
             .WithName("WhisparrSyncSearchMissingScene")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
@@ -64,12 +63,11 @@ public sealed partial class WhisparrSync
     {
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
-        var (_, cache, work, _) = entry;
-        var (_, scopes, _) = work;
+        var cache = entry.Cache;
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -110,7 +108,10 @@ public sealed partial class WhisparrSync
 
         // The catalogue named no row for this scene, which is what the add registers.
         var defaults = await ReadAddDefaultsAsync(
-            target, log, EntityRootThrough(scopes, target, FilesOfEntity(owning, coveId)), ct)
+            target,
+            log,
+            entry.Roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(owning, coveId)),
+            ct)
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
@@ -121,12 +122,8 @@ public sealed partial class WhisparrSync
             });
         }
 
-        var added = await ContainedAsync(
-            () => AddPastDateGateAsync(
-                target.Instance, providerSceneId, monitored: true, composeWith, ct),
-            target,
-            log,
-            ct).ConfigureAwait(false);
+        var added = await target.Registrar(log)
+            .AddAsync(providerSceneId, monitored: true, composeWith, ct).ConfigureAwait(false);
 
         // An add can give the instance a row the held copy does not list, and one whose answer did
         // not arrive may still have landed, so the next read reaches the instance.
@@ -149,7 +146,7 @@ public sealed partial class WhisparrSync
         var (kind, coveId, providerSceneId) = scene;
         var route = new EntityRoute(kind, coveId);
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -196,7 +193,7 @@ public sealed partial class WhisparrSync
             CancellationToken ct)
     {
         var (owning, coveId, providerSceneId) = scene;
-        var (_, cache, _, resolver) = entry;
+        var (_, _, _, cache, resolver) = entry;
 
         // Resolved as the tab resolves it, by name where the library stores no identifier. An entity
         // neither way identified has no catalogue to hold a row in, so the add is what registers the
@@ -211,7 +208,7 @@ public sealed partial class WhisparrSync
         }
 
         var answered = await InstanceCatalogueCache.ReadUnheldAsync(
-            target.Instance, owning, foreignId, log, ct).ConfigureAwait(false);
+            target.Binding, target.Instance, owning, foreignId, log, ct).ConfigureAwait(false);
         if (answered.Scenes is not { } scenes)
         {
             // An instance holding no entry for the entity holds no row for a scene under it, which
@@ -269,7 +266,7 @@ public sealed partial class WhisparrSync
         var route = new EntityRoute(kind, coveId);
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }

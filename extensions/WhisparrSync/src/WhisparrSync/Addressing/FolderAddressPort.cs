@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
@@ -18,7 +19,7 @@ internal sealed record FolderAddressTarget(
 /// Exactly one of InstancePath and Refusal is non-null. CoveRoot is blank where the folder sits
 /// under no library root, and is carried either way so a run can report one line per root.
 /// </remarks>
-public sealed record AddressedFolder(
+internal sealed record AddressedFolder(
     string? InstancePath,
     FolderAgreementRefusal? Refusal,
     string CoveRoot,
@@ -116,7 +117,6 @@ internal sealed class FolderAddressPort(
     public async Task<AddressedFolder> AddressAsync(
         FolderAddressTarget target, string folder, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
         // The most specific root: the tail is taken below it, so a shallower one gives a tail
@@ -159,7 +159,6 @@ internal sealed class FolderAddressPort(
     public async Task<AddressedFolder> ProbeSuppliedRootAsync(
         FolderAddressTarget target, string coveRoot, string supplied, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(supplied);
 
@@ -188,7 +187,6 @@ internal sealed class FolderAddressPort(
     public async Task<AddressedFolder> AgreedRootAsync(
         FolderAddressTarget target, string coveRoot, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
         var stated = await StatedForAsync(coveRoot, ct).ConfigureAwait(false);
@@ -208,9 +206,6 @@ internal sealed class FolderAddressPort(
     public async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(
         FolderAddressTarget target, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(coveRoots);
-
         var agreed = new List<AddressedFolder>(coveRoots.Count);
         var answers = true;
         foreach (var coveRoot in coveRoots)
@@ -311,27 +306,21 @@ internal sealed class FolderAddressPort(
     private async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
         FolderAddressTarget target, string candidate, CancellationToken ct)
     {
-        var separator = candidate.LastIndexOf('/');
-        if (separator < 1)
+        if (PathText.FolderOf(candidate) is not { } folder)
         {
             return (null, false);
         }
 
-        WhisparrResponse answer;
-        try
-        {
-            answer = await target.Filesystem
-                .ReadInstanceFolderAsync(
-                    FolderAgreement.AsTheInstanceSpells(candidate[..separator]), ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.FolderProbeFailed(log, target.Binding.BaseAddress.Host);
-            return (null, true);
-        }
+        var answer = await Containment.AnswerOrNullAsync(
+            () => target.Filesystem.ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct),
+            "a folder of the library",
+            target.Binding,
+            log,
+            ct).ConfigureAwait(false);
 
-        return (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
+        return answer is null
+            ? (null, true)
+            : (FileIn(answer.Body, candidate), WhisparrResponse.NotAnswered(answer));
     }
 
     // Returns null where the body is not a listing: an answer past the client's read bound, an

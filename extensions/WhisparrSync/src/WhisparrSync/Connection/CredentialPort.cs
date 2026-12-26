@@ -8,7 +8,7 @@ namespace WhisparrSync.Connection;
 /// Three signals, not two. A form that submits no key and a form that asks for the key to be removed
 /// are different requests.
 /// </remarks>
-public sealed record CredentialWrite
+internal sealed record CredentialWrite
 {
     private CredentialWrite(KeyWriteSignal kind, string? apiKey)
     {
@@ -43,7 +43,7 @@ public sealed record CredentialWrite
 }
 
 /// <summary>The stored outbound target, as one value.</summary>
-public sealed record WhisparrStoredConnection(string Address, string ApiKey);
+internal sealed record WhisparrStoredConnection(string Address, string ApiKey);
 
 /// <summary>Reads and writes the address and API key this extension holds for the Whisparr instance.</summary>
 /// <remarks>
@@ -91,8 +91,6 @@ internal sealed class CredentialPort(DbContext db)
     public async Task ApplyAsync(
         CredentialWrite write, string address, DateTimeOffset nowUtc, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(write);
-
         var rows = db.Set<WhisparrCredentialEntity>();
         var stored = await rows
             .FirstOrDefaultAsync(credential => credential.Name == Key, ct)

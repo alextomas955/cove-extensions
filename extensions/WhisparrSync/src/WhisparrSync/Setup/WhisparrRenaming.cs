@@ -18,7 +18,7 @@ namespace WhisparrSync.Setup;
 internal sealed class WhisparrRenaming(
     WhisparrAccess whisparr,
     RenamerPresence renamer,
-    OptionsWriteGate gate,
+    OptionsWriter options,
     SerialGate<SettingChange> changes,
     TimeProvider clock)
 {
@@ -218,10 +218,7 @@ internal sealed class WhisparrRenaming(
         CancellationToken ct)
     {
         var bound = false;
-        var persisted = await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            whisparr.Options,
-            whisparr.Credentials,
+        var persisted = await options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (stored, stillThere) =>
             {

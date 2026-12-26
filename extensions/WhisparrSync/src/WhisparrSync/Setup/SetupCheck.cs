@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Options;
 using WhisparrSync.Providers;
@@ -26,7 +27,7 @@ internal sealed class SetupCheck(
     LibraryPathCheck libraryPaths,
     NotificationPort notifications,
     ProviderEndpointPort providers,
-    OptionsWriteGate gate,
+    OptionsWriter options,
     TimeProvider clock)
 {
     internal const string HardLinkSetting = "copyUsingHardlinks";
@@ -82,7 +83,7 @@ internal sealed class SetupCheck(
         // Recorded where the folder section reads it, because a run, which records the same
         // refusals, cannot start while a root fails. Without this the section never offers the path.
         await OutboundRefusalProjector.RecordAsync(
-            gate, whisparr.Options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
+            options, roots.Refused, roots.Agreed, ct).ConfigureAwait(false);
 
         var naming = await BodyOfAsync(() => instance.ReadNamingSettingsAsync(ct), connected, ct)
             .ConfigureAwait(false);
@@ -239,29 +240,17 @@ internal sealed class SetupCheck(
     private async Task<SetupFailureReason?> CallbackReasonAsync(
         WhisparrBinding binding, CancellationToken ct)
     {
-        RegistrationStatus status;
-        try
-        {
-            status = (await notifications.ReadAsync(binding, ct).ConfigureAwait(false)).Status;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.SetupReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return SetupFailureReason.RegistrationUnreadable;
-        }
-
-        if (status is RegistrationStatus.NotCheckedYet)
+        var read = await Containment.AnswerOrNullAsync(
+            () => notifications.ReadAsync(binding, ct), "a setup check", binding, whisparr.Log, ct)
+            .ConfigureAwait(false);
+        if (read?.Status is not { } status || status is RegistrationStatus.NotCheckedYet)
         {
             return SetupFailureReason.RegistrationUnreadable;
         }
 
         // Recorded where the import webhook section reads it, so the section and this check state the
         // same answer. Withheld where a save moved the address while the instance was being asked.
-        await ConnectionTester.FoldCheckingAddressAsync(
-            gate,
-            whisparr.Options,
-            whisparr.Credentials,
+        await options.MutateCheckingAddressAsync(
             binding.BaseAddress.ToString(),
             (stored, stillThere) => stillThere
                 ? stored with
@@ -277,18 +266,8 @@ internal sealed class SetupCheck(
     // Null where no answer arrived. The readers above refuse on null as on any unreadable body.
     private async Task<string?> BodyOfAsync(
         Func<Task<WhisparrResponse>> read, WhisparrBinding binding, CancellationToken ct)
-    {
-        try
-        {
-            return (await read().ConfigureAwait(false)).Body;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.SetupReadContained(
-                whisparr.Log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return null;
-        }
-    }
+        => (await Containment.AnswerOrNullAsync(read, "a setup check", binding, whisparr.Log, ct)
+            .ConfigureAwait(false))?.Body;
 
     internal static SetupCheckItem Item(SetupCheckKind kind, SetupFailureReason? reason)
         => new(

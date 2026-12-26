@@ -33,8 +33,6 @@ internal sealed class OwnedScenePort(DbContext db)
     public async Task<IReadOnlySet<string>> ReadOwnedAsync(
         string identityEndpoint, IReadOnlyList<string> providerSceneIds, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(providerSceneIds);
-
         if (providerSceneIds.Count == 0)
         {
             return new HashSet<string>(StringComparer.Ordinal);

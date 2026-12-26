@@ -1,5 +1,4 @@
 using Cove.Extensions.Shared;
-using Cove.Plugins;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,15 +48,11 @@ internal static class SetupGate
     /// <summary>Why a refused request or run did nothing, naming the first failing check.</summary>
     /// <remarks>The caller states first what was not done.</remarks>
     internal static string IncompleteSentence(SetupCheckView view)
-    {
-        ArgumentNullException.ThrowIfNull(view);
-
-        return "Whisparr Sync setup is not finished. "
+        => "Whisparr Sync setup is not finished. "
             + (FirstFailing(view) is { } failing
                 ? "The " + Named(failing.Kind) + " check failed. "
                 : string.Empty)
             + "Finish the setup in Settings → Extensions → Whisparr Sync.";
-    }
 
     /// <summary>Why a run did nothing, where its own reading found the setup not ready.</summary>
     /// <remarks>
@@ -89,9 +84,7 @@ internal static class SetupGate
             {
                 var services = context.HttpContext.RequestServices;
                 var reading = await services.GetRequiredService<SetupReadingHold>()
-                    .ReadAsync(
-                        services.GetRequiredService<IExtensionServiceScopeFactory>(),
-                        context.HttpContext.RequestAborted)
+                    .ReadAsync(context.HttpContext.RequestAborted)
                     .ConfigureAwait(false);
 
                 if (refusing(reading.View) is not null)

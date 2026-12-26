@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
 using WhisparrSync.Whisparr;
@@ -15,17 +17,18 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapMissingEndpoints(IEndpointRouteBuilder endpoints)
+    private const string MissingCountRoute = "/entity/{kind}/{coveId}/missing/count";
+
+    private static void MapMissingEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(MissingPageRoute,
+        endpoints.MapGet("/entity/{kind}/{coveId}/missing",
             ([AsParameters] EntityRoute route, [AsParameters] MissingNarrowing narrowing,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr,
              ProviderEndpointPort endpoints, MissingPagePlanner planner, CancellationToken ct)
                 => ReadMissingPageAsync(
                     route, narrowing, principal, whisparr, endpoints, planner, ct))
             .WithName("WhisparrSyncGetMissingPage")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
         endpoints.MapGet(MissingCountRoute,
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
@@ -33,8 +36,7 @@ public sealed partial class WhisparrSync
              CancellationToken ct)
                 => ReadMissingCountAsync(route, principal, whisparr, endpoints, planner, ct))
             .WithName("WhisparrSyncGetMissingCount")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
     }
 
     // The sort, the title search and every facet selection travel to the provider unchanged, so
@@ -54,7 +56,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasReadPermission(principal))
+        if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
         }
@@ -111,7 +113,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasReadPermission(principal))
+        if (!RoutePermissions.MayRead(principal))
         {
             return new ForbiddenProblem();
         }

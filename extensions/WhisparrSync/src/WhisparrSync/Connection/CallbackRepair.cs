@@ -9,7 +9,7 @@ namespace WhisparrSync.Connection;
 /// and neither side reports it.
 /// </remarks>
 internal sealed class CallbackRepair(
-    CallbackAddressing addressing, CallbackRegistering registering, string extensionId)
+    CallbackAddressing addressing, CallbackRegistering registering, ExtensionIdentity extension)
 {
     /// <summary>
     /// Where the stored address is a private one this machine does not have, has Whisparr test it
@@ -41,16 +41,15 @@ internal sealed class CallbackRepair(
 
         var registered = await registering.Notifications.ReadAsync(binding, ct).ConfigureAwait(false);
         if (registered.Status is not RegistrationStatus.Registered
-            || CallbackAddress.HostPartOf(registered.StoredAddress, extensionId) != stored)
+            || CallbackAddress.HostPartOf(registered.StoredAddress, extension.Id) != stored)
         {
             return false;
         }
 
         var registration = await registering.RegisterAsync(
-            addressing.Options,
             binding,
             CallbackCandidates.For(stored, held.Scheme, held.Port, machine),
-            extensionId,
+            extension.Id,
             await addressing.Secrets.EnsureAsync(addressing.Clock.GetUtcNow(), ct).ConfigureAwait(false),
             ct).ConfigureAwait(false);
         return registration.Reached == stored;

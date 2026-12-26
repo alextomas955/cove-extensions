@@ -7,7 +7,7 @@ namespace WhisparrSync.Options;
 /// <summary>
 /// Persists <see cref="WhisparrSyncOptions"/> as a single JSON blob under the <c>"options"</c> key.
 /// </summary>
-public sealed class OptionsStore(
+internal sealed class OptionsStore(
     IExtensionStore store,
     ILogger logger)
     : ExtensionOptionsStore<WhisparrSyncOptions>(

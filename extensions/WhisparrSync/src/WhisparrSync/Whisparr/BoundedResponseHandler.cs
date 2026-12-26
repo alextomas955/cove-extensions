@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -7,7 +8,7 @@ namespace WhisparrSync.Whisparr;
 /// Not an <see cref="HttpRequestException"/>: failure classification reduces that one to a type name
 /// a refused connection produces too, so the local bound would read as an instance never reached.
 /// </remarks>
-public sealed class AnswerTooLargeException : Exception
+internal sealed class AnswerTooLargeException : Exception
 {
     private const string Reason = "The answer was longer than this product will read.";
 

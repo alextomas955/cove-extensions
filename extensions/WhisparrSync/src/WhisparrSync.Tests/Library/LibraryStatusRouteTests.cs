@@ -242,8 +242,9 @@ public sealed class LibraryStatusRouteTests
             host.Whisparr.Requests.Where(IsCards), sent => Assert.Equal(2, sent.Json!.AsArray().Count));
         Assert.EndsWith(
             timedOut
-                ? "Whisparr at whisparr produced no response (TaskCanceledException)"
-                : "Whisparr at whisparr produced no response (HttpRequestException caused by IOException)",
+                ? "Whisparr at whisparr gave no usable answer about a scene, studio or performer (TaskCanceledException)"
+                : "Whisparr at whisparr gave no usable answer about a scene, studio or performer "
+                    + "(HttpRequestException caused by IOException)",
             Assert.Single(Log(host)),
             StringComparison.Ordinal);
     }

@@ -159,7 +159,7 @@ public sealed record ImportBannerView(
     /// <exception cref="ArgumentNullException">
     /// <paramref name="refusals"/> or <paramref name="health"/> is null.
     /// </exception>
-    public static ImportBannerView From(
+    internal static ImportBannerView From(
         IReadOnlyList<ImportRootRefusals> refusals, ImportHealthAggregate health)
     {
         ArgumentNullException.ThrowIfNull(refusals);

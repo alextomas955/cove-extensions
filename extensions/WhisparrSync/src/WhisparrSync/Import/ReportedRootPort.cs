@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -8,9 +9,6 @@ namespace WhisparrSync.Import;
 // Holds what each instance last said about its roots, so a stream of deliveries costs one outbound
 // request rather than one per file. A singleton. An entry is keyed by the resolved address, because
 // an instance that moved answers about its own roots and not the previous one's.
-//
-// What it holds is one entry per instance contacted inside a lifetime, each a small list of
-// hand-created paths, with nothing per file or per delivery joining it.
 //
 // An entry expires on its own rather than being invalidated by a writer, because a root added in
 // Whisparr is a change this extension is never told about.
@@ -78,24 +76,14 @@ internal sealed class ReportedRootPort(
             return held;
         }
 
-        WhisparrResponse response;
-        try
-        {
-            response = await instances(binding).ReadRootFoldersAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.ReportedRootReadFailed(log, binding.BaseAddress.Host);
+        var response = await Containment.AnswerOrNullAsync(
+            () => instances(binding).ReadRootFoldersAsync(ct), "its root folders", binding, log, ct)
+            .ConfigureAwait(false);
 
-            // Held, so a burst of deliveries during an outage does not re-pay the client's timeout
-            // and retry once per file inside the inbound request pipeline.
-            cache.Hold(binding.Instance, null);
-            return null;
-        }
-
-        // Held even when empty, so an instance that declares none is asked at the same rate as one
-        // that declares several.
-        var roots = RootsIn(response);
+        // Held whatever it says. An instance that declares none is asked at the same rate as one that
+        // declares several, and a burst of deliveries during an outage does not re-pay the client's
+        // timeout and retry once per file inside the inbound request pipeline.
+        var roots = response is null ? null : RootsIn(response);
         cache.Hold(binding.Instance, roots);
         return roots;
     }

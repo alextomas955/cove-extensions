@@ -1,11 +1,13 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
+using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync;
@@ -13,119 +15,114 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // The scenes are added unmonitored, so the run links their files in the same job: an owned
-    // scene Whisparr holds with no file reads as missing. Cancellation is rethrown after the summary
-    // is written, so the host classifies the run as cancelled while the reader is still told what
-    // it managed to add and link. A run whose every scene failed throws for the same reason, behind
-    // the cancellation so a stop stays a stop. The scenes have no unit of their own, so one failed unit
-    // stands for all the work left undone.
-    private async Task RunAddAllMissingAsync(
-        WhisparrEntityKind kind,
-        int coveId,
-        IExtensionServiceScopeFactory scopes,
-        CoreJobProgress progress,
-        CancellationToken ct)
+    // scene Whisparr holds with no file reads as missing. The scenes have no unit of their own, so one
+    // failed unit stands for all the work left undone.
+    private sealed class AddMyScenesJob(
+        WhisparrSync owner, IServiceProvider services, SetupRecheck setup)
     {
-        var (notReady, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
-        if (notReady is not null)
+        internal async Task RunAsync(
+            WhisparrEntityKind kind, int coveId, CoreJobProgress progress, CancellationToken ct)
         {
-            throw NothingDone(SetupGate.NothingChangedSentence + " " + notReady, progress);
-        }
-
-        var added = await AddAllMissingJob.RunAsync(kind, coveId, scopes, AddAimAsync, ct)
-            .ConfigureAwait(false);
-        var summary = AddAllMissingJob.SummaryOf(added);
-
-        var stoppedAnswering = added.Outcome == AddAllMissingRunOutcome.StoppedAnswering;
-        var leftWorkUndone = added.Failed > 0;
-        if (added.Outcome == AddAllMissingRunOutcome.Completed)
-        {
-            try
-            {
-                ct.ThrowIfCancellationRequested();
-                summary += " " + await LinkAddedAsync().ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                progress.SetSummary(AddAllMissingJob.SummaryOf(
-                    added with { Outcome = AddAllMissingRunOutcome.Cancelled }));
-                throw;
-            }
-            catch (Exception failure)
-                when (failure is InvalidOperationException or ConnectionChangedException)
-            {
-                progress.SetSummary(summary + " " + failure.Message);
-                throw;
-            }
-        }
-
-        if (leftWorkUndone)
-        {
-            ReflectOwnedJob.ReportUnfinished(progress);
-        }
-
-        progress.SetSummary(summary);
-        ct.ThrowIfCancellationRequested();
-
-        if (stoppedAnswering)
-        {
-            throw new WhisparrStoppedAnsweringException();
-        }
-
-        if (added.EverySceneFailed)
-        {
-            throw new InvalidOperationException(summary);
-        }
-
-        async Task<string> LinkAddedAsync()
-        {
-            var (refused, linkAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
+            var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
             if (refused is not null)
             {
-                leftWorkUndone = true;
-                return NothingLinked + " " + refused;
+                throw RunReport.NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
             }
 
-            var linked = await ReflectOwnedJob.RunAsync(kind, coveId, scopes, LinkAimAt(linkAddress), progress, ct)
+            var aimed = await AimAsync().ConfigureAwait(false);
+            var added = await AddAllMissingPlanner.RunAsync(
+                    services.GetRequiredService<EntitySceneIdentityPort>()
+                        .SceneIdentitiesFor(kind, coveId, aimed.Source, ct),
+                    aimed.Register,
+                    aimed.RefreshCatalogue,
+                    ct)
                 .ConfigureAwait(false);
-            await RecordRootReadingsAsync(scopes, linked.AddressRefusals).ConfigureAwait(false);
-            stoppedAnswering = linked.Outcome == ReflectOwnedRunOutcome.StoppedAnswering;
-            leftWorkUndone |= linked.LeftFilesUnlinked;
-
-            return ReflectOwnedJob.SummaryOf(linked);
-        }
-
-        async Task<AddAllMissingAiming> AddAimAsync(IServiceProvider services, CancellationToken runCt)
-        {
-            if (await ResolveTargetAsync(
-                    WhisparrAccess.ForRun(services, checkedAddress),
-                    runCt).ConfigureAwait(false) is not { } target)
+            var report = new RunReport(AddAllMissingJob.SummaryOf(added), added.Ending)
             {
-                throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
+                Unfinished = added.Failed > 0,
+                NothingWorked = added.EverySceneFailed,
+            };
+
+            if (added.Ending is RunEnding.Reached && !added.NothingToRegister)
+            {
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    report = await LinkAddedAsync(report).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    progress.SetSummary(AddAllMissingJob.SummaryOf(
+                        added with { Ending = RunEnding.Cancelled }));
+                    throw;
+                }
+                catch (Exception failure)
+                    when (failure is InvalidOperationException or ConnectionChangedException)
+                {
+                    progress.SetSummary(report.Summary + " " + failure.Message);
+                    throw;
+                }
             }
 
-            var resolved = await ResolveAddAllMissingAsync(
-                kind,
-                coveId,
-                target,
-                services.GetRequiredService<EntityIdentityPort>(),
-                EntityRootIn(services, target, FilesOfEntity(kind, coveId)),
-                runCt).ConfigureAwait(false);
+            report.End(progress, ct);
 
-            // The request that queued the run resolved the same values, so a refusal here is
-            // something that changed since or a read that did not arrive. Failed rather than read as
-            // a library with no scene to add.
-            return resolved.Aiming ?? throw NothingAdded(resolved.Refusal, progress);
+            async Task<RunReport> LinkAddedAsync(RunReport adding)
+            {
+                var (notReady, linkAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
+                if (notReady is not null)
+                {
+                    return adding with
+                    {
+                        Summary = adding.Summary + " " + NothingLinked + " " + notReady,
+                        Unfinished = true,
+                    };
+                }
+
+                var linked = await ReflectOwnedJob.RunAsync(
+                        services,
+                        await owner.LinkAimAtAsync(services, linkAddress, NothingLinked, ct).ConfigureAwait(false),
+                        kind,
+                        coveId,
+                        progress,
+                        ct)
+                    .ConfigureAwait(false);
+                await OutboundRefusalProjector.RecordAsync(
+                        services.GetRequiredService<IExtensionServiceScopeFactory>(), linked.AddressRefusals)
+                    .ConfigureAwait(false);
+
+                return adding with
+                {
+                    Summary = adding.Summary + " " + ReflectOwnedJob.SummaryOf(linked),
+                    Ending = linked.Ending,
+                    Unfinished = adding.Unfinished || linked.LeftFilesUnlinked,
+                };
+            }
+
+            async Task<AddAllMissingAiming> AimAsync()
+            {
+                if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
+                        .ConfigureAwait(false) is not { } target)
+                {
+                    throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
+                }
+
+                var resolved = await owner.ResolveAddAllMissingAsync(
+                    kind,
+                    coveId,
+                    target,
+                    services.GetRequiredService<EntityIdentityPort>(),
+                    services.GetRequiredService<EntityRoot>()
+                        .InThisScope(target.Folders, EntityRoot.FilesOfEntity(kind, coveId)),
+                    ct).ConfigureAwait(false);
+
+                // The request that queued the run resolved the same values, so a refusal here is
+                // something that changed since or a read that did not arrive. Failed rather than read as
+                // a library with no scene to add.
+                return resolved.Aiming ?? throw NothingAdded(resolved.Refusal, progress);
+            }
         }
     }
 
     private static InvalidOperationException NothingAdded(Refusal refusal, CoreJobProgress progress)
-        => NothingDone("Nothing was added. " + RunRefusal.SentenceFor(refusal), progress);
-
-    // How a run that did nothing ends. The pages read the summary of a failed run and the host shows
-    // the failure, so both carry the reason.
-    private static InvalidOperationException NothingDone(string reason, CoreJobProgress progress)
-    {
-        progress.SetSummary(reason);
-        return new InvalidOperationException(reason);
-    }
+        => RunReport.NothingDone("Nothing was added. " + RunRefusal.SentenceFor(refusal), progress);
 }

@@ -1,7 +1,7 @@
 using Cove.Core.Interfaces;
-using Cove.Extensions.Shared;
-using Cove.Plugins;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
@@ -10,7 +10,7 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Missing;
 
 /// <summary>Which scenes one enqueued selection is about, and what to do with them.</summary>
-public sealed record MissingBulkBatch(
+internal sealed record MissingBulkBatch(
     WhisparrEntityKind Kind,
     int CoveId,
     IReadOnlyList<string> ProviderSceneIds,
@@ -67,6 +67,20 @@ internal sealed record MissingBulkRun(
 {
     internal int Failed => Refused + Unanswered + NotAdded;
 
+    internal RunEnding Ending
+        => Outcome switch
+        {
+            MissingBulkRunOutcome.Cancelled => RunEnding.Cancelled,
+            MissingBulkRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
+            _ => RunEnding.Reached,
+        };
+
+    // No scene was marked, because each one failed or because the run was kept from starting.
+    internal bool NothingWorked
+        => Outcome is MissingBulkRunOutcome.EverySceneFailed
+            or MissingBulkRunOutcome.NotStarted
+            or MissingBulkRunOutcome.ScenesNotRead;
+
     internal static MissingBulkRun NotStarted(Refusal refusal)
         => new(MissingBulkRunOutcome.NotStarted, Refusal: refusal);
 }
@@ -111,40 +125,36 @@ internal sealed class MissingBulkTally(Refusal addRefusal)
     }
 }
 
-/// <summary>The bulk marking job's id and the scene loop one selection's run goes through.</summary>
-public static class MissingBulkJob
+/// <summary>The bulk marking job's id and the scene loop a marking run goes through.</summary>
+internal static class MissingBulkJob
 {
     public const string JobId = "missing-bulk";
 
-    // Runs as System: the job carries no principal, and Cove's per-principal filters answer an
-    // anonymous reader with zero rows and no error.
-    // A stop classifies as cancelled, not failed: what was already marked is in the instance's
-    // catalogue and there is nothing to undo.
-    internal static Task<MissingBulkRun> RunAsync(
-        MissingBulkBatch batch,
-        IExtensionServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<SceneMarking>> aiming,
-        IJobProgress progress,
+    // A set that could not be derived whole marks nothing, and the run reports why. Marking part of
+    // it would report a completed run over a set that was never whole, and under an unread
+    // exclusion list the set carries the scenes the reader excluded.
+    internal static async Task<MissingBulkRun> RunAsync(
+        Func<CancellationToken, Task<SceneMarking>> aiming,
+        Func<CancellationToken, Task<IReadOnlyList<string>?>> readScenes,
+        IJobProgress? progress,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(batch);
-        ArgumentNullException.ThrowIfNull(scopes);
-        ArgumentNullException.ThrowIfNull(aiming);
-
-        return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+        try
         {
-            SceneMarking marking;
-            try
+            var marking = await aiming(ct).ConfigureAwait(false);
+            if (marking.Mark is not { } mark)
             {
-                marking = await aiming(services, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
+                return marking.Instead;
             }
 
-            return await MarkAsync(batch.ProviderSceneIds, marking, progress, ct).ConfigureAwait(false);
-        });
+            return await readScenes(ct).ConfigureAwait(false) is { } providerSceneIds
+                ? await MarkAsync(providerSceneIds, mark, marking.Refusal, progress, ct).ConfigureAwait(false)
+                : new MissingBulkRun(MissingBulkRunOutcome.ScenesNotRead);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return new MissingBulkRun(MissingBulkRunOutcome.Cancelled);
+        }
     }
 
     // Counts, never a list of scenes: the sentence must not grow with the selection.
@@ -163,8 +173,6 @@ public static class MissingBulkJob
 
     private static string SummaryOf(MissingBulkRun run, string did, string nothing)
     {
-        ArgumentNullException.ThrowIfNull(run);
-
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
             return $"{nothing} Cove found no scene to send to Whisparr.";
@@ -181,19 +189,12 @@ public static class MissingBulkJob
             return $"{nothing} {RunRefusal.SentenceFor(run.Refusal)}";
         }
 
-        var ending = run.Outcome switch
-        {
-            MissingBulkRunOutcome.Cancelled => RunEnding.Cancelled,
-            MissingBulkRunOutcome.StoppedAnswering => RunEnding.StoppedAnswering,
-            _ => RunEnding.Reached,
-        };
-
         return SummaryCounts.Outcome(
                 nothing,
                 did,
                 CountedNoun.Scene,
                 run.Marked,
-                ending,
+                run.Ending,
                 (run.AlreadyHeld, $"already {did}"),
                 (run.Excluded, "excluded in Whisparr"),
                 (run.NotHeld, SummaryCounts.NotInWhisparr),
@@ -208,26 +209,25 @@ public static class MissingBulkJob
     // Repeats are dropped before any request: a page's selection can carry one identifier twice,
     // and offering it twice issues two adds.
     //
+    // A stop classifies as cancelled, not failed: what was already marked is in the instance's
+    // catalogue and there is nothing to undo.
+    //
     // progress is null where the marking is one step of a run that reports units of its own. The host
     // takes one declared count, before the first unit.
-    internal static async Task<MissingBulkRun> MarkAsync(
+    private static async Task<MissingBulkRun> MarkAsync(
         IReadOnlyList<string> providerSceneIds,
-        SceneMarking marking,
+        Func<string, CancellationToken, Task<SceneRegistration>> mark,
+        Refusal addRefusal,
         IJobProgress? progress,
         CancellationToken ct)
     {
-        if (marking.Mark is not { } mark)
-        {
-            return marking.Instead;
-        }
-
         List<string> scenes = [.. providerSceneIds.Distinct(StringComparer.Ordinal)];
         if (scenes.Count == 0)
         {
             return Untaken;
         }
 
-        var tally = new MissingBulkTally(marking.Refusal);
+        var tally = new MissingBulkTally(addRefusal);
 
         try
         {

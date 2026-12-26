@@ -6,7 +6,7 @@ namespace WhisparrSync.Providers;
 /// leaves the card as the instance composed it. Declared apart from
 /// <see cref="IProviderCatalogue"/> for that reason.
 /// </remarks>
-public interface IReadsSceneCover
+internal interface IReadsSceneCover
 {
     Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct);
 }

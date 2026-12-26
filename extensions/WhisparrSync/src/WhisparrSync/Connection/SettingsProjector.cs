@@ -10,7 +10,7 @@ namespace WhisparrSync.Connection;
 /// No API key passes through here. The outward projection is told only whether one exists, and the
 /// inward mapping hands the submitted field straight to the port's own rule.
 /// </remarks>
-public static class SettingsProjector
+internal static class SettingsProjector
 {
     /// <summary>The settings page's view of <paramref name="options"/>.</summary>
     /// <remarks>
@@ -19,10 +19,7 @@ public static class SettingsProjector
     /// </remarks>
     public static WhisparrSyncSettingsView ToView(
         WhisparrSyncOptions options, WhisparrStoredConnection? stored)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        return new WhisparrSyncSettingsView(
+        => new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
             options.WhisparrWebAddress,
@@ -31,7 +28,6 @@ public static class SettingsProjector
             ChosenAt(options.Connection, stored?.Address) is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
                 : null);
-    }
 
     /// <summary>
     /// The quality profile the reader chose in the Whisparr at <paramref name="address"/>.
@@ -72,11 +68,7 @@ public static class SettingsProjector
         WhisparrSyncSettingsSaveRequest request,
         string? addressBefore,
         DateTimeOffset now)
-    {
-        ArgumentNullException.ThrowIfNull(stored);
-        ArgumentNullException.ThrowIfNull(request);
-
-        return stored with
+        => stored with
         {
             Connection = ApplyToConnection(stored.Connection, request, addressBefore, now),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
@@ -91,7 +83,6 @@ public static class SettingsProjector
             },
             PerformersInWhisparr = request.PerformersInWhisparr ?? stored.PerformersInWhisparr,
         };
-    }
 
     /// <summary>The address this save leaves stored, normalised as the row holds it.</summary>
     /// <remarks>

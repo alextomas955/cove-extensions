@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
@@ -18,15 +19,17 @@ namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapSettingsEndpoints(IEndpointRouteBuilder endpoints)
+    private const string SettingsRoute = "/settings";
+    private const string FolderMappingsRoute = "/addressing/folder-mappings";
+
+    private static void MapSettingsEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(ConnectionTestRoute,
+        endpoints.MapPost("/connection/test",
             (ConnectionTestRequest request, ICurrentPrincipalAccessor principal,
              ConnectionTestRunner runner, CancellationToken ct)
                 => ConnectionTestAsync(request, principal, runner, ct))
             .WithName("WhisparrSyncTestConnection")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
 
         endpoints.MapGet(SettingsRoute,
@@ -34,58 +37,51 @@ public sealed partial class WhisparrSync
              CancellationToken ct)
                 => ReadSettingsAsync(principal, options, credentials, ct))
             .WithName("WhisparrSyncGetSettings")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         endpoints.MapPut(SettingsRoute,
             (WhisparrSyncSettingsSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, TimeProvider clock,
+             CredentialPort credentials, OptionsWriter options, TimeProvider clock,
              WhisparrRenaming renaming, CancellationToken ct)
-                => SaveSettingsAsync(request, principal, whisparr, gate, clock, renaming, ct))
+                => SaveSettingsAsync(request, principal, credentials, options, clock, renaming, ct))
             .WithName("WhisparrSyncSaveSettings")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
 
-        endpoints.MapGet(ImportBannerRoute,
+        endpoints.MapGet("/import/banner",
             (ICurrentPrincipalAccessor principal, OptionsStore options, CancellationToken ct)
                 => ReadImportBannerAsync(principal, options, ct))
             .WithName("WhisparrSyncGetImportBanner")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost(ImportDismissRoute,
-            (ImportBannerView shown, ICurrentPrincipalAccessor principal, OptionsStore options,
-             OptionsWriteGate gate, CancellationToken ct)
-                => DismissImportBannerAsync(shown, principal, options, gate, ct))
+        endpoints.MapPost("/import/banner/dismiss",
+            (ImportBannerView shown, ICurrentPrincipalAccessor principal, OptionsWriter options,
+             CancellationToken ct)
+                => DismissImportBannerAsync(shown, principal, options, ct))
             .WithName("WhisparrSyncDismissImportBanner")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
-        endpoints.MapPost(ImportRetryRoute,
+        endpoints.MapPost("/import/banner/retry",
             (ImportRetryRequest request, ICurrentPrincipalAccessor principal,
              IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => RetryImportAsync(request, principal, scopes, ct))
             .WithName("WhisparrSyncRetryImport")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         endpoints.MapGet(FolderMappingsRoute,
             (ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
                 => ReadFolderMappingsAsync(principal, scopes, ct))
             .WithName("WhisparrSyncGetFolderMappings")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         endpoints.MapPut(FolderMappingsRoute,
             (FolderMappingSaveRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, OptionsWriteGate gate, CoveLibraryPort library,
+             WhisparrAccess whisparr, OptionsWriter options, CoveLibraryPort library,
              FolderAddressPort addressing, CancellationToken ct)
                 => SaveFolderMappingAsync(
-                    request, principal, whisparr, gate, library, addressing, ct))
+                    request, principal, whisparr, options, library, addressing, ct))
             .WithName("WhisparrSyncSaveFolderMappings")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .DropsSetupReading();
     }
 
@@ -99,7 +95,7 @@ public sealed partial class WhisparrSync
         ConnectionTestRunner runner,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -122,7 +118,7 @@ public sealed partial class WhisparrSync
         OptionsStore options,
         CredentialPort credentials,
         CancellationToken ct)
-        => HasConfigurePermission(principal)
+        => RoutePermissions.MayConfigure(principal)
             ? TypedResults.Ok(
                 await ProjectSettingsAsync(
                     await options.LoadAsync(ct).ConfigureAwait(false), credentials, ct)
@@ -132,13 +128,13 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<WhisparrSyncSettingsSaveResult>, ForbiddenProblem>> SaveSettingsAsync(
         WhisparrSyncSettingsSaveRequest request,
         ICurrentPrincipalAccessor principal,
-        WhisparrAccess whisparr,
-        OptionsWriteGate gate,
+        CredentialPort credentials,
+        OptionsWriter options,
         TimeProvider clock,
         WhisparrRenaming renaming,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -155,18 +151,17 @@ public sealed partial class WhisparrSync
         // naming one instance while the blob described another.
         var now = clock.GetUtcNow();
         string? addressBefore = null;
-        var persisted = await gate
+        var persisted = await options
             .MutateAfterAsync(
-                whisparr.Options,
                 async (_, writeCt) =>
                 {
                     // The address this save replaces, read inside the gate. It decides whether the
                     // blob's record still describes the instance it was written against, so a read
                     // taken before the gate could clear a record the save did not move.
-                    addressBefore = (await whisparr.Credentials.ReadConnectionAsync(writeCt)
+                    addressBefore = (await credentials.ReadConnectionAsync(writeCt)
                         .ConfigureAwait(false))?.Address;
 
-                    await whisparr.Credentials.ApplyAsync(
+                    await credentials.ApplyAsync(
                         SettingsProjector.CredentialWriteFor(request.Connection, addressBefore),
                         SettingsProjector.AddressFor(request.Connection, addressBefore),
                         now,
@@ -185,7 +180,7 @@ public sealed partial class WhisparrSync
 
         return TypedResults.Ok(
             new WhisparrSyncSettingsSaveResult(
-                await ProjectSettingsAsync(persisted, whisparr.Credentials, ct).ConfigureAwait(false),
+                await ProjectSettingsAsync(persisted, credentials, ct).ConfigureAwait(false),
                 SettingsProjector.ChoosesFromAnotherWhisparr(request, addressBefore)));
     }
 
@@ -197,7 +192,7 @@ public sealed partial class WhisparrSync
         OptionsStore options,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -212,19 +207,17 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<ImportBannerView>, ForbiddenProblem>> DismissImportBannerAsync(
         ImportBannerView shown,
         ICurrentPrincipalAccessor principal,
-        OptionsStore options,
-        OptionsWriteGate gate,
+        OptionsWriter options,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
 
         ArgumentNullException.ThrowIfNull(shown);
 
-        var persisted = await gate.MutateAsync(
-            options,
+        var persisted = await options.MutateAsync(
             stored => stored with
             {
                 InstanceSettings = stored.InstanceSettings with
@@ -253,7 +246,7 @@ public sealed partial class WhisparrSync
         IExtensionServiceScopeFactory scopes,
         CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -305,7 +298,7 @@ public sealed partial class WhisparrSync
     private static async Task<Results<Ok<FolderAgreementView>, ForbiddenProblem>>
         ReadFolderMappingsAsync(
             ICurrentPrincipalAccessor principal, IExtensionServiceScopeFactory scopes, CancellationToken ct)
-        => HasConfigurePermission(principal)
+        => RoutePermissions.MayConfigure(principal)
             ? TypedResults.Ok(await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
                 services => services.GetRequiredService<LibraryPathReader>().ReadAsync(ct))
@@ -321,18 +314,17 @@ public sealed partial class WhisparrSync
             FolderMappingSaveRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
-            OptionsWriteGate gate,
+            OptionsWriter options,
             CoveLibraryPort library,
             FolderAddressPort addressing,
             CancellationToken ct)
     {
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
 
         ArgumentNullException.ThrowIfNull(request);
-        var options = whisparr.Options;
 
         // Ahead of the library path check, so a mapping whose path was taken out of Cove can still be
         // removed.
@@ -375,8 +367,7 @@ public sealed partial class WhisparrSync
             Answering(FolderMappingSaveOutcome.Stored, refusal: null, addressed.Tried));
 
         Task StoreAsync(string root, string? mapping)
-            => gate.MutateAsync(
-                options,
+            => options.MutateAsync(
                 stored => stored with
                 {
                     InstanceSettings = stored.InstanceSettings with

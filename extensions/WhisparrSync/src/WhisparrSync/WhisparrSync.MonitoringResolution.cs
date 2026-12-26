@@ -1,12 +1,10 @@
-using Cove.Extensions.Shared;
-using Cove.Plugins;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
-using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
@@ -37,6 +35,10 @@ public sealed partial class WhisparrSync
 
         internal UnansweredRequests Unanswered { get; } = new();
 
+        internal FolderAddressTarget Folders => new(Binding, Instance);
+
+        internal SceneRegistrar Registrar(ILogger log) => new(Folders, Unanswered, log);
+
         // Why a verb refuses where Source is null.
         internal MonitorRefusalKind SourceRefusal
             => (SourceAnswered, SourceStatus) switch
@@ -59,29 +61,6 @@ public sealed partial class WhisparrSync
         => target.Source is { } source
             ? await identities.ResolveAsync(kind, coveId, source, ct).ConfigureAwait(false)
             : new Monitoring.IdentityResolution(null, target.SourceRefusal);
-
-    // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
-    // the run's own cancellation, because what a run established about a root holds whether or not
-    // the run finished.
-    private static async Task RecordRootReadingsAsync(
-        IExtensionServiceScopeFactory scopes,
-        IReadOnlyList<FolderAddressRefusal>? refused)
-    {
-        if (refused is not { Count: > 0 })
-        {
-            return;
-        }
-
-        using var scope = scopes.CreateScope();
-        var services = scope.ServiceProvider;
-
-        await OutboundRefusalProjector.RecordAsync(
-            services.GetRequiredService<OptionsWriteGate>(),
-            services.GetRequiredService<OptionsStore>(),
-            refused,
-            addressed: null,
-            CancellationToken.None).ConfigureAwait(false);
-    }
 
     private static async Task<MonitoringTarget?> ResolveTargetAsync(
         WhisparrAccess whisparr,
@@ -115,99 +94,17 @@ public sealed partial class WhisparrSync
         };
     }
 
-    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfEntity(
-        WhisparrEntityKind kind, int coveId)
-        => (files, coveRoot, ignoreCase, ct)
-            => files.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
-
-    private static Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> FilesOfVideo(
-        int videoId)
-        => (files, coveRoot, ignoreCase, ct)
-            => files.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
-
-    // The count is taken inside a System scope. Cove's per-principal query filters answer a reader
-    // with the rows that reader can see, so a count taken as the caller would report an entity that
-    // holds files as holding none, and the add would go to the wrong root with no error.
-    // The refusals are recorded because the settings page asks for a folder's path, or for a scanned
-    // video in it, only where a check or an add needed the folder.
-    private static Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>>
-        EntityRootThrough(
-            IExtensionServiceScopeFactory scopes,
-            MonitoringTarget target,
-            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
-        => async (runWide, rootFolders, ct) =>
-        {
-            var readings = new List<AddressedFolder>();
-            var composed = await RunAsSystem.RunInSystemScopeAsync(
-                scopes,
-                services => ComposeWithEntityRootAsync(
-                    services, target, countUnder, runWide, rootFolders, readings.Add, ct))
-                .ConfigureAwait(false);
-
-            await RecordRootReadingsAsync(
-                scopes,
-                [.. readings
-                    .Where(reading => reading.Refusal is not null)
-                    .Select(reading => new FolderAddressRefusal(
-                        reading.CoveRoot, reading.Refusal!.Value, reading.Tried))])
-                .ConfigureAwait(false);
-
-            return composed;
-        };
-
-    private static Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>>
-        EntityRootIn(
-            IServiceProvider services,
-            MonitoringTarget target,
-            Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder)
-        => (runWide, rootFolders, ct) =>
-            ComposeWithEntityRootAsync(
-                services, target, countUnder, runWide, rootFolders, observe: null, ct);
-
-    // observe is null where nothing files the root readings this composition takes, which is every
-    // background run composing through EntityRootIn. An add-all-missing run's roots were read and
-    // filed when the route enqueued it, and a bulk monitor files what its own linking pass reads. A
-    // selection's run and a whole-catalogue run file none.
-    private static Task<AddDefaultsResolution> ComposeWithEntityRootAsync(
-        IServiceProvider services,
-        MonitoringTarget target,
-        Func<EntityFolderPort, string, bool, CancellationToken, Task<int>> countUnder,
-        AddDefaults runWide,
-        IReadOnlyList<OfferedRootFolder> rootFolders,
-        Action<AddressedFolder>? observe,
-        CancellationToken ct)
-    {
-        var files = services.GetRequiredService<EntityFolderPort>();
-        var agreedRoot = AgreedRootThrough(
-            target, services.GetRequiredService<FolderAddressPort>());
-
-        return EntityRootStep.ComposeAsync(
-            runWide,
-            rootFolders,
-            services.GetRequiredService<CoveLibraryPort>().ReadLibraryRoots(),
-            (folder, ignoreCase, countCt) => countUnder(files, folder, ignoreCase, countCt),
-            observe is null
-                ? agreedRoot
-                : async (coveRoot, addressCt) =>
-                {
-                    var addressed = await agreedRoot(coveRoot, addressCt).ConfigureAwait(false);
-                    observe(addressed);
-                    return addressed;
-                },
-            ct);
-    }
-
     // What an add names, with its root taken from the files of what is being added.
     private static async Task<AddDefaultsResolution> ReadAddDefaultsAsync(
         MonitoringTarget target,
         ILogger log,
-        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        ChooseRoot chooseRoot,
         CancellationToken ct)
     {
         var (runWide, rootFolders) = await ReadRunWideAddAsync(target, log, ct).ConfigureAwait(false);
 
         return runWide.Defaults is { } defaults
-            ? await composeAdd(defaults, rootFolders, ct).ConfigureAwait(false)
+            ? await chooseRoot(defaults, rootFolders, ct).ConfigureAwait(false)
             : runWide;
     }
 
@@ -240,43 +137,21 @@ public sealed partial class WhisparrSync
 
     // A failure is contained rather than propagated, because the route's declared results hold no
     // failure. Null stands for a request whose answer did not arrive.
-    private static Task<WhisparrResponse?> ContainedAsync(
-        Func<Task<WhisparrResponse>> request,
-        MonitoringTarget target,
-        ILogger log,
-        CancellationToken ct)
-        => ContainedAsync<WhisparrResponse?>(
-            async () => await request().ConfigureAwait(false), target, null, log, ct);
-
-    // A read that raised produced no whole answer, which the caller tells apart from an answer
-    // through the value it passes for dropped.
-    private static async Task<T> ContainedAsync<T>(
-        Func<Task<T>> read,
-        MonitoringTarget target,
-        T dropped,
-        ILogger log,
-        CancellationToken ct)
+    private static async Task<T?> ContainedAsync<T>(
+        Func<Task<T>> request, MonitoringTarget target, ILogger log, CancellationToken ct)
+        where T : class
     {
-        try
+        var answered = await Containment.AnswerOrNullAsync(
+            request, Containment.Entities, target.Binding, log, ct).ConfigureAwait(false);
+        if (answered is null)
         {
-            var answered = await read().ConfigureAwait(false);
-            target.Unanswered.Answered();
-            return answered;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.MonitoringRequestContained(
-                log, WhisparrSyncLog.Classify(failure), target.Binding.BaseAddress.Host);
             target.Unanswered.NotAnswered();
-            return dropped;
         }
-    }
+        else
+        {
+            target.Unanswered.Answered();
+        }
 
-    private static Func<string, CancellationToken, Task<AddressedFolder>> AgreedRootThrough(
-        MonitoringTarget target, FolderAddressPort addressing)
-    {
-        var aimed = new FolderAddressTarget(target.Binding, target.Instance);
-
-        return (coveRoot, ct) => addressing.AgreedRootAsync(aimed, coveRoot, ct);
+        return answered;
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using GeneratedClient = Whisparr5.Net.Client;
 using WhisparrApi = Whisparr5.Net.Api;
 
@@ -46,6 +47,9 @@ internal sealed partial class WhisparrInstance(
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
         return foreignId;
     }
+
+    private void NoUsableAnswer(string subject, string failure)
+        => WhisparrSyncLog.NoUsableAnswer(log, LogLevel.Warning, subject, binding.BaseAddress.Host, failure);
 
     // Sent on the route of another kind, a request would read or change an entity nobody named.
     private static ArgumentOutOfRangeException NoRouteFor(WhisparrEntityKind kind)

@@ -9,7 +9,7 @@ namespace WhisparrSync.Whisparr;
 /// request put together by hand leaves it out. A rejected key answers with none, so an empty one is
 /// a real observation there. The body is empty when there was none.
 /// </remarks>
-public sealed record WhisparrResponse(int StatusCode, string? ContentType, string Body)
+internal sealed record WhisparrResponse(int StatusCode, string? ContentType, string Body)
 {
     /// <summary>Why no entity was named, where the client established that itself.</summary>
     /// <remarks>

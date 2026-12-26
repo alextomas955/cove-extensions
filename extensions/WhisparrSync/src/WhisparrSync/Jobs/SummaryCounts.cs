@@ -1,15 +1,7 @@
 using System.Globalization;
 using WhisparrSync.Monitoring;
 
-namespace WhisparrSync;
-
-/// <summary>How a run that a summary line reports came to its end.</summary>
-internal enum RunEnding
-{
-    Reached,
-    Cancelled,
-    StoppedAnswering,
-}
+namespace WhisparrSync.Jobs;
 
 internal readonly record struct CountedNoun(string One, string Many)
 {
@@ -37,6 +29,9 @@ internal static class SummaryCounts
         "Whisparr accepted the search, but Cove could not confirm it.";
 
     internal const string JobWasCancelled = "The job was cancelled.";
+
+    // Whisparr can have a search command that the job was stopped behind.
+    internal const string CancelledBehindASearch = JobWasCancelled + " Whisparr can still start the search.";
 
     // The first figure always stands, and a later zero is left out: a standing "0 failed" reads as a
     // fault.

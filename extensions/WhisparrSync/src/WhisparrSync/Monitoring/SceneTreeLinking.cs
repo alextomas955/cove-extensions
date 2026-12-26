@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
@@ -151,8 +152,6 @@ internal sealed class SceneTreeLinking(
         string? onlyFile,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(addressed);
-
         var scene = new RegisteredScene(entityId, addressed.OnInstance);
         var linked = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
         var inLibrary = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
@@ -277,7 +276,7 @@ internal sealed class SceneTreeLinking(
 
         return (
             new ReflectOwnedRun(
-                ReflectOwnedRunOutcome.Completed,
+                RunEnding.Reached,
                 anyAttached ? 1 : 0,
                 anyAttached || !anyRefused ? 0 : 1,
                 EntriesLeftUnderAnotherRoot: leftUnderAnotherRoot,

@@ -6,36 +6,37 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Adding;
+using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
 public sealed partial class WhisparrSync
 {
-    private void MapMissingTrackEndpoints(IEndpointRouteBuilder endpoints)
+    private static void MapMissingTrackEndpoints(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(MissingTrackRoute,
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, MissingEntryAccess entry,
              CancellationToken ct)
                 => AddEntityAsync(route, request, principal, whisparr, entry, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ConfigurePermissions)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
     }
 
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
-    private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
+    private static async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
             MissingEntryRequest request,
@@ -48,7 +49,7 @@ public sealed partial class WhisparrSync
 
         var log = whisparr.Log;
 
-        if (!HasConfigurePermission(principal))
+        if (!RoutePermissions.MayConfigure(principal))
         {
             return new ForbiddenProblem();
         }
@@ -82,7 +83,7 @@ public sealed partial class WhisparrSync
 
     // The same operation the entity monitor button is carried out by, followed by the same
     // reflect-owned run, so the two cannot come to behave differently for one gesture.
-    private async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
+    private static async Task<MissingTrackResult> MonitorEntityForItsCatalogueAsync(
         WhisparrEntityKind kind,
         int coveId,
         MonitorScope scope,
@@ -91,8 +92,7 @@ public sealed partial class WhisparrSync
         ILogger log,
         CancellationToken ct)
     {
-        var (identities, cache, work, _) = entry;
-        var (_, scopes, _) = work;
+        var (identities, jobs, roots, cache, _) = entry;
 
         var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
             new MonitoredEntity(kind, coveId),
@@ -100,7 +100,7 @@ public sealed partial class WhisparrSync
             identities,
             log,
             scope,
-            EntityRootThrough(scopes, target, FilesOfEntity(kind, coveId)),
+            roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(kind, coveId)),
             ct).ConfigureAwait(false);
 
         if (monitoring.Refusal is not MonitorRefusalKind.None)
@@ -116,7 +116,7 @@ public sealed partial class WhisparrSync
 
         if (monitoring.Monitored)
         {
-            await EnqueueReflectOwnedAsync(work, kind, coveId, listedScenesUnmarked, ct)
+            await EnqueueReflectOwnedAsync(jobs, kind, coveId, listedScenesUnmarked, ct)
                 .ConfigureAwait(false);
         }
 
@@ -149,7 +149,7 @@ public sealed partial class WhisparrSync
     // the root that holds most of its files, as every other add is. An entity the instance already
     // holds is turned into a tracked one where it stands. Either way the files the library already
     // holds are then linked, so the instance does not list the scenes the person owns as missing.
-    private async Task<MissingTrackResult>
+    private static async Task<MissingTrackResult>
         TrackEntityAsync(
             WhisparrEntityKind entityKind,
             int coveId,
@@ -159,8 +159,7 @@ public sealed partial class WhisparrSync
             ILogger log,
             CancellationToken ct)
     {
-        var (identities, cache, work, _) = entry;
-        var (_, scopes, _) = work;
+        var (identities, jobs, roots, cache, _) = entry;
 
         var identity = await identities
             .ResolveAsync(entityKind, coveId, source, ct)
@@ -188,7 +187,7 @@ public sealed partial class WhisparrSync
                 cache.Forget();
                 if (refusal is MonitorRefusalKind.None)
                 {
-                    await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: false, ct)
+                    await EnqueueReflectOwnedAsync(jobs, entityKind, coveId, markListed: false, ct)
                         .ConfigureAwait(false);
                 }
 
@@ -200,26 +199,24 @@ public sealed partial class WhisparrSync
         }
 
         var read = await ReadAddDefaultsAsync(
-                target, log, EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)), ct)
+                target,
+                log,
+                roots.InASystemScope(target.Folders, EntityRoot.FilesOfEntity(entityKind, coveId)),
+                ct)
             .ConfigureAwait(false);
         if (read.Defaults is not { } defaults)
         {
             return TrackAnswer(read.Refusal);
         }
 
-        WhisparrResponse answered;
-        try
+        var answered = await Containment.AnswerOrNullAsync(
+            () => target.Instance.TrackCatalogueAsync(entityKind, foreignId, defaults, ct),
+            "the add of a studio or performer",
+            target.Binding,
+            log,
+            ct).ConfigureAwait(false);
+        if (answered is null)
         {
-            answered = await target.Instance
-                .TrackCatalogueAsync(entityKind, foreignId, defaults, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.TrackRequestContained(
-                log,
-                WhisparrSyncLog.Classify(failure),
-                target.Binding.BaseAddress.Host);
             return TrackAnswer(MonitorRefusalKind.DidNotReachWhisparr);
         }
 
@@ -234,7 +231,7 @@ public sealed partial class WhisparrSync
         // What was held predates the entity, so the next read reaches the instance rather than
         // answering that it still holds nothing.
         cache.Forget();
-        await EnqueueReflectOwnedAsync(work, entityKind, coveId, markListed: false, ct)
+        await EnqueueReflectOwnedAsync(jobs, entityKind, coveId, markListed: false, ct)
             .ConfigureAwait(false);
         return TrackAnswer(MonitorRefusalKind.None);
     }

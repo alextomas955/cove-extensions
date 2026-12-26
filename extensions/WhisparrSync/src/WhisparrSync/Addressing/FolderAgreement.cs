@@ -9,7 +9,7 @@ namespace WhisparrSync.Addressing;
 /// A candidate is one root the instance declares followed by the sample file's tail below the Cove
 /// root. Candidates is empty exactly when Refusal is non-null.
 /// </remarks>
-public sealed record FolderCandidates(
+internal sealed record FolderCandidates(
     IReadOnlyList<string> Candidates, FolderAgreementRefusal? Refusal);
 
 /// <summary>What one Cove library root agreed with on the connected instance, or why it did not.</summary>
@@ -17,7 +17,7 @@ public sealed record FolderCandidates(
 /// InstanceRoot is the instance's own spelling of the Cove root, and is non-null exactly when
 /// Refusal is null. Tried lists the candidates in the order they were formed.
 /// </remarks>
-public sealed record FolderAgreementReading(
+internal sealed record FolderAgreementReading(
     string? InstanceRoot, FolderAgreementRefusal? Refusal, IReadOnlyList<string> Tried)
 {
     /// <summary>Whether the refusal is a request the instance gave no answer to.</summary>
@@ -40,7 +40,7 @@ public sealed record FolderAgreementReading(
 /// tie-break.
 /// </para>
 /// </remarks>
-public static class FolderAgreement
+internal static class FolderAgreement
 {
     /// <summary>What to ask the instance about for <paramref name="coveRoot"/>.</summary>
     /// <remarks>
@@ -49,15 +49,12 @@ public static class FolderAgreement
     /// has settled it, and asking about the alternatives would restore the ambiguity the mapping
     /// removes. The mapping is still only a candidate, and the instance's answer to it decides.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="instanceRoots"/> is null.</exception>
     public static FolderCandidates CandidatesFor(
         string? sampleFilePath,
         string coveRoot,
         IReadOnlyList<string> instanceRoots,
         string? mapping)
     {
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-
         if (string.IsNullOrWhiteSpace(sampleFilePath))
         {
             return new FolderCandidates([], FolderAgreementRefusal.NoFileToProbeWith);
@@ -93,15 +90,12 @@ public static class FolderAgreement
     }
 
     /// <summary>What the instance's answers make of the candidates.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="probed"/> is null.</exception>
     public static FolderAgreementReading Resolve(
         string sampleFilePath,
         string coveRoot,
         IReadOnlyList<ProbedCandidate> probed,
         long sampleSize)
     {
-        ArgumentNullException.ThrowIfNull(probed);
-
         var tried = probed.Select(candidate => candidate.Path).ToList();
         var verified = probed
             .Where(candidate => PathCandidateGuard.Verifies(candidate, sampleSize))

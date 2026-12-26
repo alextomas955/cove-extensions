@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -20,15 +21,9 @@ internal static class SceneDownloadReading
             return new Dictionary<int, SceneDownload>();
         }
 
-        try
-        {
-            return await instance.ReadDownloadsAsync(sceneIds, ct).ConfigureAwait(false);
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.QueueReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
-            return new Dictionary<int, SceneDownload>();
-        }
+        return await Containment.AnswerOrNullAsync(
+                () => instance.ReadDownloadsAsync(sceneIds, ct), "its queue", binding, log, ct)
+            .ConfigureAwait(false)
+            ?? new Dictionary<int, SceneDownload>();
     }
 }

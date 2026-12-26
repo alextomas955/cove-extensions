@@ -2,7 +2,7 @@ namespace WhisparrSync.Import;
 
 /// <summary>What one candidate path is on disk.</summary>
 /// <remarks>The size is null when there is no file to size.</remarks>
-public sealed record ProbedPath(bool Exists, long? Size);
+internal sealed record ProbedPath(bool Exists, long? Size);
 
 /// <summary>Answers whether a file is at one path, and how long it is.</summary>
 /// <remarks>

@@ -16,7 +16,7 @@ namespace WhisparrSync.Import;
 internal sealed class ImportCore(
     ReportedRootPort reportedRoots,
     CoveLibraryPort library,
-    OptionsWriting writing,
+    OptionsWriter options,
     ImportFollowUp followUp,
     ProviderEndpointPort providers,
     SerialGate<ImportCore> gate,
@@ -26,11 +26,7 @@ internal sealed class ImportCore(
     // to read the library after the first has added the file, or it adds the file again once Renamer
     // has moved it.
     public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(candidate);
-
-        return gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
-    }
+        => gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
@@ -345,7 +341,7 @@ internal sealed class ImportCore(
     private async Task DetachSupersededAsync(
         int videoId, IReadOnlyList<int> heldBefore, IReadOnlyList<int> deleted, CancellationToken ct)
     {
-        var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
         var superseded = stored.UpgradeBehavior == UpgradeBehavior.Replace ? heldBefore : deleted;
         if (superseded.Count > 0)
         {
@@ -535,8 +531,7 @@ internal sealed class ImportCore(
         ImportCandidate candidate,
         ImportRefusalCause cause,
         CancellationToken ct)
-        => await writing.Gate.MutateAsync(
-            writing.Store,
+        => await options.MutateAsync(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Refuse(
@@ -565,8 +560,7 @@ internal sealed class ImportCore(
     private async Task TakenAsync(
         ImportCandidate candidate, PathCandidateReading reading, CancellationToken ct)
     {
-        await writing.Gate.MutateAsync(
-            writing.Store,
+        await options.MutateAsync(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Succeed(

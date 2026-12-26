@@ -70,7 +70,6 @@ internal sealed class TreeReconcileStep
     /// <exception cref="ArgumentException">
     /// <paramref name="coveRoot"/> or <paramref name="remoteId"/> is blank.
     /// </exception>
-    /// <exception cref="ArgumentNullException"><paramref name="libraryFiles"/> is null.</exception>
     internal async Task<TreeBuild> BuildAsync(
         string coveRoot,
         string remoteId,
@@ -79,7 +78,6 @@ internal sealed class TreeReconcileStep
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
-        ArgumentNullException.ThrowIfNull(libraryFiles);
 
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } entityFolder)

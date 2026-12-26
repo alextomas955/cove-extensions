@@ -1,8 +1,12 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
+using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Adding;
 
 // Which root folder an add names where the files decide it. Whisparr refuses a folder that is not exactly
 // one of its own, and a library folder need not be one: a root folder can be inside it, or hold it.
@@ -173,6 +177,34 @@ public sealed class AddRootFolderTests
 
         Assert.Equal(["/mnt/data", "/mnt/data", "/mnt/data"], RootFoldersNamed(host));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "qualityprofile"));
+    }
+
+    // The settings page asks for the path of a library folder only where an add or a check needed it. The
+    // files are counted as System: Cove leaves out the rows a caller may not see, and says nothing.
+    [Fact]
+    public async Task ALibraryFolderWhisparrDoesNotSeeIsLookedForAsSystemAndStoredAsRefused()
+    {
+        await using var host = await StartAsync();
+        host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
+        await host.Library.FileAsync("/unseen/scene.mp4", await host.Library.SceneAsync(studioId: 1), 41);
+        var principals = host.Services.GetRequiredService<ICurrentPrincipalAccessor>();
+        var asked = new ConcurrentQueue<PrincipalKind?>();
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Route.StartsWith("filesystem", StringComparison.Ordinal))
+            {
+                asked.Enqueue(principals.Current?.Kind);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var view = await host.PressEntityAsync("monitor");
+
+        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, view.Refusal);
+        Assert.Equal(PrincipalKind.System, Assert.Single(asked.Distinct()));
+        Assert.Equal(
+            "/unseen", Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
     }
 
     // Such an entity keeps its own profile and root folder.

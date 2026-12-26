@@ -1,0 +1,23 @@
+using WhisparrSync.Setup;
+
+namespace WhisparrSync.Jobs;
+
+/// <summary>Reads the setup again when a job starts.</summary>
+/// <remarks>
+/// A job can start long after the request the setup gate let through. With the hard-link setting
+/// turned off in between, Whisparr would copy every attached file in full and the job would report
+/// success. So this takes a fresh reading and never the held one. The address is the one the reading
+/// describes, which the job passes on so that it acts on no other instance.
+/// </remarks>
+internal sealed class SetupRecheck(SetupReadingHold hold)
+{
+    /// <summary>Why the setup keeps the job from its work, or null, and the address that was checked.</summary>
+    internal async Task<(string? Refused, string? CheckedAddress)> ReadAsync(CancellationToken ct)
+    {
+        var reading = await hold.FreshAsync(ct).ConfigureAwait(false);
+
+        return (
+            reading.View.Ready ? null : SetupGate.RunSentence(reading.View),
+            reading.Address);
+    }
+}

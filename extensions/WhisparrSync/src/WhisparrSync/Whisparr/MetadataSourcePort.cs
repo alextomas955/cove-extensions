@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Whisparr;
@@ -30,7 +31,6 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     /// <summary>Drops the held answer for <paramref name="binding"/>, so the next read asks.</summary>
     public void Forget(WhisparrBinding binding)
     {
-        ArgumentNullException.ThrowIfNull(binding);
         _locked.TryRemove(binding.Instance, out _);
     }
 
@@ -43,9 +43,6 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
     public async Task<MetadataSourceReading> ReadAsync(
         WhisparrClientSource instances, WhisparrBinding binding, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(instances);
-        ArgumentNullException.ThrowIfNull(binding);
-
         if (_locked.TryGetValue(binding.Instance, out var held))
         {
             return new MetadataSourceReading(held, Answered: true);
@@ -63,11 +60,12 @@ internal sealed class MetadataSourcePort(ILogger<MetadataSourcePort> log)
                 binding.Instance,
                 StringComparison.OrdinalIgnoreCase);
             var classified = WhisparrSyncLog.Classify(failure);
-            WhisparrSyncLog.MetadataSourceReadContained(
+            WhisparrSyncLog.NoUsableAnswer(
                 log,
                 repeated ? LogLevel.Debug : LogLevel.Warning,
-                classified,
-                binding.BaseAddress.Host);
+                "its metadata source",
+                binding.BaseAddress.Host,
+                classified);
             return new MetadataSourceReading(null, Answered: false);
         }
 

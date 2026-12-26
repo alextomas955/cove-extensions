@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
@@ -13,7 +14,7 @@ namespace WhisparrSync.Monitoring;
 /// when it adds it. There is one row per performer, replaced when Whisparr's entry changes, and it is
 /// only ever read by key.
 /// </remarks>
-public sealed class ListedPerformerEntity
+internal sealed class ListedPerformerEntity
 {
     /// <summary>The performer's identifier in the source Whisparr reads, in lowercase. The primary key.</summary>
     public string ForeignId { get; set; } = "";
@@ -27,7 +28,7 @@ public sealed class ListedPerformerEntity
 }
 
 /// <summary>The listed performers table's physical schema, as the host's migration applies it.</summary>
-public static class ListedPerformerSchema
+internal static class ListedPerformerSchema
 {
     public const string TableName = "whisparrsync_listed_performers";
 

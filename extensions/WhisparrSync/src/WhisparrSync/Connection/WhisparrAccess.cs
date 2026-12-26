@@ -48,13 +48,9 @@ internal sealed record WhisparrAccess(
     /// <see cref="ForRun"/> reads the source whatever the held reading says.
     /// </remarks>
     public Task<MetadataSourceReading> SourceAsync(WhisparrBinding binding, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(binding);
-
-        return !ServesARun && Setup.UnreachableAt(binding.BaseAddress.ToString())
+        => !ServesARun && Setup.UnreachableAt(binding.BaseAddress.ToString())
             ? Task.FromResult(new MetadataSourceReading(null, Answered: false))
             : Sources.ReadAsync(Instances, binding, ct);
-    }
 
     private bool ServesARun { get; init; }
 

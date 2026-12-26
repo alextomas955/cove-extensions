@@ -29,8 +29,6 @@ internal static class IdentityEndpoint
 
     internal static string Resolve(MetadataSource source, IReadOnlyList<string> configured)
     {
-        ArgumentNullException.ThrowIfNull(configured);
-
         var standard = StandardFor(source);
         return configured.FirstOrDefault(spelling => EndpointMatchGuard.SameSource(spelling, standard))
             ?? standard;

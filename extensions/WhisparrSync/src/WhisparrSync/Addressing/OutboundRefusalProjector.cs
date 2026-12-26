@@ -1,3 +1,5 @@
+using Cove.Plugins;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Addressing;
@@ -16,8 +18,6 @@ internal static class OutboundRefusalProjector
         IReadOnlyList<FolderAddressRefusal>? refused,
         IReadOnlyList<string>? addressed)
     {
-        ArgumentNullException.ThrowIfNull(current);
-
         var replacing = (refused ?? [])
             .Select(refusal => new OutboundRootRefusal
             {
@@ -37,13 +37,11 @@ internal static class OutboundRefusalProjector
     }
 
     internal static Task RecordAsync(
-        OptionsWriteGate gate,
-        OptionsStore options,
+        OptionsWriter options,
         IReadOnlyList<FolderAddressRefusal>? refused,
         IReadOnlyList<string>? addressed,
         CancellationToken ct)
-        => gate.MutateAsync(
-            options,
+        => options.MutateAsync(
             stored => stored with
             {
                 InstanceSettings = stored.InstanceSettings with
@@ -54,13 +52,31 @@ internal static class OutboundRefusalProjector
             },
             ct);
 
+    // Records refusals only: a root that agreed is cleared by the next setup reading. Written outside
+    // the run's own cancellation and in a scope of its own, because what a run established about a root
+    // holds whether or not the run finished.
+    internal static async Task RecordAsync(
+        IExtensionServiceScopeFactory scopes, IReadOnlyList<FolderAddressRefusal>? refused)
+    {
+        if (refused is not { Count: > 0 })
+        {
+            return;
+        }
+
+        using var scope = scopes.CreateScope();
+
+        await RecordAsync(
+            scope.ServiceProvider.GetRequiredService<OptionsWriter>(),
+            refused,
+            addressed: null,
+            CancellationToken.None).ConfigureAwait(false);
+    }
+
     // A blank instanceRoot removes the mapping. One entry per root: a second save replaces the
     // first, because a root has one place on the instance.
     internal static List<OutboundRootMapping> WithMapping(
         IReadOnlyList<OutboundRootMapping> current, string coveRoot, string? instanceRoot)
     {
-        ArgumentNullException.ThrowIfNull(current);
-
         var key = ImportRootRefusals.NormaliseRoot(coveRoot);
         var without = current.Where(entry => entry.CoveRoot != key);
 
@@ -72,8 +88,6 @@ internal static class OutboundRefusalProjector
     internal static string? MappingFor(
         IReadOnlyList<OutboundRootMapping> mappings, string coveRoot)
     {
-        ArgumentNullException.ThrowIfNull(mappings);
-
         var key = ImportRootRefusals.NormaliseRoot(coveRoot);
         return mappings.FirstOrDefault(entry => entry.CoveRoot == key)?.InstanceRoot;
     }

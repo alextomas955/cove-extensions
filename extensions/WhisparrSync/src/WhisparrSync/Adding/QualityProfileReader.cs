@@ -1,5 +1,6 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
@@ -24,16 +25,13 @@ internal sealed class QualityProfileReader(WhisparrAccess whisparr)
     // Null where no answer arrived or the instance turned the request down.
     private async Task<string?> BodyFromAsync(WhisparrBinding binding, CancellationToken ct)
     {
-        try
-        {
-            var answered = await whisparr.Instances(binding).ReadQualityProfilesAsync(ct)
-                .ConfigureAwait(false);
-            return answered.Outcome() is MonitorRefusalKind.None ? answered.Body : null;
-        }
-        catch (Exception failure) when (OutboundFailure.Contained(failure, ct))
-        {
-            WhisparrSyncLog.QualityProfileReadFailed(whisparr.Log, binding.BaseAddress.Host);
-            return null;
-        }
+        var answered = await Containment.AnswerOrNullAsync(
+            () => whisparr.Instances(binding).ReadQualityProfilesAsync(ct),
+            "its quality profiles",
+            binding,
+            whisparr.Log,
+            ct).ConfigureAwait(false);
+
+        return answered?.Outcome() is MonitorRefusalKind.None ? answered.Body : null;
     }
 }

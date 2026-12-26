@@ -30,14 +30,22 @@ internal sealed class RecordingJobProgress : IJobProgress
     // run said was its own summary.
     public List<string> Summaries { get; } = [];
 
+    // Cove writes its own count of the units over the summary each time a unit starts or completes.
+    public bool SummaryWasOverwritten { get; private set; }
+
     public void Report(double progress, string? subTask = null) => Reports.Add((progress, subTask));
 
-    public void SetSummary(string summary) => Summaries.Add(summary);
+    public void SetSummary(string summary)
+    {
+        Summaries.Add(summary);
+        SummaryWasOverwritten = false;
+    }
 
     public void DeclareUnitCount(int totalUnits) => DeclaredUnitCounts.Add(totalUnits);
 
     public IJobUnit StartUnit(string unitId, string? label = null)
     {
+        SummaryWasOverwritten = Summaries.Count > 0;
         var unit = new RecordedUnit();
         Units.Add(new ReportedUnit(unitId, null));
         var index = Units.Count - 1;

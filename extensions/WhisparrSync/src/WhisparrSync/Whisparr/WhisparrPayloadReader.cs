@@ -124,12 +124,9 @@ internal static class WhisparrPayloadReader
 
     // A row naming no item type is kept: a studio or performer row carries none.
     internal static bool IsSceneOrUntyped(JsonObject row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        return row["itemType"] is not JsonValue typed
+        => row["itemType"] is not JsonValue typed
             || !typed.TryGetValue<string>(out var itemType)
             || itemType.Equals(SceneItemType, StringComparison.OrdinalIgnoreCase);
-    }
 
     // The scene identifier an import names under member, read the same way from the webhook and
     // from history. An identifier rendered as the number zero is unset. Taken as an identifier it

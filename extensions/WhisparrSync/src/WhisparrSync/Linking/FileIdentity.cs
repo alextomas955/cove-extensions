@@ -6,4 +6,4 @@ namespace WhisparrSync.Linking;
 /// The pair survives a rename and a move within the volume, and a copy of a file carries a
 /// different pair, so it is what two systems holding the same bytes under different names pair on.
 /// </remarks>
-public readonly record struct FileIdentity(ulong Volume, ulong Number);
+internal readonly record struct FileIdentity(ulong Volume, ulong Number);

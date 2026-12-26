@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
+using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
@@ -50,8 +51,7 @@ internal sealed partial class WhisparrInstance
         catch (Exception failure)
             when (failure is JsonException || OutboundFailure.Contained(failure, ct))
         {
-            WhisparrSyncLog.CommandListReadContained(
-                log, WhisparrSyncLog.Classify(failure), binding.BaseAddress.Host);
+            NoUsableAnswer("its command list", WhisparrSyncLog.Classify(failure));
             return null;
         }
     }
@@ -69,8 +69,7 @@ internal sealed partial class WhisparrInstance
     {
         if (!response.IsSuccessStatusCode)
         {
-            WhisparrSyncLog.CommandListReadContained(
-                log, $"answered {(int)response.StatusCode}", binding.BaseAddress.Host);
+            NoUsableAnswer("its command list", $"answered {(int)response.StatusCode}");
             return null;
         }
 
