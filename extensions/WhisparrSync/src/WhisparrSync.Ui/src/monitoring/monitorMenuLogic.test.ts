@@ -52,6 +52,7 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read. Reload the page.",
+  metadataSourceNotRead: "Cove could not read which metadata source Whisparr uses.",
   instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload the page.",
   instanceDidNotReportTheChange:
     "Whisparr accepted the change but does not show it yet. Reload the page.",

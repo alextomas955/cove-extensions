@@ -347,6 +347,9 @@ export const WHISPARR_REFUSED_THE_READ =
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
   "Whisparr's answer is too large for Cove to read. Reload the page.";
 
+/** Whisparr answered, and its answer does not say which metadata source it uses. */
+export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
+
 /** The instance answered, and holds no such entry. */
 export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
 

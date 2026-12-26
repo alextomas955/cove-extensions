@@ -5,6 +5,7 @@ import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   callerMayNotReach,
   COULD_NOT_REACH_WHISPARR,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -210,6 +211,7 @@ describe("the line after a press", () => {
     ],
     ["didNotReachWhisparr", "Cove could not finish the change. Try again."],
     ["instanceRefused", INSTANCE_REFUSED],
+    ["answerTooLargeToRead", INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ],
     ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
@@ -238,6 +240,9 @@ describe("the line after a press", () => {
 describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer", () => {
     expect(sceneReadRefusal("didNotReachWhisparr", null)).toBe(COULD_NOT_REACH_WHISPARR);
+    expect(sceneReadRefusal("answerTooLargeToRead", null)).toBe(
+      INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+    );
   });
 
   // A read changes nothing, so it cannot say that nothing was changed.

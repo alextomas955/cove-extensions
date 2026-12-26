@@ -31,6 +31,7 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   KEY_REFUSED_ELSEWHERE,
   LINK_MY_FILES_DETAIL,
+  METADATA_SOURCE_NOT_READ,
   monitoredScopeResult,
   monitorSelectionTitle,
   UNMONITOR_KEEPS_MONITORED_SCENES,
@@ -187,6 +188,7 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  metadataSourceNotRead: METADATA_SOURCE_NOT_READ,
   instanceHoldsNoSuchEntity: INSTANCE_HOLDS_NO_SUCH_ENTRY,
   instanceDidNotReportTheChange: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
 };
