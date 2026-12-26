@@ -35,7 +35,8 @@ import {
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";
 const HOW_TO_LINK_THIS_STUDIO =
   'Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
-const ADD_REFUSED = "0 scenes added, 1 failed. 0 imported by Whisparr.";
+const ADD_REFUSED =
+  "Nothing was added. Whisparr refused the scene. The reason is in Whisparr's System → Log Files. 0 imported by Whisparr.";
 
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
