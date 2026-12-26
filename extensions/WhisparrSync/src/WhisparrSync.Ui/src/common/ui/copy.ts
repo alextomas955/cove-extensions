@@ -29,16 +29,12 @@ export const VERB_LABEL: Record<SceneBatchVerb, string> = {
  */
 export const STATE_MONITORED = "Monitored";
 
-/** @see STATE_MONITORED */
 export const STATE_UNMONITORED = "Unmonitored";
 
-/** @see STATE_MONITORED */
 export const STATE_NOT_ADDED = "Not added";
 
-/** @see STATE_MONITORED */
 export const STATE_EXCLUDED = "Excluded";
 
-/** @see STATE_MONITORED */
 export const STATE_STATUS_UNKNOWN = "Unknown";
 
 /**

@@ -78,13 +78,10 @@ export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the mon
 export const CHANGE_WAS_REFUSED =
   "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 
-/** The three secondary actions, named as the product names them everywhere it offers them. */
 export const ACTION_ADD_ALL_MISSING = "Add my scenes";
 
-/** @see ACTION_ADD_ALL_MISSING */
 export const ACTION_REFLECT_OWNED = "Link my files";
 
-/** @see ACTION_ADD_ALL_MISSING */
 export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
 
 /** What Add my scenes does, stated on its row. */

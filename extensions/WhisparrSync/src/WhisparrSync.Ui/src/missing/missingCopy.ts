@@ -29,7 +29,6 @@ export const MISSING_SEARCH = "Search titles…";
 /** The two orderings the toolbar offers. Its own button sets the direction. */
 export const SORT_BY_RELEASE_DATE = "Release date";
 
-/** @see SORT_BY_RELEASE_DATE */
 export const SORT_BY_TITLE = "Title";
 
 /** Reads the list from the provider and the connected instance again. */
