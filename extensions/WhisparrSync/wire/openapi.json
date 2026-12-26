@@ -4636,26 +4636,11 @@
           "whisparrExclusionsNotRead"
         ]
       },
-      "MissingSceneActionRefusal": {
-        "enum": [
-          "none",
-          "didNotReachWhisparr",
-          "instanceRefused",
-          "answerTooLargeToRead",
-          "instanceOffersNoQualityProfile",
-          "instanceOffersNoRootFolder",
-          "noAgreedRootForThisEntity",
-          "noRootFolderInThisLibraryPath",
-          "chosenQualityProfileGone",
-          "whisparrHasNoEntryForScene",
-          "sceneIsExcluded",
-          "searchNotConfirmed"
-        ]
-      },
       "MissingSceneActionResult": {
         "required": [
           "state",
-          "refusal"
+          "refusal",
+          "searchIsWithWhisparr"
         ],
         "type": "object",
         "properties": {
@@ -4663,7 +4648,10 @@
             "$ref": "#/components/schemas/MissingSceneState"
           },
           "refusal": {
-            "$ref": "#/components/schemas/MissingSceneActionRefusal"
+            "$ref": "#/components/schemas/SceneRefusalKind"
+          },
+          "searchIsWithWhisparr": {
+            "type": "boolean"
           },
           "goneQualityProfile": {
             "type": [

@@ -47,12 +47,14 @@ beforeEach(() => {
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/monitor`, {
     state: "monitored",
     refusal: "none",
+    searchIsWithWhisparr: false,
     goneQualityProfile: null,
     libraryPath: null,
   });
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
     state: "monitored",
     refusal: "none",
+    searchIsWithWhisparr: true,
     goneQualityProfile: null,
     libraryPath: null,
   });
@@ -384,7 +386,7 @@ test("a card press that took reads the page again and gives way to it", async ()
       goneQualityProfile: null,
       libraryPath: null,
       failed: false,
-      searchSent: false,
+      search: null,
     });
   });
 });
@@ -395,6 +397,7 @@ test("a search that found no entry reads the page again", async () => {
   onRoute("POST", `${MISSING}/${FIRST_SCENE}/search`, {
     state: "notAdded",
     refusal: "whisparrHasNoEntryForScene",
+    searchIsWithWhisparr: false,
     goneQualityProfile: null,
     libraryPath: null,
   });

@@ -768,6 +768,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   answer.resolve({
     state: "notAdded",
     refusal: "instanceRefused",
+    searchIsWithWhisparr: false,
     goneQualityProfile: null,
     libraryPath: null,
   });
@@ -786,6 +787,7 @@ test("a card's add refused because the chosen quality profile is gone names that
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
     state: "notAdded",
     refusal: "chosenQualityProfileGone",
+    searchIsWithWhisparr: false,
     goneQualityProfile: "Any 1080p",
     libraryPath: null,
   });
@@ -1144,6 +1146,7 @@ test("a card's add in a library path with no root folder names the path", async 
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
     state: "notAdded",
     refusal: "noRootFolderInThisLibraryPath",
+    searchIsWithWhisparr: false,
     goneQualityProfile: null,
     libraryPath: "/archive",
   });

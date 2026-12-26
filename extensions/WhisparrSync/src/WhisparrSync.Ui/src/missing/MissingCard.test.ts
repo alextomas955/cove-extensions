@@ -35,7 +35,7 @@ const AT_REST: CardActionState = {
   goneQualityProfile: null,
   libraryPath: null,
   failed: false,
-  searchSent: false,
+  search: null,
 };
 
 afterEach(cleanup);
@@ -296,7 +296,7 @@ test("a refusal that names the settings path links to the settings page", () => 
 });
 
 test("a search Whisparr took is confirmed beneath the verbs, as a success", () => {
-  const container = mountCard({}, { action: { ...AT_REST, searchSent: true } });
+  const container = mountCard({}, { action: { ...AT_REST, search: "taken" } });
 
   const stated = within(container).getByText("Whisparr is searching for this scene.");
   expect(stated.style.color).toBe("var(--color-green-400)");

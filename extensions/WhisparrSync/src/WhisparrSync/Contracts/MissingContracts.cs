@@ -113,7 +113,7 @@ public sealed record MissingEntryRequest([property: JsonRequired] MissingEntryMo
 /// <summary>Why the whole catalogue surface cannot answer, or that it can.</summary>
 /// <remarks>
 /// Stated once above the grid. Why one card's verb did not take is a separate vocabulary,
-/// <see cref="MissingSceneActionRefusal"/>. The backend answers with a kind, and the sentence a user
+/// <see cref="SceneRefusalKind"/>. The backend answers with a kind, and the sentence a user
 /// reads is a frontend constant, so nothing a provider or an instance said can reach the copy.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
@@ -171,65 +171,6 @@ public enum MissingRefusalKind
     /// what is wrong with it. Clears on a retry, which the surface offers.
     /// </remarks>
     WhisparrExclusionsNotRead,
-}
-
-/// <summary>Why one card's verb did not take, or that it did.</summary>
-/// <remarks>
-/// Read beneath the card's own action row, so it is held apart from
-/// <see cref="MissingRefusalKind"/>, which is about the grid and is stated once above it.
-/// </remarks>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum MissingSceneActionRefusal
-{
-    /// <summary>Nothing was refused.</summary>
-    None,
-
-    /// <summary>The instance was asked and no answer arrived.</summary>
-    DidNotReachWhisparr,
-
-    /// <summary>The instance answered, and would not do it.</summary>
-    InstanceRefused,
-
-    /// <summary>The instance answered with more than one read of it holds.</summary>
-    AnswerTooLargeToRead,
-
-    /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
-    InstanceOffersNoQualityProfile,
-
-    /// <summary>The instance offers no library root, so no add can be composed.</summary>
-    InstanceOffersNoRootFolder,
-
-    /// <summary>
-    /// The library folder this scene's own files sit in is one the instance has agreed no spelling
-    /// for, so no add can be composed.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceOffersNoRootFolder"/>, which is the instance offering no
-    /// root at all. Here what is unsettled is which of those roots holds this scene's files, which
-    /// is a folder mapping rather than a Whisparr setting.
-    /// </remarks>
-    NoAgreedRootForThisEntity,
-
-    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
-    NoRootFolderInThisLibraryPath,
-
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
-    ChosenQualityProfileGone,
-
-    /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
-    /// <remarks>
-    /// A legitimate answer rather than a failure: the instance reported an absence instead of
-    /// declining, which sends a reader somewhere different from every other value here.
-    /// </remarks>
-    WhisparrHasNoEntryForScene,
-
-    /// <summary>The scene is on the instance's exclusion list, so nothing was sent.</summary>
-    SceneIsExcluded,
-
-    /// <summary>
-    /// The instance took the search command, and the read of that command did not confirm it.
-    /// </summary>
-    SearchNotConfirmed,
 }
 
 /// <summary>One performer named on a catalogue scene.</summary>
@@ -344,13 +285,18 @@ public sealed record MissingCountView(int? Count);
 
 /// <summary>What one card's verb produced.</summary>
 /// <remarks>
+/// <c>SearchIsWithWhisparr</c> is true once a search has been read back as accepted. A search that
+/// carries no refusal and leaves it false was accepted without its confirmation arriving.
+/// <para>
 /// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
 /// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
 /// the instance in it. Each is null beside every other refusal.
+/// </para>
 /// </remarks>
 public sealed record MissingSceneActionResult(
     MissingSceneState State,
-    MissingSceneActionRefusal Refusal,
+    SceneRefusalKind Refusal,
+    bool SearchIsWithWhisparr,
     string? GoneQualityProfile = null,
     string? LibraryPath = null);
 

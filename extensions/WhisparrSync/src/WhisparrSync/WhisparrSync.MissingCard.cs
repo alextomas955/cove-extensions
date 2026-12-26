@@ -87,14 +87,14 @@ public sealed partial class WhisparrSync
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
             is not { Source: { } source } target)
         {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+            return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         if (await ExclusionRefusalAsync(
                 new SceneVerbTarget(target, providerSceneId), selection: null, log, ct)
                 .ConfigureAwait(false) is var excluded and not SceneRefusalKind.None)
         {
-            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(excluded)));
+            return TypedResults.Ok(CardRefused(excluded));
         }
 
         // The instance lists this tab's catalogue from its own rows, so a scene a reader can press
@@ -114,7 +114,7 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (defaults.Defaults is not { } composeWith)
         {
-            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(defaults.Refusal.Kind)) with
+            return TypedResults.Ok(CardRefused(SceneRefusalFor(defaults.Refusal.Kind)) with
             {
                 GoneQualityProfile = defaults.Refusal.GoneQualityProfile,
                 LibraryPath = defaults.Refusal.LibraryPath,
@@ -167,7 +167,7 @@ public sealed partial class WhisparrSync
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
             is not { Source: { } source } target)
         {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+            return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         return TypedResults.Ok(
@@ -175,7 +175,7 @@ public sealed partial class WhisparrSync
                     new OwnedSceneAddress(owning, coveId, providerSceneId), monitored: false,
                     target, source, entry, whisparr.Log, ct).ConfigureAwait(false)
                 ?? new MissingSceneActionResult(
-                    MissingSceneState.NotAdded, MissingSceneActionRefusal.None));
+                    MissingSceneState.NotAdded, SceneRefusalKind.None, SearchIsWithWhisparr: false));
     }
 
     // Marks the row the instance already holds for this scene. The mark writes, so the row's id is
@@ -207,7 +207,7 @@ public sealed partial class WhisparrSync
         {
             return identity.WasReached
                 ? null
-                : NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr);
+                : CardRefused(SceneRefusalKind.DidNotReachWhisparr);
         }
 
         var answered = await InstanceCatalogueCache.ReadUnheldAsync(
@@ -218,7 +218,7 @@ public sealed partial class WhisparrSync
             // is the caller's to answer rather than this one's.
             return answered.Refusal == WhisparrCatalogueRefusal.EntityNotHeld
                 ? null
-                : NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr);
+                : CardRefused(SceneRefusalKind.DidNotReachWhisparr);
         }
 
         var row = scenes.FirstOrDefault(
@@ -249,9 +249,9 @@ public sealed partial class WhisparrSync
     private static MissingSceneActionResult MarkedAs(
         MissingSceneState asked, WhisparrResponse? answered)
         => answered?.Outcome() is MonitorRefusalKind.None
-            ? new MissingSceneActionResult(asked, MissingSceneActionRefusal.None)
-            : NothingWasSent(
-                ActionRefusalFor(answered?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr));
+            ? new MissingSceneActionResult(asked, SceneRefusalKind.None, SearchIsWithWhisparr: false)
+            : CardRefused(
+                SceneRefusalFor(answered?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr));
 
     // The one verb on this surface that can make an instance download. The command names the
     // instance's own scene identifier and the browser holds only the provider's, so the scene is
@@ -287,21 +287,21 @@ public sealed partial class WhisparrSync
         if (await ResolveTargetAsync(whisparr, ct).ConfigureAwait(false)
             is not { } target)
         {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+            return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         var resolved = new SceneVerbTarget(target, providerSceneId);
         var (scene, _) = await ReadSceneRowAsync(resolved, log, ct).ConfigureAwait(false);
         if (scene is null)
         {
-            return TypedResults.Ok(NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr));
+            return TypedResults.Ok(CardRefused(SceneRefusalKind.DidNotReachWhisparr));
         }
 
         if (scene.State != MissingSceneState.NotAdded
             && await ExclusionRefusalAsync(resolved, selection: null, log, ct).ConfigureAwait(false)
                 is var excluded and not SceneRefusalKind.None)
         {
-            return TypedResults.Ok(NothingWasSent(ActionRefusalFor(excluded)));
+            return TypedResults.Ok(CardRefused(excluded));
         }
 
         var outcome = await SearchRowAsync(scene, target, log, ct).ConfigureAwait(false);
@@ -317,50 +317,21 @@ public sealed partial class WhisparrSync
         return TypedResults.Ok(
             outcome switch
             {
-                SceneSearchOutcome.Confirmed
-                    => new MissingSceneActionResult(scene.State, MissingSceneActionRefusal.None),
-                SceneSearchOutcome.Unconfirmed
+                SceneSearchOutcome.Confirmed or SceneSearchOutcome.Unconfirmed
                     => new MissingSceneActionResult(
-                        scene.State, MissingSceneActionRefusal.SearchNotConfirmed),
+                        scene.State,
+                        SceneRefusalKind.None,
+                        SearchIsWithWhisparr: outcome is SceneSearchOutcome.Confirmed),
                 SceneSearchOutcome.NoEntry
                     => new MissingSceneActionResult(
                         MissingSceneState.NotAdded,
-                        MissingSceneActionRefusal.WhisparrHasNoEntryForScene),
-                SceneSearchOutcome.DidNotReach
-                    => NothingWasSent(MissingSceneActionRefusal.DidNotReachWhisparr),
-                _ => NothingWasSent(MissingSceneActionRefusal.InstanceRefused),
+                        SceneRefusalKind.WhisparrHasNoEntryForScene,
+                        SearchIsWithWhisparr: false),
+                SceneSearchOutcome.DidNotReach => CardRefused(SceneRefusalKind.DidNotReachWhisparr),
+                _ => CardRefused(SceneRefusalKind.InstanceRefused),
             });
     }
 
-    private static MissingSceneActionResult NothingWasSent(MissingSceneActionRefusal refusal)
-        => new(MissingSceneState.StatusUnknown, refusal);
-
-    private static MissingSceneActionRefusal ActionRefusalFor(SceneRefusalKind refusal)
-        => refusal switch
-        {
-            SceneRefusalKind.SceneIsExcluded => MissingSceneActionRefusal.SceneIsExcluded,
-            SceneRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal, "This refusal has no card refusal written down for it."),
-        };
-
-    private static MissingSceneActionRefusal ActionRefusalFor(MonitorRefusalKind refusal)
-        => refusal switch
-        {
-            MonitorRefusalKind.NoQualityProfile
-                => MissingSceneActionRefusal.InstanceOffersNoQualityProfile,
-            MonitorRefusalKind.NoRootFolder
-                => MissingSceneActionRefusal.InstanceOffersNoRootFolder,
-            MonitorRefusalKind.NoAgreedRootForThisEntity
-                => MissingSceneActionRefusal.NoAgreedRootForThisEntity,
-            MonitorRefusalKind.NoRootFolderInThisLibraryPath
-                => MissingSceneActionRefusal.NoRootFolderInThisLibraryPath,
-            MonitorRefusalKind.ChosenQualityProfileGone
-                => MissingSceneActionRefusal.ChosenQualityProfileGone,
-            MonitorRefusalKind.DidNotReachWhisparr => MissingSceneActionRefusal.DidNotReachWhisparr,
-            MonitorRefusalKind.InstanceRefused => MissingSceneActionRefusal.InstanceRefused,
-            MonitorRefusalKind.AnswerTooLargeToRead => MissingSceneActionRefusal.AnswerTooLargeToRead,
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(refusal), refusal, "This refusal has no card refusal written down for it."),
-        };
+    private static MissingSceneActionResult CardRefused(SceneRefusalKind refusal)
+        => new(MissingSceneState.StatusUnknown, refusal, SearchIsWithWhisparr: false);
 }

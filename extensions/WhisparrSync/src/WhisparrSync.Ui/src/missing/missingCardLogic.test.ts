@@ -15,7 +15,7 @@ import {
   SCENE_SEARCH_NOT_CONFIRMED,
   SEARCH_WITH_NO_ENTRY,
 } from "../common/ui/copy";
-import type { MissingCard, MissingPerformerChip, MissingSceneActionRefusal } from "../wire";
+import type { MissingCard, MissingPerformerChip, SceneRefusalKind } from "../wire";
 import {
   CARD_ACTION_AT_REST,
   cardActionLine,
@@ -84,8 +84,12 @@ describe("performer chips are capped and the rest become a count", () => {
 });
 
 describe("what is stated beneath the action row", () => {
-  const EXPECTED: Record<MissingSceneActionRefusal, { sentence: string; kind: string } | null> = {
+  const EXPECTED: Record<SceneRefusalKind, { sentence: string; kind: string } | null> = {
     none: null,
+    noInstanceConnected: null,
+    callerMayNotReachThisScene: null,
+    noIdentityInThisNamespace: null,
+    severalIdentitiesInThisNamespace: null,
     didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
     instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
     answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
@@ -106,8 +110,12 @@ describe("what is stated beneath the action row", () => {
       kind: "error",
     },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
+    whisparrAlreadyHoldsThisScene: null,
+    whisparrIsNotMonitoringThisScene: null,
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
-    searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
+    sceneIsNotExcluded: null,
+    sceneIsAlreadyExcluded: null,
+    sceneIsAlreadyInThatState: null,
   };
 
   // Both names hold a pattern that a replacement string would read as the text it replaces.
@@ -136,8 +144,15 @@ describe("what is stated beneath the action row", () => {
     });
   });
 
+  it("warns of a search Cove could not confirm", () => {
+    expect(cardActionLine({ ...CARD_ACTION_AT_REST, search: "notConfirmed" })).toEqual({
+      sentence: SCENE_SEARCH_NOT_CONFIRMED,
+      kind: "warning",
+    });
+  });
+
   it("confirms a search Whisparr took, and a press that produced no answer outranks it", () => {
-    const sent = { ...CARD_ACTION_AT_REST, searchSent: true };
+    const sent = { ...CARD_ACTION_AT_REST, search: "taken" as const };
 
     expect(cardActionLine(sent)).toEqual({
       sentence: SCENE_SEARCH_IS_WITH_WHISPARR,
