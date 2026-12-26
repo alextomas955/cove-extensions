@@ -81,6 +81,7 @@ public sealed class EntityRootStepTests
     {
         var resolved = await EntityRootStep.ComposeAsync(
             RunWide,
+            [RunWide.RootFolderPath],
             BothRoots,
             (coveRoot, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
             (coveRoot, _) => Task.FromResult(
@@ -89,6 +90,43 @@ public sealed class EntityRootStepTests
 
         Assert.Null(resolved.Defaults);
         Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal);
+    }
+
+    // The library root /library is /mnt/data on the instance. The instance lists /elsewhere first, so
+    // an answer that ignores the files shows up. The last two hold none of the files.
+    [Theory]
+    [InlineData("/mnt/data/scenes", "/mnt/data/scenes")]
+    [InlineData("/mnt/data/scenes|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data/clips|/mnt/data/clips/new", "/mnt/data/clips/new")]
+    [InlineData("/mnt/data", "/mnt/data")]
+    [InlineData("/mnt", "/mnt")]
+    [InlineData("/mnt/data/films", null)]
+    [InlineData("/mnt/data-old", null)]
+    public async Task TheAddNamesTheRootFolderThatHoldsMostOfTheFiles(
+        string rootFolders, string? expected)
+    {
+        string[] files =
+        [
+            "/library/scenes/1", "/library/scenes/2",
+            "/library/clips/3", "/library/clips/new/4", "/library/clips/new/5", "/library/clips/new/6",
+        ];
+
+        var resolved = await EntityRootStep.ComposeAsync(
+            RunWide,
+            ["/elsewhere", .. rootFolders.Split('|')],
+            ["/library"],
+            (folder, _) => Task.FromResult(
+                files.Count(file => file.StartsWith(folder + "/", StringComparison.Ordinal))),
+            (coveRoot, _) => Task.FromResult(new AddressedFolder("/mnt/data", null, coveRoot, [])),
+            TestCt);
+
+        Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
+        Assert.Equal(
+            expected is null
+                ? MonitorRefusalKind.NoAgreedRootForThisEntity
+                : MonitorRefusalKind.None,
+            resolved.Refusal);
     }
 
     // That library root as the instance spells it.
@@ -100,6 +138,7 @@ public sealed class EntityRootStepTests
         Dictionary<string, int> counts, List<string> asked)
         => EntityRootStep.ComposeAsync(
             RunWide,
+            [RunWide.RootFolderPath, Agreed(FirstRoot), Agreed(SecondRoot)],
             BothRoots,
             (coveRoot, _) => Task.FromResult(counts[coveRoot]),
             (coveRoot, _) =>

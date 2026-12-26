@@ -159,6 +159,7 @@ public sealed class RefusalPrecedenceTests
     private static async Task<MonitorRefusalKind> TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync()
         => (await EntityRootStep.ComposeAsync(
             new AddDefaults(4, "/config/library"),
+            ["/config/library"],
             ["G:/Downloads/P"],
             (_, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(

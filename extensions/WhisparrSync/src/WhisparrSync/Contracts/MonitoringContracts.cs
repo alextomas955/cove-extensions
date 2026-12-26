@@ -224,7 +224,8 @@ public enum MonitorRefusalKind
 
     /// <summary>
     /// The library root this entity's own files sit under is one the instance has agreed no spelling
-    /// for, so no add can be composed for it.
+    /// for, or none of the instance's root folders holds those files, so no add can be composed for
+    /// it.
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="NoRootFolder"/>, which is the instance offering no root at all. Here
