@@ -392,12 +392,14 @@ public sealed class MissingJobTests
         AssertEnded(host, progress, JobStatus.Cancelled, "1 scene monitored, then cancelled.");
     }
 
-    [Fact]
-    public async Task EveryListedSceneCancelledBeforeTheFirstSaysThatNothingWasDone()
+    [Theory]
+    [InlineData(MissingJobs.Ticked)]
+    [InlineData(MissingJobs.MonitorAll)]
+    public async Task ARunCancelledBeforeItsFirstSceneSaysThatNothingWasDone(string route)
     {
         await using var host = await MissingJobs.StartAsync("a");
         using var stopping = new CancellationTokenSource();
-        await MissingJobs.QueueAsync(host, MissingJobs.MonitorAll, "monitor");
+        await MissingJobs.QueueAsync(host, route, "monitor", "a");
         host.Whisparr.Arriving = sent => MissingJobs.IsWorks(sent) ? stopping.CancelAsync() : Task.CompletedTask;
 
         var progress = await host.RunJobsAsync(stopping);
