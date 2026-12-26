@@ -2,6 +2,7 @@
 import type {
   ImportRefusalCause,
   MetadataSource,
+  RegistrationRefusalKind,
   SetupCheckKind,
   SetupFailureReason,
   SetupSetting,
@@ -9,6 +10,7 @@ import type {
 } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
+  CHANGE_DID_NOT_FINISH,
   SETUP_CHECK_NAME,
   SOURCE_NAME,
   counted,
@@ -410,18 +412,34 @@ export const WEBHOOK_CLIPBOARD_NOT_REACHED =
 export const WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED =
   "Cove could not copy. Select the value and copy it yourself.";
 
-/** The registration request did not get through, which says nothing about what the instance holds. */
+/** Nothing was sent to Whisparr. */
 export const WEBHOOK_REGISTRATION_FAILED = "Cove could not register the webhook. Try again.";
 
+/** What stopped a registration, where no words of Whisparr's own belong to it. */
+export const WEBHOOK_NOT_REGISTERED: Record<Exclude<RegistrationRefusalKind, "refused">, string> = {
+  notFinished: CHANGE_DID_NOT_FINISH,
+  notConfirmed: "Whisparr accepted the webhook, but Cove could not confirm it. Try again.",
+  notKept: "Whisparr accepted the webhook, but did not keep it. Try again.",
+  notSent: WEBHOOK_REGISTRATION_FAILED,
+  noWebhookOffered:
+    "Whisparr does not offer a Webhook connection. Check Whisparr's Settings → Connect.",
+  nameInUse:
+    'Whisparr already has a connection named "Cove Whisparr Sync". Remove it in Whisparr\'s Settings → Connect, then try again.',
+};
+
 /**
- * The instance answered and declined.
+ * Whisparr answered and declined.
  *
- * Carries Whisparr's own words, so the refusal reports what it said rather than a guess.
- *
- * @param refusal what the instance said, in its own spelling
+ * @param said Whisparr's own words, or null where it gave none
+ * @param keepsEarlierWebhook whether the webhook it had goes on delivering
  */
-export function webhookRefusedSentence(refusal: string): string {
-  return `Whisparr refused the webhook. Whisparr said: ${refusal}`;
+export function webhookRefusedSentence(said: string | null, keepsEarlierWebhook: boolean): string {
+  const refused = keepsEarlierWebhook
+    ? "Whisparr refused the webhook and keeps the one it already has."
+    : "Whisparr refused the webhook.";
+  return said === null
+    ? `${refused} The reason is in Whisparr's System → Log Files.`
+    : `${refused} Whisparr said: ${said}`;
 }
 
 /**

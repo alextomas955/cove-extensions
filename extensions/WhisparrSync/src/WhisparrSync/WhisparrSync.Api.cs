@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
+using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
@@ -51,6 +52,7 @@ public sealed partial class WhisparrSync
         SceneBatchEndpoints.Map(Slice());
         LibraryStatusEndpoints.Map(Slice());
         SyncLibraryEndpoints.Map(Slice());
+        ImportCallbackEndpoints.Map(Slice());
         CallbackEndpoints.Map(Slice());
 
         // The framework builds the handlers of a group together, at the first request to one of them. A

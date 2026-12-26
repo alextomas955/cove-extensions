@@ -1,8 +1,9 @@
 /**
  * The import webhook's controls. The setup card draws them in its webhook step: one control that
- * lets Cove find an address Whisparr reaches it at, and, once Whisparr reached none, the addresses
- * it tried, a field for an address the reader knows and the steps to add the webhook by hand. The
- * connection card draws the field and the steps at all times.
+ * lets Cove find an address Whisparr reaches it at. Once Whisparr reached none, a field for an
+ * address the reader knows takes its place, below the addresses that were tried. After any other
+ * failure the control stays, to be pressed again. The steps to add the webhook by hand join either.
+ * The connection card draws the field and the steps at all times.
  */
 import { useState } from "react";
 import {
@@ -31,7 +32,7 @@ import {
   WEBHOOK_TRYING,
   WEBHOOK_UNREACHED,
 } from "./settingsCopy";
-import { registerRefusal, registrationOutcome } from "./registrationLogic";
+import { callsForByHand, registerRefusal, registrationOutcome } from "./registrationLogic";
 import type { UseRegistration } from "./useRegistration";
 import { ByHand } from "./WebhookByHand";
 
@@ -54,12 +55,11 @@ export function WebhookForm({
   // Whisparr is trying the addresses Cove found, rather than one typed in.
   const connecting = registering && press.sent.body.callbackAddress === null;
   const unreached = answer?.unreached ?? [];
-  // The field and the by-hand steps join the setup step once an attempt did not register. After a
-  // later one that did, they stay until the step is done.
-  const [offered, setOffered] = useState(false);
-  const failed = unreached.length > 0 || (answer !== null && answer.refusal !== null);
-  if (failed && !offered) setOffered(true);
-  const withAddress = mode === "connection" || failed || offered;
+  // What one attempt added to the setup step stays through the later ones, until the step is done.
+  const [addressOffered, setAddressOffered] = useState(mode === "connection");
+  if (unreached.length > 0 && !addressOffered) setAddressOffered(true);
+  const [byHandOffered, setByHandOffered] = useState(false);
+  if (callsForByHand(press, answer) && !byHandOffered) setByHandOffered(true);
   const address = registration.address ?? (mode === "connection" ? (view?.coveAddress ?? "") : "");
 
   const said = registrationOutcome(press, answer, reached);
@@ -74,7 +74,7 @@ export function WebhookForm({
     <div className="space-y-3">
       {mode === "setup" && <p className={HELPER_CLASS}>{WEBHOOK_STEP_BODY}</p>}
       {lockOutNote}
-      {mode === "setup" && !withAddress && (
+      {!addressOffered && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
             <DisabledControl
@@ -89,7 +89,12 @@ export function WebhookForm({
         </div>
       )}
 
-      <OutcomeLine kind={said?.kind ?? "muted"} sentence={said?.sentence ?? null} coveLinks />
+      <OutcomeLine
+        kind={said?.kind ?? "muted"}
+        sentence={said?.sentence ?? null}
+        whisparrBase={whisparrBase}
+        coveLinks
+      />
 
       {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">
@@ -104,45 +109,46 @@ export function WebhookForm({
         </div>
       )}
 
-      {withAddress && (
-        <>
-          <Field label={WEBHOOK_ADDRESS} helper={WEBHOOK_ADDRESS_HELPER}>
-            {(id, describedBy) => (
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <TextInput
-                    id={id}
-                    describedBy={describedBy}
-                    value={address}
-                    placeholder={WEBHOOK_ADDRESS_PLACEHOLDER}
-                    onChange={registration.editAddress}
-                    mono
-                  />
-                </div>
-                <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
-                  <DisabledControl
-                    name={WEBHOOK_TRY}
-                    variant={mode === "setup" ? "primary" : "ghost"}
-                    reason={registerRefusal({ connectionReason, registering, address })}
-                    busy={registering && !connecting}
-                    showReason
-                    onClick={() => {
-                      registration.tryAddress(address);
-                    }}
-                  />
-                </div>
+      {addressOffered && (
+        <Field label={WEBHOOK_ADDRESS} helper={WEBHOOK_ADDRESS_HELPER}>
+          {(id, describedBy) => (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <TextInput
+                  id={id}
+                  describedBy={describedBy}
+                  value={address}
+                  placeholder={WEBHOOK_ADDRESS_PLACEHOLDER}
+                  onChange={registration.editAddress}
+                  mono
+                />
               </div>
-            )}
-          </Field>
-          <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
-            {/* Its own part per address, so what a copy came to does not outlast a new address. */}
-            <ByHand
-              key={view?.registeredAddress}
-              registration={registration}
-              whisparrBase={whisparrBase}
-            />
-          </Disclosure>
-        </>
+              <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
+                <DisabledControl
+                  name={WEBHOOK_TRY}
+                  variant={mode === "setup" ? "primary" : "ghost"}
+                  reason={registerRefusal({ connectionReason, registering, address })}
+                  busy={registering && !connecting}
+                  showReason
+                  onClick={() => {
+                    registration.tryAddress(address);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </Field>
+      )}
+
+      {(addressOffered || byHandOffered) && (
+        <Disclosure summary={WEBHOOK_BY_HAND_TITLE}>
+          {/* Its own part per address, so what a copy came to does not outlast a new address. */}
+          <ByHand
+            key={view?.registeredAddress}
+            registration={registration}
+            whisparrBase={whisparrBase}
+          />
+        </Disclosure>
       )}
     </div>
   );

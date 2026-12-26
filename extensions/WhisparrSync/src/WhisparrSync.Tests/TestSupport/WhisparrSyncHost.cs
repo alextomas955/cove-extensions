@@ -232,7 +232,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         {
             Content = JsonContent.Create(delivery),
         };
-        request.Headers.Add(NotificationPort.SecretHeaderName, CallbackSecret);
+        request.Headers.Add(WebhookBody.SecretHeaderName, CallbackSecret);
         return await Http.SendAsync(request, Ct);
     }
 

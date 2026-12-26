@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Connection;
+using WhisparrSync.Import;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -18,7 +18,7 @@ public sealed class CallbackBodyTests
 
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
 
-    private static readonly int Cap = CallbackEndpoints.MaxCallbackBodyBytes;
+    private static readonly int Cap = ImportCallbackEndpoints.MaxCallbackBodyBytes;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

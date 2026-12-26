@@ -7,7 +7,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Api;
+namespace WhisparrSync.Tests.Connection;
 
 // The address Whisparr is given for Cove, and what is stored of it. Whisparr tests an address before it
 // is registered. The failures below are what its test answered in a container.
@@ -185,7 +185,7 @@ public sealed class CallbackRegistrationTests
 
         var view = await RegisterAsync(host, ThirdOfMachine);
 
-        Assert.Equal("the instance did not return its list of connections", view.Refusal);
+        Assert.Equal(new(RegistrationRefusalKind.NotSent, null, false), view.Refusal);
         Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal("", await StoredHostAsync(host));
@@ -203,12 +203,24 @@ public sealed class CallbackRegistrationTests
         Assert.Empty(host.Whisparr.Notifications);
     }
 
+    [Fact]
+    public async Task ATestThatWhisparrRefusedWithoutATextSaysSo()
+    {
+        await using var host = await StartAsync();
+        AnswerTests(host, _ => (500, ""));
+
+        var view = await RegisterAsync(host, ThirdOfMachine);
+
+        Assert.Equal([new(ThirdOfMachine, "Whisparr gave no reason")], view.Unreached);
+    }
+
     // The write can have been taken before the connection was lost, so the list is read again and the
-    // answer says what it holds.
+    // status says what it holds.
     [Theory]
-    [InlineData(false, "no answer")]
-    [InlineData(true, "no answer; the instance still holds 'http://192.168.1.20:5073CALLBACK' under this name")]
-    public async Task AWriteWhoseConnectionIsLostIsRefusedWithWhatTheListHolds(bool taken, string refusal)
+    [InlineData(false, RegistrationStatus.NotRegistered)]
+    [InlineData(true, RegistrationStatus.Registered)]
+    public async Task AWriteWhoseConnectionIsLostIsNotFinishedAndTheStatusIsWhatTheListHolds(
+        bool taken, RegistrationStatus status)
     {
         await using var host = await StartAsync();
         Func<SentRequest, HttpResponseMessage?> lose =
@@ -224,13 +236,13 @@ public sealed class CallbackRegistrationTests
 
         var view = await RegisterAsync(host, ThirdOfMachine);
 
-        Assert.Equal(refusal.Replace("CALLBACK", host.Route("callback"), StringComparison.Ordinal), view.Refusal);
+        Assert.Equal((status, new(RegistrationRefusalKind.NotFinished, null, false)), (view.Status, view.Refusal));
         Assert.Equal(taken ? 1 : 0, host.Whisparr.Notifications.Count);
         Assert.Equal("", await StoredHostAsync(host));
     }
 
     [Fact]
-    public async Task ALostReadAfterTheWriteDoesNotSayWhatTheListHolds()
+    public async Task AnAcceptedWriteWhoseListIsNotReadAfterItIsNotConfirmed()
     {
         await using var host = await StartAsync();
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "notification")
@@ -240,19 +252,20 @@ public sealed class CallbackRegistrationTests
 
         var view = await RegisterAsync(host, ThirdOfMachine);
 
-        Assert.Equal("the instance did not return its list of connections", view.Refusal);
+        Assert.Equal(new(RegistrationRefusalKind.NotConfirmed, null, false), view.Refusal);
         Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
     }
 
-    // The reason is known, whether or not the list can be read after it.
-    [Fact]
-    public async Task ARefusedWriteKeepsItsReasonWhereTheListIsNotReadAfterIt()
+    // The reason is known, whether or not the list can be read after it. What the list holds is not.
+    [Theory]
+    [InlineData("""{"message":"database is locked"}""", "database is locked")]
+    [InlineData("", null)]
+    public async Task ARefusedWriteKeepsItsReasonWhereTheListIsNotReadAfterIt(string answer, string? said)
     {
         await using var host = await StartAsync();
         host.Whisparr.Answering = sent => sent.ToString() switch
         {
-            "POST notification" => WhisparrDouble.Json(
-                HttpStatusCode.InternalServerError, """{"message":"database is locked"}"""),
+            "POST notification" => WhisparrDouble.Json(HttpStatusCode.InternalServerError, answer),
             "GET notification" when host.Whisparr.Writes.Any(write => write.Route == "notification")
                 => WhisparrDouble.Lost(),
             _ => null,
@@ -260,8 +273,8 @@ public sealed class CallbackRegistrationTests
 
         var view = await RegisterAsync(host, ThirdOfMachine);
 
-        Assert.Equal("the write answered 500: database is locked", view.Refusal);
-        Assert.Equal(RegistrationStatus.NotRegistered, view.Status);
+        Assert.Equal(new(RegistrationRefusalKind.Refused, said, false), view.Refusal);
+        Assert.Equal(RegistrationStatus.NotCheckedYet, view.Status);
         Assert.Single(host.Log.Lines, line => line.Message.Contains("answered 500 and", StringComparison.Ordinal));
     }
 

@@ -25,7 +25,7 @@ internal sealed class SetupCheck(
     WhisparrTargets targets,
     ConnectionTester tester,
     LibraryPathCheck libraryPaths,
-    NotificationPort notifications,
+    ImportWebhook webhook,
     ProviderEndpointPort providers,
     OptionsWriter options,
     TimeProvider clock)
@@ -212,7 +212,7 @@ internal sealed class SetupCheck(
     private async Task<SetupFailureReason?> CallbackReasonAsync(
         WhisparrInstance instance, CancellationToken ct)
     {
-        var status = (await notifications.ReadAsync(instance, ct).ConfigureAwait(false)).Status;
+        var status = (await webhook.ReadAsync(instance, ct).ConfigureAwait(false)).Status;
         if (status is RegistrationStatus.NotCheckedYet)
         {
             return SetupFailureReason.RegistrationUnreadable;

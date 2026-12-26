@@ -1,5 +1,7 @@
 using System.Net;
 using WhisparrSync.Contracts;
+using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
@@ -9,7 +11,12 @@ namespace WhisparrSync.Connection;
 /// and neither side reports it.
 /// </remarks>
 internal sealed class CallbackRepair(
-    CallbackAddressing addressing, CallbackRegistering registering, ExtensionIdentity extension)
+    OptionsStore options,
+    WhisparrTargets targets,
+    ImportWebhook webhook,
+    CallbackRegistrar registrar,
+    MachineAddressSource machineAddresses,
+    ExtensionIdentity extension)
 {
     /// <summary>
     /// Where the stored address is a private one this machine does not have, has Whisparr test it
@@ -23,8 +30,8 @@ internal sealed class CallbackRepair(
     /// <returns>True where Whisparr reached the stored address, so there is no need to ask again.</returns>
     public async Task<bool> RunAsync(CancellationToken ct)
     {
-        var stored = (await addressing.Options.LoadAsync(ct).ConfigureAwait(false)).CallbackHost;
-        var machine = registering.MachineAddresses();
+        var stored = (await options.LoadAsync(ct).ConfigureAwait(false)).CallbackHost;
+        var machine = machineAddresses();
         if (!Uri.TryCreate(stored, UriKind.Absolute, out var held)
             || !IPAddress.TryParse(held.Host, out var address)
             || !CallbackCandidates.IsPrivateIPv4(address)
@@ -33,24 +40,20 @@ internal sealed class CallbackRepair(
             return false;
         }
 
-        if (await registering.Targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return false;
         }
 
-        var registered = await registering.Notifications.ReadAsync(instance, ct).ConfigureAwait(false);
+        var registered = await webhook.ReadAsync(instance, ct).ConfigureAwait(false);
         if (registered.Status is not RegistrationStatus.Registered
             || CallbackAddress.HostPartOf(registered.StoredAddress, extension.Id) != stored)
         {
             return false;
         }
 
-        var registration = await registering.RegisterAsync(
-            instance,
-            CallbackCandidates.For(stored, held.Scheme, held.Port, machine),
-            extension.Id,
-            await addressing.Secrets.EnsureAsync(addressing.Clock.GetUtcNow(), ct).ConfigureAwait(false),
-            ct).ConfigureAwait(false);
+        var registration = await registrar.RegisterAsync(
+            instance, CallbackCandidates.For(stored, held.Scheme, held.Port, machine), ct).ConfigureAwait(false);
         return registration.Reached == stored;
     }
 }
