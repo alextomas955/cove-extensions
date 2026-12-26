@@ -83,7 +83,7 @@ beforeEach(() => {
   window.history.pushState(null, "", `/studios?test=${String(testIndex)}`);
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BULK, () => ({ jobId }));
-  onRoute("GET", jobStatusRoute(), jobStatus("completed", { id: jobId, entitiesTotal: 2 }));
+  onRoute("GET", jobStatusRoute(), jobStatus("completed", { entitiesTotal: 2 }));
 });
 
 afterEach(closeSelectionPanel);
@@ -356,7 +356,6 @@ test("a failed setup check is stated, and nothing is offered", async () => {
 function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   return {
     ...jobStatus("completed"),
-    id: jobId,
     entitiesTotal: 2,
     entitiesApplied: 2,
     entitiesRefused: 0,
