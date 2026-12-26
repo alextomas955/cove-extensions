@@ -2,7 +2,7 @@
 // A DOM is needed because the overlay is mounted imperatively into the document rather than
 // returned as a value.
 import { test, expect, vi, afterEach, beforeEach } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
@@ -29,7 +29,7 @@ import {
   statedBox,
 } from "../common/lib/testSelection";
 import { answerSetup } from "../common/lib/testSetup";
-import type { BulkJobStatus } from "../wire";
+import type { AccessView, BulkJobStatus } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -171,6 +171,14 @@ test("a selection of as many scenes as one search may hold offers the search", a
   await running;
 });
 
+test("a selection of as many scenes as a row may act on offers the rows", async () => {
+  const { running } = await open(videos(1000));
+
+  expect(labels()).toHaveLength(6);
+  await userEvent.keyboard("{Escape}");
+  await running;
+});
+
 test("a selection larger than any row may act on states the limit and offers no row", async () => {
   const { running } = await open(videos(1001));
 
@@ -277,6 +285,23 @@ test("a failed setup check is stated over the selection, offers no row and posts
   await chooseRow(BULK_CLOSE);
   await expect(running).resolves.toEqual({ cancelled: true });
   expect(batchPosts()).toEqual([]);
+});
+
+test("a failed setup check is stated only once it is known whether the account can open the settings", async () => {
+  const access = Promise.withResolvers<AccessView>();
+  onRoute("GET", "access", () => access.promise);
+  answerSetup(
+    setupFailing({ kind: "callback", subject: null, reason: "notRegistered", agreement: null }),
+  );
+
+  const { running } = await pressSelectionButton(sceneBatchSelected, "video", [1, 2]);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(callsTo("GET", "setup")).toHaveLength(1);
+  expect(screen.getByRole("status").textContent).toBe("Checking the Whisparr Sync setup");
+
+  access.resolve(FULL_ACCESS);
+  await chooseRow(BULK_CLOSE);
+  await running;
 });
 
 const NOT_STARTED = ["Cove could not start the job", "Try again."];
