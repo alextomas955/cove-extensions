@@ -117,13 +117,20 @@ public static class SyncLibraryJob
                 ReflectOwnedJob.ReportUnfinished(progress);
             }
 
-            progress.SetSummary(string.Join(
-                ' ',
-                SyncLibraryPlanner.SummaryOf(registered, aimed.Monitor is not null),
-                ReflectOwnedJob.SummaryOf(aimed.Tally.Total)));
+            progress.SetSummary(SummaryOf(registered, aimed.Monitor is not null, aimed.Tally));
 
             return registered;
         });
+    }
+
+    internal static string SummaryOf(SyncLibraryRun run, bool monitoring, LinkTally linked)
+    {
+        ArgumentNullException.ThrowIfNull(linked);
+
+        return string.Join(
+            ' ',
+            SyncLibraryPlanner.SummaryOf(run, monitoring),
+            ReflectOwnedJob.SummaryOf(linked.Total));
     }
 
     // A declared-root list that could not be read gives one carrying that fact and attaching

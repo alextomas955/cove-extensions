@@ -570,6 +570,39 @@ public sealed class SyncLibraryRouteTests
         Assert.True(read.RecountFailed);
     }
 
+    // Every scene was offered by then, so the summary the run already set reads as a finished sync.
+    [Fact]
+    public async Task ARunCancelledWhileItCountsAgainSaysThatItStoppedAndHoldsTheCountAsFailed()
+    {
+        await using var host = await LinkingHost();
+        var studioId = await host.SeedStudioAsync(null, null);
+        var videoId = await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        await host.SeedSceneFileAsync(videoId, LibraryFolder);
+        await host.ShareTheLibraryMountAsync();
+        using var stopping = new CancellationTokenSource();
+        host.Client.OnSceneBatchRead = () =>
+        {
+            if (host.Client.Verbs.Contains(nameof(IWhisparrClient.AddSceneAsync)))
+            {
+                stopping.Cancel();
+                stopping.Token.ThrowIfCancellationRequested();
+            }
+        };
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.Jobs.RunLastAsync(progress, stopping.Token));
+
+        Assert.Equal(
+            "1 scene added, then stopped. 1 folder created, 1 file linked, 1 imported by Whisparr.",
+            progress.Summaries[^1]);
+        var read = await ReadPreviewAsync(host);
+        Assert.NotNull(read.LastSyncedAt);
+        Assert.Null(read.View);
+        Assert.True(read.RecountFailed);
+    }
+
     // The run offered no scene, so it has no sync to record.
     [Theory]
     [InlineData(

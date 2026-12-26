@@ -34,30 +34,21 @@ public sealed partial class WhisparrSync
         }
 
         var target = new BatchTarget(checkedAddress);
+        var linked = new LinkTally();
         var run = await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
-        ct.ThrowIfCancellationRequested();
-
-        // Failed rather than completed, so the run does not read as a sync that reached every scene.
-        if (run.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
+        try
         {
-            throw new WhisparrStoppedAnsweringException();
+            await EndSyncAsync(target.Resolved, run, alsoMonitor, scopes, ct).ConfigureAwait(false);
         }
-
-        if (target.Resolved is { Binding: var aimedAt })
+        catch (OperationCanceledException) when (
+            ct.IsCancellationRequested && run.Outcome is SyncLibraryRunOutcome.Completed)
         {
-            if (!run.EverySceneFailed)
-            {
-                await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
-                    .ConfigureAwait(false);
-            }
-
-            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
-        }
-
-        if (run.EverySceneFailed)
-        {
-            throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
+            // Every scene was offered before the stop, so the summary does not say yet that the job
+            // stopped.
+            progress.SetSummary(SyncLibraryJob.SummaryOf(
+                run with { Outcome = SyncLibraryRunOutcome.Cancelled }, alsoMonitor, linked));
+            throw;
         }
 
         // Scenes only: the instance creates a scene's studio and performers itself, so there is no
@@ -116,10 +107,43 @@ public sealed partial class WhisparrSync
                 Sweep: new TreeSweepStep(
                     services.GetRequiredService<ITreeLinkPort>(),
                     services.GetRequiredService<TimeProvider>()),
-                Tally: new LinkTally(),
+                Tally: linked,
                 Relocate: RelocatingScenesThrough(reached),
                 IdentifyFiles: IdentifyingFilesIn(services, source),
                 ReadFile: ReadingFilesThrough(reached));
+        }
+    }
+
+    // What follows the last offer: the sync is recorded, and the counts are taken again.
+    private async Task EndSyncAsync(
+        MonitoringTarget? reached,
+        SyncLibraryRun run,
+        bool alsoMonitor,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        // Failed rather than completed, so the run does not read as a sync that reached every scene.
+        if (run.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
+
+        if (reached is { Binding: var aimedAt })
+        {
+            if (!run.EverySceneFailed)
+            {
+                await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
+                    .ConfigureAwait(false);
+            }
+
+            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
+        }
+
+        if (run.EverySceneFailed)
+        {
+            throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
         }
     }
 
@@ -150,8 +174,8 @@ public sealed partial class WhisparrSync
     }
 
     // The counts were forgotten when the run was enqueued, so they are taken again here, for a reader
-    // who comes back after it ended. A count that fails leaves the run's own result standing, and is
-    // held as a failure for the page to state.
+    // who comes back after it ended. A count that fails leaves the run's own result standing. A
+    // count that fails or is cancelled is held as a failure for the page to state.
     private async Task CountAfterRunAsync(
         IServiceScopeFactory scopes, string instance, CancellationToken ct)
     {
@@ -162,8 +186,17 @@ public sealed partial class WhisparrSync
         catch (InvalidOperationException failure) when (!ct.IsCancellationRequested)
         {
             WhisparrSyncLog.CountAfterSyncDidNotFinish(_log, WhisparrSyncLog.Classify(failure));
+            HoldFailure();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            HoldFailure();
+            throw;
+        }
 
-            await using var scope = scopes.CreateAsyncScope();
+        void HoldFailure()
+        {
+            using var scope = scopes.CreateScope();
             scope.ServiceProvider.GetRequiredService<SyncPreviewCache>().HoldRecountFailure(instance);
         }
     }
