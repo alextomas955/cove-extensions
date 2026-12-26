@@ -51,7 +51,6 @@ import { useSetup } from "../common/lib/useSetup";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { EMPTY_STATE_CLASS } from "../common/ui/textRoles";
 import { CatalogueNotice } from "./CatalogueNotice";
 import {
   criteriaFor,
@@ -170,7 +169,11 @@ export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>)
   const kind = readEntityKind(window.location.pathname);
 
   if (kind === null) {
-    return <p className={EMPTY_STATE_CLASS}>{MISSING_PAGE_KIND_UNKNOWN}</p>;
+    return (
+      <p className="rounded-xl border border-dashed border-border p-4 text-sm text-secondary">
+        {MISSING_PAGE_KIND_UNKNOWN}
+      </p>
+    );
   }
 
   return <MissingTabFor kind={kind} coveId={entityId} />;

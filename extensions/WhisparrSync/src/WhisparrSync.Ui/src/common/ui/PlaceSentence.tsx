@@ -13,7 +13,6 @@ import { ExternalLink } from "lucide-react";
 import { navigateToUrl } from "@cove/runtime/components";
 
 import { OPENS_IN_A_NEW_TAB, SETTINGS_HREF, SETTINGS_PATH } from "./copy";
-import { IN_TEXT_LINK_CLASS } from "./textRoles";
 
 const COVE_PLACES: readonly (readonly [string, string])[] = [
   [SETTINGS_PATH, SETTINGS_HREF],
@@ -35,6 +34,13 @@ const WHISPARR_PLACES: readonly (readonly [string, string])[] = [
   ["Whisparr's System → Log Files", "/system/logs/files"],
   ["Whisparr's System → Status", "/system/status"],
 ];
+
+/**
+ * A link inside running text. Underlined at rest, as Cove's own links inside running text are: the
+ * accent alone is too close to the text's own colour to mark a link.
+ */
+export const IN_TEXT_LINK_CLASS =
+  "text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent/80";
 
 interface Place {
   at: number;

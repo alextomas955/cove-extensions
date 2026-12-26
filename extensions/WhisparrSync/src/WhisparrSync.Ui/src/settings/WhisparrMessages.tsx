@@ -10,10 +10,9 @@ import { TriangleAlert } from "lucide-react";
 import { Button, HueText, StatusText } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncGetWhisparrHealthOptions, type WhisparrHealthLevel } from "../wire";
-import { PlaceSentence } from "../common/ui/PlaceSentence";
+import { IN_TEXT_LINK_CLASS, PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { IN_TEXT_LINK_CLASS } from "../common/ui/textRoles";
 import { READ_IS_STALE, TRY_AGAIN, wikiLinkName } from "../common/ui/copy";
 import { Disclosure } from "./Disclosure";
 import {

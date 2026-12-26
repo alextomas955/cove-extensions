@@ -27,7 +27,7 @@ import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
-import { PlaceSentence } from "../common/ui/PlaceSentence";
+import { IN_TEXT_LINK_CLASS, PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
@@ -45,7 +45,6 @@ import {
   WAITING_FOR_WHISPARR,
   setupPassedChecks,
 } from "../common/ui/copy";
-import { IN_TEXT_LINK_CLASS } from "../common/ui/textRoles";
 import { ConnectionFields, TestResult, type ConnectionFieldsProps } from "./ConnectionFields";
 import {
   CONNECT_SAVE_FAILED,
