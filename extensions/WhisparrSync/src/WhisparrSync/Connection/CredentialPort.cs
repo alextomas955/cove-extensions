@@ -1,19 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Connection;
-
-/// <summary>What a save says about the API key.</summary>
-public enum CredentialWriteKind
-{
-    /// <summary>Leave the stored key as it is.</summary>
-    Keep,
-
-    /// <summary>Store the supplied key in place of whatever is there.</summary>
-    Replace,
-
-    /// <summary>Remove the stored key.</summary>
-    Clear,
-}
 
 /// <summary>One save's instruction for the API key.</summary>
 /// <remarks>
@@ -22,27 +10,27 @@ public enum CredentialWriteKind
 /// </remarks>
 public sealed record CredentialWrite
 {
-    private CredentialWrite(CredentialWriteKind kind, string? apiKey)
+    private CredentialWrite(KeyWriteSignal kind, string? apiKey)
     {
         Kind = kind;
         ApiKey = apiKey;
     }
 
-    public CredentialWriteKind Kind { get; }
+    public KeyWriteSignal Kind { get; }
 
-    /// <summary>The key to store, present only on <see cref="CredentialWriteKind.Replace"/>.</summary>
+    /// <summary>The key to store, present only on <see cref="KeyWriteSignal.Replace"/>.</summary>
     public string? ApiKey { get; }
 
-    public static CredentialWrite Keep { get; } = new(CredentialWriteKind.Keep, null);
+    public static CredentialWrite Keep { get; } = new(KeyWriteSignal.Keep, null);
 
-    public static CredentialWrite Clear { get; } = new(CredentialWriteKind.Clear, null);
+    public static CredentialWrite Clear { get; } = new(KeyWriteSignal.Clear, null);
 
     /// <summary>Stores <paramref name="apiKey"/>, replacing any key already held.</summary>
     /// <exception cref="ArgumentException"><paramref name="apiKey"/> is null, empty or whitespace.</exception>
     public static CredentialWrite Replace(string apiKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
-        return new CredentialWrite(CredentialWriteKind.Replace, apiKey);
+        return new CredentialWrite(KeyWriteSignal.Replace, apiKey);
     }
 
     /// <summary>Reads a submitted key field as one of the three writes.</summary>
@@ -112,7 +100,7 @@ internal sealed class CredentialPort(DbContext db)
 
         if (stored is null)
         {
-            if (write.Kind != CredentialWriteKind.Replace && string.IsNullOrWhiteSpace(address))
+            if (write.Kind != KeyWriteSignal.Replace && string.IsNullOrWhiteSpace(address))
             {
                 return;
             }
@@ -121,7 +109,7 @@ internal sealed class CredentialPort(DbContext db)
             rows.Add(stored);
         }
 
-        if (write.Kind != CredentialWriteKind.Keep)
+        if (write.Kind != KeyWriteSignal.Keep)
         {
             stored.ApiKey = write.ApiKey ?? "";
         }
