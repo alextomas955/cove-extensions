@@ -22,16 +22,17 @@ public sealed class RequestBudgetTests
             await LimitsOf(whisparr => whisparr.ReadEntityAsync(WhisparrEntityKind.Studio, ExampleLibrary.Studio, Ct)));
 
     // Before the first header, Whisparr makes the whole list of a large studio, opens a file to read its
-    // picture size, and counts the scenes of each performer again.
+    // picture size, counts the scenes of each performer again, and lists a folder of the library.
     [Fact]
     public async Task WhatWhisparrWorksOnBeforeItAnswersIsGivenTheLongTime()
         => Assert.Equal(
-            Enumerable.Repeat(WhisparrTransport.LibraryReadTimeout, 3),
+            Enumerable.Repeat(WhisparrTransport.LibraryReadTimeout, 4),
             await LimitsOf(async whisparr =>
             {
                 await whisparr.ReadEntityCatalogueAsync(WhisparrEntityKind.Studio, ExampleLibrary.Studio, Ct);
                 await whisparr.ReadFileAsync("/data/scene.mp4", Ct);
                 await whisparr.ListPerformersAsync([1], Ct);
+                await whisparr.ReadInstanceFileAsync("/data/scene.mp4", Ct);
             }));
 
     private static async Task<IEnumerable<TimeSpan>> LimitsOf(Func<WhisparrInstance, Task> ask)

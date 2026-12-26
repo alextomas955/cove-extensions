@@ -52,7 +52,7 @@ public sealed class WhisparrInstanceRequestTests
         await host.GetAsync<SetupCheckView>("setup");
 
         Assert.StartsWith(
-            "/api/v5/filesystem?path=%2fconfig%2flibrary%2fBlue+Harbor%2f&includeFiles=true&",
+            "/api/v5/filesystem?path=%2Fconfig%2Flibrary%2FBlue%20Harbor%2F&includeFiles=true&",
             host.Whisparr.Requests.First(sent => sent.Is(HttpMethod.Get, "filesystem")).Address.PathAndQuery,
             StringComparison.Ordinal);
     }

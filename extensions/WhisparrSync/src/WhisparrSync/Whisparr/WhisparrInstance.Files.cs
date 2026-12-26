@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WhisparrSync.Paths;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -63,47 +64,41 @@ internal sealed partial class WhisparrInstance
         IReadOnlyList<FileToAttach> files, CancellationToken ct)
         => await GeneratedCommandAsync(WhisparrBodyProjector.AttachFiles(files), ct).ConfigureAwait(false);
 
-    /// <summary>What the instance reports at <paramref name="directory"/>, files included.</summary>
+    /// <summary>The file at <paramref name="path"/> as the instance lists it in its folder.</summary>
     /// <remarks>
     /// A path the instance cannot open answers an empty listing rather than a failure, so the
-    /// question has a definitive yes or no. <paramref name="directory"/> reaches the instance as a
-    /// query value, as the directory itself whether or not its spelling carries a trailing
-    /// separator, and can never change which route is issued.
+    /// question has a definitive yes or no. The path reaches the instance as a query value and can
+    /// never change which route is issued.
     /// <para>
-    /// An answer's row count grows with the directory, so a caller reads one directory at a time and
-    /// reduces each answer rather than accumulating it.
+    /// The listing holds every file of the folder, so it is read as it arrives and only the file
+    /// asked for is kept.
     /// </para>
     /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="directory"/> is blank.</exception>
-    public async Task<WhisparrAnswer<IReadOnlyList<InstanceFile>>> ReadInstanceFolderAsync(string directory, CancellationToken ct)
+    public Task<WhisparrAnswer<InstanceFile>> ReadInstanceFileAsync(string path, CancellationToken ct)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        // The folder keeps the separator at its end. Without one the instance reads the spelling as a
+        // partial name and answers the names its parent holds that start with it.
+        var folder = path[..(path.LastIndexOfAny(['/', '\\']) + 1)];
+        var asked = PathText.Normalize(path);
 
-        var asDirectory = WithTrailingSeparator(directory);
+        return RowsAsync(
+            $"{FilesystemPath}?path={Uri.EscapeDataString(folder)}&includeFiles=true&allowFoldersWithoutTrailingSlashes=true",
+            (answer, token) => ListedRows.In(answer, "files", token),
+            async rows =>
+            {
+                await foreach (var row in rows.ConfigureAwait(false))
+                {
+                    if (WhisparrPayloadReader.Text(row, "path") is { } listed
+                        && string.Equals(PathText.Normalize(listed), asked, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new InstanceFile(IsThere: true, WhisparrPayloadReader.WholeNumber(row, "size"));
+                    }
+                }
 
-        return (await GeneratedReadAsync(
-                (WhisparrApi.FileSystemApi api) => api.GetFilesystemAsync(
-                    path: asDirectory,
-                    includeFiles: true,
-                    allowFoldersWithoutTrailingSlashes: true,
-                    cancellationToken: ct),
-                ct,
-                about: "a folder of the library").ConfigureAwait(false))
-            .Read<IReadOnlyList<InstanceFile>>(body => WhisparrPayloadReader.ObjectIn(body)?["files"] is JsonArray files
-                ? [.. files.OfType<JsonObject>().Select(InstanceFile.In).OfType<InstanceFile>()]
-                : null);
-    }
-
-    // Without a trailing separator the instance reads the spelling as a partial name and answers
-    // the names its parent holds that start with it. The separator already in the spelling is the
-    // one appended, so a path rooted on a drive letter keeps its own.
-    private static string WithTrailingSeparator(string directory)
-    {
-        if (directory.EndsWith('/') || directory.EndsWith('\\'))
-        {
-            return directory;
-        }
-
-        return directory + (directory.Contains('\\') ? '\\' : '/');
+                return new InstanceFile(IsThere: false, Size: null);
+            },
+            RequestLost("a folder of the library"),
+            WhisparrTransport.LibraryReadTimeout,
+            ct);
     }
 }

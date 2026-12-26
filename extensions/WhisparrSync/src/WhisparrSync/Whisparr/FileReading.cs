@@ -27,9 +27,5 @@ internal sealed record FileReading(JsonObject Quality, JsonArray Languages)
 /// <summary>One file to attach to an entry the instance holds.</summary>
 internal sealed record FileToAttach(string Path, string FolderName, int EntityId, FileReading Reading);
 
-/// <summary>One file the instance lists in a folder. Size is null where it states none.</summary>
-internal sealed record InstanceFile(string Path, long? Size)
-{
-    internal static InstanceFile? In(JsonObject row)
-        => Text(row, "path") is { } path ? new InstanceFile(path, WholeNumber(row, "size")) : null;
-}
+/// <summary>Whether the instance lists a file, and its size. Size is null where it states none.</summary>
+internal sealed record InstanceFile(bool IsThere, long? Size);

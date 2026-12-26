@@ -23,7 +23,7 @@ internal sealed record FolderAgreementReading(
 {
     /// <summary>Whether the refusal is a request the instance gave no answer to.</summary>
     /// <remarks>
-    /// False where an answer arrived that could not be used, such as a listing past the read bound.
+    /// False where an answer arrived that could not be used, such as one that is no listing.
     /// The same request gets the same answer again, so a caller has nothing to wait for.
     /// </remarks>
     public bool Unanswered { get; init; }

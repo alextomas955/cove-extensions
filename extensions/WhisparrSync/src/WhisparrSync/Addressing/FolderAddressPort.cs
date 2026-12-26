@@ -247,20 +247,11 @@ internal sealed class FolderAddressPort(
     private static async Task<(ProbedPath? Found, bool Unanswered)> ProbeAsync(
         WhisparrInstance instance, string candidate, CancellationToken ct)
     {
-        if (PathText.FolderOf(candidate) is not { } folder)
-        {
-            return (null, false);
-        }
-
         var listed = await instance
-            .ReadInstanceFolderAsync(FolderAgreement.AsTheInstanceSpells(folder), ct)
+            .ReadInstanceFileAsync(FolderAgreement.AsTheInstanceSpells(candidate), ct)
             .ConfigureAwait(false);
-
-        // A listing that names no such file is an answer, and reads as no file there.
-        var found = listed.Value?.FirstOrDefault(file => string.Equals(
-            PathText.Normalize(file.Path), PathText.Normalize(candidate), StringComparison.OrdinalIgnoreCase));
         return (
-            listed.Value is null ? null : new ProbedPath(found is not null, found?.Size),
+            listed.Value is { } file ? new ProbedPath(file.IsThere, file.Size) : null,
             listed.NotAnswered);
     }
 }

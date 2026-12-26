@@ -38,6 +38,7 @@ internal sealed partial class WhisparrInstance(
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";
     internal const string NotificationPath = "api/v5/notification";
+    private const string FilesystemPath = "api/v5/filesystem";
 
     // What a request was about, as the log says it.
     private const string Entities = "a scene, studio or performer";
@@ -253,16 +254,26 @@ internal sealed partial class WhisparrInstance(
         => GeneratedSendAsync(
             (WhisparrApi.CommandApi api) => api.SendCommandAsync(command.Name, command.Payload, ct), ct);
 
-    // A list read row by row as it arrives, so its length costs nothing here. Not asked again where no
-    // whole answer arrived. notRead logs why no rows came.
     private Task<WhisparrAnswer<TRead>> RowsAsync<TRead>(
         string path,
         Func<IAsyncEnumerable<JsonObject>, Task<TRead>> read,
         Action<string> notRead,
         CancellationToken ct)
+        => RowsAsync(path, WhisparrPayloadReader.RowsIn, read, notRead, WhisparrTransport.RequestTimeout, ct);
+
+    // A list read row by row as it arrives, so its length costs nothing here. notRead logs why no rows
+    // came.
+    private Task<WhisparrAnswer<TRead>> RowsAsync<TRead>(
+        string path,
+        Func<Stream, CancellationToken, IAsyncEnumerable<JsonObject>> rowsIn,
+        Func<IAsyncEnumerable<JsonObject>, Task<TRead>> read,
+        Action<string> notRead,
+        TimeSpan budget,
+        CancellationToken ct)
     {
         return ContainedAsync(
-            () => transport.StreamAsync(binding, path, WhisparrTransport.RequestTimeout, ReadRowsAsync, ct),
+            () => WhisparrTransport.ReadAsync(
+                () => transport.StreamAsync(binding, path, budget, ReadRowsAsync, ct)),
             notRead,
             ct);
 
@@ -281,7 +292,7 @@ internal sealed partial class WhisparrInstance(
                 return new WhisparrAnswer<TRead>(
                     WhisparrOutcome.Accepted,
                     status,
-                    await read(WhisparrPayloadReader.RowsIn(rows, token)).ConfigureAwait(false));
+                    await read(rowsIn(rows, token)).ConfigureAwait(false));
             }
             catch (JsonException failure)
             {
