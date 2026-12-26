@@ -25,7 +25,7 @@ import {
 import type { LibraryCardKind, LibraryCardReading, LibraryStatusRefusalKind } from "../wire";
 
 import { WhisparrStudioCardBadge, WhisparrVideoCardBadge } from "./CardStatusBadge";
-import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
+import { cardStatusOf, requestCardStatus } from "./cardStatusStore";
 import { WhisparrStudioLibraryRow, WhisparrVideoLibraryRow } from "./LibraryStatusRow";
 import { libraryStatusOn, toggleLibraryStatus } from "./libraryToggleStore";
 
@@ -63,21 +63,16 @@ function answering(
 
 async function answered(kind: LibraryCardKind, coveIds: number[]): Promise<void> {
   await waitFor(() => {
-    expect(coveIds.every((coveId) => cardStatusSettled(kind, coveId))).toBe(true);
+    expect(coveIds.every((coveId) => cardStatusOf(kind, coveId).settled)).toBe(true);
   });
 }
 
 // The row and the cards are mounted together, as the host mounts them.
-async function pageOf(
-  readings: (Sent<LibraryCardReading> | null)[],
-  refusal: LibraryStatusRefusalKind = "none",
-): Promise<void> {
-  answering(readings, refusal);
-  const ids = readings.map((_reading, index) => index + 1);
+async function showCards(ids: number[], filter?: { perPage: number }): Promise<void> {
   render(
     withQueryClient(
       <div>
-        <WhisparrVideoLibraryRow totalCount={ids.length} isLoading={false} />
+        <WhisparrVideoLibraryRow totalCount={ids.length} isLoading={false} filter={filter} />
         {ids.map((id) => (
           <WhisparrVideoCardBadge key={id} video={{ id }} />
         ))}
@@ -85,6 +80,14 @@ async function pageOf(
     ),
   );
   if (libraryStatusOn()) await answered("video", ids);
+}
+
+async function pageOf(
+  readings: (Sent<LibraryCardReading> | null)[],
+  refusal: LibraryStatusRefusalKind = "none",
+): Promise<void> {
+  answering(readings, refusal);
+  await showCards(readings.map((_reading, index) => index + 1));
 }
 
 // What the row draws on screen.
@@ -102,21 +105,6 @@ function announced(): string {
   return screen.getByRole("status").textContent;
 }
 
-test("the row counts the cards on the page and names what it counted", async () => {
-  showBadges();
-
-  await pageOf([
-    { state: "monitored", inLibrary: false },
-    { state: "monitored", inLibrary: false },
-    { state: "unmonitored", inLibrary: false },
-    { state: "notAdded", inLibrary: false },
-  ]);
-
-  expect(rowText()).toContain(`2${STATE_MONITORED}`);
-  expect(rowText()).toContain(`1${STATE_UNMONITORED}`);
-  expect(rowText()).toContain(`1${STATE_NOT_ADDED}`);
-});
-
 // Cove passes its list filter to the row. On an endless page it draws only the cards near the
 // reader, and those are the only cards the row can count.
 test.each([
@@ -126,27 +114,28 @@ test.each([
   showBadges();
   answering([{ state: "monitored", inLibrary: false }]);
 
-  render(
-    withQueryClient(
-      <div>
-        <WhisparrVideoLibraryRow totalCount={1} isLoading={false} filter={filter} />
-        <WhisparrVideoCardBadge video={{ id: 1 }} />
-      </div>,
-    ),
-  );
-  await answered("video", [1]);
+  await showCards([1], filter);
 
   expect(rowText()).toBe(`Whisparr${scope}1${STATE_MONITORED}`);
   expect(announced()).toContain(scope);
 });
 
-test("the row asks for nothing of its own", async () => {
-  showBadges();
+test("a list page of 40 cards sends nothing while the status is off, and one request once it is on", async () => {
+  await pageOf(Array.from({ length: 40 }, () => ({ state: "monitored", inLibrary: false })));
+  // The coalescer sends in the tick after a registration, so a request would have been sent by now.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  expect(hostCalls).toHaveLength(0);
 
-  await pageOf([{ state: "monitored", inLibrary: false }]);
+  const ids = Array.from({ length: 40 }, (_, index) => index + 1);
+  act(toggleLibraryStatus);
+  await answered("video", ids);
 
-  // One request for the whole page, which is the badges' own. A second would be the row asking.
+  // The one request is the badges' own. A second would be the row asking.
   expect(hostCalls).toHaveLength(1);
+  expect(idsIn(hostCalls[0])).toEqual(ids);
+  expect(rowText()).toContain(`40${STATE_MONITORED}`);
 });
 
 test("the row is absent until a reader asks for the status", async () => {
@@ -250,15 +239,7 @@ test("a page whose status request failed says so on the row and offers to read i
   const user = userEvent.setup();
   showBadges();
   onRoute("POST", "library/video/status", () => Promise.reject(new Error("nothing answered")));
-  render(
-    withQueryClient(
-      <div>
-        <WhisparrVideoLibraryRow totalCount={1} isLoading={false} />
-        <WhisparrVideoCardBadge video={{ id: 1 }} />
-      </div>,
-    ),
-  );
-  await answered("video", [1]);
+  await showCards([1]);
 
   expect(noticeText("Cove could not read the Whisparr status")).toBe(
     `Cove could not read the Whisparr status${TRY_AGAIN}`,
@@ -285,16 +266,7 @@ test("a page read only in part states why beside its figures, and blames no ID f
         })
       : Promise.reject(new Error("nothing answered")),
   );
-  render(
-    withQueryClient(
-      <div>
-        <WhisparrVideoLibraryRow totalCount={2} isLoading={false} />
-        <WhisparrVideoCardBadge video={{ id: 1 }} />
-        <WhisparrVideoCardBadge video={{ id: 2 }} />
-      </div>,
-    ),
-  );
-  await answered("video", [1, 2]);
+  await showCards([1, 2]);
 
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(rowText()).not.toContain(NOT_LINKED_MARKER.label);
@@ -336,15 +308,7 @@ test("a page Whisparr stopped answering part way through counts no card as Unkno
 test("a page whose status read was refused for want of the Videos view permission says so and offers nothing to press", async () => {
   showBadges();
   onRoute("POST", "library/video/status", errorAnswer(403, permissionDenial("videos.read")));
-  render(
-    withQueryClient(
-      <div>
-        <WhisparrVideoLibraryRow totalCount={1} isLoading={false} />
-        <WhisparrVideoCardBadge video={{ id: 1 }} />
-      </div>,
-    ),
-  );
-  await answered("video", [1]);
+  await showCards([1]);
 
   const sentence =
     "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
@@ -376,16 +340,6 @@ test.each([
   },
 );
 
-// Nothing refused the page, so the toolbar control states no reason. Without the row the reader is
-// left with blank cards and nothing that says why.
-test("a page where every card is Not linked still draws the row and its Not linked figure", async () => {
-  showBadges();
-
-  await pageOf([null, null]);
-
-  expect(rowText()).toContain(`2${NOT_LINKED_MARKER.label}`);
-});
-
 // A kind's reason outlives its page. Read on another kind's page, it hid that page's row and blanked
 // its cards while the toolbar control's reason no longer applied.
 test("a refused page left behind does not hide another kind's Not linked page", async () => {
@@ -415,18 +369,6 @@ test("a refused page left behind does not hide another kind's Not linked page", 
   expect(screen.getAllByText(NOT_LINKED_MARKER.label)).toHaveLength(3);
 });
 
-test("cards the instance answered nothing usable for are counted as unknown, not as absent", async () => {
-  showBadges();
-
-  await pageOf([
-    { state: "statusUnknown", inLibrary: null },
-    { state: "statusUnknown", inLibrary: null },
-  ]);
-
-  expect(rowText()).toContain(`2${STATE_STATUS_UNKNOWN}`);
-  expect(rowText()).not.toContain(STATE_NOT_ADDED);
-});
-
 test("a file is counted beside the states it cross-cuts", async () => {
   showBadges();
 
@@ -438,14 +380,6 @@ test("a file is counted beside the states it cross-cuts", async () => {
   expect(rowText()).toContain(`2${FILE_MARKER.label}`);
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(rowText()).toContain(`1${STATE_UNMONITORED}`);
-});
-
-test("a figure is drawn only where a card on the page is in it", async () => {
-  showBadges();
-
-  await pageOf([{ state: "notAdded", inLibrary: false }]);
-
-  expect(rowText()).toBe(`WhisparrOn this page1${STATE_NOT_ADDED}`);
 });
 
 // The host mounts a card slot in its grid display mode only. Turned on in another mode, the status
@@ -546,8 +480,15 @@ test("the row counts the cards nothing could be asked about, and the figure open
   expect(figure.getAttribute("aria-expanded")).toBe("true");
   expect(rowText()).toContain(help);
 
-  await user.click(figure);
-  expect(figure.getAttribute("aria-expanded")).toBe("false");
+  act(toggleLibraryStatus);
+  expect(screen.queryByText(WHISPARR_LOGO_NAME)).toBeNull();
+  act(toggleLibraryStatus);
+  const shownAgain = await screen.findByRole("button", { name: /^2\s*No usable ID$/ });
+  expect(shownAgain.getAttribute("aria-expanded")).toBe("true");
+  expect(rowText()).toContain(help);
+
+  await user.click(shownAgain);
+  expect(shownAgain.getAttribute("aria-expanded")).toBe("false");
   expect(rowText()).not.toContain(help);
 });
 
@@ -557,6 +498,7 @@ test("the figures account for every card on the page", async () => {
   showBadges();
 
   await pageOf([
+    { state: "monitored", inLibrary: false },
     { state: "monitored", inLibrary: false },
     { state: "unmonitored", inLibrary: false },
     { state: "notAdded", inLibrary: false },
@@ -577,8 +519,7 @@ test("the figures account for every card on the page", async () => {
     figure(NOT_LINKED_MARKER.label),
   ];
 
-  expect(drawn, `the row read "${text}"`).toEqual([1, 1, 1, 1, 1, 1]);
-  expect(drawn.reduce((total, one) => total + one, 0)).toBe(6);
+  expect(drawn, `the row read "${text}"`).toEqual([2, 1, 1, 1, 1, 1]);
 });
 
 // A page is answered a batch at a time, so a subtotal is on screen well before the read finishes.

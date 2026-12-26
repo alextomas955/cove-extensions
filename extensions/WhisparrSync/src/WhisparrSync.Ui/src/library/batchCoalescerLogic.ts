@@ -40,7 +40,6 @@ export interface BatchCoalescer<V> {
   reread: (keys: readonly string[]) => void;
   /** Drops every answer held and fetches every held key again. */
   rereadAll: () => void;
-  subscribe: (listener: () => void) => () => void;
 }
 
 /**
@@ -49,25 +48,30 @@ export interface BatchCoalescer<V> {
  * the fetch began. The next fetch of the same flush, and the first fetch of a key requested while
  * one is in flight, are both told false. How many keys one page holds is the server's figure and is
  * never held here.
+ * @param onChange told when the answers a re-read replaces are dropped, and when a fetch settles
  */
 export function createBatchCoalescer<V>(
   fetchBatch: (keys: string[], noAnswersHeld: boolean) => Promise<FetchedBatch<V>>,
+  onChange: () => void,
 ): BatchCoalescer<V> {
   const holders = new Map<string, number>();
   const values = new Map<string, V | null>();
-  const listeners = new Set<() => void>();
   // The fetch each key was last sent in. A re-read can overlap an earlier fetch of the same key, and
   // the earlier answer can land last.
   const latest = new Map<string, symbol>();
   let queued = new Set<string>();
-  let flushScheduled = false;
 
-  function notify(): void {
-    for (const listener of listeners) listener();
+  // The first key queued schedules the flush, and every key queued before it runs goes with it.
+  function queue(keys: readonly string[]): void {
+    if (queued.size === 0) {
+      queueMicrotask(() => {
+        void flush();
+      });
+    }
+    for (const key of keys) queued.add(key);
   }
 
   async function flush(): Promise<void> {
-    flushScheduled = false;
     const need = [...queued].filter((key) => !values.has(key));
     queued = new Set();
     if (need.length === 0) return;
@@ -99,7 +103,7 @@ export function createBatchCoalescer<V>(
         if (latest.get(key) !== sent || again.has(key)) continue;
         values.set(key, answered?.answers.get(key) ?? null);
       }
-      notify();
+      onChange();
 
       sending = [...again];
     }
@@ -112,33 +116,18 @@ export function createBatchCoalescer<V>(
     for (const key of held) {
       values.delete(key);
       latest.delete(key);
-      queued.add(key);
     }
+    queue(held);
 
-    // Emitted before the fetch, so a card draws as unsettled rather than holding the answer the
-    // action just made stale.
-    notify();
-
-    if (!flushScheduled) {
-      flushScheduled = true;
-      queueMicrotask(() => {
-        void flush();
-      });
-    }
+    // Told before the fetch, so a card draws as unsettled rather than holding the answer the action
+    // just made stale.
+    onChange();
   }
 
   return {
     request(key) {
       holders.set(key, (holders.get(key) ?? 0) + 1);
-      if (!values.has(key)) {
-        queued.add(key);
-        if (!flushScheduled) {
-          flushScheduled = true;
-          queueMicrotask(() => {
-            void flush();
-          });
-        }
-      }
+      if (!values.has(key)) queue([key]);
 
       let released = false;
       return () => {
@@ -165,13 +154,6 @@ export function createBatchCoalescer<V>(
 
     rereadAll() {
       reread([...holders.keys()]);
-    },
-
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
     },
   };
 }

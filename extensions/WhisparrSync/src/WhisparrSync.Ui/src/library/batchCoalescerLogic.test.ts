@@ -10,6 +10,8 @@ async function settle(): Promise<void> {
   for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
+const unheard = (): void => undefined;
+
 // A fetch that answers at most `perPage` keys and says when it was given more, as the route does.
 function answering(value: string, perPage = Number.MAX_SAFE_INTEGER) {
   const calls: string[][] = [];
@@ -28,7 +30,7 @@ function answering(value: string, perPage = Number.MAX_SAFE_INTEGER) {
 
 test("a page of keys requested in one tick costs exactly one fetch", async () => {
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
   const keys = Array.from({ length: 40 }, (_, index) => String(index + 1));
   for (const key of keys) coalescer.request(key);
@@ -42,7 +44,7 @@ test("a page of keys requested in one tick costs exactly one fetch", async () =>
 
 test("a key already held is not asked about again", async () => {
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
   coalescer.request("7");
   await settle();
@@ -54,15 +56,16 @@ test("a key already held is not asked about again", async () => {
 
 test("a rejected fetch leaves every key waiting on it with no answer, and throws nothing", async () => {
   const asked: string[][] = [];
-  const coalescer = createBatchCoalescer<string>((keys) => {
-    asked.push([...keys]);
-    return Promise.reject(new Error("nothing answered"));
-  });
-
   let told = 0;
-  coalescer.subscribe(() => {
-    told += 1;
-  });
+  const coalescer = createBatchCoalescer<string>(
+    (keys) => {
+      asked.push([...keys]);
+      return Promise.reject(new Error("nothing answered"));
+    },
+    () => {
+      told += 1;
+    },
+  );
 
   coalescer.request("1");
   coalescer.request("2");
@@ -82,7 +85,7 @@ test("a rejected fetch leaves every key waiting on it with no answer, and throws
 
 test("the last release drops the entry, so nothing is held between pages", async () => {
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
   const first = coalescer.request("9");
   const second = coalescer.request("9");
@@ -113,7 +116,7 @@ test.for([
   "every key is answered where the server answers $perPage at a time",
   async ({ perPage, count, fetches }) => {
     const fetching = answering("held", perPage);
-    const coalescer = createBatchCoalescer(fetching.fetchBatch);
+    const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
     const keys = Array.from({ length: count }, (_, index) => String(index + 1));
     for (const key of keys) coalescer.request(key);
@@ -134,7 +137,7 @@ test("a server answering nothing and naming no remainder is not asked again", as
   const coalescer = createBatchCoalescer<string>((keys) => {
     asked.push([...keys]);
     return Promise.resolve({ answers: new Map<string, string | null>(), moreNotAnswered: false });
-  });
+  }, unheard);
 
   coalescer.request("1");
   coalescer.request("2");
@@ -152,7 +155,7 @@ test("only a fetch beginning with no answer held is told it holds none", async (
   const coalescer = createBatchCoalescer<string>((keys, noAnswersHeld) => {
     told.push(noAnswersHeld);
     return fetching.fetchBatch(keys);
-  });
+  }, unheard);
 
   const keys = Array.from({ length: 41 }, (_, index) => String(index + 1));
   const held = keys.map((key) => coalescer.request(key));
@@ -182,7 +185,7 @@ test("re-reading fetches every key still on screen and answers it again", async 
       answers: new Map(keys.map((key) => [key, answer])),
       moreNotAnswered: false,
     });
-  });
+  }, unheard);
 
   coalescer.request("7");
   coalescer.request("8");
@@ -205,7 +208,7 @@ test("re-reading fetches every key still on screen and answers it again", async 
 // unsettled: the reader cannot tell it apart from a state the instance really holds.
 test("re-reading drops the held answers before the fetch that replaces them", async () => {
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
   coalescer.request("7");
   await settle();
@@ -220,7 +223,7 @@ test("re-reading drops the held answers before the fetch that replaces them", as
 // for no card.
 test("re-reading a key no card is holding sends no fetch", async () => {
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
   coalescer.reread(["7"]);
   await settle();
@@ -230,7 +233,7 @@ test("re-reading a key no card is holding sends no fetch", async () => {
 
 test("re-reading names only the keys it was given", async () => {
   const fetching = answering("held");
-  const coalescer = createBatchCoalescer(fetching.fetchBatch);
+  const coalescer = createBatchCoalescer(fetching.fetchBatch, unheard);
 
   coalescer.request("7");
   coalescer.request("8");
@@ -254,6 +257,7 @@ test("an answer sent for before a re-read does not replace the re-read's own", a
           resolve({ answers: new Map(keys.map((key) => [key, value])), moreNotAnswered: false });
         });
       }),
+    unheard,
   );
   coalescer.request("7");
   coalescer.request("8");

@@ -1,39 +1,31 @@
 /**
  * The control in a list toolbar that shows or hides the Whisparr status on every card of the page.
  *
- * One component serves every list registration. It is never disabled: an unreachable instance changes
- * what it says, not whether it works, and pressing it again re-issues the batch.
+ * One component serves every list registration, and the page's key says which cards it speaks for. It
+ * is never disabled: an unreachable instance changes what it says, not whether it works, and
+ * pressing it again re-issues the batch.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
-
 import { HIDE_WHISPARR_STATUS, SHOW_WHISPARR_STATUS } from "../common/ui/copy";
 import { WhisparrLogo } from "../common/ui/WhisparrLogo";
-import { cardStatusRefusal, registeredCardCount, subscribeCardStatus } from "./cardStatusStore";
-import { noCardSlotSentence, PAGE_REFUSAL_SENTENCES, type ListContext } from "./libraryTallyLogic";
+import type { LibraryCardKind } from "../wire";
 import { toggleLibraryStatus, useLibraryStatusOn } from "./libraryToggleStore";
+import { noCardSlotSentence, PAGE_REFUSAL_SENTENCES, type ListContext } from "./pageReasonLogic";
+import { useLibraryTally } from "./useLibraryTally";
 
-// A badge registers in its own effect and the coalescer folds the registrations one tick later, so
-// a count read as the control turns on is the count of badges that had not mounted yet.
-export function useRegistrationsSettled(on: boolean): boolean {
-  const [settled, setSettled] = useState(false);
+// The list pages that register the control, by the page key Cove gives its slot.
+const PAGE_KINDS = {
+  videos: "video",
+  studios: "studio",
+  performers: "performer",
+} as const satisfies Record<string, LibraryCardKind>;
 
-  useEffect(() => {
-    const settle = setTimeout(() => {
-      setSettled(on);
-    });
-    return () => {
-      clearTimeout(settle);
-    };
-  }, [on]);
+type Props = Readonly<ListContext & { pageKey?: keyof typeof PAGE_KINDS }>;
 
-  return settled;
-}
-
-export function WhisparrLibraryToggle({ totalCount, isLoading, listKey }: Readonly<ListContext>) {
+export function WhisparrLibraryToggle({ pageKey, totalCount, isLoading, listKey }: Props) {
   const on = useLibraryStatusOn();
-  const refusal = useSyncExternalStore(subscribeCardStatus, cardStatusRefusal);
-  const registered = useSyncExternalStore(subscribeCardStatus, registeredCardCount);
-  const settled = useRegistrationsSettled(on);
+  // A list inside a detail page gives no page key, and the control is only on its scene lists.
+  const kind = pageKey === undefined ? "video" : PAGE_KINDS[pageKey];
+  const { refusal, registered, settled } = useLibraryTally(kind);
 
   const name = on ? HIDE_WHISPARR_STATUS : SHOW_WHISPARR_STATUS;
 
@@ -43,16 +35,16 @@ export function WhisparrLibraryToggle({ totalCount, isLoading, listKey }: Readon
   // The control cannot ask whether the instance is reachable: the connection test is at a tier its
   // reader does not hold. The fact arrives only as a refusal from the batch it triggered.
   //
-  // The host mounts a card slot in its grid display mode only. No card registered on a page with no
-  // cards, such as a filter that matched nothing, states no reason.
+  // A reason outlives the cards it was read for, so it is stated only while such a card is on screen.
   //
   // With no visible label the accessible name is the only name there is, so the name leads and the
   // reason follows it.
-  let pageReason = PAGE_REFUSAL_SENTENCES[refusal];
-  if (settled && registered === 0) {
-    pageReason = noCardSlotSentence({ registered, totalCount, isLoading, listKey });
+  let reason: string | null = null;
+  if (on && registered > 0) {
+    reason = PAGE_REFUSAL_SENTENCES[refusal];
+  } else if (on && settled) {
+    reason = noCardSlotSentence({ totalCount, isLoading, listKey });
   }
-  const reason = on ? pageReason : null;
   const spoken = reason === null ? name : `${name}. ${reason}`;
 
   return (

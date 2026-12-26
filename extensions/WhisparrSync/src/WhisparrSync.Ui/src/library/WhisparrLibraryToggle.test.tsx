@@ -4,11 +4,13 @@
 //
 // The host module is replaced by the scripted stand-in, because only a running host serves it.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ComponentProps } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
 import { libraryStatus } from "../common/lib/testAnswers";
+import type { LibraryCardKind } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -37,40 +39,52 @@ afterEach(() => {
   if (libraryStatusOn()) toggleLibraryStatus();
 });
 
+// What Cove gives the control on its Studios page.
+const STUDIOS_PAGE = { pageKey: "studios", totalCount: 1, isLoading: false } as const;
+
 // A card registers straight through the store: it is the store the control shares with the cards,
 // not a card component, that carries the reason to it.
-async function anOnControlBesideABlankStudioCard(): Promise<HTMLElement> {
+async function anOnControlBesideABlankCard(
+  kind: LibraryCardKind = "studio",
+  page: ComponentProps<typeof WhisparrLibraryToggle> = STUDIOS_PAGE,
+): Promise<HTMLElement> {
   onRoute(
     "POST",
-    "library/studio/status",
-    libraryStatus({
-      kind: "studio",
-      rows: [{ coveId: 1, reading: null }],
-      refusal: "instanceUnreachable",
-    }),
+    `library/${kind}/status`,
+    libraryStatus({ kind, rows: [{ coveId: 1, reading: null }], refusal: "instanceUnreachable" }),
   );
   act(() => {
-    teardowns.push(requestCardStatus("studio", 1));
+    teardowns.push(requestCardStatus(kind, 1));
     toggleLibraryStatus();
   });
-  render(<WhisparrLibraryToggle totalCount={1} isLoading={false} />);
+  render(<WhisparrLibraryToggle {...page} />);
 
   return screen.findByRole("button", { name: REFUSED });
 }
 
-test("an on control states the page's reason while a blank card of that kind is on screen", async () => {
-  const button = await anOnControlBesideABlankStudioCard();
+// Cove names a list page by its page key, and a list inside a detail page by its list key.
+test.each([
+  ["studio", STUDIOS_PAGE],
+  ["performer", { pageKey: "performers", totalCount: 1, isLoading: false }],
+  ["video", { pageKey: "videos", totalCount: 1, isLoading: false }],
+  ["video", { listKey: "videos", totalCount: 1 }],
+  ["video", { listKey: "groupitems", totalCount: 1 }],
+] as const)(
+  "an on control states the reason of the blank %s card on its page, %o",
+  async (kind, page) => {
+    const button = await anOnControlBesideABlankCard(kind, page);
 
-  expect(
-    button.getAttribute("title"),
-    "a card that drew no badge left the page with no reason on the control",
-  ).toBe(REFUSED);
-});
+    expect(
+      button.getAttribute("title"),
+      "a card that drew no badge left the page with no reason on the control",
+    ).toBe(REFUSED);
+  },
+);
 
 test("an off control states no reason, however the read before it ended", async () => {
   const user = userEvent.setup();
   // Found by the reason first, so the case cannot pass on a control that never held one.
-  const button = await anOnControlBesideABlankStudioCard();
+  const button = await anOnControlBesideABlankCard();
 
   await user.click(button);
 
@@ -83,7 +97,7 @@ test("an off control states no reason, however the read before it ended", async 
 
 test("the reason comes back with a second press, while the blank card is still on screen", async () => {
   const user = userEvent.setup();
-  const button = await anOnControlBesideABlankStudioCard();
+  const button = await anOnControlBesideABlankCard();
 
   await user.click(button);
   await user.click(button);
@@ -100,11 +114,11 @@ test("a page with no cards gets no display-mode sentence", async () => {
   act(() => {
     toggleLibraryStatus();
   });
-  const { rerender } = render(<WhisparrLibraryToggle totalCount={4} isLoading={false} />);
+  const { rerender } = render(<WhisparrLibraryToggle {...STUDIOS_PAGE} />);
   // Found by the display-mode sentence first, so the case cannot pass before the control settled.
   const button = await screen.findByRole("button", { name: NO_PLACE_FOR_A_BADGE });
 
-  rerender(<WhisparrLibraryToggle totalCount={0} isLoading={false} />);
+  rerender(<WhisparrLibraryToggle {...STUDIOS_PAGE} totalCount={0} />);
 
   expect(
     button.getAttribute("aria-label"),
@@ -112,20 +126,32 @@ test("a page with no cards gets no display-mode sentence", async () => {
   ).toBe(HIDE_WHISPARR_STATUS);
 });
 
-test("a reason from a list page the reader has left is not stated on the next one", async () => {
-  await anOnControlBesideABlankStudioCard();
-  onRoute(
-    "POST",
-    "library/video/status",
-    libraryStatus({
-      rows: [{ coveId: 2, reading: { state: "monitored", inLibrary: false } }],
-    }),
-  );
+// The reason of a kind is held until its cards are read again, so a page on its way could state it.
+test("a reason from a page the reader has left is not stated while the next page loads", async () => {
+  await anOnControlBesideABlankCard();
 
   act(() => {
     teardowns.pop()?.();
+  });
+  cleanup();
+  render(<WhisparrLibraryToggle {...STUDIOS_PAGE} isLoading />);
+
+  expect(screen.getByRole("button", { name: HIDE_WHISPARR_STATUS })).toBeDefined();
+});
+
+test("a reason read for studio cards is not stated beside answered video cards", async () => {
+  await anOnControlBesideABlankCard();
+  cleanup();
+  onRoute(
+    "POST",
+    "library/video/status",
+    libraryStatus({ rows: [{ coveId: 2, reading: { state: "monitored", inLibrary: false } }] }),
+  );
+  act(() => {
     teardowns.push(requestCardStatus("video", 2));
   });
+
+  render(<WhisparrLibraryToggle pageKey="videos" totalCount={1} isLoading={false} />);
 
   expect(await screen.findByRole("button", { name: HIDE_WHISPARR_STATUS })).toBeDefined();
 });

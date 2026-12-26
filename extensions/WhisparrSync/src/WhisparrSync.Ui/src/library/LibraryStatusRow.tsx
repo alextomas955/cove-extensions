@@ -30,18 +30,14 @@ import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import type { LibraryCardKind } from "../wire";
 import { DownloadedMark } from "./CardStatusBadge";
 import { registerStatusRow, rereadCardStatusPage } from "./cardStatusStore";
+import { pageFigures, rowStateFor, type PageFigures, type RowState } from "./libraryTallyLogic";
+import { useLibraryStatusOn } from "./libraryToggleStore";
 import {
   PAGE_REFUSAL_READS_AGAIN,
   PAGE_REFUSAL_SENTENCES,
-  pageFigures,
-  rowStateFor,
   type ListContext,
-  type PageFigures,
-  type RowState,
-} from "./libraryTallyLogic";
-import { useLibraryStatusOn } from "./libraryToggleStore";
+} from "./pageReasonLogic";
 import { useLibraryTally } from "./useLibraryTally";
-import { useRegistrationsSettled } from "./WhisparrLibraryToggle";
 
 const SENTENCE_CLASS = "text-xs text-secondary";
 
@@ -87,34 +83,46 @@ function Strip({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 type Props = Readonly<ListContext>;
+type KindProps = Props & Readonly<{ kind: LibraryCardKind }>;
 
-function LibraryStatusRow({
+function LibraryStatusRow(props: KindProps) {
+  // Held here, so help the reader opened is still open after the status was hidden and shown again.
+  const [helpOpen, setHelpOpen] = useState(false);
+  return (
+    useLibraryStatusOn() && (
+      <ShownStatusRow
+        {...props}
+        helpOpen={helpOpen}
+        onToggleHelp={() => {
+          setHelpOpen(!helpOpen);
+        }}
+      />
+    )
+  );
+}
+
+function ShownStatusRow({
   kind,
   totalCount,
   isLoading,
   filter,
   listKey,
-}: Props & { kind: LibraryCardKind }) {
-  const on = useLibraryStatusOn();
-  const { tally, registered, answered, source, refusal } = useLibraryTally(kind, on);
-  const settled = useRegistrationsSettled(on);
+  helpOpen,
+  onToggleHelp,
+}: KindProps & Readonly<{ helpOpen: boolean; onToggleHelp: () => void }>) {
+  const { tally, registered, answered, settled, source, refusal } = useLibraryTally(kind);
   const setupAgain = useSetupReadAgain();
-  const [helpOpen, setHelpOpen] = useState(false);
 
-  useEffect(() => (on ? registerStatusRow(kind) : undefined), [on, kind]);
+  useEffect(() => registerStatusRow(kind), [kind]);
 
   // A page is read a batch at a time, so a reason can cover all of its cards or only some. It is
   // stated while any card on screen has no answer.
   const established = tally.counted - tally.states.statusUnknown;
-  const refusalSentence = on && established < answered ? PAGE_REFUSAL_SENTENCES[refusal] : null;
+  const refusalSentence = established < answered ? PAGE_REFUSAL_SENTENCES[refusal] : null;
   // A page where every card is Not linked was not refused, so it still draws its figures.
   const refusedWhole = established === 0 ? refusalSentence : null;
   // Read only while the row states a refusal, so a page that refuses nothing asks nothing of its own.
   const coveLinks = useAccess(refusalSentence !== null).canOpenSettings;
-
-  if (!on) {
-    return null;
-  }
 
   const page = { totalCount, isLoading, filter, listKey, registered, answered, settled };
   const state = rowStateFor(page, refusedWhole);
@@ -164,9 +172,7 @@ function LibraryStatusRow({
                 figures={figures}
                 notLinkedHelp={noUsableIdHelp(kind, source)}
                 helpOpen={helpOpen}
-                onToggleHelp={() => {
-                  setHelpOpen(!helpOpen);
-                }}
+                onToggleHelp={onToggleHelp}
                 reason={plainReason}
               />
             </Strip>

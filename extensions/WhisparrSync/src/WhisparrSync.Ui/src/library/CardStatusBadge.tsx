@@ -5,15 +5,15 @@
  * A card with no reading makes no claim; the reason is stated once for the page on the row above the
  * cards.
  */
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 import { notLinkedReason } from "../common/ui/copy";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
 import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import type { LibraryCardKind, LibraryCardReading } from "../wire";
-import { badgeChipFor, type BadgeChip } from "./badgeChipLogic";
+import type { LibraryCardKind } from "../wire";
+import type { CardStatus } from "./cardStatusStore";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
 
@@ -51,61 +51,58 @@ function ReasonedMark({ reason, children }: Readonly<{ reason: string; children:
   );
 }
 
-function CardStatusBadge({ kind, coveId }: Readonly<{ kind: LibraryCardKind; coveId: number }>) {
-  const on = useLibraryStatusOn();
-  const { reading, settled, running, pageRefused, keepsLine, source } = useCardStatus(
-    kind,
-    coveId,
-    on,
-  );
+type Card = Readonly<{ kind: LibraryCardKind; coveId: number }>;
 
-  const chip = badgeChipFor({ running, settled, state: reading?.state ?? null, pageRefused });
+function CardStatusBadge(card: Card) {
+  return useLibraryStatusOn() && <ShownCardStatus {...card} />;
+}
 
-  if (chip === null && !keepsLine) {
+function ShownCardStatus({ kind, coveId }: Card) {
+  const status = useCardStatus(kind, coveId);
+  const chip = chipFor(kind, status);
+
+  if (chip === null && !status.keepsLine) {
     return null;
   }
 
   return (
     <div className={BADGE_CLASS[kind]} style={LINE_STYLE}>
-      <Chip chip={chip} reading={reading} reason={notLinkedReason(kind, source)} />
+      {chip}
     </div>
   );
 }
 
-function Chip({
-  chip,
-  reading,
-  reason,
-}: Readonly<{
-  chip: BadgeChip;
-  reading: LibraryCardReading | null;
-  /** Why Whisparr was not asked, which the `notLinked` chip states. */
-  reason: string;
-}>) {
-  switch (chip) {
-    case null:
-      return null;
-    case "working":
-      return <WorkingChip />;
-    // Not a state the instance is in: the library carries no ID Whisparr could name this entity by,
-    // so the instance was never asked. Drawn rather than left blank, because a card with no badge
-    // among cards that have one cannot be told from one still being read.
-    case "notLinked":
-      return (
-        <ReasonedMark reason={reason}>
-          <NotLinkedChip />
-        </ReasonedMark>
-      );
-    case "state":
-      return (
-        reading !== null && (
-          <>
-            <StateChip state={reading.state} />
-            {reading.inLibrary === true && <DownloadedMark />}
-          </>
-        )
-      );
+// In the order a reader needs it: what is happening now outranks what was last read. Null draws
+// nothing, while the read is still in flight or where the page could not be answered for.
+function chipFor(
+  kind: LibraryCardKind,
+  { reading, settled, running, pageRefused, source }: CardStatus,
+): ReactElement | null {
+  if (running) return <WorkingChip />;
+
+  // An unknown reading is a state here too, so the card the row counts as Unknown carries the mark.
+  // A page that could not be read whole has its reason stated once on the row instead.
+  if (reading !== null && !(pageRefused && reading.state === "statusUnknown")) {
+    return (
+      <>
+        <StateChip state={reading.state} />
+        {reading.inLibrary === true && <DownloadedMark />}
+      </>
+    );
   }
+
+  // A page nothing answered for establishes nothing about any card. Saying "not linked" there would
+  // report a read that failed as a fact about the library.
+  if (pageRefused || !settled) return null;
+
+  // Not a state the instance is in: the library carries no ID Whisparr could name this entity by,
+  // so the instance was never asked. Drawn rather than left blank, because a card with no badge
+  // among cards that have one cannot be told from one still being read.
+  return (
+    <ReasonedMark reason={notLinkedReason(kind, source)}>
+      <NotLinkedChip />
+    </ReasonedMark>
+  );
 }
 
 /** That Whisparr has the file, or how many files it has. */
