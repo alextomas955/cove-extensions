@@ -6,6 +6,9 @@
   "author": "alextomas955",
   "url": "https://github.com/alextomas955/cove-extensions",
   "iconUrl": "https://alextomas955.github.io/cove-extensions/img/whisparr-sync.svg",
+  "icons": {
+    "default": "whisparr.svg"
+  },
   "categories": ["automation", "tools"],
   "minCoveVersion": "1.9.0",
   "entryDll": "WhisparrSync.dll",

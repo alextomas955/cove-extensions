@@ -38,6 +38,7 @@
       "artifacts": [
         "extension.json",
         "index.mjs",
+        "whisparr.svg",
         "WhisparrSync.dll",
         "WhisparrSync.deps.json",
         "WhisparrSync.runtimeconfig.json",
