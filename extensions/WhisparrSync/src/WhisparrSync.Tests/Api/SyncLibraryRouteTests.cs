@@ -217,11 +217,11 @@ public sealed class SyncLibraryRouteTests
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A date gate's
     // entry is no person's choice, and a list that was not read cannot say the scene is not excluded.
     [Theory]
-    [InlineData(false, false, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.")]
-    [InlineData(true, false, "0 scenes added, 1 already in Whisparr, 1 monitored.")]
-    [InlineData(false, true, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.")]
+    [InlineData(false, false, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.", 0)]
+    [InlineData(true, false, "0 scenes added, 1 already in Whisparr, 1 monitored.", 0)]
+    [InlineData(false, true, "0 scenes added, 1 already in Whisparr, 0 monitored, 1 not monitored.", 1)]
     public async Task AnExcludedSceneWhisparrAlreadyHasIsMonitoredOnlyWhereADateGateExcludedIt(
-        bool byDateGate, bool listDoesNotArrive, string result)
+        bool byDateGate, bool listDoesNotArrive, string result, int failures)
     {
         await using var host = await HoldingHost();
         host.Client.HeldSceneCards[SecondScene] = new WhisparrHeldCard(false, false, HeldSceneId);
@@ -244,6 +244,29 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             byDateGate, host.Client.Verbs.Contains(nameof(IWhisparrClient.SetSceneMonitoredAsync)));
         Assert.StartsWith(result, progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.Equal(failures, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
+    }
+
+    [Fact]
+    public async Task ARunWhoseMonitoringWhisparrRefusedReportsAFailureBesideTheAddedScene()
+    {
+        await using var host = await HoldingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(409, "{}"));
+        var studioId = await host.SeedStudioAsync(null, null);
+        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, FirstScene);
+        var progress = new RecordingJobProgress();
+
+        await RunAsync(host, alsoMonitor: true);
+        await host.RunEnqueuedBatchAsync(progress);
+
+        Assert.Equal(
+            [JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
+            progress.Units.Select(unit => unit.Outcome!.Value));
+        Assert.StartsWith(
+            "1 scene added, 0 monitored, 1 not monitored.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
     }
 
     // A library sync offers every scene, so a read that cannot change the outcome is not sent.

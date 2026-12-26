@@ -112,7 +112,7 @@ public static class SyncLibraryJob
                 ct)));
 
             if (registered.Outcome is not SyncLibraryRunOutcome.NothingToRegister
-                && aimed.Tally.Total.LeftFilesUnlinked)
+                && (aimed.Tally.Total.LeftFilesUnlinked || registered.MonitorRefused > 0))
             {
                 ReflectOwnedJob.ReportUnfinished(progress);
             }

@@ -362,8 +362,7 @@ public sealed partial class WhisparrSync
     private Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? MonitorFor(
         bool alsoMonitor, MonitoringTarget target)
         => alsoMonitor
-            ? async (identity, offered, ct) => SceneMonitorTally.For(
-                await MonitorOfferedSceneAsync(target, identity, offered, ct).ConfigureAwait(false))
+            ? (identity, offered, ct) => MonitorOfferedSceneAsync(target, identity, offered, ct)
             : null;
 
     // The flag is set by the instance's own numeric scene id, which this product does not hold:
@@ -373,17 +372,21 @@ public sealed partial class WhisparrSync
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A held scene is
     // sent no add, so the list is read here for it. A scene that is monitored already gains nothing
     // from the write, so it is not asked about.
-    private async Task<WhisparrResponse?> MonitorOfferedSceneAsync(
+    private async Task<SceneMonitorTally> MonitorOfferedSceneAsync(
         MonitoringTarget target,
         string identity,
         SyncRegistration offered,
         CancellationToken ct)
     {
-        if (offered.Held is { State: not MissingSceneState.Monitored }
-            && await ReadExclusionBeforeActingAsync(target, identity, ct).ConfigureAwait(false)
-                is { ReadCompleted: false } or { ExclusionId: not null, ByDateGate: false })
+        if (offered.Held is { State: not MissingSceneState.Monitored })
         {
-            return null;
+            switch (await ReadExclusionBeforeActingAsync(target, identity, ct).ConfigureAwait(false))
+            {
+                case { ReadCompleted: false }:
+                    return SceneMonitorTally.For(null);
+                case { ExclusionId: not null, ByDateGate: false }:
+                    return SceneMonitorTally.Excluded;
+            }
         }
 
         var sceneId = offered.InstanceId;
@@ -400,7 +403,7 @@ public sealed partial class WhisparrSync
 
         // No id is no flag to set. Answering nothing counts it as not monitored, which is the
         // reading that claims less rather than more.
-        return sceneId is { } named
+        return SceneMonitorTally.For(sceneId is { } named
             ? await ContainedAsync(
                 () => target.Instance.SetSceneMonitoredAsync(
                     named,
@@ -409,6 +412,6 @@ public sealed partial class WhisparrSync
                 target,
                 _log,
                 ct).ConfigureAwait(false)
-            : null;
+            : null);
     }
 }
