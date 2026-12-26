@@ -49,15 +49,12 @@ internal static class FolderAgreement
     /// has settled it, and asking about the alternatives would restore the ambiguity the mapping
     /// removes. The mapping is still only a candidate, and the instance's answer to it decides.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="instanceRoots"/> is null.</exception>
     public static FolderCandidates CandidatesFor(
         string? sampleFilePath,
         string coveRoot,
         IReadOnlyList<string> instanceRoots,
         string? mapping)
     {
-        ArgumentNullException.ThrowIfNull(instanceRoots);
-
         if (string.IsNullOrWhiteSpace(sampleFilePath))
         {
             return new FolderCandidates([], FolderAgreementRefusal.NoFileToProbeWith);

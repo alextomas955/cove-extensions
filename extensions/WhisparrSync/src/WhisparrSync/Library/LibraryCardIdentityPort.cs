@@ -192,24 +192,20 @@ internal sealed class LibraryCardIdentityPort(DbContext db)
     /// </remarks>
     public async Task<IReadOnlyList<IdentifierRow>> IdentifierRowsAfterAsync(
         LinkAfterScanMark mark, int throughRow, int take, CancellationToken ct)
-    {
-        return await IdentifiedAfter(mark)
+        => await IdentifiedAfter(mark)
             .Where(row => row.Id <= throughRow)
             .OrderBy(row => row.Id)
             .Take(take)
             .Select(row => new IdentifierRow(row.Id, row.VideoId))
             .ToListAsync(ct)
             .ConfigureAwait(false);
-    }
 
     /// <summary>
     /// Whether one of those rows after <paramref name="mark"/>'s row names the video
     /// <paramref name="coveId"/>.
     /// </summary>
     public Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct)
-    {
-        return IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
-    }
+        => IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
 
     private IQueryable<VideoRemoteId> IdentifiedAfter(LinkAfterScanMark mark)
     {

@@ -137,12 +137,10 @@ internal static class TreePathGuard
     /// so a library folder merely named like one is not a tree, and a root nested inside another
     /// keeps a tree of its own that the outer root's is not a prefix of.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="coveRoots"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is blank.</exception>
     public static string? RootOfTreeHolding(string path, IReadOnlyList<string> coveRoots)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentNullException.ThrowIfNull(coveRoots);
 
         return coveRoots
             .Where(root => !string.IsNullOrWhiteSpace(root))
@@ -151,7 +149,6 @@ internal static class TreePathGuard
     }
 
     /// <summary>Whether <paramref name="path"/> sits inside a tree under one of <paramref name="coveRoots"/>.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="coveRoots"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is blank.</exception>
     public static bool IsInsideATree(string path, IReadOnlyList<string> coveRoots)
         => RootOfTreeHolding(path, coveRoots) is not null;
@@ -161,11 +158,8 @@ internal static class TreePathGuard
     /// Read from the path alone, so it answers for another system's view of a library root this
     /// process cannot see. Null where the path names no tree, or leaves the one it names.
     /// </remarks>
-    /// <exception cref="ArgumentNullException"><paramref name="reportedPath"/> is null.</exception>
     public static string? FolderHoldingTheTreeIn(string reportedPath)
     {
-        ArgumentNullException.ThrowIfNull(reportedPath);
-
         var normalized = PathText.Canonicalize(PathText.Normalize(reportedPath));
         var tree = normalized.IndexOf("/" + TreeFolder + "/", StringComparison.OrdinalIgnoreCase);
         return tree > 0 ? normalized[..tree] : null;

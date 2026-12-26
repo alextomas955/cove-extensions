@@ -28,8 +28,6 @@ internal static class MonitoringProjector
     // status about the entity, and reading one would report the wrong reason.
     internal static EntityAnswer Classify(WhisparrResponse answered)
     {
-        ArgumentNullException.ThrowIfNull(answered);
-
         if (answered.Refusal is not MonitorRefusalKind.None)
         {
             return new EntityAnswer(EntityReading.Refused, answered.Refusal);

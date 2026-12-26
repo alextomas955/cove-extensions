@@ -26,8 +26,6 @@ internal sealed record WhisparrBinding
 {
     public WhisparrBinding(Uri baseAddress, string apiKey)
     {
-        ArgumentNullException.ThrowIfNull(baseAddress);
-
         if (!TryReadAddress(baseAddress.OriginalString, out var addressable))
         {
             throw new ArgumentException(

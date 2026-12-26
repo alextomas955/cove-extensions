@@ -78,6 +78,7 @@ internal sealed class TreeReconcileStep
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
+
         if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
             || TreePathGuard.EntityFolderIn(treeRoot, remoteId) is not { } entityFolder)
         {

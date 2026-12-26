@@ -41,7 +41,6 @@ internal static class AddDefaultsProjector
         string instanceFolder, IReadOnlyList<string> instanceRoots)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
 
         List<string> nearest = [];
         var shared = 1;

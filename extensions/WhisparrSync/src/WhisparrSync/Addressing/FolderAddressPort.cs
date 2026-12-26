@@ -206,8 +206,6 @@ internal sealed class FolderAddressPort(
     public async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(
         FolderAddressTarget target, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(coveRoots);
-
         var agreed = new List<AddressedFolder>(coveRoots.Count);
         var answers = true;
         foreach (var coveRoot in coveRoots)

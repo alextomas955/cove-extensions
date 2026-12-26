@@ -149,6 +149,7 @@ internal static class WhisparrBodyProjector
     internal static PerformerEditorResource TrackHeldPerformer(int entityId)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: true,
@@ -372,6 +373,7 @@ internal static class WhisparrBodyProjector
     internal static PerformerEditorResource SetPerformerMonitored(int entityId, bool monitored)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
+
         return new PerformerEditorResource(
             performerIds: new List<int> { entityId },
             monitored: monitored,

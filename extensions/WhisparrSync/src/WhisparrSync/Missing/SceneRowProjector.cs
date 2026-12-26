@@ -27,8 +27,6 @@ internal static class SceneRowProjector
     // differently.
     internal static SceneOnInstance ReadRow(WhisparrResponse answered)
     {
-        ArgumentNullException.ThrowIfNull(answered);
-
         // The per-scene route answers a held scene and an unheld one alike with a list, so a
         // not-found here is the instance stating an absence rather than declining to answer.
         if (answered.StatusCode == 404)

@@ -109,15 +109,11 @@ internal static class PathCandidateGuard
     /// What <paramref name="path"/> could resolve to: a tail taken below each of
     /// <paramref name="strippedUnder"/> and placed under each of <paramref name="rebuiltUnder"/>.
     /// </summary>
-    /// <exception cref="ArgumentNullException">Either root list is null.</exception>
     public static PathCandidateReading Read(
         string? path,
         IReadOnlyList<string> strippedUnder,
         IReadOnlyList<string> rebuiltUnder)
     {
-        ArgumentNullException.ThrowIfNull(strippedUnder);
-        ArgumentNullException.ThrowIfNull(rebuiltUnder);
-
         if (string.IsNullOrWhiteSpace(path))
         {
             return Refused(PathCandidateRefusal.NoReportedPath);

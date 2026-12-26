@@ -92,14 +92,12 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     // as whichever the provider returned first.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
-    {
-        return await ProviderLookup.FirstDecidedAsync(
+        => await ProviderLookup.FirstDecidedAsync(
             name,
             aliases,
             candidate => kind == WhisparrEntityKind.Performer
                 ? PerformerByNameAsync(candidate, ct)
                 : StudioByNameAsync(candidate, ct)).ConfigureAwait(false);
-    }
 
     // A studio counts its own scenes, not its descendants'. One row is asked for because the answer
     // is the count beside the rows and never the rows themselves.

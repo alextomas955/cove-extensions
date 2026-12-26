@@ -26,9 +26,7 @@ internal sealed class ImportCore(
     // to read the library after the first has added the file, or it adds the file again once Renamer
     // has moved it.
     public Task<ImportOutcome> IngestAsync(ImportCandidate candidate, CancellationToken ct)
-    {
-        return gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
-    }
+        => gate.RunAsync(this, (core, token) => core.IngestAloneAsync(candidate, token), ct);
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {

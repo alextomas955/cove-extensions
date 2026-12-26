@@ -19,8 +19,7 @@ internal static class SettingsProjector
     /// </remarks>
     public static WhisparrSyncSettingsView ToView(
         WhisparrSyncOptions options, WhisparrStoredConnection? stored)
-    {
-        return new WhisparrSyncSettingsView(
+        => new WhisparrSyncSettingsView(
             ViewOf(options.Connection, stored),
             options.UpgradeBehavior,
             options.WhisparrWebAddress,
@@ -29,7 +28,6 @@ internal static class SettingsProjector
             ChosenAt(options.Connection, stored?.Address) is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
                 : null);
-    }
 
     /// <summary>
     /// The quality profile the reader chose in the Whisparr at <paramref name="address"/>.
@@ -70,10 +68,7 @@ internal static class SettingsProjector
         WhisparrSyncSettingsSaveRequest request,
         string? addressBefore,
         DateTimeOffset now)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return stored with
+        => stored with
         {
             Connection = ApplyToConnection(stored.Connection, request, addressBefore, now),
             UpgradeBehavior = request.UpgradeBehavior ?? stored.UpgradeBehavior,
@@ -88,7 +83,6 @@ internal static class SettingsProjector
             },
             PerformersInWhisparr = request.PerformersInWhisparr ?? stored.PerformersInWhisparr,
         };
-    }
 
     /// <summary>The address this save leaves stored, normalised as the row holds it.</summary>
     /// <remarks>

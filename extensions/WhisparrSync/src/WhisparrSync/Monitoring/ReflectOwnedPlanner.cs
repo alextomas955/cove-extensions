@@ -185,7 +185,7 @@ internal static class ReflectOwnedPlanner
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
+
         return ComposingAsync(instanceFolder, identified, instanceRoots, readFile, ct);
     }
 

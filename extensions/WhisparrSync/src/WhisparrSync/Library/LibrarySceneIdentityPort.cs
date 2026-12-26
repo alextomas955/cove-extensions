@@ -200,17 +200,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     // Each identifier is placed under the first folder its files sit in, so the set and the count
     // this yields are the identity stream's own. Both reads are narrowed to one root at a time and
     // ordered by path, so they meet in step.
-    public IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
-        MetadataSource source,
-        IReadOnlyList<string> rootOrder,
-        MonitoredEntity? within,
-        CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(rootOrder);
-        return ByFolderAsync(source, rootOrder, within, ct);
-    }
-
-    private async IAsyncEnumerable<LibrarySceneInFolder> ByFolderAsync(
+    public async IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
         MonitoredEntity? within,

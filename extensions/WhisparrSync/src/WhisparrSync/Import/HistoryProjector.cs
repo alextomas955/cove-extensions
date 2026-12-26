@@ -37,8 +37,6 @@ internal static class HistoryProjector
     // its position makes the walk stop early or replay. The list is one page long.
     internal static IReadOnlyList<DateTimeOffset>? InstantsIn(JsonArray records)
     {
-        ArgumentNullException.ThrowIfNull(records);
-
         var instants = new List<DateTimeOffset>(records.Count);
         foreach (var record in records)
         {
@@ -59,8 +57,6 @@ internal static class HistoryProjector
     // list is one page long.
     internal static IReadOnlyList<string>? IdsIn(JsonArray records)
     {
-        ArgumentNullException.ThrowIfNull(records);
-
         var ids = new List<string>(records.Count);
         foreach (var record in records)
         {

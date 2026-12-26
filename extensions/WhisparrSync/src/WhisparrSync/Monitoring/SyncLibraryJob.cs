@@ -119,12 +119,10 @@ internal static class SyncLibraryJob
     }
 
     internal static string SummaryOf(SyncLibraryRun run, bool monitoring, LinkTally linked)
-    {
-        return string.Join(
+        => string.Join(
             ' ',
             SyncLibraryPlanner.SummaryOf(run, monitoring),
             ReflectOwnedJob.SummaryOf(linked.Total));
-    }
 
     // A declared-root list that could not be read gives one carrying that fact and attaching
     // nothing, an import made without the comparison copying the bytes rather than linking. The
@@ -169,8 +167,6 @@ internal static class SyncLibraryJob
         // no id and is not held, so a file of that scene is left to the instance's own reading.
         internal void Registered(string remoteId, SyncRegistration answered)
         {
-            ArgumentNullException.ThrowIfNull(answered);
-
             if (EntryToAttachTo(answered) is { } entry)
             {
                 _registeredHere[remoteId] = entry;
@@ -248,8 +244,7 @@ internal static class SyncLibraryJob
     /// times as the library has entities.
     /// </remarks>
     internal static ReflectOwnedRun ReportedBuild(TreeBuild built, string coveRoot)
-    {
-        return ReflectOwnedJob.Untaken with
+        => ReflectOwnedJob.Untaken with
         {
             EntitiesGivenAFolder = built.Created ? 1 : 0,
             LinksMade = built.Linked,
@@ -258,7 +253,6 @@ internal static class SyncLibraryJob
             LinksRefused = built.Refused,
             RootsWithNoTree = built.EntityFolder is null ? [coveRoot] : null,
         };
-    }
 
     // A relocation nothing was sent for leaves the registration as the offer classified it. A
     // declined one is a failure a reader acts on: that entity is recorded where none of its files

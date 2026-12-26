@@ -32,12 +32,11 @@ internal static class HandedOverLinkGuard
     /// there. A name whose file cannot be read settles nothing, so it is not one of ours.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="path"/> is blank.</exception>
-    /// <exception cref="ArgumentNullException"><paramref name="coveRoots"/> is null.</exception>
     internal static bool NamesALinkComposedHere(
         string path, IReadOnlyList<string> coveRoots, Func<string, ProbedLink?> read)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentNullException.ThrowIfNull(coveRoots);
+
         return TreePathGuard.IsInsideATree(path, coveRoots)
             && read(path) is { } file
             && TreePathGuard.IsComposedName(PathText.LeafOf(path), file.Identity);

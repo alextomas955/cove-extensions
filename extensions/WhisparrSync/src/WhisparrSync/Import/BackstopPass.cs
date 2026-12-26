@@ -370,11 +370,11 @@ internal sealed class BackstopPass(
     }
 
     // One fold, so the mark and the health cannot be written against two readings of the blob, and
-    // folded onto the stored options as they are then: the ingest core writes the refusal aggregate to the same
-    // blob while the walk runs. Contained records are added to the stored total, never replacing it.
-    // The mark is refused when the stored record no longer names the walked address, because it
-    // would then name a position in a different instance's history; the health half is written
-    // either way.
+    // folded onto the stored options as they are then: the ingest core writes the refusal aggregate
+    // to the same blob while the walk runs. Contained records are added to the stored total, never
+    // replacing it. The mark is refused when the stored record no longer names the walked address,
+    // because it would then name a position in a different instance's history; the health half is
+    // written either way.
     private async Task RecordWalkedAsync(
         string walkedAddress,
         BackstopPassResult walk,

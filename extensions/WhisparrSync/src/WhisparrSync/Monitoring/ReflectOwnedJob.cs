@@ -720,13 +720,6 @@ internal static class ReflectOwnedJob
         return (Untaken, unread ? remoteId : null);
     }
 
-    // Counts, never a list of folders: the line must not grow with the entity, and it would put
-    // filesystem paths in a durable place nothing needs them in.
-    internal static string SummaryOf(ReflectOwnedRun run)
-    {
-        return LineFor(run);
-    }
-
     internal static string SummaryOf(ReflectOwnedRun run, AddedFilesLeft? left)
         => SummaryOf(run) + left switch
         {
@@ -737,11 +730,14 @@ internal static class ReflectOwnedJob
                 nameof(left), left, "This reason has no sentence written down for it."),
         };
 
+    // Counts, never a list of folders: the line must not grow with the entity, and it would put
+    // filesystem paths in a durable place nothing needs them in.
+    //
     // Read by the entity's own enqueued run and by a selection's linking step alike, so a selection
     // cannot report a run in different words from a click.
     // A run that reached the instance for nothing leads with why instead of its counts: two zeros
     // read as a clean pass over every folder.
-    internal static string LineFor(ReflectOwnedRun run)
+    internal static string SummaryOf(ReflectOwnedRun run)
     {
         var reasons = ReasonsIn(run);
         var didNothing = run.FilesAttached == 0
