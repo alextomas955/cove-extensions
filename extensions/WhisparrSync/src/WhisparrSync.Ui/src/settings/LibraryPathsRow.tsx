@@ -11,12 +11,7 @@ import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
-import {
-  FolderList,
-  FolderNeedPill,
-  RemovedRowAnswer,
-  ROW_LINE_PX,
-} from "./FolderAgreementSection";
+import { FolderList, ROW_LINE_PX } from "./FolderAgreementSection";
 import {
   FOLDER_AGREEMENT_READING,
   FOLDER_AGREEMENT_UNREADABLE,
@@ -30,6 +25,8 @@ import {
 import { summaryOf } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { useKeptFocus } from "./useKeptFocus";
+import { FolderNeedPill } from "./FolderNeedPill";
+import { RemovedRowAnswer } from "./FolderAnswer";
 
 export function LibraryPathsRow({
   folders,

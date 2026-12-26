@@ -24,30 +24,23 @@ import {
   connectedInstanceSentence,
   connectedTitle,
   lastReachableSentence,
-  LESS_PRIVATE_FORM_NOTE,
   NEXT_STEP,
   NEXT_STEP_SYNC,
   STATUS_TITLE,
-  WEBHOOK_STATUS_NOT_READ,
   webhookReachedSentence,
 } from "./settingsCopy";
 import { hasFailed } from "./changeFailureLogic";
-import {
-  describeRegistration,
-  registrationRead,
-  shouldShowLessPrivateFormNote,
-} from "./registrationLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import { SettingFix } from "./SettingFix";
 import { CheckList, PassedChecks, Reason } from "./SetupChecks";
 import { SetupSteps } from "./SetupSteps";
 import { fixableSetting, fixOutcome } from "./settingFixLogic";
 import { isDrawnAsFailed, type SetupProgress } from "./setupStatusLogic";
-import type { UseRegistration } from "./useRegistration";
 import type { UseSetupCheck } from "./useSetupCheck";
 import { useSettingFix, type UseSettingFix } from "./useSettingFix";
 import { WhisparrMessages } from "./WhisparrMessages";
 import { useKeptFocus } from "./useKeptFocus";
+import { type Registration, RegistrationStatus } from "./RegistrationStatus";
 
 interface SetupStatusCardProps {
   setup: UseSetupCheck;
@@ -71,8 +64,6 @@ interface SetupStatusCardProps {
   /** Moves to the library sync, which the status names while no sync ever ran, or null. */
   onGoToSync: (() => void) | null;
 }
-
-type Registration = Pick<UseRegistration, "view" | "readFailed">;
 
 // The outcome is said here once the check it is about is gone, and in the check until then.
 export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
@@ -345,58 +336,6 @@ const connectionUnreachable = (items: readonly SetupCheckItem[]) =>
 
 const webhookMissing = (items: readonly SetupCheckItem[]) =>
   items.some((item) => item.kind === "callback" && item.reason === "notRegistered");
-
-/**
- * The import webhook's status as last read, with the note about where the secret travels when it
- * applies. Nothing while the read runs.
- */
-function RegistrationStatus({
-  registration,
-  now,
-  size,
-  sentenceShown = true,
-}: Readonly<{
-  registration: Registration;
-  now: number;
-  size?: "sm";
-  /** False where another line stands in for the status sentence. */
-  sentenceShown?: boolean;
-}>) {
-  const { view, readFailed } = registration;
-  const described = view === null ? null : describeRegistration(view, now);
-  const status = (
-    <>
-      {described !== null && sentenceShown && (
-        <p>
-          <StatusText kind={described.tone} size={size}>
-            {described.sentence}
-          </StatusText>
-        </p>
-      )}
-      {view !== null && shouldShowLessPrivateFormNote(view) && (
-        <div className="w-full">
-          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} coveLinks />
-        </div>
-      )}
-    </>
-  );
-  return (
-    <AsyncRegion
-      state={deriveAsyncRegionState(registrationRead(view, readFailed))}
-      reading={null}
-      outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
-      content={status}
-      empty={status}
-      failed={
-        <p>
-          <StatusText kind="error" size={size}>
-            {WEBHOOK_STATUS_NOT_READ}
-          </StatusText>
-        </p>
-      }
-    />
-  );
-}
 
 function LastReachable({
   settings,
