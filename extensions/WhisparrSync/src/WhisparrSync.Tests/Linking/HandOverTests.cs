@@ -172,6 +172,24 @@ public sealed class HandOverTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // The name says nothing about the folder: Whisparr rewrites its record at a move without a look at the
+    // file, so the file is handed over after it.
+    [Fact]
+    public async Task ASceneMovedBackToItsFolderGetsItsFileThoughWhisparrRecordedOneOfThatName()
+    {
+        await using var host = await StartAsync();
+        await LinkAsync(host);
+        var link = InWhisparr(host, Assert.Single(LinksIn(host)));
+        var elsewhere = WhisparrDouble.RootFolder + "/elsewhere";
+        host.Whisparr.Scenes[0]["path"] = elsewhere;
+        host.Whisparr.Scenes[0]["movieFile"]!["path"] = elsewhere + link[link.LastIndexOf('/')..];
+        host.Whisparr.Forget();
+
+        await LinkAsync(host);
+
+        Assert.Equal([link], PathsHandedOver(host));
+    }
+
     // Its file could be copied rather than linked, so it gets none.
     [Fact]
     public async Task ASceneWhoseFolderWhisparrDoesNotSayIsNotMovedAndGetsNoFile()

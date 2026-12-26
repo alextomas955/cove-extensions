@@ -114,6 +114,23 @@ public sealed class SceneLinkRouteTests
         Assert.Empty(host.Whisparr.SceneFiles);
     }
 
+    // The link stands, so the reader is told of it.
+    [Fact]
+    public async Task AJobThatIsCancelledAfterTheLinkSaysWhatItMade()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        await PressAsync(host);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.Method == HttpMethod.Put ? stopping.CancelAsync() : Task.CompletedTask;
+
+        var ran = await host.RunJobsAsync(stopping);
+
+        Assert.Equal(
+            "1 folder created, 1 file linked, 0 imported by Whisparr, then cancelled.", Assert.Single(ran.Summaries));
+        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+    }
+
     // Cove knows the path in Whisparr, so the setup is ready. The file gets its link and Whisparr
     // cannot take it.
     [Fact]
@@ -133,6 +150,23 @@ public sealed class SceneLinkRouteTests
             Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
         Assert.Single(WhisparrSyncHost.LinksIn(other));
+    }
+
+    // The settings page asks for a path of a library path only once a job needed it.
+    [Fact]
+    public async Task ALibraryPathWhisparrDoesNotSeeIsRememberedForTheSettingsPage()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var unseen = host.AddLibraryFolder("/not/a/root/folder");
+        var scene = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene));
+        await host.AddFileAsync(unseen + "/unseen/scene.mp4", scene);
+
+        await PressAndRunAsync(host, scene);
+
+        Assert.Equal(
+            unseen, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     [Fact]

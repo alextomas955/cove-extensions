@@ -345,6 +345,23 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal((JobStatus.Completed, null), (job.Status, job.Error));
         Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", ran.Summaries[^1]);
         Assert.True((await ReadAsync(host)).RecountFailed);
+        Assert.Single(host.Log.Lines, line => line.Message.Contains("the count after a library sync could not be finished", StringComparison.Ordinal));
+    }
+
+    // The time of a sync is said of the Whisparr that is connected.
+    [Fact]
+    public async Task ASyncWhoseConnectionMovedWhileItRanIsNotRecorded()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await OwnsAsync(host, First);
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Post, "command")
+            ? host.MoveConnectionAsync("http://another-whisparr:6969")
+            : Task.CompletedTask;
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal([First], Added(host));
+        Assert.Null((await host.StoredOptionsAsync()).Connection?.LastLibrarySyncAtUtc);
     }
 
     // Nothing was offered, so there is no sync to record.

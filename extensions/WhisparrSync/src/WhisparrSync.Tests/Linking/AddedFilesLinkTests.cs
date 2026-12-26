@@ -184,6 +184,8 @@ public sealed class AddedFilesLinkTests
             await ScanAndRunAsync(host));
         Assert.Equal([One, Two], ScenesRead(host));
         Assert.Equal((Day(2), 0), await PositionAsync(host));
+        Assert.Single(
+            host.Log.Lines, line => line.Message.Contains("so the job moved past it", StringComparison.Ordinal));
     }
 
     // Whisparr answers in the same way after every scan where a folder is too large to list.
@@ -348,6 +350,107 @@ public sealed class AddedFilesLinkTests
         await ScanAndRunAsync(host);
 
         Assert.Equal([Two, One], ScenesRead(host));
+    }
+
+    // A save starts the job first each time, and the scan finds it waiting.
+    [Fact]
+    public async Task AScanThatFindsTheJobOfASaveWaitingCountsAsAScan()
+    {
+        await using var host = await StartAsync();
+        var (scene, _) = await PassedAsync(host);
+        await IdentifyAsync(host, scene, One);
+        await AddAsync(host, Two, day: 5);
+        host.Whisparr.Answering = Unread(Two);
+
+        for (var failures = 1; failures <= 3; failures++)
+        {
+            await SaveAsync(host, scene);
+            await ScanAndRunAsync(host);
+        }
+
+        Assert.Equal([Two, One], ScenesRead(host));
+        Assert.Equal(4, host.Jobs.Enqueued.Count);
+    }
+
+    [Fact]
+    public async Task ALibraryPathWhisparrDoesNotSeeIsRememberedForTheSettingsPage()
+    {
+        await using var host = await StartAsync();
+        var unseen = host.AddLibraryFolder("/not/a/root/folder");
+        await AddAsync(host, One, folder: unseen + "/unseen");
+
+        await ScanAndRunAsync(host);
+
+        Assert.Equal(
+            unseen, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // An import made without comparing the root folders can copy the files. They stay for the next job.
+    [Fact]
+    public async Task WhereTheRootFoldersAreNotReadNoFileIsLinkedAndThePositionStays()
+    {
+        var clock = new WaitingClock();
+        await using var host = await StartAsync(clock);
+        await AddAsync(host, One);
+        await host.EndLibraryScanAsync();
+        host.Whisparr.Forget();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "rootfolder")
+            && host.Whisparr.Requests.Count(earlier => earlier.Is(HttpMethod.Get, "rootfolder")) > 1
+                ? WhisparrDouble.Json(HttpStatusCode.OK, "{}")
+                : null;
+        host.Whisparr.Arriving = sent =>
+        {
+            clock.Ahead += sent.Is(HttpMethod.Get, "config/host") ? TimeSpan.FromMinutes(5) : TimeSpan.Zero;
+            return Task.CompletedTask;
+        };
+
+        var said = (await host.RunJobsAsync()).Summaries[^1];
+
+        Assert.StartsWith("No files were linked: Whisparr has no root folder", said, StringComparison.Ordinal);
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal((TurnedOn, 0), await PositionAsync(host));
+    }
+
+    // The files before the new day are not the setting's to link any more.
+    [Fact]
+    public async Task ASettingTurnedOffAndOnWhileAJobRunsKeepsItsNewPosition()
+    {
+        await using var host = await StartAsync();
+        await AddAsync(host, One);
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "movie"))
+            {
+                await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
+                {
+                    LinkAfterScan = new LinkAfterScanMark { AddedAtUtc = Day(9) },
+                });
+            }
+        };
+
+        await ScanAndRunAsync(host);
+
+        Assert.Equal((Day(9), 0), await PositionAsync(host));
+    }
+
+    [Fact]
+    public async Task AJobCancelledPartWaySaysWhatItLinkedAndThatItWasCancelled()
+    {
+        await using var host = await StartAsync();
+        await AddAsync(host, One, day: 1);
+        await AddAsync(host, Two, day: 2);
+        await host.EndLibraryScanAsync();
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "movie") && sent.Query("stashId") == Two
+            ? stopping.CancelAsync()
+            : Task.CompletedTask;
+
+        var ran = await host.RunJobsAsync(stopping);
+
+        Assert.Equal(
+            "1 folder created, 1 file linked, 1 imported by Whisparr, then cancelled.", ran.Summaries[^1]);
+        Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs()[^1].Status);
     }
 
     [Theory]
@@ -613,6 +716,10 @@ public sealed class AddedFilesLinkTests
     private sealed class WaitingClock : TimeProvider
     {
         public Func<Task>? OnWait { get; set; }
+
+        public TimeSpan Ahead { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
 
         public override ITimer CreateTimer(
             TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)

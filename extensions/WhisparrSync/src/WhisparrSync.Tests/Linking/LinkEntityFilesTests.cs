@@ -172,6 +172,13 @@ public sealed class LinkEntityFilesTests
             said,
             StringComparison.Ordinal);
         Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(
+            folder, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
+        Assert.Contains(
+            host.Log.Lines,
+            line => line.Message.Contains(
+                "Studio ended: 1 linked, 0 recorded by Whisparr, 0 not recorded, 0 scenes with no Whisparr entry",
+                StringComparison.Ordinal));
     }
 
     [Theory]
