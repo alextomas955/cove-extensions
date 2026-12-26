@@ -1069,7 +1069,32 @@ test("library paths that could not be read can be read again from their row", as
   onRoute("GET", "addressing/folder-mappings", SETTLED_FOLDER);
   await user.click(screen.getByRole("button", { name: "Try again: Library paths" }));
 
-  expect(await screen.findByText("Found in Whisparr")).toBeDefined();
+  const summary = await screen.findByText("Found in Whisparr");
+  // The pressed control went away with the failure.
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.contains(summary)).toBe(true);
+});
+
+test("removing the set path of the only listed folder, no longer a library path, says so in its place", async () => {
+  onRoute("GET", "addressing/folder-mappings", {
+    roots: [
+      { ...NEEDS_A_PATH, state: "noLongerALibraryPath", refusal: null, mapping: "/data/other" },
+    ],
+  });
+  onRoute("PUT", "addressing/folder-mappings", { outcome: "removed", refusal: null, tried: [] });
+  render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Show Library paths" }));
+
+  onRoute("GET", "addressing/folder-mappings", { roots: [] });
+  await user.click(screen.getByRole("button", { name: "Remove this path /other" }));
+  await waitFor(() => {
+    expect(screen.queryByText("/other")).toBeNull();
+  });
+
+  const answer = screen.getByText("Path removed.");
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.contains(answer)).toBe(true);
 });
 
 test("a sentence names Check again only while the page has that control", async () => {

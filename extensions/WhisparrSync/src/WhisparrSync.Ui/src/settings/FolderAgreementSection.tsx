@@ -48,12 +48,14 @@ import {
   needOf,
   opensItsField,
   pathInForce,
+  pathRemoved,
   pathSaveRefusal,
   reasonFor,
   saveAnswerSentence,
   saveSettled,
   wordsForNoPath,
   type FolderNeed,
+  type FolderSaveAnswer,
 } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 
@@ -435,19 +437,45 @@ function PathField({ folders, line, answerId }: Readonly<FolderProps & WithAnswe
   );
 }
 
-function SaveAnswer({
-  id,
-  folders,
-  line,
-  checkAgainOffered,
-}: Readonly<FolderProps & { id: string }>) {
+function SaveAnswer({ folders, line, ...props }: Readonly<FolderProps & { id: string }>) {
   const answer = folders.answers[line.root];
-  const settled = answer !== undefined && saveSettled(answer);
-  // The control that was pressed goes away once the folder needs nothing and its field is closed.
-  const place = useKeptFocus(
-    settled && needOf(line) === null && !folders.isOpen(line.root),
-    settled,
+  // Remove this path goes away with the set path, and Save once the folder needs nothing and its
+  // field is closed.
+  const gone = pathRemoved(answer)
+    ? line.mapping === null
+    : needOf(line) === null && !folders.isOpen(line.root);
+  return <AnswerLine {...props} answer={answer} gone={gone} />;
+}
+
+/** The answer to a removal that took the folder's own row away with its path. */
+export function RemovedRowAnswer({
+  folders,
+  lines,
+}: Readonly<{ folders: UseFolderAgreement; lines: readonly FolderAgreementRootLine[] }>) {
+  const root = Object.keys(folders.answers).findLast(
+    (answered) =>
+      pathRemoved(folders.answers[answered]) && !lines.some((line) => line.root === answered),
   );
+  // Keyed by the folder, so a second removal takes the focus as the first did.
+  return root === undefined ? null : (
+    <AnswerLine key={root} answer={folders.answers[root]} gone checkAgainOffered={false} />
+  );
+}
+
+function AnswerLine({
+  id,
+  answer,
+  gone,
+  checkAgainOffered,
+}: Readonly<{
+  id?: string;
+  answer: FolderSaveAnswer | undefined;
+  /** Whether the control that was pressed goes away once the save has settled the folder. */
+  gone: boolean;
+  checkAgainOffered: boolean;
+}>) {
+  const settled = answer !== undefined && saveSettled(answer);
+  const place = useKeptFocus(settled && gone, settled);
   return (
     <div id={id} ref={place} tabIndex={-1} className="outline-none">
       <OutcomeLine

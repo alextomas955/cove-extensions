@@ -176,6 +176,11 @@ export function saveAnswerSentence(answer: FolderSaveAnswer, checkAgainOffered: 
   }
 }
 
+/** Whether the answer is that a set path was taken off its folder. */
+export function pathRemoved(answer: FolderSaveAnswer | undefined): boolean {
+  return answer?.kind === "answered" && answer.result.outcome === "removed";
+}
+
 /** Whether the save settled the folder, so the folders are worth reading again. */
 export function saveSettled(answer: FolderSaveAnswer): boolean {
   return (

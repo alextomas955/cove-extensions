@@ -279,7 +279,41 @@ test("Remove this path under the open field takes the set path off and closes th
   expect(screen.getByText("/found/media")).toBeDefined();
   expect(puts()[0].body).toEqual({ coveRoot: "/media", instancePath: "" });
   // The pressed control went away with the field.
+  expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement?.contains(answer)).toBe(true);
+});
+
+test.each([
+  {
+    row: "a set path that does not work",
+    before: lineFor("/media", ["/movies"], "/movies"),
+    after: lineFor("/media"),
+  },
+  {
+    row: "a set path with no scanned video to check",
+    before: lineWithNoVideoFor("/media", "/movies"),
+    after: lineWithNoVideoFor("/media", null),
+  },
+  {
+    row: "a set path that works, on a folder that needs one",
+    before: settledLineFor("/media", "/movies"),
+    after: lineFor("/media"),
+  },
+])("removing $row keeps the keyboard focus on the answer", async ({ before, after }) => {
+  reads = [viewOf(before), viewOf(after)];
+  saves = { "/media": { outcome: "removed", refusal: null, tried: [] } };
+
+  const page = await mount();
+  const change = page.changeFor("/media");
+  if (change !== null) await press(page.user, change);
+  await press(page.user, page.removeFor("/media"));
+  await waitFor(() => {
+    expect(page.removeFor("/media")).toBeNull();
+  });
+
+  // The page body contains every answer, so it is ruled out first.
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.contains(screen.getByText("Path removed."))).toBe(true);
 });
 
 test("a set path of a folder that is no longer a library path can only be removed", async () => {

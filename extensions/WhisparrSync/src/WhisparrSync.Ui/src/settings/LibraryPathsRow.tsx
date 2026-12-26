@@ -2,16 +2,22 @@
  * The row of the connection card that holds every library path: what they come to while it is
  * closed, and the list itself while it is open.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Spinner, StatusText, SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
 import type { FolderAgreementRootLine } from "../wire";
+import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
 import { READ_IS_STALE, TRY_AGAIN } from "../common/ui/copy";
-import { FolderList, FolderNeedPill, ROW_LINE_PX } from "./FolderAgreementSection";
+import {
+  FolderList,
+  FolderNeedPill,
+  RemovedRowAnswer,
+  ROW_LINE_PX,
+} from "./FolderAgreementSection";
 import {
   FOLDER_AGREEMENT_READING,
   FOLDER_AGREEMENT_UNREADABLE,
@@ -44,13 +50,19 @@ export function LibraryPathsRow({
   const region = deriveAsyncRegionState(folders.read);
   const action = open ? LIBRARY_PATHS_HIDE : LIBRARY_PATHS_SHOW;
   const listed = open && lines.length > 0;
+  // Try again goes away once the list is read again. The first read replaced no button.
+  const [retried, setRetried] = useState(false);
+  const rereads = retried && region.status !== "failed";
+  const value = useKeptFocus(rereads, rereads);
 
   return (
     <div className="border-t border-border py-3">
       <div className="grid grid-cols-1 items-center gap-x-6 gap-y-0.5 sm:grid-cols-3">
         <h4 className={`break-all ${SUBTITLE_CLASS}`}>{LIBRARY_PATHS_TITLE}</h4>
         <div
-          className="flex min-w-0 items-center justify-between gap-3 sm:col-span-2"
+          ref={value}
+          tabIndex={-1}
+          className="flex min-w-0 items-center justify-between gap-3 outline-none sm:col-span-2"
           style={{ minHeight: ROW_LINE_PX }}
         >
           <AsyncRegion
@@ -68,7 +80,13 @@ export function LibraryPathsRow({
                     {FOLDER_AGREEMENT_UNREADABLE}
                   </StatusText>
                 </p>
-                <RowAction label={`${TRY_AGAIN}: ${LIBRARY_PATHS_TITLE}`} onClick={folders.reread}>
+                <RowAction
+                  label={`${TRY_AGAIN}: ${LIBRARY_PATHS_TITLE}`}
+                  onClick={() => {
+                    setRetried(true);
+                    folders.reread();
+                  }}
+                >
                   {TRY_AGAIN}
                 </RowAction>
               </>
@@ -118,6 +136,7 @@ export function LibraryPathsRow({
           />
         </div>
       )}
+      {open && <RemovedRowAnswer folders={folders} lines={lines} />}
     </div>
   );
 }
