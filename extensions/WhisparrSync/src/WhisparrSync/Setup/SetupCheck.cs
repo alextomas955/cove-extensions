@@ -274,9 +274,7 @@ internal sealed class SetupCheck(
             (stored, stillThere) => stillThere
                 ? stored with
                 {
-                    Connection = (stored.Connection ?? new WhisparrSyncConnection())
-                        with
-                    { CallbackRegistration = status },
+                    Connection = stored.ConnectionOrNew(clock.GetUtcNow()) with { CallbackRegistration = status },
                 }
                 : stored,
             ct).ConfigureAwait(false);

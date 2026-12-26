@@ -78,7 +78,7 @@ internal sealed class ConnectionTestRunner(
             credentials,
             binding.BaseAddress.ToString(),
             (fresh, stillThere) => stillThere
-                ? fresh with { Connection = Recording(fresh.Connection ?? new WhisparrSyncConnection()) }
+                ? fresh with { Connection = Recording(fresh.ConnectionOrNew(now)) }
                 : fresh,
             ct).ConfigureAwait(false);
         return view;

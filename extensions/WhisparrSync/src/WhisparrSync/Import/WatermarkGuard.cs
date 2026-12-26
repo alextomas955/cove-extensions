@@ -26,7 +26,7 @@ internal static class WatermarkGuard
     // is no range to repeat, so the range rule cannot fire.
     internal static WatermarkReading Read(
         IReadOnlyList<DateTimeOffset> instants,
-        DateTimeOffset? mark,
+        DateTimeOffset mark,
         DateTimeOffset? newest,
         DateTimeOffset? previousPageOldest,
         DateTimeOffset? previousPageNewest,
@@ -46,15 +46,8 @@ internal static class WatermarkGuard
         }
 
         var seen = newest ?? pageNewest;
-        if (mark is not { } stop)
-        {
-            // No mark to walk back to: the pass records where the history currently ends and takes
-            // nothing.
-            return new WatermarkReading(false, 0, 0, false, seen, pageNewest);
-        }
-
         var take = 0;
-        while (skip + take < instants.Count && instants[skip + take] >= stop)
+        while (skip + take < instants.Count && instants[skip + take] >= mark)
         {
             take++;
         }

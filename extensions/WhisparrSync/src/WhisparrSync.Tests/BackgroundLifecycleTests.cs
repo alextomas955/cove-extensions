@@ -81,7 +81,7 @@ public sealed class BackgroundLifecycleTests
         host.Whisparr.Answering = null;
         await worker.WakeAsync();
 
-        Assert.NotNull((await host.StoredOptionsAsync()).Connection!.BackstopWatermarkUtc);
+        Assert.Equal(2, Passes(host));
         Assert.Equal(1, Logged(host, "a backstop pass ended in an unexpected failure"));
     }
 
@@ -226,9 +226,10 @@ public sealed class BackgroundLifecycleTests
         return host;
     }
 
+    // Recorded before the connection, so that no pass reads it.
     private static Task DeliverAsync(WhisparrSyncHost host)
         => host.DeliverTakenAsync(host.Whisparr.Downloads(
-            ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", Now));
+            ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", Now.AddMinutes(-1)));
 
     // Each pass over an empty history asks for one page of it.
     private static int Passes(WhisparrSyncHost host)

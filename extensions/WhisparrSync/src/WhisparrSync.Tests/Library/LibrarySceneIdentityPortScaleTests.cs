@@ -28,7 +28,11 @@ public sealed class LibrarySceneIdentityPortScaleTests
         await using var __ = connection;
         var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
         await options.SaveAsync(
-            new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() }, TestCt);
+            new WhisparrSyncOptions
+            {
+                Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = DateTimeOffset.UnixEpoch },
+            },
+            TestCt);
         var port = new LibrarySceneIdentityPort(db, options);
 
         await SeedAsync(db, from: 0, count: 1000);

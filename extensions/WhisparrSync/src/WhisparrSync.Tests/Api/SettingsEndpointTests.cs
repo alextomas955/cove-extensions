@@ -211,7 +211,12 @@ public sealed class SettingsEndpointTests
         var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
         await host.StoreOptionsAsync(new WhisparrSyncOptions
         {
-            Connection = new WhisparrSyncConnection { RecordedVersion = Version, LastReachableAtUtc = Reached },
+            Connection = new WhisparrSyncConnection
+            {
+                BackstopWatermarkUtc = Now,
+                RecordedVersion = Version,
+                LastReachableAtUtc = Reached,
+            },
         });
         return host;
     }

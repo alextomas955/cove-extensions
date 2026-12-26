@@ -300,7 +300,13 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     private async Task ConnectAsync()
     {
-        await StoreOptionsAsync(new WhisparrSyncOptions { Connection = new WhisparrSyncConnection() });
+        await StoreOptionsAsync(new WhisparrSyncOptions
+        {
+            Connection = new WhisparrSyncConnection
+            {
+                BackstopWatermarkUtc = Services.GetRequiredService<TimeProvider>().GetUtcNow(),
+            },
+        });
         await using var db = NewContext();
         db.Add(new WhisparrCredentialEntity
         {

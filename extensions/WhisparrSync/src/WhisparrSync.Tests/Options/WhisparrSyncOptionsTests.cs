@@ -111,7 +111,7 @@ public sealed class WhisparrSyncOptionsTests
         await host.StoreBlobAsync(
             """
             {
-              "Connection": { "RecordedVersion": "5.0.0.320" },
+              "Connection": { "BackstopWatermarkUtc": "2026-08-30T10:15:00+00:00" },
               "InstanceSettings": {
                 "ImportRefusals": [
                   {
@@ -139,41 +139,6 @@ public sealed class WhisparrSyncOptionsTests
                 ImportRefusalCause.Unreadable,
             ],
             Assert.Single(loaded.InstanceSettings.ImportRefusals).NewestPaths.Select(entry => entry.Cause));
-    }
-
-    // A literal rather than something serialized here, so it stays the blob an install holds rather
-    // than one this assembly can still describe.
-    [Fact]
-    public async Task ABlobFromBeforeThisShapeLoadsWithTheNewMembersAtTheirDefaults()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
-        await host.StoreBlobAsync(
-            """
-            {
-              "Connection": {
-                "RecordedVersion": "5.0.0.320"
-              },
-              "PathTranslation": [
-                { "CovePrefix": "/media", "WhisparrPrefix": "/data" }
-              ],
-              "DefaultMonitorScope": "allScenes",
-              "CallbackHost": "https://media.example.com/cove"
-            }
-            """);
-
-        var loaded = await host.StoredOptionsAsync();
-
-        Assert.NotNull(loaded.Connection);
-        Assert.Equal(MonitorScope.AllScenes, loaded.DefaultMonitorScope);
-        Assert.Equal("https://media.example.com/cove", loaded.CallbackHost);
-
-        Assert.Null(loaded.Connection.BackstopWatermarkUtc);
-        Assert.Equal(UpgradeBehavior.Add, loaded.UpgradeBehavior);
-        Assert.Equal(PerformersInWhisparr.InScenesYouOwn, loaded.PerformersInWhisparr);
-        Assert.Equal(
-            WhisparrSyncOptions.DefaultBackstopIntervalSeconds, loaded.BackstopIntervalSeconds);
-        Assert.Equal(new ImportHealthAggregate(), loaded.ImportHealth);
-        Assert.Empty(loaded.InstanceSettings.ImportRefusals);
     }
 
     [Fact]
@@ -409,21 +374,13 @@ public sealed class WhisparrSyncOptionsTests
     [Fact]
     public void AReportedVersionIsShortenedWhereItIsStored()
     {
-        var overLong = new WhisparrSyncConnection
-        {
-            RecordedVersion = new string('x', 256),
-        };
-        var atTheMaximum = new WhisparrSyncConnection
-        {
-            RecordedVersion = new string('y', 64),
-        };
-        var ordinary = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320" };
-        var neverRead = new WhisparrSyncConnection();
+        var overLong = NamingTheVersion(new string('x', 256));
+        var atTheMaximum = NamingTheVersion(new string('y', 64));
+        var ordinary = NamingTheVersion("5.0.0.320");
 
         Assert.Equal(64, overLong.RecordedVersion?.Length);
         Assert.Equal(64, atTheMaximum.RecordedVersion?.Length);
         Assert.Equal("5.0.0.320", ordinary.RecordedVersion);
-        Assert.Null(neverRead.RecordedVersion);
     }
 
     // The ceiling is applied on the read, as the earlier case records. Written as a literal,
@@ -437,6 +394,7 @@ public sealed class WhisparrSyncOptionsTests
             $$"""
             {
               "Connection": {
+                "BackstopWatermarkUtc": "2026-08-30T10:15:00+00:00",
                 "RecordedVersion": "{{stored}}"
               }
             }
@@ -467,6 +425,9 @@ public sealed class WhisparrSyncOptionsTests
     private static Task<WhisparrSyncSettingsSaveResult> SaveAsync(
         WhisparrSyncHost host, WhisparrSyncSettingsSaveRequest save)
         => host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
+
+    private static WhisparrSyncConnection NamingTheVersion(string version)
+        => new() { BackstopWatermarkUtc = Watermark, RecordedVersion = version };
 
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);

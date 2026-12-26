@@ -25,29 +25,31 @@ public sealed class BackstopPassTests
 
     private static readonly DateTimeOffset BeforeAll = Noon.AddMinutes(-5);
 
-    // The history holds files the pass could have imported, so the mark is what tells a pass that took
-    // none from one that read none.
-    [Fact]
-    public async Task TheFirstPassRecordsWhereHistoryEndsAndImportsNothing()
+    // The address is stored apart from what Cove knows about the instance, so the one can be there
+    // without the other. What Whisparr imported before that pass is not Cove's to import, and what it
+    // imports afterwards is, also where the pass itself got no answer.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WithNoRecordOfTheConnectionAPassImportsNothingAndTheNextOneWhatCameAfterIt(bool whisparrIsDown)
     {
         await using var host = await StartAsync(mark: null);
         Download(host, 3);
+        if (whisparrIsDown)
+        {
+            host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "history");
+        }
 
-        await RunningWorker.RunOnePassAsync(host);
-
+        await using var worker = RunningWorker.Start(host);
+        await worker.PassAsync();
+        var passedAt = host.Clock.GetUtcNow();
         Assert.Empty(await host.FilesAsync());
-        Assert.Equal(Noon, await MarkAsync(host));
-    }
+        Assert.Equal(passedAt, await MarkAsync(host));
 
-    // Without a mark each later pass would be a first one, and no pass would import anything.
-    [Fact]
-    public async Task AFirstPassOverAnEmptyHistoryStillLeavesAMark()
-    {
-        await using var host = await StartAsync(mark: null);
-
-        await RunningWorker.RunOnePassAsync(host);
-
-        Assert.Equal(Now + RunningWorker.PassInterval, await MarkAsync(host));
+        host.Whisparr.Answering = null;
+        host.Whisparr.Downloads(SceneId(9), Root + Below(9), passedAt.AddMinutes(1));
+        await worker.PassAsync();
+        Assert.Equal([host.LibraryFolder + Below(9)], await PathsAsync(host));
     }
 
     [Fact]
@@ -205,21 +207,6 @@ public sealed class BackstopPassTests
         Assert.Equal([Root + Below(2)], (await host.RefusedAsync()).Select(refused => refused.Path));
     }
 
-    // The first pass marks the newest record without importing it.
-    [Fact]
-    public async Task TheFileAFirstPassMarkedIsListedWhenTheNextPassCannotImportIt()
-    {
-        await using var host = await StartAsync(mark: null);
-        Missing(host, 0);
-        await using var worker = RunningWorker.Start(host);
-        await worker.PassAsync();
-        Assert.Empty(await host.RefusedAsync());
-
-        await worker.PassAsync();
-
-        Assert.Single(await host.RefusedAsync());
-    }
-
     // An import clears the files listed under its root folder. One that is older than the missing files
     // says nothing about them, on their own page of the history or on the page after it.
     [Theory]
@@ -285,19 +272,6 @@ public sealed class BackstopPassTests
 
         var taken = Assert.Single(await host.FilesAsync()).VideoId!.Value;
         Assert.Equal((taken, SceneId(0)), (host.Metadata.Merged[0].VideoId, host.Metadata.Merged[0].RemoteId));
-        Assert.Equal(Noon, await MarkAsync(host));
-    }
-
-    // The first pass imports nothing either way.
-    [Fact]
-    public async Task WithNoMetadataServerTheFirstPassStillRecordsWhereHistoryEnds()
-    {
-        await using var host = await StartAsync(mark: null);
-        Download(host, 1);
-        host.Configuration.Scraping.MetadataServers.Clear();
-
-        await RunningWorker.RunOnePassAsync(host);
-
         Assert.Equal(Noon, await MarkAsync(host));
     }
 
@@ -578,7 +552,7 @@ public sealed class BackstopPassTests
         host.AddLibraryFolder();
         await host.StoreOptionsAsync(new WhisparrSyncOptions
         {
-            Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = mark },
+            Connection = mark is { } at ? new WhisparrSyncConnection { BackstopWatermarkUtc = at } : null,
         });
         return host;
     }

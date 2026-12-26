@@ -55,6 +55,6 @@ public sealed class WhisparrActivityRouteTests
     private static Task StoreLastImportAsync(WhisparrSyncHost host)
         => host.StoreOptionsAsync(new WhisparrSyncOptions
         {
-            Connection = new WhisparrSyncConnection { LastImportAtUtc = LastImport },
+            Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = LastImport, LastImportAtUtc = LastImport },
         });
 }

@@ -25,7 +25,8 @@ internal sealed record CallbackRegistering(
     CredentialPort Credentials,
     NotificationPort Notifications,
     RegistrationGate Registrations,
-    MachineAddressSource MachineAddresses)
+    MachineAddressSource MachineAddresses,
+    TimeProvider Clock)
 {
     /// <summary>
     /// Has Whisparr test each candidate, registers the first it reached and stores that one as the
@@ -72,9 +73,7 @@ internal sealed record CallbackRegistering(
             {
                 CallbackHost = keptHost ?? fresh.CallbackHost,
                 Connection = stillThere
-                    ? (fresh.Connection ?? new WhisparrSyncConnection())
-                        with
-                    { CallbackRegistration = outcome.Status }
+                    ? fresh.ConnectionOrNew(Clock.GetUtcNow()) with { CallbackRegistration = outcome.Status }
                     : fresh.Connection,
             },
             ct).ConfigureAwait(false);

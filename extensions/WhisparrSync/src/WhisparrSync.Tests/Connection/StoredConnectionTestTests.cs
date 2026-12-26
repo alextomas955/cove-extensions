@@ -215,7 +215,12 @@ public sealed class StoredConnectionTestTests
         var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
         await host.StoreOptionsAsync(new WhisparrSyncOptions
         {
-            Connection = new WhisparrSyncConnection { RecordedVersion = "5.0.0.320", LastReachableAtUtc = Reached },
+            Connection = new WhisparrSyncConnection
+            {
+                BackstopWatermarkUtc = Now,
+                RecordedVersion = "5.0.0.320",
+                LastReachableAtUtc = Reached,
+            },
         });
         return host;
     }

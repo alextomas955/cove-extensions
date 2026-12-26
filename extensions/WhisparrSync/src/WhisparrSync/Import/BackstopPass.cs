@@ -11,9 +11,6 @@ internal enum BackstopPassOutcome
 {
     NotConfigured,
 
-    // No mark was stored, so the pass recorded where history ends and imported nothing.
-    FirstConnect,
-
     Walked,
 
     // Cove has no metadata server for the instance's source, so the pass imported nothing and kept
@@ -56,8 +53,7 @@ internal sealed class BackstopPass(
 
     public async Task<BackstopPassResult> RunAsync(CancellationToken ct)
     {
-        var (connection, binding) = await MarkAndBindingAsync(ct).ConfigureAwait(false);
-        if (binding is null)
+        if (await MarkAndBindingAsync(ct).ConfigureAwait(false) is not (var mark, { } binding))
         {
             // A connection set again later is a new start, so its first refusal is not a repeat.
             trail.Ends();
@@ -82,22 +78,14 @@ internal sealed class BackstopPass(
             ? await WalkAsync(
                     binding,
                     read,
-                    new BackstopMark(connection?.BackstopWatermarkUtc, connection?.BackstopNewestRecordId),
+                    mark,
                     ct)
                 .ConfigureAwait(false)
             : new BackstopPassResult(SourceRefusal(sourceReading), null, 0);
 
         // A refused pass leaves the mark where it was. Moving it over pages the walk declined to
         // read would skip those records for good.
-        if (walk.Outcome == BackstopPassOutcome.FirstConnect)
-        {
-            // A mark is written even against an instance with no history, or every later pass is
-            // another first connect.
-            await RecordWalkedAsync(
-                walkedAddress, walk with { Watermark = walk.Watermark ?? clock.GetUtcNow() }, ct)
-                .ConfigureAwait(false);
-        }
-        else if (walk.Outcome == BackstopPassOutcome.Walked)
+        if (walk.Outcome == BackstopPassOutcome.Walked)
         {
             // Recorded even with no watermark to write, so the records the walk contained are
             // counted; the mark stays where it was.
@@ -139,21 +127,35 @@ internal sealed class BackstopPass(
     }
 
     // The mark and the binding are read under one hold of the gate a settings save writes both
-    // under, and the fold changes nothing. Read apart, a save landing between them pairs the
-    // previous instance's mark with the new instance, and the walk skips the new history before
-    // that mark for good.
-    private async Task<(WhisparrSyncConnection? Connection, WhisparrBinding? Binding)>
-        MarkAndBindingAsync(CancellationToken ct)
+    // under. Read apart, a save landing between them pairs the previous instance's mark with the new
+    // instance, and the walk skips the new history before that mark for good.
+    //
+    // A missing record is made here, before the walk, so a pass that Whisparr refuses still leaves the
+    // mark the next one reads back to.
+    private async Task<(BackstopMark Mark, WhisparrBinding? Binding)> MarkAndBindingAsync(
+        CancellationToken ct)
     {
-        (WhisparrSyncConnection?, WhisparrBinding?) read = (null, null);
+        WhisparrBinding? binding = null;
+        BackstopMark mark = default;
         await gate.MutateAfterAsync(
             whisparr.Options,
-            async (stored, readCt) => read = (
-                stored.Connection,
-                await OutboundPair.BindingAsync(whisparr.Credentials, readCt).ConfigureAwait(false)),
-            stored => stored,
+            async (_, readCt) => binding = await OutboundPair
+                .BindingAsync(whisparr.Credentials, readCt)
+                .ConfigureAwait(false),
+            stored =>
+            {
+                if (binding is null)
+                {
+                    return stored;
+                }
+
+                var connection = stored.ConnectionOrNew(clock.GetUtcNow());
+                mark = new BackstopMark(
+                    connection.BackstopWatermarkUtc, connection.BackstopNewestRecordId);
+                return stored with { Connection = connection };
+            },
             ct).ConfigureAwait(false);
-        return read;
+        return (mark, binding);
     }
 
     private static BackstopPassOutcome SourceRefusal(MetadataSourceReading reading)
@@ -167,11 +169,8 @@ internal sealed class BackstopPass(
             or BackstopPassOutcome.RefusedUnreachable
             or BackstopPassOutcome.RefusedKeyRejected;
 
-    private static bool ReachedTheMark(BackstopPassOutcome outcome)
-        => outcome is BackstopPassOutcome.FirstConnect or BackstopPassOutcome.Walked;
-
     // Where the last pass stopped: the newest record's date, and the highest id a pass has taken.
-    private readonly record struct BackstopMark(DateTimeOffset? At, long? NewestRecordId);
+    private readonly record struct BackstopMark(DateTimeOffset At, long? NewestRecordId);
 
     // Nothing held across an iteration grows with the walk: counters, instants, and one page's ids.
     private async Task<BackstopPassResult> WalkAsync(
@@ -224,8 +223,7 @@ internal sealed class BackstopPass(
 
             if (!reading.Continue || records.Count < PageSize)
             {
-                return Ended(
-                    mark.At is null ? BackstopPassOutcome.FirstConnect : BackstopPassOutcome.Walked);
+                return Ended(BackstopPassOutcome.Walked);
             }
 
             previousPageOldest = instants[^1];
@@ -235,7 +233,7 @@ internal sealed class BackstopPass(
         }
 
         BackstopPassResult Ended(BackstopPassOutcome outcome)
-            => new(outcome, ReachedTheMark(outcome) ? newest : null, contained, newestRecordId);
+            => new(outcome, outcome is BackstopPassOutcome.Walked ? newest : null, contained, newestRecordId);
     }
 
     private static long? Higher(long? left, long? right) => left > right || right is null ? left : right;
@@ -402,10 +400,6 @@ internal sealed class BackstopPass(
             },
             ct).ConfigureAwait(false);
 
-    // Folded onto a record made here where the blob holds none. A blob with no record is one
-    // nothing has been learnt about yet, and refusing the mark over that would leave every pass a
-    // first connect, each writing a mark that the next one could not find.
-    //
     // The mark never moves back. A connecting save sets it at the save, so the newest record of a
     // history that predates the connection is older than it.
     private static WhisparrSyncOptions Marked(
@@ -413,21 +407,21 @@ internal sealed class BackstopPass(
         bool stillThere,
         BackstopPassResult walk)
     {
-        if (walk.Watermark is not { } reached || !stillThere)
+        if (walk.Watermark is not { } reached
+            || !stillThere
+            || stored.Connection is not { } connection
+            || connection.BackstopWatermarkUtc > reached)
         {
             return stored;
         }
 
-        var connection = stored.Connection ?? new WhisparrSyncConnection();
-        return connection.BackstopWatermarkUtc > reached
-            ? stored
-            : stored with
+        return stored with
+        {
+            Connection = connection with
             {
-                Connection = connection with
-                {
-                    BackstopWatermarkUtc = reached,
-                    BackstopNewestRecordId = Higher(connection.BackstopNewestRecordId, walk.NewestRecordId),
-                },
-            };
+                BackstopWatermarkUtc = reached,
+                BackstopNewestRecordId = Higher(connection.BackstopNewestRecordId, walk.NewestRecordId),
+            },
+        };
     }
 }

@@ -113,9 +113,8 @@ public sealed record WhisparrSyncConnection
 
     /// <summary>The date of the newest history record the last backstop pass saw.</summary>
     /// <remarks>
-    /// A save that connects an address sets it to the time of the save. A pass that finds it null,
-    /// on a record written before saves set it, writes a fresh mark at the current position and
-    /// imports nothing.
+    /// A new record carries the time it was made, so the first pass reads back to the moment Cove
+    /// connected and imports nothing older.
     /// <para>
     /// Rotating the API key does not reset it: the key lives in a table this record knows nothing
     /// about, and a save that leaves the address where it points keeps this whole connection. A save
@@ -123,7 +122,7 @@ public sealed record WhisparrSyncConnection
     /// a different address is a different instance with its own history.
     /// </para>
     /// </remarks>
-    public DateTimeOffset? BackstopWatermarkUtc { get; init; }
+    public required DateTimeOffset BackstopWatermarkUtc { get; init; }
 
     /// <summary>The highest history record id a backstop pass has handed to the import.</summary>
     /// <remarks>
@@ -470,6 +469,10 @@ public sealed record WhisparrSyncOptions
 
     /// <summary>The connection, or null when none has ever been configured.</summary>
     public WhisparrSyncConnection? Connection { get; init; }
+
+    // The address is stored beside this blob, so there can be an address and no record for it.
+    internal WhisparrSyncConnection ConnectionOrNew(DateTimeOffset now)
+        => Connection ?? new WhisparrSyncConnection { BackstopWatermarkUtc = now };
 
     /// <summary>The monitor scope used when a caller does not specify one.</summary>
     /// <remarks>
