@@ -95,7 +95,7 @@ public sealed partial class WhisparrSync
         int coveId,
         MonitoringTarget target,
         IEntityIdentityPort identities,
-        Func<AddDefaults, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
         if (target.Source is not { } source)

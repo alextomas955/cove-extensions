@@ -17,8 +17,8 @@ namespace WhisparrSync.Monitoring;
 //
 // The instance refuses an add at a path that is not exactly one of its root folders, and a library
 // root need not be one: a root folder can be inside it, or hold it. So the add names the root folder
-// that holds the files. Where none does, it names the run-wide root if that one is inside the library
-// root, and otherwise the first one that is. The library root's own path is never named.
+// that holds the files. Where none does, it names the first available one inside the library root, and
+// the first one inside it where none is available. The library root's own path is never named.
 internal static class EntityRootStep
 {
     // The root holding most of the entity's files, with no threshold. A tie takes the root the
@@ -26,14 +26,14 @@ internal static class EntityRootStep
     // configuration choose the same root. No file is moved and nothing is imported into it.
     internal static async Task<AddDefaultsResolution> ComposeAsync(
         AddDefaults runWide,
-        IReadOnlyList<string> instanceRoots,
+        IReadOnlyList<OfferedRootFolder> rootFolders,
         IReadOnlyList<string> coveRoots,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
         Func<string, CancellationToken, Task<AddressedFolder>> agreedRoot,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(runWide);
-        ArgumentNullException.ThrowIfNull(instanceRoots);
+        ArgumentNullException.ThrowIfNull(rootFolders);
         ArgumentNullException.ThrowIfNull(coveRoots);
         ArgumentNullException.ThrowIfNull(countUnder);
         ArgumentNullException.ThrowIfNull(agreedRoot);
@@ -65,7 +65,7 @@ internal static class EntityRootStep
         }
 
         return await AtTheRootFolderHoldingMostAsync(
-                chosen, atChosen, agreed, runWide, instanceRoots, countUnder, ct)
+                chosen, atChosen, agreed, runWide, rootFolders, countUnder, ct)
             .ConfigureAwait(false);
     }
 
@@ -78,10 +78,11 @@ internal static class EntityRootStep
         int atCoveRoot,
         string agreed,
         AddDefaults runWide,
-        IReadOnlyList<string> instanceRoots,
+        IReadOnlyList<OfferedRootFolder> rootFolders,
         Func<string, bool, CancellationToken, Task<int>> countUnder,
         CancellationToken ct)
     {
+        string[] instanceRoots = [.. rootFolders.Select(offered => offered.Path)];
         var holdingAll = PathCandidateGuard.MostSpecificRoot(agreed, instanceRoots);
         var under = new List<(string RootFolder, int Files)>();
         foreach (var rootFolder in instanceRoots)
@@ -129,15 +130,11 @@ internal static class EntityRootStep
             return AddDefaultsResolution.At(runWide with { RootFolderPath = most });
         }
 
-        if (under.Count == 0)
-        {
-            return AddDefaultsResolution.Refused(
-                new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed));
-        }
+        var inside = rootFolders.Where(offered => under.Exists(one => one.RootFolder == offered.Path));
 
-        return AddDefaultsResolution.At(
-            under.Exists(one => one.RootFolder == runWide.RootFolderPath)
-                ? runWide
-                : runWide with { RootFolderPath = under[0].RootFolder });
+        return AddDefaultsProjector.FirstAvailable(inside) is { } taken
+            ? AddDefaultsResolution.At(runWide with { RootFolderPath = taken })
+            : AddDefaultsResolution.Refused(
+                new Refusal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: agreed));
     }
 }

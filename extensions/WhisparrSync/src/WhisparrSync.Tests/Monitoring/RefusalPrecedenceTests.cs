@@ -163,7 +163,7 @@ public sealed class RefusalPrecedenceTests
     private static async Task<MonitorRefusalKind> TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync()
         => (await EntityRootStep.ComposeAsync(
             new AddDefaults(4, "/config/library"),
-            ["/config/library"],
+            [new("/config/library", Available: true)],
             ["G:/Downloads/P"],
             (_, _, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(
@@ -173,7 +173,7 @@ public sealed class RefusalPrecedenceTests
     private static async Task<MonitorRefusalKind> TheKindALibraryPathWithNoRootFolderProducesAsync()
         => (await EntityRootStep.ComposeAsync(
             new AddDefaults(4, "/config/library"),
-            ["/config/library"],
+            [new("/config/library", Available: true)],
             ["G:/Downloads/P"],
             (_, _, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(new AddressedFolder("/downloads", null, coveRoot, [])),

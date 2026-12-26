@@ -82,7 +82,7 @@ public sealed class EntityRootStepTests
     {
         var resolved = await EntityRootStep.ComposeAsync(
             RunWide,
-            [RunWide.RootFolderPath],
+            [new(RunWide.RootFolderPath, Available: true)],
             BothRoots,
             (coveRoot, _, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
             (coveRoot, _) => Task.FromResult(
@@ -119,7 +119,8 @@ public sealed class EntityRootStepTests
 
         var resolved = await EntityRootStep.ComposeAsync(
             RunWide,
-            ["/elsewhere", .. rootFolders.Split('|')],
+            [.. rootFolders.Split('|').Prepend("/elsewhere")
+                .Select(path => new OfferedRootFolder(path, Available: true))],
             ["/library"],
             (folder, ignoreCase, _) => Task.FromResult(
                 files.Count(file => file.StartsWith(
@@ -137,27 +138,28 @@ public sealed class EntityRootStepTests
             resolved.Refusal);
     }
 
-    // Nothing decides between the root folders inside the library root where none of them holds a file,
-    // so the run-wide one is taken if it is one of them.
+    // The files are at the top of the library root /archive, in neither root folder inside it. The
+    // run-wide root folder is outside it.
     [Theory]
-    [InlineData("/mnt/data/series", "/mnt/data/series")]
-    [InlineData("/elsewhere", "/mnt/data/films")]
-    public async Task WhereNoRootFolderHoldsAFileTheRunWideOneIsTakenIfItIsInsideTheLibraryRoot(
-        string runWide, string expected)
+    [InlineData(true, "/archive/ok")]
+    [InlineData(false, "/archive/gone")]
+    public async Task WhereNoRootFolderHoldsAFileTheFirstAvailableOneInTheLibraryRootIsTakenAndTheFirstWhereNoneIs(
+        bool okIsAvailable, string expected)
     {
-        var resolved = await FilesAtTheTopOfTheLibraryAsync(new AddDefaults(4, runWide));
+        var resolved = await EntityRootStep.ComposeAsync(
+            new AddDefaults(4, "/films"),
+            [
+                new("/films", Available: true),
+                new("/archive/gone", Available: false),
+                new("/archive/ok", okIsAvailable),
+            ],
+            ["/library"],
+            (folder, _, _) => Task.FromResult(folder == "/library" ? 3 : 0),
+            (coveRoot, _) => Task.FromResult(new AddressedFolder("/archive", null, coveRoot, [])),
+            TestCt);
 
         Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
     }
-
-    private static Task<AddDefaultsResolution> FilesAtTheTopOfTheLibraryAsync(AddDefaults runWide)
-        => EntityRootStep.ComposeAsync(
-            runWide,
-            ["/elsewhere", "/mnt/data/films", "/mnt/data/series"],
-            ["/library"],
-            (folder, _, _) => Task.FromResult(folder == "/library" ? 3 : 0),
-            (coveRoot, _) => Task.FromResult(new AddressedFolder("/mnt/data", null, coveRoot, [])),
-            TestCt);
 
     // That library root as the instance spells it.
     private static string Agreed(string coveRoot)
@@ -168,7 +170,11 @@ public sealed class EntityRootStepTests
         Dictionary<string, int> counts, List<string> asked)
         => EntityRootStep.ComposeAsync(
             RunWide,
-            [RunWide.RootFolderPath, Agreed(FirstRoot), Agreed(SecondRoot)],
+            [
+                new(RunWide.RootFolderPath, Available: true),
+                new(Agreed(FirstRoot), Available: true),
+                new(Agreed(SecondRoot), Available: true),
+            ],
             BothRoots,
             (coveRoot, _, _) => Task.FromResult(counts[coveRoot]),
             (coveRoot, _) =>

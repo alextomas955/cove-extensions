@@ -16,6 +16,9 @@ internal sealed record AddDefaultsResolution(AddDefaults? Defaults, Refusal Refu
         => new(defaults, MonitorRefusalKind.None);
 }
 
+// A root folder as the instance spells it, and whether the instance says it can reach it.
+internal sealed record OfferedRootFolder(string Path, bool Available);
+
 // An empty or unreadable list of either refuses before anything is sent. The instance refuses an
 // add naming quality profile id zero, and a fresh instance declares no library root to name.
 internal static class AddDefaultsProjector
@@ -90,7 +93,7 @@ internal static class AddDefaultsProjector
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
         }
 
-        if (RootFolderIn(rootFolders) is not { } rootFolder)
+        if (FirstAvailable(RootFoldersIn(rootFolders)) is not { } rootFolder)
         {
             return AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
         }
@@ -105,18 +108,17 @@ internal static class AddDefaultsProjector
         return AddDefaultsResolution.At(new AddDefaults(chosen?.Id ?? firstProfile.Id, rootFolder));
     }
 
-    // What an add names where no file decides a root folder, in the order the instance lists them. One
-    // the instance cannot reach is named only where it reaches none of them.
-    private static string? RootFolderIn(string? body)
-    {
-        var offered = (WhisparrPayloadReader.ArrayIn(body) ?? [])
+    // In the order the instance lists them. One it says nothing about counts as available.
+    internal static IReadOnlyList<OfferedRootFolder> RootFoldersIn(string? body)
+        => [.. (WhisparrPayloadReader.ArrayIn(body) ?? [])
             .OfType<JsonObject>()
-            .Where(row => !string.IsNullOrWhiteSpace(WhisparrPayloadReader.Text(row, "path")))
-            .ToList();
+            .Select(row => new OfferedRootFolder(
+                WhisparrPayloadReader.Text(row, "path") ?? string.Empty,
+                WhisparrPayloadReader.Flag(row, "accessible") is not false))
+            .Where(offered => !string.IsNullOrWhiteSpace(offered.Path))];
 
-        var taken = offered.Find(row => WhisparrPayloadReader.Flag(row, "accessible") is not false)
-            ?? offered.FirstOrDefault();
-
-        return taken is null ? null : WhisparrPayloadReader.Text(taken, "path");
-    }
+    // What an add names where no file decides between these root folders. One the instance cannot reach
+    // is named only where it reaches none of them.
+    internal static string? FirstAvailable(IEnumerable<OfferedRootFolder> rootFolders)
+        => rootFolders.OrderByDescending(offered => offered.Available).FirstOrDefault()?.Path;
 }
