@@ -9,8 +9,8 @@ afterEach(cleanup);
 test("each instance masks through an id of its own", () => {
   const { container } = render(
     <>
-      <WhisparrLogo />
-      <WhisparrLogo />
+      <WhisparrLogo className="h-4 w-4" />
+      <WhisparrLogo className="h-4 w-4" />
     </>,
   );
 

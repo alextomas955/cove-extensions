@@ -212,7 +212,7 @@ export function monitoringRefused(
 }
 
 /** A scene Whisparr holds and does not monitor. */
-export function sceneDetail(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
+export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailView {
   return {
     refusal: "none",
     state: "unmonitored",
@@ -248,7 +248,7 @@ export function jobStatus(
 }
 
 /** The status of the cards one library page asked about. */
-export function libraryStatus(overrides: Partial<LibraryStatusView> = {}): LibraryStatusView {
+export function libraryStatus(overrides: Partial<LibraryStatusView>): LibraryStatusView {
   return {
     kind: "video",
     rows: [],
