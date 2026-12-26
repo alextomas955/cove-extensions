@@ -4,15 +4,25 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 // First, because the generated client it reaches binds the host module this file mocks.
-import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  callsTo,
+  errorAnswer,
+  hostCalls,
+  neverAnswers,
+  onRoute,
+  resetHost,
+} from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
+import type { Sent } from "../common/lib/testRoutes";
 import {
-  answerSetup,
-  answerSetupReadAgain,
-  createSetupQueryClient,
+  jobStatus,
+  permissionDenial,
+  sceneDetail,
   setupFailing,
-} from "../common/lib/testSetup";
+  setupIncomplete,
+} from "../common/lib/testAnswers";
+import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import type { SceneActionResult, SceneDetailView } from "../wire";
@@ -26,31 +36,18 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function view(overrides: Partial<SceneDetailView> = {}): SceneDetailView {
-  return {
-    refusal: "none",
-    state: "monitored",
-    qualityName: null,
-    qualityProfileName: null,
-    cutoffName: null,
-    profileReadDidNotComplete: false,
-    source: null,
-    coveFileNotInWhisparr: false,
-    ...overrides,
-  };
+function view(overrides: Partial<Sent<SceneDetailView>> = {}): Sent<SceneDetailView> {
+  return sceneDetail({ state: "monitored", ...overrides });
 }
 
-function answer(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return { refusal: "none", searchIsWithWhisparr: false, ...overrides };
+function answer(overrides: Partial<Sent<SceneActionResult>> = {}): Sent<SceneActionResult> {
+  return { refusal: "none", searchIsWithWhisparr: false, goneChoice: null, ...overrides };
 }
 
-// A request that never settles, which is the frame under test.
-const NEVER = () =>
-  new Promise<Response>(() => {
-    // intentionally never resolved
-  });
-
-async function mount(answered: SceneDetailView, setup = createSetupQueryClient()): Promise<void> {
+async function mount(
+  answered: Sent<SceneDetailView>,
+  setup = createSetupQueryClient(),
+): Promise<void> {
   onRoute("GET", "scene/1", answered);
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, setup));
   await screen.findByText(STATE_VOCABULARY[answered.state].label);
@@ -238,23 +235,10 @@ const LINK_RESULT = "1 given a folder of their own, 1 linked, 1 recorded by Whis
 // has not yet run its import. Answers when the run was reported ended.
 async function linkBeforeWhisparrImports(): Promise<number> {
   let runEndedAt = 0;
-  onRoute("POST", "scene/1/link-file", () =>
-    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
-  );
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute("GET", "job-status/job-1", () => {
     runEndedAt = Date.now();
-    return jsonResponse({
-      id: "job-1",
-      status: "completed",
-      progress: 1,
-      subTask: null,
-      error: null,
-      summary: LINK_RESULT,
-      entitiesTotal: null,
-      entitiesApplied: null,
-      entitiesRefused: null,
-      entitiesPassedOver: null,
-    });
+    return jobStatus("completed", { summary: LINK_RESULT });
   });
   await mount(view({ coveFileNotInWhisparr: true }));
   expect(screen.getByText(FILE_WARNING)).toBeTruthy();
@@ -273,10 +257,8 @@ const LINK_RUNNING = "The link job is running. Its result is in Settings → Ope
 
 test("a link job that is going is stated, announced, and cannot be started twice", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/link-file", () =>
-    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
-  );
-  onRoute("GET", "job-status/job-1", { id: "job-1", status: "running", summary: null });
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
   await mount(view({ coveFileNotInWhisparr: true }));
 
   await user.click(control("Link my file"));
@@ -292,10 +274,21 @@ test("a link job that is going is stated, announced, and cannot be started twice
   expect(callsTo("POST", "scene/1/link-file")).toHaveLength(1);
 });
 
+test("a link job that failed says why", async () => {
+  const reason = "Nothing was changed. Whisparr is not connected.";
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("failed", { error: reason, summary: reason }));
+  await mount(view({ coveFileNotInWhisparr: true }));
+
+  await userEvent.setup().click(control("Link my file"));
+
+  expect(await screen.findByText(reason)).toBeTruthy();
+});
+
 test("a press that works takes away the failure of the press before it", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/link-file", () => Promise.reject(new Error("nothing answered")));
-  onRoute("POST", "scene/1/monitor", () => jsonResponse(answer()));
+  onRoute("POST", "scene/1/monitor", answer());
   await mount(view({ state: "unmonitored", coveFileNotInWhisparr: true }));
 
   await user.click(control("Link my file"));
@@ -309,10 +302,8 @@ test("a press that works takes away the failure of the press before it", async (
 });
 
 test("the scene is read again when the run's end cannot be read", async () => {
-  onRoute("POST", "scene/1/link-file", () =>
-    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
-  );
-  onRoute("GET", "job-status/job-1", () => jsonResponse(null, 404));
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", errorAnswer(404));
   await mount(view({ coveFileNotInWhisparr: true }));
   onRoute("GET", "scene/1", view());
 
@@ -379,7 +370,7 @@ test("a file Whisparr never records is read again for two minutes after the run,
     let lastReadAfterMs = 0;
     onRoute("GET", "scene/1", () => {
       lastReadAfterMs = Date.now() - runEndedAt;
-      return jsonResponse(view({ coveFileNotInWhisparr: true }));
+      return view({ coveFileNotInWhisparr: true });
     });
 
     await act(() => vi.advanceTimersByTimeAsync(180_000));
@@ -413,7 +404,7 @@ test("a failed first read keeps the heading, says so with the unknown chip, and 
 const NEEDS_VIDEOS_VIEW = "It needs the Videos view permission.";
 
 test("a first read refused for want of the Videos view permission says so and offers nothing to press", async () => {
-  onRoute("GET", "scene/1", () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+  onRoute("GET", "scene/1", errorAnswer(403, permissionDenial("videos.read")));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
 
   await screen.findByRole("region");
@@ -424,7 +415,7 @@ test("a first read refused for want of the Videos view permission says so and of
 test("a setup read refused for want of the Videos view permission says so and is not read again", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    onRoute("GET", "setup", () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+    onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
     await mount(view(), createTestQueryClient());
 
     await screen.findByRole("region");
@@ -440,10 +431,10 @@ test("a setup read refused for want of the Videos view permission says so and is
 
 test("a read back refused for want of the Videos view permission keeps the facts and offers no Try again", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", () => jsonResponse(answer()));
+  onRoute("POST", "scene/1/search", answer());
   await mount(view({ qualityName: "WEBDL-1080p" }));
 
-  onRoute("GET", "scene/1", () => jsonResponse({ title: "Forbidden", status: 403 }, 403));
+  onRoute("GET", "scene/1", errorAnswer(403, permissionDenial("videos.read")));
   await user.click(control(copy.VERB_LABEL.search));
 
   await screen.findByRole("region");
@@ -524,7 +515,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
     () =>
       new Promise((resolve) => {
         settle = () => {
-          resolve(jsonResponse(answer()));
+          resolve(answer());
         };
       }),
   );
@@ -564,12 +555,25 @@ test("a verb holds every control until it is answered, then the scene is read ba
   }
 });
 
+test("an add refused because the chosen quality profile is gone names that profile", async () => {
+  onRoute(
+    "POST",
+    "scene/1/add",
+    answer({ refusal: "chosenQualityProfileGone", goneChoice: "Any 1080p" }),
+  );
+  await mount(view({ state: "notAdded" }));
+
+  await userEvent.setup().click(control("Add to Whisparr"));
+
+  await waitFor(() => {
+    expect(document.body.textContent).toContain(
+      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+    );
+  });
+});
+
 test.each([
-  [
-    "a refusal",
-    () => jsonResponse(answer({ refusal: "instanceRefused" })),
-    copy.WHISPARR_REFUSED_THE_READ,
-  ],
+  ["a refusal", () => answer({ refusal: "instanceRefused" }), copy.WHISPARR_REFUSED_THE_READ],
   [
     "no answer at all",
     () => Promise.reject(new Error("nothing answered")),
@@ -596,9 +600,7 @@ test.each([
   "%s with no answer states no failure once the scene is in the state it asked for",
   async (name, route, before, after) => {
     const user = userEvent.setup();
-    onRoute("POST", `scene/1/${route}`, () =>
-      jsonResponse(answer({ refusal: "didNotReachWhisparr" })),
-    );
+    onRoute("POST", `scene/1/${route}`, () => answer({ refusal: "didNotReachWhisparr" }));
     await mount(view({ state: before }));
 
     await user.click(control(name));
@@ -626,9 +628,7 @@ test("the scene is read again after an Exclude with no answer, which can have un
 
 test("an add the instance cannot place is stated on screen with the settings path as a link", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/add", () =>
-    jsonResponse(answer({ refusal: "noAgreedRootForThisEntity" })),
-  );
+  onRoute("POST", "scene/1/add", answer({ refusal: "noAgreedRootForThisEntity" }));
   await mount(view({ state: "notAdded" }));
 
   await user.click(control(copy.SCENE_ADD));
@@ -648,9 +648,7 @@ test.each([
   "a refused add links the settings path only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
     const user = userEvent.setup();
-    onRoute("POST", "scene/1/add", () =>
-      jsonResponse(answer({ refusal: "noAgreedRootForThisEntity" })),
-    );
+    onRoute("POST", "scene/1/add", answer({ refusal: "noAgreedRootForThisEntity" }));
     await mount(
       view({ state: "notAdded" }),
       createSetupQueryClient(undefined, { canChangeWhisparr: true, canOpenSettings }),
@@ -674,8 +672,8 @@ test.each([
 
 test("a confirmed search is stated only until the next verb starts", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", () => jsonResponse(answer({ searchIsWithWhisparr: true })));
-  onRoute("POST", "scene/1/exclude", NEVER);
+  onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/exclude", neverAnswers);
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.search));
@@ -691,7 +689,7 @@ test("a confirmed search is stated only until the next verb starts", async () =>
 
 test("a failed read back keeps the facts it had and says the read did not complete", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", () => jsonResponse(answer()));
+  onRoute("POST", "scene/1/search", answer());
   await mount(view({ qualityName: "WEBDL-1080p" }));
 
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
@@ -715,7 +713,7 @@ test("a verb settling for a video no longer on screen changes nothing on the one
     () =>
       new Promise((resolve) => {
         settle = () => {
-          resolve(jsonResponse(answer({ refusal: "instanceRefused" })));
+          resolve(answer({ refusal: "instanceRefused" }));
         };
       }),
   );
@@ -749,16 +747,14 @@ test("a verb settling for a video no longer on screen changes nothing on the one
 test("a link job is still followed when the reader comes back to its video", async () => {
   const user = userEvent.setup();
   let end: () => void = () => undefined;
-  onRoute("POST", "scene/1/link-file", () =>
-    jsonResponse({ jobId: "job-1", refusal: "none" }, 202),
-  );
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute(
     "GET",
     "job-status/job-1",
     () =>
       new Promise((resolve) => {
         end = () => {
-          resolve(jsonResponse({ id: "job-1", status: "completed", summary: LINK_RESULT }));
+          resolve(jobStatus("completed", { summary: LINK_RESULT }));
         };
       }),
   );
@@ -793,7 +789,7 @@ test("focus moves to the heading when the next video takes the focused button aw
   await user.tab();
   expect(document.activeElement).toBe(control(copy.VERB_LABEL.monitor));
 
-  onRoute("GET", "scene/2", NEVER);
+  onRoute("GET", "scene/2", neverAnswers);
   rerender(withQueryClient(<WhisparrSceneTab entityId={2} />, client));
 
   expect(document.activeElement).toBe(screen.getByRole("group", { name: /^Whisparr/ }));
@@ -805,7 +801,7 @@ const SETUP_NOT_FINISHED = [
 ];
 
 test("a setup still being checked holds the controls and is not drawn as a problem", async () => {
-  onRoute("GET", "setup", NEVER);
+  onRoute("GET", "setup", neverAnswers);
   await mount(view(), createTestQueryClient());
 
   expect(notices()).toEqual([]);
@@ -878,21 +874,7 @@ test("a press refused for the setup reads it again and states the failed check, 
     agreement: null,
   });
   onRoute("GET", "setup", failing);
-  onRoute("POST", "scene/1/exclude", () =>
-    Promise.resolve(
-      new Response(
-        JSON.stringify({
-          type: "urn:cove:extension:error:SETUP_INCOMPLETE",
-          title: "Conflict",
-          status: 409,
-          detail:
-            "Nothing was changed. Whisparr Sync setup is not finished. The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
-          code: "SETUP_INCOMPLETE",
-        }),
-        { status: 409, headers: { "Content-Type": "application/problem+json" } },
-      ),
-    ),
-  );
+  onRoute("POST", "scene/1/exclude", errorAnswer(409, setupIncomplete("File renaming")));
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.exclude));
@@ -925,9 +907,7 @@ test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
 test("a press refused for want of a permission names it, not a retry", async () => {
   const user = userEvent.setup();
   onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
-  onRoute("POST", "scene/1/exclude", () =>
-    jsonResponse({ code: "FORBIDDEN", missing: ["extensions.configure"] }, 403),
-  );
+  onRoute("POST", "scene/1/exclude", errorAnswer(403, permissionDenial("extensions.configure")));
   await mount(view({ state: "unmonitored" }));
 
   await user.click(control(copy.VERB_LABEL.exclude));
@@ -939,7 +919,7 @@ test("a press refused for want of a permission names it, not a retry", async () 
 
 test("focus moves to the scene's new state when the pressed button goes away", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/add", () => jsonResponse(answer()));
+  onRoute("POST", "scene/1/add", answer());
   await mount(view({ state: "notAdded" }));
   expect(document.activeElement).toBe(document.body);
 
@@ -952,7 +932,7 @@ test("focus moves to the scene's new state when the pressed button goes away", a
 
 test("Exclude on a monitored scene says that it unmonitors it, and moves focus to the new state", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/exclude", () => jsonResponse(answer()));
+  onRoute("POST", "scene/1/exclude", answer());
   await mount(view({ coveFileNotInWhisparr: true }));
   expect(
     screen.getByText("Search can download this scene again. Exclude also unmonitors it."),
@@ -967,7 +947,7 @@ test("Exclude on a monitored scene says that it unmonitors it, and moves focus t
 
 test("the line that says a search started takes the place of the download caption, not of the one on Exclude", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", () => jsonResponse(answer({ searchIsWithWhisparr: true })));
+  onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
   await mount(view());
 
   onRoute("GET", "scene/1", view({ download: { stage: "downloading", percent: 45 } }));
@@ -987,7 +967,7 @@ test("focus is left alone when the reader moved away before the button went", as
     () =>
       new Promise((resolve) => {
         settle = () => {
-          resolve(jsonResponse(answer()));
+          resolve(answer());
         };
       }),
   );
@@ -1004,7 +984,7 @@ test("focus is left alone when the reader moved away before the button went", as
 
 test("focus stays on the monitoring button when its press changes its name", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/monitor", () => jsonResponse(answer()));
+  onRoute("POST", "scene/1/monitor", answer());
   await mount(view({ state: "unmonitored" }));
 
   onRoute("GET", "scene/1", view({ state: "monitored" }));

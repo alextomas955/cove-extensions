@@ -161,7 +161,7 @@ public sealed partial class WhisparrSync
                 cache.Forget();
             }
 
-            return new MissingTrackResult(OutcomeOf(monitoring.Refusal));
+            return new MissingTrackResult(OutcomeOf(monitoring.Refusal), monitoring.GoneChoice);
         }
 
         if (monitoring.Monitored)
@@ -197,10 +197,15 @@ public sealed partial class WhisparrSync
                 => MissingTrackOutcome.NoAddDefaults,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => MissingTrackOutcome.NoAgreedRootForThisEntity,
+            MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                => MissingTrackOutcome.NoRootFolderInThisLibraryPath,
+            MonitorRefusalKind.ChosenQualityProfileGone => MissingTrackOutcome.ChosenQualityProfileGone,
+            MonitorRefusalKind.ChosenRootFolderGone => MissingTrackOutcome.ChosenRootFolderGone,
             MonitorRefusalKind.InstanceRefused => MissingTrackOutcome.Refused,
             MonitorRefusalKind.NotConfigured
                 or MonitorRefusalKind.DidNotReachWhisparr
                 or MonitorRefusalKind.AnswerTooLargeToRead
+                or MonitorRefusalKind.MetadataSourceNotRead
                 or MonitorRefusalKind.InstanceHoldsNoSuchEntity
                 => MissingTrackOutcome.NotStarted,
             MonitorRefusalKind.InstanceDidNotReportTheChange => MissingTrackOutcome.NotConfirmed,
@@ -265,14 +270,9 @@ public sealed partial class WhisparrSync
         var read = await ReadAddDefaultsAsync(
                 target, log, EntityRootThrough(scopes, target, FilesOfEntity(entityKind, coveId)), ct)
             .ConfigureAwait(false);
-        if (read is null)
-        {
-            return new MissingTrackResult(MissingTrackOutcome.NotStarted);
-        }
-
         if (read.Defaults is not { } defaults)
         {
-            return new MissingTrackResult(OutcomeOf(read.Refusal));
+            return new MissingTrackResult(OutcomeOf(read.Refusal.Kind), read.Refusal.GoneChoice);
         }
 
         WhisparrResponse answered;

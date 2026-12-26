@@ -5,8 +5,21 @@ import { test, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, type HostCall, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
-import { answerSetup, setupFailing } from "../common/lib/testSetup";
+import {
+  callsTo,
+  errorAnswer,
+  type HostCall,
+  onRoute,
+  resetHost,
+  type RouteAnswer,
+} from "../common/lib/testHost";
+import {
+  CONNECTION_CHANGED,
+  jobStatus,
+  setupFailing,
+  setupIncomplete,
+} from "../common/lib/testAnswers";
+import { answerSetup } from "../common/lib/testSetup";
 
 let opened = 0;
 
@@ -83,7 +96,7 @@ async function open(
   return { running: started };
 }
 
-async function refusedWith(reply: () => Promise<Response>): Promise<(string | null)[]> {
+async function refusedWith(reply: RouteAnswer<"POST", typeof BATCH>): Promise<(string | null)[]> {
   onRoute("POST", BATCH, reply);
 
   const { running } = await open("video", [1, 2]);
@@ -100,8 +113,8 @@ async function refusedWith(reply: () => Promise<Response>): Promise<(string | nu
 beforeEach(() => {
   resetHost();
   answerSetup();
-  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-1" }, 202));
-  onRoute("GET", "job-status/job-1", { id: "job-1", status: "completed", entitiesTotal: 2 });
+  onRoute("POST", BATCH, () => ({ jobId: "job-1" }));
+  onRoute("GET", "job-status/job-1", jobStatus("completed", { entitiesTotal: 2 }));
 });
 
 afterEach(() => {
@@ -286,40 +299,19 @@ test.each([
 );
 
 test("any other refusal states that the run was not started", async () => {
-  const stated = await refusedWith(() =>
-    jsonResponse(
-      {
-        code: "SOMETHING_ELSE",
-        message: "System.InvalidOperationException: at Whisparr.Api.V3",
-      },
-      500,
-    ),
-  );
+  const stated = await refusedWith(errorAnswer(409, CONNECTION_CHANGED));
 
   expect(stated).toEqual(NOT_STARTED);
 });
 
 test("a refusal whose body is not JSON states that the run was not started", async () => {
-  const stated = await refusedWith(() =>
-    Promise.resolve(
-      new Response("<html>Bad Gateway</html>", {
-        status: 502,
-        headers: { "Content-Type": "text/html" },
-      }),
-    ),
-  );
+  const stated = await refusedWith(errorAnswer(502, "<html>Bad Gateway</html>"));
 
   expect(stated).toEqual(NOT_STARTED);
 });
 
-test("a refusal whose body names no code states that the run was not started", async () => {
-  const stated = await refusedWith(() => jsonResponse({ message: "no code here" }, 400));
-
-  expect(stated).toEqual(NOT_STARTED);
-});
-
-test("a refusal whose code is not a string states that the run was not started", async () => {
-  const stated = await refusedWith(() => jsonResponse({ code: 429 }, 400));
+test("a refusal with no body states that the run was not started", async () => {
+  const stated = await refusedWith(errorAnswer(400));
 
   expect(stated).toEqual(NOT_STARTED);
 });
@@ -349,21 +341,7 @@ test("a failed setup check is stated over the selection, offers no row and posts
 });
 
 test("a run the route refuses for an incomplete setup states this product's own sentence", async () => {
-  const stated = await refusedWith(() =>
-    Promise.resolve(
-      new Response(
-        JSON.stringify({
-          type: "urn:cove:extension:error:SETUP_INCOMPLETE",
-          title: "Conflict",
-          status: 409,
-          detail:
-            "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
-          code: "SETUP_INCOMPLETE",
-        }),
-        { status: 409, headers: { "Content-Type": "application/problem+json" } },
-      ),
-    ),
-  );
+  const stated = await refusedWith(errorAnswer(409, setupIncomplete("Import webhook")));
 
   expect(stated).toEqual([
     "Nothing was changed",
@@ -374,15 +352,18 @@ test("a run the route refuses for an incomplete setup states this product's own 
 // The cards say which scene, so the line names none. Its own run id, so no run an earlier test
 // started reads this one's status.
 test("a run that left part of the selection unchanged states its summary over the selection", async () => {
-  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-partial" }, 202));
-  onRoute("GET", "job-status/job-partial", {
-    id: "job-partial",
-    status: "completed",
-    summary: "1 scene added, 1 failed.",
-    entitiesTotal: 2,
-    entitiesRefused: 1,
-    entitiesPassedOver: 0,
-  });
+  onRoute("POST", BATCH, () => ({ jobId: "job-partial" }));
+  onRoute(
+    "GET",
+    "job-status/job-partial",
+    jobStatus("completed", {
+      id: "job-partial",
+      summary: "1 scene added, 1 failed.",
+      entitiesTotal: 2,
+      entitiesRefused: 1,
+      entitiesPassedOver: 0,
+    }),
+  );
 
   const { running } = await open("video", [7, 8]);
   await press(ADD);
@@ -393,18 +374,20 @@ test("a run that left part of the selection unchanged states its summary over th
   await press(BULK_CLOSE);
 });
 
-// The host reports no counts for a run that reached no scene.
 test("a run the setup check stopped states its summary over the selection", async () => {
   const summary = "Nothing was changed. Whisparr Sync setup is not finished.";
-  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-stopped" }, 202));
-  onRoute("GET", "job-status/job-stopped", {
-    id: "job-stopped",
-    status: "completed",
-    summary,
-    entitiesTotal: null,
-    entitiesRefused: null,
-    entitiesPassedOver: null,
-  });
+  onRoute("POST", BATCH, () => ({ jobId: "job-stopped" }));
+  onRoute(
+    "GET",
+    "job-status/job-stopped",
+    jobStatus("failed", {
+      id: "job-stopped",
+      summary,
+      entitiesTotal: null,
+      entitiesRefused: null,
+      entitiesPassedOver: null,
+    }),
+  );
 
   const { running } = await open("video", [7, 8]);
   await press(ADD);
@@ -416,15 +399,18 @@ test("a run the setup check stopped states its summary over the selection", asyn
 });
 
 test("a run that only skipped scenes states its summary over the selection", async () => {
-  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-skipped" }, 202));
-  onRoute("GET", "job-status/job-skipped", {
-    id: "job-skipped",
-    status: "completed",
-    summary: "1 scene unmonitored, 1 skipped.",
-    entitiesTotal: 2,
-    entitiesRefused: 0,
-    entitiesPassedOver: 1,
-  });
+  onRoute("POST", BATCH, () => ({ jobId: "job-skipped" }));
+  onRoute(
+    "GET",
+    "job-status/job-skipped",
+    jobStatus("completed", {
+      id: "job-skipped",
+      summary: "1 scene unmonitored, 1 skipped.",
+      entitiesTotal: 2,
+      entitiesRefused: 0,
+      entitiesPassedOver: 1,
+    }),
+  );
 
   const { running } = await open("video", [7, 8]);
   await press("Unmonitor");
@@ -436,15 +422,18 @@ test("a run that only skipped scenes states its summary over the selection", asy
 });
 
 test("a run whose scenes were all already in the asked-for state states nothing", async () => {
-  onRoute("POST", BATCH, () => jsonResponse({ jobId: "job-already" }, 202));
-  onRoute("GET", "job-status/job-already", {
-    id: "job-already",
-    status: "completed",
-    summary: "0 scenes added, 2 already in Whisparr.",
-    entitiesTotal: 2,
-    entitiesRefused: 0,
-    entitiesPassedOver: 0,
-  });
+  onRoute("POST", BATCH, () => ({ jobId: "job-already" }));
+  onRoute(
+    "GET",
+    "job-status/job-already",
+    jobStatus("completed", {
+      id: "job-already",
+      summary: "0 scenes added, 2 already in Whisparr.",
+      entitiesTotal: 2,
+      entitiesRefused: 0,
+      entitiesPassedOver: 0,
+    }),
+  );
 
   const { running } = await open("video", [7, 8]);
   await press(ADD);

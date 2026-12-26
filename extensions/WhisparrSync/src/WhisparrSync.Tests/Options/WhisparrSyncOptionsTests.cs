@@ -467,9 +467,9 @@ public sealed class WhisparrSyncOptionsTests
         Assert.DoesNotContain("a-new-value", blob, StringComparison.Ordinal);
     }
 
-    private static Task<WhisparrSyncSettingsView> SaveAsync(
+    private static Task<WhisparrSyncSettingsSaveResult> SaveAsync(
         WhisparrSyncHost host, WhisparrSyncSettingsSaveRequest save)
-        => host.PutAsync<WhisparrSyncSettingsView>("settings", save);
+        => host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
 
     private static readonly DateTimeOffset ReachableAt = new(2026, 8, 30, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Watermark = new(2026, 8, 30, 10, 15, 0, TimeSpan.Zero);

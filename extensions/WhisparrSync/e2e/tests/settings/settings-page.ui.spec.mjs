@@ -1,6 +1,13 @@
+// @ts-check
 // What the settings page takes from the stylesheet Cove serves. The page's own reads are answered
 // here, so no Whisparr is started.
-import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import {
+  healthWarning,
+  SETUP_READY,
+  STORED_SETTINGS,
+} from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
+import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
+import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { visit } from "../../lib/steps.mjs";
 import { expect, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -12,45 +19,10 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
   page,
   baseUrl,
 }) => {
-  await page.route(`**${extensionRoute("settings")}`, (route) =>
-    route.fulfill({
-      json: {
-        upgradeBehavior: "add",
-        webAddress: "",
-        linkAfterScan: false,
-        connection: {
-          address: "http://whisparr.invalid:6969",
-          keyIsSet: true,
-          recordedVersion: null,
-          lastReachableAtUtc: null,
-        },
-      },
-    }),
-  );
-  await page.route(`**${extensionRoute("setup")}`, (route) =>
-    route.fulfill({
-      json: {
-        ready: true,
-        checkedAtUtc: "2026-01-01T00:00:00Z",
-        items: [
-          { kind: "connection", state: "passed", subject: null, reason: null, agreement: null },
-        ],
-      },
-    }),
-  );
-  await page.route(`**${extensionRoute("whisparr-health")}`, (route) =>
-    route.fulfill({
-      json: {
-        outcome: "read",
-        messages: [
-          {
-            level: "warning",
-            message: WARNING,
-            wikiUrl: "https://wiki.invalid/whisparr/system#no-download-client-is-available",
-          },
-        ],
-      },
-    }),
+  await answerRoute(page, "GET", "settings", () => STORED_SETTINGS);
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", "whisparr-health", () =>
+    healthWarning(WARNING, "https://wiki.invalid/whisparr/system#no-download-client-is-available"),
   );
 
   const reports = page.getByRole("button", { name: "Whisparr reports 1 message", exact: true });

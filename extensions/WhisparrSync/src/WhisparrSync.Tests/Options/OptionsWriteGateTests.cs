@@ -159,8 +159,8 @@ public sealed class OptionsWriteGateTests
     private static bool RefusedTheChange((LogLevel Level, string Message) line)
         => line.Message.Contains("a change was NOT written over it", StringComparison.Ordinal);
 
-    private static Task<WhisparrSyncSettingsView> SaveAsync(WhisparrSyncHost host, object save)
-        => host.PutAsync<WhisparrSyncSettingsView>("settings", save);
+    private static async Task<WhisparrSyncSettingsView> SaveAsync(WhisparrSyncHost host, object save)
+        => (await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save)).Settings;
 
     // How long a second writer is given to reach the store, before it is taken to be waiting
     // somewhere the store cannot see.

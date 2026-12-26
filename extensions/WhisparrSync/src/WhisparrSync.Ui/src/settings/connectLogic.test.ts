@@ -76,8 +76,8 @@ describe("what each refusal names", () => {
   });
 
   it("tells an earlier Whisparr that only v5 works", () => {
-    expect(sentenceForKind("versionNotManaged", { ...NAMED, version: "3.0.1.1234" })).toBe(
-      "That address is Whisparr 3.0.1.1234. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+    expect(sentenceForKind("versionNotManaged", { ...NAMED, version: "2.2.0.231" })).toBe(
+      "That address is Whisparr 2.2.0.231. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
     );
   });
 

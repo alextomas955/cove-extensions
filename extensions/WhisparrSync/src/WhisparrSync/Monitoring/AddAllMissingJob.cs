@@ -23,7 +23,7 @@ public static class AddAllMissingJob
         WhisparrEntityKind kind,
         int coveId,
         IServiceScopeFactory scopes,
-        Func<IServiceProvider, CancellationToken, Task<AddAllMissingAiming?>> aiming,
+        Func<IServiceProvider, CancellationToken, Task<AddAllMissingAiming>> aiming,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scopes);
@@ -31,11 +31,7 @@ public static class AddAllMissingJob
 
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            if (await aiming(services, ct).ConfigureAwait(false) is not { } aimed)
-            {
-                return Untaken;
-            }
-
+            var aimed = await aiming(services, ct).ConfigureAwait(false);
             return await AddAllMissingPlanner.RunAsync(
                 services.GetRequiredService<EntitySceneIdentityPort>()
                     .SceneIdentitiesFor(kind, coveId, aimed.Source, ct),
@@ -65,10 +61,8 @@ public static class AddAllMissingJob
                 (run.Registered, $"{SummaryCounts.Scenes(run.Registered)} added"),
                 (run.AlreadyHeld, "already in Whisparr"),
                 (run.Excluded, "excluded in Whisparr"),
-                (run.Refused, "failed"))
+                (run.Refused, "failed"),
+                (run.Unanswered, SummaryCounts.NoAnswer))
             + ending + ".";
     }
-
-    private static AddAllMissingRun Untaken { get; } =
-        new(AddAllMissingRunOutcome.NothingToRegister, 0, 0, 0);
 }

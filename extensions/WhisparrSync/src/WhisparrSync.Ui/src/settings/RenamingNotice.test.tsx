@@ -3,19 +3,20 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import { answerSetup, setupFailing, setupRenaming } from "../common/lib/testSetup";
-import type {
-  FolderAgreementView,
-  ImportBannerView,
-  RenamingActionOutcome,
-  SetupCheckView,
-  SyncPreviewRead,
-  WhisparrHealthView,
-  WhisparrRenamingView,
-  WhisparrSyncSettingsView,
-} from "../wire";
+import {
+  bannerOf,
+  FULL_ACCESS,
+  HEALTHY,
+  NOTHING_COUNTED,
+  permissionDenial,
+  setupFailing,
+  setupRenaming,
+  STORED_SETTINGS,
+} from "../common/lib/testAnswers";
+import { answerSetup } from "../common/lib/testSetup";
+import type { RenamingActionOutcome, SetupCheckView, WhisparrRenamingView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
@@ -23,33 +24,13 @@ const { WhisparrSyncPage } = await import("./WhisparrSyncPage");
 
 beforeEach(() => {
   resetHost();
-  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings: true });
-  onRoute("GET", "settings", {
-    upgradeBehavior: "add",
-    webAddress: "",
-    linkAfterScan: false,
-    performersInWhisparr: "inScenesYouOwn",
-    connection: {
-      address: "http://whisparr:6969",
-      keyIsSet: true,
-      recordedVersion: null,
-      lastReachableAtUtc: null,
-    },
-  } satisfies WhisparrSyncSettingsView);
-  onRoute("GET", "callback/status", () => jsonResponse({}, 500));
-  onRoute("GET", "whisparr-health", { outcome: "read", messages: [] } satisfies WhisparrHealthView);
-  onRoute("GET", "addressing/folder-mappings", { roots: [] } satisfies FolderAgreementView);
-  onRoute("GET", "import/banner", {
-    roots: [],
-    recordsContained: 0,
-  } satisfies ImportBannerView);
-  onRoute("GET", "sync/preview", {
-    view: null,
-    refusal: "none",
-    syncRunning: false,
-    recountFailed: false,
-    lastSyncedAt: null,
-  } satisfies SyncPreviewRead);
+  onRoute("GET", "access", FULL_ACCESS);
+  onRoute("GET", "settings", STORED_SETTINGS);
+  onRoute("GET", "callback/status", errorAnswer(500));
+  onRoute("GET", "whisparr-health", HEALTHY);
+  onRoute("GET", "addressing/folder-mappings", { roots: [] });
+  onRoute("GET", "import/banner", bannerOf());
+  onRoute("GET", "sync/preview", NOTHING_COUNTED);
 });
 
 afterEach(cleanup);
@@ -84,7 +65,7 @@ const buttonsIn = (notice: HTMLElement) =>
 function answerAction(outcome: RenamingActionOutcome, renaming: WhisparrRenamingView) {
   onRoute("POST", "setup/renaming", () => {
     answerSetup(setupRenaming(renaming));
-    return jsonResponse({ outcome, renaming });
+    return { outcome, renaming };
   });
 }
 
@@ -238,11 +219,15 @@ test("an offer made before Renamer was turned on again gives way to what holds n
 });
 
 test.each([
-  [500, "Cove could not finish the change. Nothing was changed. Try again."],
-  [403, "Your Cove account cannot change Whisparr. It needs permission to configure extensions."],
-])("a request Cove answered %i says so and keeps the notice", async (status, sentence) => {
+  ["500", errorAnswer(500), "Cove could not finish the change. Nothing was changed. Try again."],
+  [
+    "403",
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+  ],
+])("a request Cove answered %s says so and keeps the notice", async (_, answer, sentence) => {
   const user = await openPage(RENAMER_ON);
-  onRoute("POST", "setup/renaming", () => jsonResponse({}, status));
+  onRoute("POST", "setup/renaming", answer);
 
   await user.click(screen.getByRole("button", { name: "Dismiss" }));
 

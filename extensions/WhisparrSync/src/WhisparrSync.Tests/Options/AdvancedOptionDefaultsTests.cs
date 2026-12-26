@@ -96,7 +96,7 @@ public sealed class AdvancedOptionDefaultsTests
         };
         await host.StoreOptionsAsync(configured);
 
-        await host.PutAsync<WhisparrSyncSettingsView>("settings", save);
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", save);
 
         // The connection is what the page does submit.
         var after = await host.StoredOptionsAsync();

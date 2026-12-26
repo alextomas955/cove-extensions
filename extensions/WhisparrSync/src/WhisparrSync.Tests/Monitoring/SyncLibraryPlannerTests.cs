@@ -158,17 +158,18 @@ public sealed class SyncLibraryPlannerTests
         Assert.Equal(2, run.Registered);
     }
 
-    // A contained outbound failure answers nothing rather than throwing, and an answer nothing can
-    // be read out of counts as refused rather than registered.
+    // A contained outbound failure answers nothing rather than throwing, so nothing says that the
+    // instance refused the scene.
     [Fact]
-    public async Task AnUnreachableInstanceLeavesEverySceneOfferedOnceAndAllOfThemRefused()
+    public async Task AnUnreachableInstanceLeavesEverySceneOfferedOnceAndAllOfThemUnanswered()
     {
         var (run, progress, _) = await RunOver([FirstScene, SecondScene, ThirdScene], _ => null);
 
         Assert.Equal(SyncLibraryRunOutcome.Completed, run.Outcome);
-        Assert.Equal(3, run.Refused);
+        Assert.Equal(3, run.Unanswered);
+        Assert.Equal(0, run.Refused);
         Assert.Equal(0, run.Registered);
-        Assert.Equal(3, progress.Units.Count);
+        Assert.Equal(3, progress.Units.Count(unit => unit.Outcome == JobUnitOutcome.Failed));
         Assert.Single(progress.Summaries);
     }
 

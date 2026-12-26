@@ -167,7 +167,10 @@ export const RUN_IS_RUNNING = "The job is running. Its result is in Settings →
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
 
-/** A job that failed or was cancelled. */
+/**
+ * A job that failed or was cancelled and reported no reason of its own, or one that Cove no longer
+ * answers for.
+ */
 export const RUN_DID_NOT_FINISH =
   "The job stopped before it finished. The reason is in Settings → Operations → Jobs.";
 
@@ -328,6 +331,26 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 /** The folder this entity's own files sit in has no agreed Whisparr spelling. */
 export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "Connection" in ${SETTINGS_PATH}.`;
 
+/** The folder's path in Whisparr is known, and no root folder there is inside it or holds it. */
+export const NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH =
+  "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.";
+
+/** Whisparr no longer has the quality profile the settings name. `namingTheChoice` fills the name. */
+export const CHOSEN_QUALITY_PROFILE_GONE = `{choice} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
+
+/** Whisparr no longer has the root folder the settings name. `namingTheChoice` fills the path. */
+export const CHOSEN_ROOT_FOLDER_GONE = `{choice} is no longer a root folder in Whisparr. Choose another in ${SETTINGS_PATH}.`;
+
+/**
+ * Fills the `{choice}` slot of a sentence that has one.
+ *
+ * @param goneChoice the name or path the refused answer carries
+ */
+export function namingTheChoice(sentence: string, goneChoice: string | null | undefined): string {
+  // A function, because a replacement string gives `$` a meaning and a folder name can hold one.
+  return sentence.replace("{choice}", () => goneChoice ?? "");
+}
+
 /** The instance was asked and no whole answer arrived. */
 export const COULD_NOT_REACH_WHISPARR =
   "Cove could not reach Whisparr. Check that Whisparr is running.";
@@ -346,6 +369,9 @@ export const WHISPARR_REFUSED_THE_READ =
 /** The instance answered, and the answer was past what this extension reads at once. */
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
   "Whisparr's answer is too large for Cove to read. Reload the page.";
+
+/** Whisparr answered, and its answer does not say which metadata source it uses. */
+export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata source Whisparr uses.";
 
 /** The instance answered, and holds no such entry. */
 export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
@@ -1016,18 +1042,6 @@ export const READ_IS_STALE = "Cove could not read this again. These are the last
 
 /** A region's content has not arrived yet. */
 export const LOADING = "Loading…";
-
-/**
- * How many scenes of a selection run failed, where the job reported no summary of its own.
- *
- * Names no place to read why: Cove's job record carries only counts.
- *
- * @param failed how many scenes Whisparr refused or did not answer for
- * @param total how many scenes the run covered
- */
-export function selectionRunFailed(failed: number, total: number): string {
-  return `${groupThousands(failed)} of ${groupThousands(total)} ${total === 1 ? "scene" : "scenes"} failed.`;
-}
 
 /**
  * An address field holds no scheme Cove can send a request over.

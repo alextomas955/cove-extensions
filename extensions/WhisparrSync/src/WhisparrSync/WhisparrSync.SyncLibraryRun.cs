@@ -30,43 +30,43 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
-            return;
+            throw NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
         var target = new BatchTarget(checkedAddress);
+        var linked = new LinkTally();
         var run = await SyncLibraryJob.RunAsync(scopes, AimAsync, progress, ct).ConfigureAwait(false);
 
-        ct.ThrowIfCancellationRequested();
-
-        // Failed rather than completed, so the run does not read as a sync that reached every scene.
-        if (run?.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
+        try
         {
-            throw new WhisparrStoppedAnsweringException();
+            await EndSyncAsync(target.Resolved, run, alsoMonitor, scopes, ct).ConfigureAwait(false);
         }
-
-        // A run that could offer no scene records no sync and takes no count.
-        if (run is not null && target.Resolved is { Binding: var aimedAt })
+        catch (OperationCanceledException) when (
+            ct.IsCancellationRequested && run.Outcome is SyncLibraryRunOutcome.Completed)
         {
-            await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
-                .ConfigureAwait(false);
-            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
+            // Every scene was offered before the stop, so the summary does not say yet that the job
+            // stopped.
+            progress.SetSummary(SyncLibraryJob.SummaryOf(
+                run with { Outcome = SyncLibraryRunOutcome.Cancelled }, alsoMonitor, linked));
+            throw;
         }
 
         // Scenes only: the instance creates a scene's studio and performers itself, so there is no
         // studio or performer pass, and no catalogue refresh, which is a per-entity act with no
         // single entity here.
-        async Task<SyncLibraryAiming?> AimAsync(
+        //
+        // A run that cannot be aimed offers no scene, so it fails with the reason and records no sync.
+        async Task<SyncLibraryAiming> AimAsync(
             IServiceProvider services, CancellationToken runCt)
         {
             if (await target.OfAsync(services, runCt).ConfigureAwait(false) is not { } reached)
             {
-                return null;
+                throw NothingAdded(MonitorRefusalKind.NotConfigured, progress);
             }
 
             if (reached.Source is not { } source)
             {
-                throw new InvalidOperationException(SourceNotRead);
+                throw NothingAdded(reached.SourceRefusal, progress);
             }
 
             // Which library roots this instance can reach, worked out once per run. Asked through
@@ -76,15 +76,15 @@ public sealed partial class WhisparrSync
 
             // Added unmonitored: these are scenes the library already holds. The reader's monitor
             // choice is applied afterwards, to added and already-held scenes alike.
-            if (await ComposeSceneAddAsync(
-                        owningKind: null, owningId: 0, monitored: false, reached, services, runCt)
-                    .ConfigureAwait(false) is not { } register)
+            var (adding, _) = await ReadRunWideAddAsync(reached, _log, runCt).ConfigureAwait(false);
+            if (adding.Add is not { } runWide)
             {
-                return null;
+                throw NothingAdded(adding.Refusal, progress);
             }
 
             return new SyncLibraryAiming(
                 source,
+                runWide,
                 // A scene the instance holds is found by a lookup and sent no add. Where that lookup
                 // did not answer, the add's own refusal still tells a held scene from a declined one.
                 async (identity, placement, sceneCt) =>
@@ -96,7 +96,13 @@ public sealed partial class WhisparrSync
                         return SyncRegistration.HeldAs(held);
                     }
 
-                    return await register(identity, placement, sceneCt).ConfigureAwait(false);
+                    // A scene no add can be composed for is sent nothing, and the rest of the
+                    // library is still offered.
+                    var defaults = runWide.For(placement);
+                    return defaults.Defaults is { } composeWith
+                        ? await AddOwnedSceneAsync(reached, identity, composeWith, sceneCt)
+                            .ConfigureAwait(false)
+                        : SyncRegistration.NotAdded(defaults.Refusal);
                 },
                 MonitorFor(alsoMonitor, reached),
                 Link: AimedAt(reached, services),
@@ -106,10 +112,43 @@ public sealed partial class WhisparrSync
                 Sweep: new TreeSweepStep(
                     services.GetRequiredService<ITreeLinkPort>(),
                     services.GetRequiredService<TimeProvider>()),
-                Tally: new LinkTally(),
+                Tally: linked,
                 Relocate: RelocatingScenesThrough(reached),
                 IdentifyFiles: IdentifyingFilesIn(services, source),
                 ReadFile: ReadingFilesThrough(reached));
+        }
+    }
+
+    // What follows the last offer: the sync is recorded, and the counts are taken again.
+    private async Task EndSyncAsync(
+        MonitoringTarget? reached,
+        SyncLibraryRun run,
+        bool alsoMonitor,
+        IServiceScopeFactory scopes,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        // Failed rather than completed, so the run does not read as a sync that reached every scene.
+        if (run.Outcome is SyncLibraryRunOutcome.StoppedAnswering)
+        {
+            throw new WhisparrStoppedAnsweringException();
+        }
+
+        if (reached is { Binding: var aimedAt })
+        {
+            if (!run.EverySceneFailed)
+            {
+                await RecordLibrarySyncedAsync(scopes, aimedAt.BaseAddress.ToString(), ct)
+                    .ConfigureAwait(false);
+            }
+
+            await CountAfterRunAsync(scopes, aimedAt.Instance, ct).ConfigureAwait(false);
+        }
+
+        if (run.EverySceneFailed)
+        {
+            throw new InvalidOperationException(SyncLibraryPlanner.SummaryOf(run, alsoMonitor));
         }
     }
 
@@ -139,10 +178,9 @@ public sealed partial class WhisparrSync
             ct).ConfigureAwait(false);
     }
 
-    // The run has changed what the instance holds, so the counts it forgot when it was enqueued are
-    // taken again here, for a reader who comes back after it ended. A count that fails leaves the
-    // run's own result standing, because the sync itself finished, and is held as a failure for the
-    // page to state.
+    // The counts were forgotten when the run was enqueued, so they are taken again here, for a reader
+    // who comes back after it ended. A count that fails leaves the run's own result standing. A
+    // count that fails or is cancelled is held as a failure for the page to state.
     private async Task CountAfterRunAsync(
         IServiceScopeFactory scopes, string instance, CancellationToken ct)
     {
@@ -153,16 +191,24 @@ public sealed partial class WhisparrSync
         catch (InvalidOperationException failure) when (!ct.IsCancellationRequested)
         {
             WhisparrSyncLog.CountAfterSyncDidNotFinish(_log, WhisparrSyncLog.Classify(failure));
+            HoldFailure();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            HoldFailure();
+            throw;
+        }
 
-            await using var scope = scopes.CreateAsyncScope();
+        void HoldFailure()
+        {
+            using var scope = scopes.CreateScope();
             scope.ServiceProvider.GetRequiredService<SyncPreviewCache>().HoldRecountFailure(instance);
         }
     }
 
     // A count or a run that cannot tell which source the library's identifiers are compared in
     // ends rather than reading every scene as unidentified.
-    private const string SourceNotRead =
-        "Nothing was compared. Cove could not read which metadata source Whisparr uses.";
+    private const string SourceNotRead = "Nothing was compared. " + RunRefusal.SourceNotRead;
 
     // Resolved out of the run's elevated services, and one step per run: it remembers which library
     // roots it has already written the host's ignore file at, so a run over a library of scenes
@@ -321,8 +367,7 @@ public sealed partial class WhisparrSync
     private Func<string, SyncRegistration, CancellationToken, Task<SceneMonitorTally>>? MonitorFor(
         bool alsoMonitor, MonitoringTarget target)
         => alsoMonitor
-            ? async (identity, offered, ct) => SceneMonitorTally.For(
-                await MonitorOfferedSceneAsync(target, identity, offered, ct).ConfigureAwait(false))
+            ? (identity, offered, ct) => MonitorOfferedSceneAsync(target, identity, offered, ct)
             : null;
 
     // The flag is set by the instance's own numeric scene id, which this product does not hold:
@@ -332,17 +377,21 @@ public sealed partial class WhisparrSync
     // Whisparr downloads a monitored scene even while it is on the exclusion list. A held scene is
     // sent no add, so the list is read here for it. A scene that is monitored already gains nothing
     // from the write, so it is not asked about.
-    private async Task<WhisparrResponse?> MonitorOfferedSceneAsync(
+    private async Task<SceneMonitorTally> MonitorOfferedSceneAsync(
         MonitoringTarget target,
         string identity,
         SyncRegistration offered,
         CancellationToken ct)
     {
-        if (offered.Held is { State: not MissingSceneState.Monitored }
-            && await ReadExclusionBeforeActingAsync(target, identity, ct).ConfigureAwait(false)
-                is { ReadCompleted: false } or { ExclusionId: not null, ByDateGate: false })
+        if (offered.Held is { State: not MissingSceneState.Monitored })
         {
-            return null;
+            switch (await ReadExclusionBeforeActingAsync(target, identity, ct).ConfigureAwait(false))
+            {
+                case { ReadCompleted: false }:
+                    return SceneMonitorTally.For(null);
+                case { ExclusionId: not null, ByDateGate: false }:
+                    return SceneMonitorTally.Excluded;
+            }
         }
 
         var sceneId = offered.InstanceId;
@@ -359,7 +408,7 @@ public sealed partial class WhisparrSync
 
         // No id is no flag to set. Answering nothing counts it as not monitored, which is the
         // reading that claims less rather than more.
-        return sceneId is { } named
+        return SceneMonitorTally.For(sceneId is { } named
             ? await ContainedAsync(
                 () => target.Instance.SetSceneMonitoredAsync(
                     named,
@@ -368,6 +417,6 @@ public sealed partial class WhisparrSync
                 target,
                 _log,
                 ct).ConfigureAwait(false)
-            : null;
+            : null);
     }
 }

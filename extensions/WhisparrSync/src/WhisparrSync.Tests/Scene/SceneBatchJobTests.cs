@@ -140,15 +140,16 @@ public sealed class SceneBatchJobTests
             SceneRefusalKind.WhisparrHasNoEntryForScene,
             SceneRefusalKind.InstanceRefused,
             SceneRefusalKind.DidNotReachWhisparr,
+            SceneRefusalKind.AnswerTooLargeToRead,
         ]);
 
         var run = await RunOverAsync(
-            [1, 2, 3, 4, 5], (_, _) => Task.FromResult(answers.Dequeue()), TestCt);
+            [1, 2, 3, 4, 5, 6], (_, _) => Task.FromResult(answers.Dequeue()), TestCt);
 
         Assert.Equal(1, run.Applied);
         Assert.Equal(1, run.AlreadyInThatState);
         Assert.Equal(1, run.Skipped);
-        Assert.Equal(2, run.Failed);
+        Assert.Equal(3, run.Failed);
     }
 
     [Theory]
@@ -265,6 +266,23 @@ public sealed class SceneBatchJobTests
         Assert.Empty(host.Client.Acting);
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(JobUnitOutcome.Succeeded, Assert.Single(progress.Units).Outcome);
+    }
+
+    [Fact]
+    public async Task ASelectionWhoseEverySceneWasRefusedIsRecordedAsFailed()
+    {
+        var progress = new RecordingJobProgress();
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(
+            nameof(IWhisparrClient.SetSceneMonitoredAsync), RecordingWhisparrClient.Json(400, "{}"));
+        var coveId = await SeedSceneAsync(host, """[{"id":812,"monitored":false}]""");
+
+        await EnqueueAsync(host, "monitor", coveId);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.Equal("0 scenes monitored, 1 failed.", failure.Message);
+        Assert.Equal(failure.Message, ReportedIn(progress));
     }
 
     // A scene the list already names is already in the state asked for, so no second exclusion is

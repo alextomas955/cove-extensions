@@ -23,6 +23,8 @@ import {
   CHANGE_DID_NOT_FINISH,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHANGE_WAS_REFUSED,
+  CHOSEN_QUALITY_PROFILE_GONE,
+  CHOSEN_ROOT_FOLDER_GONE,
   COULD_NOT_REACH_WHISPARR,
   INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_DID_NOT_REPORT_THE_CHANGE,
@@ -31,10 +33,13 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   KEY_REFUSED_ELSEWHERE,
   LINK_MY_FILES_DETAIL,
+  METADATA_SOURCE_NOT_READ,
   monitoredScopeResult,
   monitorSelectionTitle,
+  namingTheChoice,
   UNMONITOR_KEEPS_MONITORED_SCENES,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
   callerMayNotRead,
   callerMayNotReach,
   newReleasesConfirmation,
@@ -43,8 +48,6 @@ import {
   NEW_RELEASES_ONLY_EXCLUDES_OLDER_SCENES,
   SEARCH_ALL_MONITORED_DETAIL,
   SEARCHING_FOR_MONITORED_SCENES,
-  RUN_DID_NOT_FINISH,
-  RUN_FINISHED,
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   SCOPE_ALL_SCENES,
@@ -60,6 +63,7 @@ import {
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
+import type { RunReport } from "../common/lib/runReport";
 import type { LineMark } from "../common/ui/MarkedLine";
 import { membersOf } from "../common/lib/totalTableLogic";
 
@@ -184,9 +188,14 @@ const REFUSALS: Record<MonitorRefusalKind, string | null> = {
   noQualityProfile: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   noRootFolder: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   noAgreedRootForThisEntity: NO_AGREED_ROOT_FOR_THIS_ENTITY,
+  noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_IN_THIS_LIBRARY_PATH,
+  // describeMonitorRefusal states these two with the name the answer carries.
+  chosenQualityProfileGone: null,
+  chosenRootFolderGone: null,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+  metadataSourceNotRead: METADATA_SOURCE_NOT_READ,
   instanceHoldsNoSuchEntity: INSTANCE_HOLDS_NO_SUCH_ENTRY,
   instanceDidNotReportTheChange: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
 };
@@ -252,6 +261,8 @@ export type MonitorActionRoute =
  */
 export interface MonitorActionAnswer {
   readonly refusal: MonitorRefusalKind;
+  /** The stored choice a refusal names. Only a route that adds answers one. */
+  readonly goneChoice?: string | null;
   readonly jobId?: string | null;
   /** These three are answered by the routes that change the entity directly, with its view. */
   readonly present?: boolean | null;
@@ -265,17 +276,9 @@ export interface AnsweredAction {
   readonly answer: MonitorActionAnswer;
 }
 
-/** The background run the last action started: queued, still going, completed, or stopped short. */
+/** The background run the last action started: queued, still going, or ended with its report. */
 export type EntityRun =
-  | { readonly state: "pending" }
-  | { readonly state: "running" }
-  | {
-      readonly state: "completed";
-      readonly summary: string | null;
-      /** A part of the job was refused, which its summary names. */
-      readonly refusedAPart: boolean;
-    }
-  | { readonly state: "stopped" };
+  { readonly state: "pending" | "running" } | ({ readonly state: "ended" } & RunReport);
 
 /** Which route each secondary action is served at. Total by type. */
 const SECONDARY_ACTION_ROUTES: Record<SecondaryAction, MonitorActionRoute> = {
@@ -308,11 +311,12 @@ const SECONDARY_ACTIONS: readonly SecondaryAction[] = membersOf(SECONDARY_LABEL)
 /**
  * How a refusal reads, or null where nothing was refused.
  *
+ * @param answer the refusal, and the stored choice it names where it names one
  * @param about the entity the refusal is about, and the source its answer named
  * @param after whether a read or an action was refused. Only an action can have changed nothing.
  */
 function describeMonitorRefusal(
-  kind: MonitorRefusalKind,
+  { refusal: kind, goneChoice }: Pick<MonitorActionAnswer, "refusal" | "goneChoice">,
   about: Pick<EntityMonitoringView, "kind" | "source">,
   after: "read" | "action",
 ): string | null {
@@ -325,6 +329,10 @@ function describeMonitorRefusal(
       return severalLinksFromTheInstanceSource(about.kind, about.source);
     case "instanceRefused":
       return after === "read" ? WHISPARR_REFUSED_THE_READ : REFUSALS[kind];
+    case "chosenQualityProfileGone":
+      return namingTheChoice(CHOSEN_QUALITY_PROFILE_GONE, goneChoice);
+    case "chosenRootFolderGone":
+      return namingTheChoice(CHOSEN_ROOT_FOLDER_GONE, goneChoice);
     default:
       return REFUSALS[kind];
   }
@@ -425,8 +433,8 @@ function directResult({ verb, answer }: AnsweredAction, kind: WhisparrEntityKind
  * What the last gesture leaves, or null where there is nothing to say.
  *
  * A failure reads ahead of a refusal: an action that never arrived cannot also have been refused.
- * A direct change states what it left, unless the run it started failed. Any other run is reported
- * from its start, a completed one with its own result line.
+ * A direct change states what it left, unless the run it started ended with a problem. Any other run
+ * is reported from its start, and an ended one with its own line.
  *
  * @param answered the action the server answered, or null where it answered none
  * @param about the entity the gesture was for, and the source its read named, which a refusal
@@ -446,7 +454,7 @@ export function controlNotice({
   if (failed) return { mark: "problem", sentence: CHANGE_DID_NOT_FINISH };
   if (answered === null) return null;
 
-  const refused = describeMonitorRefusal(answered.answer.refusal, about, "action");
+  const refused = describeMonitorRefusal(answered.answer, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
 
   // The scope route leaves the flag alone, so a studio that is not monitored stays so. The read
@@ -461,12 +469,8 @@ export function controlNotice({
   }
 
   const result = directResult(answered, about.kind);
-  if (result !== null) {
-    if (run?.state === "completed" && run.refusedAPart) {
-      return { mark: "problem", sentence: run.summary ?? RUN_FINISHED };
-    }
-    if (run?.state !== "stopped") return { mark: "done", sentence: result };
-  }
+  const endedInAProblem = run?.state === "ended" && run.tone === "problem";
+  if (result !== null && !endedInAProblem) return { mark: "done", sentence: result };
 
   switch (run?.state) {
     case undefined:
@@ -475,11 +479,8 @@ export function controlNotice({
       return { mark: "busy", sentence: RUN_IS_WAITING };
     case "running":
       return { mark: "busy", sentence: RUN_IS_RUNNING };
-    // A completed job can still have refused folders or failed scenes, which only its line says.
-    case "completed":
-      return { mark: "info", sentence: run.summary ?? RUN_FINISHED };
-    case "stopped":
-      return { mark: "problem", sentence: RUN_DID_NOT_FINISH };
+    case "ended":
+      return { mark: run.tone, sentence: run.line };
   }
 }
 
@@ -520,7 +521,7 @@ export function monitorMenu(
 ): MonitorMenu {
   // The server's kind chooses the sentence. What Whisparr has for the entity is then unknown, so no
   // item can be offered against it.
-  const refused = describeMonitorRefusal(view.refusal, view, "read");
+  const refused = describeMonitorRefusal(view, view, "read");
   if (refused !== null) return refusedMenu(view.refusal, refused, setupReason);
 
   if (!canChange) {

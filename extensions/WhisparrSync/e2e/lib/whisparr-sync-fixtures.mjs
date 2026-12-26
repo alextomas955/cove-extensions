@@ -14,6 +14,8 @@ import {
   STASHDB_ENDPOINT,
 } from "./contract.mjs";
 
+/** @import { ApiClient } from "@cove-extensions/e2e" */
+
 export const WHISPARR_SYNC_EXTENSION = resolveExtensionPaths(import.meta.url, {
   srcProject: "WhisparrSync",
 });
@@ -95,6 +97,9 @@ export async function seedCovePerformer(api, { name, remoteIds = [] }) {
 /**
  * Creates one Cove video, optionally carrying the identity rows the connected instance reads. It
  * holds no file: a card is drawn for a video without one.
+ *
+ * @param {ApiClient} api
+ * @param {{title: string, remoteIds?: {endpoint: string, remoteId: string}[], studioId?: number}} video
  */
 export async function seedCoveVideo(api, { title, remoteIds = [], studioId }) {
   return created(

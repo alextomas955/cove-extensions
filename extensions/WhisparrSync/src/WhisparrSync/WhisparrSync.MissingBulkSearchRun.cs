@@ -1,9 +1,11 @@
 using Cove.Extensions.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
+using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync;
 
@@ -24,10 +26,27 @@ public sealed partial class WhisparrSync
             .RunInSystemScopeAsync(scopes, services => SearchSelectionAsync(batch, checkedAddress, services, ct))
             .ConfigureAwait(false);
 
+        // One command carried every scene, so the units are reported from its one answer.
+        if (run.Outcome != MissingBulkSearchOutcome.NotStarted)
+        {
+            var rest = run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined
+                ? JobUnitOutcome.Failed
+                : JobUnitOutcome.Skipped;
+            List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
+            progress.DeclareUnitCount(selected.Count);
+            foreach (var scene in selected)
+            {
+                using var unit = progress.StartUnit(scene);
+                unit.Complete(run.Searched.Contains(scene) ? JobUnitOutcome.Succeeded : rest);
+            }
+        }
+
         var summary = MissingBulkSearch.SummaryOf(run);
         progress.SetSummary(summary);
 
-        if (run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined)
+        if (run.Outcome is MissingBulkSearchOutcome.NotStarted
+            or MissingBulkSearchOutcome.NotReached
+            or MissingBulkSearchOutcome.Declined)
         {
             throw new InvalidOperationException(summary);
         }
@@ -46,9 +65,14 @@ public sealed partial class WhisparrSync
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
 
         if (await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), ct)
-                .ConfigureAwait(false) is not { Source: { } source } target)
+                .ConfigureAwait(false) is not { } target)
         {
-            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+            return MissingBulkSearchRun.NotStarted(MonitorRefusalKind.NotConfigured);
+        }
+
+        if (target.Source is not { } source)
+        {
+            return MissingBulkSearchRun.NotStarted(target.SourceRefusal);
         }
 
         var (rows, refusal) = await ReadHeldRowsAsync(
@@ -56,39 +80,43 @@ public sealed partial class WhisparrSync
             .ConfigureAwait(false);
         if (rows is null)
         {
-            return refusal == WhisparrCatalogueRefusal.EntityNotHeld
-                ? new MissingBulkSearchRun(
-                    MissingBulkSearchOutcome.NothingToSearch, 0, selected.Count)
-                : new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+            return refusal switch
+            {
+                WhisparrCatalogueRefusal.EntityNotHeld => new MissingBulkSearchRun(
+                    MissingBulkSearchOutcome.NothingToSearch, [], selected.Count),
+                WhisparrCatalogueRefusal.TooLargeToRead
+                    => MissingBulkSearchRun.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead),
+                _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
+            };
         }
 
         var exclusions = await ReadExclusionsAsync(target, selected, ct).ConfigureAwait(false);
         if (!exclusions.ReadCompleted)
         {
-            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0);
+            return new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []);
         }
 
         List<string> known = [.. selected.Where(rows.ContainsKey)];
-        List<int> held = [.. known
-            .Where(providerSceneId => !exclusions.Excluded.Contains(providerSceneId))
-            .Select(providerSceneId => rows[providerSceneId].InstanceSceneId)];
+        List<string> held = [.. known.Where(
+            providerSceneId => !exclusions.Excluded.Contains(providerSceneId))];
         var withoutAnEntry = selected.Count - known.Count;
         var excluded = known.Count - held.Count;
         if (held.Count == 0)
         {
             return new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.NothingToSearch, 0, withoutAnEntry, excluded);
+                MissingBulkSearchOutcome.NothingToSearch, [], withoutAnEntry, excluded);
         }
 
-        return await SearchScenesConfirmedAsync(target, held, _log, ct).ConfigureAwait(false) switch
+        List<int> named = [.. held.Select(providerSceneId => rows[providerSceneId].InstanceSceneId)];
+        return await SearchScenesConfirmedAsync(target, named, _log, ct).ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Searching, held.Count, withoutAnEntry, excluded),
+                MissingBulkSearchOutcome.Searching, held, withoutAnEntry, excluded),
             SceneSearchOutcome.Unconfirmed => new MissingBulkSearchRun(
-                MissingBulkSearchOutcome.Unconfirmed, held.Count, withoutAnEntry, excluded),
+                MissingBulkSearchOutcome.Unconfirmed, held, withoutAnEntry, excluded),
             SceneSearchOutcome.DidNotReach
-                => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, 0, 0),
-            _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, 0, 0),
+                => new MissingBulkSearchRun(MissingBulkSearchOutcome.NotReached, []),
+            _ => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
         };
     }
 }

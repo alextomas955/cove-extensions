@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import type { RunReport } from "../common/lib/runReport";
+import { missingCard, missingPage } from "../common/lib/testAnswers";
 import { runOver } from "./missingRunLogic";
 import { createMissingStore } from "./missingStore";
-import type { MissingPageView } from "../wire";
 
 const STUDIO = { kind: "studio", coveId: 7 } as const;
 const OTHER_STUDIO = { kind: "studio", coveId: 8 } as const;
 
 // One card, named after its page so one landing can be told apart from another.
 const answerFor = (page: number) =>
-  ({ cards: [{ providerSceneId: `scene-on-page-${String(page)}` }] }) as never;
+  missingPage({ cards: [missingCard({ providerSceneId: `scene-on-page-${String(page)}` })] });
 
 describe("createMissingStore", () => {
   it("resets what the presses claimed when a different entity mounts", () => {
@@ -24,7 +25,7 @@ describe("createMissingStore", () => {
       cardActions: {},
       bulk: { kind: "atRest" },
       running: null,
-      runRefusals: null,
+      runReport: null,
       arrival: null,
     });
   });
@@ -95,7 +96,7 @@ describe("what the selection's own verb leaves behind", () => {
     store.landed(STUDIO, answerFor(1), 0);
 
     const scene = "scene-on-page-1";
-    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" } as never);
+    store.cardActionSettled(STUDIO, scene, { refusal: "none", state: "monitored" });
     expect(store.getSnapshot().cardActions[scene].optimistic).toBe("monitored");
 
     store.landed(STUDIO, answerFor(1), 0);
@@ -165,7 +166,7 @@ describe("what the selection's own verb leaves behind", () => {
   it("stops saying Whisparr is searching once the card has a download", () => {
     const store = createMissingStore();
     store.mounted(STUDIO);
-    const page: MissingPageView = answerFor(1);
+    const page = answerFor(1);
     store.landed(STUDIO, page, 0);
     const [card] = page.cards;
     store.beginCardAction(STUDIO, card.providerSceneId, "search");
@@ -250,8 +251,8 @@ describe("a completion while a second run is still going", () => {
 });
 
 // The end of a run reads the page again, and every landed read puts the selection back at rest.
-describe("what a finished run left unchanged", () => {
-  const REFUSALS = { refused: 2, total: 3, summary: null };
+describe("what an ended run reported", () => {
+  const REPORT: RunReport = { tone: "problem", line: "1 scene monitored, 2 failed." };
 
   it("outlasts the read the run's end sets off", () => {
     const store = createMissingStore();
@@ -259,10 +260,10 @@ describe("what a finished run left unchanged", () => {
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
 
-    store.runEnded(STUDIO, "job-1", REFUSALS);
+    store.runEnded(STUDIO, "job-1", REPORT);
     store.landed(STUDIO, answerFor(1), 0);
 
-    expect(store.getSnapshot().runRefusals).toEqual(REFUSALS);
+    expect(store.getSnapshot().runReport).toEqual(REPORT);
   });
 
   it("is dropped when the next run starts", () => {
@@ -270,10 +271,10 @@ describe("what a finished run left unchanged", () => {
     store.mounted(STUDIO);
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
-    store.runEnded(STUDIO, "job-1", REFUSALS);
+    store.runEnded(STUDIO, "job-1", REPORT);
 
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
 
-    expect(store.getSnapshot().runRefusals).toBeNull();
+    expect(store.getSnapshot().runReport).toBeNull();
   });
 });

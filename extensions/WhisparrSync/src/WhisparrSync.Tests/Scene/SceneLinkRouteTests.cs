@@ -99,6 +99,50 @@ public sealed class SceneLinkRouteTests
                 or nameof(RecordingWhisparrClient.AttachOwnedFilesAsync));
     }
 
+    // The scene tab reads the status of the job, and nothing was linked.
+    [Fact]
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsIsRecordedAsFailedAndSaysWhy()
+    {
+        await using var host = await LinkingHost();
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        await LinkAsync(host, coveId);
+        host.Client.Verbs.Clear();
+        host.Setup = MonitorHost.NotReady;
+        var progress = new RecordingJobProgress();
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
+
+        Assert.StartsWith(
+            "Nothing was changed. Whisparr Sync setup is not finished.",
+            failure.Message,
+            StringComparison.Ordinal);
+        Assert.Equal(failure.Message, Assert.Single(progress.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Empty(host.Client.Verbs);
+    }
+
+    [Fact]
+    public async Task ARunWhoseFolderWhisparrRefusedReportsAFailure()
+    {
+        await using var host = await LinkingHost();
+        host.Client.Answering(
+            nameof(IWhisparrClient.MoveEntityFolderAsync), RecordingWhisparrClient.Json(400, "[]"));
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(MonitorHost.StoredEndpoint, SceneId);
+        await host.SeedSceneFileAsync(coveId, CoveRoot + "/vixen");
+        await host.ShareTheLibraryMountAsync();
+        await LinkAsync(host, coveId);
+        var progress = new RecordingJobProgress();
+
+        await host.Jobs.RunLastAsync(progress, TestCt);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(
+            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 folder refused.",
+            Assert.Single(progress.Summaries));
+    }
+
     [Fact]
     public async Task ASceneCarryingNoIdentityIsRefusedAndStartsNoRun()
     {

@@ -5,6 +5,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
@@ -17,109 +18,77 @@ public sealed partial class WhisparrSync
         scope.ServiceProvider.GetRequiredService<InstanceCatalogueCache>().Forget();
     }
 
-    // Which marker one marking run uses, whether its scenes came from a selection or from a whole
-    // catalogue. Marking is a flip of the row the instance already holds wherever its catalogue names
-    // one. The add carries the scenes it names none of, and only a monitoring run carries it: a
-    // scene the instance holds no row for was never asked for, so an unmonitoring run leaves it
-    // alone.
-    private async Task<Func<string, CancellationToken, Task<SceneRegistration>>?>
-        ComposeSceneMarkAsync(
-            WhisparrEntityKind? owningKind,
-            int owningId,
-            MissingBulkVerb verb,
-            string? checkedAddress,
-            IServiceProvider services,
-            CancellationToken runCt)
-    {
-        if (await ResolveTargetAsync(
-                WhisparrAccess.ForRun(services, checkedAddress),
-                runCt).ConfigureAwait(false) is not { } target)
-        {
-            return null;
-        }
-
-        return await ComposeSceneMarkAsync(owningKind, owningId, verb, target, services, runCt)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<Func<string, CancellationToken, Task<SceneRegistration>>?>
-        ComposeSceneMarkAsync(
-            WhisparrEntityKind? owningKind,
-            int owningId,
-            MissingBulkVerb verb,
-            MonitoringTarget target,
-            IServiceProvider services,
-            CancellationToken runCt)
-    {
-        var add = verb == MissingBulkVerb.Monitor
-                ? Offering(
-                    await ComposeSceneAddAsync(
-                            owningKind, owningId, monitored: true, target, services, runCt)
-                        .ConfigureAwait(false))
-                : null;
-
-        var mark = await ComposeSceneFlipAsync(
-                owningKind, owningId, verb, target, services, add, runCt)
+    private async Task<SceneMarking> ComposeSceneMarkAsync(
+        WhisparrEntityKind owningKind,
+        int owningId,
+        MissingBulkVerb verb,
+        string? checkedAddress,
+        IServiceProvider services,
+        CancellationToken runCt)
+        => await ResolveTargetAsync(WhisparrAccess.ForRun(services, checkedAddress), runCt)
+                .ConfigureAwait(false) is { } target
+            ? await ComposeSceneMarkAsync(owningKind, owningId, verb, target, services, runCt)
                 .ConfigureAwait(false)
-            ?? add;
+            : SceneMarking.NotStarted(MonitorRefusalKind.NotConfigured);
 
-        return mark is null
-            ? null
-            : async (providerSceneId, markCt) =>
-            {
-                target.Unanswered.ThrowIfStopped();
-                return await mark(providerSceneId, markCt).ConfigureAwait(false);
-            };
-    }
-
-    // The marker for a run that flips flags on rows the instance already holds. The rows come from
-    // the entity's own catalogue as the instance holds it when the run starts, not from the copy the
-    // page was drawn from. It is read once for the whole run and kept by provider id, so the run
-    // costs one catalogue read plus one write per scene whose flag differs rather than a read per
-    // scene.
+    // How one marking run marks, whether its scenes came from a selection or from a whole catalogue.
+    // Marking is a flip of the row the instance already holds wherever its catalogue names one. The
+    // rows come from the entity's own catalogue as the instance holds it when the run starts, not
+    // from the copy the page was drawn from. It is read once for the whole run and kept by provider
+    // id, so the run costs one catalogue read plus one write per scene whose flag differs rather
+    // than a read per scene.
     //
-    // A scene the rows name none for goes to whereNoRow, and is passed over where the caller has
-    // nothing to hand it. Null answers that the instance keeps no catalogue for the entity, which
-    // leaves the caller's own marker as the run's. A catalogue that was not read says nothing about
-    // which scenes the instance holds, so the run ends at its first scene.
-    private async Task<Func<string, CancellationToken, Task<SceneRegistration>>?>
-        ComposeSceneFlipAsync(
-            WhisparrEntityKind? owningKind,
-            int owningId,
-            MissingBulkVerb verb,
-            MonitoringTarget target,
-            IServiceProvider services,
-            Func<string, CancellationToken, Task<SceneRegistration>>? whereNoRow,
-            CancellationToken runCt)
+    // The add carries the scenes the catalogue names no row for, and only a monitoring run carries
+    // it: such a scene was never asked for, so an unmonitoring run sends nothing for it. An add that
+    // could not be composed stops none of the flips.
+    private async Task<SceneMarking> ComposeSceneMarkAsync(
+        WhisparrEntityKind owningKind,
+        int owningId,
+        MissingBulkVerb verb,
+        MonitoringTarget target,
+        IServiceProvider services,
+        CancellationToken runCt)
     {
-        // A run over no one entity has no catalogue to read the instance's own row ids from.
-        if (owningKind is not { } owning)
-        {
-            return null;
-        }
-
         if (target.Source is not { } source)
         {
-            return StopsTheRun;
-        }
-
-        var (rows, refusal) = await ReadHeldRowsAsync(owning, owningId, source, target, services, runCt)
-            .ConfigureAwait(false);
-        if (rows is null)
-        {
-            return refusal == WhisparrCatalogueRefusal.EntityNotHeld ? null : StopsTheRun;
+            return SceneMarking.NotStarted(target.SourceRefusal);
         }
 
         var monitored = verb == MissingBulkVerb.Monitor;
-        return async (providerSceneId, markCt) =>
+        var adding = monitored
+            ? await ComposeSceneAddAsync(owningKind, owningId, target, services, runCt)
+                .ConfigureAwait(false)
+            : null;
+
+        var (rows, refusal) = await ReadHeldRowsAsync(owningKind, owningId, source, target, services, runCt)
+            .ConfigureAwait(false);
+        switch (refusal)
         {
-            // A scene the catalogue named no row for is one the instance holds nothing to flip, and
-            // the rest of the selection is still worth marking.
-            if (!rows.TryGetValue(providerSceneId, out var row))
+            case WhisparrCatalogueRefusal.TooLargeToRead:
+                return SceneMarking.NotStarted(MonitorRefusalKind.AnswerTooLargeToRead);
+
+            // A catalogue that was not read says nothing about which scenes the instance holds, so
+            // the run ends at its first scene.
+            case WhisparrCatalogueRefusal.NotReached:
+                return new SceneMarking(StopsTheRun);
+        }
+
+        return new SceneMarking(MarkAsync, adding?.Refusal ?? MonitorRefusalKind.None);
+
+        async Task<SceneRegistration> MarkAsync(string providerSceneId, CancellationToken markCt)
+        {
+            target.Unanswered.ThrowIfStopped();
+
+            if (rows?.GetValueOrDefault(providerSceneId) is not { } row)
             {
-                return whereNoRow is null
-                    ? SceneRegistration.Refused
-                    : await whereNoRow(providerSceneId, markCt).ConfigureAwait(false);
+                if (adding is null)
+                {
+                    return SceneRegistration.NotHeld;
+                }
+
+                return adding.Add is { } add
+                    ? Offered(await add(providerSceneId, markCt).ConfigureAwait(false))
+                    : SceneRegistration.NotAdded;
             }
 
             // Whisparr answers a write that changes nothing with success, so the write would count
@@ -137,7 +106,12 @@ public sealed partial class WhisparrSync
                         _log,
                         markCt)
                     .ConfigureAwait(false));
-        };
+        }
+
+        // An add Whisparr turns down because it already holds the scene neither reads nor sets that
+        // scene's monitored flag, so the run counts it as refused rather than as already monitored.
+        static SceneRegistration Offered(SceneRegistration added)
+            => added is SceneRegistration.AlreadyHeld ? SceneRegistration.Refused : added;
     }
 
     private static Task<SceneRegistration> StopsTheRun(string providerSceneId, CancellationToken ct)
@@ -187,68 +161,40 @@ public sealed partial class WhisparrSync
         return (rows, WhisparrCatalogueRefusal.None);
     }
 
-    // A caller with one root for the whole run offers every scene against it.
-    //
-    // An add Whisparr turns down because it already holds the scene neither reads nor sets that
-    // scene's monitored flag, so the run counts it as refused rather than as already monitored.
-    private static Func<string, CancellationToken, Task<SceneRegistration>>? Offering(
-        Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>>? add)
-        => add is null
-            ? null
-            : async (providerSceneId, ct) =>
-                (await add(providerSceneId, EntityPlacement.Nowhere, ct).ConfigureAwait(false))
-                    .Registration is SceneRegistration.Registered
-                    ? SceneRegistration.Registered
-                    : SceneRegistration.Refused;
+    // Add is null where no add could be composed, and Refusal says why.
+    private sealed record SceneAdding(
+        Func<string, CancellationToken, Task<SceneRegistration>>? Add, Refusal Refusal);
 
-    // Monitored is a scene a reader asked for by name, and its caller answers for the exclusion list.
-    // Unmonitored is one of the scenes the library holds, which is left out where a person excluded it.
-    private async Task<Func<string, EntityPlacement, CancellationToken, Task<SyncRegistration>>?>
-        ComposeSceneAddAsync(
-            WhisparrEntityKind? owningKind,
-            int owningId,
-            bool monitored,
-            MonitoringTarget target,
-            IServiceProvider services,
-            CancellationToken runCt)
+    // For a scene a reader asked for by name, whose caller answers for the exclusion list.
+    //
+    // Composed once for the run rather than once per scene. The agreement is cached per library root,
+    // but a per-scene composition would still repeat the counts for every scene in a page.
+    private async Task<SceneAdding> ComposeSceneAddAsync(
+        WhisparrEntityKind owningKind,
+        int owningId,
+        MonitoringTarget target,
+        IServiceProvider services,
+        CancellationToken runCt)
     {
-        // Composed once for the run rather than once per scene. The agreement is cached per library
-        // root, but a per-scene composition would still repeat the counts for every scene in a page.
-        //
-        // A pass naming no owning entity keeps the run-wide root: the library-wide scene pass offers
-        // every scene the library holds, and there is no one entity to derive a root from.
         var defaults = await ReadAddDefaultsAsync(
                 target,
                 _log,
-                owningKind is { } owning
-                    ? EntityRootIn(services, target, FilesOfEntity(owning, owningId))
-                    : null,
+                EntityRootIn(services, target, FilesOfEntity(owningKind, owningId)),
                 runCt)
             .ConfigureAwait(false);
-        if (defaults?.Defaults is not { } composeWith)
-        {
-            return null;
-        }
 
-        // The root and the folder travel per call rather than being fixed for the run: a library
-        // spread over several volumes needs each scene registered on the one holding its own files,
-        // because a hard link cannot cross a filesystem and the import copies the bytes instead,
-        // and the folder is one entity's own.
-        return monitored
-            ? async (providerSceneId, placement, markCt) => SyncRegistration.Offered(
-                await ContainedAsync(
-                        () => AddPastDateGateAsync(
-                            target.Instance,
-                            providerSceneId,
-                            monitored: true,
-                            At(composeWith, placement),
-                            markCt),
-                        target,
-                        _log,
-                        markCt)
-                    .ConfigureAwait(false))
-            : (providerSceneId, placement, markCt) => AddOwnedSceneAsync(
-                target, providerSceneId, At(composeWith, placement), markCt);
+        return defaults.Defaults is { } composeWith
+            ? new SceneAdding(
+                async (providerSceneId, markCt) => AddAllMissingPlanner.Classify(
+                    await ContainedAsync(
+                            () => AddPastDateGateAsync(
+                                target.Instance, providerSceneId, monitored: true, composeWith, markCt),
+                            target,
+                            _log,
+                            markCt)
+                        .ConfigureAwait(false)),
+                MonitorRefusalKind.None)
+            : new SceneAdding(null, defaults.Refusal);
     }
 
     // An add Whisparr accepts takes the scene off its exclusion list, so a scene a person excluded is
@@ -318,13 +264,4 @@ public sealed partial class WhisparrSync
             ? await instance.AddSceneAsync(foreignId, monitored, defaults, ct).ConfigureAwait(false)
             : answered;
     }
-
-    // A member the placement left unsettled keeps the run-wide value, so a scene nothing settled a
-    // root or a folder for registers exactly as it did before either existed.
-    private static AddDefaults At(AddDefaults runWide, EntityPlacement placement)
-        => runWide with
-        {
-            RootFolderPath = placement.RootFolderPath ?? runWide.RootFolderPath,
-            EntityFolderPath = placement.EntityFolderPath,
-        };
 }

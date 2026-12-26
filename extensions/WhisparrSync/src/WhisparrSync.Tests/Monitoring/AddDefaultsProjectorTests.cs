@@ -1,5 +1,7 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
 
@@ -30,10 +32,10 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void AnEmptyRootFolderListRefusesAndComposesNothing()
     {
-        var resolved = AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList);
+        var resolved = Offered(MonitorHost.UnsortedProfiles, EmptyList);
 
-        Assert.Equal(MonitorRefusalKind.NoRootFolder, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.NoRootFolder, resolved.Refusal.Kind);
+        Assert.Null(resolved.Add);
     }
 
     // The order between the two stops is a decision: the user reads one sentence, and it names the
@@ -41,10 +43,10 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void BothListsEmptyAnswersTheProfileStopBecauseAProfileIsTheEarlierOne()
     {
-        var resolved = AddDefaultsProjector.From(EmptyList, EmptyList);
+        var resolved = Offered(EmptyList, EmptyList);
 
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
+        Assert.Null(resolved.Add);
     }
 
     // The fixture is ordered so the candidate answers differ: first as received is 4, lowest id is
@@ -52,17 +54,17 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void TheProfileTakenIsTheFirstOfferedAndNotTheLowestIdAndNotTheFirstByName()
     {
-        var asReceived = AddDefaultsProjector.From(
+        var asReceived = Offered(
             MonitorHost.UnsortedProfiles, MonitorHost.OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal);
-        Assert.Equal(4, asReceived.Defaults?.QualityProfileId);
+        Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
+        Assert.Equal(4, asReceived.Add?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
         // assertion above about the order rather than about the pair.
-        var reversed = AddDefaultsProjector.From(SortedProfiles, MonitorHost.OneRootFolder);
+        var reversed = Offered(SortedProfiles, MonitorHost.OneRootFolder);
 
-        Assert.Equal(1, reversed.Defaults?.QualityProfileId);
+        Assert.Equal(1, reversed.Add?.QualityProfileId);
     }
 
     // A scene a refresh creates inherits its studio's own profile, so nothing here chooses a
@@ -70,12 +72,12 @@ public sealed class AddDefaultsProjectorTests
     [Fact]
     public void AFirstProfileThatIsAlsoTheStudiosOwnYieldsExactlyThatOneIdAndNoAmbiguity()
     {
-        var resolved = AddDefaultsProjector.From(
+        var resolved = Offered(
             StudiosOwnProfileOffered, MonitorHost.OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal);
-        Assert.Equal(7, resolved.Defaults?.QualityProfileId);
-        Assert.Equal("/config/library", resolved.Defaults?.RootFolderPath);
+        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal.Kind);
+        Assert.Equal(7, resolved.Add?.QualityProfileId);
+        Assert.Equal("/config/library", resolved.Add?.RootFolder);
     }
 
     // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
@@ -89,10 +91,10 @@ public sealed class AddDefaultsProjectorTests
     [InlineData("""[{"id":"4","name":"Any"}]""")]
     public void NoCompositionEverCarriesAProfileIdBelowOne(string offered)
     {
-        var resolved = AddDefaultsProjector.From(offered, MonitorHost.OneRootFolder);
+        var resolved = Offered(offered, MonitorHost.OneRootFolder);
 
-        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal);
-        Assert.Null(resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
+        Assert.Null(resolved.Add);
     }
 
     [Theory]
@@ -107,7 +109,7 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
-            AddDefaultsProjector.From(offered, MonitorHost.OneRootFolder).Refusal);
+            Offered(offered, MonitorHost.OneRootFolder).Refusal.Kind);
     }
 
     [Theory]
@@ -122,8 +124,29 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Equal(
             MonitorRefusalKind.NoRootFolder,
-            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, offered).Refusal);
+            Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
     }
+
+    // An instance that offers nothing is a different fact from one that dropped a chosen value.
+    [Fact]
+    public void AnEmptyListIsTheSameStopWhateverWasChosen()
+    {
+        var chosen = new ChosenAddValues
+        {
+            QualityProfile = new ChosenQualityProfile { Id = 1, Name = "HD Films" },
+            RootFolder = "/config/library",
+        };
+
+        Assert.Equal(
+            MonitorRefusalKind.NoQualityProfile,
+            AddDefaultsProjector.From(EmptyList, MonitorHost.OneRootFolder, chosen).Refusal.Kind);
+        Assert.Equal(
+            MonitorRefusalKind.NoRootFolder,
+            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, EmptyList, chosen).Refusal.Kind);
+    }
+
+    private static RunWideResolution Offered(string? profiles, string? rootFolders)
+        => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
 
     // The control the two emptiness assertions below rest on: this double does record what acted.
     // The add's own arguments are read back, because a count would hold for a call carrying the
@@ -180,6 +203,23 @@ public sealed class AddDefaultsProjectorTests
         Assert.Empty(Acts(host));
     }
 
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), 401)]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync), 500)]
+    [InlineData(nameof(IWhisparrClient.ReadRootFoldersAsync), 401)]
+    [InlineData(nameof(IWhisparrClient.ReadRootFoldersAsync), 500)]
+    public async Task ARefusedReadIsNotReportedAsAnInstanceThatOffersNone(string refusedRead, int status)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client.Answering(refusedRead, RecordingWhisparrClient.Json(status, string.Empty));
+        var studioId = await host.SeedIdentifiedStudioAsync();
+
+        var view = await host.MonitorAsync(studioId);
+
+        Assert.Equal(MonitorRefusalKind.InstanceRefused, view.Refusal);
+        Assert.Empty(Acts(host));
+    }
+
     // Covered per route, because a stop the entity path takes says nothing about a route that
     // composes its add somewhere else. The scene route refuses in its own vocabulary.
     [Theory]
@@ -207,6 +247,25 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(refusal, result.Refusal);
         Assert.Empty(Acts(host));
+    }
+
+    [Theory]
+    [InlineData(nameof(IWhisparrClient.ReadQualityProfilesAsync))]
+    [InlineData(nameof(IWhisparrClient.AddSceneAsync))]
+    public async Task ASceneAddWhoseAnswerIsPastTheReadBoundIsNotCalledARefusal(string oversized)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        host.Client
+            .Answering(
+                nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
+                RecordingWhisparrClient.Json(200, "[]"))
+            .Answering(oversized, RecordingWhisparrClient.TooLargeToRead());
+        var coveId = await host.SeedSceneUnderIdentifiedStudioAsync(
+            MonitorHost.StoredEndpoint, SceneOnTheProvider);
+
+        var result = await host.SceneActionAsync(coveId, "add");
+
+        Assert.Equal(SceneRefusalKind.AnswerTooLargeToRead, result.Refusal);
     }
 
     // Such an entity keeps its own profile and root because the defaults are never read, not
@@ -247,10 +306,10 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             "/g/tmp/whisparr-library",
-            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots));
+            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots).RootFolderPath);
         Assert.Equal(
             "/i/cove-dev/whisparr/library",
-            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots));
+            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots).RootFolderPath);
     }
 
     // A folder on a volume no declared root sits on answers none, so nothing is registered where a
@@ -260,6 +319,6 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Null(
             AddDefaultsProjector.RootReachingFrom(
-                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]));
+                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]).RootFolderPath);
     }
 }

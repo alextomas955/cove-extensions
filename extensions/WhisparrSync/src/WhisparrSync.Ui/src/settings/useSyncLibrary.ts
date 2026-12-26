@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions, pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
+import { endedRunReport } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetupReadiness";
 
 import {
@@ -23,6 +24,7 @@ import {
   type SyncPreviewView,
 } from "../wire";
 import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import { SYNC_DID_NOT_FINISH } from "./settingsCopy";
 
 // A constant rather than a stored preference. Remembering the choice would monitor a library on a
 // visit where nobody chose to.
@@ -34,12 +36,11 @@ const POLL_MS = 1500;
 
 const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
 
-/** What a sync this page started reported when it completed. */
+/** How a sync this page started ended. */
 export interface SyncRunResult {
-  /** The job's own summary line. */
-  readonly summary: string;
-  /** Whether any scene failed. */
-  readonly partial: boolean;
+  /** A warning is a sync that completed with failed scenes. */
+  readonly kind: "success" | "warning" | "error";
+  readonly line: string;
 }
 
 export interface UseSyncLibrary {
@@ -57,11 +58,9 @@ export interface UseSyncLibrary {
   /** Whether a library sync is in flight, as the last read answered or as this page started it. */
   readonly syncRunning: boolean;
   /**
-   * Whether the run this page started stopped with a status other than completed. A status read
-   * that failed is not counted: it says nothing about how the run ended.
+   * How the run this page started ended, or null. Null too where its status could not be read, which
+   * says nothing about how it ended.
    */
-  readonly runFailed: boolean;
-  /** What the run this page started reported when it completed, or null. */
   readonly runResult: SyncRunResult | null;
   /** The monitor choice as it stands, off on every load. */
   readonly monitorAlso: boolean;
@@ -74,9 +73,10 @@ export interface UseSyncLibrary {
 }
 
 function resultOf(run: BulkJobStatus | undefined): SyncRunResult | null {
-  if (run?.status !== "completed" || run.summary === null) return null;
-  // A sync counts a scene Whisparr already had as skipped, which is not a fault.
-  return { summary: run.summary, partial: (run.entitiesRefused ?? 0) > 0 };
+  const report = endedRunReport(run, SYNC_DID_NOT_FINISH);
+  if (report === null) return null;
+  if (report.tone === "info") return { kind: "success", line: report.line };
+  return { kind: run?.status === "completed" ? "warning" : "error", line: report.line };
 }
 
 export function useSyncLibrary(): UseSyncLibrary {
@@ -229,7 +229,6 @@ export function useSyncLibrary(): UseSyncLibrary {
     count,
     recountFailed,
     syncRunning,
-    runFailed: run !== undefined && runHasStopped(run.status) && run.status !== "completed",
     runResult: resultOf(run),
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,

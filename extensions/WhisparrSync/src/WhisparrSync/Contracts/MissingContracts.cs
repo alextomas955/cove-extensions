@@ -49,10 +49,18 @@ public enum MissingTrackOutcome
     /// <remarks>
     /// Distinct from <see cref="NoAddDefaults"/>, which is the instance declaring no profile or no
     /// root at all. Here what is unsettled is which of those roots holds this entity's files, which
-    /// is a folder mapping rather than a Whisparr setting. Only a monitoring add reaches it: the
-    /// add that tracks a catalogue alone registers the entity on the instance's own root.
+    /// is a folder mapping rather than a Whisparr setting.
     /// </remarks>
     NoAgreedRootForThisEntity,
+
+    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
+    NoRootFolderInThisLibraryPath,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
+    ChosenQualityProfileGone,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
+    ChosenRootFolderGone,
 
     /// <summary>The add was sent and the instance refused it.</summary>
     Refused,
@@ -70,7 +78,11 @@ public enum MissingTrackOutcome
 }
 
 /// <summary>What the add answered.</summary>
-public sealed record MissingTrackResult(MissingTrackOutcome Outcome);
+/// <remarks>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other outcome.
+/// </remarks>
+public sealed record MissingTrackResult(MissingTrackOutcome Outcome, string? GoneChoice = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -195,6 +207,9 @@ public enum MissingSceneActionRefusal
     /// <summary>The instance answered, and would not do it.</summary>
     InstanceRefused,
 
+    /// <summary>The instance answered with more than one read of it holds.</summary>
+    AnswerTooLargeToRead,
+
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     InstanceOffersNoQualityProfile,
 
@@ -211,6 +226,15 @@ public enum MissingSceneActionRefusal
     /// is a folder mapping rather than a Whisparr setting.
     /// </remarks>
     NoAgreedRootForThisEntity,
+
+    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
+    NoRootFolderInThisLibraryPath,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
+    ChosenQualityProfileGone,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
+    ChosenRootFolderGone,
 
     /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
     /// <remarks>
@@ -340,8 +364,12 @@ public sealed record MissingPageView(
 public sealed record MissingCountView(int? Count);
 
 /// <summary>What one card's verb produced.</summary>
+/// <remarks>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other refusal.
+/// </remarks>
 public sealed record MissingSceneActionResult(
-    MissingSceneState State, MissingSceneActionRefusal Refusal);
+    MissingSceneState State, MissingSceneActionRefusal Refusal, string? GoneChoice = null);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

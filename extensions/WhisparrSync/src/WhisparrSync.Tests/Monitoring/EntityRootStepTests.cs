@@ -1,6 +1,8 @@
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
@@ -18,7 +20,7 @@ public sealed class EntityRootStepTests
 
     private static readonly string[] BothRoots = [FirstRoot, SecondRoot];
 
-    private static readonly AddDefaults RunWide = new(4, "/config/library");
+    private static readonly RunWideAdd RunWide = new(4, "/config/library");
 
     private static CancellationToken TestCt => TestContext.Current.CancellationToken;
 
@@ -71,8 +73,8 @@ public sealed class EntityRootStepTests
         var resolved = await ResolveAsync(
             new() { [FirstRoot] = 0, [SecondRoot] = 0 }, asked);
 
-        Assert.Same(RunWide, resolved.Defaults);
-        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal);
+        Assert.Equal(new AddDefaults(4, "/config/library"), resolved.Defaults);
+        Assert.Equal(MonitorRefusalKind.None, resolved.Refusal.Kind);
         Assert.Empty(asked);
     }
 
@@ -81,15 +83,105 @@ public sealed class EntityRootStepTests
     {
         var resolved = await EntityRootStep.ComposeAsync(
             RunWide,
+            [RunWide.RootFolder],
             BothRoots,
-            (coveRoot, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
+            (coveRoot, _, _) => Task.FromResult(coveRoot == SecondRoot ? 883 : 2),
             (coveRoot, _) => Task.FromResult(
                 new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
             TestCt);
 
         Assert.Null(resolved.Defaults);
-        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal);
+        Assert.Equal(MonitorRefusalKind.NoAgreedRootForThisEntity, resolved.Refusal.Kind);
     }
+
+    // The library root /library is /mnt/data on the instance. The instance lists /elsewhere first, so
+    // an answer that ignores the files shows up.
+    [Theory]
+    [InlineData("/mnt/data/scenes", "/mnt/data/scenes")]
+    [InlineData("/mnt/data/scenes|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data/clips|/mnt/data/clips/new", "/mnt/data/clips/new")]
+    [InlineData("/mnt/data", "/mnt/data")]
+    [InlineData("/mnt", "/mnt")]
+    [InlineData("/mnt/Data|/mnt/data", "/mnt/data")]
+    [InlineData("/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
+    [InlineData("/mnt/data/films|/mnt/data/CLIPS", "/mnt/data/CLIPS")]
+    [InlineData("/mnt/data/Clips|/mnt/data/scenes|/mnt/data/clips", "/mnt/data/clips")]
+    [InlineData("/mnt/data-old", null)]
+    public async Task TheAddNamesTheRootFolderThatHoldsMostOfTheFiles(
+        string rootFolders, string? expected)
+    {
+        string[] files =
+        [
+            "/library/scenes/1", "/library/scenes/2", "/library/scenes/3", "/library/clips/4",
+            "/library/clips/new/5", "/library/clips/new/6", "/library/clips/new/7", "/library/clips/new/8",
+            "/library/Clips/9", "/library/Clips/10",
+        ];
+
+        var resolved = await EntityRootStep.ComposeAsync(
+            RunWide,
+            ["/elsewhere", .. rootFolders.Split('|')],
+            ["/library"],
+            (folder, ignoreCase, _) => Task.FromResult(
+                files.Count(file => file.StartsWith(
+                    folder + "/",
+                    ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))),
+            (coveRoot, _) => Task.FromResult(new AddressedFolder("/mnt/data", null, coveRoot, [])),
+            TestCt);
+
+        Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
+        Assert.Equal(
+            expected is null
+                ? MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                : MonitorRefusalKind.None,
+            resolved.Refusal.Kind);
+    }
+
+    // Nothing decides between the root folders inside the library root where none of them holds a file,
+    // so the run-wide one is taken if it is one of them.
+    [Theory]
+    [InlineData("/mnt/data/series", "/mnt/data/series")]
+    [InlineData("/elsewhere", "/mnt/data/films")]
+    public async Task WhereNoRootFolderHoldsAFileTheRunWideOneIsTakenIfItIsInsideTheLibraryRoot(
+        string runWide, string expected)
+    {
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(new RunWideAdd(4, runWide));
+
+        Assert.Equal(expected, resolved.Defaults?.RootFolderPath);
+    }
+
+    // An add could never have named a folder that is not in this library path.
+    [Fact]
+    public async Task AChosenRootFolderThatIsGoneFromAnotherLibraryPathDoesNotStopAnEntityWithFiles()
+    {
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(
+            new RunWideAdd(4, "/gone", RootFolderIsGone: true));
+
+        Assert.Equal(new AddDefaults(4, "/mnt/data/films"), resolved.Defaults);
+    }
+
+    // With the chosen folder still in the instance, each of these adds names it.
+    [Theory]
+    [InlineData("/mnt/data/clips")]
+    [InlineData("/mnt/data")]
+    [InlineData("/mnt")]
+    public async Task AChosenRootFolderThatIsGoneIsRefusedWhereNoOtherOneHoldsAFile(string gone)
+    {
+        var resolved = await FilesAtTheTopOfTheLibraryAsync(
+            new RunWideAdd(4, gone, RootFolderIsGone: true));
+
+        Assert.Equal(new Refusal(MonitorRefusalKind.ChosenRootFolderGone, gone), resolved.Refusal);
+        Assert.Null(resolved.Defaults);
+    }
+
+    private static Task<AddDefaultsResolution> FilesAtTheTopOfTheLibraryAsync(RunWideAdd runWide)
+        => EntityRootStep.ComposeAsync(
+            runWide,
+            ["/elsewhere", "/mnt/data/films", "/mnt/data/series"],
+            ["/library"],
+            (folder, _, _) => Task.FromResult(folder == "/library" ? 3 : 0),
+            (coveRoot, _) => Task.FromResult(new AddressedFolder("/mnt/data", null, coveRoot, [])),
+            TestCt);
 
     // That library root as the instance spells it.
     private static string Agreed(string coveRoot)
@@ -100,8 +192,9 @@ public sealed class EntityRootStepTests
         Dictionary<string, int> counts, List<string> asked)
         => EntityRootStep.ComposeAsync(
             RunWide,
+            [RunWide.RootFolder, Agreed(FirstRoot), Agreed(SecondRoot)],
             BothRoots,
-            (coveRoot, _) => Task.FromResult(counts[coveRoot]),
+            (coveRoot, _, _) => Task.FromResult(counts[coveRoot]),
             (coveRoot, _) =>
             {
                 asked.Add(coveRoot);

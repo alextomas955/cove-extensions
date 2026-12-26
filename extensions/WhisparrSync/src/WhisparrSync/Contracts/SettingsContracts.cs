@@ -28,13 +28,20 @@ public sealed record WhisparrSyncConnectionSettingsView(
 /// <c>LinkAfterScan</c> is whether the files each Cove library scan adds are linked to Whisparr.
 /// <c>PerformersInWhisparr</c> is which performers Cove lists in Whisparr.
 /// </para>
+/// <para>
+/// <c>QualityProfile</c> and <c>RootFolder</c> are what the reader chose for the scenes, studios and
+/// performers Cove adds. Null is no choice, and an add then takes the default that the read of
+/// Whisparr's two lists names. Neither says whether Whisparr still has what was chosen.
+/// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsView(
     WhisparrSyncConnectionSettingsView Connection,
     UpgradeBehavior UpgradeBehavior,
     string WebAddress,
     bool LinkAfterScan,
-    PerformersInWhisparr PerformersInWhisparr);
+    PerformersInWhisparr PerformersInWhisparr,
+    QualityProfileChoice? QualityProfile,
+    string? RootFolder);
 
 /// <summary>What one save says about the API key.</summary>
 /// <remarks>
@@ -71,12 +78,30 @@ public sealed record WhisparrSyncConnectionSaveRequest(
 /// <remarks>
 /// The key travels in and never back out: nothing on the response side has a member that could
 /// carry it. A null <c>Connection</c>, <c>UpgradeBehavior</c>, <c>WebAddress</c>,
-/// <c>LinkAfterScan</c> or <c>PerformersInWhisparr</c> leaves that value alone, and a blank
-/// <c>WebAddress</c> clears it.
+/// <c>LinkAfterScan</c>, <c>PerformersInWhisparr</c>, <c>QualityProfile</c> or <c>RootFolder</c>
+/// leaves that value alone. A blank <c>WebAddress</c> or <c>RootFolder</c> clears it, and so does a
+/// <c>QualityProfile</c> whose id is below one.
+/// <para>
+/// <c>AddChoicesAddress</c> is the address <see cref="AddChoicesView"/> carried beside the lists the
+/// <c>QualityProfile</c> or the <c>RootFolder</c> was chosen from. Neither is stored or cleared where
+/// this save leaves another address stored. A save that changes the address clears the stored ones.
+/// </para>
 /// </remarks>
 public sealed record WhisparrSyncSettingsSaveRequest(
     WhisparrSyncConnectionSaveRequest? Connection,
     UpgradeBehavior? UpgradeBehavior = null,
     string? WebAddress = null,
     bool? LinkAfterScan = null,
-    PerformersInWhisparr? PerformersInWhisparr = null);
+    PerformersInWhisparr? PerformersInWhisparr = null,
+    QualityProfileChoice? QualityProfile = null,
+    string? RootFolder = null,
+    string? AddChoicesAddress = null);
+
+/// <summary>What one settings save left stored.</summary>
+/// <remarks>
+/// <c>AddChoicesRefused</c> says that the save's quality profile and root folder were not taken,
+/// because they were chosen from the lists of another Whisparr than the one now stored. Everything
+/// else in the save is stored.
+/// </remarks>
+public sealed record WhisparrSyncSettingsSaveResult(
+    WhisparrSyncSettingsView Settings, bool AddChoicesRefused);

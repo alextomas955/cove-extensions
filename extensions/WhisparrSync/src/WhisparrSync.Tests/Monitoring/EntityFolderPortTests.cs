@@ -63,6 +63,22 @@ public sealed class EntityFolderPortTests
             await CountUnder(host, WhisparrEntityKind.Studio, studioId, @"G:\Downloads\P"));
     }
 
+    // The accented letters are ones the database's upper() can leave as they are.
+    [Fact]
+    public async Task OnlyACountThatIgnoresCaseReachesAFolderSpelledInAnotherCase()
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var studioId = await host.SeedStudioAsync(null, null);
+        var videoId = await host.SeedVideoWithFilesAsync(studioId, FirstRoot + "/Vidéos à voir/2026");
+        var typed = FirstRoot + "/vidéos à voir";
+
+        Assert.Equal(0, await CountUnder(host, WhisparrEntityKind.Studio, studioId, typed));
+        Assert.Equal(0, await CountVideoUnder(host, videoId, typed));
+        Assert.Equal(
+            1, await CountUnder(host, WhisparrEntityKind.Studio, studioId, typed, ignoreCase: true));
+        Assert.Equal(1, await CountVideoUnder(host, videoId, typed, ignoreCase: true));
+    }
+
     // Both kinds are seeded in one library under one root, so an arm reading the other kind's table
     // finds rows rather than nothing.
     [Fact]
@@ -183,9 +199,10 @@ public sealed class EntityFolderPortTests
     }
 
     private static Task<int> CountUnder(
-        MonitorHost host, WhisparrEntityKind kind, int coveId, string coveRoot)
-        => host.Folders.FilesUnderAsync(kind, coveId, coveRoot, TestCt);
+        MonitorHost host, WhisparrEntityKind kind, int coveId, string coveRoot, bool ignoreCase = false)
+        => host.Folders.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, TestCt);
 
-    private static Task<int> CountVideoUnder(MonitorHost host, int videoId, string coveRoot)
-        => host.Folders.VideoFilesUnderAsync(videoId, coveRoot, TestCt);
+    private static Task<int> CountVideoUnder(
+        MonitorHost host, int videoId, string coveRoot, bool ignoreCase = false)
+        => host.Folders.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, TestCt);
 }

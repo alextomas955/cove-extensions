@@ -46,10 +46,13 @@ public sealed class SearchRuleTests
             sent.Where(one => IsSearch(one.Write)).Select(one => one.Case.ToString()).Distinct().Order());
         Assert.All(sent, one => Assert.False(AsksForASearch(one.Write.Json), $"{one.Case} sent {one.Write.Body}"));
 
-        // Each job ran to its end. This one has no list to work on until the entity is in Whisparr.
+        // Each job ran to its end. These have no list to work on until the entity is in Whisparr.
         Assert.Equal(
-            [$"{MissingMonitorAllJob.JobId}: Nothing was monitored. Cove could not read the list of missing scenes."],
-            failed.Distinct());
+            [
+                $"{MissingMonitorAllJob.JobId}: Nothing was monitored. Cove could not read the list of missing scenes.",
+                $"{MissingMonitorAllJob.JobId}: Nothing was unmonitored. Cove could not read the list of missing scenes.",
+            ],
+            failed.Distinct().Order());
 
         // An add that was never sent would hold the rule over nothing.
         Assert.All(

@@ -176,54 +176,13 @@ export const confirmAction = (page, label) =>
 /** The Missing tab, by the label the manifest advertises it under. */
 export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).first();
 
-/** The cards the Missing tab's grid drew. */
+/**
+ * The cards the Missing tab's grid drew.
+ *
+ * @param {import("@cove-extensions/e2e").Page} page
+ */
 export const missingCards = (page) =>
   page.locator("article").filter({ has: page.locator("img, h3") });
-
-/**
- * One scene card in the shape the Missing tab's page route answers, with `overrides` applied.
- *
- * Every member `MissingCard` declares in `wire/openapi.json` is present. A member left out reads as
- * undefined in the bundle, which is a state the server never produces.
- */
-export function missingCard(overrides = {}) {
-  return {
-    providerSceneId: randomUUID(),
-    title: "A scene the library does not hold",
-    releaseDate: "2019-04-02",
-    coverUrl: null,
-    sceneUrl: null,
-    studioName: "A studio",
-    description: null,
-    performers: [],
-    tags: [],
-    state: "notAdded",
-    ...overrides,
-  };
-}
-
-/**
- * One page in the shape the Missing tab's page route answers, with `overrides` applied: a single
- * page holding the cards it is given.
- *
- * Every member `MissingPageView` declares in `wire/openapi.json` is present, for the reason
- * `missingCard` gives.
- */
-export function missingPage(overrides = {}) {
-  const cards = overrides.cards ?? [];
-  return {
-    cards,
-    catalogueSize: cards.length,
-    instanceCatalogueCount: 0,
-    providerCatalogueCount: null,
-    excludedCount: 0,
-    unmatchedVideos: null,
-    refusal: "none",
-    facets: [],
-    providerName: null,
-    ...overrides,
-  };
-}
 
 /** This installation's own callback secret, as the page offers it for a webhook's header. */
 export async function callbackSecret(api) {
@@ -296,9 +255,14 @@ const SETTLED_JOB_STATES = ["completed", "failed", "cancelled"];
 
 /**
  * Follows one enqueued run through the extension's own status route until it settles, and insists
- * it completed without a fault.
+ * it ended as `ends` names: "completed", "failed" or "cancelled".
  */
-export async function followJob(api, jobId, label, { timeoutMs = JOB_BUDGET_MS } = {}) {
+export async function followJob(
+  api,
+  jobId,
+  label,
+  { ends = "completed", timeoutMs = JOB_BUDGET_MS } = {},
+) {
   const { settled, value, note } = await attemptUntil(
     async (_signal, record) => {
       const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
@@ -311,8 +275,7 @@ export async function followJob(api, jobId, label, { timeoutMs = JOB_BUDGET_MS }
     settled,
     `${label} never settled within ${String(timeoutMs)}ms; its status route last answered ${note}`,
   ).toBe(true);
-  expect(value.error ?? null, `${label} faulted: ${String(value.error)}`).toBeNull();
-  expect(value.status, `${label} did not complete: ${JSON.stringify(value)}`).toBe("completed");
+  expect(value.status, `${label} ended otherwise: ${JSON.stringify(value)}`).toBe(ends);
   return value;
 }
 

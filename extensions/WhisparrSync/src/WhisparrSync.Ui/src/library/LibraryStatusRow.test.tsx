@@ -6,8 +6,10 @@ import { useState } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { type HostCall, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { errorAnswer, type HostCall, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
+import { FULL_ACCESS, libraryStatus, permissionDenial } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
+import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import { FILE_MARKER, NOT_LINKED_MARKER } from "../common/ui/stateVocabularyLogic";
 import {
@@ -20,12 +22,7 @@ import {
   TRY_AGAIN,
   WHISPARR_LOGO_NAME,
 } from "../common/ui/copy";
-import type {
-  LibraryCardKind,
-  LibraryCardReading,
-  LibraryStatusRefusalKind,
-  LibraryStatusView,
-} from "../wire";
+import type { LibraryCardKind, LibraryCardReading, LibraryStatusRefusalKind } from "../wire";
 
 import { WhisparrStudioCardBadge, WhisparrVideoCardBadge } from "./CardStatusBadge";
 import { cardStatusSettled, requestCardStatus } from "./cardStatusStore";
@@ -52,17 +49,15 @@ function showBadges(): void {
 }
 
 function answering(
-  readings: (LibraryCardReading | null)[],
+  readings: (Sent<LibraryCardReading> | null)[],
   refusal: LibraryStatusRefusalKind = "none",
 ): void {
   onRoute("POST", "library/video/status", (call) =>
-    jsonResponse({
-      kind: "video",
+    libraryStatus({
       rows: idsIn(call).map((coveId, index) => ({ coveId, reading: readings[index] ?? null })),
       refusal,
-      moreNotAnswered: false,
       source: "stashDb",
-    } satisfies LibraryStatusView),
+    }),
   );
 }
 
@@ -74,7 +69,7 @@ async function answered(kind: LibraryCardKind, coveIds: number[]): Promise<void>
 
 // The row and the cards are mounted together, as the host mounts them.
 async function pageOf(
-  readings: (LibraryCardReading | null)[],
+  readings: (Sent<LibraryCardReading> | null)[],
   refusal: LibraryStatusRefusalKind = "none",
 ): Promise<void> {
   answering(readings, refusal);
@@ -111,10 +106,10 @@ test("the row counts the cards on the page and names what it counted", async () 
   showBadges();
 
   await pageOf([
-    { state: "monitored" },
-    { state: "monitored" },
-    { state: "unmonitored" },
-    { state: "notAdded" },
+    { state: "monitored", inLibrary: false },
+    { state: "monitored", inLibrary: false },
+    { state: "unmonitored", inLibrary: false },
+    { state: "notAdded", inLibrary: false },
   ]);
 
   expect(rowText()).toContain(`2${STATE_MONITORED}`);
@@ -129,7 +124,7 @@ test.each([
   [{ perPage: 0 }, "On screen"],
 ])("the row says which cards its counts cover, for the filter %o", async (filter, scope) => {
   showBadges();
-  answering([{ state: "monitored" }]);
+  answering([{ state: "monitored", inLibrary: false }]);
 
   render(
     withQueryClient(
@@ -148,14 +143,14 @@ test.each([
 test("the row asks for nothing of its own", async () => {
   showBadges();
 
-  await pageOf([{ state: "monitored" }]);
+  await pageOf([{ state: "monitored", inLibrary: false }]);
 
   // One request for the whole page, which is the badges' own. A second would be the row asking.
   expect(hostCalls).toHaveLength(1);
 });
 
 test("the row is absent until a reader asks for the status", async () => {
-  await pageOf([{ state: "monitored" }]);
+  await pageOf([{ state: "monitored", inLibrary: false }]);
   // Registered in the same tick as the page, so a registration from its card would fold into this
   // request.
   let release = (): void => undefined;
@@ -227,12 +222,15 @@ test.each([
 // read from it and sends nothing to Whisparr, so the setup is read again first.
 test("a page Whisparr could not be reached for is read again from the row once Whisparr is back", async () => {
   const user = userEvent.setup();
-  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings: true });
+  onRoute("GET", "access", FULL_ACCESS);
   showBadges();
   await pageOf([null, null], "instanceUnreachable");
 
   answerSetupReadAgain();
-  answering([{ state: "monitored" }, { state: "notAdded" }]);
+  answering([
+    { state: "monitored", inLibrary: false },
+    { state: "notAdded", inLibrary: false },
+  ]);
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   await waitFor(() => {
@@ -267,7 +265,7 @@ test("a page whose status request failed says so on the row and offers to read i
   );
 
   answerSetupReadAgain();
-  answering([{ state: "monitored" }]);
+  answering([{ state: "monitored", inLibrary: false }]);
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   await waitFor(() => {
@@ -280,13 +278,11 @@ test("a page read only in part states why beside its figures, and blames no ID f
   showBadges();
   onRoute("POST", "library/video/status", (call) =>
     idsIn(call).includes(1)
-      ? jsonResponse({
-          kind: "video",
-          rows: [{ coveId: 1, reading: { state: "monitored" } }],
-          refusal: "none",
+      ? libraryStatus({
+          rows: [{ coveId: 1, reading: { state: "monitored", inLibrary: false } }],
           moreNotAnswered: true,
           source: "stashDb",
-        } satisfies LibraryStatusView)
+        })
       : Promise.reject(new Error("nothing answered")),
   );
   render(
@@ -308,7 +304,10 @@ test("a page read only in part states why beside its figures, and blames no ID f
   expect(announced()).toContain("Cove could not read the Whisparr status.");
 
   answerSetupReadAgain();
-  answering([{ state: "monitored" }, { state: "notAdded" }]);
+  answering([
+    { state: "monitored", inLibrary: false },
+    { state: "notAdded", inLibrary: false },
+  ]);
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   await waitFor(() => {
@@ -320,7 +319,13 @@ test("a page read only in part states why beside its figures, and blames no ID f
 test("a page Whisparr stopped answering part way through counts no card as Unknown", async () => {
   showBadges();
 
-  await pageOf([{ state: "monitored" }, { state: "statusUnknown" }], "instanceUnreachable");
+  await pageOf(
+    [
+      { state: "monitored", inLibrary: false },
+      { state: "statusUnknown", inLibrary: null },
+    ],
+    "instanceUnreachable",
+  );
 
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(screen.getByRole("region", { name: "Cove could not reach Whisparr" })).toBeDefined();
@@ -330,9 +335,7 @@ test("a page Whisparr stopped answering part way through counts no card as Unkno
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a page whose status read was refused for want of the Videos view permission says so and offers nothing to press", async () => {
   showBadges();
-  onRoute("POST", "library/video/status", () =>
-    jsonResponse({ title: "Forbidden", status: 403 }, 403),
-  );
+  onRoute("POST", "library/video/status", errorAnswer(403, permissionDenial("videos.read")));
   render(
     withQueryClient(
       <div>
@@ -391,13 +394,11 @@ test("a refused page left behind does not hide another kind's Not linked page", 
   cleanup();
 
   onRoute("POST", "library/studio/status", (call) =>
-    jsonResponse({
+    libraryStatus({
       kind: "studio",
       rows: idsIn(call).map((coveId) => ({ coveId, reading: null })),
-      refusal: "none",
-      moreNotAnswered: false,
       source: "stashDb",
-    } satisfies LibraryStatusView),
+    }),
   );
   render(
     withQueryClient(
@@ -417,7 +418,10 @@ test("a refused page left behind does not hide another kind's Not linked page", 
 test("cards the instance answered nothing usable for are counted as unknown, not as absent", async () => {
   showBadges();
 
-  await pageOf([{ state: "statusUnknown" }, { state: "statusUnknown" }]);
+  await pageOf([
+    { state: "statusUnknown", inLibrary: null },
+    { state: "statusUnknown", inLibrary: null },
+  ]);
 
   expect(rowText()).toContain(`2${STATE_STATUS_UNKNOWN}`);
   expect(rowText()).not.toContain(STATE_NOT_ADDED);
@@ -497,7 +501,7 @@ test("a group with no status on its cards says where the status shows, not to se
 // on the studio path carries either, so a figure there would claim something never asked.
 test("the studio row draws no file and no Excluded figure, because no studio answer carries either", async () => {
   onRoute("POST", "library/studio/status", (call) =>
-    jsonResponse({
+    libraryStatus({
       kind: "studio",
       rows: idsIn(call).map((coveId) => ({
         coveId,
@@ -505,7 +509,7 @@ test("the studio row draws no file and no Excluded figure, because no studio ans
       })),
       refusal: "none",
       moreNotAnswered: false,
-    } satisfies LibraryStatusView),
+    }),
   );
   showBadges();
 
@@ -531,7 +535,7 @@ test("the row counts the cards nothing could be asked about, and the figure open
   const user = userEvent.setup();
   showBadges();
 
-  await pageOf([{ state: "monitored" }, null, null]);
+  await pageOf([{ state: "monitored", inLibrary: false }, null, null]);
 
   const figure = screen.getByRole("button", { name: /^2\s*No usable ID$/ });
   const help =
@@ -553,11 +557,11 @@ test("the figures account for every card on the page", async () => {
   showBadges();
 
   await pageOf([
-    { state: "monitored" },
-    { state: "unmonitored" },
-    { state: "notAdded" },
-    { state: "excluded" },
-    { state: "statusUnknown" },
+    { state: "monitored", inLibrary: false },
+    { state: "unmonitored", inLibrary: false },
+    { state: "notAdded", inLibrary: false },
+    { state: "excluded", inLibrary: false },
+    { state: "statusUnknown", inLibrary: null },
     null,
   ]);
 
@@ -594,15 +598,12 @@ test("the row says it is still counting, holds the figures back and announces on
 
   onRoute("POST", "library/video/status", async (call) => {
     if (!idsIn(call).includes(1)) await held;
-    return jsonResponse({
-      kind: "video",
+    return libraryStatus({
       rows: idsIn(call).map((coveId) => ({
         coveId,
         reading: { state: "monitored", inLibrary: false },
       })),
-      refusal: "none",
-      moreNotAnswered: false,
-    } satisfies LibraryStatusView);
+    });
   });
 
   function Harness() {

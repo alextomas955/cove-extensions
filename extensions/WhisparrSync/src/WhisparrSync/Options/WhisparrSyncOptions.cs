@@ -135,6 +135,9 @@ public sealed record WhisparrSyncConnection
     /// <summary>When a library run last finished against this instance, or null while none has.</summary>
     /// <remarks>A run that was cancelled or reached no instance does not move it.</remarks>
     public DateTimeOffset? LastLibrarySyncAtUtc { get; init; }
+
+    /// <summary>What the reader chose for every add, or null while nothing is chosen.</summary>
+    public ChosenAddValues? ChosenAddValues { get; init; }
 }
 
 /// <summary>What the connected instance answered about the folders it holds.</summary>

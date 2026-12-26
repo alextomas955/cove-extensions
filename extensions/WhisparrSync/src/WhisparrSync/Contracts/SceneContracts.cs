@@ -44,6 +44,9 @@ public enum SceneRefusalKind
     /// <summary>The instance answered, and would not do it.</summary>
     InstanceRefused,
 
+    /// <summary>The instance answered with more than one read of it holds.</summary>
+    AnswerTooLargeToRead,
+
     /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
     /// <remarks>
     /// A stop taken before anything is sent. A profile id of zero would leave the scene monitored
@@ -68,6 +71,15 @@ public enum SceneRefusalKind
     /// is a folder mapping rather than a Whisparr setting.
     /// </remarks>
     NoAgreedRootForThisEntity,
+
+    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
+    NoRootFolderInThisLibraryPath,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
+    ChosenQualityProfileGone,
+
+    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
+    ChosenRootFolderGone,
 
     /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
     /// <remarks>
@@ -167,9 +179,13 @@ public sealed record SceneBatchRequest(
 /// did not confirm. It says nothing about a download: no answer here reports a file, a release or a
 /// queue.
 /// </para>
+/// <para>
+/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
+/// folder, that the instance no longer has. It is null beside every other refusal.
+/// </para>
 /// </remarks>
 public sealed record SceneActionResult(
-    SceneRefusalKind Refusal, bool SearchIsWithWhisparr);
+    SceneRefusalKind Refusal, bool SearchIsWithWhisparr, string? GoneChoice = null);
 
 /// <summary>What the connected instance holds for one scene, as its own tab reads it.</summary>
 /// <remarks>

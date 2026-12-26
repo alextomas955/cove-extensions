@@ -189,7 +189,7 @@ public sealed class SetupReadingHoldTests
 
         var inFlight = ReadAsync(host);
         await entered;
-        await host.PutAsync<WhisparrSyncSettingsView>("settings", new { linkAfterScan = true });
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { linkAfterScan = true });
         release();
 
         Assert.True((await inFlight).Ready);

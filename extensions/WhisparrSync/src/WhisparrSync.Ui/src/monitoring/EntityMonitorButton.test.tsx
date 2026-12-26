@@ -3,15 +3,27 @@ import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, hostCalls, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  callsTo,
+  errorAnswer,
+  hostCalls,
+  neverAnswers,
+  onRoute,
+  resetHost,
+  type RouteAnswer,
+} from "../common/lib/testHost";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import {
-  answerSetup,
-  answerSetupReadAgain,
-  createSetupQueryClient,
+  jobStatus,
+  missingPage,
+  monitoringRefused,
+  monitoringView,
+  permissionDenial,
   SETUP_READY,
   setupFailing,
-} from "../common/lib/testSetup";
+} from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
+import { answerSetup, answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import {
   ACTION_ADD_ALL_MISSING,
   ACTION_REFLECT_OWNED,
@@ -25,8 +37,8 @@ import {
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
+  type AddAllMissingEnqueued,
   type BulkJobState,
-  type EntityMonitoringView,
 } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 
@@ -34,49 +46,45 @@ vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 // Each answer is a function called at request time, not a promise created ahead of one. A promise
 // that settles before anything reads it is reported as unhandled.
-type Answer = () => Promise<Response>;
-let readAnswer: Answer;
-let actionAnswer: Answer;
+type Answer<Given> = () => Given | Promise<Given>;
+let readAnswer: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
+let changeAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/monitor">>;
+let jobAnswer: Answer<RouteAnswer<"POST", "entity/studio/1/add-all-missing">>;
 
-const ENTITIES_MOUNTED = ["studio/1", "studio/42", "performer/1", "performer/7", "performer/42"];
-const VERBS = [
-  "monitor",
-  "unmonitor",
-  "scope",
-  "search-all-monitored",
-  "reflect-owned",
-  "add-all-missing",
-];
+const ENTITIES_MOUNTED = [
+  "studio/1",
+  "studio/42",
+  "performer/1",
+  "performer/7",
+  "performer/42",
+] as const;
+const CHANGES = ["monitor", "unmonitor", "scope", "search-all-monitored"] as const;
+const JOBS = ["reflect-owned", "add-all-missing"] as const;
+
+const STARTED: Sent<AddAllMissingEnqueued> = {
+  jobId: "job-1",
+  refusal: "none",
+  goneChoice: null,
+};
+const DECLINED: Sent<AddAllMissingEnqueued> = {
+  jobId: null,
+  refusal: "instanceRefused",
+  goneChoice: null,
+};
 
 beforeEach(() => {
   resetHost();
-  readAnswer = () => jsonResponse(view());
-  actionAnswer = () => jsonResponse({ refusal: "none" });
+  readAnswer = () => monitoringView();
+  changeAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
+  jobAnswer = () => STARTED;
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => readAnswer());
-    for (const verb of VERBS) onRoute("POST", `entity/${entity}/${verb}`, () => actionAnswer());
+    for (const verb of CHANGES) onRoute("POST", `entity/${entity}/${verb}`, () => changeAnswer());
+    for (const verb of JOBS) onRoute("POST", `entity/${entity}/${verb}`, () => jobAnswer());
   }
 });
 
 afterEach(cleanup);
-
-function view(overrides: Partial<EntityMonitoringView> = {}): EntityMonitoringView {
-  return {
-    kind: "studio",
-    present: true,
-    monitored: false,
-    refusal: "none",
-    scope: null,
-    source: null,
-    ...overrides,
-  };
-}
-
-// A read or an action that never settles, which is the frame under test.
-const NEVER: Answer = () =>
-  new Promise(() => {
-    // intentionally never resolved
-  });
 
 function studio(id: number) {
   return withQueryClient(<WhisparrStudioActions studio={{ id }} />, createSetupQueryClient());
@@ -155,21 +163,6 @@ function reads(): number {
     .length;
 }
 
-function jobStatus(status: BulkJobState, summary: string | null = null) {
-  return {
-    id: "job-1",
-    status,
-    progress: 0,
-    subTask: null,
-    error: null,
-    summary,
-    entitiesTotal: null,
-    entitiesApplied: null,
-    entitiesRefused: null,
-    entitiesPassedOver: null,
-  };
-}
-
 async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await answered();
   await user.click(control());
@@ -177,7 +170,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void>
 
 test("the first frame shows a spinner and says what it waits for, and cannot be pressed", async () => {
   const user = userEvent.setup();
-  readAnswer = NEVER;
+  readAnswer = neverAnswers;
 
   render(studio(1));
 
@@ -191,7 +184,7 @@ test("the first frame shows a spinner and says what it waits for, and cannot be 
 });
 
 test("a read answering not-monitored paints the mark and no tick", async () => {
-  readAnswer = () => jsonResponse(view({ present: false }));
+  readAnswer = () => monitoringView({ present: false });
   render(studio(1));
   await answered();
 
@@ -209,7 +202,7 @@ test("an entity Whisparr has and does not monitor is named apart from one it doe
 });
 
 test("the monitored state is a border and a tick, and no accent fill on the control itself", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true }));
+  readAnswer = () => monitoringView({ monitored: true });
 
   render(studio(1));
   const button = await screen.findByRole("button", { name: WHISPARR_MONITORED });
@@ -230,7 +223,7 @@ test.each([
   ["futureScenes", "Whisparr: Monitored, new releases"],
   ["allScenes", "Whisparr: Monitored, all scenes"],
 ] as const)("a studio monitored at %s is named with its scope", async (scope, name) => {
-  readAnswer = () => jsonResponse(view({ monitored: true, scope }));
+  readAnswer = () => monitoringView({ monitored: true, scope });
 
   render(studio(1));
 
@@ -257,7 +250,7 @@ test("a failed read names no state, draws the mark with no tick, and its press o
   expect(posted()).toEqual([]);
 
   answerSetupReadAgain();
-  readAnswer = () => jsonResponse(view());
+  readAnswer = () => monitoringView();
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   expect(
@@ -277,7 +270,7 @@ test("a failed read names no state, draws the mark with no tick, and its press o
 // Reading again needs the same permission the refused read needed, so it would be refused too.
 test("a read refused for want of the Videos view permission says so and offers nothing to press", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse({ title: "Forbidden", status: 403 }, 403);
+  readAnswer = () => errorAnswer(403, permissionDenial("videos.read"));
 
   render(studio(1));
   await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
@@ -305,7 +298,7 @@ test.each([
     "entity/performer/7/monitoring",
   ],
 ])("the %s control reads the mounted entity's monitoring once", async (_kind, node, route) => {
-  readAnswer = () => jsonResponse(view({ kind: _kind === "studio" ? "studio" : "performer" }));
+  readAnswer = () => monitoringView({ kind: _kind === "studio" ? "studio" : "performer" });
 
   render(node());
   await answered();
@@ -368,7 +361,7 @@ test("on a narrow window the menu starts inside the window's left edge", async (
 test("the menu of an entity Whisparr holds offers its Whisparr page as a link in a new tab", async () => {
   const user = userEvent.setup();
   readAnswer = () =>
-    jsonResponse(view({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" }));
+    monitoringView({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" });
   render(studio(42));
   await answered();
 
@@ -384,7 +377,7 @@ test("the menu of an entity Whisparr holds offers its Whisparr page as a link in
 test("choosing Open in Whisparr closes the menu", async () => {
   const user = userEvent.setup();
   readAnswer = () =>
-    jsonResponse(view({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" }));
+    monitoringView({ whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4" });
   render(studio(42));
   await answered();
   await user.click(control());
@@ -397,7 +390,7 @@ test("choosing Open in Whisparr closes the menu", async () => {
 
 test("the menu of an entity Whisparr does not hold offers no Whisparr page", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ present: false, whisparrUrl: null }));
+  readAnswer = () => monitoringView({ present: false, whisparrUrl: null });
   render(studio(42));
   await answered();
 
@@ -439,8 +432,8 @@ test("the menu states what Whisparr has beside its heading", async () => {
 
 test("while Whisparr has not answered a press, a line under the closed menu says Cove is waiting", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = NEVER;
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = neverAnswers;
   render(studio(1));
 
   await pressReflectOwned(user);
@@ -451,11 +444,11 @@ test("while Whisparr has not answered a press, a line under the closed menu says
 
 test("Unmonitor keeps the menu open, with its result and the rows for the new state", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
   render(studio(1));
   await openMenu(user);
-  actionAnswer = () => jsonResponse(view());
-  readAnswer = () => jsonResponse(view());
+  changeAnswer = () => monitoringView();
+  readAnswer = () => monitoringView();
 
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
 
@@ -468,7 +461,7 @@ test("Unmonitor keeps the menu open, with its result and the rows for the new st
 
 test("pressing All Scenes again asks and sends it, so a job that stopped can be repeated", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
   render(studio(1));
   await openMenu(user);
 
@@ -480,7 +473,7 @@ test("pressing All Scenes again asks and sends it, so a job that stopped can be 
 
 test("pressing New Releases while it is selected sends nothing and asks nothing", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+  readAnswer = () => monitoringView({ monitored: true, scope: "futureScenes" });
   render(studio(1));
   await openMenu(user);
 
@@ -493,8 +486,8 @@ test("pressing New Releases while it is selected sends nothing and asks nothing"
 
 test("an item already on its way is not pressable again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = NEVER;
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = neverAnswers;
   render(studio(1));
   await openMenu(user);
 
@@ -513,7 +506,7 @@ test("an item already on its way is not pressable again", async () => {
 
 test("each verb posts its own route rather than the monitor one", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
+  readAnswer = () => monitoringView({ monitored: true });
   render(studio(1));
   await openMenu(user);
 
@@ -533,8 +526,8 @@ test("each verb posts its own route rather than the monitor one", async () => {
 
 test("add all missing is pressed at its own route", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
   render(studio(1));
   await openMenu(user);
 
@@ -551,7 +544,7 @@ test("a failed setup check disables every row and states the reason above them",
     reason: "hardLinksOff",
     agreement: null,
   });
-  readAnswer = () => jsonResponse(view({ monitored: true }));
+  readAnswer = () => monitoringView({ monitored: true });
   render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(failing)),
   );
@@ -594,7 +587,7 @@ test.each([
       reason: "hardLinksOff",
       agreement: null,
     });
-    readAnswer = () => jsonResponse(view({ monitored: true }));
+    readAnswer = () => monitoringView({ monitored: true });
     render(
       withQueryClient(
         <WhisparrStudioActions studio={{ id: 1 }} />,
@@ -618,7 +611,7 @@ const NEEDS_CONFIGURE =
   "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
 
 function studioForReader(scope: "futureScenes" | "allScenes" | null) {
-  readAnswer = () => jsonResponse(view({ monitored: scope !== null, scope }));
+  readAnswer = () => monitoringView({ monitored: scope !== null, scope });
   return withQueryClient(
     <WhisparrStudioActions studio={{ id: 1 }} />,
     createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false, canOpenSettings: false }),
@@ -639,8 +632,8 @@ test("an account that cannot configure extensions reads the scope and is offered
 
 test("a press Cove refuses for want of a permission names it and offers no Try again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ code: "FORBIDDEN", missing: ["extensions.configure"] }, 403);
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => errorAnswer(403, permissionDenial("extensions.configure"));
   onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
   render(studio(1));
 
@@ -661,8 +654,8 @@ async function pressReflectOwned(user: ReturnType<typeof userEvent.setup>): Prom
 
 test("an action the server answered and refused states the reason, until the next gesture", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => DECLINED;
   render(studio(1));
 
   await pressReflectOwned(user);
@@ -672,7 +665,7 @@ test("an action the server answered and refused states the reason, until the nex
   });
   expect(posted()).toEqual(["entity/studio/1/reflect-owned"]);
 
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  jobAnswer = () => STARTED;
   await pressReflectOwned(user);
 
   await waitFor(() => {
@@ -685,8 +678,8 @@ test.each([
   ["running", "The job is running. Its result is in Settings → Operations → Jobs."],
 ] as const)("a %s job the action started is stated while it goes on", async (state, sentence) => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
   onRoute("GET", "job-status/job-1", jobStatus(state));
   render(studio(1));
 
@@ -701,7 +694,7 @@ test.each([
 // left.
 test("a scope change that started no run states the scope it left", async () => {
   const user = userEvent.setup();
-  actionAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+  changeAnswer = () => monitoringView({ monitored: true, scope: "futureScenes" });
   render(studio(1));
   await openMenu(user);
 
@@ -724,11 +717,11 @@ async function pressScope(label: string, user: ReturnType<typeof userEvent.setup
 // The change can reach Whisparr although its answer never reaches the browser.
 test("a press that got no answer has the state read again, and states no failure over the state it asked for", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
   render(studio(1));
   await openMenu(user);
-  actionAnswer = () => {
-    readAnswer = () => jsonResponse(view());
+  changeAnswer = () => {
+    readAnswer = () => monitoringView();
     return Promise.reject(new Error("the connection dropped"));
   };
 
@@ -742,8 +735,8 @@ test("a press that got no answer has the state read again, and states no failure
 // The connection can drop after Whisparr takes the change and before Cove starts the job.
 test("All Scenes that got no answer states the failure over the state it asked for", async () => {
   const user = userEvent.setup();
-  actionAnswer = () => {
-    readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  changeAnswer = () => {
+    readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
     return Promise.reject(new Error("the connection dropped"));
   };
   render(studio(1));
@@ -758,8 +751,8 @@ test("All Scenes that got no answer states the failure over the state it asked f
 
 test("a press that got no answer keeps its failure while the state is not the one it asked for", async () => {
   const user = userEvent.setup();
-  actionAnswer = () => {
-    readAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+  changeAnswer = () => {
+    readAnswer = () => monitoringView({ monitored: true, scope: "futureScenes" });
     return Promise.reject(new Error("the connection dropped"));
   };
   render(studio(1));
@@ -775,8 +768,8 @@ test("a press that got no answer keeps its failure while the state is not the on
 // The state was there before the press, so it does not show that the job was started again.
 test("a second press on All Scenes that got no answer states the failure", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
-  actionAnswer = () => Promise.reject(new Error("the connection dropped"));
+  readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
+  changeAnswer = () => Promise.reject(new Error("the connection dropped"));
   render(studio(1));
   await openMenu(user);
 
@@ -792,11 +785,11 @@ test("a second press on All Scenes that got no answer states the failure", async
 
 test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored studio", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
   render(studio(1));
   await openMenu(user);
-  actionAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
-  readAnswer = () => jsonResponse(view());
+  changeAnswer = () => monitoringRefused("didNotReachWhisparr");
+  readAnswer = () => monitoringView();
 
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
 
@@ -808,9 +801,9 @@ test("Unmonitor whose answer Whisparr lost states no failure over an unmonitored
 // Monitor links files after Whisparr answers, so without that answer they are not linked.
 test("Monitor whose answer Whisparr lost still says so over a monitored studio", async () => {
   const user = userEvent.setup();
-  actionAnswer = () => {
-    readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
-    return jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+  changeAnswer = () => {
+    readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
+    return monitoringRefused("didNotReachWhisparr");
   };
   render(studio(1));
 
@@ -826,18 +819,22 @@ test("Monitor whose answer Whisparr lost still says so over a monitored studio",
 test.each([
   [
     "stopped",
-    jobStatus("failed"),
-    "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
+    jobStatus("cancelled", { summary: "2 files linked, then stopped." }),
+    "2 files linked, then stopped.",
+  ],
+  [
+    "failed with no summary",
+    jobStatus("failed", { error: "Whisparr stopped answering." }),
+    "Whisparr stopped answering.",
   ],
   [
     "left files unlinked",
-    { ...jobStatus("completed", "No files were linked."), entitiesRefused: 1 },
+    jobStatus("completed", { summary: "No files were linked.", entitiesRefused: 1 }),
     "No files were linked.",
   ],
 ])("a job started by Monitor that %s says so", async (_named, status, sentence) => {
   const user = userEvent.setup();
-  actionAnswer = () =>
-    jsonResponse({ ...view({ monitored: true, scope: "allScenes" }), jobId: "job-1" });
+  changeAnswer = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
   onRoute("GET", "job-status/job-1", status);
   render(studio(1));
   await openMenu(user);
@@ -852,9 +849,8 @@ test.each([
 
 test("a job started by Monitor that succeeds leaves the line about the change", async () => {
   const user = userEvent.setup();
-  actionAnswer = () =>
-    jsonResponse({ ...view({ monitored: true, scope: "allScenes" }), jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("completed", "2 files linked."));
+  changeAnswer = () => monitoringView({ monitored: true, scope: "allScenes", jobId: "job-1" });
+  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: "2 files linked." }));
   render(studio(1));
   await openMenu(user);
 
@@ -870,12 +866,12 @@ test("a job started by Monitor that succeeds leaves the line about the change", 
 
 test("a run is followed to its end through a status read that got no answer", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
   onRoute("GET", "job-status/job-1", () =>
     callsTo("GET", "job-status/job-1").length === 1
       ? Promise.reject(new Error("the connection dropped"))
-      : jsonResponse(jobStatus("completed", "2 linked, 0 refused.")),
+      : jobStatus("completed", { summary: "2 linked, 0 refused." }),
   );
   render(studio(1));
 
@@ -889,9 +885,9 @@ test("a run is followed to its end through a status read that got no answer", as
 
 test("a run whose status cannot be read any more has the entity read again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", () => jsonResponse(null, 404));
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
+  onRoute("GET", "job-status/job-1", errorAnswer(404));
   render(studio(1));
 
   await pressReflectOwned(user);
@@ -904,9 +900,9 @@ test("a run whose status cannot be read any more has the entity read again", asy
 
 test("a run that completed states its own result line and reads the entity again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", jobStatus("completed", "2 linked, 0 refused."));
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
+  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: "2 linked, 0 refused." }));
   render(studio(1));
 
   await pressReflectOwned(user);
@@ -919,11 +915,11 @@ test("a run that completed states its own result line and reads the entity again
 
 test.each([
   ["a failure", () => Promise.reject(new Error("nothing answered")), NOT_FINISHED],
-  ["a refused action", () => jsonResponse({ jobId: null, refusal: "instanceRefused" }), REFUSED],
+  ["a refused action", () => DECLINED, REFUSED],
 ])("%s notice appears exactly once whichever way the menu is", async (_named, answer, sentence) => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = answer;
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = answer;
   render(studio(1));
 
   await pressReflectOwned(user);
@@ -958,8 +954,8 @@ test.each([
   ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
 ])("the notice beneath the closed control goes at %s", async (_named, dismiss) => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => DECLINED;
   render(studio(1));
   await pressReflectOwned(user);
   await waitFor(() => {
@@ -973,10 +969,10 @@ test.each([
 
 test("a job that stops after its running notice was dismissed still says so", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
   let state: BulkJobState = "running";
-  onRoute("GET", "job-status/job-1", () => jsonResponse(jobStatus(state)));
+  onRoute("GET", "job-status/job-1", () => jobStatus(state));
   render(studio(1));
   await pressReflectOwned(user);
   await waitFor(() => {
@@ -987,7 +983,7 @@ test("a job that stops after its running notice was dismissed still says so", as
 
   await user.click(document.body);
   expect(notices()).toEqual([]);
-  state = "failed";
+  state = "cancelled";
 
   await waitFor(
     () => {
@@ -1001,7 +997,7 @@ test("a job that stops after its running notice was dismissed still says so", as
 
 test("a press refused for no quality profile keeps its reason after the read back", async () => {
   const user = userEvent.setup();
-  actionAnswer = () => jsonResponse(view({ refusal: "noQualityProfile" }));
+  changeAnswer = () => monitoringRefused("noQualityProfile");
   render(studio(1));
   await openMenu(user);
 
@@ -1016,11 +1012,29 @@ test("a press refused for no quality profile keeps its reason after the read bac
   expect(notices()).toEqual([INSTANCE_OFFERS_NO_QUALITY_PROFILE]);
 });
 
+test("a press refused because the chosen root folder is gone names that folder", async () => {
+  const user = userEvent.setup();
+  changeAnswer = () =>
+    monitoringView({ present: null, refusal: "chosenRootFolderGone", goneChoice: "/data/media" });
+  render(studio(1));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES }));
+  await confirm(SCOPE_FUTURE_SCENES, user);
+
+  await waitFor(() => {
+    expect(notices()).toEqual([
+      "/data/media is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+    ]);
+  });
+  await answered();
+});
+
 // The answer that is not an entity view, so the refusal is read off a second route's own type.
 test("a refused add all missing states the reason, on an answer carrying no view at all", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: null, refusal: "instanceRefused" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => DECLINED;
   render(studio(1));
   await openMenu(user);
 
@@ -1033,7 +1047,7 @@ test("a refused add all missing states the reason, on an answer carrying no view
 });
 
 test("nothing pressed at all leaves no notice anywhere in the document", async () => {
-  readAnswer = () => jsonResponse(view({ monitored: true }));
+  readAnswer = () => monitoringView({ monitored: true });
   render(studio(1));
   await answered();
 
@@ -1044,7 +1058,7 @@ test("nothing pressed at all leaves no notice anywhere in the document", async (
 // sentence would stand on the page with no gesture behind it.
 test("a read answering that the instance declined states that in the panel only", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ refusal: "instanceRefused" }));
+  readAnswer = () => monitoringRefused("instanceRefused");
   render(studio(1));
   await answered();
 
@@ -1060,7 +1074,7 @@ test("a read answering that the instance declined states that in the panel only"
 
 test("with nothing connected the control opens only the sentence that links to the settings tab", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ present: null, refusal: "notConfigured" }));
+  readAnswer = () => monitoringRefused("notConfigured");
   render(
     withQueryClient(
       <WhisparrStudioActions studio={{ id: 1 }} />,
@@ -1098,13 +1112,13 @@ test.each([
   // Whisparr was never asked, so the control does not call its state unknown.
   [
     "found no ID from the instance's source",
-    view({ refusal: "noIdentityInThisNamespace", source: "stashDb" }),
+    monitoringRefused("noIdentityInThisNamespace", "stashDb"),
     "Whisparr: No usable ID",
     'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.',
   ],
   [
     "found IDs that disagree",
-    view({ refusal: "severalIdentitiesInThisNamespace", source: "stashDb" }),
+    monitoringRefused("severalIdentitiesInThisNamespace", "stashDb"),
     "Whisparr: No usable ID",
     'This studio has more than one StashDB ID. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
   ],
@@ -1112,7 +1126,7 @@ test.each([
   "a read that %s is named %s, and its press states why with nothing to choose",
   async (_named, answer, name, sentence) => {
     const user = userEvent.setup();
-    readAnswer = () => jsonResponse(answer);
+    readAnswer = () => answer;
     render(studio(1));
 
     const button = await screen.findByRole<HTMLButtonElement>("button", { name });
@@ -1131,7 +1145,7 @@ test.each([
 
 test("a read that did not reach Whisparr states it and offers to read again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+  readAnswer = () => monitoringRefused("didNotReachWhisparr");
   render(studio(1));
   await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
 
@@ -1139,7 +1153,7 @@ test("a read that did not reach Whisparr states it and offers to read again", as
   expect(within(askAgainPanel()).getAllByRole("button")).toHaveLength(1);
 
   answerSetupReadAgain();
-  readAnswer = () => jsonResponse(view());
+  readAnswer = () => monitoringView();
   await user.click(screen.getByRole("button", { name: TRY_AGAIN }));
 
   expect(
@@ -1159,13 +1173,13 @@ test("a read that did not reach Whisparr states it and offers to read again", as
 test("a read that did not reach Whisparr is asked again until Whisparr answers", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+    readAnswer = () => monitoringRefused("didNotReachWhisparr");
     render(studio(1));
     await screen.findByRole("button", {
       name: (name) => name.startsWith("Whisparr: Unknown"),
     });
 
-    readAnswer = () => jsonResponse(view());
+    readAnswer = () => monitoringView();
     await act(() => vi.advanceTimersByTimeAsync(5_000));
 
     expect(
@@ -1180,7 +1194,7 @@ test("a read that did not reach Whisparr is asked again until Whisparr answers",
 test("a read that keeps not reaching Whisparr is asked a bounded number of times, then left", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   try {
-    readAnswer = () => jsonResponse(view({ refusal: "didNotReachWhisparr" }));
+    readAnswer = () => monitoringRefused("didNotReachWhisparr");
     render(studio(1));
     await screen.findByRole("button", {
       name: (name) => name.startsWith("Whisparr: Unknown"),
@@ -1274,8 +1288,8 @@ test("a setup reading whose key was turned down is not read again", async () => 
 
 test("a read back that fails keeps the state it had on screen", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   render(studio(1));
   await openMenu(user);
@@ -1303,14 +1317,9 @@ test.each(PAGES)(
   "an action settling for a %s no longer on screen shows only when the reader comes back to it",
   async (kind, page) => {
     const user = userEvent.setup();
-    let settle: () => void = () => undefined;
-    actionAnswer = () =>
-      new Promise((resolve) => {
-        settle = () => {
-          resolve(jsonResponse({ jobId: null, refusal: "instanceRefused" }));
-        };
-      });
-    readAnswer = () => jsonResponse(view({ kind, monitored: true }));
+    const answer = Promise.withResolvers<Sent<AddAllMissingEnqueued>>();
+    jobAnswer = () => answer.promise;
+    readAnswer = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();
     const { rerender } = render(withQueryClient(page(1), client));
 
@@ -1324,7 +1333,7 @@ test.each(PAGES)(
     await answered();
 
     // The first entity's answer invalidates its own read, which is how its settling is observed.
-    settle();
+    answer.resolve(DECLINED);
     await waitFor(() => {
       expect(
         client.getQueryState(whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId: 1 } }))
@@ -1344,7 +1353,7 @@ test.each(PAGES)(
   "a confirmation opened for one %s does not stay open over another",
   async (kind, page) => {
     const user = userEvent.setup();
-    readAnswer = () => jsonResponse(view({ kind }));
+    readAnswer = () => monitoringView({ kind });
     const client = createSetupQueryClient();
     const { rerender } = render(withQueryClient(page(1), client));
     await openMenu(user);
@@ -1362,8 +1371,8 @@ test.each(PAGES)(
 // The Missing tab beside the control lists what the reader does not own, which every verb changes.
 test("an action that was carried out has the Missing tab of that entity alone read again", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true }));
-  actionAnswer = () => jsonResponse({ jobId: "job-1", refusal: "none" });
+  readAnswer = () => monitoringView({ monitored: true });
+  jobAnswer = () => STARTED;
   const client = createSetupQueryClient();
   const thisPage = whisparrSyncGetMissingPageQueryKey({
     path: { kind: "studio", coveId: 1 },
@@ -1373,8 +1382,8 @@ test("an action that was carried out has the Missing tab of that entity alone re
     path: { kind: "studio", coveId: 42 },
     query: { page: 1 },
   });
-  client.setQueryData(thisPage, {});
-  client.setQueryData(otherPage, {});
+  client.setQueryData(thisPage, missingPage());
+  client.setQueryData(otherPage, missingPage());
   render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
 
   await pressReflectOwned(user);
@@ -1388,7 +1397,7 @@ test("an action that was carried out has the Missing tab of that entity alone re
 // A performer has no narrower scope, so its confirmation names no way back to one.
 test("a performer's Monitor asks before it sends and says nothing about narrowing a scope", async () => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ kind: "performer" }));
+  readAnswer = () => monitoringView({ kind: "performer" });
   render(
     withQueryClient(<WhisparrPerformerActions performer={{ id: 7 }} />, createSetupQueryClient()),
   );
@@ -1458,7 +1467,7 @@ test.each([
   ],
 ])("%s asks before it sends, and a cancel sends nothing", async (label, message) => {
   const user = userEvent.setup();
-  readAnswer = () => jsonResponse(view({ monitored: true, scope: "allScenes" }));
+  readAnswer = () => monitoringView({ monitored: true, scope: "allScenes" });
   render(studio(42));
   await openMenu(user);
 
@@ -1477,7 +1486,7 @@ test.each([
 // The page can move the control with no scroll and no resize, such as when an image above it loads.
 test("an outcome is drawn beneath the control where it is now, not where it was at first", async () => {
   const user = userEvent.setup();
-  actionAnswer = () => jsonResponse(view({ monitored: true, scope: "futureScenes" }));
+  changeAnswer = () => monitoringView({ monitored: true, scope: "futureScenes" });
   render(studio(1));
   await openMenu(user);
   control().getBoundingClientRect = () => new DOMRect(400, 300, 40, 40);

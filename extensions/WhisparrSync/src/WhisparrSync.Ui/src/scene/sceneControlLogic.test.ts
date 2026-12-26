@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { SceneDetailView, SceneRefusalKind, WhisparrEntityState } from "../wire";
+import { sceneDetail } from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
 import { STATE_VOCABULARY } from "../common/ui/stateVocabularyLogic";
 import {
   callerMayNotReach,
   COULD_NOT_REACH_WHISPARR,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_INSTANCE_CONNECTED,
-  RUN_DID_NOT_FINISH,
-  RUN_FINISHED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
 } from "../common/ui/copy";
 import {
@@ -29,19 +30,9 @@ const EVERY_STATE = Object.keys(STATE_VOCABULARY) as WhisparrEntityState[];
 
 function view(
   state: WhisparrEntityState,
-  over: Partial<Omit<SceneDetailView, "state">> = {},
-): SceneDetailView {
-  return {
-    refusal: "none",
-    qualityName: null,
-    qualityProfileName: null,
-    cutoffName: null,
-    profileReadDidNotComplete: false,
-    source: null,
-    coveFileNotInWhisparr: false,
-    state,
-    ...over,
-  };
+  over: Partial<Omit<Sent<SceneDetailView>, "state">> = {},
+): Sent<SceneDetailView> {
+  return sceneDetail({ ...over, state });
 }
 
 const drawn = (answered: SceneDetailView) =>
@@ -168,6 +159,7 @@ function pressed(over: Partial<SceneActionOutcome> = {}): SceneActionOutcome {
     state: "statusUnknown",
     failed: false,
     refusal: null,
+    goneChoice: null,
     source: null,
     searchIsWithWhisparr: false,
     ...over,
@@ -210,9 +202,22 @@ describe("the line after a press", () => {
     ],
     ["didNotReachWhisparr", "Cove could not finish the change. Try again."],
     ["instanceRefused", INSTANCE_REFUSED],
+    ["answerTooLargeToRead", INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ],
     ["instanceOffersNoQualityProfile", INSTANCE_OFFERS_NO_QUALITY_PROFILE],
     ["instanceOffersNoRootFolder", INSTANCE_OFFERS_NO_ROOT_FOLDER],
     ["noAgreedRootForThisEntity", NO_AGREED_ROOT_FOR_THIS_ENTITY],
+    [
+      "noRootFolderInThisLibraryPath",
+      "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+    ],
+    [
+      "chosenQualityProfileGone",
+      "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+    ],
+    [
+      "chosenRootFolderGone",
+      "Any 1080p is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+    ],
     ["whisparrHasNoEntryForScene", null],
     ["whisparrAlreadyHoldsThisScene", null],
     ["whisparrIsNotMonitoringThisScene", null],
@@ -221,7 +226,7 @@ describe("the line after a press", () => {
     ["sceneIsAlreadyExcluded", null],
     ["sceneIsAlreadyInThatState", null],
   ])("states a %s refusal as %j", (refusal, sentence) => {
-    expect(actionLine(pressed({ refusal }))).toEqual(
+    expect(actionLine(pressed({ refusal, goneChoice: "Any 1080p" }))).toEqual(
       sentence === null ? null : { sentence, failed: true },
     );
   });
@@ -238,6 +243,9 @@ describe("the line after a press", () => {
 describe("what a read's own refusal states", () => {
   it("states the read sentence for a refusal a read can answer", () => {
     expect(sceneReadRefusal("didNotReachWhisparr", null)).toBe(COULD_NOT_REACH_WHISPARR);
+    expect(sceneReadRefusal("answerTooLargeToRead", null)).toBe(
+      INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
+    );
   });
 
   // A read changes nothing, so it cannot say that nothing was changed.
@@ -276,18 +284,17 @@ describe("the line after Link my file", () => {
     // The notice over the control says it.
     ["a run still going", { run: { state: "running" } }, null, false],
     [
-      "a run that finished with no summary",
-      { run: { state: "completed", summary: null } },
-      RUN_FINISHED,
+      "a run that linked the file",
+      { run: { state: "ended", tone: "info", line: "1 file linked." } },
+      "1 file linked.",
       false,
     ],
     [
-      "a run that finished with its summary",
-      { run: { state: "completed", summary: "1 linked." } },
-      "1 linked.",
-      false,
+      "a run that left the file unlinked",
+      { run: { state: "ended", tone: "problem", line: "No files were linked." } },
+      "No files were linked.",
+      true,
     ],
-    ["a run that stopped", { run: { state: "stopped" } }, RUN_DID_NOT_FINISH, true],
   ])("states %s", (_named, over, sentence, failed) => {
     expect(
       fileLinkLine({ failed: false, refusal: null, source: null, run: null, ...over }),

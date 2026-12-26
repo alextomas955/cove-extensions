@@ -78,7 +78,7 @@ public sealed class ReflectOwnedRouteTests
     // Setup can stop passing between the route and the run, so the run reads it again before it
     // sends anything.
     [Fact]
-    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndSaysWhy()
+    public async Task ARunWhoseSetupIsIncompleteWhenItStartsSendsNothingAndFailsSayingWhy()
     {
         await using var host = await LinkingHost();
         var studioId = await host.SeedIdentifiedStudioAsync();
@@ -87,18 +87,19 @@ public sealed class ReflectOwnedRouteTests
 
         host.Setup = MonitorHost.NotReady;
         var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Equal(sentByTheRoute, host.Client.Verbs.Count);
         Assert.Equal(
             "No files were linked. Whisparr Sync setup is not finished. The Import webhook "
             + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     [Fact]
-    public async Task AnAllScenesRunWhoseSetupIsIncompleteSaysTheOlderScenesWereNotMonitored()
+    public async Task AnAllScenesRunWhoseSetupIsIncompleteFailsSayingTheOlderScenesWereNotMonitored()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client
@@ -111,13 +112,15 @@ public sealed class ReflectOwnedRouteTests
 
         host.Setup = MonitorHost.NotReady;
         var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => host.Jobs.RunLastAsync(progress, TestCt));
 
         Assert.Equal(
             "No files were linked and the older scenes were not monitored. Whisparr Sync setup is "
             + "not finished. The Import webhook check failed. Finish the setup in Settings → "
             + "Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
+        Assert.Equal(progress.Summaries[^1], failure.Message);
     }
 
     [Theory]

@@ -38,6 +38,22 @@ const REFUSAL_SENTENCES: Record<FolderRefusal, string> = {
   folderUnderNoLibraryRoot: FOLDER_UNDER_NO_LIBRARY_ROOT,
 };
 
+/**
+ * The folders the page has a row for: those with a stated path, and those a check or a run needs
+ * something for. A folder Whisparr could not be asked about has nothing for the reader to correct,
+ * so it shows its stated path alone.
+ */
+export function foldersWithARow(
+  lines: readonly FolderAgreementRootLine[],
+): FolderAgreementRootLine[] {
+  return lines
+    .filter(
+      ({ mapping, state }) =>
+        mapping !== null || state === "needsPath" || state === "needsScannedVideo",
+    )
+    .map((line) => (line.state === "notRead" ? { ...line, refusal: null, pathsTried: [] } : line));
+}
+
 // Refusals a stated path cannot settle. Cove holds no file under the folder, so no typed path
 // would change anything.
 const NOTHING_TO_STATE: ReadonlySet<FolderRefusal> = new Set(["noFileToProbeWith"]);

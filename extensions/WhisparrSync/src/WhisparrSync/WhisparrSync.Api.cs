@@ -1,5 +1,6 @@
 using Cove.Core.Auth;
 using Microsoft.AspNetCore.Routing;
+using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 
 namespace WhisparrSync;
@@ -82,6 +83,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(endpoints);
 
         MapSettingsEndpoints(endpoints);
+        AddChoiceEndpoints.Map(endpoints, RouteBase);
         MapSetupEndpoints(endpoints);
         MapAccessEndpoints(endpoints);
         MapHealthEndpoints(endpoints);
@@ -106,7 +108,7 @@ public sealed partial class WhisparrSync
 
     // Stated, not inferred: an inferred tag falls back to the entry assembly for a handler that
     // captures nothing, so it would change with the process that emits the wire document.
-    private const string WireTag = "WhisparrSync";
+    internal const string WireTag = "WhisparrSync";
 
     // One array per tier, read by both the route declaration and the handler check: an endpoint
     // advertising one gate and enforcing another passes every test that drives the handler.
@@ -118,11 +120,11 @@ public sealed partial class WhisparrSync
     // reaches one entity or a set does not lower the tier.
     private static readonly string[] ReadPermissions = [Permissions.VideosRead];
 
-    private static readonly string[] ConfigurePermissions = [Permissions.ExtensionsConfigure];
+    internal static readonly string[] ConfigurePermissions = [Permissions.ExtensionsConfigure];
 
     private static bool HasReadPermission(ICurrentPrincipalAccessor principal)
         => principal.Current is { } current && Array.Exists(ReadPermissions, current.Has);
 
-    private static bool HasConfigurePermission(ICurrentPrincipalAccessor principal)
+    internal static bool HasConfigurePermission(ICurrentPrincipalAccessor principal)
         => principal.Current is { } current && Array.Exists(ConfigurePermissions, current.Has);
 }

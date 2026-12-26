@@ -1,4 +1,5 @@
 using Cove.Core.Entities;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
@@ -158,18 +159,21 @@ public sealed class RefusalPrecedenceTests
     // library root the instance agreed no spelling for.
     private static async Task<MonitorRefusalKind> TheKindAnEntityWhoseRootAgreedOnNothingProducesAsync()
         => (await EntityRootStep.ComposeAsync(
-            new AddDefaults(4, "/config/library"),
+            new RunWideAdd(4, "/config/library"),
+            ["/config/library"],
             ["G:/Downloads/P"],
-            (_, _) => Task.FromResult(1),
+            (_, _, _) => Task.FromResult(1),
             (coveRoot, _) => Task.FromResult(
                 new AddressedFolder(null, FolderAgreementRefusal.NothingResolved, coveRoot, [])),
-            TestContext.Current.CancellationToken)).Refusal;
+            TestContext.Current.CancellationToken)).Refusal.Kind;
 
     private static Task<MonitorRefusalKind> TheKindAnEmptyProfileListProducesAsync()
-        => Task.FromResult(AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder).Refusal);
+        => Task.FromResult(
+            AddDefaultsProjector.From("[]", MonitorHost.OneRootFolder, chosen: null).Refusal.Kind);
 
     private static Task<MonitorRefusalKind> TheKindAnEmptyRootFolderListProducesAsync()
-        => Task.FromResult(AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]").Refusal);
+        => Task.FromResult(
+            AddDefaultsProjector.From(MonitorHost.UnsortedProfiles, "[]", chosen: null).Refusal.Kind);
 
     private static Task<MonitorRefusalKind> TheKindAnAnswerTheInstanceDeclinedProducesAsync()
         => Task.FromResult(WhisparrResponse.OutcomeOf(409));

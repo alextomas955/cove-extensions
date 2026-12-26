@@ -95,6 +95,26 @@ public sealed class SceneSearchReadBackTests
         Assert.DoesNotContain(nameof(IWhisparrClient.ReadCommandAsync), host.Client.Verbs);
     }
 
+    // The status arrived and only the body is past the read limit, so a success status still says
+    // that the instance took the command.
+    [Theory]
+    [InlineData(201, SceneRefusalKind.None)]
+    [InlineData(400, SceneRefusalKind.InstanceRefused)]
+    public async Task APostAnsweredTooLargeToReadIsRefusedOnlyWhereItsStatusSaysSo(
+        int status, SceneRefusalKind expected)
+    {
+        await using var host = await MonitorHost.CreateAsync();
+        var coveId = await SeedSceneAsync(host, HeldSceneRow(monitored: true));
+        host.Client.Answering(
+            nameof(IWhisparrClient.SearchScenesAsync),
+            RecordingWhisparrClient.TooLargeToRead() with { StatusCode = status });
+
+        var result = await host.SceneActionAsync(coveId, Search);
+
+        Assert.Equal(new SceneActionResult(expected, SearchIsWithWhisparr: false), result);
+        Assert.DoesNotContain(nameof(IWhisparrClient.ReadCommandAsync), host.Client.Verbs);
+    }
+
     [Fact]
     public async Task AReadBackThatNeverArrivesIsNeitherConfirmedNorARefusal()
     {

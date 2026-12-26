@@ -1,5 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
@@ -71,27 +72,7 @@ public sealed class SyncLibraryJobTests
         Assert.Equal(4, run.Registered);
         Assert.Equal([4], progress.DeclaredUnitCounts);
         Assert.Equal(4, offered.Count);
-        Assert.Equal(4, progress.Units.Count);
-    }
-
-    // A run that declared zero units never derives a fraction and would sit in the job list with
-    // no ending, so it declares no count at all.
-    [Fact]
-    public async Task ARunThatCouldNotBeAimedOffersNothingAndSaysSo()
-    {
-        var progress = new RecordingJobProgress();
-        await using var provider = Scopes(StubLibraryIdentities.OfScenes(Identifiers(3)));
-
-        var run = await SyncLibraryJob.RunAsync(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncLibraryAiming?>(null),
-            progress,
-            TestCt);
-
-        Assert.Null(run);
-        Assert.Empty(progress.Units);
-        Assert.Empty(progress.DeclaredUnitCounts);
-        Assert.Equal(SyncLibraryJob.NoInstanceLine, Assert.Single(progress.Summaries));
+        Assert.Equal(4, progress.Units.Count(unit => unit.UnitId != "linking"));
     }
 
     // The projection fills both the summary and the sub-task from the host's job, and the host
@@ -162,9 +143,10 @@ public sealed class SyncLibraryJobTests
 
         var run = await SyncLibraryJob.RunAsync(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            (_, _) => Task.FromResult<SyncLibraryAiming?>(
+            (_, _) => Task.FromResult<SyncLibraryAiming>(
                 new SyncLibraryAiming(
                     MetadataSource.StashDb,
+                    new RunWideAdd(4, "/config/library"),
                     (identity, _, ct) => Offered(register, identity, ct),
                     Monitor: null,
                     Link: new ReflectOwnedAiming(

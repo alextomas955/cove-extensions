@@ -18,6 +18,7 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
+import { endedRunReport } from "../common/lib/runReport";
 import {
   isReadinessRefusal,
   useRereadSetupOnRefusal,
@@ -43,6 +44,8 @@ export interface SceneDetail {
    */
   readonly actionFailed: boolean;
   readonly actionRefusal: SceneRefusalKind | null;
+  /** The stored choice that refusal names, or null where it names none. */
+  readonly actionGoneChoice: string | null;
   /** The last search was read back off the instance under its own command id. */
   readonly searchIsWithWhisparr: boolean;
   /** The last verb came after the last Link my file press and after what that press started. */
@@ -84,16 +87,8 @@ function linkRunOf(
   status: UseQueryResult<BulkJobStatus, unknown>,
 ): SceneLinkRun | null {
   if (jobId === null || status.isError) return null;
-  switch (status.data?.status) {
-    case undefined:
-    case "pending":
-    case "running":
-      return { state: "running" };
-    case "completed":
-      return { state: "completed", summary: status.data.summary };
-    default:
-      return { state: "stopped" };
-  }
+  const report = endedRunReport(status.data);
+  return report === null ? { state: "running" } : { state: "ended", ...report };
 }
 
 interface SceneAction {
@@ -140,7 +135,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linkRun = linkRunOf(jobId, status);
 
   // The run ends long after the answer that started it, and what it changes is the scene's file.
-  const runEnded = linkRun !== null && linkRun.state !== "running";
+  const runEnded = linkRun?.state === "ended";
   const linkEndedAt = runEnded ? status.dataUpdatedAt : null;
 
   const query = useQuery({
@@ -180,6 +175,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // again.
     actionFailed: own?.isError === true && !isReadinessRefusal(own.error),
     actionRefusal: own?.data?.refusal ?? null,
+    actionGoneChoice: own?.data?.goneChoice ?? null,
     searchIsWithWhisparr: own?.data?.searchIsWithWhisparr === true,
     verbIsLatest: own !== null && own.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
     act: (verb) => {

@@ -93,6 +93,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
     /// <summary>Runs while a catalogue read is on its way, before it answers.</summary>
     public Action? OnEntityCatalogueRead { get; set; }
 
+    /// <summary>Runs while a batch lookup of scenes is on its way, before it answers.</summary>
+    public Action? OnSceneBatchRead { get; set; }
+
     public Dictionary<string, WhisparrHeldCard> HeldSceneCards { get; }
         = new(StringComparer.OrdinalIgnoreCase);
 
@@ -212,6 +215,9 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
 
     public static WhisparrResponse Json(int status, string body)
         => new(status, JsonContentType, body);
+
+    public static WhisparrResponse TooLargeToRead()
+        => Json(200, string.Empty) with { Refusal = MonitorRefusalKind.AnswerTooLargeToRead };
 
     public Task<WhisparrResponse> ReadNotificationSchemaAsync(CancellationToken ct)
         => Record(nameof(ReadNotificationSchemaAsync), null, null);
@@ -504,6 +510,7 @@ internal sealed class RecordingWhisparrClient(WhisparrBinding? binding = null) :
         SceneBatchReads.Add([.. foreignIds]);
         Verbs.Add(nameof(ReadHeldSceneCardsAsync));
         ThrowIfUnreachable(nameof(ReadHeldSceneCardsAsync));
+        OnSceneBatchRead?.Invoke();
         return Task.FromResult<IReadOnlyDictionary<string, WhisparrHeldCard>>(HeldAmong(foreignIds, HeldSceneCards));
     }
 

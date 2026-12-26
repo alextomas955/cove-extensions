@@ -117,7 +117,7 @@ committed OpenAPI document and gitignored, so generate them from the repo root b
 frontend command on a fresh clone:
 
 ```sh
-npm ci --no-workspaces
+npm ci
 npm run generate:wire
 ```
 

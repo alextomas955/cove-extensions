@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { missingCard } from "../common/lib/testMissing";
+import { missingCard } from "../common/lib/testAnswers";
+import type { Sent } from "../common/lib/testRoutes";
+import { membersOf } from "../common/lib/totalTableLogic";
 import {
   ACTION_DID_NOT_REACH_WHISPARR,
+  INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
@@ -26,7 +29,7 @@ function chip(id: string): MissingPerformerChip {
   return { providerPerformerId: id, name: `Performer ${id}` };
 }
 
-function scene(overrides: Partial<MissingCard> = {}): MissingCard {
+function scene(overrides: Partial<Sent<MissingCard>> = {}): Sent<MissingCard> {
   return missingCard({
     releaseDate: "2026-01-02",
     coverUrl: "https://provider.example/cover.jpg",
@@ -85,26 +88,40 @@ describe("what is stated beneath the action row", () => {
     none: null,
     didNotReachWhisparr: { sentence: ACTION_DID_NOT_REACH_WHISPARR, kind: "error" },
     instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
+    answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
     instanceOffersNoQualityProfile: {
       sentence: INSTANCE_OFFERS_NO_QUALITY_PROFILE,
       kind: "error",
     },
     instanceOffersNoRootFolder: { sentence: INSTANCE_OFFERS_NO_ROOT_FOLDER, kind: "error" },
     noAgreedRootForThisEntity: { sentence: NO_AGREED_ROOT_FOR_THIS_ENTITY, kind: "error" },
+    noRootFolderInThisLibraryPath: {
+      sentence:
+        "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+      kind: "error",
+    },
+    chosenQualityProfileGone: {
+      sentence:
+        "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+      kind: "error",
+    },
+    chosenRootFolderGone: {
+      sentence:
+        "$& is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+      kind: "error",
+    },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, kind: "muted" },
     sceneIsExcluded: { sentence: MISSING_SCENE_IS_EXCLUDED, kind: "error" },
     searchNotConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "error" },
   };
 
-  it("reads every outcome as the sentence copy declares for it", () => {
-    for (const [refusal, expected] of Object.entries(EXPECTED)) {
+  // The name holds a pattern that a replacement string would read as the text it replaces.
+  it("reads every outcome as its sentence, and a gone choice by its own name", () => {
+    for (const refusal of membersOf(EXPECTED)) {
       expect(
-        cardActionLine({
-          ...CARD_ACTION_AT_REST,
-          refusal: refusal as MissingSceneActionRefusal,
-        }),
+        cardActionLine({ ...CARD_ACTION_AT_REST, refusal, goneChoice: "$&" }),
         refusal,
-      ).toEqual(expected);
+      ).toEqual(EXPECTED[refusal]);
     }
   });
 

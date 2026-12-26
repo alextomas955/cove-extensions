@@ -69,6 +69,7 @@ internal static class MountedRoutes
         new(RouteTier.Read, "POST", "library/{kind}/status", new { coveIds = One }),
         new(RouteTier.Read, "POST", "setup/read-again"),
 
+        new(RouteTier.Configure, "GET", "adding/choices"),
         new(RouteTier.Configure, "GET", "addressing/folder-mappings"),
         new(RouteTier.Configure, "PUT", "addressing/folder-mappings",
             new { coveRoot = "/library", instancePath = WhisparrDouble.RootFolder }),
@@ -84,6 +85,12 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "GET", "job-status/{jobId}"),
         new(RouteTier.Configure, "GET", "settings"),
         new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
+        new(RouteTier.Configure, "PUT", "settings", new
+        {
+            qualityProfile = new { id = 4, name = "HD-1080p" },
+            rootFolder = WhisparrDouble.RootFolder,
+            addChoicesAddress = WhisparrDouble.Address,
+        }),
         new(RouteTier.Configure, "POST", "setup/check"),
         new(RouteTier.Configure, "POST", "setup/renaming", new { action = "leaveOff" }),
         new(RouteTier.Configure, "POST", "setup/setting", new { setting = "hardLinks" }),

@@ -1,27 +1,26 @@
-using System.Text.Json.Nodes;
+using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Import;
+using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Monitoring;
 
-internal sealed record AddDefaultsResolution(AddDefaults? Defaults, MonitorRefusalKind Refusal)
+internal sealed record AddDefaultsResolution(AddDefaults? Defaults, Refusal Refusal)
 {
-    internal static AddDefaultsResolution Refused(MonitorRefusalKind refusal) => new(null, refusal);
+    internal static AddDefaultsResolution Refused(Refusal refusal) => new(null, refusal);
 
     internal static AddDefaultsResolution At(AddDefaults defaults)
         => new(defaults, MonitorRefusalKind.None);
 }
 
-// The profile is the first one the instance offered, in the order it offered them. A sort would
-// make the choice depend on this code rather than on the instance.
-//
 // An empty or unreadable list of either refuses before anything is sent. The instance refuses an
 // add naming quality profile id zero, and a fresh instance declares no library root to name.
 internal static class AddDefaultsProjector
 {
     /// <summary>
-    /// The declared root a file under <paramref name="instanceFolder"/> can be linked into.
+    /// Where a scene whose files are in <paramref name="instanceFolder"/> is registered.
     /// </summary>
     /// <remarks>
     /// The root sharing the longest leading path with the folder. A hard link cannot cross a
@@ -29,26 +28,51 @@ internal static class AddDefaultsProjector
     /// under its own leading segment, so the root sharing that segment is the one on the same
     /// filesystem. A root sharing nothing answers null, and a caller registers nothing there rather
     /// than registering where a link would copy the file instead.
+    /// <para>
+    /// Of several roots that share the same length, the one holding the folder is taken, then the one
+    /// <paramref name="runWide"/> names, then the first. A run that adds nothing has no
+    /// <paramref name="runWide"/>.
+    /// </para>
     /// </remarks>
-    internal static string? RootReachingFrom(
-        string instanceFolder, IReadOnlyList<string> instanceRoots)
+    internal static EntityPlacement RootReachingFrom(
+        string instanceFolder, IReadOnlyList<string> instanceRoots, RunWideAdd? runWide = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceFolder);
         ArgumentNullException.ThrowIfNull(instanceRoots);
 
-        string? nearest = null;
-        var shared = 0;
+        List<string> nearest = [];
+        var shared = 1;
         foreach (var root in instanceRoots)
         {
             var common = SharedSegments(instanceFolder, root);
             if (common > shared)
             {
                 shared = common;
-                nearest = root;
+                nearest.Clear();
+            }
+
+            if (common == shared)
+            {
+                nearest.Add(root);
             }
         }
 
-        return shared == 0 ? null : nearest;
+        if (nearest.Count == 0)
+        {
+            return EntityPlacement.Nowhere;
+        }
+
+        if (PathCandidateGuard.MostSpecificRoot(instanceFolder, nearest) is { } holding)
+        {
+            return new EntityPlacement(holding, null);
+        }
+
+        return new EntityPlacement(
+            nearest.Find(root => root == runWide?.RootFolder) ?? nearest[0], null)
+        {
+            WantsTheRootFolderThatIsGone = runWide is { RootFolderIsGone: true }
+                && SharedSegments(instanceFolder, runWide.RootFolder) >= shared,
+        };
     }
 
     // Leading path segments the two have in common, compared the way the instance spells its own
@@ -71,25 +95,38 @@ internal static class AddDefaultsProjector
         return shared;
     }
 
-    internal static AddDefaultsResolution From(string? qualityProfiles, string? rootFolders)
+    // A choice the instance no longer has is refused rather than replaced by the first one offered:
+    // another profile can download the wrong quality with nothing to show it.
+    internal static RunWideResolution From(
+        string? qualityProfiles, string? rootFolders, ChosenAddValues? chosen)
     {
-        if (FirstOffered(qualityProfiles, "id") is not { } offered
-            || !offered.TryGetValue<int>(out var profileId)
-            || profileId < 1)
+        if (AddChoiceProjector.DefaultQualityProfileIn(qualityProfiles) is not { } firstProfile)
         {
-            return AddDefaultsResolution.Refused(MonitorRefusalKind.NoQualityProfile);
+            return RunWideResolution.Refused(MonitorRefusalKind.NoQualityProfile);
         }
 
-        return FirstOffered(rootFolders, "path") is { } named
-            && named.TryGetValue<string>(out var rootFolder)
-            && !string.IsNullOrWhiteSpace(rootFolder)
-                ? AddDefaultsResolution.At(new AddDefaults(profileId, rootFolder))
-                : AddDefaultsResolution.Refused(MonitorRefusalKind.NoRootFolder);
-    }
+        if (AddChoiceProjector.DefaultRootFolderIn(rootFolders) is not { } firstRootFolder)
+        {
+            return RunWideResolution.Refused(MonitorRefusalKind.NoRootFolder);
+        }
 
-    private static JsonValue? FirstOffered(string? offered, string member)
-        => WhisparrPayloadReader.ArrayIn(offered) is { Count: > 0 } array
-            && array[0] is JsonObject first
-                ? first[member] as JsonValue
-                : null;
+        if (chosen?.QualityProfile is { } profile
+            && AddChoiceProjector.QualityProfilesIn(qualityProfiles)?.Any(held => held.Id == profile.Id) != true)
+        {
+            return RunWideResolution.Refused(
+                new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, profile.Name));
+        }
+
+        var profileId = chosen?.QualityProfile?.Id ?? firstProfile.Id;
+        if (chosen?.RootFolder is not { } rootFolder)
+        {
+            return RunWideResolution.At(new RunWideAdd(profileId, firstRootFolder));
+        }
+
+        // The instance's own spelling is the one an add names.
+        var held = AddChoiceProjector.RootFoldersIn(rootFolders)?.FirstOrDefault(offered =>
+            ImportRootRefusals.NormaliseRoot(offered.Path) == ImportRootRefusals.NormaliseRoot(rootFolder));
+        return RunWideResolution.At(
+            new RunWideAdd(profileId, held?.Path ?? rootFolder, RootFolderIsGone: held is null));
+    }
 }

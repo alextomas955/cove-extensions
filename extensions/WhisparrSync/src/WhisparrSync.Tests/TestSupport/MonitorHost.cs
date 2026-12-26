@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -148,6 +149,9 @@ internal sealed class MonitorHost : IAsyncDisposable
         SetupAddress = address ?? SetupAddress;
     }
 
+    // The stored connection as a save under a running job leaves it.
+    public void SaveAnotherAddress(string address) => _tables.Moving(address);
+
     // How many setup readings were taken, so a case can tell a held reading from a fresh one.
     public int SetupReadings { get; private set; }
 
@@ -244,6 +248,14 @@ internal sealed class MonitorHost : IAsyncDisposable
         var host = new MonitorHost { Setup = setup ?? Ready };
         (host._db, host._connection) = await CoveContextFactory.CreateSqliteContextAsync();
 
+        // Cove's own database compares letter case in LIKE, and SQLite does not unless told to.
+        using (var likeCove = host._connection.CreateCommand())
+        {
+            likeCove.CommandText = "PRAGMA case_sensitive_like = ON";
+            await likeCove.ExecuteNonQueryAsync(TestCt);
+        }
+
+
         // Each entity read answers twice: not held, then held and monitored. That is one instance
         // acting on the add between the two reads, and it is what the monitor path's own read-back
         // then classifies the outcome from. A single answer would describe an instance that took the
@@ -334,16 +346,21 @@ internal sealed class MonitorHost : IAsyncDisposable
             resolved => new ReportedRootPort(
                 resolved.GetRequiredService<WhisparrClientSource>(),
                 host._tables.NewCredentials(),
-                new ReportedRootCache(TimeProvider.System),
+                resolved.GetRequiredService<ReportedRootCache>(),
                 NullLogger<ReportedRootPort>.Instance));
-        builder.Services.AddSingleton(
+
+        // Scoped, because it reads the stored paths once and one instance would answer every later
+        // request from that reading.
+        builder.Services.AddScoped(
             resolved => new FolderAddressPort(
                 host._sampleFiles,
                 libraryPort,
                 resolved.GetRequiredService<ReportedRootPort>(),
                 options,
-                new FolderAgreementCache(TimeProvider.System),
+                resolved.GetRequiredService<FolderAgreementCache>(),
                 NullLogger<FolderAddressPort>.Instance));
+        builder.Services.AddScoped<LibraryPathReader>();
+        builder.Services.AddScoped<AddChoiceReader>();
         host.SceneIdentities = new EntitySceneIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.SceneIdentities);
         host.LibraryScenes = new LibrarySceneIdentityPort(host._db, options);
@@ -1053,16 +1070,17 @@ internal sealed class MonitorHost : IAsyncDisposable
         : IEntityFolderPort
     {
         public Task<int> FilesUnderAsync(
-            WhisparrEntityKind kind, int coveId, string coveRoot, CancellationToken ct)
+            WhisparrEntityKind kind, int coveId, string coveRoot, bool ignoreCase, CancellationToken ct)
         {
             counts.Add(coveRoot);
-            return held.FilesUnderAsync(kind, coveId, coveRoot, ct);
+            return held.FilesUnderAsync(kind, coveId, coveRoot, ignoreCase, ct);
         }
 
-        public Task<int> VideoFilesUnderAsync(int videoId, string coveRoot, CancellationToken ct)
+        public Task<int> VideoFilesUnderAsync(
+            int videoId, string coveRoot, bool ignoreCase, CancellationToken ct)
         {
             counts.Add(coveRoot);
-            return held.VideoFilesUnderAsync(videoId, coveRoot, ct);
+            return held.VideoFilesUnderAsync(videoId, coveRoot, ignoreCase, ct);
         }
     }
 }

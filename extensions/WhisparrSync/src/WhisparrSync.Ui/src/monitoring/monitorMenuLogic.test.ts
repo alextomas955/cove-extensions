@@ -8,6 +8,7 @@ import {
   SETUP_IS_BEING_CHECKED,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
+import { monitoringView } from "../common/lib/testAnswers";
 import { membersOf } from "../common/lib/totalTableLogic";
 import {
   bulkMonitorActions,
@@ -49,9 +50,16 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
   noRootFolder: "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
   noAgreedRootForThisEntity:
     'Cove does not know this folder\'s path in Whisparr. Enter it under "Connection" in Settings → Extensions → Whisparr Sync.',
+  noRootFolderInThisLibraryPath:
+    "Whisparr has no root folder that holds this library path. Add one in Whisparr's Settings → Media Management.",
+  chosenQualityProfileGone:
+    "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+  chosenRootFolderGone:
+    "Any 1080p is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read. Reload the page.",
+  metadataSourceNotRead: "Cove could not read which metadata source Whisparr uses.",
   instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload the page.",
   instanceDidNotReportTheChange:
     "Whisparr accepted the change but does not show it yet. Reload the page.",
@@ -86,14 +94,7 @@ function noticeAfter(
 function view(
   over: Partial<EntityMonitoringView> & { kind: SelectableKind },
 ): EntityMonitoringView & { kind: SelectableKind } {
-  return {
-    present: over.monitored === true,
-    monitored: false,
-    refusal: "none",
-    scope: null,
-    source: null,
-    ...over,
-  };
+  return { ...monitoringView({ present: over.monitored === true }), ...over };
 }
 
 function secondaries(items: readonly MonitorMenuItem[]): readonly SecondaryAction[] {
@@ -276,7 +277,12 @@ describe("one refusal, one sentence", () => {
   // A studio whose answer named no source. The next test pins the sentences that name one.
   it("gives every refused read its own sentence and no row", () => {
     for (const kind of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      const menu = monitorMenu(view({ kind: "studio", refusal: kind }), false, null, true);
+      const menu = monitorMenu(
+        view({ kind: "studio", refusal: kind, goneChoice: "Any 1080p" }),
+        false,
+        null,
+        true,
+      );
 
       expect(menu.reason?.sentence, kind).toBe(EXPECTED_READ_NOTICE[kind]);
       expect(menu.items, kind).toEqual([]);
@@ -400,7 +406,7 @@ describe("the state beside the menu's heading", () => {
 describe("what an action refusal states", () => {
   it("gives every refused action its sentence, stated against the entity the action was for", () => {
     for (const refusal of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      expect(noticeAfter("reflect-owned", { refusal }), refusal).toEqual({
+      expect(noticeAfter("reflect-owned", { refusal, goneChoice: "Any 1080p" }), refusal).toEqual({
         mark: "problem",
         sentence: EXPECTED_NOTICE[refusal],
       });
@@ -433,23 +439,12 @@ describe("what the control says about a run the last action started", () => {
       },
     ],
     [
-      { state: "completed", summary: "3 files linked, 1 failed.", refusedAPart: true } as const,
-      { mark: "info", sentence: "3 files linked, 1 failed." },
+      { state: "ended", tone: "info", line: "3 files linked." } as const,
+      { mark: "info", sentence: "3 files linked." },
     ],
     [
-      { state: "completed", summary: null, refusedAPart: false } as const,
-      {
-        mark: "info",
-        sentence: "The job finished. The result is in Settings → Operations → Jobs.",
-      },
-    ],
-    [
-      { state: "stopped" } as const,
-      {
-        mark: "problem",
-        sentence:
-          "The job stopped before it finished. The reason is in Settings → Operations → Jobs.",
-      },
+      { state: "ended", tone: "problem", line: "3 files linked, 1 failed." } as const,
+      { mark: "problem", sentence: "3 files linked, 1 failed." },
     ],
   ])("states %o as its own line", (run, expected) => {
     expect(noticeAfter("reflect-owned", { refusal: "none" }, { run })).toEqual(expected);

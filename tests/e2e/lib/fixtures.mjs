@@ -6,6 +6,13 @@ import { createApiClient } from "./apiClient.mjs";
 
 export { createApiClient };
 
+// Playwright's own types go out from here too, because an extension's suite declares no Playwright
+// dependency.
+/** @typedef {import("@playwright/test").Locator} Locator */
+/** @typedef {import("@playwright/test").Page} Page */
+/** @typedef {ReturnType<typeof createApiClient>} ApiClient */
+/** @import { PlaywrightTestArgs, PlaywrightWorkerArgs, TestType } from "@playwright/test" */
+
 /**
  * One per-test fixture giving a test its own Cove instance with `extension` already installed, torn
  * down after the test. The caller names it, so a spec that already has an `isolatedHarness` can
@@ -59,6 +66,7 @@ export function isolatedHarnessFixtures(extension, env) {
   };
 }
 
+/** @type {TestType<PlaywrightTestArgs & { baseUrl: string, api: ApiClient }, PlaywrightWorkerArgs>} */
 export const test = base.extend({
   // Worker-scoped, because a test-scoped option cannot be read from the worker-scoped `harness`
   // fixture that installs it. The scope also keeps Playwright from putting two extensions' files in

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
+using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Whisparr;
@@ -15,7 +16,8 @@ namespace WhisparrSync;
 public sealed partial class WhisparrSync
 {
     // Cancellation is rethrown after the summary is written, so the host classifies the run as
-    // cancelled while the reader is still told what it managed to do.
+    // cancelled while the reader is still told what it managed to do. A run whose every scene failed
+    // throws for the same reason, behind the cancellation so a stop stays a stop.
     //
     // The run can start long after the request the setup gate let through, so setup is read again.
     private async Task RunSceneBatchAsync(
@@ -29,8 +31,7 @@ public sealed partial class WhisparrSync
         var (refused, checkedAddress) = await RecheckSetupAsync(scopes, ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
-            return;
+            throw NothingDone(SetupGate.NothingChangedSentence + " " + refused, progress);
         }
 
         var target = new BatchTarget(checkedAddress);
@@ -41,17 +42,27 @@ public sealed partial class WhisparrSync
         // Read on the first scene an exclude reaches, and kept for the rest.
         IReadOnlyDictionary<string, WhisparrHeldCard>? held = null;
 
+        // The choice an add named that the instance no longer has. Each scene's unit carries only its
+        // own outcome, so the summary says it once.
+        Refusal? goneChoice = null;
+
         var run = await SceneBatchJob.RunAsync(
                 coveIds, scopes, ReachAsync, ActOnOneAsync, progress, ct)
             .ConfigureAwait(false);
 
         // Set after the last unit, so the host shows this line rather than its own unit tally.
-        progress.SetSummary(SceneBatchJob.SummaryOf(run, verb));
+        var summary = SceneBatchJob.SummaryOf(run, verb, goneChoice);
+        progress.SetSummary(summary);
         ct.ThrowIfCancellationRequested();
 
         if (run.Outcome == SceneBatchRunOutcome.StoppedAnswering)
         {
             throw new WhisparrStoppedAnsweringException();
+        }
+
+        if (run.EverySceneFailed)
+        {
+            throw new InvalidOperationException(summary);
         }
 
         Task<IReadOnlyList<int>> ReachAsync(
@@ -131,7 +142,18 @@ public sealed partial class WhisparrSync
                     $"{verb} is not a verb the scene selection carries."),
             };
 
+            goneChoice = GoneChoiceIn(acted) ?? goneChoice;
             return acted.Refusal;
         }
     }
+
+    private static Refusal? GoneChoiceIn(SceneActionResult acted)
+        => acted.Refusal switch
+        {
+            SceneRefusalKind.ChosenQualityProfileGone
+                => new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, acted.GoneChoice),
+            SceneRefusalKind.ChosenRootFolderGone
+                => new Refusal(MonitorRefusalKind.ChosenRootFolderGone, acted.GoneChoice),
+            _ => null,
+        };
 }

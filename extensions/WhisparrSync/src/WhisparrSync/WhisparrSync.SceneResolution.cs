@@ -3,6 +3,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.Missing;
+using WhisparrSync.Refusals;
 using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 
@@ -21,31 +22,34 @@ public sealed partial class WhisparrSync
 
     private static SceneActionResult ActionRefused(SceneRefusalKind refusal) => new(refusal, false);
 
-    private static SceneActionResult Took() => new(SceneRefusalKind.None, false);
+    private static SceneActionResult ActionRefused(Refusal refusal)
+        => new(SceneRefusalFor(refusal.Kind), false, refusal.GoneChoice);
 
     // A null answer is a request that produced none. What the instance then holds is read by the
     // browser's own re-read rather than claimed here.
     private static SceneActionResult Classified(WhisparrResponse? answered)
-    {
-        if (answered is null)
-        {
-            return ActionRefused(SceneRefusalKind.DidNotReachWhisparr);
-        }
-
-        return answered.Outcome() is MonitorRefusalKind.None
-            ? Took()
-            : ActionRefused(SceneRefusalKind.InstanceRefused);
-    }
+        => new(
+            SceneRefusalFor(answered?.Outcome() ?? MonitorRefusalKind.DidNotReachWhisparr),
+            SearchIsWithWhisparr: false);
 
     private static SceneRefusalKind SceneRefusalFor(MonitorRefusalKind refusal)
         => refusal switch
         {
+            MonitorRefusalKind.None => SceneRefusalKind.None,
             MonitorRefusalKind.NoQualityProfile
                 => SceneRefusalKind.InstanceOffersNoQualityProfile,
             MonitorRefusalKind.NoRootFolder => SceneRefusalKind.InstanceOffersNoRootFolder,
             MonitorRefusalKind.NoAgreedRootForThisEntity
                 => SceneRefusalKind.NoAgreedRootForThisEntity,
-            _ => SceneRefusalKind.InstanceRefused,
+            MonitorRefusalKind.NoRootFolderInThisLibraryPath
+                => SceneRefusalKind.NoRootFolderInThisLibraryPath,
+            MonitorRefusalKind.ChosenQualityProfileGone => SceneRefusalKind.ChosenQualityProfileGone,
+            MonitorRefusalKind.ChosenRootFolderGone => SceneRefusalKind.ChosenRootFolderGone,
+            MonitorRefusalKind.DidNotReachWhisparr => SceneRefusalKind.DidNotReachWhisparr,
+            MonitorRefusalKind.InstanceRefused => SceneRefusalKind.InstanceRefused,
+            MonitorRefusalKind.AnswerTooLargeToRead => SceneRefusalKind.AnswerTooLargeToRead,
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(refusal), refusal, "This refusal has no scene refusal written down for it."),
         };
 
     // The identity is resolved server-side off the library's own stored row, so no scene identifier
@@ -139,7 +143,8 @@ public sealed partial class WhisparrSync
     // The command is read back by its id, so a success status alone is never the evidence. One read
     // and no loop: nothing here says a release was taken. A body naming no command that can be read
     // is the instance declining, not an accepted search: nothing was named that could be asked about
-    // afterwards.
+    // afterwards. A success whose body is past the read limit is an accepted search instead, because
+    // the limit is this product's own.
     private static async Task<SceneSearchOutcome> SearchScenesConfirmedAsync(
         MonitoringTarget target, IReadOnlyList<int> sceneIds, ILogger log, CancellationToken ct)
     {
@@ -148,6 +153,12 @@ public sealed partial class WhisparrSync
         if (posted is null)
         {
             return SceneSearchOutcome.DidNotReach;
+        }
+
+        if (posted.Refusal is MonitorRefusalKind.AnswerTooLargeToRead
+            && WhisparrResponse.OutcomeOf(posted.StatusCode) is MonitorRefusalKind.None)
+        {
+            return SceneSearchOutcome.Unconfirmed;
         }
 
         if (posted.Outcome() is not MonitorRefusalKind.None

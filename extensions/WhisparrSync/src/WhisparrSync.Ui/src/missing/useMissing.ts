@@ -22,13 +22,16 @@ import {
   type MissingEntryOffer,
   type MissingPageView,
   type MissingTrackOutcome,
+  type MissingTrackResult,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
+import { unfinishedRunReport, type RunReport } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
+import { RUN_DID_NOT_FINISH, RUN_IS_RUNNING, RUN_IS_WAITING } from "../common/ui/copy";
 import { selectionRefusalSentence } from "../common/ui/selectionChoice";
 import {
   ARRIVAL_REREAD_MS,
@@ -37,7 +40,7 @@ import {
 } from "./missingIngestLogic";
 import { runOver, runOverEverything, type RunNarrowing } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
-import { runRefusalsOf, selectionOutcomeIn, type RunRefusals } from "./missingSelectionLogic";
+import { selectionOutcomeIn } from "./missingSelectionLogic";
 import { encodeFilters, type MissingView } from "./missingUrlLogic";
 import {
   createMissingStore,
@@ -55,7 +58,12 @@ export type TrackState =
   | { readonly kind: "atRest" }
   | { readonly kind: "inFlight" }
   | { readonly kind: "added" }
-  | { readonly kind: "refused"; readonly outcome: MissingTrackOutcome };
+  | {
+      readonly kind: "refused";
+      readonly outcome: MissingTrackOutcome;
+      /** The stored choice the refusal names, or null where it names none. */
+      readonly goneChoice: string | null;
+    };
 
 /** What the read of how the entity can be added is doing. */
 export type EntryOfferState =
@@ -324,10 +332,10 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
     // are being worked through.
     void whenRunEnds(jobId)
-      .then(() => refusalsOf(jobId))
-      .then((refusals) => {
+      .then(() => runReportOf(jobId))
+      .then((report) => {
         void invalidateEntity(entity);
-        store.runEnded(entity, jobId, refusals);
+        store.runEnded(entity, jobId, report);
       });
   };
 
@@ -486,14 +494,21 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   };
 }
 
-// The wait reports only that the run stopped, so its tally is read once more. A tally that cannot be
-// read states nothing: the run itself is reported in Cove's job list.
-async function refusalsOf(jobId: string): Promise<RunRefusals | null> {
+// The wait reports neither how the run ended nor that it gave up on a run Cove did not answer for, so
+// the status is read once more. Null only for a run that changed every scene.
+async function runReportOf(jobId: string): Promise<RunReport | null> {
   try {
     const { data } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true });
-    return runRefusalsOf(data);
+    switch (data.status) {
+      case "pending":
+        return { tone: "info", line: RUN_IS_WAITING };
+      case "running":
+        return { tone: "info", line: RUN_IS_RUNNING };
+      default:
+        return unfinishedRunReport(data);
+    }
   } catch {
-    return null;
+    return { tone: "problem", line: RUN_DID_NOT_FINISH };
   }
 }
 
@@ -510,11 +525,11 @@ function entryOfferOf(query: {
 function trackOf(mutation: {
   isPending: boolean;
   isError: boolean;
-  data: { outcome: MissingTrackOutcome } | undefined;
+  data: MissingTrackResult | undefined;
 }): TrackState {
   if (mutation.isPending) return { kind: "inFlight" };
-  if (mutation.isError) return { kind: "refused", outcome: "notStarted" };
+  if (mutation.isError) return { kind: "refused", outcome: "notStarted", goneChoice: null };
   if (mutation.data === undefined) return { kind: "atRest" };
-  const outcome = mutation.data.outcome;
-  return outcome === "added" ? { kind: "added" } : { kind: "refused", outcome };
+  const { outcome, goneChoice = null } = mutation.data;
+  return outcome === "added" ? { kind: "added" } : { kind: "refused", outcome, goneChoice };
 }

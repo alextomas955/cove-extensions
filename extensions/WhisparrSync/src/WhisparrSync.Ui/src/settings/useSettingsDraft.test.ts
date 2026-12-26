@@ -3,16 +3,32 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useQuery } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  callsTo,
+  errorAnswer,
+  hostCalls,
+  onRoute,
+  resetHost,
+  TRUNCATED_ANSWER,
+} from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import { createSetupQueryClient, SETUP_READY } from "../common/lib/testSetup";
+import {
+  callbackView,
+  CONNECTED,
+  monitoringView,
+  NOTHING_COUNTED,
+  savedAs,
+  SETUP_READY,
+  STORED_SETTINGS,
+} from "../common/lib/testAnswers";
+import { createSetupQueryClient } from "../common/lib/testSetup";
 import {
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncGetSettingsOptions,
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
   type ConnectionTestView,
-  type WhisparrSyncSettingsView,
+  type WhisparrSyncSettingsSaveResult,
 } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
@@ -23,66 +39,20 @@ const { useFolderAgreement } = await import("./useFolderAgreement");
 const { useSyncLibrary } = await import("./useSyncLibrary");
 const { useSetupCheck } = await import("./useSetupCheck");
 
-const STORED: WhisparrSyncSettingsView = {
-  upgradeBehavior: "add",
-  webAddress: "",
-  linkAfterScan: false,
-  performersInWhisparr: "inScenesYouOwn",
-  connection: {
-    address: "http://whisparr:6969",
-    keyIsSet: true,
-    recordedVersion: null,
-    lastReachableAtUtc: null,
-  },
-};
-
-function answerFor(address: string, kind: ConnectionTestView["kind"]): ConnectionTestView {
-  return {
-    kind,
-    version: kind === "connected" ? "5.0.0.1450" : null,
-    branch: null,
-    otherApplication: null,
-    address,
-    missingSetting: null,
-  };
-}
-
-const CALLBACK = {
-  status: "registered",
-  secretHeader: "X-Cove-Whisparr-Sync-Secret",
-  secret: "secret",
-  registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
-  lastEventSecretPosition: "outOfBand",
-  lastImportAtUtc: null,
-  refusal: null,
-  registrationIsSafe: true,
-  coveAddress: "http://cove:5073",
-  unreached: [],
-};
-
 beforeEach(() => {
   resetHost();
-  onRoute("POST", "connection/test", answerFor("http://whisparr:6969", "connected"));
+  onRoute("POST", "connection/test", CONNECTED);
 });
 
 afterEach(cleanup);
 
-// A reply held until the test releases it, so the hook can be looked at while a request is in flight.
-function held(): { reply: () => Promise<Response>; release: (value: unknown) => void } {
-  let release: (value: unknown) => void = () => undefined;
-  const pending = new Promise<unknown>((resolve) => {
-    release = resolve;
-  });
-  return { reply: () => pending.then((value) => jsonResponse(value)), release };
-}
-
 // The draft over the settings read, as the page composes them once that read has answered.
 function useDraft(): ReturnType<typeof useSettingsDraft> {
-  return useSettingsDraft(useQuery(whisparrSyncGetSettingsOptions()).data ?? STORED);
+  return useSettingsDraft(useQuery(whisparrSyncGetSettingsOptions()).data ?? STORED_SETTINGS);
 }
 
 async function mount(client = createTestQueryClient()) {
-  onRoute("GET", "settings", STORED);
+  onRoute("GET", "settings", STORED_SETTINGS);
   const hook = renderHook(() => useDraft(), {
     wrapper: ({ children }) => withQueryClient(children, client),
   });
@@ -95,10 +65,10 @@ async function mount(client = createTestQueryClient()) {
 
 // The page's other sections, mounted beside the draft so a re-read shows as a request they send.
 async function mountWithSections() {
-  onRoute("GET", "settings", STORED);
-  onRoute("GET", "callback/status", CALLBACK);
+  onRoute("GET", "settings", STORED_SETTINGS);
+  onRoute("GET", "callback/status", callbackView());
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
-  onRoute("GET", "sync/preview", { view: null, refusal: "none", syncRunning: false });
+  onRoute("GET", "sync/preview", NOTHING_COUNTED);
   const client = createTestQueryClient();
   const hook = renderHook(
     () => ({
@@ -163,15 +133,18 @@ test("a save that writes the connection makes the sections read again, and one t
   const { hook, client } = await mountWithSections();
   // An entity page's answer, held in the cache from a visit before the settings page.
   const entityKey = whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 7 } });
-  client.setQueryData(entityKey, { monitored: true });
+  client.setQueryData(entityKey, monitoringView({ monitored: true }));
   onRoute("PUT", "settings", (call) =>
-    jsonResponse(
+    savedAs(
       call.body !== null &&
         typeof call.body === "object" &&
         "connection" in call.body &&
         call.body.connection !== null
-        ? { ...STORED, connection: { ...STORED.connection, address: "http://moved:6969" } }
-        : { ...STORED, upgradeBehavior: "replace" },
+        ? {
+            ...STORED_SETTINGS,
+            connection: { ...STORED_SETTINGS.connection, address: "http://moved:6969" },
+          }
+        : { ...STORED_SETTINGS, upgradeBehavior: "replace" },
     ),
   );
 
@@ -207,53 +180,65 @@ type Sections = Awaited<ReturnType<typeof mountWithSections>>["hook"]["result"][
 
 // The server drops its held setup reading once each of these routes has answered, whatever it
 // answered, so the surfaces that read the setup have to read it again.
-test.each<[string, string, string, (sections: Sections) => void]>([
+test.each<[string, string, () => void, (sections: Sections) => void]>([
   [
     "a settings save",
-    "PUT",
-    "settings",
+    "PUT settings",
+    () => {
+      onRoute("PUT", "settings", errorAnswer(500));
+    },
     (sections) => {
       sections.draft.saveDraft();
     },
   ],
   [
     "a connection test",
-    "POST",
-    "connection/test",
+    "POST connection/test",
+    () => {
+      onRoute("POST", "connection/test", errorAnswer(500));
+    },
     (sections) => {
       sections.draft.runTest();
     },
   ],
   [
     "a callback registration",
-    "POST",
-    "callback/register",
+    "POST callback/register",
+    () => {
+      onRoute("POST", "callback/register", errorAnswer(500));
+    },
     (sections) => {
       sections.registration.connect();
     },
   ],
   [
     "a folder path save",
-    "PUT",
-    "addressing/folder-mappings",
+    "PUT addressing/folder-mappings",
+    () => {
+      onRoute("PUT", "addressing/folder-mappings", errorAnswer(500));
+    },
     (sections) => {
       sections.folders.save("/data", "/data/media");
     },
   ],
 ])(
   "%s that failed still marks the held setup reading stale",
-  async (_named, method, route, press) => {
+  async (_named, request, failTheRoute, press) => {
     const { hook, client } = await mountWithSections();
     const setupKey = whisparrSyncGetSetupCheckQueryKey();
     client.setQueryData(setupKey, SETUP_READY);
-    onRoute(method, route, () => jsonResponse({ title: "Internal Server Error" }, 500));
+    failTheRoute();
 
     act(() => {
       press(hook.result.current);
     });
 
     await waitFor(() => {
-      expect(callsTo(method, route)).toHaveLength(1);
+      expect(
+        hostCalls
+          .filter((call) => call.method !== "GET")
+          .map((call) => `${call.method} ${call.route}`),
+      ).toEqual([request]);
       expect(client.getQueryState(setupKey)?.isInvalidated).toBe(true);
     });
   },
@@ -347,8 +332,8 @@ test.each(CONNECTION_EDITS)(
   async (_named, edit) => {
     const client = createTestQueryClient();
     const hook = await mount(client);
-    const answer = held();
-    onRoute("POST", "connection/test", answer.reply);
+    const answer = Promise.withResolvers<ConnectionTestView>();
+    onRoute("POST", "connection/test", () => answer.promise);
 
     act(() => {
       hook.result.current.runTest();
@@ -356,7 +341,7 @@ test.each(CONNECTION_EDITS)(
     act(() => {
       edit(hook.result.current);
     });
-    answer.release(answerFor("http://whisparr:6969", "connected"));
+    answer.resolve(CONNECTED);
 
     await waitFor(() => {
       expect(client.isMutating(), "the test never answered").toBe(0);
@@ -368,13 +353,13 @@ test.each(CONNECTION_EDITS)(
 test("a test started while another is in flight supersedes it", async () => {
   const client = createTestQueryClient();
   const hook = await mount(client);
-  const first = held();
-  onRoute("POST", "connection/test", first.reply);
+  const first = Promise.withResolvers<ConnectionTestView>();
+  onRoute("POST", "connection/test", () => first.promise);
   act(() => {
     hook.result.current.runTest();
   });
 
-  onRoute("POST", "connection/test", answerFor("http://whisparr:6969", "connected"));
+  onRoute("POST", "connection/test", CONNECTED);
   act(() => {
     hook.result.current.runTest();
   });
@@ -382,7 +367,7 @@ test("a test started while another is in flight supersedes it", async () => {
     expect(hook.result.current.test.phase).toBe("answered");
   });
 
-  first.release(answerFor("http://whisparr:6969", "unreachable"));
+  first.resolve({ ...CONNECTED, kind: "unreachable", version: null });
   await waitFor(() => {
     expect(client.isMutating(), "the superseded test never answered").toBe(0);
   });
@@ -419,7 +404,7 @@ test("asking for a removal drops a typed key", async () => {
 
 test("a typed web address is the one a save sends", async () => {
   const hook = await mount();
-  onRoute("PUT", "settings", { ...STORED, webAddress: "http://localhost:6969" });
+  onRoute("PUT", "settings", savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
 
   act(() => {
     hook.result.current.editWebAddress("http://localhost:6969");
@@ -436,8 +421,8 @@ test("a typed web address is the one a save sends", async () => {
 
 test("a setting changed while a save is in flight stays unsaved once the save lands", async () => {
   const hook = await mount();
-  const saved = held();
-  onRoute("PUT", "settings", saved.reply);
+  const saved = Promise.withResolvers<WhisparrSyncSettingsSaveResult>();
+  onRoute("PUT", "settings", () => saved.promise);
   act(() => {
     hook.result.current.editWebAddress("http://localhost:6969/");
   });
@@ -451,7 +436,7 @@ test("a setting changed while a save is in flight stays unsaved once the save la
   act(() => {
     hook.result.current.editBehavior("replace");
   });
-  saved.release({ ...STORED, webAddress: "http://localhost:6969" });
+  saved.resolve(savedAs({ ...STORED_SETTINGS, webAddress: "http://localhost:6969" }));
 
   await waitFor(() => {
     expect(hook.result.current.save).toEqual({ status: "saved" });
@@ -470,12 +455,12 @@ test("a setting saved elsewhere is not put back by a save of another one", async
     hook.result.current.editWebAddress("http://localhost:6969");
   });
 
-  onRoute("GET", "settings", { ...STORED, performersInWhisparr: "hiddenByWhisparr" });
+  onRoute("GET", "settings", { ...STORED_SETTINGS, performersInWhisparr: "hiddenByWhisparr" });
   await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSettingsQueryKey() }));
   await waitFor(() => {
     expect(hook.result.current.draft.performersInWhisparr).toBe("hiddenByWhisparr");
   });
-  onRoute("PUT", "settings", STORED);
+  onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   act(() => {
     hook.result.current.saveDraft();
   });
@@ -492,7 +477,7 @@ test("a setting saved elsewhere is not put back by a save of another one", async
 // A control that returned to idle with nothing said would read as a click that never registered.
 test("a save that failed reports the failure", async () => {
   const hook = await mount();
-  onRoute("PUT", "settings", () => jsonResponse({ detail: "boom" }, 500));
+  onRoute("PUT", "settings", errorAnswer(500));
 
   act(() => {
     hook.result.current.editBehavior("replace");
@@ -506,15 +491,9 @@ test("a save that failed reports the failure", async () => {
   });
 });
 
-function unreadable(): Promise<Response> {
-  return Promise.resolve(
-    new Response("{ not json", { status: 200, headers: { "Content-Type": "application/json" } }),
-  );
-}
-
 test("a connection test whose reply could not be read is a failed test", async () => {
   const hook = await mount();
-  onRoute("POST", "connection/test", unreadable);
+  onRoute("POST", "connection/test", TRUNCATED_ANSWER);
 
   act(() => {
     hook.result.current.runTest();
@@ -528,7 +507,7 @@ test("a connection test whose reply could not be read is a failed test", async (
 // A setup reading records the webhook status it found, so the status is read again when a new
 // reading arrives. The reading already held when the hook mounted asks for nothing more.
 test("the webhook status is read again when Check again takes a new setup reading", async () => {
-  onRoute("GET", "callback/status", CALLBACK);
+  onRoute("GET", "callback/status", callbackView());
   onRoute("GET", "setup", SETUP_READY);
   onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
   const client = createSetupQueryClient(SETUP_READY);
@@ -553,7 +532,7 @@ test("the webhook status is read again when Check again takes a new setup readin
 // Opening the page reads both at once, and the setup reading may record its finding after the
 // status was read.
 test("the webhook status is read again when the first setup reading arrives after it", async () => {
-  onRoute("GET", "callback/status", CALLBACK);
+  onRoute("GET", "callback/status", callbackView());
   onRoute("GET", "setup", SETUP_READY);
   const hook = renderHook(() => ({ registration: useRegistration(), setup: useSetupCheck() }), {
     wrapper: ({ children }) => withQueryClient(children),
@@ -566,8 +545,8 @@ test("the webhook status is read again when the first setup reading arrives afte
 });
 
 test("a registration whose reply could not be read is a failed registration", async () => {
-  onRoute("GET", "callback/status", CALLBACK);
-  onRoute("POST", "callback/register", unreadable);
+  onRoute("GET", "callback/status", callbackView());
+  onRoute("POST", "callback/register", TRUNCATED_ANSWER);
   const hook = renderHook(() => useRegistration(), {
     wrapper: ({ children }) => withQueryClient(children),
   });
@@ -657,7 +636,7 @@ test.each([
   ],
 ])("an edit to %s clears the report of the last save", async (_name, edit) => {
   const hook = await mount();
-  onRoute("PUT", "settings", STORED);
+  onRoute("PUT", "settings", savedAs(STORED_SETTINGS));
   act(() => {
     hook.result.current.editBehavior("replace");
   });

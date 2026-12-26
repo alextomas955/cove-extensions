@@ -4,14 +4,21 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, jsonResponse, onRoute, resetHost } from "../common/lib/testHost";
+import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
 import { createTestQueryClient, withQueryClient } from "../common/lib/testQueryClient";
-import { SETUP_READY } from "../common/lib/testSetup";
+import {
+  callbackView,
+  HEALTHY,
+  SETUP_READY,
+  STORED_SETTINGS,
+  WHISPARR_VERSION,
+} from "../common/lib/testAnswers";
 import type {
   CallbackView,
   SetupCheckItem,
   SetupCheckKind,
   SetupCheckView,
+  SetupSettingResult,
   WhisparrSyncSettingsView,
 } from "../wire";
 
@@ -21,30 +28,20 @@ const { SetupStatusSection } = await import("./SetupStatusSection");
 const { useSetupCheck } = await import("./useSetupCheck");
 
 const SETTINGS: WhisparrSyncSettingsView = {
-  upgradeBehavior: "add",
+  ...STORED_SETTINGS,
   webAddress: "http://localhost:6969/",
-  linkAfterScan: false,
-  performersInWhisparr: "inScenesYouOwn",
   connection: {
-    address: "http://whisparr:6969",
-    keyIsSet: true,
-    recordedVersion: "3.4.0.1500",
+    ...STORED_SETTINGS.connection,
+    recordedVersion: WHISPARR_VERSION,
     lastReachableAtUtc: "2026-12-01T08:50:00Z",
   },
 };
 
-const REGISTERED: CallbackView = {
-  status: "registered",
-  secretHeader: "X-Cove-Whisparr-Sync-Secret",
-  secret: "secret",
-  registeredAddress: "http://cove:5073/api/extensions/whisparrsync/callback",
+const REGISTERED = callbackView({
+  coveAddress: "http://cove:5073",
   lastEventSecretPosition: "outOfBand",
   lastImportAtUtc: "2026-12-01T08:58:00Z",
-  refusal: null,
-  registrationIsSafe: true,
-  coveAddress: "http://cove:5073",
-  unreached: [],
-};
+});
 
 function Status({
   webhookForm = null,
@@ -72,7 +69,7 @@ function Status({
 
 beforeEach(() => {
   resetHost();
-  onRoute("GET", "whisparr-health", { outcome: "read", messages: [] });
+  onRoute("GET", "whisparr-health", HEALTHY);
 });
 
 afterEach(cleanup);
@@ -135,7 +132,7 @@ test("a setting left to change is listed in the current third step, after two do
 
   expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
   expect(await steps()).toEqual([
-    "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
+    `DoneConnect to WhisparrWhisparr ${WHISPARR_VERSION} at http://whisparr:6969.`,
     "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://cove:5073.",
     "3FailedCheck folders and Whisparr settings" +
       "FailedRoot folder/mnt/other" +
@@ -185,16 +182,16 @@ test.each(SETTINGS_LEFT)(
   async ({ setting, failing, button, says }) => {
     const user = userEvent.setup();
     onRoute("GET", "setup", leaving(failing));
-    onRoute("POST", "setup/setting", () => {
+    onRoute("POST", "setup/setting", (): SetupSettingResult => {
       onRoute("GET", "setup", SETUP_READY);
-      return jsonResponse({ outcome: "done" });
+      return { outcome: "done" };
     });
     render(withQueryClient(<Status />));
 
     await user.click(await screen.findByRole("button", { name: button }));
 
     expect(
-      await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" }),
+      await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
     ).toBeTruthy();
     expect(callsTo("POST", "setup/setting").map((call) => call.body)).toEqual([{ setting }]);
     await waitFor(() => {
@@ -225,15 +222,15 @@ test.each(SETTINGS_LEFT)(
 test.each([
   {
     named: "Whisparr does not answer",
-    answer: () => jsonResponse({ outcome: "notAnswered" }),
+    answer: { outcome: "notAnswered" },
     says: "Cove could not reach Whisparr. Check that Whisparr is running.",
   },
   {
     named: "Cove fails",
-    answer: () => jsonResponse({ title: "Internal Server Error" }, 500),
+    answer: errorAnswer(500),
     says: "Cove could not finish the change. Nothing was changed. Try again.",
   },
-])("where $named, the button stays and the check says why", async ({ answer, says }) => {
+] as const)("where $named, the button stays and the check says why", async ({ answer, says }) => {
   const user = userEvent.setup();
   onRoute("GET", "setup", RENAMING_ON);
   onRoute("POST", "setup/setting", answer);
@@ -248,9 +245,9 @@ test.each([
 test("a Whisparr that stopped sends the card back to connecting, and focus goes to why", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", RENAMING_ON);
-  onRoute("POST", "setup/setting", () => {
+  onRoute("POST", "setup/setting", (): SetupSettingResult => {
     onRoute("GET", "setup", UNREACHABLE);
-    return jsonResponse({ outcome: "notAnswered" });
+    return { outcome: "notAnswered" };
   });
   render(withQueryClient(<Status />));
 
@@ -272,7 +269,7 @@ test("a change that landed though its answer was lost is reported as made", asyn
       ...SETUP_READY,
       items: [check("connection", "passed"), check("renaming", "passed")],
     });
-    return jsonResponse({ title: "Bad Gateway" }, 502);
+    return errorAnswer(502, "<html>Bad Gateway</html>");
   });
   render(withQueryClient(<Status />));
 
@@ -310,7 +307,7 @@ test("a refused change keeps its steps through a later reading, until the check 
     items: [check("connection", "passed"), check("renaming", "passed")],
   });
   await act(() => client.invalidateQueries());
-  await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" });
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
   expect(screen.queryByText(/refused the change|Cove turned off/)).toBeNull();
 });
 
@@ -383,7 +380,7 @@ test("a missing webhook makes connecting Whisparr to Cove the current step, and 
 
   expect(await screen.findByRole("heading", { name: "Set up Whisparr Sync" })).toBeTruthy();
   expect(await steps()).toEqual([
-    "DoneConnect to WhisparrWhisparr 3.4.0.1500 at http://whisparr:6969.",
+    `DoneConnect to WhisparrWhisparr ${WHISPARR_VERSION} at http://whisparr:6969.`,
     "2Let Whisparr tell Cove about downloadsConnect Whisparr to Cove",
     "3Check folders and Whisparr settings",
   ]);
@@ -432,11 +429,11 @@ test("a ready setup shows no steps and lists each warning with what to change", 
       check("metadataServer", "warning", "noMetadataServer"),
       check("callback", "passed"),
     ],
-  } satisfies SetupCheckView);
+  });
   render(withQueryClient(<Status />));
 
   expect(
-    await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" }),
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
   ).toBeTruthy();
   expect(screen.queryByRole("listitem", { current: "step" })).toBeNull();
   expect(screen.getAllByRole("list")[0].textContent).toBe(
@@ -513,7 +510,7 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
   await user.click(await screen.findByRole("button", { name: "Check again" }));
 
   expect(
-    await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" }),
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
   ).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
   // The fresh reading replaces the held one, so the list is not read a second time.
@@ -523,7 +520,7 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
 test("a Check again that failed says so and keeps the last result on screen", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", RENAMING_ON);
-  onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
+  onRoute("POST", "setup/check", errorAnswer(500));
   render(withQueryClient(<Status />));
   await user.click(await screen.findByRole("button", { name: "Check again" }));
 
@@ -550,7 +547,7 @@ test("a setup read that failed says the setup could not be checked", async () =>
 test("a Check again that failed with no result on screen adds nothing about a last result", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", () => Promise.reject(new Error("nothing answered")));
-  onRoute("POST", "setup/check", () => jsonResponse({ title: "Internal Server Error" }, 500));
+  onRoute("POST", "setup/check", errorAnswer(500));
   render(withQueryClient(<Status />));
   await screen.findByText("Cove could not check the Whisparr Sync setup. Select Check again.");
 
@@ -598,7 +595,7 @@ test("at the checks step, Check again is in the step and not in the card's heade
 });
 
 test.each([
-  { at: "a ready setup", answer: () => jsonResponse(SETUP_READY) },
+  { at: "a ready setup", answer: () => SETUP_READY },
   { at: "a setup read that failed", answer: () => Promise.reject(new Error("nothing answered")) },
 ])("at $at, Check again is offered once", async ({ answer }) => {
   onRoute("GET", "setup", answer);
@@ -634,7 +631,7 @@ test.each([
     onRoute("GET", "setup", SETUP_READY);
     render(withQueryClient(<Status registration={registration} />));
 
-    await screen.findByRole("heading", { name: "Connected to Whisparr 3.4.0.1500" });
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
     expect(screen.getByText(sentence)).toBeDefined();
   },
 );

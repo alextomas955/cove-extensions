@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
@@ -27,6 +28,8 @@ public sealed class EntityRootOnEveryAddTests
     private const string SecondInstanceRoot = "/i-downloads-p/videos";
 
     private const string Folder = SecondCoveRoot + "/Exploited College Girls";
+
+    private const string RootFolderInside = SecondInstanceRoot + "/Exploited College Girls";
 
     // The profile the instance offers first, which is not the lowest numbered.
     private const int OfferedProfileId = 4;
@@ -158,11 +161,7 @@ public sealed class EntityRootOnEveryAddTests
     {
         await using var fixture = await StudioFixture.CreateAsync();
 
-        var answered = await fixture.Host.Http.PostAsync(
-            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/" + FirstScene + "/monitor"),
-            content: null,
-            TestCt);
-        answered.EnsureSuccessStatusCode();
+        await MonitorCardAsync(fixture);
 
         Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
     }
@@ -241,15 +240,118 @@ public sealed class EntityRootOnEveryAddTests
     {
         await using var fixture = await StudioFixture.CreateAsync(instanceHoldsTheSample: false);
 
-        var answered = await fixture.Host.Http.PostAsync(
-            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/" + FirstScene + "/monitor"),
-            content: null,
-            TestCt);
-        answered.EnsureSuccessStatusCode();
-        var result = (await answered.Content.ReadFromJsonAsync<MissingSceneActionResult>(TestCt))!;
+        var result = await MonitorCardAsync(fixture);
 
         Assert.Equal(MissingSceneActionRefusal.NoAgreedRootForThisEntity, result.Refusal);
         Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
+    // The setup check passes this arrangement: the library path is /i-downloads-p/videos in Whisparr,
+    // and Whisparr's root folder is a folder inside it.
+    [Fact]
+    public async Task AStudioWhoseFilesAreInARootFolderInsideTheLibraryPathIsAddedAtThatRootFolder()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: [FirstInstanceRoot, RootFolderInside]);
+        await fixture.StateTheLibraryPathAsync();
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+
+        Assert.Equal(RootFolderInside, RootOn(fixture.SingleAdd("api/v5/studio")));
+    }
+
+    [Fact]
+    public async Task ASceneWhoseFileIsInARootFolderInsideTheLibraryPathIsAddedAtThatRootFolder()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: [FirstInstanceRoot, RootFolderInside]);
+        await fixture.StateTheLibraryPathAsync();
+        var videoId = await fixture.Host.SeedStudioSceneAsync(
+            fixture.StudioId, MonitorHost.StoredEndpoint, FirstScene);
+        await fixture.Host.SeedSceneFileAsync(videoId, Folder);
+
+        await fixture.Host.SceneActionAsync(videoId, "add");
+
+        Assert.Equal(RootFolderInside, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
+    }
+
+    // A download is placed at the top of the library path when its scene has no file yet, so an entity
+    // can have files that are in no root folder.
+    [Fact]
+    public async Task AStudioWhoseFilesAreInNoRootFolderIsAddedAtTheFirstOneInsideTheLibraryPath()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots:
+            [
+                FirstInstanceRoot, SecondInstanceRoot + "/Another Studio", SecondInstanceRoot + "/A Third",
+            ]);
+        await fixture.StateTheLibraryPathAsync();
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+
+        Assert.Equal(
+            SecondInstanceRoot + "/Another Studio", RootOn(fixture.SingleAdd("api/v5/studio")));
+    }
+
+    // The path is known, so telling the reader to enter it would send them to a field that is right
+    // already. What is missing is a root folder in Whisparr.
+    [Fact]
+    public async Task AnAddInALibraryPathWithNoRootFolderInsideItOrAroundItSaysSoOnEverySurface()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: [FirstInstanceRoot, "/i-downloads-p/other"]);
+        await fixture.StateTheLibraryPathAsync();
+        var videoId = await fixture.Host.SeedStudioSceneAsync(
+            fixture.StudioId, MonitorHost.StoredEndpoint, FirstScene);
+        await fixture.Host.SeedSceneFileAsync(videoId, Folder);
+
+        var monitored = await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+        var tracked = await TrackAsync(fixture);
+        var card = await MonitorCardAsync(fixture);
+        var scene = await fixture.Host.SceneActionAsync(videoId, "add");
+        var selection = await fixture.MarkSelectedAsync(FirstScene);
+
+        Assert.Equal(
+            "Nothing was monitored. Whisparr has no root folder that holds this library path. Add one in "
+                + "Whisparr's Settings → Media Management.",
+            selection);
+        Assert.Equal(MonitorRefusalKind.NoRootFolderInThisLibraryPath, monitored.Refusal);
+        Assert.Equal(MissingTrackOutcome.NoRootFolderInThisLibraryPath, tracked.Outcome);
+        Assert.Equal(MissingSceneActionRefusal.NoRootFolderInThisLibraryPath, card.Refusal);
+        Assert.Equal(SceneRefusalKind.NoRootFolderInThisLibraryPath, scene.Refusal);
+        Assert.DoesNotContain(fixture.Sent, call => call.Method == HttpMethod.Post);
+    }
+
+    // Whisparr stores a root folder as it was typed. Where file names ignore case, that can differ
+    // from the name Cove read from the disk.
+    [Fact]
+    public async Task ARootFolderSpelledInAnotherCaseStillHoldsTheFiles()
+    {
+        var typed = SecondInstanceRoot + "/exploited college girls";
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: [FirstInstanceRoot, SecondInstanceRoot + "/Another Studio", typed]);
+        await fixture.StateTheLibraryPathAsync();
+        var videoId = await fixture.Host.SeedStudioSceneAsync(
+            fixture.StudioId, MonitorHost.StoredEndpoint, FirstScene);
+        await fixture.Host.SeedSceneFileAsync(videoId, Folder);
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+        await fixture.Host.SceneActionAsync(videoId, "add");
+
+        Assert.Equal(typed, RootOn(fixture.SingleAdd("api/v5/studio")));
+        Assert.Equal(typed, RootOn(fixture.SingleAdd(WhisparrInstance.ScenePath)));
+    }
+
+    [Fact]
+    public async Task OfTwoRootFoldersThatDifferOnlyInCaseTheOneTheLibraryPathIsAtIsNamed()
+    {
+        await using var fixture = await StudioFixture.CreateAsync(
+            instanceRoots: ["/i-downloads-p/Videos", SecondInstanceRoot]);
+        await fixture.StateTheLibraryPathAsync();
+
+        await fixture.Host.MonitorAsync("studio", fixture.StudioId);
+
+        Assert.Equal(SecondInstanceRoot, RootOn(fixture.SingleAdd("api/v5/studio")));
     }
 
     private static async Task<MissingTrackResult> TrackAsync(StudioFixture fixture)
@@ -260,6 +362,16 @@ public sealed class EntityRootOnEveryAddTests
             TestCt);
         answered.EnsureSuccessStatusCode();
         return (await answered.Content.ReadFromJsonAsync<MissingTrackResult>(TestCt))!;
+    }
+
+    private static async Task<MissingSceneActionResult> MonitorCardAsync(StudioFixture fixture)
+    {
+        var answered = await fixture.Host.Http.PostAsync(
+            fixture.Host.RouteFor("studio", fixture.StudioId, "missing/" + FirstScene + "/monitor"),
+            content: null,
+            TestCt);
+        answered.EnsureSuccessStatusCode();
+        return (await answered.Content.ReadFromJsonAsync<MissingSceneActionResult>(TestCt))!;
     }
 
     private static string RootOn(string body)
@@ -294,8 +406,12 @@ public sealed class EntityRootOnEveryAddTests
         public static async Task<StudioFixture> CreateAsync(
             bool seedTheFile = true,
             bool instanceHoldsTheSample = true,
-            string? studioRead = null)
+            string? studioRead = null,
+            string[]? instanceRoots = null)
         {
+            var rootFolders = JsonSerializer.Serialize(
+                (instanceRoots ?? [FirstInstanceRoot, SecondInstanceRoot])
+                .Select((path, index) => new { id = index + 1, path, accessible = true }));
             var listing = new[]
             {
                 $$"""{"parent":"{{SecondInstanceRoot}}/","directories":[],"files":[]}""",
@@ -311,10 +427,7 @@ public sealed class EntityRootOnEveryAddTests
 
                 if (path.EndsWith("/rootfolder", StringComparison.Ordinal))
                 {
-                    return (HttpStatusCode.OK, $$"""
-                        [{"id":1,"path":"{{FirstInstanceRoot}}","accessible":true},
-                         {"id":2,"path":"{{SecondInstanceRoot}}","accessible":true}]
-                        """);
+                    return (HttpStatusCode.OK, rootFolders);
                 }
 
                 if (path.EndsWith("/filesystem", StringComparison.Ordinal))
@@ -364,7 +477,14 @@ public sealed class EntityRootOnEveryAddTests
             return fixture;
         }
 
-        public async Task MarkSelectedAsync(params string[] providerSceneIds)
+        public async Task StateTheLibraryPathAsync()
+        {
+            var saved = await Host.SaveFolderMappingAsync(SecondCoveRoot, SecondInstanceRoot);
+            Assert.Null(saved.Refusal);
+        }
+
+        // Answers the line the run ends on.
+        public async Task<string> MarkSelectedAsync(params string[] providerSceneIds)
         {
             var ticked = string.Join(",", providerSceneIds.Select(id => $"\"{id}\""));
             using var content = new StringContent(
@@ -373,7 +493,9 @@ public sealed class EntityRootOnEveryAddTests
                 Host.RouteFor("studio", StudioId, "missing/bulk-monitor"), content, TestCt);
             enqueued.EnsureSuccessStatusCode();
 
-            await Host.RunEnqueuedBatchAsync(new RecordingJobProgress());
+            var progress = new RecordingJobProgress();
+            await Record.ExceptionAsync(() => Host.RunEnqueuedBatchAsync(progress));
+            return progress.Summaries[^1];
         }
 
         public IReadOnlyList<string> Adds(string path)

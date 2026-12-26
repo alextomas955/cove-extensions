@@ -24,6 +24,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { followRunOptions } from "../common/lib/runCompletion";
+import { endedRunReport } from "../common/lib/runReport";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import {
@@ -107,21 +108,9 @@ function entityRun(
   status: UseQueryResult<BulkJobStatus, unknown>,
 ): EntityRun | null {
   if (jobId === null || status.isError) return null;
-  switch (status.data?.status) {
-    case undefined:
-    case "running":
-      return { state: "running" };
-    case "pending":
-      return { state: "pending" };
-    case "completed":
-      return {
-        state: "completed",
-        summary: status.data.summary,
-        refusedAPart: (status.data.entitiesRefused ?? 0) > 0,
-      };
-    default:
-      return { state: "stopped" };
-  }
+  if (status.data?.status === "pending") return { state: "pending" };
+  const report = endedRunReport(status.data);
+  return report === null ? { state: "running" } : { state: "ended", ...report };
 }
 
 interface MonitorAction {
@@ -187,7 +176,7 @@ export function useMonitoring(kind: SelectableKind, coveId: number): Monitoring 
 
   // The run changes what the entity's read and its Missing tab answer, and it ends long after the
   // answer that started it. A follow that failed says nothing about the run, which can have ended.
-  const runEnded = status.isError || run?.state === "completed" || run?.state === "stopped";
+  const runEnded = status.isError || run?.state === "ended";
   useEffect(() => {
     if (!runEnded) return;
     void queryClient.invalidateQueries({

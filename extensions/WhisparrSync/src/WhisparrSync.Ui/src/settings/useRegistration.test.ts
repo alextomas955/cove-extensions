@@ -3,25 +3,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { onRoute, resetHost } from "../common/lib/testHost";
+import { callbackView } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
-import type { CallbackView } from "../wire";
 
 vi.mock("@cove/runtime/api", () => import("../common/lib/testHost"));
 
 const { useRegistration } = await import("./useRegistration");
-
-const VIEW: CallbackView = {
-  status: "registered",
-  registeredAddress: "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
-  secretHeader: "X-Cove-Whisparr-Sync-Secret",
-  secret: "6d1f3a9c88b24e07",
-  lastEventSecretPosition: null,
-  lastImportAtUtc: null,
-  refusal: null,
-  registrationIsSafe: true,
-  coveAddress: "http://cove:5073",
-  unreached: [],
-};
 
 const written: string[] = [];
 
@@ -42,7 +29,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test("Copy URL copies the address without the secret, and the header value is the secret", async () => {
-  onRoute("GET", "callback/status", VIEW);
+  onRoute(
+    "GET",
+    "callback/status",
+    callbackView({
+      registeredAddress: "http://cove:5073/api/extensions/com.alextomas955.whisparrsync/callback",
+      secret: "6d1f3a9c88b24e07",
+    }),
+  );
   const hook = renderHook(() => useRegistration(), {
     wrapper: ({ children }) => withQueryClient(children),
   });
@@ -71,7 +65,7 @@ test("Copy URL copies the address without the secret, and the header value is th
 // exposes no clipboard property at all.
 test("with no clipboard a copy reports failure against what was copied", async () => {
   Reflect.deleteProperty(navigator, "clipboard");
-  onRoute("GET", "callback/status", VIEW);
+  onRoute("GET", "callback/status", callbackView());
   const hook = renderHook(() => useRegistration(), {
     wrapper: ({ children }) => withQueryClient(children),
   });
@@ -87,7 +81,7 @@ test("with no clipboard a copy reports failure against what was copied", async (
 });
 
 test("editing the URL clears the outcome of the last copy", async () => {
-  onRoute("GET", "callback/status", VIEW);
+  onRoute("GET", "callback/status", callbackView());
   const hook = renderHook(() => useRegistration(), {
     wrapper: ({ children }) => withQueryClient(children),
   });

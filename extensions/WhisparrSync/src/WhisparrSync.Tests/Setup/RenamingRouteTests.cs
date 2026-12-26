@@ -144,10 +144,10 @@ public sealed class RenamingRouteTests
         await using var host = await StartAsync(scenes: true);
         host.Renamer.Install();
 
-        await host.PutAsync<WhisparrSyncSettingsView>("settings", new { linkAfterScan = true });
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { linkAfterScan = true });
         Assert.Empty(host.Whisparr.Requests);
 
-        await host.PutAsync<WhisparrSyncSettingsView>(
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>(
             "settings",
             new
             {

@@ -45,7 +45,7 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        await host.RunEnqueuedBatchAsync(progress);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RunEnqueuedBatchAsync(progress));
 
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
@@ -75,7 +75,7 @@ public sealed class BulkReadBackTests
 
     // A failed read-back leaves the instance state unknown, which is not evidence the monitor took.
     [Fact]
-    public async Task AReadBackThatItselfFailsIsNotSucceededAndDoesNotFailTheBatch()
+    public async Task AReadBackThatItselfFailsIsNotSucceeded()
     {
         await using var host = await MonitorHost.CreateAsync();
         host.Client.Answering(
@@ -86,7 +86,7 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        await host.RunEnqueuedBatchAsync(progress);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RunEnqueuedBatchAsync(progress));
 
         var unit = Assert.Single(progress.Units);
         Assert.Equal(JobUnitOutcome.Failed, unit.Outcome);
@@ -107,7 +107,7 @@ public sealed class BulkReadBackTests
         var progress = new RecordingJobProgress();
 
         await host.PostBulkAsync(Studios, "monitor", studio);
-        await host.RunEnqueuedBatchAsync(progress);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.RunEnqueuedBatchAsync(progress));
 
         Assert.Contains(
             host.Client.Acting,
@@ -161,8 +161,9 @@ public sealed class BulkReadBackTests
         await host.PostBulkAsync(
             $$"""{"entityType":"{{Studios}}","verb":"monitor","scope":"allScenes","entityIds":[{{studio}}]}""");
         host.ChangeSetupAfterTheRunStarts(MonitorHost.NotReady);
-        await host.RunEnqueuedBatchAsync(progress);
+        var failure = await Record.ExceptionAsync(() => host.RunEnqueuedBatchAsync(progress));
 
+        Assert.Equal(outcome is JobUnitOutcome.Failed, failure is InvalidOperationException);
         var write = Assert.Single(
             host.Client.Acting, call => call.Verb == nameof(IWhisparrClient.SetStudioScopeAsync));
         Assert.Equal((1, MonitorScope.AllScenes), (write.EntityId, write.Scope));
