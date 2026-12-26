@@ -107,9 +107,8 @@ public sealed class FollowUpScanTests
     [Fact]
     public async Task AScanCoveCannotStartIsLoggedOnce()
     {
-        await using var host = await WhisparrSyncHost.StartAsync(
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(
             clock: new MovableClock(Now), alsoReplacing: services => services.AddScoped<IScanService>(_ => null!));
-        await host.FinishSetupAsync();
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await HoldAsync(host, 1);
 
@@ -124,12 +123,8 @@ public sealed class FollowUpScanTests
                 .Select(line => line.Level));
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
-        await host.FinishSetupAsync();
-        return host;
-    }
+    private static Task<WhisparrSyncHost> StartAsync()
+        => WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now));
 
     // Files the library already has, which a delivery leaves to the scan as well. Nothing is imported.
     private static async Task HoldAsync(WhisparrSyncHost host, int files)

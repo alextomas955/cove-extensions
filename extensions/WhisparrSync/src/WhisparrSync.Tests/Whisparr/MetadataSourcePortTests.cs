@@ -1,5 +1,4 @@
 using System.Net;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Whisparr;
@@ -18,9 +17,9 @@ public sealed class MetadataSourcePortTests
     {
         await using var host = await StartAsync(locked);
 
-        Assert.Equal("StashDB", (await ReadAsync(host)).ProviderName);
+        Assert.Equal("StashDB", (await host.MissingPageAsync()).ProviderName);
         host.Whisparr.MetadataSource["sceneMetadataSource"] = "tpdb";
-        Assert.Equal(second, (await ReadAsync(host)).ProviderName);
+        Assert.Equal(second, (await host.MissingPageAsync()).ProviderName);
 
         Assert.Equal(asked, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "config/metadatasource")));
     }
@@ -29,7 +28,7 @@ public sealed class MetadataSourcePortTests
     public async Task ALockedSourceIsHeldForItsOwnAddressOnly()
     {
         await using var host = await StartAsync(locked: true);
-        await ReadAsync(host);
+        await host.MissingPageAsync();
         host.Whisparr.MetadataSource["sceneMetadataSource"] = "tpdb";
         host.Whisparr.Answering = sent => sent.Address.ToString() == Elsewhere + "/api/v5/config/metadatasource"
             ? WhisparrDouble.Json(HttpStatusCode.OK, host.Whisparr.MetadataSource.ToJsonString())
@@ -37,7 +36,7 @@ public sealed class MetadataSourcePortTests
 
         await host.MoveConnectionAsync(Elsewhere);
 
-        Assert.Equal("ThePornDB", (await ReadAsync(host)).ProviderName);
+        Assert.Equal("ThePornDB", (await host.MissingPageAsync()).ProviderName);
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(bool locked)
@@ -47,7 +46,4 @@ public sealed class MetadataSourcePortTests
         await host.Library.StudioAsync(ExampleLibrary.Studio);
         return host;
     }
-
-    private static Task<MissingPageView> ReadAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 }

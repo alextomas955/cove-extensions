@@ -34,7 +34,7 @@ public sealed class WhisparrClientTransportTests
             }
 
             lost = true;
-            throw new HttpRequestException("The connection was lost.");
+            return WhisparrDouble.Lost();
         };
 
         var view = await host.GetAsync<JsonNode>(below);
@@ -70,7 +70,7 @@ public sealed class WhisparrClientTransportTests
     {
         await using var host = await StartAsync(held);
         host.Whisparr.AnsweringAfter = sent => sent.ToString() == write
-            ? throw new HttpRequestException("The connection was lost.")
+            ? WhisparrDouble.Lost()
             : null;
 
         using var answered = await host.Http.PostAsync(

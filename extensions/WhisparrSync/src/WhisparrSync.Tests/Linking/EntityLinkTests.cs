@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
@@ -236,8 +235,5 @@ public sealed class EntityLinkTests
 
     private static async Task<string> LinkAsync(
         WhisparrSyncHost host, string kind, CancellationTokenSource? stopping = null)
-    {
-        Assert.NotNull((await host.PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/1/reflect-owned")).JobId);
-        return (await host.RunJobsAsync(stopping)).Summaries[^1];
-    }
+        => (await host.LinkEntityAsync(kind, stopping: stopping)).Summaries[^1];
 }

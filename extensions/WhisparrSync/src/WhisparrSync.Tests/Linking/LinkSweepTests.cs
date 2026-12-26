@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Tests.TestSupport;
 
@@ -181,8 +180,7 @@ public sealed class LinkSweepTests
 
     private static async Task<WhisparrSyncHost> StartAsync(MovableClock? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: clock ?? TwoHoursOn());
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync(clock ?? TwoHoursOn());
         return host;
     }
 
@@ -201,10 +199,7 @@ public sealed class LinkSweepTests
 
     // The summary the run leaves on the job.
     private static async Task<string> SyncAsync(WhisparrSyncHost host, CancellationTokenSource? stopping = null)
-    {
-        Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false })).JobId);
-        return (await host.RunJobsAsync(stopping)).Summaries[^1];
-    }
+        => (await host.SyncLibraryAsync(stopping: stopping)).Summaries[^1];
 
     // As a program that has the file open does on Windows, and a folder closed to Cove does elsewhere.
     private static IDisposable KeptFromRemoval(string path)

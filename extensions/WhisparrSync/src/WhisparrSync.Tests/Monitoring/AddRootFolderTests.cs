@@ -191,8 +191,7 @@ public sealed class AddRootFolderTests
     // read that Whisparr sees that folder at /mnt/data.
     private static async Task<WhisparrSyncHost> StartAsync(params string[] files)
     {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync();
         var scene = await host.Library.SceneAsync(
             ExampleLibrary.OwnedScene,
             await host.Library.StudioAsync(ExampleLibrary.Studio),

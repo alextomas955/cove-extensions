@@ -26,7 +26,7 @@ public sealed class QueueReadingTests
             ["sizeleft"] = 550,
         });
 
-        var page = await ReadPageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal(
             $"/api/v5/queue?page=1&pageSize=200&movieIds={scenes[0]}&movieIds={scenes[1]}",
@@ -42,7 +42,7 @@ public sealed class QueueReadingTests
         await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.Scenes.RemoveAt(1);
 
-        Assert.Empty((await ReadPageAsync(host)).Cards);
+        Assert.Empty((await host.MissingPageAsync()).Cards);
 
         Assert.DoesNotContain(host.Whisparr.Requests, AsksTheQueue);
     }
@@ -58,7 +58,7 @@ public sealed class QueueReadingTests
         host.Whisparr.Answering = sent => AsksTheQueue(sent) ? WhisparrDouble.Json(status, answer) : null;
         var logged = host.Log.Lines.Count;
 
-        var page = await ReadPageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Null(Assert.Single(page.Cards).Download);
         Assert.Contains("queue", Assert.Single(host.Log.Lines.Skip(logged)).Message, StringComparison.Ordinal);
@@ -102,9 +102,6 @@ public sealed class QueueReadingTests
                   {"movieId":77,"status":"queued"}]}
                 """,
                 [31]));
-
-    private static Task<MissingPageView> ReadPageAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
     private static bool AsksTheQueue(SentRequest sent) => sent.Is(HttpMethod.Get, "queue");
 }

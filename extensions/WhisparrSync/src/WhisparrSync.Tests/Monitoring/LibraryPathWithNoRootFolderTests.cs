@@ -33,7 +33,7 @@ public sealed class LibraryPathWithNoRootFolderTests
     [Fact]
     public async Task ASceneWhisparrHoldsWithNoFileGetsNoImportFromSuchALibraryFolder()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await AddSceneAsync(host, "/data2", ExampleLibrary.OwnedScene);
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
 
@@ -49,7 +49,7 @@ public sealed class LibraryPathWithNoRootFolderTests
     [Fact]
     public async Task ASyncWhoseLookupsGetNoAnswerInSuchALibraryFolderStops()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var folder = host.AddLibraryFolder("/data2");
         for (var number = 1; number <= 5; number++)
         {
@@ -73,7 +73,7 @@ public sealed class LibraryPathWithNoRootFolderTests
     [Fact]
     public async Task AFileBesideTheRootFolderInOneFirstFolderIsStillImportedFromItsLink()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await AddSceneAsync(host, "/config/clips", ExampleLibrary.OwnedScene);
 
         await host.SyncLibraryAsync();
@@ -83,13 +83,6 @@ public sealed class LibraryPathWithNoRootFolderTests
             Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
                 .GetValue<string>());
         Assert.StartsWith("/config/clips/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
-    }
-
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
-        return host;
     }
 
     private static async Task AddSceneAsync(WhisparrSyncHost host, string instancePath, string foreignId)

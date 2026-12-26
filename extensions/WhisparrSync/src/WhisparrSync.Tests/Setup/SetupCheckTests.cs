@@ -442,8 +442,7 @@ public sealed class SetupCheckTests
 
     private static async Task<WhisparrSyncHost> FinishedAsync()
     {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync();
         host.Whisparr.Forget();
         return host;
     }

@@ -48,7 +48,7 @@ public sealed class ImportIdentityTests
     [Fact]
     public async Task ASceneCoveAlreadyIdentifiesTakesTheFileAndKeepsItsOwnDetails()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var scene = await host.Library.SceneAsync(Scene, endpoint: "https://api.stashdb.org/graphql");
         var title = (await host.VideoAsync(scene)).Title;
 
@@ -66,7 +66,7 @@ public sealed class ImportIdentityTests
     [Fact]
     public async Task ASceneWithoutATitleStaysWithoutOneWhenItIsGivenAFile()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var scene = await host.Library.UntitledSceneAsync(Scene);
         await host.Library.ChangeAsync<Video>(scene, video => video.Date = new DateOnly(2020, 1, 1));
 
@@ -85,7 +85,7 @@ public sealed class ImportIdentityTests
     [InlineData("/CAFÉ/scene.mp4", false)]
     public async Task AFileCoveFoundItselfIsNotAddedAgainAndItsSceneIsIdentified(string stored, bool sameSpelling)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var folder = host.LibraryFolder;
         var delivery = host.Whisparr.Downloads(Scene, Root + "/Café/scene.mp4", Now);
         var found = await host.Library.SceneAsync("a scene of ThePornDB", endpoint: IdentityEndpoint.ThePornDb);
@@ -103,7 +103,7 @@ public sealed class ImportIdentityTests
     [Fact]
     public async Task AFileForAnIdentifierTwoScenesCarryIsListedAndNotImported()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await host.Library.SceneAsync(Scene);
         await host.Library.SceneAsync(Scene, endpoint: "https://api.stashdb.org/graphql");
 
@@ -117,7 +117,7 @@ public sealed class ImportIdentityTests
     [Fact]
     public async Task AFileCoveHasOnAnotherSceneIsListedAndTheIdentifierStaysOnOne()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var folder = host.LibraryFolder;
         await host.Library.SceneAsync(Scene);
         var found = await host.Library.UntitledSceneAsync();
@@ -138,7 +138,7 @@ public sealed class ImportIdentityTests
     [InlineData(typeof(TaskCanceledException))]
     public async Task ASceneTheProviderDidNotAnswerForGetsItsDetailsAtTheNextDelivery(Type raised)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var merging = host.Metadata.Merging;
         host.Metadata.Merging = _ => throw (Exception)Activator.CreateInstance(raised)!;
         var delivery = Download(host);
@@ -160,7 +160,7 @@ public sealed class ImportIdentityTests
     [Fact]
     public async Task DetailsThatCouldNotBeSavedAreNotReportedAsTheProvidersFault()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         host.Metadata.Merging = video =>
         {
             video.StudioId = 99999;
@@ -172,13 +172,6 @@ public sealed class ImportIdentityTests
         Assert.NotNull((await ArrivedAsync(host)).VideoId);
         Assert.Single(host.Log.Lines, line => line.Message.Contains("could not be written", StringComparison.Ordinal));
         Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("applied nothing", StringComparison.Ordinal));
-    }
-
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
-        return host;
     }
 
     private static System.Text.Json.Nodes.JsonObject Download(WhisparrSyncHost host)

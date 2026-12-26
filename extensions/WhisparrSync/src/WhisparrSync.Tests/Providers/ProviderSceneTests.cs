@@ -61,5 +61,5 @@ public sealed class ProviderSceneTests
     }
 
     private static async Task<MissingCard> CardAsync(WhisparrSyncHost host)
-        => Assert.Single((await host.GetAsync<MissingPageView>("entity/studio/1/missing")).Cards);
+        => Assert.Single((await host.MissingPageAsync()).Cards);
 }

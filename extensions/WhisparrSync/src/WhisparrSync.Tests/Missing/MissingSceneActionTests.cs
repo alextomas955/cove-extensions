@@ -36,7 +36,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
-        await PageAsync(host);
+        await host.MissingPageAsync();
         host.Whisparr.Holds(host.Whisparr.Knows(Scene, ExampleLibrary.Studio), monitored: false);
 
         await ActAsync(host, "monitor");
@@ -225,7 +225,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held, monitored: false);
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
-        Assert.Equal(held ? 1 : 0, (await PageAsync(host)).Cards.Count);
+        Assert.Equal(held ? 1 : 0, (await host.MissingPageAsync()).Cards.Count);
         host.Whisparr.AnsweringAfter = sent => AnswerTo(sent.Method != HttpMethod.Get, Failure.Lost);
         if (verb == "search")
         {
@@ -236,7 +236,7 @@ public sealed class MissingSceneActionTests
 
         Assert.Equal(
             verb == "search" ? [] : [MissingSceneState.Monitored],
-            (await PageAsync(host)).Cards.Select(card => card.State));
+            (await host.MissingPageAsync()).Cards.Select(card => card.State));
     }
 
     // Whisparr takes a command that names no scene it knows, and then searches for nothing.
@@ -360,9 +360,6 @@ public sealed class MissingSceneActionTests
 
     private static MissingSceneActionResult Refused(MissingSceneActionRefusal refusal)
         => new(MissingSceneState.StatusUnknown, refusal);
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
     private static Task<MissingSceneActionResult> ActAsync(
         WhisparrSyncHost host, string verb, string kind = "studio", int id = 1)

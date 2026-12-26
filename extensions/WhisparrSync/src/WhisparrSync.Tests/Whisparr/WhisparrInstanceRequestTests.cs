@@ -137,7 +137,7 @@ public sealed class WhisparrInstanceRequestTests
         await using var host = await StartAsync(held: true);
         var hidden = host.Whisparr.Performers.Single(row => row["visibility"]!.GetValue<string>() == "hidden");
 
-        await LinkAsync(host, "studio");
+        await host.LinkEntityAsync("studio");
 
         Assert.Equal(
             Naming("""{"performerIds":[ID],"visibility":"visible"}""", hidden),
@@ -152,7 +152,7 @@ public sealed class WhisparrInstanceRequestTests
     {
         await using var host = await StartAsync(held: true);
 
-        await LinkAsync(host, "studio");
+        await host.LinkEntityAsync("studio");
 
         var import = Assert.Single(
             host.Whisparr.Writes, sent => sent.Json?["name"]?.GetValue<string>() == "ManualImport").Json!;
@@ -188,7 +188,7 @@ public sealed class WhisparrInstanceRequestTests
             return null;
         };
 
-        await LinkAsync(host, kind);
+        await host.LinkEntityAsync(kind);
 
         Assert.Equal(waits ? 2 : 1, asked);
         Assert.Single(host.Whisparr.SceneFiles);
@@ -204,7 +204,7 @@ public sealed class WhisparrInstanceRequestTests
             ? WhisparrDouble.Json(status, answer)
             : null;
 
-        await LinkAsync(host, "studio");
+        await host.LinkEntityAsync("studio");
 
         Assert.Single(host.Whisparr.SceneFiles);
     }
@@ -255,12 +255,6 @@ public sealed class WhisparrInstanceRequestTests
         var host = await ExampleLibrary.StartAsync(held, monitored, clock);
         host.Whisparr.Forget();
         return host;
-    }
-
-    private static async Task LinkAsync(WhisparrSyncHost host, string kind)
-    {
-        await host.PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/1/reflect-owned");
-        await host.RunJobsAsync();
     }
 
     private static SentRequest Sent(WhisparrSyncHost host, HttpMethod method, string route)

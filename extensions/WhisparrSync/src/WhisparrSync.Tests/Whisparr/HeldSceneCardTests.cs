@@ -75,7 +75,7 @@ public sealed class HeldSceneCardTests
         host.Whisparr.Scenes[1]["itemType"] = itemType;
 
         Assert.Equal(WhisparrEntityState.NotAdded, (await ReadAsync(host, 2))[0]!.State);
-        Assert.Equal(1, (await PageAsync(host)).InstanceCatalogueCount);
+        Assert.Equal(1, (await host.MissingPageAsync()).InstanceCatalogueCount);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class HeldSceneCardTests
 
         await host.Library.SceneAsync(ExampleLibrary.OtherScene, studio, endpoint: "theporndb.net/graphql");
         held["foreignId"] = "5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a84";
-        Assert.Equal("5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a84", Assert.Single((await PageAsync(host)).Cards).ProviderSceneId);
+        Assert.Equal("5f2a8c41-93d7-4b0e-a6c2-7e19d4b05a84", Assert.Single((await host.MissingPageAsync()).Cards).ProviderSceneId);
     }
 
     // The row has the scene's id and folder too, so the job asks for a held scene once.
@@ -114,8 +114,7 @@ public sealed class HeldSceneCardTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
 
-        await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false });
-        await host.RunJobsAsync();
+        await host.SyncLibraryAsync();
 
         Assert.Equal(
             WhisparrDouble.RootFolder + "/.wsync/" + ExampleLibrary.OwnedScene,
@@ -147,9 +146,6 @@ public sealed class HeldSceneCardTests
         var view = await host.PostAsync<LibraryStatusView>($"library/{kind}/status", new { coveIds });
         return [.. view.Rows.Select(row => row.Reading)];
     }
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
     private static bool AsksForScenes(SentRequest sent) => sent.Is(HttpMethod.Post, "movie/list");
 }

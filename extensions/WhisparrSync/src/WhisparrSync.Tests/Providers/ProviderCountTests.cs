@@ -102,13 +102,12 @@ public sealed class ProviderCountTests
     [InlineData(true)]
     public async Task AnAnswerThatCannotBeReadIsAskedForOnceMoreAndLoggedEachTime(bool fromThePornDb)
     {
-        var tooLong = "\"" + new string('o', (int)WhisparrTransport.MaxResponseBytes) + "\"";
         Func<HttpResponseMessage>[] unreadable =
         [
             () => WhisparrDouble.Json(HttpStatusCode.OK, "not json"),
-            () => WhisparrDouble.Json(HttpStatusCode.OK, tooLong),
+            () => WhisparrDouble.TooLong(),
             WhisparrDouble.CutShort,
-            () => throw new HttpRequestException("The connection was refused."),
+            WhisparrDouble.Lost,
         ];
         foreach (var answer in unreadable)
         {
@@ -190,7 +189,7 @@ public sealed class ProviderCountTests
         => sent.Address.Host == "stashdb.org" || sent.Is(HttpMethod.Get, "/scenes");
 
     private static Task<MissingPageView> ReadAsync(WhisparrSyncHost host, WhisparrEntityKind kind)
-        => host.GetAsync<MissingPageView>($"entity/{Route(kind)}/1/missing");
+        => host.MissingPageAsync(Route(kind));
 
     private static string Route(WhisparrEntityKind kind) => kind.ToString().ToLowerInvariant();
 }

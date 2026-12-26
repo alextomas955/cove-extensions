@@ -64,7 +64,7 @@ public sealed class MissingTrackTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         host.Whisparr.Holds(host.Whisparr.Knows("another", ExampleLibrary.Studio, [ExampleLibrary.Performer]));
-        await host.GetAsync<MissingPageView>($"entity/{kind}/1/missing");
+        await host.MissingPageAsync(kind);
         host.Whisparr.Forget();
 
         var result = await host.PostAsync<MissingTrackResult>($"entity/{kind}/1/missing/track", new { mode = "trackOnly" });
@@ -72,7 +72,7 @@ public sealed class MissingTrackTests
         Assert.Equal(new MissingTrackResult(MissingTrackOutcome.Added), result);
         Assert.Equal([$"PUT {kind}/editor", "POST command"], host.Whisparr.Writes.Select(sent => sent.ToString()));
         var card = Assert.Single(
-            (await host.GetAsync<MissingPageView>($"entity/{kind}/1/missing")).Cards,
+            (await host.MissingPageAsync(kind)).Cards,
             card => card.ProviderSceneId == ExampleLibrary.OtherScene);
         Assert.Equal(MissingSceneState.Unmonitored, card.State);
         Assert.Single(host.Jobs.Enqueued);

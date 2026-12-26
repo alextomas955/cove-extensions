@@ -102,8 +102,7 @@ public sealed class UpgradePathTests
 
     private static async Task<WhisparrSyncHost> StartAsync(UpgradeBehavior behavior)
     {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync();
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { UpgradeBehavior = behavior });
         return host;
     }

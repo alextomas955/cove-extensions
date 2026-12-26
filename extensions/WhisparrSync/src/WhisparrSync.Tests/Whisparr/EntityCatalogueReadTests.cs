@@ -30,7 +30,7 @@ public sealed class EntityCatalogueReadTests
             return row;
         }));
 
-        var page = await ReadAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.True(sent > WhisparrTransport.MaxResponseBytes);
         Assert.Equal(MissingRefusalKind.None, page.Refusal);
@@ -53,7 +53,7 @@ public sealed class EntityCatalogueReadTests
             : Streaming(
                 WhisparrInstance.MaxCatalogueScenes + 1, index => $$"""{"foreignId":"s{{index}}"}"""));
 
-        var page = await ReadAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal(MissingRefusalKind.WhisparrCatalogueTooLarge, page.Refusal);
         Assert.Empty(page.Cards);
@@ -70,11 +70,8 @@ public sealed class EntityCatalogueReadTests
         await using var host = await ExampleLibrary.StartAsync(held: true);
         AnswerTheListWith(host, () => WhisparrDouble.Json(status, answer));
 
-        Assert.Equal(refusal, (await ReadAsync(host)).Refusal);
+        Assert.Equal(refusal, (await host.MissingPageAsync()).Refusal);
     }
-
-    private static Task<MissingPageView> ReadAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
     private static void AnswerTheListWith(WhisparrSyncHost host, Func<HttpResponseMessage> answer)
         => host.Whisparr.Answering = sent

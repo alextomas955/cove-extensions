@@ -43,9 +43,7 @@ public sealed class ReportedRootTests
     public async Task ARootFolderReadThatFailsIsNotRepeatedForHalfAMinute()
     {
         await using var host = await StartAsync();
-        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "rootfolder")
-            ? throw new HttpRequestException("Nothing answers.")
-            : null;
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "rootfolder");
 
         await DeliverAsync(host, 1);
         var once = Asked(host).Count;
@@ -96,8 +94,7 @@ public sealed class ReportedRootTests
 
     private static async Task<WhisparrSyncHost> StartAsync()
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now));
 
         // The setup asked for them too.
         host.Clock.Advance(ReportedRootCache.Lifetime);

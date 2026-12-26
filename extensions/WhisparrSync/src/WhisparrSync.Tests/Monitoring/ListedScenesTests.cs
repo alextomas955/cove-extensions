@@ -25,7 +25,7 @@ public sealed class ListedScenesTests
     public async Task AskingForAllScenesMonitorsTheOnesWhisparrListsAlready(
         string press, bool wantsNew, string? date, bool hasMetadataServer = true)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var studio = await StudioAsync(host, ExampleLibrary.Studio, "a", "b");
         studio["whisparrMonitorNewItems"] = wantsNew;
         studio["afterDate"] = date;
@@ -45,7 +45,7 @@ public sealed class ListedScenesTests
     [Fact]
     public async Task AskingForNewReleasesOfAMonitoredStudioStartsNoJob()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StudioAsync(host, ExampleLibrary.Studio, "a");
 
         await host.PressEntityAsync("scope", new { scope = "futureScenes" });
@@ -60,7 +60,7 @@ public sealed class ListedScenesTests
     public async Task ASelectionWithNoSceneLeftToMonitorSaysSoAboutTheScenesAlone(
         bool listsAScene, string studios, string scenes)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StudioAsync(host, OtherStudio);
         if (listsAScene)
         {
@@ -82,7 +82,7 @@ public sealed class ListedScenesTests
     [InlineData("bulk")]
     public async Task AJobCancelledBeforeTheFirstSceneSaysThatItStopped(string press)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StudioAsync(host, ExampleLibrary.Studio, "a");
         using var stopping = new CancellationTokenSource();
         host.Whisparr.Arriving = sent
@@ -101,7 +101,7 @@ public sealed class ListedScenesTests
     [Fact]
     public async Task ASelectionWhoseWhisparrIsReplacedBeforeTheScenesSaysWhyNothingMoreWasSent()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StudioAsync(host, ExampleLibrary.Studio, "a");
         host.Whisparr.Arriving = async sent =>
         {
@@ -127,7 +127,7 @@ public sealed class ListedScenesTests
     [InlineData(2, 1)]
     public async Task ASelectionSaysThatTheScenesOfOneStudioCouldNotBeRead(params int[] selected)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StudioAsync(host, ExampleLibrary.Studio, "a", "b");
         await StudioAsync(host, OtherStudio, "c");
         host.Whisparr.Answering = sent => sent.Route == $"studio/{OtherStudio}/works"
@@ -141,13 +141,6 @@ public sealed class ListedScenesTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
             progress.Units.Select(unit => unit.Outcome));
-    }
-
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
-        return host;
     }
 
     // A studio of Cove that Whisparr monitors for all scenes, with these scenes unmonitored.

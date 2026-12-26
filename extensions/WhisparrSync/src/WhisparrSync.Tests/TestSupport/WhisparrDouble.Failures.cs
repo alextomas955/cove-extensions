@@ -14,7 +14,7 @@ internal sealed partial class WhisparrDouble
 
     /// <summary>An answer longer than this product reads.</summary>
     public static HttpResponseMessage TooLong(HttpStatusCode status = HttpStatusCode.OK)
-        => Json(status, new string(' ', (int)WhisparrTransport.MaxResponseBytes + 1));
+        => Json(status, $"\"{new string('o', (int)WhisparrTransport.MaxResponseBytes)}\"");
 
     /// <summary>Loses the connection to each request on <paramref name="route"/> before it is worked on.</summary>
     public void LosesTheConnectionOn(HttpMethod method, string route)

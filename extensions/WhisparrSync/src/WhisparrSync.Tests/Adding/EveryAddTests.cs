@@ -190,8 +190,7 @@ public sealed class EveryAddTests
     // A studio with one scene that has no file, against an instance that holds neither.
     private static async Task<WhisparrSyncHost> StartAsync(Adder adder)
     {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync();
         var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
         await host.Library.SceneAsync(ExampleLibrary.OwnedScene, studio);
         host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio);

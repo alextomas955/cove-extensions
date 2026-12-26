@@ -140,8 +140,7 @@ public sealed class PerformerListingTests
 
     private static async Task<WhisparrSyncHost> StartAsync(PerformersInWhisparr choice, TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: clock);
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync(clock);
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { PerformersInWhisparr = choice });
         await host.Library.SceneAsync(
             ExampleLibrary.OwnedScene, await host.Library.StudioAsync(ExampleLibrary.Studio));

@@ -226,8 +226,7 @@ public sealed class SetupReadingHoldTests
 
     private async Task<WhisparrSyncHost> FinishedAsync()
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: _clock);
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync(_clock);
         await host.Library.StudioAsync(ExampleLibrary.Studio);
         host.Whisparr.Forget();
         return host;

@@ -28,7 +28,7 @@ public sealed class MissingCardTests
             ["sizeleft"] = 550,
         });
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equivalent(
             new MissingCard(
@@ -59,7 +59,7 @@ public sealed class MissingCardTests
         var shown = Hold(host, "a", date: "2024-06-01")["id"]!;
         Hold(host, "b", date: "2020-01-01");
 
-        await PageAsync(host, "?perPage=1");
+        await host.MissingPageAsync(query: "?perPage=1");
 
         Assert.Equal(
             $"/api/v5/queue?page=1&pageSize=200&movieIds={shown}",
@@ -74,7 +74,7 @@ public sealed class MissingCardTests
         host.Whisparr.Answering = sent
             => AsksTheQueue(sent) ? WhisparrDouble.Lost() : null;
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal(MissingRefusalKind.None, page.Refusal);
         Assert.Null(Assert.Single(page.Cards).Download);
@@ -93,7 +93,7 @@ public sealed class MissingCardTests
         await host.MoveConnectionAsync(WhisparrDouble.Address + "/whisparr/");
         host.Whisparr.AnswersBelowAnyPath();
 
-        Assert.Equal(link, Assert.Single((await PageAsync(host)).Cards).WhisparrUrl);
+        Assert.Equal(link, Assert.Single((await host.MissingPageAsync()).Cards).WhisparrUrl);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class MissingCardTests
         host.Whisparr.ThePornDbScenes["a"] = new JsonObject { ["poster"] = Picture + "a" };
         host.Whisparr.ThePornDbScenes["b"] = new JsonObject { ["poster"] = Picture + "b" };
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.None, "ThePornDB"), (page.Refusal, page.ProviderName));
         Assert.Equal([Picture + "whisparr", Picture + "b", null], page.Cards.Select(card => card.CoverUrl));
@@ -125,7 +125,7 @@ public sealed class MissingCardTests
             Hold(host, $"{at:00}", $"2024-01-01");
         }
 
-        var page = await PageAsync(host, $"?perPage={perPage}");
+        var page = await host.MissingPageAsync(query: $"?perPage={perPage}");
 
         Assert.Equal((perPage, 60), (page.Cards.Count, page.CatalogueSize));
         Assert.Equal(
@@ -140,7 +140,7 @@ public sealed class MissingCardTests
         await using var host = await StartAsync();
         Hold(host, "a");
 
-        Assert.Null(Assert.Single((await PageAsync(host)).Cards).CoverUrl);
+        Assert.Null(Assert.Single((await host.MissingPageAsync()).Cards).CoverUrl);
 
         Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host == "stashdb.org");
     }
@@ -162,9 +162,6 @@ public sealed class MissingCardTests
     private static JsonObject Hold(WhisparrSyncHost host, string id, string date = "2020-01-01")
         => host.Whisparr.Holds(
             host.Whisparr.Knows(id, ExampleLibrary.Studio, title: "Scene " + id, date: date));
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host, string query = "")
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing" + query);
 
     private static bool AsksTheQueue(SentRequest sent) => sent.Is(HttpMethod.Get, "queue");
 

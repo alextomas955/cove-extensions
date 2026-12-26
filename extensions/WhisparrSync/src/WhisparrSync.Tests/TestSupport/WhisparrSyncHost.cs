@@ -167,6 +167,15 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         return host;
     }
 
+    /// <summary>Starts it as <see cref="StartAsync"/> does, and finishes the setup.</summary>
+    public static async Task<WhisparrSyncHost> StartSetUpAsync(
+        TimeProvider? clock = null, Action<IServiceCollection>? alsoReplacing = null)
+    {
+        var host = await StartAsync(clock: clock, alsoReplacing: alsoReplacing);
+        await host.FinishSetupAsync();
+        return host;
+    }
+
     /// <summary>A Cove account that holds these permissions.</summary>
     public static CovePrincipal CallerHolding(params string[] permissions)
         => FakePrincipalAccessor.WithPermissions(permissions).Current!;

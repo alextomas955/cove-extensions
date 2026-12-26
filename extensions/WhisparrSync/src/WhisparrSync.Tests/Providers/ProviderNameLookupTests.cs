@@ -119,7 +119,7 @@ public sealed class ProviderNameLookupTests
     }
 
     private static async Task<MissingRefusalKind> RefusalAsync(WhisparrSyncHost host, WhisparrEntityKind kind)
-        => (await host.GetAsync<MissingPageView>($"entity/{Route(kind)}/1/missing")).Refusal;
+        => (await host.MissingPageAsync(Route(kind))).Refusal;
 
     private static string Route(WhisparrEntityKind kind) => kind.ToString().ToLowerInvariant();
 

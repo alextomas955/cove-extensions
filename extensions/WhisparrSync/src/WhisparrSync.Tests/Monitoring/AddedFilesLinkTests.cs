@@ -502,8 +502,7 @@ public sealed class AddedFilesLinkTests
 
     private static async Task<WhisparrSyncHost> StartAsync(WaitingClock? clock = null, bool on = true)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: clock ?? new WaitingClock());
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync(clock ?? new WaitingClock());
         await using (var db = host.NewContext())
         {
             await db.VideoFiles.ExecuteUpdateAsync(file => file.SetProperty(row => row.CreatedAt, Day(-5)), Ct);

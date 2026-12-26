@@ -187,12 +187,8 @@ public sealed class CallbackBodyTests
             host.Log.Lines);
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
-        await host.FinishSetupAsync();
-        return host;
-    }
+    private static Task<WhisparrSyncHost> StartAsync()
+        => WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now));
 
     private static JsonObject Download(WhisparrSyncHost host)
         => host.Whisparr.Downloads(ExampleLibrary.OtherScene, Arrived, Now);

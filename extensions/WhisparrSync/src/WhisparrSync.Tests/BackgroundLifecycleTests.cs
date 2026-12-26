@@ -165,8 +165,7 @@ public sealed class BackgroundLifecycleTests
     [Fact]
     public async Task FilesThatWaitForTheirScanAreDroppedWhenTheWorkerStops()
     {
-        await using var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now));
-        await host.FinishSetupAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now));
         await using (var worker = RunningWorker.Start(host))
         {
             await worker.PassAsync();

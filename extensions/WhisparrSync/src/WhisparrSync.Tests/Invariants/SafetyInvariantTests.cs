@@ -352,7 +352,7 @@ public sealed class SafetyInvariantTests
         await host.GetAsync<SetupCheckView>("setup");
         host.Whisparr.Forget();
 
-        var page = await host.GetAsync<MissingPageView>("entity/studio/1/missing");
+        var page = await host.MissingPageAsync();
 
         Assert.Equal(scenes.Skip(17).Order(), page.Cards.Select(card => card.ProviderSceneId).Order());
         Assert.Equal(

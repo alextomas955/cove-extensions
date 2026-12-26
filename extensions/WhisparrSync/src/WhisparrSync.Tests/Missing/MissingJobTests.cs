@@ -98,7 +98,7 @@ public sealed class MissingJobTests
     public async Task ATickedSceneWhisparrGainedSinceTheTabWasDrawnIsChangedToo()
     {
         await using var host = await MissingJobs.StartAsync("a");
-        await PageAsync(host);
+        await host.MissingPageAsync();
         MissingJobs.Holds(host, "gained");
 
         await MissingJobs.RunAsync(host, MissingJobs.Ticked, "monitor", "gained");
@@ -113,7 +113,7 @@ public sealed class MissingJobTests
     public async Task ASceneMonitoredInWhisparrSinceTheTabWasDrawnIsNotSentAgain(string route)
     {
         await using var host = await MissingJobs.StartAsync("a", "b");
-        await PageAsync(host);
+        await host.MissingPageAsync();
         host.Whisparr.Scenes[0]["monitored"] = true;
 
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a", "b");
@@ -129,14 +129,14 @@ public sealed class MissingJobTests
     public async Task AChangeWithNoAnswerIsNotSentAgainAndThePageShowsIt(string route)
     {
         await using var host = await MissingJobs.StartAsync("a");
-        await PageAsync(host);
+        await host.MissingPageAsync();
         host.Whisparr.AnsweringAfter = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Lost() : null;
 
         var progress = await MissingJobs.RunAsync(host, route, "monitor", "a");
 
         Assert.Single(host.Whisparr.Writes);
         AssertEnded(host, progress, JobStatus.Failed, "0 scenes monitored, 1 not confirmed by Whisparr.");
-        Assert.Equal(MissingSceneState.Monitored, Assert.Single((await PageAsync(host)).Cards).State);
+        Assert.Equal(MissingSceneState.Monitored, Assert.Single((await host.MissingPageAsync()).Cards).State);
     }
 
     [Theory]
@@ -176,7 +176,7 @@ public sealed class MissingJobTests
             host.Whisparr.Holds(host.Whisparr.Knows(scene, ExampleLibrary.Studio, title: title), monitored);
         }
 
-        var page = await host.GetAsync<MissingPageView>("entity/studio/1/missing" + narrowing);
+        var page = await host.MissingPageAsync(query: narrowing);
         await host.PostAsync<MissingBulkEnqueued>("entity/studio/1/missing/monitor-all" + narrowing);
         host.Whisparr.Forget();
         var progress = await host.RunJobsAsync();
@@ -495,7 +495,4 @@ public sealed class MissingJobTests
             (status, line, status == JobStatus.Failed ? error ?? line : null),
             (job.Status, Assert.Single(progress.Summaries), job.Error));
     }
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 }

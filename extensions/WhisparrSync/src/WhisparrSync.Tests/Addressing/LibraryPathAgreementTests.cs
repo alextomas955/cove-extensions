@@ -275,10 +275,7 @@ public sealed class LibraryPathAgreementTests
         => Assert.Single((await host.GetAsync<FolderAgreementView>("addressing/folder-mappings")).Roots);
 
     private static async Task<string> LinkAsync(WhisparrSyncHost host)
-    {
-        await host.PostAsync<ReflectOwnedEnqueued>("entity/studio/1/reflect-owned");
-        return (await host.RunJobsAsync()).Summaries[^1];
-    }
+        => (await host.LinkEntityAsync()).Summaries[^1];
 
     private static string ImportedPath(WhisparrSyncHost host)
         => Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>();

@@ -190,8 +190,7 @@ public sealed class ImportRefusalTests
     private static async Task<WhisparrSyncHost> StartAsync(
         string? secondRootFolder = null, Action<IServiceCollection>? replacing = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(Now), alsoReplacing: replacing);
-        await host.FinishSetupAsync();
+        var host = await WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now), alsoReplacing: replacing);
         if (secondRootFolder is not null)
         {
             host.Whisparr.HoldsRootFolder(secondRootFolder, accessible: true);

@@ -250,7 +250,7 @@ public sealed class BackstopPassTests
     {
         await using var host = await StartAsync(BeforeAll);
         Download(host, 3);
-        Unreachable(host, "rootfolder");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "rootfolder");
         await using var worker = RunningWorker.Start(host);
 
         await worker.PassAsync();
@@ -531,7 +531,7 @@ public sealed class BackstopPassTests
         Download(host, 1);
         await using var worker = RunningWorker.Start(host);
 
-        Unreachable(host, "config/metadatasource");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "config/metadatasource");
         await worker.PassAsync();
         await worker.PassAsync();
         Assert.Empty(PagesRead(host));
@@ -540,7 +540,7 @@ public sealed class BackstopPassTests
         host.Whisparr.Answering = null;
         await worker.PassAsync();
         await worker.PassAsync();
-        Unreachable(host, "history");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "history");
         await worker.PassAsync();
 
         Assert.Equal([LogLevel.Warning, LogLevel.Debug, LogLevel.Warning], LevelsOf(host, "RefusedUnreachable"));
@@ -553,7 +553,7 @@ public sealed class BackstopPassTests
     public async Task WithTheKeyClearedNothingIsAskedAndARefusalAfterItIsSetAgainWarnsAgain()
     {
         await using var host = await StartAsync(BeforeAll);
-        Unreachable(host, "history");
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "history");
         await using var worker = RunningWorker.Start(host);
         await worker.PassAsync();
 
@@ -612,10 +612,6 @@ public sealed class BackstopPassTests
 
     private static void Missing(WhisparrSyncHost host, int n, DateTimeOffset? at = null)
         => host.Whisparr.Reports(SceneId(n), Root + Below(n), 20, at ?? Noon.AddMinutes(-n));
-
-    private static void Unreachable(WhisparrSyncHost host, string route)
-        => host.Whisparr.Answering = sent =>
-            sent.Is(HttpMethod.Get, route) ? throw new HttpRequestException("Nothing answers.") : null;
 
     private static async Task<DateTimeOffset?> MarkAsync(WhisparrSyncHost host)
         => (await host.StoredOptionsAsync()).Connection?.BackstopWatermarkUtc;

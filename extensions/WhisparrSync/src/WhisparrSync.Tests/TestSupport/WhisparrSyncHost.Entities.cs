@@ -108,9 +108,14 @@ internal sealed partial class WhisparrSyncHost
     }
 
     /// <summary>Presses "Link my files" for one studio or performer and runs the job to the end.</summary>
-    public async Task<RecordingJobProgress> LinkEntityAsync(string kind = "studio", int coveId = 1)
+    public async Task<RecordingJobProgress> LinkEntityAsync(
+        string kind = "studio", int coveId = 1, CancellationTokenSource? stopping = null)
     {
         Assert.NotNull((await PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/{coveId}/reflect-owned")).JobId);
-        return await RunJobsAsync();
+        return await RunJobsAsync(stopping);
     }
+
+    /// <summary>Reads the missing scenes of a studio or performer, the first page where nothing is asked.</summary>
+    public Task<MissingPageView> MissingPageAsync(string kind = "studio", string query = "")
+        => GetAsync<MissingPageView>($"entity/{kind}/1/missing{query}");
 }

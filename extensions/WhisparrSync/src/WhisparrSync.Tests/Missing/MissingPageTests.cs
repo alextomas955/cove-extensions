@@ -18,7 +18,7 @@ public sealed class MissingPageTests
         host.Whisparr.ProviderSceneCount = 1205;
 
         var count = await CountAsync(host, kind);
-        var page = await PageAsync(host, kind);
+        var page = await host.MissingPageAsync(kind);
 
         Assert.Equal(1, count);
         Assert.Equal([ExampleLibrary.OtherScene], IdsOn(page));
@@ -40,7 +40,7 @@ public sealed class MissingPageTests
         host.Whisparr.ProvidersKnow(WhisparrEntityKind.Studio, "Studio 1", ExampleLibrary.Studio);
         host.Whisparr.ProvidersKnow(WhisparrEntityKind.Performer, "Performer 2", ExampleLibrary.Performer);
 
-        Assert.Equal(["a"], IdsOn(await PageAsync(host, kind == WhisparrEntityKind.Studio ? "studio" : "performer")));
+        Assert.Equal(["a"], IdsOn(await host.MissingPageAsync(kind == WhisparrEntityKind.Studio ? "studio" : "performer")));
     }
 
     // The name would settle on one of the two, and the reader has to say which is right.
@@ -56,7 +56,7 @@ public sealed class MissingPageTests
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, (await PageAsync(host)).Refusal);
+        Assert.Equal(MissingRefusalKind.NoProviderIdForEntity, (await host.MissingPageAsync()).Refusal);
         Assert.DoesNotContain(host.Whisparr.Requests, AsksForWorks);
     }
 
@@ -91,7 +91,7 @@ public sealed class MissingPageTests
                 break;
         }
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((refusal, provider, 0), (page.Refusal, page.ProviderName, page.CatalogueSize));
         Assert.Empty(page.Cards);
@@ -110,7 +110,7 @@ public sealed class MissingPageTests
             ? WhisparrDouble.Error()
             : null;
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.WhisparrCatalogueNotRead, null), (page.Refusal, page.ProviderName));
         Assert.DoesNotContain(host.Whisparr.Requests, AsksForWorks);
@@ -121,7 +121,7 @@ public sealed class MissingPageTests
     {
         await using var host = await StartAsync();
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.None, 0), (page.Refusal, page.CatalogueSize));
         Assert.Equal(0, await CountAsync(host));
@@ -138,7 +138,7 @@ public sealed class MissingPageTests
             ? WhisparrDouble.Error()
             : null;
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.None, counted), (page.Refusal, page.ProviderCatalogueCount));
         Assert.Single(page.Cards);
@@ -150,7 +150,7 @@ public sealed class MissingPageTests
         await using var host = await StartAsync("a", "b", "c");
         host.Whisparr.Excludes("b");
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal(["a", "c"], IdsOn(page));
         Assert.Equal((2, 1), (page.CatalogueSize, page.ExcludedCount));
@@ -167,7 +167,7 @@ public sealed class MissingPageTests
             ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "[]")
             : null;
 
-        var page = await PageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal(MissingRefusalKind.WhisparrExclusionsNotRead, page.Refusal);
         Assert.Equal(["a", "b"], IdsOn(page));
@@ -212,9 +212,6 @@ public sealed class MissingPageTests
 
         return host;
     }
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host, string kind = "studio")
-        => host.GetAsync<MissingPageView>($"entity/{kind}/1/missing");
 
     private static async Task<int?> CountAsync(WhisparrSyncHost host, string kind = "studio")
         => (await host.GetAsync<MissingCountView>($"entity/{kind}/1/missing/count")).Count;

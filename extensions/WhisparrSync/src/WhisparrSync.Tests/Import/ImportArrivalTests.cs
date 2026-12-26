@@ -171,8 +171,7 @@ public sealed class ImportArrivalTests
             folder + "/held/A Title.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene, studio));
         host.Whisparr.Holds(
             host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
-        await host.PostAsync<ReflectOwnedEnqueued>("entity/studio/1/reflect-owned");
-        await host.RunJobsAsync();
+        await host.LinkEntityAsync();
         var link = Assert.Single(WhisparrSyncHost.LinksIn(folder));
         await using (var db = host.NewContext())
         {

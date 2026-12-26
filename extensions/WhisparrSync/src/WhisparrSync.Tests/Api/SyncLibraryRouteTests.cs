@@ -19,7 +19,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task OnlyOneRunGoesAtATimeAndNoCountIsTakenBesideIt()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
 
         var first = await PressAsync(host);
         var second = await PressAsync(host);
@@ -40,7 +40,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task TwoPressesAtOnceStartOneRun()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         Task<SyncEnqueued>? second = null;
         host.Jobs.OnEnqueue = () =>
         {
@@ -61,7 +61,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task EachSceneWhisparrDoesNotHaveIsAddedUnmonitoredAndTheOthersAreLeftAlone()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await HoldsAsync(host, Second, monitored: false);
         await OwnsAsync(host, First);
         await host.AddFileAsync(host.LibraryFolder + "/owned/unknown.mp4", await host.Library.SceneAsync());
@@ -82,7 +82,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task WithMonitoringOnTheScenesWhisparrHasAreMonitoredToo()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await HoldsAsync(host, Second, monitored: false);
         await HoldsAsync(host, Id(3), monitored: true);
         await OwnsAsync(host, First);
@@ -101,7 +101,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ASceneTheLookupGotNoAnswerAboutIsStillFoundInWhisparrAndMonitored()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await HoldsAsync(host, First, monitored: false);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list") && Added(host).Count == 0
             ? WhisparrDouble.Lost()
@@ -121,7 +121,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ASceneAPersonExcludedIsNotAddedAndStaysExcluded()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         await OwnsAsync(host, Second);
         host.Whisparr.Excludes(Second);
@@ -143,7 +143,7 @@ public sealed class SyncLibraryRouteTests
     public async Task AnExcludedSceneWhisparrHasIsMonitoredOnlyWhereAStudiosDateExcludedIt(
         string reason, bool listIsRead, bool monitored, int failures)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await HoldsAsync(host, First, monitored: false);
         host.Whisparr.Excludes(First, reason);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") && !listIsRead
@@ -166,7 +166,7 @@ public sealed class SyncLibraryRouteTests
     [InlineData("POST command", "1 scene added, 1 monitored.")]
     public async Task APartWhisparrRefusedIsAFailureBesideTheAddedScene(string refused, string said)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         host.Whisparr.Answering = sent => sent.ToString().StartsWith(refused, StringComparison.Ordinal)
             ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "{}")
@@ -184,7 +184,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task EachSceneGetsItsFileBeforeTheNextOneIsAdded()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First, folder: "one");
         await OwnsAsync(host, Second, folder: "two");
         host.Whisparr.Forget();
@@ -212,7 +212,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ARunWhoseEverySceneWasRefusedFailsRecordsNoSyncAndCountsAgain()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie")
             ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
@@ -233,7 +233,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ARunWhoseSetupIsNotFinishedWhenItStartsSendsNothingAndSaysWhy()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         await PressAsync(host);
         host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
@@ -254,7 +254,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ARunWhoseConnectionMovedAfterItsChecksSendsNothing()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         await PressAsync(host);
         host.Whisparr.Forget();
@@ -273,7 +273,7 @@ public sealed class SyncLibraryRouteTests
     public async Task ACountIsForgottenAtThePressAndTakenAgainWhenTheRunEnds()
     {
         var clock = new MovableClock(new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero));
-        await using var host = await StartAsync(clock);
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(clock);
         await OwnsAsync(host, First);
         await host.Library.SceneAsync();
         await host.PostAsync<SyncEnqueued>("sync/preview");
@@ -302,7 +302,7 @@ public sealed class SyncLibraryRouteTests
     public async Task ACountAfterTheRunThatFailsOrIsCancelledLeavesTheSyncRecorded(
         bool cancelled, JobStatus status, string said)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         using var stopping = new CancellationTokenSource();
         host.Whisparr.Arriving = async sent =>
@@ -331,7 +331,7 @@ public sealed class SyncLibraryRouteTests
     [InlineData(null, "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.")]
     public async Task ARunThatFoundNoProfileToAddWithFailsWithTheReasonAndRecordsNoSync(int? status, string reason)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         host.Whisparr.Answering = sent => (sent.Is(HttpMethod.Get, "qualityprofile"), status) switch
         {
@@ -355,7 +355,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ARunThatGotNoAnswerAboutTheMetadataSourceSaysWhy()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await OwnsAsync(host, First);
         host.Whisparr.MetadataSource["locked"] = false;
         await PressAsync(host);
@@ -378,7 +378,7 @@ public sealed class SyncLibraryRouteTests
     [Fact]
     public async Task ARunWhoseWhisparrStopsAnsweringStopsAndSaysWhy()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         for (var scene = 1; scene <= 5; scene++)
         {
             await OwnsAsync(host, Id(scene));
@@ -404,13 +404,6 @@ public sealed class SyncLibraryRouteTests
 
     private static string Id(int number)
         => number.ToString("x8", CultureInfo.InvariantCulture) + "-0000-4000-8000-000000000000";
-
-    private static async Task<WhisparrSyncHost> StartAsync(TimeProvider? clock = null)
-    {
-        var host = await WhisparrSyncHost.StartAsync(clock: clock);
-        await host.FinishSetupAsync();
-        return host;
-    }
 
     // A scene in Cove with its file, which Whisparr's metadata names too.
     private static async Task<KnownScene> OwnsAsync(WhisparrSyncHost host, string id, string folder = "owned")

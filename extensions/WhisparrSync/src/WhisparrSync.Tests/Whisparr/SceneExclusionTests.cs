@@ -36,8 +36,7 @@ public sealed class SceneExclusionTests
     {
         await using var host = await StartAsync(ExampleLibrary.OwnedScene, reason);
 
-        await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false });
-        await host.RunJobsAsync();
+        await host.SyncLibraryAsync();
 
         Assert.Equal(added, host.Whisparr.Writes.Any(AddsAScene));
     }
@@ -79,7 +78,7 @@ public sealed class SceneExclusionTests
 
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
 
-        var page = await ReadPageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.None, 40), (page.Refusal, page.ExcludedCount));
         Assert.Equal([ExampleLibrary.OtherScene], page.Cards.Select(card => card.ProviderSceneId));
@@ -103,7 +102,7 @@ public sealed class SceneExclusionTests
         var whole = host.Whisparr.Excludes(ExampleLibrary.OwnedScene).ToJsonString();
         AnswerWith(host, () => WhisparrDouble.Json(status, answer ?? $"[{whole},{whole[..20]}"));
 
-        var page = await ReadPageAsync(host);
+        var page = await host.MissingPageAsync();
 
         Assert.Equal((MissingRefusalKind.WhisparrExclusionsNotRead, 0), (page.Refusal, page.ExcludedCount));
         Assert.Single(page.Cards);
@@ -127,9 +126,6 @@ public sealed class SceneExclusionTests
 
     private static void AnswerWith(WhisparrSyncHost host, Func<HttpResponseMessage> answer)
         => host.Whisparr.Answering = sent => AsksForExclusions(sent) ? answer() : null;
-
-    private static Task<MissingPageView> ReadPageAsync(WhisparrSyncHost host)
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing");
 
     private static bool AsksForExclusions(SentRequest sent) => sent.Is(HttpMethod.Get, "exclusions");
 

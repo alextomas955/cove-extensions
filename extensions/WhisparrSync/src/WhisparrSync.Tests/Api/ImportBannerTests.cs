@@ -75,7 +75,7 @@ public sealed class ImportBannerTests
     [InlineData(true)]
     public async Task ADismissClearsWhatThePageShowedAndKeepsWhatWasRecordedAfter(bool recordedAfter)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StoreAsync(host, recordsContained: 3);
         foreach (var path in new[] { "/1.mp4", "/2.mp4", "/3.mp4", "/4.mp4" })
         {
@@ -110,7 +110,7 @@ public sealed class ImportBannerTests
     [Fact]
     public async Task TryAgainImportsTheFileAndLeavesTheOthersOfItsRootFolderListedAndCounted()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         foreach (var path in new[] { Root + "/unlisted.mp4", Root + "/older.mp4", Arrived, Root + "/newer.mp4" })
         {
             await DeliverAsync(host, path);
@@ -137,7 +137,7 @@ public sealed class ImportBannerTests
     [Fact]
     public async Task TryAgainOnAFileStillMissingKeepsItsLine()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await DeliverAsync(host, Arrived);
 
         var tried = await TryAgainAsync(host);
@@ -151,7 +151,7 @@ public sealed class ImportBannerTests
     [Fact]
     public async Task AFileWhoseDeliveryNamedNoSceneIsListedWithNoSceneId()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var delivery = Reported(host, Arrived);
         delivery["movie"]!.AsObject().Remove("stashId");
         await host.DeliverTakenAsync(delivery);
@@ -163,7 +163,7 @@ public sealed class ImportBannerTests
     [Fact]
     public async Task TryAgainWaitsWhereCoveHasNoMetadataServerOfThatSource()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await DeliverAsync(host, Arrived);
         await PutFileAsync(host);
         host.Configuration.Scraping.MetadataServers.Clear();
@@ -181,7 +181,7 @@ public sealed class ImportBannerTests
     public async Task TryAgainRefusedForAnotherCauseMovesTheFileToTheLineOfThatCause()
     {
         var clock = new MovableClock(DateTimeOffset.UtcNow);
-        await using var host = await StartAsync(clock);
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(clock);
         var rootFolder = host.Whisparr.RootFolders[0]!.DeepClone();
         host.Whisparr.RootFolders.Clear();
         clock.Advance(ReportedRootCache.Lifetime);
@@ -200,7 +200,7 @@ public sealed class ImportBannerTests
     [Fact]
     public async Task AnEntryStoredWithoutItsDeliveryCannotBeTriedAgain()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await StoreAsync(host, recordsContained: 0, new ImportRootRefusals
         {
             Root = Root,
@@ -219,7 +219,7 @@ public sealed class ImportBannerTests
     [Fact]
     public async Task APathThatIsNotListedUnderThatRootFolderRunsNothing()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await DeliverAsync(host, Arrived);
         await PutFileAsync(host);
 
@@ -239,13 +239,6 @@ public sealed class ImportBannerTests
         Assert.Equal(
             new ImportBannerPathLine(Arrived, cause, CanRetry: true, HasSceneId: true),
             Assert.Single(line.NewestPaths));
-    }
-
-    private static async Task<WhisparrSyncHost> StartAsync(TimeProvider? clock = null)
-    {
-        var host = await WhisparrSyncHost.StartAsync(clock: clock);
-        await host.FinishSetupAsync();
-        return host;
     }
 
     private static string OnDisk(WhisparrSyncHost host)

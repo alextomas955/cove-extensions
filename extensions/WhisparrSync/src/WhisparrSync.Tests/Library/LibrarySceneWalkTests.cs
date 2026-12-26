@@ -18,7 +18,7 @@ public sealed class LibrarySceneWalkTests
     [Fact]
     public async Task TheScenesInALibraryFolderWhisparrReachesAreOfferedFirstAndNoSceneIsLeftOut()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var library = LibraryOf(host);
         var before = library.Insert(library.LastIndexOf('/') + 1, "0-");
         host.Configuration.CovePaths.Insert(0, new CovePath { Path = before + "1-away" });
@@ -38,7 +38,7 @@ public sealed class LibrarySceneWalkTests
     [InlineData(true)]
     public async Task ASceneInALibraryFolderInsideAnotherIsOfferedOnce(bool innerFirst)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var inner = LibraryOf(host).ToUpperInvariant() + "/MEDIA/";
         host.Configuration.CovePaths.Insert(innerFirst ? 0 : 1, new CovePath { Path = inner });
         await AddSceneAsync(host, "inside-both", LibraryOf(host) + "/media/a");
@@ -53,7 +53,7 @@ public sealed class LibrarySceneWalkTests
     [Fact]
     public async Task ARunOffersTheScenesTheCountSaidItWould()
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         await AddSceneAsync(host, "in-a-folder", LibraryOf(host) + "/a");
         await AddSceneAsync(host, "with-no-file");
         await AddSceneAsync(host, "spelled-in-full", LibraryOf(host) + "/a", StashDbInFull);
@@ -84,7 +84,7 @@ public sealed class LibrarySceneWalkTests
     [InlineData("performer")]
     public async Task ARunForOneStudioOrPerformerLinksOnlyTheFilesOfItsOwnScenes(string kind)
     {
-        await using var host = await StartAsync();
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var library = LibraryOf(host);
         host.Whisparr.HoldsStudio("the-studio");
         host.Whisparr.HoldsPerformer("the-performer");
@@ -99,21 +99,13 @@ public sealed class LibrarySceneWalkTests
         await host.AddFileAsync(library + "/shared/own.mp4", own);
         await host.AddFileAsync(library + "/shared/other.mp4", other);
 
-        await host.PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/1/reflect-owned");
-        await host.RunJobsAsync();
+        await host.LinkEntityAsync(kind);
 
         Assert.True(WhisparrSyncHost.IsOneFile(
             library + "/shared/own.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private static async Task<WhisparrSyncHost> StartAsync()
-    {
-        var host = await WhisparrSyncHost.StartAsync();
-        await host.FinishSetupAsync();
-        return host;
-    }
 
     // The folder Whisparr reaches, wherever a case has put it in Cove's list.
     private static string LibraryOf(WhisparrSyncHost host)
@@ -134,10 +126,7 @@ public sealed class LibrarySceneWalkTests
     }
 
     private static async Task<string> SyncAsync(WhisparrSyncHost host)
-    {
-        await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false });
-        return (await host.RunJobsAsync()).Summaries[^1];
-    }
+        => (await host.SyncLibraryAsync()).Summaries[^1];
 
     private static List<string> Added(WhisparrSyncHost host)
         => [.. host.Whisparr.Writes

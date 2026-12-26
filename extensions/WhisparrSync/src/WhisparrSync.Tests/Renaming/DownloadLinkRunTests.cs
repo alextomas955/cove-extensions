@@ -155,7 +155,7 @@ public sealed class DownloadLinkRunTests
             await DeliverAsync(host, n);
         }
 
-        NoAnswerAboutScenes(host);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "movie");
         await LinkAsync(host, worker);
         Assert.Equal(ended, Assert.Single(host.Jobs.GetAllJobs()).Status);
         Assert.Empty(host.Renamer.Events);
@@ -174,7 +174,7 @@ public sealed class DownloadLinkRunTests
         await using var host = await StartAsync();
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await DeliverAsync(host, 0);
-        NoAnswerAboutScenes(host);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "movie");
 
         for (var pass = 0; pass < RenamerFollowUp.UnansweredCeiling + 2; pass++)
         {
@@ -402,10 +402,6 @@ public sealed class DownloadLinkRunTests
         await host.DeliverTakenAsync(delivery);
         return delivery;
     }
-
-    private static void NoAnswerAboutScenes(WhisparrSyncHost host)
-        => host.Whisparr.Answering = sent =>
-            sent.Is(HttpMethod.Get, "movie") ? throw new HttpRequestException("Nothing answers.") : null;
 
     // Every path Whisparr was asked to take a file from.
     private static IEnumerable<string> Attached(WhisparrSyncHost host)

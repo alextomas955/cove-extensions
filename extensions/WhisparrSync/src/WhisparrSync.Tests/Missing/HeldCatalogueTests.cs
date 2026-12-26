@@ -18,9 +18,9 @@ public sealed class HeldCatalogueTests
         var clock = new MovableClock(DateTimeOffset.UnixEpoch);
         await using var host = await StartAsync(clock);
 
-        await PageAsync(host);
+        await host.MissingPageAsync();
         clock.Advance(TimeSpan.FromSeconds(seconds));
-        await PageAsync(host, query);
+        await host.MissingPageAsync(query: query);
 
         Assert.Equal(reads, ReadsOf(host).Count());
     }
@@ -36,7 +36,7 @@ public sealed class HeldCatalogueTests
         foreach (var path in new[] { "/one", "/two" })
         {
             await host.MoveConnectionAsync(WhisparrDouble.Address + path);
-            Assert.Single((await PageAsync(host)).Cards);
+            Assert.Single((await host.MissingPageAsync()).Cards);
         }
 
         Assert.Equal(["/one", "/two"], ReadsOf(host).Select(sent => sent.Address.AbsolutePath[..4]));
@@ -53,7 +53,7 @@ public sealed class HeldCatalogueTests
         await host.FinishSetupAsync();
         var works = host.Whisparr.HoldBack(HttpMethod.Get, $"studio/{ExampleLibrary.Studio}/works");
 
-        var drawn = PageAsync(host);
+        var drawn = host.MissingPageAsync();
         await works.Asked;
         if (changed)
         {
@@ -65,7 +65,7 @@ public sealed class HeldCatalogueTests
         host.Whisparr.Forget();
         works.Release();
         await drawn;
-        var again = await PageAsync(host);
+        var again = await host.MissingPageAsync();
 
         Assert.Equal(reads - 1, ReadsOf(host).Count());
         Assert.Equal(
@@ -82,7 +82,7 @@ public sealed class HeldCatalogueTests
             .Select(at => $$"""{"foreignId":"s{{at}}"}"""));
         host.Whisparr.Answering = sent => IsRead(sent) ? WhisparrDouble.Json(HttpStatusCode.OK, $"[{rows}]") : null;
 
-        foreach (var page in new[] { await PageAsync(host), await PageAsync(host) })
+        foreach (var page in new[] { await host.MissingPageAsync(), await host.MissingPageAsync() })
         {
             Assert.Equal(MissingRefusalKind.WhisparrCatalogueTooLarge, page.Refusal);
             Assert.Empty(page.Cards);
@@ -99,9 +99,6 @@ public sealed class HeldCatalogueTests
         host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
         return host;
     }
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host, string query = "")
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing" + query);
 
     private static IEnumerable<SentRequest> ReadsOf(WhisparrSyncHost host) => host.Whisparr.Requests.Where(IsRead);
 

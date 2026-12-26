@@ -23,7 +23,7 @@ public sealed class MissingPageQueryTests
         Hold(host, "newer", "Gamma", "2024-06-01");
         Hold(host, "undated", "Beta")["releaseDate"] = null;
 
-        Assert.Equal(order, IdsOn(await PageAsync(host, query)));
+        Assert.Equal(order, IdsOn(await host.MissingPageAsync(query: query)));
     }
 
     // The tab works out its last page from the size, also where it asked for one past the end.
@@ -40,7 +40,7 @@ public sealed class MissingPageQueryTests
             Hold(host, id, "Scene " + id);
         }
 
-        var view = await PageAsync(host, $"?sort=title-asc&perPage=2&page={page}");
+        var view = await host.MissingPageAsync(query: $"?sort=title-asc&perPage=2&page={page}");
 
         Assert.Equal(shown, IdsOn(view));
         Assert.Equal(5, view.CatalogueSize);
@@ -59,7 +59,7 @@ public sealed class MissingPageQueryTests
     {
         await using var host = await StartMixedAsync();
 
-        var view = await PageAsync(host, query);
+        var view = await host.MissingPageAsync(query: query);
 
         Assert.Equal(shown, IdsOn(view));
         Assert.Equal(size, view.CatalogueSize);
@@ -70,7 +70,7 @@ public sealed class MissingPageQueryTests
     {
         await using var host = await StartMixedAsync();
 
-        var menus = (await PageAsync(host, "?q=pool&perPage=1")).Facets;
+        var menus = (await host.MissingPageAsync(query: "?q=pool&perPage=1")).Facets;
 
         Assert.Equal(
             [
@@ -82,7 +82,7 @@ public sealed class MissingPageQueryTests
                 menu.Key,
                 string.Join(',', menu.Values.Select(value => value.Value)),
                 string.Join(',', menu.Values.Select(value => value.Label)))));
-        Assert.Empty((await PageAsync(host, "?menusHeld=true")).Facets);
+        Assert.Empty((await host.MissingPageAsync(query: "?menusHeld=true")).Facets);
     }
 
     // A filter that every scene passes, or that none has a value for, narrows nothing.
@@ -93,7 +93,7 @@ public sealed class MissingPageQueryTests
         Hold(host, "a", "Scene a");
         Hold(host, "b", "Scene b");
 
-        Assert.Empty((await PageAsync(host)).Facets);
+        Assert.Empty((await host.MissingPageAsync()).Facets);
     }
 
     // A size above the limit is refused and not lowered: the reader would take the shorter page for
@@ -152,9 +152,6 @@ public sealed class MissingPageQueryTests
 
     private static JsonObject Hold(WhisparrSyncHost host, string id, string title, string date = "2020-01-01")
         => host.Whisparr.Holds(host.Whisparr.Knows(id, ExampleLibrary.Studio, title: title, date: date));
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host, string query = "")
-        => host.GetAsync<MissingPageView>("entity/studio/1/missing" + query);
 
     private static IEnumerable<string> IdsOn(MissingPageView page) => page.Cards.Select(card => card.ProviderSceneId);
 }

@@ -224,8 +224,7 @@ public sealed class ArrivalPlacementTests
 
     private static async Task<string> LinkAsync(WhisparrSyncHost host)
     {
-        await host.PostAsync<ReflectOwnedEnqueued>("entity/studio/1/reflect-owned");
-        await host.RunJobsAsync();
+        await host.LinkEntityAsync();
         return Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 

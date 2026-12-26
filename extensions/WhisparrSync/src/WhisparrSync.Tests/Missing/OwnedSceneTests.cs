@@ -23,7 +23,7 @@ public sealed class OwnedSceneTests
         await using var host = await StartAsync(ExampleLibrary.OwnedScene);
         await host.Library.SceneAsync(ExampleLibrary.OwnedScene, endpoint: endpoint);
 
-        Assert.Equal(held ? 0 : 1, (await PageAsync(host, "studio")).Cards.Count);
+        Assert.Equal(held ? 0 : 1, (await host.MissingPageAsync()).Cards.Count);
     }
 
     // The library is asked by the identifiers of the list, a part of it at a time, so what a page costs
@@ -38,7 +38,7 @@ public sealed class OwnedSceneTests
         await using var db = host.NewContext();
         using var queries = new IdentifierQueries(db.Database.GetConnectionString()!);
 
-        Assert.Equal(499, (await PageAsync(host, "studio")).CatalogueSize);
+        Assert.Equal(499, (await host.MissingPageAsync()).CatalogueSize);
 
         Assert.Equal([500, 1], queries.Asked);
     }
@@ -57,7 +57,7 @@ public sealed class OwnedSceneTests
         await host.Library.SceneAsync(null, 1, 1);
         await host.Library.SceneAsync();
 
-        Assert.Equal(new MissingUnmatchedVideos(2, 4, "stashdb.org"), (await PageAsync(host, kind)).UnmatchedVideos);
+        Assert.Equal(new MissingUnmatchedVideos(2, 4, "stashdb.org"), (await host.MissingPageAsync(kind)).UnmatchedVideos);
     }
 
     [Fact]
@@ -65,11 +65,11 @@ public sealed class OwnedSceneTests
     {
         await using var host = await StartAsync(ExampleLibrary.OtherScene);
         await host.Library.SceneAsync("a", 1);
-        Assert.Null((await PageAsync(host, "studio")).UnmatchedVideos);
+        Assert.Null((await host.MissingPageAsync()).UnmatchedVideos);
 
         await host.Library.SceneAsync(null, 1);
         await host.Library.SceneAsync(ExampleLibrary.OtherScene, 1);
-        Assert.Null((await PageAsync(host, "studio")).UnmatchedVideos);
+        Assert.Null((await host.MissingPageAsync()).UnmatchedVideos);
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(params string[] scenes)
@@ -86,9 +86,6 @@ public sealed class OwnedSceneTests
 
         return host;
     }
-
-    private static Task<MissingPageView> PageAsync(WhisparrSyncHost host, string kind)
-        => host.GetAsync<MissingPageView>($"entity/{kind}/1/missing");
 
     // The entity framework tells the whole process of every query. The ones kept are those sent to the
     // database of this case that look for identifiers.
