@@ -44,7 +44,8 @@ internal static class SetupEndpoints
 
         endpoints.MapPost("/setup/setting",
             (SetupSettingRequest request, ICurrentPrincipalAccessor principal,
-             WhisparrTargets targets, SerialGate<SettingChange> gate, SetupReadingHold hold, ILogger<SettingChange> log, CancellationToken ct)
+             WhisparrTargets targets, SerialGate<SettingChange> gate, SetupReadingHold hold,
+             ILogger<SettingChange> log, CancellationToken ct)
                 => ChangeSetupSettingAsync(request, principal, targets, gate, hold, log, ct))
             .WithName("WhisparrSyncChangeSetupSetting")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)

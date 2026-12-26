@@ -20,11 +20,7 @@ internal sealed class SyncCount(WhisparrTargets targets, IServiceProvider servic
 
     private async Task<SyncPreviewAiming?> AimAsync(CancellationToken ct)
     {
-        var target = await targets
-            .ResolveConnectedAsync(ct)
-            .ConfigureAwait(false);
-
-        if (target is null)
+        if (await targets.ResolveConnectedAsync(ct).ConfigureAwait(false) is not { } target)
         {
             return null;
         }
