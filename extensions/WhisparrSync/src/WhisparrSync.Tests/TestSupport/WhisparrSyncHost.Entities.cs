@@ -101,4 +101,11 @@ internal sealed partial class WhisparrSyncHost
             "entities/bulk-monitor", new { entityType = "studios", verb, scope, entityIds = studios });
         return await RunJobsAsync(stopping);
     }
+
+    /// <summary>Presses "Link my files" for one studio or performer and runs the job to the end.</summary>
+    public async Task<RecordingJobProgress> LinkEntityAsync(string kind = "studio", int coveId = 1)
+    {
+        Assert.NotNull((await PostAsync<ReflectOwnedEnqueued>($"entity/{kind}/{coveId}/reflect-owned")).JobId);
+        return await RunJobsAsync();
+    }
 }

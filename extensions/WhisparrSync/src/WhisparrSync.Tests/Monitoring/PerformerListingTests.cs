@@ -1,194 +1,192 @@
-using Cove.Core.Interfaces;
-using Microsoft.Extensions.DependencyInjection;
+using System.Globalization;
+using System.Net;
+using System.Text.Json.Nodes;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
-// Driven through the reflect-owned route and its enqueued run. The studio's catalogue holds one
-// scene the library owns and one it does not. Performers a, b and c are hidden on the instance,
-// and d, credited on the owned scene, is already listed.
+// Whisparr hides a performer a scene brings with it. "Link my files" shows the ones the setting names,
+// and reads their details. The studio has one scene Cove has and one it does not. Performers 1, 2 and 3
+// are hidden, and performer 4, credited on the scene Cove has, is shown.
 public sealed class PerformerListingTests
 {
-    private const string OwnedScene = "0c1f7a52-3b8e-4d6a-9e21-5f4b8c7d2a10";
-
-    private const string UnownedScene = "7e9d2b14-6a3c-4f85-b0e7-2d1c9a8f6b35";
-
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
+    private const string NotEvery =
+        "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
     [Theory]
-    [InlineData(PerformersInWhisparr.InScenesYouOwn, new[] { 11, 12 }, "0 imported by Whisparr, 2 performers listed in Whisparr.")]
-    [InlineData(PerformersInWhisparr.InEveryScene, new[] { 11, 12, 13 }, "0 imported by Whisparr, 3 performers listed in Whisparr.")]
-    [InlineData(PerformersInWhisparr.HiddenByWhisparr, new int[0], "0 imported by Whisparr.")]
+    [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2", "0 imported by Whisparr, 2 performers listed in Whisparr.")]
+    [InlineData(PerformersInWhisparr.InEveryScene, "1 2 3", "0 imported by Whisparr, 3 performers listed in Whisparr.")]
+    [InlineData(PerformersInWhisparr.HiddenByWhisparr, "", "0 imported by Whisparr.")]
     public async Task EachChoiceListsAndRefreshesOnlyTheHiddenPerformersItCovers(
-        PerformersInWhisparr choice, int[] listed, string summary)
+        PerformersInWhisparr choice, string listed, string said)
     {
-        var (host, studioId) = await CataloguedHost(choice);
+        await using var host = await StartAsync(choice);
 
-        await using var owned = host;
-        var progress = await RunAsync(host, studioId);
+        Assert.Equal(said, (await host.LinkEntityAsync()).Summaries[^1]);
 
-        Assert.Equal(listed.Length == 0 ? [] : [listed], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
-        Assert.Equal(listed.Length == 0 ? [] : [listed], SentIds(host, nameof(IWhisparrClient.RefreshPerformersAsync)));
-        Assert.Equal(summary, progress.Summaries[^1]);
+        Assert.Equal(listed.Length == 0 ? [] : [listed], Listed(host));
+        Assert.Equal(Listed(host), Refreshed(host));
+        Assert.All(host.Whisparr.Performers, performer => Assert.False(performer["monitored"]!.GetValue<bool>()));
     }
 
     [Theory]
-    [InlineData(false)]
     [InlineData(true)]
-    public async Task ACatalogueThatCannotBeReadListsNothingAndTheRunStillReportsIt(bool unreachable)
+    [InlineData(false)]
+    public async Task WhereTheScenesOfTheStudioAreNotReadNoPerformerIsListedAndTheRunSaysSo(bool lost)
     {
-        var (host, studioId) = await CataloguedHost(PerformersInWhisparr.InEveryScene);
-        if (unreachable)
+        await using var host = await StartAsync(PerformersInWhisparr.InEveryScene);
+        host.Whisparr.Answering = sent => (sent.Route.EndsWith("/works", StringComparison.Ordinal), lost) switch
         {
-            host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadEntityCatalogueAsync));
-        }
-        else
-        {
-            host.Client.EntityCatalogues.Remove(MonitorHost.StudioRemoteIdValue);
-        }
+            (true, true) => throw new HttpRequestException("The connection was lost."),
+            (true, false) => WhisparrDouble.Json(HttpStatusCode.InternalServerError, "{}"),
+            _ => null,
+        };
 
-        await using var owned = host;
-        var progress = await RunAsync(host, studioId);
+        Assert.Equal(NotEvery, (await host.LinkEntityAsync()).Summaries[^1]);
+        Assert.Empty(host.Whisparr.Writes);
+    }
 
-        Assert.Contains(nameof(IWhisparrClient.ReadEntityCatalogueAsync), host.Client.Verbs);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadHeldEntitiesAsync), host.Client.Verbs);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ListPerformersAsync), host.Client.Verbs);
+    // What Whisparr refuses is not taken for listed, and the next run tries it again.
+    [Fact]
+    public async Task APerformerWhisparrRefusedToShowIsTriedAgainByTheNextRun()
+    {
+        await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Put, "performer/editor")
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+        Assert.Equal(NotEvery, (await host.LinkEntityAsync()).Summaries[^1]);
+        host.Whisparr.Answering = null;
+        host.Whisparr.Forget();
+
+        await host.LinkEntityAsync();
+
+        Assert.Equal(["1 2"], Listed(host));
+    }
+
+    // Whisparr counts every scene of each performer it shows before it answers, so one write that names
+    // all of them outlives its time limit on a studio of hundreds. Performer 4 is in the first read.
+    [Theory]
+    [InlineData(2, 25, 2, "1|2 3")]
+    [InlineData(500, 2, 1, "1 2|3")]
+    public async Task PerformersAreReadAndShownAFewAtATime(int inOneRead, int inOneWrite, int reads, string listed)
+    {
+        await using var host = await StartAsync(PerformersInWhisparr.InEveryScene);
+        (host.Extension.PerformerListChunk, host.Extension.PerformerWriteChunk) = (inOneRead, inOneWrite);
+
         Assert.Equal(
-            "Cove could not list every performer in Whisparr. The next Link my files run tries again.",
-            progress.Summaries[^1]);
+            "0 imported by Whisparr, 3 performers listed in Whisparr.", (await host.LinkEntityAsync()).Summaries[^1]);
+
+        Assert.Equal(reads, host.Whisparr.Requests.Count(sent => sent.Route == "performer/list"));
+        Assert.Equal(listed.Split('|'), Listed(host));
+        Assert.Equal(Listed(host), Refreshed(host));
     }
 
-    // Chunked in catalogue order, so the first chunk holds a and the already listed d.
+    // Performer 4 was shown at the first run, so whoever hides it afterwards is a person too.
     [Fact]
-    public async Task PerformersAreReadListedAndRefreshedOneChunkAtATime()
+    public async Task APerformerAPersonHidStaysHiddenUntilWhisparrMakesItAnew()
     {
-        var (host, studioId) = await CataloguedHost(PerformersInWhisparr.InEveryScene);
-        host.Extension.PerformerListChunk = 2;
+        await using var host = await StartAsync(PerformersInWhisparr.InEveryScene);
+        await host.LinkEntityAsync();
+        foreach (var performer in host.Whisparr.Performers)
+        {
+            performer["visibility"] = "hidden";
+        }
 
-        await using var owned = host;
-        var progress = await RunAsync(host, studioId);
+        host.Whisparr.Forget();
+        await host.LinkEntityAsync();
+        Assert.Empty(Listed(host));
 
-        Assert.Equal([[11], [12, 13]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
-        Assert.Equal([[11], [12, 13]], SentIds(host, nameof(IWhisparrClient.RefreshPerformersAsync)));
-        Assert.Equal("0 imported by Whisparr, 3 performers listed in Whisparr.", progress.Summaries[^1]);
-    }
-
-    // Whisparr recounts every written performer's scenes before it answers, so one write naming all
-    // that one list read answered outlives its time limit on a studio of hundreds.
-    [Fact]
-    public async Task OneListReadIsWrittenAndRefreshedInSmallerWrites()
-    {
-        var (host, studioId) = await CataloguedHost(PerformersInWhisparr.InEveryScene);
-        host.Extension.PerformerWriteChunk = 2;
-
-        await using var owned = host;
-        var progress = await RunAsync(host, studioId);
-
-        Assert.Single(host.Client.Verbs, nameof(IWhisparrClient.ReadHeldEntitiesAsync));
-        Assert.Equal([[11, 12], [13]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
-        Assert.Equal([[11, 12], [13]], SentIds(host, nameof(IWhisparrClient.RefreshPerformersAsync)));
-        Assert.Equal("0 imported by Whisparr, 3 performers listed in Whisparr.", progress.Summaries[^1]);
-    }
-
-    [Fact]
-    public async Task APerformerHiddenAgainInWhisparrStaysHiddenUntilWhisparrMakesItsEntryAnew()
-    {
-        var (host, studioId) = await CataloguedHost(PerformersInWhisparr.InEveryScene);
-        await using var owned = host;
-        await RunAsync(host, studioId);
-
-        // The recorder holds performers a, b and c as hidden still, which is a person hiding them.
-        // Performer d was visible at the first run and is hidden now.
-        host.Client.HeldEntityCards["performer-d"] = Card(14, hidden: true);
-        await RunAsync(host, studioId);
-        Assert.Equal([[11, 12, 13]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
-
-        host.Client.HeldEntityCards["performer-a"] = Card(21, hidden: true);
-        await RunAsync(host, studioId);
-        Assert.Equal([[11, 12, 13], [21]], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
+        host.Whisparr.Performers.RemoveAll(performer => Named(performer) == "1");
+        Hides(host, 1);
+        await host.LinkEntityAsync();
+        Assert.Equal(["1"], Listed(host));
     }
 
     [Theory]
-    [InlineData(PerformersInWhisparr.InScenesYouOwn, new[] { 11, 12 })]
-    [InlineData(PerformersInWhisparr.InEveryScene, new[] { 11, 12 })]
-    [InlineData(PerformersInWhisparr.HiddenByWhisparr, new int[0])]
+    [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2")]
+    [InlineData(PerformersInWhisparr.InEveryScene, "1 2")]
+    [InlineData(PerformersInWhisparr.HiddenByWhisparr, "")]
     public async Task AnImportedSceneListsItsHiddenPerformersUnlessTheyAreLeftHidden(
-        PerformersInWhisparr choice, int[] listed)
+        PerformersInWhisparr choice, string listed)
     {
-        var (host, _) = await CataloguedHost(choice);
-        await using var owned = host;
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadSceneByRemoteIdAsync),
-            RecordingWhisparrClient.Json(
-                200,
-                $$"""
-                [{"id":5,"foreignId":"{{OwnedScene}}","itemType":"scene",
-                  "performerForeignIds":["performer-a","performer-d","performer-b"],
-                  "performerNames":["A","D","B"]}]
-                """));
+        await using var host = await StartAsync(choice, new WakesAtOnce());
+        await DeliverAsync(host, ExampleLibrary.OwnedScene);
 
-        await host.Extension.ListScenePerformersAsync(
-            host.Services.GetRequiredService<IServiceScopeFactory>(), [OwnedScene], TestCt);
+        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
 
-        Assert.Equal(listed.Length == 0 ? [] : [listed], SentIds(host, nameof(IWhisparrClient.ListPerformersAsync)));
+        Assert.Equal(listed.Length == 0 ? [] : [listed], Listed(host));
     }
 
     [Fact]
     public async Task AWhisparrThatStopsAnsweringIsNotAskedAboutTheRestOfTheImportedScenes()
     {
-        var (host, _) = await CataloguedHost(PerformersInWhisparr.InScenesYouOwn);
-        await using var owned = host;
-        host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
+        await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn, new WakesAtOnce());
+        await DeliverAsync(host, ExampleLibrary.OwnedScene);
+        await DeliverAsync(host, ExampleLibrary.OtherScene);
+        host.Whisparr.Answering = sent => sent.Query("stashId") is null
+            ? null
+            : throw new HttpRequestException("The connection was lost.");
 
-        await host.Extension.ListScenePerformersAsync(
-            host.Services.GetRequiredService<IServiceScopeFactory>(), [OwnedScene, UnownedScene], TestCt);
+        await host.RunWorkerUntilAsync(sent => sent.Is(HttpMethod.Get, "history"));
 
-        Assert.Single(host.Client.Verbs, nameof(IWhisparrClient.ReadSceneByRemoteIdAsync));
-        Assert.DoesNotContain(nameof(IWhisparrClient.ListPerformersAsync), host.Client.Verbs);
+        Assert.Single(host.Whisparr.Requests.Select(sent => sent.Query("stashId")).OfType<string>().Distinct());
+        Assert.Empty(host.Whisparr.Writes);
     }
 
-    private static WhisparrHeldCard Card(int id, bool hidden)
-        => new(false, null, id, Hidden: hidden);
-
-    private static async Task<(MonitorHost Host, int StudioId)> CataloguedHost(PerformersInWhisparr choice)
+    private static async Task<WhisparrSyncHost> StartAsync(PerformersInWhisparr choice, TimeProvider? clock = null)
     {
-        var host = await MonitorHost.CreateAsync(
-            libraryConfig: new CoveConfiguration { CovePaths = [new CovePath { Path = "/config/library" }] });
-        host.Client
-            .AnsweringThatScenesAreHeldElsewhere()
-            .Answering(nameof(IWhisparrClient.ListPerformersAsync), RecordingWhisparrClient.Json(202, "[]"))
-            .Answering(nameof(IWhisparrClient.RefreshPerformersAsync), RecordingWhisparrClient.Json(201, "{}"));
-        await host.Options.SaveAsync(
-            await host.Options.LoadAsync(TestCt) with { PerformersInWhisparr = choice }, TestCt);
-
-        var studioId = await host.SeedIdentifiedStudioAsync();
-        await host.SeedStudioSceneAsync(studioId, MonitorHost.StoredEndpoint, OwnedScene);
-        host.Client.Listing(
-            MonitorHost.StudioRemoteIdValue,
-            [Scene(OwnedScene, "performer-a", "performer-d", "performer-b"), Scene(UnownedScene, "performer-b", "performer-c")]);
-        host.Client.HeldEntityCards["performer-a"] = Card(11, hidden: true);
-        host.Client.HeldEntityCards["performer-b"] = Card(12, hidden: true);
-        host.Client.HeldEntityCards["performer-c"] = Card(13, hidden: true);
-        host.Client.HeldEntityCards["performer-d"] = Card(14, hidden: false);
-        return (host, studioId);
+        var host = await WhisparrSyncHost.StartAsync(clock: clock);
+        await host.FinishSetupAsync();
+        await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { PerformersInWhisparr = choice });
+        await host.Library.SceneAsync(
+            ExampleLibrary.OwnedScene, await host.Library.StudioAsync(ExampleLibrary.Studio));
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        host.Whisparr.HoldsPerformer(Performer(4), monitored: false);
+        Hides(host, 1);
+        Hides(host, 2);
+        Hides(host, 3);
+        host.Whisparr.Holds(host.Whisparr.Knows(
+            ExampleLibrary.OwnedScene, ExampleLibrary.Studio, [Performer(1), Performer(4), Performer(2)]));
+        host.Whisparr.Holds(host.Whisparr.Knows(
+            ExampleLibrary.OtherScene, ExampleLibrary.Studio, [Performer(2), Performer(3)]));
+        await host.HoldSetupAsync();
+        return host;
     }
 
-    private static async Task<RecordingJobProgress> RunAsync(MonitorHost host, int studioId)
+    // Whisparr's word that it has imported a file for the scene.
+    private static async Task DeliverAsync(WhisparrSyncHost host, string scene)
     {
-        Assert.NotNull((await host.ReflectOwnedViewAsync("studio", studioId)).JobId);
-        var progress = new RecordingJobProgress();
-        await host.Jobs.RunLastAsync(progress, TestCt);
-        return progress;
+        var path = $"{host.Configuration.CovePaths[0].Path}/arrived/{scene}.mp4";
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, "an invented scene", TestContext.Current.CancellationToken);
+        var delivery = JsonNode.Parse(ProbeFixtures.Read("whisparr-v5-5.0.0.320-download-delivery.json"))!;
+        delivery["movie"]!["stashId"] = scene;
+        delivery["movieFile"]!["path"] = $"{WhisparrDouble.RootFolder}/arrived/{scene}.mp4";
+        delivery["movieFile"]!["size"] = new FileInfo(path).Length;
+        using var answered = await host.DeliverAsync(delivery);
+        answered.EnsureSuccessStatusCode();
     }
 
-    private static WhisparrCatalogueScene Scene(string id, params string[] performers)
-        => RecordingWhisparrClient.CatalogueScene(id) with
-        {
-            Performers = [.. performers.Select(performer => new WhisparrCataloguePerformer(performer, performer))],
-        };
+    private static void Hides(WhisparrSyncHost host, int number)
+        => host.Whisparr.HoldsPerformer(Performer(number), monitored: false)["visibility"] = "hidden";
 
-    private static List<int[]> SentIds(MonitorHost host, string verb)
-        => [.. host.Client.Acting.Where(call => call.Verb == verb).Select(call => call.EntityIds!.Order().ToArray())];
+    private static string Performer(int number)
+        => "22222222-2222-4222-8222-22222222222" + number.ToString(CultureInfo.InvariantCulture);
+
+    private static string Named(JsonObject performer) => performer["foreignId"]!.GetValue<string>()[^1..];
+
+    // The performers each write shows, by number.
+    private static List<string> Listed(WhisparrSyncHost host)
+        => InEach(host, sent => sent.Is(HttpMethod.Put, "performer/editor")
+            && sent.Json!["visibility"]!.GetValue<string>() == "visible");
+
+    private static List<string> Refreshed(WhisparrSyncHost host)
+        => InEach(host, sent => sent.Route == "command"
+            && sent.Json!["name"]!.GetValue<string>() == "RefreshPerformers");
+
+    private static List<string> InEach(WhisparrSyncHost host, Func<SentRequest, bool> wanted)
+        => [.. host.Whisparr.Writes.Where(wanted).Select(sent => string.Join(' ', sent.Json!["performerIds"]!.AsArray()
+            .Select(id => Named(host.Whisparr.Performers.Single(row => row["id"]!.GetValue<int>() == id!.GetValue<int>())))
+            .Order()))];
 }
