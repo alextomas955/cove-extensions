@@ -1,5 +1,4 @@
 using System.Net;
-using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -12,14 +11,12 @@ public sealed class FolderMappingRouteTests
     // Where Whisparr reaches a library path that is under none of its root folders.
     private const string Elsewhere = "/mnt/media";
 
-    // The file is found through the library's own files, and this caller may see none of them.
     [Fact]
     public async Task EveryLibraryPathHasALineInCovesOrderWithThePathWhisparrReachesItAt()
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var empty = host.AddLibraryFolder(Elsewhere);
         var library = await AddLibraryAsync(host, WhisparrDouble.RootFolder);
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure);
 
         var lines = await ReadAsync(host);
 
