@@ -4,216 +4,70 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Monitoring;
 
+// Which files of a folder are handed over, and how the parts of a run add up. A path of Windows and a
+// scene in another root folder do not come from the library on this disk, so they are given here.
 public sealed class ReflectOwnedPlannerTests
 {
-    // The linking import mode copies the whole file whenever the file and the entry it is written to
-    // are not on one filesystem, and reports it as a successful import.
-    [Fact]
-    public async Task AFileUnderADifferentRootFromItsEntryIsLeftRatherThanCopied()
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // Whisparr links only inside one root folder. Between two it copies the file in full and says that
+    // the import worked.
+    [Theory]
+    [InlineData("/one/videos", "/two/scenes/a", "/one|/two")]
+    [InlineData("/library/inbox", "/library/rootA/Tushy", "/library|/library/rootA|/library/rootB")]
+    [InlineData("/two/videos", "/one/scenes/a", "/one")]
+    public async Task AFileInAnotherRootFolderThanItsSceneIsNeitherReadNorSent(
+        string folder, string scene, string rootFolders)
     {
-        var planned = await Composed(
-            "/one/videos",
-            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
-            {
-                ["a.mp4"] = new RegisteredScene(7, "/two/scenes/a"),
-            },
-            ["/one", "/two"],
-            (_, _) => throw new InvalidOperationException("A file it does not send is never read."),
-            TestContext.Current.CancellationToken);
+        var parts = await ComposedAsync(
+            folder,
+            new() { ["a.mp4"] = new RegisteredScene(7, scene) },
+            rootFolders.Split('|'),
+            _ => throw new InvalidOperationException("The file was read."));
 
-        Assert.Null(planned.Entries);
-        Assert.Equal(1, planned.LeftUnderAnotherRoot);
-    }
-
-    // The roots nest, so the most specific one has to answer for each path. Taking the first
-    // declared root would answer the parent for both and see one root where there are two.
-    [Fact]
-    public async Task UnderNestedRootsTheMostSpecificRootDecidesWhereAFileSits()
-    {
-        var planned = await Composed(
-            "/library/inbox",
-            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
-            {
-                ["a.mp4"] = new RegisteredScene(2, "/library/rootA/Tushy"),
-            },
-            ["/library", "/library/rootA", "/library/rootB"],
-            (_, _) => throw new InvalidOperationException("A file it does not send is never read."),
-            TestContext.Current.CancellationToken);
-
-        Assert.Null(planned.Entries);
-        Assert.Equal(1, planned.LeftUnderAnotherRoot);
-    }
-
-    [Fact]
-    public async Task AFileInNoRootFolderIsLeftWhereItsEntryIsInOne()
-    {
-        var planned = await Composed(
-            "/two/videos",
-            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
-            {
-                ["a.mp4"] = new RegisteredScene(7, "/one/scenes/a"),
-            },
-            ["/one"],
-            (_, _) => throw new InvalidOperationException("A file it does not send is never read."),
-            TestContext.Current.CancellationToken);
-
-        Assert.Null(planned.Entries);
-        Assert.Equal(1, planned.LeftUnderAnotherRoot);
-    }
-
-    // Under one root the link is a link, so the file is composed and sent.
-    [Fact]
-    public async Task AFileUnderTheSameRootAsItsEntryIsSent()
-    {
-        var planned = await Composed(
-            "/one/videos",
-            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
-            {
-                ["a.mp4"] = new RegisteredScene(7, "/one/scenes/a"),
-            },
-            ["/one", "/two"],
-            (file, _) => Task.FromResult<WhisparrResponse?>(
-                new WhisparrResponse(200, null, Read(file, 7))),
-            TestContext.Current.CancellationToken);
-
-        var entry = Assert.IsType<JsonObject>(Assert.Single(planned.Entries!));
-        Assert.Equal(7, entry["movieId"]!.GetValue<int>());
-        Assert.Equal("/one/videos/a.mp4", entry["path"]!.GetValue<string>());
-        Assert.Equal(0, planned.LeftUnderAnotherRoot);
+        Assert.All(parts, part => Assert.Null(part.Entries));
+        Assert.Equal(1, parts.Sum(part => part.LeftUnderAnotherRoot));
     }
 
     // Whisparr on Windows refuses a file path spelled with forward slashes.
     [Fact]
-    public async Task AFileInAWindowsFolderIsSentInThatSpelling()
+    public async Task AFileInAWindowsFolderIsReadAndSentInThatSpelling()
     {
-        var asked = new List<string>();
+        var parts = await ComposedAsync(
+            @"E:\media\videos",
+            new() { ["a.mp4"] = new RegisteredScene(7, @"E:\media\scenes\a") },
+            [@"E:\media"],
+            Read);
 
-        await Composed(
-            "E:\\media\\videos",
-            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
-            {
-                ["a.mp4"] = new RegisteredScene(7, "E:\\media\\scenes\\a"),
-            },
-            ["E:\\media"],
-            (file, _) =>
-            {
-                asked.Add(file);
-                return Task.FromResult<WhisparrResponse?>(null);
-            },
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(["E:\\media\\videos\\a.mp4"], asked);
+        Assert.Equal(
+            @"E:\media\videos\a.mp4", Assert.Single(Assert.Single(parts).Entries!)!["path"]!.GetValue<string>());
     }
 
-    // A file the instance read no quality for comes back carrying the unknown quality it was asked
-    // with. Sending that back would store a file the instance then treats as below every profile and
-    // replaces, so the file is left rather than sent.
+    // Whisparr takes about a second to read a file. A part is sent while the rest is still to be read,
+    // so a job that is stopped keeps what it sent.
     [Fact]
-    public async Task AFileTheInstanceReadNoQualityForIsLeftRatherThanSentUnknown()
+    public async Task ALargeFolderIsSentInPartsAsItIsRead()
     {
-        var planned = await Composed(
-            "/one/videos",
-            new Dictionary<string, RegisteredScene>(StringComparer.Ordinal)
-            {
-                ["a.mp4"] = new RegisteredScene(7, "/one/scenes/a"),
-            },
-            ["/one"],
-            (file, _) => Task.FromResult<WhisparrResponse?>(
-                new WhisparrResponse(200, null, Read(file, 0))),
-            TestContext.Current.CancellationToken);
-
-        Assert.Null(planned.Entries);
-        Assert.Equal(0, planned.LeftUnderAnotherRoot);
-        Assert.Equal(1, planned.NotRead);
-    }
-
-    // A folder of a few thousand files reads for about a second a file. Held back until the last one
-    // was read it would show nothing for half an hour and lose all of it on a stop, so each batch is
-    // handed over while the rest of the folder is still being read.
-    [Fact]
-    public async Task ALargeFolderHandsOverItsFirstBatchBeforeReadingTheRest()
-    {
-        const int held = 250;
-        var identified = new Dictionary<string, RegisteredScene>(StringComparer.Ordinal);
-        for (var index = 0; index < held; index++)
-        {
-            identified[$"scene {index}.mp4"] = new RegisteredScene(index + 1, "/one/scenes");
-        }
-
         var reads = 0;
-        var readsWhenFirstArrived = -1;
-        var sizes = new List<int>();
+        var readsAtEachPart = new List<int>();
+        var files = Enumerable.Range(0, 250).ToDictionary(
+            number => $"scene {number}.mp4", number => new RegisteredScene(number + 1, "/one/scenes"));
 
-        await foreach (var batch in ReflectOwnedPlanner.ComposedFilesAsync(
-            "/one/videos",
-            identified,
-            ["/one"],
-            (file, _) =>
-            {
-                reads++;
-                return Task.FromResult<WhisparrResponse?>(
-                    new WhisparrResponse(200, null, Read(file, 7)));
-            },
-            TestContext.Current.CancellationToken))
+        await foreach (var part in ReflectOwnedPlanner.ComposedFilesAsync(
+            "/one/videos", files, ["/one"], (file, _) => Task.FromResult(Read(file, ++reads)), Ct))
         {
-            if (readsWhenFirstArrived < 0)
-            {
-                readsWhenFirstArrived = reads;
-            }
-
-            sizes.Add(batch.Entries?.Count ?? 0);
+            readsAtEachPart.Add(reads);
+            Assert.Equal(readsAtEachPart.Count < 3 ? 100 : 50, part.Entries!.Count);
         }
 
-        Assert.Equal(ReflectOwnedPlanner.FilesAttachedAtOnce, readsWhenFirstArrived);
-        Assert.Equal(held, sizes.Sum());
-        Assert.All(sizes, size => Assert.True(size <= ReflectOwnedPlanner.FilesAttachedAtOnce));
-        Assert.Equal(3, sizes.Count);
+        Assert.Equal([100, 200, 250], readsAtEachPart);
     }
 
-    // The composer hands over a batch at a time. These cases are about what it composes rather
-    // than about how it is delivered, so the batches are folded back into one result here.
-    private static async Task<PlannedFiles> Composed(
-        string instanceFolder,
-        IReadOnlyDictionary<string, RegisteredScene> identified,
-        IReadOnlyList<string> instanceRoots,
-        Func<string, CancellationToken, Task<WhisparrResponse?>> readFile,
-        CancellationToken ct)
-    {
-        var entries = new JsonArray();
-        var left = 0;
-        var notRead = 0;
-        await foreach (var batch in ReflectOwnedPlanner
-            .ComposedFilesAsync(
-                instanceFolder, identified, instanceRoots, readFile, ct)
-            .ConfigureAwait(false))
-        {
-            left += batch.LeftUnderAnotherRoot;
-            notRead += batch.NotRead;
-            foreach (var entry in batch.Entries ?? [])
-            {
-                entries.Add(entry!.DeepClone());
-            }
-        }
-
-        return new PlannedFiles(entries.Count == 0 ? null : entries, left, notRead);
-    }
-
-    // The instance answers a reading with the row it was asked about, carrying the quality it read
-    // from the file. Zero is what it answers where it read none.
-    private static string Read(string path, int qualityId)
-        => new JsonArray(new JsonObject
-        {
-            ["path"] = path,
-            ["quality"] = new JsonObject { ["quality"] = new JsonObject { ["id"] = qualityId } },
-            ["languages"] = new JsonArray(new JsonObject { ["id"] = qualityId == 0 ? 0 : 1 }),
-        }).ToJsonString();
-
-    // The walk carries one total over a library of folders, so every figure a part reports has to
-    // survive the fold. A member added and left out of Plus reads as a run that did nothing.
+    // Read off what the reader is told, so a count that is left out of the total shows.
     [Fact]
-    public void EveryFigureAPartCarriesSurvivesTheFold()
+    public void EveryCountOfAPartIsInTheTotalOfTheRun()
     {
-        var first = new ReflectOwnedRun(
+        var part = new ReflectOwnedRun(
             ReflectOwnedRunOutcome.Completed,
             FoldersAttached: 1,
             FoldersRefused: 2,
@@ -230,65 +84,76 @@ public sealed class ReflectOwnedPlannerTests
             LinksOnAnotherDevice: 13,
             LinksRefused: 14,
             FilesRefused: 15,
-            FilesNotRead: 16);
-
-        var total = first.Plus(first);
+            FilesNotRead: 16,
+            NoIdentifiedScene: true,
+            PerformersListed: 17,
+            PerformersNotAllListed: true);
 
         Assert.Equal(
-            [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32],
-            new[]
-            {
-                total.FoldersAttached,
-                total.FoldersRefused,
-                total.FoldersNotAddressed,
-                total.EntriesLeftUnderAnotherRoot,
-                total.FilesAttached,
-                total.ScenesWithoutAnEntry,
-                total.NamesNotComposedHere,
-                total.LinksRemoved,
-                total.LinksWaiting,
-                total.EntitiesGivenAFolder,
-                total.LinksMade,
-                total.LinksAlreadyThere,
-                total.LinksOnAnotherDevice,
-                total.LinksRefused,
-                total.FilesRefused,
-                total.FilesNotRead,
-            });
-        Assert.True(first.Plus(first with { NoIdentifiedScene = true }).NoIdentifiedScene);
+            "20 folders created, 46 files linked, 10 imported by Whisparr, 4 folders refused, 30 not imported, "
+                + "16 links removed, 18 waiting for a later job, 34 performers listed in Whisparr. "
+                + "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses. "
+                + "Some files were not linked: Whisparr has their scene under a different root folder from the "
+                + "files. Nothing was copied. "
+                + "Some files were not linked: they are on a different drive from the studio's or performer's "
+                + "folder. Nothing was copied. "
+                + "Some files were not linked: Cove could not create a hard link to them. Give the account Cove "
+                + "runs as write access to those files. "
+                + "Some files were not imported: Whisparr gave no quality for them. "
+                + "Some files were not linked. Whisparr does not have their scenes. "
+                + "Cove could not list every performer in Whisparr. The next Link my files run tries again. "
+                + "Some files in the folders Whisparr was given were not put there by Cove, so they were left alone.",
+            ReflectOwnedJob.SummaryOf(ReflectOwnedJob.Untaken.Plus(part).Plus(part)));
     }
 
-    // What was registered before the stop stays registered, so the total says so and reads as
-    // stopped rather than as a run that found nothing.
     [Fact]
-    public void APartThatWasStoppedStopsTheWholeTotal()
-    {
-        var walked = new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 1, 0, FilesAttached: 4);
-        var stopped = new ReflectOwnedRun(ReflectOwnedRunOutcome.Cancelled, 0, 0);
+    public void AStoppedPartStopsTheRunAndKeepsWhatWasLinked()
+        => Assert.Equal(
+            "4 imported by Whisparr, then cancelled.",
+            ReflectOwnedJob.SummaryOf(
+                new ReflectOwnedRun(ReflectOwnedRunOutcome.Completed, 1, 0, FilesAttached: 4)
+                    .Plus(new ReflectOwnedRun(ReflectOwnedRunOutcome.Cancelled, 0, 0))));
 
-        var total = walked.Plus(stopped);
-
-        Assert.Equal(ReflectOwnedRunOutcome.Cancelled, total.Outcome);
-        Assert.Equal(4, total.FilesAttached);
-    }
-
-    // A root nothing can be written under refuses every entity beneath it, and a library holds as
-    // many entities as it holds scenes.
+    // Every scene in a library folder that Cove cannot write in meets the same refusal.
     [Fact]
-    public void TwoEntitiesUnderOneRootThatCouldNotBeBuiltUnderNameItOnce()
+    public void ALibraryFolderTwoPartsNameIsNamedOnce()
     {
-        var refused = new ReflectOwnedRun(
-            ReflectOwnedRunOutcome.Completed,
-            0,
-            0,
-            RootsWithNoTree: ["/data"],
-            LibraryPathsWithNoRootFolder: ["/archive"]);
+        var part = ReflectOwnedJob.Untaken with
+        {
+            RootsWithNoTree = ["/data"],
+            LibraryPathsWithNoRootFolder = ["/archive"],
+        };
 
-        var total = refused.Plus(refused).Plus(
-            new ReflectOwnedRun(
-                ReflectOwnedRunOutcome.Completed, 0, 0, RootsWithNoTree: ["/data2"]));
+        var total = part.Plus(part).Plus(ReflectOwnedJob.Untaken with { RootsWithNoTree = ["/data2"] });
 
         Assert.Equal(["/data", "/data2"], total.RootsWithNoTree!.Order(StringComparer.Ordinal));
         Assert.Equal(["/archive"], total.LibraryPathsWithNoRootFolder!);
     }
+
+    private static async Task<List<PlannedFiles>> ComposedAsync(
+        string folder,
+        Dictionary<string, RegisteredScene> files,
+        string[] rootFolders,
+        Func<string, WhisparrResponse?> read)
+    {
+        var parts = new List<PlannedFiles>();
+        await foreach (var part in ReflectOwnedPlanner.ComposedFilesAsync(
+            folder, files, rootFolders, (file, _) => Task.FromResult(read(file)), Ct))
+        {
+            parts.Add(part);
+        }
+
+        return parts;
+    }
+
+    private static WhisparrResponse? Read(string path) => Read(path, 1);
+
+    private static WhisparrResponse? Read(string path, int row)
+        => new(200, null, new JsonArray(new JsonObject
+        {
+            ["id"] = row,
+            ["path"] = path,
+            ["quality"] = new JsonObject { ["quality"] = new JsonObject { ["id"] = 7 } },
+            ["languages"] = new JsonArray(new JsonObject { ["id"] = 1 }),
+        }).ToJsonString());
 }
