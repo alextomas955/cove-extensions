@@ -11,45 +11,30 @@ import {
 } from "./settingsCopy";
 
 /**
- * The fixed ways the status reads. Registered and delivering reads with the age of the last import.
- *
- * Registered with no imports is its own rendering, muted rather than a warning: a registration has
- * already passed Whisparr's own test post to the address, and no import is the normal state until
- * Whisparr imports a file. A registration that delivers is a standing state, so it is muted too.
- */
-type RegistrationRendering = "notCheckedYet" | "notRegistered" | "registeredWithNoEvents";
-
-interface RegistrationDescription {
-  readonly sentence: string;
-  readonly tone: "warning" | "muted";
-}
-
-// Total by type, so a rendering added to the union fails the build instead of compiling silently.
-const DESCRIPTIONS: Record<RegistrationRendering, RegistrationDescription> = {
-  notCheckedYet: { sentence: CALLBACK_NOT_CHECKED_YET, tone: "muted" },
-  notRegistered: { sentence: CALLBACK_NOT_REGISTERED, tone: "warning" },
-  registeredWithNoEvents: { sentence: CALLBACK_REGISTERED_WITH_NO_EVENTS, tone: "muted" },
-};
-
-/**
  * How the view's status reads as of `nowMs`.
  *
  * Never-checked and not-registered stay apart. "Not looked yet" and "not there" send a user
- * somewhere different.
+ * somewhere different. Registered with no import is muted rather than a warning: a registration has
+ * already passed Whisparr's own test post to the address, and no import is the normal state until
+ * Whisparr imports a file.
  */
-export function describeRegistration(view: CallbackView, nowMs: number): RegistrationDescription {
-  switch (view.status) {
+export function describeRegistration(
+  { status, lastImportAtUtc }: CallbackView,
+  nowMs: number,
+): { readonly sentence: string; readonly tone: "warning" | "muted" } {
+  switch (status) {
     case "notCheckedYet":
-      return DESCRIPTIONS.notCheckedYet;
+      return { sentence: CALLBACK_NOT_CHECKED_YET, tone: "muted" };
     case "notRegistered":
-      return DESCRIPTIONS.notRegistered;
+      return { sentence: CALLBACK_NOT_REGISTERED, tone: "warning" };
     case "registered":
-      return view.lastImportAtUtc === null
-        ? DESCRIPTIONS.registeredWithNoEvents
-        : {
-            sentence: callbackLastImportSentence(describeInstant(view.lastImportAtUtc, nowMs)),
-            tone: "muted",
-          };
+      return {
+        sentence:
+          lastImportAtUtc === null
+            ? CALLBACK_REGISTERED_WITH_NO_EVENTS
+            : callbackLastImportSentence(describeInstant(lastImportAtUtc, nowMs)),
+        tone: "muted",
+      };
   }
 }
 
