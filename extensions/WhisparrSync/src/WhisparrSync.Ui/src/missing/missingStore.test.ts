@@ -24,7 +24,7 @@ describe("createMissingStore", () => {
       cardActions: {},
       bulk: { kind: "atRest" },
       running: null,
-      runRefusals: null,
+      runProblem: null,
       arrival: null,
     });
   });
@@ -250,8 +250,8 @@ describe("a completion while a second run is still going", () => {
 });
 
 // The end of a run reads the page again, and every landed read puts the selection back at rest.
-describe("what a finished run left unchanged", () => {
-  const REFUSALS = { refused: 2, total: 3, summary: null };
+describe("the problem an ended run reported", () => {
+  const PROBLEM = "1 scene monitored, 2 failed.";
 
   it("outlasts the read the run's end sets off", () => {
     const store = createMissingStore();
@@ -259,10 +259,10 @@ describe("what a finished run left unchanged", () => {
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
 
-    store.runEnded(STUDIO, "job-1", REFUSALS);
+    store.runEnded(STUDIO, "job-1", PROBLEM);
     store.landed(STUDIO, answerFor(1), 0);
 
-    expect(store.getSnapshot().runRefusals).toEqual(REFUSALS);
+    expect(store.getSnapshot().runProblem).toEqual(PROBLEM);
   });
 
   it("is dropped when the next run starts", () => {
@@ -270,10 +270,10 @@ describe("what a finished run left unchanged", () => {
     store.mounted(STUDIO);
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
     store.bulkSettled(STUDIO, { kind: "started", jobId: "job-1" });
-    store.runEnded(STUDIO, "job-1", REFUSALS);
+    store.runEnded(STUDIO, "job-1", PROBLEM);
 
     store.beginBulk(STUDIO, runOver(["scene-on-page-1"]));
 
-    expect(store.getSnapshot().runRefusals).toBeNull();
+    expect(store.getSnapshot().runProblem).toBeNull();
   });
 });

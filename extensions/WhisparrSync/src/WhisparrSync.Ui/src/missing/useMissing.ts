@@ -26,6 +26,7 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { whenRunEnds } from "../common/lib/runCompletion";
+import { endedRunReport } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetupReadiness";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
@@ -37,7 +38,7 @@ import {
 } from "./missingIngestLogic";
 import { runOver, runOverEverything, type RunNarrowing } from "./missingRunLogic";
 import type { CardVerb } from "./missingCardLogic";
-import { runRefusalsOf, selectionOutcomeIn, type RunRefusals } from "./missingSelectionLogic";
+import { selectionOutcomeIn } from "./missingSelectionLogic";
 import { encodeFilters, type MissingView } from "./missingUrlLogic";
 import {
   createMissingStore,
@@ -324,10 +325,10 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     // stopped rather than painted from what was asked for. Until then the cards it covers say they
     // are being worked through.
     void whenRunEnds(jobId)
-      .then(() => refusalsOf(jobId))
-      .then((refusals) => {
+      .then(() => runProblemOf(jobId))
+      .then((problem) => {
         void invalidateEntity(entity);
-        store.runEnded(entity, jobId, refusals);
+        store.runEnded(entity, jobId, problem);
       });
   };
 
@@ -486,12 +487,13 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
   };
 }
 
-// The wait reports only that the run stopped, so its tally is read once more. A tally that cannot be
-// read states nothing: the run itself is reported in Cove's job list.
-async function refusalsOf(jobId: string): Promise<RunRefusals | null> {
+// The wait reports only that the run stopped, so its status is read once more. A status that cannot
+// be read states nothing: the run itself is reported in Cove's job list.
+async function runProblemOf(jobId: string): Promise<string | null> {
   try {
     const { data } = await whisparrSyncGetJobStatus({ path: { jobId }, throwOnError: true });
-    return runRefusalsOf(data);
+    const report = endedRunReport(data);
+    return report?.tone === "problem" ? report.line : null;
   } catch {
     return null;
   }

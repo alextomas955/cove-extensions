@@ -167,7 +167,7 @@ export const RUN_IS_RUNNING = "The job is running. Its result is in Settings →
 /** A job that completed and reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
 
-/** A job that failed or was cancelled. */
+/** A job that failed or was cancelled, and reported no reason of its own. */
 export const RUN_DID_NOT_FINISH =
   "The job stopped before it finished. The reason is in Settings → Operations → Jobs.";
 
@@ -1019,18 +1019,6 @@ export const READ_IS_STALE = "Cove could not read this again. These are the last
 
 /** A region's content has not arrived yet. */
 export const LOADING = "Loading…";
-
-/**
- * How many scenes of a selection run failed, where the job reported no summary of its own.
- *
- * Names no place to read why: Cove's job record carries only counts.
- *
- * @param failed how many scenes Whisparr refused or did not answer for
- * @param total how many scenes the run covered
- */
-export function selectionRunFailed(failed: number, total: number): string {
-  return `${groupThousands(failed)} of ${groupThousands(total)} ${total === 1 ? "scene" : "scenes"} failed.`;
-}
 
 /**
  * An address field holds no scheme Cove can send a request over.
