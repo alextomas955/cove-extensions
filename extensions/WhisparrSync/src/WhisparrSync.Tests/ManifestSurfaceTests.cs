@@ -31,10 +31,10 @@ public sealed class ManifestSurfaceTests
     [
         "performer|whisparr-missing|Missing|WhisparrMissingTab|150|"
             + "/api/extensions/com.alextomas955.whisparrsync/entity/performer/{entityId}/missing/count"
-            + "|list-x",
+            + "|no glyph",
         "studio|whisparr-missing|Missing|WhisparrMissingTab|150|"
             + "/api/extensions/com.alextomas955.whisparrsync/entity/studio/{entityId}/missing/count"
-            + "|list-x",
+            + "|no glyph",
         "video|whisparr-scene|Whisparr|WhisparrSceneTab|150|no count route|no glyph",
     ];
 
