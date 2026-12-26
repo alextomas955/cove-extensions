@@ -16,7 +16,6 @@ import {
 import { useEffect, useId, useRef } from "react";
 
 import type { FolderAgreementRootLine } from "../wire";
-import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
@@ -58,6 +57,7 @@ import {
   type FolderPress,
 } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
+import { useKeptFocus } from "./useKeptFocus";
 
 // A tint and a mark, never a tint alone: every other status pill the product draws carries one.
 const PILL_FACE: Record<FolderNeed, { variant: "amber" | "gray"; glyph: GlyphKey }> = {

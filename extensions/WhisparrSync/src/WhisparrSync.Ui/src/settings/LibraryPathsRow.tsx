@@ -6,7 +6,6 @@ import { useState, type ReactNode } from "react";
 import { Spinner, StatusText, SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
 import type { FolderAgreementRootLine } from "../wire";
-import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
@@ -30,6 +29,7 @@ import {
 } from "./settingsCopy";
 import { summaryOf } from "./folderAgreementLogic";
 import type { UseFolderAgreement } from "./useFolderAgreement";
+import { useKeptFocus } from "./useKeptFocus";
 
 export function LibraryPathsRow({
   folders,

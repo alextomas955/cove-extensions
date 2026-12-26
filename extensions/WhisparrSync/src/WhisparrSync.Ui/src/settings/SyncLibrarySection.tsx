@@ -9,7 +9,6 @@ import { useState, type ReactNode } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
 import type { SyncPreviewView } from "../wire";
-import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
@@ -44,6 +43,7 @@ import {
 import { hasFailed } from "./changeFailureLogic";
 import { describeInstant } from "./relativeTimeLogic";
 import { skippedVideosHref, syncConfirmation, syncDisabledReason } from "./syncLibraryLogic";
+import { useKeptFocus } from "./useKeptFocus";
 import type { UseSyncLibrary } from "./useSyncLibrary";
 
 export function SyncLibrarySection({

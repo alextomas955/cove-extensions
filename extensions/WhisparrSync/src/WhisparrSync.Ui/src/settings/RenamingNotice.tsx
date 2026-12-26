@@ -8,7 +8,6 @@ import { useId } from "react";
 
 import type { RenamingAction, WhisparrRenamingView } from "../wire";
 import { useAccess } from "../common/lib/useAccess";
-import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
@@ -24,6 +23,7 @@ import {
   RENAMING_TURN_ON,
   renamingTurnedOff,
 } from "./settingsCopy";
+import { useKeptFocus } from "./useKeptFocus";
 import { useRenamingAction } from "./useRenamingAction";
 
 export function RenamingNotice({

@@ -8,7 +8,6 @@ import { HueText, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 
 import type { SetupCheckItem, SetupCheckKind, WhisparrSyncSettingsView } from "../wire";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { useKeptFocus } from "../common/lib/useKeptFocus";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { IN_TEXT_LINK_CLASS } from "../common/ui/PlaceSentence";
@@ -52,6 +51,7 @@ import type { UseRegistration } from "./useRegistration";
 import type { UseSetupCheck } from "./useSetupCheck";
 import { useSettingFix, type UseSettingFix } from "./useSettingFix";
 import { WhisparrMessages } from "./WhisparrMessages";
+import { useKeptFocus } from "./useKeptFocus";
 
 interface SetupStatusCardProps {
   setup: UseSetupCheck;
