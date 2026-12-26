@@ -149,7 +149,7 @@ internal sealed partial class WhisparrDouble
         // studio's date is put there instead.
         if (Exclusions.RemoveAll(row => Text(row, "foreignId") == foreignId) == 0 && GateOver(known) is { } gated)
         {
-            Exclude(known, gated);
+            Excludes(foreignId, gated);
             return Json(HttpStatusCode.Conflict, Captured("POST movie", 409).ToJsonString());
         }
 
@@ -182,7 +182,7 @@ internal sealed partial class WhisparrDouble
             {
                 if (GateOver(scene) is { } gated)
                 {
-                    Exclude(scene, gated);
+                    Excludes(scene.ForeignId, gated);
                     continue;
                 }
 
@@ -192,15 +192,6 @@ internal sealed partial class WhisparrDouble
             }
         }
     }
-
-    private void Exclude(KnownScene scene, string reason)
-        => Added(Exclusions, new JsonObject
-        {
-            ["foreignId"] = scene.ForeignId,
-            ["movieTitle"] = scene.Title,
-            ["type"] = "scene",
-            ["reason"] = reason,
-        });
 
     private string? GateOver(KnownScene scene)
         => IsBefore(scene, Studios.Find(row => Text(row, "foreignId") == scene.StudioId))

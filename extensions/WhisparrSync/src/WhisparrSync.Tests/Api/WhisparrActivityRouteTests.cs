@@ -1,84 +1,60 @@
-using System.Net.Http.Json;
+using System.Net;
+using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Api;
 
 public sealed class WhisparrActivityRouteTests
 {
-    private static CancellationToken TestCt => TestContext.Current.CancellationToken;
-
     private static readonly DateTimeOffset LastImport = new(2026, 12, 14, 21, 5, 0, TimeSpan.Zero);
 
-    private static async Task<WhisparrActivityView> ReadAsync(MonitorHost host)
-        => (await host.Http.GetFromJsonAsync<WhisparrActivityView>(
-            host.RouteUnder("/activity"), TestCt))!;
-
-    private static async Task StoreLastImportAsync(MonitorHost host)
-    {
-        var stored = await host.Options.LoadAsync(TestCt);
-        await host.Options.SaveAsync(
-            stored with
-            {
-                Connection = (stored.Connection ?? new WhisparrSyncConnection()) with
-                {
-                    LastImportAtUtc = LastImport,
-                },
-            },
-            TestCt);
-    }
-
-    // The body is the instance's queue status resource. Its total counts the downloads that name no
-    // scene, as the instance's own queue badge does by default.
+    // Whisparr's own queue badge counts the downloads that name no scene too.
     [Fact]
-    public async Task TheQueueCountIsTheOneTheInstanceBadgeShowsBesideTheLastImport()
+    public async Task TheQueueCountIsTheOneOfWhisparrsBadgeBesideTheLastImport()
     {
-        await using var host = await MonitorHost.CreateAsync();
+        await using var host = await WhisparrSyncHost.StartAsync();
         await StoreLastImportAsync(host);
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadQueueStatusAsync),
-            RecordingWhisparrClient.Json(200, """
-                {"id":0,"totalCount":5,"count":3,"unknownCount":2,"errors":false,"warnings":true,"unknownErrors":false,"unknownWarnings":false}
-                """));
+        host.Whisparr.Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = 7 });
+        host.Whisparr.Queue.Add(new JsonObject { ["id"] = 2 });
+        host.Whisparr.Queue.Add(new JsonObject { ["id"] = 3 });
 
-        var view = await ReadAsync(host);
-
-        Assert.Equal(new WhisparrActivityView(5, LastImport), view);
+        Assert.Equal(new WhisparrActivityView(3, LastImport), await ReadAsync(host));
     }
 
     [Fact]
-    public async Task NoConnectedInstanceAsksNothingAndStillStatesTheLastImport()
+    public async Task WithNoConnectionNothingIsAskedAndTheLastImportIsStillStated()
     {
-        await using var host = await MonitorHost.CreateAsync(apiKey: null);
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         await StoreLastImportAsync(host);
 
-        var view = await ReadAsync(host);
-
-        Assert.Equal(new WhisparrActivityView(null, LastImport), view);
-        Assert.DoesNotContain(nameof(IWhisparrClient.ReadQueueStatusAsync), host.Client.Verbs);
+        Assert.Equal(new WhisparrActivityView(null, LastImport), await ReadAsync(host));
+        Assert.Empty(host.Whisparr.Requests);
     }
 
-    // A count of zero states an empty queue, which an answer that did not arrive never said.
+    // A count of zero states an empty queue.
     [Theory]
-    [InlineData(true, 200, """{"totalCount":0}""")]
-    [InlineData(false, 500, """{"totalCount":0}""")]
-    [InlineData(false, 200, "[]")]
-    [InlineData(false, 200, """{"count":0}""")]
-    public async Task AReadThatProducedNoCountIsNotReportedAsAnEmptyQueue(
-        bool unreachable, int status, string body)
+    [InlineData(0, "")]
+    [InlineData(500, """{"totalCount":0}""")]
+    [InlineData(200, "[]")]
+    [InlineData(200, """{"count":0}""")]
+    public async Task AReadThatGaveNoCountIsNotShownAsAnEmptyQueue(int status, string body)
     {
-        await using var host = await MonitorHost.CreateAsync();
-        host.Client.Answering(
-            nameof(IWhisparrClient.ReadQueueStatusAsync), RecordingWhisparrClient.Json(status, body));
-        if (unreachable)
-        {
-            host.Client.Unreachable.Add(nameof(IWhisparrClient.ReadQueueStatusAsync));
-        }
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Whisparr.Answering = _ => status == 0
+            ? throw new HttpRequestException("The connection was lost.")
+            : WhisparrDouble.Json((HttpStatusCode)status, body);
 
-        var view = await ReadAsync(host);
-
-        Assert.Equal(new WhisparrActivityView(null, null), view);
+        Assert.Equal(new WhisparrActivityView(null, null), await ReadAsync(host));
     }
+
+    private static Task<WhisparrActivityView> ReadAsync(WhisparrSyncHost host)
+        => host.GetAsync<WhisparrActivityView>("activity");
+
+    private static Task StoreLastImportAsync(WhisparrSyncHost host)
+        => host.StoreOptionsAsync(new WhisparrSyncOptions
+        {
+            Connection = new WhisparrSyncConnection { LastImportAtUtc = LastImport },
+        });
 }

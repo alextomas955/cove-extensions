@@ -513,14 +513,6 @@ internal sealed class MonitorHost : IAsyncDisposable
         return (await answered.Content.ReadFromJsonAsync<SceneActionResult>(TestCt))!;
     }
 
-    public async Task<SceneDetailView> SceneDetailAsync(int coveId)
-    {
-        var answered = await Http.GetAsync(
-            string.Create(CultureInfo.InvariantCulture, $"{RouteBase}/scene/{coveId}"), TestCt);
-        answered.EnsureSuccessStatusCode();
-        return (await answered.Content.ReadFromJsonAsync<SceneDetailView>(TestCt))!;
-    }
-
     // The name is made unique per call. The host's own name key is unique, so a second studio seeded
     // under one name fails the save rather than the assertion.
     public async Task<int> SeedStudioAsync(string? endpoint, string? remoteId)
@@ -824,8 +816,6 @@ internal sealed class MonitorHost : IAsyncDisposable
         answered.EnsureSuccessStatusCode();
         return (await answered.Content.ReadFromJsonAsync<FolderAgreementView>(TestCt))!;
     }
-
-    public Task<HttpResponseMessage> GetFolderMappingsAsync() => Http.GetAsync(FolderMappingsRoute, TestCt);
 
     // The raw string is sent rather than a serialized record, so a case can carry an absent member
     // and members the request contract declares nothing for.

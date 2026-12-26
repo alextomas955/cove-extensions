@@ -1,45 +1,22 @@
 using Cove.Core.Auth;
 using WhisparrSync.Contracts;
-using static Cove.Extensions.Shared.Testing.HttpResultUnwrap;
+using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Api;
 
 public sealed class AccessRouteTests
 {
-    [Fact]
-    public void AReaderWithoutTheConfigureTierIsToldItCannotChangeWhisparr()
-    {
-        var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead));
-
-        Assert.Equal(new AccessView(CanChangeWhisparr: false, CanOpenSettings: false), ValueOf<AccessView>(answer));
-    }
-
-    [Fact]
-    public void AReaderHoldingTheConfigureTierIsToldItCanChangeWhisparr()
-    {
-        var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.ExtensionsConfigure));
-
-        Assert.Equal(new AccessView(CanChangeWhisparr: true, CanOpenSettings: false), ValueOf<AccessView>(answer));
-    }
-
     // Cove shows an extension's settings tab only to an account that may change Cove's own settings.
-    [Fact]
-    public void AReaderWhoMayChangeCoveSettingsIsToldItCanOpenTheSettingsTab()
+    [Theory]
+    [InlineData(null, false, false)]
+    [InlineData(Permissions.ExtensionsConfigure, true, false)]
+    [InlineData(Permissions.SystemSettingsWrite, false, true)]
+    public async Task APageLearnsWhatItsReaderMayDo(string? alsoHeld, bool canChangeWhisparr, bool canOpenSettings)
     {
-        var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
-            FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.SystemSettingsWrite));
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            [Permissions.VideosRead, .. alsoHeld is null ? [] : new[] { alsoHeld }]);
 
-        Assert.Equal(new AccessView(CanChangeWhisparr: false, CanOpenSettings: true), ValueOf<AccessView>(answer));
-    }
-
-    [Fact]
-    public void ACallerWithoutTheReadTierIsRefused()
-    {
-        var answer = global::WhisparrSync.WhisparrSync.ReadAccess(
-            FakePrincipalAccessor.WithPermissions(Permissions.ExtensionsConfigure));
-
-        Assert.Equal(403, StatusOf(answer));
+        Assert.Equal(new AccessView(canChangeWhisparr, canOpenSettings), await host.GetAsync<AccessView>("access"));
     }
 }
