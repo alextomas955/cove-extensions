@@ -1,6 +1,5 @@
 using Cove.Core.Interfaces;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 using WhisparrSync.Providers;
 
 namespace WhisparrSync.Tests.Providers;
@@ -18,7 +17,7 @@ public sealed class ProviderEndpointPortTests
     {
         var port = new ProviderEndpointPort(null);
 
-        Assert.Null(port.Resolve(MetadataSource.StashDb, new MetadataProviderEndpoints()));
+        Assert.Null(port.Resolve(MetadataSource.StashDb));
     }
 
     [Fact]
@@ -26,7 +25,7 @@ public sealed class ProviderEndpointPortTests
     {
         var port = new ProviderEndpointPort(new CoveConfiguration());
 
-        Assert.Null(port.Resolve(MetadataSource.StashDb, new MetadataProviderEndpoints()));
+        Assert.Null(port.Resolve(MetadataSource.StashDb));
     }
 
     [Fact]
@@ -34,7 +33,7 @@ public sealed class ProviderEndpointPortTests
     {
         var port = PortOver((ConfiguredSpelling, "", 240));
 
-        Assert.Null(port.Resolve(MetadataSource.StashDb, new MetadataProviderEndpoints()));
+        Assert.Null(port.Resolve(MetadataSource.StashDb));
     }
 
     [Fact]
@@ -44,7 +43,7 @@ public sealed class ProviderEndpointPortTests
             ("https://theporndb.net/graphql", "the-other-key", 60),
             (ConfiguredSpelling, SomeKey, 120));
 
-        var resolved = port.Resolve(MetadataSource.StashDb, new MetadataProviderEndpoints());
+        var resolved = port.Resolve(MetadataSource.StashDb);
 
         Assert.NotNull(resolved);
         Assert.Equal(SomeKey, resolved.ApiKey);
@@ -61,7 +60,7 @@ public sealed class ProviderEndpointPortTests
     {
         var port = PortOver((spelling, SomeKey, 90));
 
-        var resolved = port.Resolve(MetadataSource.ThePornDb, new MetadataProviderEndpoints());
+        var resolved = port.Resolve(MetadataSource.ThePornDb);
 
         Assert.NotNull(resolved);
         Assert.Equal(SomeKey, resolved.ApiKey);
@@ -76,7 +75,7 @@ public sealed class ProviderEndpointPortTests
         const string configured = "https://api.theporndb.net/graphql";
         var port = PortOver((configured, SomeKey, 240));
 
-        var resolved = port.Resolve(MetadataSource.ThePornDb, new MetadataProviderEndpoints());
+        var resolved = port.Resolve(MetadataSource.ThePornDb);
 
         Assert.NotNull(resolved);
         Assert.Equal(configured, resolved.IdentityEndpoint);

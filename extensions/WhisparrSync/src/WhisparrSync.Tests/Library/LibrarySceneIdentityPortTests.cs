@@ -27,7 +27,7 @@ public sealed class LibrarySceneIdentityPortTests
         await host.Library.FileAsync("/m/Brazzers/scene.mp4", await host.Library.SceneAsync(FirstScene));
 
         await using var db = host.NewContext();
-        Assert.Equal([("/m/blacked", null), ("/m/Brazzers", FirstScene)], await WalkedAsync(host, db, ["/m"]));
+        Assert.Equal([("/m/blacked", null), ("/m/Brazzers", FirstScene)], await WalkedAsync(db, ["/m"]));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class LibrarySceneIdentityPortTests
         await host.Library.FileAsync("/library/b/scene.mp4", await host.Library.SceneAsync(SecondScene));
 
         await using var db = host.NewContext();
-        var walked = await WalkedAsync(host, db, new RootsAskedMidWalk(() => db.Set<Folder>()
+        var walked = await WalkedAsync(db, new RootsAskedMidWalk(() => db.Set<Folder>()
             .Where(folder => folder.Path == "/library/a")
             .ExecuteUpdate(row => row.SetProperty(folder => folder.Path, "/library/z"))));
 
@@ -50,10 +50,10 @@ public sealed class LibrarySceneIdentityPortTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<List<(string? Folder, string? RemoteId)>> WalkedAsync(
-        WhisparrSyncHost host, DbContext db, IReadOnlyList<string> rootOrder)
+        DbContext db, IReadOnlyList<string> rootOrder)
     {
         var walked = new List<(string? Folder, string? RemoteId)>();
-        await foreach (var row in new LibrarySceneIdentityPort(db, host.Extension.NewOptionsStore())
+        await foreach (var row in new LibrarySceneIdentityPort(db)
             .SceneIdentitiesByFolder(MetadataSource.StashDb, rootOrder, null, Ct))
         {
             walked.Add((row.Folder, row.RemoteId));

@@ -6,7 +6,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Providers;
 
@@ -31,31 +30,24 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // relevance-ordered, so an exact match not found within these pages is not found by reading on.
     internal const int MaxLookupPages = 5;
 
-    // The provider's own parameter spelling.
-    private const string TagScopeKey = "tags";
-
     internal const string NewestFirst = "recently_released";
 
     private const string ScenesRoute = "scenes";
     private const string SitesRoute = "sites";
-    private const string TagsRoute = "tags";
     private const string PerformersRoute = "performers";
 
     private readonly ProviderExchange _exchange;
     private readonly ProviderEndpointPort _endpoints;
-    private readonly OptionsStore _options;
     private readonly ILogger _log;
 
     public ThePornDbCatalogue(
         HttpClient http,
         ProviderEndpointPort endpoints,
-        OptionsStore options,
         ProviderPacer pacer,
         ILogger log)
     {
         _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
-        _options = options;
         _log = log;
     }
 
@@ -76,8 +68,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
         }
@@ -89,7 +80,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         }
 
         var answered = (await AskAsync(resolved, ScenesRoute, scope, ct).ConfigureAwait(false)).Body;
-        return answered is null ? null : Number(Meta(answered.Value), "total") ?? 0;
+        return answered is null ? null : ProviderLookup.Number(Meta(answered.Value), "total");
     }
 
     // The scene route answers one row for the identifier Cove stores, carrying several pictures.
@@ -99,8 +90,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // read that established nothing, which the card renders the same placeholder for.
     public async Task<string?> ReadSceneCoverAsync(string providerSceneId, CancellationToken ct)
     {
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return null;
         }
@@ -144,15 +134,13 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     }
 
     // Each search route matches on a substring and orders by relevance, so the exact filter is this
-    // product's own. A tag answers the provider's numeric identifier, which the scene route
-    // accepts; a site and a performer answer the identifier Cove stores.
+    // product's own. A site and a performer answer the identifier Cove stores.
     public async Task<ProviderIdentityLookup> LookUpByNameAsync(
         WhisparrEntityKind kind, string name, IReadOnlyList<string> aliases, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(aliases);
 
-        var resolved = await ResolveProviderAsync(ct).ConfigureAwait(false);
-        if (resolved is null)
+        if (_endpoints.Resolve(MetadataSource.ThePornDb) is not { } resolved)
         {
             return ProviderIdentityLookup.NotReached;
         }
@@ -167,13 +155,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         => answer.TryGetProperty("meta", out var meta) && meta.ValueKind == JsonValueKind.Object
             ? meta
             : default;
-
-    private static int? Number(JsonElement row, string property)
-        => row.ValueKind == JsonValueKind.Object
-            && row.TryGetProperty(property, out var value)
-            && value.ValueKind == JsonValueKind.Number
-                ? value.GetInt32()
-                : null;
 
     // An identifier the provider spells as a number on one route and as text on another.
     private static string? Identifier(JsonElement row, string property)
@@ -208,12 +189,6 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         return composed.ToString();
     }
 
-    private async Task<ResolvedProvider?> ResolveProviderAsync(CancellationToken ct)
-    {
-        var stored = await _options.LoadAsync(ct).ConfigureAwait(false);
-        return _endpoints.Resolve(MetadataSource.ThePornDb, stored.MetadataProviderEndpoints);
-    }
-
     // Null where the entity has no identifier the scene route accepts, which is an answer about this
     // entity rather than about the provider. One row is asked for because the answer is the total
     // beside the rows and never the rows themselves.
@@ -226,39 +201,18 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             : Query(("page", "1"), ("per_page", "1"), ("orderBy", NewestFirst), scoped.Value);
     }
 
-    // The provider reads the identifier out of the key and ignores the value, so the identifier is
-    // sent as both rather than a name being carried for a field nothing reads.
-    private static (string Key, string Value) TagPair(string tagId)
-        => ($"{TagScopeKey}[{tagId}]", tagId);
-
     private async Task<(string Key, string Value)?> ScopeEntryAsync(
         ResolvedProvider resolved, ProviderCatalogueRequest request, CancellationToken ct)
     {
         var id = request.ProviderEntityId;
-        switch (request.Kind)
-        {
-            case WhisparrEntityKind.Tag:
-                // The tag routes carry no identifier segment, so a tag reaches this product only
-                // through the exact-name lookup, which answers the numeric identifier.
-                return IsNumeric(id) ? TagPair(id) : null;
+        var (collection, property, key) = request.Kind == WhisparrEntityKind.Performer
+            ? (PerformersRoute, "_id", "performer_id")
+            : (SitesRoute, "id", "site_id");
 
-            case WhisparrEntityKind.Performer:
-                {
-                    var numeric = IsNumeric(id)
-                        ? id
-                        : await NumericIdAsync(resolved, PerformersRoute, id, "_id", ct)
-                            .ConfigureAwait(false);
-                    return numeric is null ? null : ("performer_id", numeric);
-                }
-
-            default:
-                {
-                    var numeric = IsNumeric(id)
-                        ? id
-                        : await NumericIdAsync(resolved, SitesRoute, id, "id", ct).ConfigureAwait(false);
-                    return numeric is null ? null : ("site_id", numeric);
-                }
-        }
+        var numeric = IsNumeric(id)
+            ? id
+            : await NumericIdAsync(resolved, collection, id, property, ct).ConfigureAwait(false);
+        return numeric is null ? null : (key, numeric);
     }
 
     // The scene route refuses the identifier Cove stores, so one read converts it. Nothing is held
@@ -296,12 +250,9 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     private async Task<ProviderIdentityLookup> SearchExactAsync(
         ResolvedProvider resolved, WhisparrEntityKind kind, string term, CancellationToken ct)
     {
-        var (collection, property) = kind switch
-        {
-            WhisparrEntityKind.Tag => (TagsRoute, "id"),
-            WhisparrEntityKind.Performer => (PerformersRoute, "id"),
-            _ => (SitesRoute, "uuid"),
-        };
+        var (collection, property) = kind == WhisparrEntityKind.Performer
+            ? (PerformersRoute, "id")
+            : (SitesRoute, "uuid");
 
         for (var page = 1; page <= MaxLookupPages; page++)
         {
@@ -328,7 +279,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
                 return decided;
             }
 
-            if (page >= (Number(Meta(answered.Value), "last_page") ?? 1))
+            if (page >= (ProviderLookup.Number(Meta(answered.Value), "last_page") ?? 1))
             {
                 break;
             }

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Monitoring;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Library;
 
@@ -31,7 +30,7 @@ namespace WhisparrSync.Library;
 // retrying strategy, so a streamed read here still holds its projected rows until it ends.
 // The host's endpoint rule is applied in memory. Comparing the two spellings as strings would answer
 // that a video the host treats as identified carries no identity.
-internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore options)
+internal sealed class LibrarySceneIdentityPort(DbContext db)
 {
     /// <summary>
     /// The identifier every identified scene in the library carries in
@@ -44,7 +43,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     public async IAsyncEnumerable<string> SceneIdentities(
         MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
 
         var carried = db.Set<VideoRemoteId>()
             .AsNoTracking()
@@ -78,7 +77,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(coveFolder);
 
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
@@ -127,7 +126,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         string coveRoot,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
         var prefix = PathCandidateGuard.PrefixOf(coveRoot);
 
         var carried = db.Set<VideoFile>()
@@ -225,7 +224,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
         MonitoredEntity? within,
         [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
         var videos = within is null ? null : EntityFolderPort.VideoIdsOf(db, within.Kind, within.CoveId);
 
         // Offered before any folder, so an identifier the library holds no file for is registered
@@ -419,7 +418,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, OptionsStore option
     public async Task<int> CountUnidentifiedAsync(
         MetadataSource source, CancellationToken ct)
     {
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
         var scenes = await db.Set<Video>().AsNoTracking().CountAsync(ct).ConfigureAwait(false);
 
         var rows = db.Set<VideoRemoteId>().AsNoTracking();

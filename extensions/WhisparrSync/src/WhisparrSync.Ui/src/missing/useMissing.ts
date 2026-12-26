@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  whisparrSyncGetMissingEntryOfferOptions,
   whisparrSyncGetMissingPage,
   whisparrSyncGetMissingPageOptions,
   whisparrSyncGetMissingPageQueryKey,
@@ -18,10 +17,9 @@ import {
   type MissingBulkEnqueued,
   type MissingBulkVerb,
   type MissingEntryMode,
-  type MissingEntryOffer,
   type MissingPageView,
-  type MissingTrackOutcome,
   type MissingTrackResult,
+  type MonitorRefusalKind,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
@@ -50,7 +48,7 @@ import {
 /**
  * What the add that makes an entity's catalogue exist is doing.
  *
- * A refusal carries the outcome the instance named, so the surface states which refusal it was.
+ * A refusal carries its kind, so the surface states which refusal it was.
  */
 export type TrackState =
   | { readonly kind: "atRest" }
@@ -58,19 +56,12 @@ export type TrackState =
   | { readonly kind: "added" }
   | {
       readonly kind: "refused";
-      readonly outcome: MissingTrackOutcome;
+      readonly refusal: MonitorRefusalKind;
       /** The stored quality profile the refusal names, or null where it names none. */
       readonly goneQualityProfile: string | null;
       /** The library path the refusal names, or null where it names none. */
       readonly libraryPath: string | null;
     };
-
-/** What the read of how the entity can be added is doing. */
-export type EntryOfferState =
-  | { readonly kind: "unread" }
-  | { readonly kind: "reading" }
-  | { readonly kind: "read"; readonly offer: MissingEntryOffer }
-  | { readonly kind: "failed" };
 
 export interface MissingState extends MissingPresses {
   readonly read: AsyncRead;
@@ -109,16 +100,10 @@ export interface Missing {
   readonly markAll: (verb: MarkAllVerb) => void;
 
   /**
-   * Reads which ways the connected instance can be asked to add the entity, and clears what the
-   * last add answered so its refusal does not stand beside the panel.
-   *
-   * Called when the panel opens rather than on mount, so a reader who never opens it costs no
-   * request.
+   * Clears what the last add answered, so its refusal does not stand beside the panel of ways to
+   * add the entity.
    */
-  readonly readEntryOffer: () => void;
-
-  /** What that read answered, which the panel draws its rows from. */
-  readonly entryOffer: EntryOfferState;
+  readonly clearTrack: () => void;
 
   /**
    * Adds the entity the way `mode` names, so the instance lists its scenes. Nothing is claimed
@@ -416,7 +401,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       // The instance now holds the entity, so the page is read again rather than left on the reason
       // the add cleared, and so is the monitoring control in the action row: it was drawing the
       // entity as one the instance has no entry for. An add that was not confirmed may have taken.
-      if (answered.outcome === "added" || answered.outcome === "notConfirmed") {
+      if (answered.outcome !== "notAdded") {
         store.arrivalRestarted(entity);
         void invalidateEntity(entity);
         // Awaited, so the add stays in flight until the entity no longer reads as one to add.
@@ -426,12 +411,6 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
       }
     },
     onError: rereadSetup,
-  });
-
-  // Never read on mount: the panel asks when it opens, and asks again on every open.
-  const offerQuery = useQuery({
-    ...whisparrSyncGetMissingEntryOfferOptions({ path: { kind, coveId } }),
-    enabled: false,
   });
 
   const { mutate: mutateCard } = cardAction;
@@ -462,13 +441,7 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     [pressEverything, kind, coveId, q, view.filters],
   );
 
-  const { refetch: refetchOffer } = offerQuery;
-  const { mutate: pressTrack, reset: resetTrack } = tracking;
-  const readEntryOffer = useCallback(() => {
-    resetTrack();
-    void refetchOffer();
-  }, [refetchOffer, resetTrack]);
-
+  const { mutate: pressTrack, reset: clearTrack } = tracking;
   const trackEntity = useCallback(
     (mode: MissingEntryMode) => {
       pressTrack({ entity: { kind, coveId }, mode });
@@ -489,21 +462,10 @@ export function useMissing(kind: WhisparrEntityKind, coveId: number, view: Missi
     pressCard,
     pressSelection,
     markAll,
-    readEntryOffer,
-    entryOffer: entryOfferOf(offerQuery),
+    clearTrack,
     trackEntity,
     track: trackOf(tracking),
   };
-}
-
-function entryOfferOf(query: {
-  isFetching: boolean;
-  isError: boolean;
-  data: MissingEntryOffer | undefined;
-}): EntryOfferState {
-  if (query.isFetching) return { kind: "reading" };
-  if (query.isError) return { kind: "failed" };
-  return query.data === undefined ? { kind: "unread" } : { kind: "read", offer: query.data };
 }
 
 function trackOf(mutation: {
@@ -513,11 +475,16 @@ function trackOf(mutation: {
 }): TrackState {
   if (mutation.isPending) return { kind: "inFlight" };
   if (mutation.isError) {
-    return { kind: "refused", outcome: "notStarted", goneQualityProfile: null, libraryPath: null };
+    return {
+      kind: "refused",
+      refusal: "didNotReachWhisparr",
+      goneQualityProfile: null,
+      libraryPath: null,
+    };
   }
   if (mutation.data === undefined) return { kind: "atRest" };
-  const { outcome, goneQualityProfile = null, libraryPath = null } = mutation.data;
+  const { outcome, refusal, goneQualityProfile = null, libraryPath = null } = mutation.data;
   return outcome === "added"
     ? { kind: "added" }
-    : { kind: "refused", outcome, goneQualityProfile, libraryPath };
+    : { kind: "refused", refusal, goneQualityProfile, libraryPath };
 }

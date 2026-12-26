@@ -273,7 +273,6 @@ export function missingCard(overrides: Partial<Sent<MissingCard>> = {}): Sent<Mi
     studioName: null,
     description: null,
     performers: [],
-    tags: [],
     state: "notAdded",
     download: null,
     whisparrUrl: null,

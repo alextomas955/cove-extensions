@@ -2,11 +2,9 @@ using System.Globalization;
 using Cove.Core.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using SQLitePCL;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Tests.Library;
 
@@ -28,14 +26,7 @@ public sealed class LibrarySceneIdentityPortScaleTests
         var (db, connection) = await CoveContextFactory.CreateSqliteContextAsync();
         await using var _ = db;
         await using var __ = connection;
-        var options = new OptionsStore(new FakeStore(), NullLogger.Instance);
-        await options.SaveAsync(
-            new WhisparrSyncOptions
-            {
-                Connection = new WhisparrSyncConnection { BackstopWatermarkUtc = DateTimeOffset.UnixEpoch },
-            },
-            TestCt);
-        var port = new LibrarySceneIdentityPort(db, options);
+        var port = new LibrarySceneIdentityPort(db);
 
         await SeedAsync(db, from: 0, count: Scenes);
         var (scenes, smaller) = await WalkAsync(port, connection);

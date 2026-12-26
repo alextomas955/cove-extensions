@@ -162,7 +162,7 @@ export function createMissingStore(): MissingStore {
         goneQualityProfile: null,
         libraryPath: null,
         failed: false,
-        searchSent: false,
+        search: null,
       }));
     },
 
@@ -179,7 +179,7 @@ export function createMissingStore(): MissingStore {
         goneQualityProfile: answer.goneQualityProfile ?? null,
         libraryPath: answer.libraryPath ?? null,
         failed: false,
-        searchSent: answer.refusal === "none" && current.inFlight === "search",
+        search: searchAnswer(current, answer),
       }));
     },
 
@@ -191,7 +191,7 @@ export function createMissingStore(): MissingStore {
         goneQualityProfile: null,
         libraryPath: null,
         failed: true,
-        searchSent: false,
+        search: null,
       }));
     },
 
@@ -238,6 +238,14 @@ export function createMissingStore(): MissingStore {
   }
 }
 
+function searchAnswer(
+  pressed: CardActionState,
+  answer: MissingSceneActionResult,
+): CardActionState["search"] {
+  if (answer.refusal !== "none" || pressed.inFlight !== "search") return null;
+  return answer.searchIsWithWhisparr ? "taken" : "notConfirmed";
+}
+
 function carries(page: MissingPageView | null, providerSceneId: string): boolean {
   return page?.cards.some((card) => card.providerSceneId === providerSceneId) ?? false;
 }
@@ -256,7 +264,7 @@ function onlyOnScreen(
       const held = actions[card.providerSceneId];
       kept[card.providerSceneId] =
         held.inFlight === null
-          ? { ...held, optimistic: null, searchSent: held.searchSent && card.download == null }
+          ? { ...held, optimistic: null, search: card.download == null ? held.search : null }
           : held;
     }
   }

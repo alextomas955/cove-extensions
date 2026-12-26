@@ -1,7 +1,7 @@
 /** The action handler behind the studios and performers selection bars. */
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
-import { whisparrSyncBulkMonitor } from "../wire";
+import { whisparrSyncBulkMonitor, type WhisparrEntityKind } from "../wire";
 import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
 import { MONITOR_ITEM_ICON } from "./EntityMonitorButton";
 import {
@@ -9,12 +9,11 @@ import {
   cannotBeUndone,
   monitorConfirmation,
   selectionTitle,
-  type SelectableKind,
 } from "./monitorMenuLogic";
 
 // The host's selection bar normalizes only the two media plurals, so a studio or performer
 // selection arrives plural. The read route takes the singular, so the two spellings meet here.
-const ENTITY_KIND_BEHIND_SELECTION_TYPE: Record<string, SelectableKind | undefined> = {
+const ENTITY_KIND_BEHIND_SELECTION_TYPE: Record<string, WhisparrEntityKind | undefined> = {
   studios: "studio",
   performers: "performer",
 };

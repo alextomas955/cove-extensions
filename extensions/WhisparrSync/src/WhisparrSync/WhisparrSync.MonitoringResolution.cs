@@ -47,11 +47,6 @@ public sealed partial class WhisparrSync
             };
     }
 
-    // Whisparr keeps studios and performers and no tag, so a tag is refused at the route before any
-    // of the verbs below can be reached for one.
-    private static bool MonitorsKind(WhisparrEntityKind kind)
-        => kind is WhisparrEntityKind.Studio or WhisparrEntityKind.Performer;
-
     // The identity a verb names the entity by, in the target's source. A target whose source was not
     // read answers why, which every verb already reports.
     private static async Task<Monitoring.IdentityResolution> IdentityOfAsync(

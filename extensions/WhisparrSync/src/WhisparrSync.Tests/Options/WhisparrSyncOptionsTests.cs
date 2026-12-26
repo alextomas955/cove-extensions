@@ -318,11 +318,6 @@ public sealed class WhisparrSyncOptionsTests
             LastLibrarySyncAtUtc = ReachableAt.AddMinutes(2),
             ChosenQualityProfile = new() { Address = WhisparrDouble.Address, Id = 4, Name = "HD-1080p" },
         },
-        MetadataProviderEndpoints = new()
-        {
-            StashDb = "http://provider.invalid/graphql",
-            ThePornDb = "http://another.invalid/graphql",
-        },
         CallbackHost = "https://media.example.com/cove",
         UpgradeBehavior = UpgradeBehavior.Replace,
         PerformersInWhisparr = PerformersInWhisparr.InEveryScene,

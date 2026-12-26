@@ -3,19 +3,18 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Missing;
 
-// What a reader asked the catalogue to be narrowed to. Every member travels to the provider
-// unchanged, so it narrows the catalogue rather than the page that happened to load. The count
-// route and the run that marks every listed scene bind the same shape, and read only the two
-// members that decide which scenes are listed.
-internal sealed record MissingCountNarrowing(
+// The two members that decide which scenes are listed, which is all a run over every listed scene
+// reads.
+internal sealed record MissingListNarrowing(
     [FromQuery(Name = "q")] string? Q,
     [FromQuery(Name = "filters")] string? Filters);
 
 // What a whole-list run marks, and which way. The way comes from the route the reader pressed,
 // never from a value the request carries.
-internal sealed record MissingMarkAll(MissingCountNarrowing Narrowing, MissingBulkVerb Verb);
+internal sealed record MissingMarkAll(MissingListNarrowing Narrowing, MissingBulkVerb Verb);
 
-// The paging and the sort a page read adds on top of the narrowing a count shares with it.
+// What a reader asked one page of the catalogue to be. Every member that narrows does so over the
+// whole catalogue rather than the page that happened to load.
 internal sealed record MissingNarrowing(
     [FromQuery(Name = "page")] int? Page,
     [FromQuery(Name = "perPage")] int? PerPage,

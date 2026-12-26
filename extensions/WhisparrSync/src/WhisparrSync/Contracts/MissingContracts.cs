@@ -25,39 +25,14 @@ public enum MissingSceneState
 }
 
 /// <summary>What adding an entity for its catalogue turned out to be.</summary>
-/// <remarks>
-/// The backend answers with a kind, and the sentence a reader sees is a frontend constant.
-/// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MissingTrackOutcome
 {
     /// <summary>The instance now holds the entity and is tracking its catalogue.</summary>
     Added,
 
-    /// <summary>The library names no identifier the instance could be told about.</summary>
-    NoIdentifier,
-
-    /// <summary>
-    /// The instance declares no quality profile or no library root, so no add could be composed.
-    /// </summary>
-    NoAddDefaults,
-
-    /// <inheritdoc cref="MonitorRefusalKind.NoAgreedRootForThisEntity"/>
-    NoAgreedRootForThisEntity,
-
-    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
-    NoRootFolderInThisLibraryPath,
-
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
-    ChosenQualityProfileGone,
-
-    /// <summary>The add was sent and the instance refused it.</summary>
-    Refused,
-
-    /// <summary>
-    /// Nothing was sent, or nothing whole arrived, so the add is not known to have taken.
-    /// </summary>
-    NotStarted,
+    /// <summary>The add is not known to have taken, and the refusal says why.</summary>
+    NotAdded,
 
     /// <summary>
     /// The instance accepted the change, and the read after it did not show it, so what the instance
@@ -70,10 +45,13 @@ public enum MissingTrackOutcome
 /// <remarks>
 /// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
 /// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
-/// the instance in it. Each is null beside every other outcome.
+/// the instance in it. Each is null beside every other refusal.
 /// </remarks>
 public sealed record MissingTrackResult(
-    MissingTrackOutcome Outcome, string? GoneQualityProfile = null, string? LibraryPath = null);
+    MissingTrackOutcome Outcome,
+    MonitorRefusalKind Refusal,
+    string? GoneQualityProfile = null,
+    string? LibraryPath = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -98,30 +76,14 @@ public enum MissingEntryMode
 /// <remarks>
 /// A mode and nothing else. There is no identifier member of any kind: the route names the Cove
 /// entity, and the identifier the instance is given is read from the stored identity row on the
-/// server.
-/// <para>
-/// The mode defaults to tracking alone, so a body naming none still reads as the gesture this route
-/// has always carried out.
-/// </para>
+/// server. A body that names no mode is a bad request.
 /// </remarks>
-public sealed record MissingEntryRequest(MissingEntryMode Mode = MissingEntryMode.TrackOnly);
-
-/// <summary>Which ways the connected instance can be asked to add one entity.</summary>
-/// <remarks>
-/// A mode the connection cannot carry out for this entity's kind is absent from <c>Modes</c> rather
-/// than present and refused on press. An empty list is nothing connected, or a kind Whisparr keeps
-/// no record of, which is a tag.
-/// </remarks>
-public sealed record MissingEntryOffer(IReadOnlyList<MissingEntryMode> Modes)
-{
-    /// <summary>No address and key are stored, so the entity can be added no way at all.</summary>
-    public static MissingEntryOffer NotConfigured { get; } = new([]);
-}
+public sealed record MissingEntryRequest([property: JsonRequired] MissingEntryMode Mode);
 
 /// <summary>Why the whole catalogue surface cannot answer, or that it can.</summary>
 /// <remarks>
 /// Stated once above the grid. Why one card's verb did not take is a separate vocabulary,
-/// <see cref="MissingSceneActionRefusal"/>. The backend answers with a kind, and the sentence a user
+/// <see cref="SceneRefusalKind"/>. The backend answers with a kind, and the sentence a user
 /// reads is a frontend constant, so nothing a provider or an instance said can reach the copy.
 /// </remarks>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
@@ -181,65 +143,6 @@ public enum MissingRefusalKind
     WhisparrExclusionsNotRead,
 }
 
-/// <summary>Why one card's verb did not take, or that it did.</summary>
-/// <remarks>
-/// Read beneath the card's own action row, so it is held apart from
-/// <see cref="MissingRefusalKind"/>, which is about the grid and is stated once above it.
-/// </remarks>
-[JsonConverter(typeof(CamelCaseStringEnumConverter))]
-public enum MissingSceneActionRefusal
-{
-    /// <summary>Nothing was refused.</summary>
-    None,
-
-    /// <summary>The instance was asked and no answer arrived.</summary>
-    DidNotReachWhisparr,
-
-    /// <summary>The instance answered, and would not do it.</summary>
-    InstanceRefused,
-
-    /// <summary>The instance answered with more than one read of it holds.</summary>
-    AnswerTooLargeToRead,
-
-    /// <summary>The instance offers no quality profile, so no add can be composed.</summary>
-    InstanceOffersNoQualityProfile,
-
-    /// <summary>The instance offers no library root, so no add can be composed.</summary>
-    InstanceOffersNoRootFolder,
-
-    /// <summary>
-    /// The library folder this scene's own files sit in is one the instance has agreed no spelling
-    /// for, so no add can be composed.
-    /// </summary>
-    /// <remarks>
-    /// Distinct from <see cref="InstanceOffersNoRootFolder"/>, which is the instance offering no
-    /// root at all. Here what is unsettled is which of those roots holds this scene's files, which
-    /// is a folder mapping rather than a Whisparr setting.
-    /// </remarks>
-    NoAgreedRootForThisEntity,
-
-    /// <inheritdoc cref="MonitorRefusalKind.NoRootFolderInThisLibraryPath"/>
-    NoRootFolderInThisLibraryPath,
-
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
-    ChosenQualityProfileGone,
-
-    /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
-    /// <remarks>
-    /// A legitimate answer rather than a failure: the instance reported an absence instead of
-    /// declining, which sends a reader somewhere different from every other value here.
-    /// </remarks>
-    WhisparrHasNoEntryForScene,
-
-    /// <summary>The scene is on the instance's exclusion list, so nothing was sent.</summary>
-    SceneIsExcluded,
-
-    /// <summary>
-    /// The instance took the search command, and the read of that command did not confirm it.
-    /// </summary>
-    SearchNotConfirmed,
-}
-
 /// <summary>One performer named on a catalogue scene.</summary>
 public sealed record MissingPerformerChip(string ProviderPerformerId, string Name);
 
@@ -269,7 +172,6 @@ public sealed record MissingCard(
     string? StudioName,
     string? Description,
     IReadOnlyList<MissingPerformerChip> Performers,
-    IReadOnlyList<string> Tags,
     MissingSceneState State,
     SceneDownload? Download = null,
     string? WhisparrUrl = null);
@@ -352,13 +254,18 @@ public sealed record MissingCountView(int? Count);
 
 /// <summary>What one card's verb produced.</summary>
 /// <remarks>
+/// <c>SearchIsWithWhisparr</c> is true once a search has been read back as accepted. A search that
+/// carries no refusal and leaves it false was accepted without its confirmation arriving.
+/// <para>
 /// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
 /// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
 /// the instance in it. Each is null beside every other refusal.
+/// </para>
 /// </remarks>
 public sealed record MissingSceneActionResult(
     MissingSceneState State,
-    MissingSceneActionRefusal Refusal,
+    SceneRefusalKind Refusal,
+    bool SearchIsWithWhisparr,
     string? GoneQualityProfile = null,
     string? LibraryPath = null);
 

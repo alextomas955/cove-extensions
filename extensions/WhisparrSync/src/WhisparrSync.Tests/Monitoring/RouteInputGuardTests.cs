@@ -5,10 +5,11 @@ namespace WhisparrSync.Tests.Monitoring;
 
 public sealed class RouteInputGuardTests
 {
-    // The number parses as a kind and names none of them. No row in Cove has an id below one.
+    // The number parses as a kind and names none of them. Cove has tags and Whisparr has none. No row in
+    // Cove has an id below one.
     [Theory]
     [InlineData("7", "1")]
-    [InlineData("gallery", "1")]
+    [InlineData("tag", "1")]
     [InlineData("studio", "0")]
     public async Task ARequestForNoStudioOrPerformerIsABadRequestOnEveryRouteAndSendsNothing(string kind, string coveId)
     {

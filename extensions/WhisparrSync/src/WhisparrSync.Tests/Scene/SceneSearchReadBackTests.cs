@@ -62,7 +62,7 @@ public sealed class SceneSearchReadBackTests
         var missing = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
         Assert.Equal(new SceneActionResult(SceneRefusalKind.InstanceRefused, SearchIsWithWhisparr: false), scene);
-        Assert.Equal(MissingSceneActionRefusal.InstanceRefused, missing.Refusal);
+        Assert.Equal(SceneRefusalKind.InstanceRefused, missing.Refusal);
         Assert.DoesNotContain(host.Whisparr.Requests, ReadsACommand);
     }
 
@@ -110,7 +110,7 @@ public sealed class SceneSearchReadBackTests
 
         Assert.Equal(new SceneActionResult(SceneRefusalKind.None, SearchIsWithWhisparr: false), scene);
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.Monitored, MissingSceneActionRefusal.SearchNotConfirmed),
+            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: false),
             missing);
     }
 
@@ -122,7 +122,7 @@ public sealed class SceneSearchReadBackTests
         var said = await host.PostAsync<MissingSceneActionResult>(InTheMissingTab);
 
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.Monitored, MissingSceneActionRefusal.None), said);
+            new MissingSceneActionResult(MissingSceneState.Monitored, SceneRefusalKind.None, SearchIsWithWhisparr: true), said);
         Assert.Equal(
             $"command/{host.Whisparr.Commands[^1]["id"]}", Assert.Single(host.Whisparr.Requests, ReadsACommand).Route);
     }

@@ -33,8 +33,8 @@ public sealed partial class WhisparrSync
         IServiceProvider services,
         CancellationToken ct)
     {
-        var options = services.GetRequiredService<OptionsStore>();
-        var listing = (await options.LoadAsync(ct).ConfigureAwait(false)).PerformersInWhisparr;
+        var listing = (await services.GetRequiredService<OptionsStore>().LoadAsync(ct).ConfigureAwait(false))
+            .PerformersInWhisparr;
         if (listing == PerformersInWhisparr.HiddenByWhisparr || target.Source is not { } source)
         {
             return ReflectOwnedJob.Untaken;
@@ -66,7 +66,7 @@ public sealed partial class WhisparrSync
             scenes = await OwnedAmongAsync(
                     scenes,
                     services.GetRequiredService<OwnedScenePort>(),
-                    await IdentityEndpoint.NamespacedAsync(options, source, ct).ConfigureAwait(false),
+                    IdentityEndpoint.StandardFor(source),
                     ct)
                 .ConfigureAwait(false);
         }

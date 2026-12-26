@@ -226,7 +226,7 @@ public sealed class EveryAddTests
             return (await host.RunJobsAsync()).Summaries[^1];
         }
 
-        return string.Join(' ', new[] { "refusal", "outcome", "goneQualityProfile", "libraryPath" }
+        return string.Join(' ', new[] { "refusal", "goneQualityProfile", "libraryPath" }
             .Select(member => answered[member]?.GetValue<string>())
             .Where(said => said is not null));
     }

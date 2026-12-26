@@ -2,7 +2,6 @@ using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Providers;
@@ -28,7 +27,6 @@ internal static class ProviderServiceRegistration
             .AddTypedClient((client, provider) => new StashDbCatalogue(
                 client,
                 provider.GetRequiredService<ProviderEndpointPort>(),
-                provider.GetRequiredService<OptionsStore>(),
                 provider.GetRequiredService<ProviderPacer>(),
                 provider.GetRequiredService<ILogger<StashDbCatalogue>>()));
 
@@ -39,7 +37,6 @@ internal static class ProviderServiceRegistration
             .AddTypedClient((client, provider) => new ThePornDbCatalogue(
                 client,
                 provider.GetRequiredService<ProviderEndpointPort>(),
-                provider.GetRequiredService<OptionsStore>(),
                 provider.GetRequiredService<ProviderPacer>(),
                 provider.GetRequiredService<ILogger<ThePornDbCatalogue>>()));
 

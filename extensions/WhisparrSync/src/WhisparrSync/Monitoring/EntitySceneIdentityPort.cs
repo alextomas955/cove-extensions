@@ -3,7 +3,6 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Monitoring;
 
@@ -19,7 +18,7 @@ namespace WhisparrSync.Monitoring;
 // Streamed, never answered as a collection: a library reaches millions of files, so a materialized
 // answer would grow with the library. A video carrying a link only in the other source's namespace
 // is not an identified scene here, so it is not answered.
-internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options)
+internal sealed class EntitySceneIdentityPort(DbContext db)
 {
     // Every match is answered, not one: several identifiers under one entity are its catalogue
     // rather than an ambiguity. An id below one answers nothing. Throws ArgumentOutOfRangeException
@@ -36,8 +35,7 @@ internal sealed class EntitySceneIdentityPort(DbContext db, OptionsStore options
             yield break;
         }
 
-        var namespaced = await IdentityEndpoint.NamespacedAsync(options, source, ct)
-            .ConfigureAwait(false);
+        var namespaced = IdentityEndpoint.StandardFor(source);
 
         var carried = rows
             .AsNoTracking()

@@ -41,7 +41,7 @@ internal sealed class ImportCore(
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
         // Before anything is read or recorded.
-        if (await HasNoMetadataServerAsync(candidate.Source, ct).ConfigureAwait(false))
+        if (HasNoMetadataServer(candidate.Source))
         {
             return ImportOutcome.HeldForMetadataServer;
         }
@@ -305,11 +305,8 @@ internal sealed class ImportCore(
 
     // A scene imported while this is so would get no details, and only the next delivery of its file
     // could add them. A delivery naming no source carries no identifier to stamp.
-    private async Task<bool> HasNoMetadataServerAsync(MetadataSource? source, CancellationToken ct)
-        => source is { } named
-            && providers.Resolve(
-                named, (await writing.Store.LoadAsync(ct).ConfigureAwait(false)).MetadataProviderEndpoints)
-                is null;
+    private bool HasNoMetadataServer(MetadataSource? source)
+        => source is { } named && providers.Resolve(named) is null;
 
     // The tree sits at the top of a Cove library folder, and a Whisparr root folder may be a folder
     // inside that one. A file in the tree is then under no root the instance declares, and the folder
@@ -372,11 +369,7 @@ internal sealed class ImportCore(
             return null;
         }
 
-        var stored = await writing.Store.LoadAsync(ct).ConfigureAwait(false);
-        var endpoint = IdentityEndpoint.Resolve(
-            source,
-            stored.MetadataProviderEndpoints,
-            library.ReadConfiguredMetadataEndpoints());
+        var endpoint = IdentityEndpoint.Resolve(source, library.ReadConfiguredMetadataEndpoints());
 
         return new DeliveredIdentity(
             endpoint,
