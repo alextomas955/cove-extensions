@@ -1028,7 +1028,7 @@ test("a save of a new address takes the profiles of the Whisparr before it off t
   expect(screen.queryByRole("option", { name: "HD-1080p" })).toBeNull();
 });
 
-test("a background setup reading reads the webhook status, the library paths and the profiles again only when Whisparr stops answering or answers again", async () => {
+test("a background setup reading reads the webhook status, the library paths and the profiles again only when a check changes", async () => {
   const unreachable = setupFailing({
     kind: "connection",
     subject: null,
@@ -1068,6 +1068,25 @@ test("a background setup reading reads the webhook status, the library paths and
 
   await takeReading({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:04:00Z" });
   expect(reads()).toEqual(stopped.map((count) => count + 1));
+});
+
+// A setup reading stores the webhook status and the library paths it found, and the page reads them.
+test("a webhook added in Whisparr itself is not called missing once a background setup reading finds it", async () => {
+  const missing = "Whisparr does not have Cove's import webhook.";
+  answerSetup(WEBHOOK_MISSING);
+  onRoute("GET", "callback/status", { ...CALLBACK, status: "notRegistered" });
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByRole("button", { name: "Connect Whisparr to Cove" });
+
+  answerSetup();
+  onRoute("GET", "callback/status", CALLBACK);
+  await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() }));
+
+  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  await waitFor(() => {
+    expect(screen.queryByText(missing)).toBeNull();
+  });
 });
 
 test("a save of a new address reads the webhook status once until the setup answers for it", async () => {
@@ -1162,6 +1181,18 @@ test("a folder whose path a root folder check asks for is listed with that check
   expect(card.getByText("Needs a path")).toBeDefined();
   expect(card.queryByRole("textbox")).toBeNull();
   expect(screen.getAllByRole("textbox", { name: "Path in Whisparr: /other" })).toHaveLength(1);
+});
+
+test("a root folder added in Whisparr itself has its path asked for once a background setup reading finds it", async () => {
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+
+  answerSetup(PATH_ASKED_FOR);
+  onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });
+  await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() }));
+
+  expect(await screen.findByRole("textbox", { name: "Path in Whisparr: /other" })).toBeDefined();
 });
 
 test("a path saved in the setup card moves the folder to the connection card, which opens on the answer", async () => {
