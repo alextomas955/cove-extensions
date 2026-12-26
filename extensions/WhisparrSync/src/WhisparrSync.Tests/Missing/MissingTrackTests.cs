@@ -40,21 +40,20 @@ public sealed class MissingTrackTests
         Assert.Equal($"ext:{host.Extension.Id}:reflect-owned", Assert.Single(host.Jobs.Enqueued).Type);
     }
 
-    // A press that names no way asks for the list alone, and monitors nothing.
     [Theory]
     [InlineData("{}")]
     [InlineData(null)]
-    public async Task AnAddThatNamesNoWayWantsNoScene(string? body)
+    public async Task AnAddThatNamesNoWayIsRefused(string? body)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.Forget();
         using var content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
 
         using var answered = await host.Http.PostAsync(
             host.Route("entity/studio/1/missing/track"), content, TestContext.Current.CancellationToken);
 
-        answered.EnsureSuccessStatusCode();
-        Assert.False(Assert.Single(host.Whisparr.Studios)["whisparrMonitorNewItems"]!.GetValue<bool>());
-        Assert.All(host.Whisparr.Scenes, scene => Assert.False(scene["monitored"]!.GetValue<bool>()));
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     // Whisparr has the choice of new releases only for a studio alone.
@@ -93,20 +92,6 @@ public sealed class MissingTrackTests
             card => card.ProviderSceneId == ExampleLibrary.OtherScene);
         Assert.Equal(MissingSceneState.Unmonitored, card.State);
         Assert.Single(host.Jobs.Enqueued);
-    }
-
-    // A press the route would refuse is not offered.
-    [Theory]
-    [InlineData("studio", true,
-        MissingEntryMode.TrackOnly, MissingEntryMode.MonitorNewReleases, MissingEntryMode.MonitorAllScenes)]
-    [InlineData("performer", true, MissingEntryMode.TrackOnly, MissingEntryMode.MonitorAllScenes)]
-    [InlineData("studio", false)]
-    public async Task TheTabOffersTheWaysThatWhisparrHas(string kind, bool connected, params MissingEntryMode[] offered)
-    {
-        await using var host = await WhisparrSyncHost.StartAsync(connected);
-
-        Assert.Equal(offered, (await host.GetAsync<MissingEntryOffer>($"entity/{kind}/1/missing/entry")).Modes);
-        Assert.Empty(host.Whisparr.Requests);
     }
 
     [Theory]

@@ -424,9 +424,6 @@ export const ADD_ALL_SCENES_TO_WHISPARR = "Add all scenes to Whisparr";
 /** Either control while its add is in flight. */
 export const ADDING_TO_WHISPARR = "Adding…";
 
-/** Cove's own read of the ways to add the entity did not arrive. */
-export const ENTRY_OFFER_NOT_READ = "Cove could not read the add options. Try again.";
-
 /** The instance was asked for the entity's scenes and nothing whole arrived. */
 export const WHISPARR_CATALOGUE_NOT_READ = `Cove could not read the scenes Whisparr has for {entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
 

@@ -106,24 +106,9 @@ public enum MissingEntryMode
 /// <remarks>
 /// A mode and nothing else. There is no identifier member of any kind: the route names the Cove
 /// entity, and the identifier the instance is given is read from the stored identity row on the
-/// server.
-/// <para>
-/// The mode defaults to tracking alone, so a body naming none still reads as the gesture this route
-/// has always carried out.
-/// </para>
+/// server. A body that names no mode is a bad request.
 /// </remarks>
-public sealed record MissingEntryRequest(MissingEntryMode Mode = MissingEntryMode.TrackOnly);
-
-/// <summary>Which ways the connected instance can be asked to add one entity.</summary>
-/// <remarks>
-/// A mode the connection cannot carry out for this entity's kind is absent from <c>Modes</c> rather
-/// than present and refused on press. An empty list is nothing connected.
-/// </remarks>
-public sealed record MissingEntryOffer(IReadOnlyList<MissingEntryMode> Modes)
-{
-    /// <summary>No address and key are stored, so the entity can be added no way at all.</summary>
-    public static MissingEntryOffer NotConfigured { get; } = new([]);
-}
+public sealed record MissingEntryRequest([property: JsonRequired] MissingEntryMode Mode);
 
 /// <summary>Why the whole catalogue surface cannot answer, or that it can.</summary>
 /// <remarks>

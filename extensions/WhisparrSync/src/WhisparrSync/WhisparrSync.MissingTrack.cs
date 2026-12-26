@@ -20,18 +20,8 @@ public sealed partial class WhisparrSync
 {
     private void MapMissingTrackEndpoints(IEndpointRouteBuilder endpoints)
     {
-        // The offer is its own route rather than a member of the catalogue page: the refused paths
-        // that build that page resolve no instance, and this has to answer on every one of them.
-        endpoints.MapGet(MissingEntryOfferRoute,
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal,
-             WhisparrAccess whisparr, CancellationToken ct)
-                => ReadMissingEntryOfferAsync(route, principal, whisparr, ct))
-            .WithName("WhisparrSyncGetMissingEntryOffer")
-            .WithTags(WireTag)
-            .RequireCovePermission(PermissionMode.Any, ReadPermissions);
-
         endpoints.MapPost(MissingTrackRoute,
-            ([AsParameters] EntityRoute route, MissingEntryRequest? request,
+            ([AsParameters] EntityRoute route, MissingEntryRequest request,
              ICurrentPrincipalAccessor principal, WhisparrAccess whisparr, MissingEntryAccess entry,
              CancellationToken ct)
                 => AddEntityAsync(route, request, principal, whisparr, entry, ct))
@@ -41,45 +31,13 @@ public sealed partial class WhisparrSync
             .RequiresSetup();
     }
 
-    // Answered from the stored connection alone. Nothing outbound is sent, so the choice opens at the
-    // same speed whatever the instance is doing.
-    private static async Task<Results<Ok<MissingEntryOffer>, BadRequest, ForbiddenProblem>>
-        ReadMissingEntryOfferAsync(
-            EntityRoute route,
-            ICurrentPrincipalAccessor principal,
-            WhisparrAccess whisparr,
-            CancellationToken ct)
-    {
-        if (!HasReadPermission(principal))
-        {
-            return new ForbiddenProblem();
-        }
-
-        if (!TryReadEntity(route, out var entityKind))
-        {
-            return TypedResults.BadRequest();
-        }
-
-        return TypedResults.Ok(
-            await OutboundPair.BindingAsync(whisparr.Credentials, ct).ConfigureAwait(false) is null
-                ? MissingEntryOffer.NotConfigured
-                : new MissingEntryOffer(EntryModesOn(entityKind)));
-    }
-
-    // The narrower scope is a studio fact: the field it is expressed through exists on the studio
-    // resource alone, so a performer is offered the one monitor mode.
-    private static List<MissingEntryMode> EntryModesOn(WhisparrEntityKind kind)
-        => ExpressesAScope(kind)
-            ? [MissingEntryMode.TrackOnly, MissingEntryMode.MonitorNewReleases, MissingEntryMode.MonitorAllScenes]
-            : [MissingEntryMode.TrackOnly, MissingEntryMode.MonitorAllScenes];
-
     // What a reader is missing is composed from the instance's own list, and an instance lists
     // nothing for an entity it has never been told about. The mode decides what the entity arrives
     // wanting.
     private async Task<Results<Ok<MissingTrackResult>, BadRequest, ForbiddenProblem>>
         AddEntityAsync(
             EntityRoute route,
-            MissingEntryRequest? request,
+            MissingEntryRequest request,
             ICurrentPrincipalAccessor principal,
             WhisparrAccess whisparr,
             MissingEntryAccess entry,
@@ -94,10 +52,8 @@ public sealed partial class WhisparrSync
             return new ForbiddenProblem();
         }
 
-        var mode = request?.Mode ?? MissingEntryMode.TrackOnly;
-
         if (!TryReadEntity(route, out var entityKind)
-            || (mode is MissingEntryMode.MonitorNewReleases && !ExpressesAScope(entityKind)))
+            || (request.Mode is MissingEntryMode.MonitorNewReleases && !ExpressesAScope(entityKind)))
         {
             return TypedResults.BadRequest();
         }
@@ -116,11 +72,11 @@ public sealed partial class WhisparrSync
         }
 
         return TypedResults.Ok(
-            mode is MissingEntryMode.TrackOnly
+            request.Mode is MissingEntryMode.TrackOnly
                 ? await TrackEntityAsync(entityKind, coveId, target, source, entry, log, ct)
                     .ConfigureAwait(false)
                 : await MonitorEntityForItsCatalogueAsync(
-                    entityKind, coveId, ScopeOf(mode), target, entry, log, ct)
+                    entityKind, coveId, ScopeOf(request.Mode), target, entry, log, ct)
                     .ConfigureAwait(false));
     }
 

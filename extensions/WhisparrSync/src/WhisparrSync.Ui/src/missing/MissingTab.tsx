@@ -17,7 +17,6 @@ import {
   catalogueStoppedShort,
   CHANGE_NEEDS_CONFIGURE_PERMISSION,
   CHOSEN_QUALITY_PROFILE_GONE,
-  ENTRY_OFFER_NOT_READ,
   fillRefusal,
   MISSING_PAGE_KIND_UNKNOWN,
   MISSING_SEARCH,
@@ -34,7 +33,6 @@ import {
 } from "../common/ui/copy";
 import { catalogueGap, type CatalogueGap, type EntityCatalogueReading } from "./missingIngestLogic";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-import { missingEntryChoice, type MissingEntryChoice } from "./missingEntryLogic";
 import { deriveGridState, fillNames, layoutFor, listNotReadSentence } from "./missingStatesLogic";
 import { selectionReport } from "./missingSelectionLogic";
 import type {
@@ -63,19 +61,12 @@ import {
 import { MissingGrid } from "./MissingGrid";
 import { MissingListActions } from "./MissingListActions";
 import { MissingSelectionActions } from "./MissingSelectionActions";
-import { useMissing, type EntryOfferState, type MissingState, type TrackState } from "./useMissing";
+import { useMissing, type MissingState, type TrackState } from "./useMissing";
 import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
 import { useMissingUrlState } from "./useMissingUrlState";
 
 // Cove keeps one card size for its whole library, and this is the name its Videos tab reads it by.
 const CARD_SIZE_ENTITY = "videos";
-
-// What the panel offers when the read of the offer did not arrive: nothing, and why. The read is
-// Cove's own route, so the sentence blames no other party.
-const OFFER_NOT_READ: MissingEntryChoice = {
-  rows: [],
-  reason: ENTRY_OFFER_NOT_READ,
-};
 
 // What each answer to the add that tracks the entity's catalogue says, with its name slots still to
 // fill. Total by type, so an outcome added to the wire enum fails this build.
@@ -97,24 +88,6 @@ const REPORT_KIND: Record<RunReport["tone"], StatusKind> = {
   problem: "warning",
   info: "muted",
 };
-
-// Null until the read of the offer has answered, so the panel's rows are never a guess. A read that
-// did not arrive opens the panel on the reason instead of leaving the press with no result.
-function entryChoiceOf(
-  offer: EntryOfferState,
-  provider: string,
-  entityName: string,
-): MissingEntryChoice | null {
-  switch (offer.kind) {
-    case "unread":
-    case "reading":
-      return null;
-    case "read":
-      return missingEntryChoice(offer.offer, provider, entityName);
-    case "failed":
-      return OFFER_NOT_READ;
-  }
-}
 
 function addRefusal(track: TrackState, provider: string, entityName: string): string | null {
   return track.kind === "refused"
@@ -182,17 +155,8 @@ export function WhisparrMissingTab({ entityId }: Readonly<{ entityId: number }>)
 function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const [view, changeView] = useMissingUrlState();
 
-  const {
-    state,
-    refresh,
-    pressCard,
-    pressSelection,
-    markAll,
-    readEntryOffer,
-    entryOffer,
-    trackEntity,
-    track,
-  } = useMissing(kind, coveId, view);
+  const { state, refresh, pressCard, pressSelection, markAll, clearTrack, trackEntity, track } =
+    useMissing(kind, coveId, view);
   // Where the add control that opened the panel sits, or null while the panel is closed.
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
   const setup = useSetup().state;
@@ -285,10 +249,9 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
           add: {
             onAdd: (anchor) => {
               setChoosingAt(anchor);
-              readEntryOffer();
+              clearTrack();
             },
             inFlight: track.kind === "inFlight",
-            offerReading: entryOffer.kind === "reading",
             setupReason,
             refusal: addRefusal(track, provider, entityName),
           },
@@ -316,16 +279,13 @@ function MissingTabFor({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; co
       />
     );
 
-  const entryChoice = entryChoiceOf(entryOffer, provider, entityName);
-  const entryPanel = choosingAt !== null && entryChoice !== null && (
+  const entryPanel = choosingAt !== null && (
     <MissingEntryDialog
       // The layouts draw this at different places among their children. The key keeps an open
       // confirmation when a read changes the layout.
       key="entryPanel"
       kind={kind}
       anchor={choosingAt}
-      coveLinks={coveLinks}
-      choice={entryChoice}
       onChoose={(mode) => {
         setChoosingAt(null);
         if (mode !== null) trackEntity(mode);

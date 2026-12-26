@@ -1061,7 +1061,6 @@ test("a page read without the exclusions shows its cards and warns they may incl
 test("an add Whisparr cannot place links the settings path in the sentence beneath the reason", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noAgreedRootForThisEntity",
     goneQualityProfile: null,
@@ -1095,7 +1094,6 @@ test.each([
         canOpenSettings,
       },
     );
-    onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
     onRoute("POST", "entity/studio/7/missing/track", {
       outcome: "noAgreedRootForThisEntity",
       goneQualityProfile: null,
@@ -1122,7 +1120,6 @@ test.each([
 test("an add in a library path with no root folder names the path", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noRootFolderInThisLibraryPath",
     goneQualityProfile: null,
@@ -1161,7 +1158,6 @@ test("a card's add in a library path with no root folder names the path", async 
 test("an add refused because the chosen quality profile is gone names that profile", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "chosenQualityProfileGone",
     goneQualityProfile: "Any 1080p",
@@ -1180,7 +1176,6 @@ test("an add refused because the chosen quality profile is gone names that profi
 test("a refused add names the page's source, and opening the panel again clears it", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr", providerName: "StashDB" }));
-  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noIdentifier",
     goneQualityProfile: null,
@@ -1193,19 +1188,15 @@ test("a refused add names the page's source, and opening the panel again clears 
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
   expect(await screen.findByText(refusal)).toBeDefined();
 
-  onRoute("GET", "entity/studio/7/missing/entry", errorAnswer(500));
   await user.click(screen.getByRole("button", { name: "Add to Whisparr…" }));
 
-  expect(
-    await screen.findByRole("region", { name: "Cove could not read the add options" }),
-  ).toBeDefined();
+  expect(screen.getByRole("menuitem", { name: /^Add without monitoring/ })).toBeDefined();
   expect(screen.queryByText(refusal)).toBeNull();
 });
 
 test("an add Whisparr took and Cove could not confirm says so and reads the tab again", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly", "monitorAllScenes"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "notConfirmed",
     goneQualityProfile: null,
@@ -1230,7 +1221,6 @@ test("an open confirmation stays when a read of the page answers that nothing is
   const user = userEvent.setup();
   onRoute("GET", MISSING, missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("GET", "entity/studio/7/monitoring", monitoringView({ present: false }));
-  onRoute("GET", "entity/studio/7/missing/entry", { modes: ["monitorAllScenes"] });
   window.history.replaceState({}, "", "/studios/7");
   const client = createSetupQueryClient(SETUP_READY);
   render(withQueryClient(<WhisparrMissingTab entityId={7} />, client));
@@ -1249,21 +1239,6 @@ test("an open confirmation stays when a read of the page answers that nothing is
     expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
   });
   expect(screen.getByRole("dialog")).toBe(dialog);
-});
-
-test("while the add options are read, Add to Whisparr… cannot be pressed again and says why", async () => {
-  const user = userEvent.setup();
-  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
-  onRoute("GET", "entity/studio/7/missing/entry", neverAnswers);
-
-  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
-
-  const reading = await screen.findByRole("button", {
-    name: "Add to Whisparr…. Cove is waiting for Whisparr.",
-  });
-  expect(reading.getAttribute("aria-disabled")).toBe("true");
-  await user.click(reading);
-  expect(callsTo("GET", "entity/studio/7/missing/entry")).toHaveLength(1);
 });
 
 test("a page that names no studio, performer or tag says so", () => {

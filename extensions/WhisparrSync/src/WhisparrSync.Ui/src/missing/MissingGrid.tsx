@@ -36,8 +36,6 @@ interface MissingGridAdd {
    */
   readonly onAdd: ((anchor: HTMLElement) => void) | null;
   readonly inFlight: boolean;
-  /** The read of the ways to add the entity is in flight, so the panel has not opened yet. */
-  readonly offerReading: boolean;
   /** Why no add can be sent while a setup check fails, or null once every check passed. */
   readonly setupReason: string | null;
   /** What the last add answered, or null while it has answered nothing. */
@@ -200,10 +198,8 @@ function StatedReason({
         {state.addIsOffered && onAdd !== null ? (
           <DisabledControl
             name={add.inFlight ? ADDING_TO_WHISPARR : ADD_TO_WHISPARR_CHOOSE}
-            busy={add.inFlight || add.offerReading}
-            reason={
-              add.setupReason ?? (add.inFlight || add.offerReading ? WAITING_FOR_WHISPARR : null)
-            }
+            busy={add.inFlight}
+            reason={add.setupReason ?? (add.inFlight ? WAITING_FOR_WHISPARR : null)}
             onClick={onAdd}
           />
         ) : null}
