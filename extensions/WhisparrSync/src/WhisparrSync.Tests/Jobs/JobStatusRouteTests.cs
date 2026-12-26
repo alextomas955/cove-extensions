@@ -22,7 +22,7 @@ public sealed class JobStatusRouteTests
     }
 
     [Fact]
-    public async Task AJobOfThisExtensionIsReported()
+    public async Task AJobOfThisExtensionIsReportedWhileItWaitsAndOnceItEnds()
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         var queued = await host.PostAsync<JobEnqueued>(
@@ -31,5 +31,10 @@ public sealed class JobStatusRouteTests
         var status = await host.GetAsync<BulkJobStatus>("job-status/" + queued.JobId);
 
         Assert.Equal((queued.JobId, BulkJobState.Pending), (status.Id, status.Status));
+
+        await host.RunJobsAsync();
+
+        Assert.Equal(
+            BulkJobState.Completed, (await host.GetAsync<BulkJobStatus>("job-status/" + queued.JobId)).Status);
     }
 }

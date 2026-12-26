@@ -252,6 +252,19 @@ public sealed class MonitorPathTests
         Assert.Equal("PUT studio/editor", Sent(host)[^1]);
     }
 
+    [Fact]
+    public async Task AMonitorOfAHeldStudioThatTheNextReadDoesNotShowIsNotReportedAsMonitored()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        host.Whisparr.AnswersAfterAWrite(
+            "studio/" + ExampleLibrary.Studio, () => new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        var view = await host.PressEntityAsync("monitor", FutureScenes);
+
+        Assert.Equal(MonitorRefusalKind.InstanceDidNotReportTheChange, view.Refusal);
+        Assert.Equal("PUT studio/editor", Assert.Single(host.Whisparr.Writes).ToString());
+    }
+
     // Whisparr reads the scenes again each day, so a refresh that was not confirmed undoes nothing.
     [Fact]
     public async Task ARefreshThatGetsNoAnswerStillLeavesTheStudioReportedAsMonitored()
