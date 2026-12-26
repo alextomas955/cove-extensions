@@ -107,6 +107,28 @@ public sealed class MissingJobTests
         Assert.Equal(HttpMethod.Patch, Assert.Single(host.Whisparr.Writes).Method);
     }
 
+    // The add is turned down and leaves the scene unmonitored, so it is not one that was monitored already.
+    [Fact]
+    public async Task ATickedSceneWhisparrGainsDuringTheJobIsCountedAsRefused()
+    {
+        await using var host = await MissingJobs.StartAsync("a");
+        host.Whisparr.Knows("late", ExampleLibrary.Studio);
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie"))
+            {
+                MissingJobs.Holds(host, "late");
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "monitor", "a", "late");
+
+        Assert.False(MissingJobs.IsMonitored(host, "late"));
+        AssertEnded(host, progress, JobStatus.Completed, "1 scene monitored, 1 refused by Whisparr.");
+    }
+
     [Theory]
     [InlineData(MissingJobs.Ticked)]
     [InlineData(MissingJobs.MonitorAll)]
