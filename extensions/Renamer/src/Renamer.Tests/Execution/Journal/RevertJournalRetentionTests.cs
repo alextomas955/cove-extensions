@@ -1,5 +1,4 @@
 using Cove.Data;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Renamer.Execution;
@@ -115,7 +114,7 @@ public sealed class RevertJournalRetentionTests
         // prevent, so the statement count is asserted, not just the outcome.
         const int rows = 300;
         var counter = new CommandCountingInterceptor();
-        var connection = new SqliteConnection("Data Source=:memory:");
+        var connection = CoveContextFactory.CreateConnection();
         await connection.OpenAsync();
         try
         {
