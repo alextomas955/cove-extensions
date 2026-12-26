@@ -89,6 +89,28 @@ public sealed class LibraryStatusRouteTests
         Assert.Empty(Log(host));
     }
 
+    // Forty cards are the most that one request can name.
+    [Theory]
+    [InlineData("studio")]
+    [InlineData("performer")]
+    [InlineData("video")]
+    public async Task TheLibraryIsAskedOnceForTheIdsOfAPageOfCards(string kind)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var page = new List<int>();
+        for (var card = 0; card < 40; card++)
+        {
+            page.Add(await host.Library.AddAsync(kind, $"card-{card}"));
+        }
+
+        using var queries = new WatchedQueries(host, $"\"{kind}_remote_ids\"");
+
+        var view = await ReadAsync(host, kind, [.. page]);
+
+        Assert.Equal(40, view.Rows.Count(row => row.Reading is not null));
+        Assert.Single(queries.Asked);
+    }
+
     [Fact]
     public async Task APageOfScenesIsOneRequestAndOneReadOfTheExclusions()
     {
