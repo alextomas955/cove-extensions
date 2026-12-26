@@ -54,8 +54,6 @@ const EXPECTED_NOTICE: Record<MonitorRefusalKind, string | null> = {
     "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
   chosenQualityProfileGone:
     "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
-  chosenRootFolderGone:
-    "Any 1080p is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read. Reload the page.",
@@ -281,7 +279,7 @@ describe("one refusal, one sentence", () => {
         view({
           kind: "studio",
           refusal: kind,
-          goneChoice: "Any 1080p",
+          goneQualityProfile: "Any 1080p",
           libraryPath: "/archive",
         }),
         false,
@@ -411,7 +409,7 @@ describe("the state beside the menu's heading", () => {
 describe("what an action refusal states", () => {
   it("gives every refused action its sentence, stated against the entity the action was for", () => {
     for (const refusal of MONITOR_REFUSAL_KINDS.filter((one) => one !== "none")) {
-      const answer = { refusal, goneChoice: "Any 1080p", libraryPath: "/archive" };
+      const answer = { refusal, goneQualityProfile: "Any 1080p", libraryPath: "/archive" };
       expect(noticeAfter("add-all-missing", answer), refusal).toEqual({
         mark: "problem",
         sentence: EXPECTED_NOTICE[refusal],

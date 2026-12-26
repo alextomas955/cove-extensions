@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using WhisparrSync.Adding;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync;
 
@@ -74,7 +74,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(new AddAllMissingEnqueued(
                 null,
                 resolved.Refusal.Kind,
-                resolved.Refusal.GoneChoice,
+                resolved.Refusal.GoneQualityProfile,
                 resolved.Refusal.LibraryPath));
         }
 
@@ -95,7 +95,7 @@ public sealed partial class WhisparrSync
         int coveId,
         MonitoringTarget target,
         IEntityIdentityPort identities,
-        Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
         if (target.Source is not { } source)

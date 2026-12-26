@@ -1,4 +1,3 @@
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -24,7 +23,7 @@ public sealed class AddDefaultsProjectorTests
         var resolved = Offered(EmptyList, EmptyList);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
-        Assert.Null(resolved.Add);
+        Assert.Null(resolved.Defaults);
     }
 
     // The fixture is ordered so the candidate answers differ: first as received is 4, lowest id is
@@ -36,13 +35,13 @@ public sealed class AddDefaultsProjectorTests
             MonitorHost.UnsortedProfiles, MonitorHost.OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.None, asReceived.Refusal.Kind);
-        Assert.Equal(4, asReceived.Add?.QualityProfileId);
+        Assert.Equal(4, asReceived.Defaults?.QualityProfileId);
 
         // The same two profiles offered the other way round answer the other id, which makes the
         // assertion above about the order rather than about the pair.
         var reversed = Offered(SortedProfiles, MonitorHost.OneRootFolder);
 
-        Assert.Equal(1, reversed.Add?.QualityProfileId);
+        Assert.Equal(1, reversed.Defaults?.QualityProfileId);
     }
 
     // The instance accepts a zero profile id and echoes it back. An entity stored with it monitors and can
@@ -59,7 +58,7 @@ public sealed class AddDefaultsProjectorTests
         var resolved = Offered(offered, MonitorHost.OneRootFolder);
 
         Assert.Equal(MonitorRefusalKind.NoQualityProfile, resolved.Refusal.Kind);
-        Assert.Null(resolved.Add);
+        Assert.Null(resolved.Defaults);
     }
 
     [Theory]
@@ -92,15 +91,27 @@ public sealed class AddDefaultsProjectorTests
             Offered(MonitorHost.UnsortedProfiles, offered).Refusal.Kind);
     }
 
-    // An instance that offers nothing is a different fact from one that dropped a chosen value.
+    [Theory]
+    [InlineData(
+        """[{"path":"/gone","accessible":false},{"path":"/films","accessible":true},{"path":"/more","accessible":true}]""",
+        "/films")]
+    [InlineData(
+        """[{"path":"/films","accessible":true},{"path":"/more","accessible":true}]""", "/films")]
+    [InlineData(
+        """[{"path":"/gone","accessible":false},{"path":"/away","accessible":false}]""", "/gone")]
+    [InlineData("""[{"path":"/films"},{"path":"/more","accessible":true}]""", "/films")]
+    public void TheRootFolderTakenIsTheFirstAvailableOneAndTheFirstOneWhereNoneIs(
+        string offered, string expected)
+    {
+        Assert.Equal(
+            expected, Offered(MonitorHost.UnsortedProfiles, offered).Defaults?.RootFolderPath);
+    }
+
+    // An instance that offers nothing is a different fact from one that dropped the chosen profile.
     [Fact]
     public void AnEmptyListIsTheSameStopWhateverWasChosen()
     {
-        var chosen = new ChosenAddValues
-        {
-            QualityProfile = new ChosenQualityProfile { Id = 1, Name = "HD Films" },
-            RootFolder = "/config/library",
-        };
+        var chosen = new ChosenQualityProfile { Id = 1, Name = "HD Films" };
 
         Assert.Equal(
             MonitorRefusalKind.NoQualityProfile,
@@ -120,10 +131,10 @@ public sealed class AddDefaultsProjectorTests
 
         Assert.Equal(
             "/g/tmp/whisparr-library",
-            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots).RootFolderPath);
+            AddDefaultsProjector.RootReachingFrom("/g/Downloads/P/videos/Studio", roots));
         Assert.Equal(
             "/i/cove-dev/whisparr/library",
-            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots).RootFolderPath);
+            AddDefaultsProjector.RootReachingFrom("/i/Downloads/P/videos/Studio", roots));
     }
 
     // A folder on a volume no declared root sits on answers none, so nothing is registered where a
@@ -133,9 +144,9 @@ public sealed class AddDefaultsProjectorTests
     {
         Assert.Null(
             AddDefaultsProjector.RootReachingFrom(
-                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]).RootFolderPath);
+                "/elsewhere/videos", ["/i/cove-dev/whisparr/library"]));
     }
 
-    private static RunWideResolution Offered(string? profiles, string? rootFolders)
+    private static AddDefaultsResolution Offered(string? profiles, string? rootFolders)
         => AddDefaultsProjector.From(profiles, rootFolders, chosen: null);
 }

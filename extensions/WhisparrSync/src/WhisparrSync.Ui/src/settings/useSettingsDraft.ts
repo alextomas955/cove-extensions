@@ -10,7 +10,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient, type Query } from "@tanstack/react-query";
 
 import {
-  whisparrSyncGetAddChoicesQueryKey,
+  whisparrSyncGetQualityProfilesQueryKey,
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
   whisparrSyncSaveSettingsMutation,
@@ -19,7 +19,6 @@ import {
   type PerformersInWhisparr,
   type QualityProfileChoice,
   type UpgradeBehavior,
-  type WhisparrSyncSettingsSaveRequest,
   type WhisparrSyncSettingsSaveResult,
   type WhisparrSyncSettingsView,
 } from "../wire";
@@ -27,7 +26,6 @@ import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { afterAddressEdit, NO_TRANSIENT_TEST, type TransientTest } from "./connectLogic";
 import {
   draftFor,
-  refusedChoicesSummary,
   testsStoredConnection,
   writeRequestFor,
   type SettingsDraft,
@@ -59,8 +57,8 @@ export type SaveState =
   | { readonly status: "idle" }
   | { readonly status: "saving" }
   | { readonly status: "saved" }
-  /** Saved without some of what was sent, which `notSaved` says. */
-  | { readonly status: "partlySaved"; readonly notSaved: string }
+  /** Saved without the quality profile that was sent. */
+  | { readonly status: "partlySaved" }
   | { readonly status: "failed" };
 
 export interface UseSettingsDraft {
@@ -72,10 +70,8 @@ export interface UseSettingsDraft {
   /** Marks the stored key for removal by the next save, or takes that mark back. */
   readonly clearStoredKey: (cleared: boolean) => void;
   readonly editWebAddress: (next: string) => void;
-  /** Null chooses the default. `address` is the Whisparr whose lists the choice was made from. */
+  /** Null chooses the default. `address` is the Whisparr whose profiles it was chosen from. */
   readonly editQualityProfile: (next: QualityProfileChoice | null, address: string | null) => void;
-  /** @see editQualityProfile */
-  readonly editRootFolder: (next: string | null, address: string | null) => void;
   readonly editBehavior: (next: UpgradeBehavior) => void;
   readonly editLinkAfterScan: (next: boolean) => void;
   readonly editPerformers: (next: PerformersInWhisparr) => void;
@@ -114,18 +110,18 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     ...whisparrSyncSaveSettingsMutation(),
     meta: OWN_FEEDBACK,
     onMutate: () => edit,
-    onSuccess: ({ settings: stored, addChoicesRefused }, { body }, sent) => {
-      // The answer is the authority on what is stored, also where it left a choice out. The fields
+    onSuccess: ({ settings: stored, qualityProfileRefused }, { body }, sent) => {
+      // The answer is the authority on what is stored, also where it left the profile out. The fields
       // stay open during a save, so a member changed since then is still unsaved.
       queryClient.setQueryData(whisparrSyncGetSettingsQueryKey(), stored);
       setEdit((held) => changedSince(sent, held));
-      // Every other section goes on reading what it read while the connection is the same. Refused
-      // choices mean that another page changed it.
-      if (body.connection === null && !addChoicesRefused) return;
-      // The held setup reading and Whisparr's two lists describe the connection before this one, so
+      // Every other section goes on reading what it read while the connection is the same. A refused
+      // profile means that another page changed it.
+      if (body.connection === null && !qualityProfileRefused) return;
+      // The held setup reading and Whisparr's profiles describe the connection before this one, so
       // they are dropped rather than shown until the next ones answer.
       void queryClient.resetQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
-      void queryClient.resetQueries({ queryKey: whisparrSyncGetAddChoicesQueryKey() });
+      void queryClient.resetQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
       readAgainUnderTheConnection();
     },
     onSettled: checkSetupAgain,
@@ -165,20 +161,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     change({ webAddress: next });
   };
 
-  // The first address is kept, so a choice made from an older list is never sent under a newer one.
-  const changeAddChoice = (
-    next: Pick<Partial<SettingsDraft>, "qualityProfile" | "rootFolder">,
-    address: string | null,
-  ) => {
-    change({ ...next, addChoicesAddress: edit.addChoicesAddress ?? address });
-  };
-
   const editQualityProfile = (next: QualityProfileChoice | null, address: string | null) => {
-    changeAddChoice({ qualityProfile: next }, address);
-  };
-
-  const editRootFolder = (next: string | null, address: string | null) => {
-    changeAddChoice({ rootFolder: next }, address);
+    change({ qualityProfile: next, qualityProfileAddress: address });
   };
 
   const editBehavior = (next: UpgradeBehavior) => {
@@ -275,7 +259,6 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
     clearStoredKey,
     editWebAddress,
     editQualityProfile,
-    editRootFolder,
     editBehavior,
     editLinkAfterScan,
     editPerformers,
@@ -287,8 +270,8 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView): UseSetting
 }
 
 /**
- * The members of `held` whose value is not the one in `sent`. A quality profile or a root folder
- * among them keeps the address it was chosen from, which the save also sent.
+ * The members of `held` whose value is not the one in `sent`. A quality profile among them keeps the
+ * address it was chosen from, which the save also sent.
  */
 function changedSince(
   sent: Partial<SettingsDraft>,
@@ -297,22 +280,19 @@ function changedSince(
   const changed: Partial<SettingsDraft> = Object.fromEntries(
     Object.entries(held).filter(([member, value]) => sent[member as keyof SettingsDraft] !== value),
   );
-  return "qualityProfile" in changed || "rootFolder" in changed
-    ? { ...changed, addChoicesAddress: held.addChoicesAddress }
+  return "qualityProfile" in changed
+    ? { ...changed, qualityProfileAddress: held.qualityProfileAddress }
     : changed;
 }
 
 function saveStateOf(saving: {
   isPending: boolean;
   data: WhisparrSyncSettingsSaveResult | undefined;
-  variables: { body: WhisparrSyncSettingsSaveRequest } | undefined;
   error: unknown;
 }): SaveState {
   if (saving.isPending) return { status: "saving" };
-  if (saving.data !== undefined && saving.variables !== undefined) {
-    return saving.data.addChoicesRefused
-      ? { status: "partlySaved", notSaved: refusedChoicesSummary(saving.variables.body) }
-      : { status: "saved" };
+  if (saving.data !== undefined) {
+    return { status: saving.data.qualityProfileRefused ? "partlySaved" : "saved" };
   }
   if (saving.error !== null) return { status: "failed" };
   return { status: "idle" };

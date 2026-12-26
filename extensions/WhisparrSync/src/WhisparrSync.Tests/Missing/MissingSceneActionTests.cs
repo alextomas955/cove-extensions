@@ -185,7 +185,7 @@ public sealed class MissingSceneActionTests
     [InlineData(MissingSceneActionRefusal.ChosenQualityProfileGone, "Best")]
     [InlineData(MissingSceneActionRefusal.AnswerTooLargeToRead)]
     public async Task ASceneThatCannotBeAddedSaysWhatIsMissing(
-        MissingSceneActionRefusal refusal, string? goneChoice = null, string? libraryPath = null)
+        MissingSceneActionRefusal refusal, string? goneQualityProfile = null, string? libraryPath = null)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
         switch (refusal)
@@ -200,7 +200,7 @@ public sealed class MissingSceneActionTests
                 host.Whisparr.RootFolders[0]!["path"] = "/elsewhere";
                 break;
             case MissingSceneActionRefusal.ChosenQualityProfileGone:
-                await host.ChooseProfileAsync(id: 99, name: goneChoice!);
+                await host.ChooseProfileAsync(id: 99, name: goneQualityProfile!);
                 break;
             case MissingSceneActionRefusal.AnswerTooLargeToRead:
                 host.Whisparr.Answering = sent
@@ -211,7 +211,7 @@ public sealed class MissingSceneActionTests
         var result = await ActAsync(host, "monitor");
 
         Assert.Equal(
-            new MissingSceneActionResult(MissingSceneState.StatusUnknown, refusal, goneChoice, libraryPath), result);
+            new MissingSceneActionResult(MissingSceneState.StatusUnknown, refusal, goneQualityProfile, libraryPath), result);
         Assert.Empty(host.Whisparr.Writes);
     }
 

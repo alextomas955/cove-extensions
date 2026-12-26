@@ -59,9 +59,6 @@ public enum MissingTrackOutcome
     /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
     ChosenQualityProfileGone,
 
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
-    ChosenRootFolderGone,
-
     /// <summary>The add was sent and the instance refused it.</summary>
     Refused,
 
@@ -79,12 +76,12 @@ public enum MissingTrackOutcome
 
 /// <summary>What the add answered.</summary>
 /// <remarks>
-/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
-/// sees it, that has no root folder of the instance in it. Each is null beside every other outcome.
+/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
+/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
+/// the instance in it. Each is null beside every other outcome.
 /// </remarks>
 public sealed record MissingTrackResult(
-    MissingTrackOutcome Outcome, string? GoneChoice = null, string? LibraryPath = null);
+    MissingTrackOutcome Outcome, string? GoneQualityProfile = null, string? LibraryPath = null);
 
 /// <summary>What adding an entity is being asked to do with the catalogue it brings in.</summary>
 /// <remarks>
@@ -235,9 +232,6 @@ public enum MissingSceneActionRefusal
     /// <inheritdoc cref="MonitorRefusalKind.ChosenQualityProfileGone"/>
     ChosenQualityProfileGone,
 
-    /// <inheritdoc cref="MonitorRefusalKind.ChosenRootFolderGone"/>
-    ChosenRootFolderGone,
-
     /// <summary>The instance holds no entry for the scene, so there was nothing to act on.</summary>
     /// <remarks>
     /// A legitimate answer rather than a failure: the instance reported an absence instead of
@@ -367,14 +361,14 @@ public sealed record MissingCountView(int? Count);
 
 /// <summary>What one card's verb produced.</summary>
 /// <remarks>
-/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
-/// sees it, that has no root folder of the instance in it. Each is null beside every other refusal.
+/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
+/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
+/// the instance in it. Each is null beside every other refusal.
 /// </remarks>
 public sealed record MissingSceneActionResult(
     MissingSceneState State,
     MissingSceneActionRefusal Refusal,
-    string? GoneChoice = null,
+    string? GoneQualityProfile = null,
     string? LibraryPath = null);
 
 /// <summary>Which way a selection of scenes is being marked.</summary>

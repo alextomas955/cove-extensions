@@ -69,7 +69,7 @@ internal static class MountedRoutes
         new(RouteTier.Read, "POST", "library/{kind}/status", new { coveIds = One }),
         new(RouteTier.Read, "POST", "setup/read-again"),
 
-        new(RouteTier.Configure, "GET", "adding/choices"),
+        new(RouteTier.Configure, "GET", "adding/quality-profiles"),
         new(RouteTier.Configure, "GET", "addressing/folder-mappings"),
         new(RouteTier.Configure, "PUT", "addressing/folder-mappings",
             new { coveRoot = "/library", instancePath = WhisparrDouble.RootFolder }),

@@ -159,7 +159,7 @@ export function createMissingStore(): MissingStore {
         // The state a monitoring press establishes. A press that does not take clears it.
         optimistic: OPTIMISTIC_FOR[verb],
         refusal: null,
-        goneChoice: null,
+        goneQualityProfile: null,
         libraryPath: null,
         failed: false,
         searchSent: false,
@@ -176,7 +176,7 @@ export function createMissingStore(): MissingStore {
             ? answer.state
             : null,
         refusal: answer.refusal === "none" ? null : answer.refusal,
-        goneChoice: answer.goneChoice ?? null,
+        goneQualityProfile: answer.goneQualityProfile ?? null,
         libraryPath: answer.libraryPath ?? null,
         failed: false,
         searchSent: answer.refusal === "none" && current.inFlight === "search",
@@ -188,7 +188,7 @@ export function createMissingStore(): MissingStore {
         inFlight: null,
         optimistic: null,
         refusal: null,
-        goneChoice: null,
+        goneQualityProfile: null,
         libraryPath: null,
         failed: true,
         searchSent: false,

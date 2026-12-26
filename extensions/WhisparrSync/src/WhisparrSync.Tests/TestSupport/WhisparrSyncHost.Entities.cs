@@ -76,11 +76,7 @@ internal sealed partial class WhisparrSyncHost
         {
             Connection = stored.Connection! with
             {
-                ChosenAddValues = new ChosenAddValues
-                {
-                    Address = chosenAt,
-                    QualityProfile = new ChosenQualityProfile { Id = id, Name = name },
-                },
+                ChosenQualityProfile = new ChosenQualityProfile { Address = chosenAt, Id = id, Name = name },
             },
         });
     }

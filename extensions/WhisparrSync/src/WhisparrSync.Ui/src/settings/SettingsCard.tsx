@@ -27,8 +27,6 @@ import {
   PERFORMERS_TITLE,
   QUALITY_PROFILE_HELPER,
   QUALITY_PROFILE_TITLE,
-  ROOT_FOLDER_HELPER,
-  ROOT_FOLDER_TITLE,
   SETTINGS_TITLE,
   SYNC_LINK_AFTER_SCAN,
   SYNC_LINK_AFTER_SCAN_HELPER,
@@ -38,10 +36,10 @@ import {
   UPGRADE_KEEPS_BOTH_FILES,
   UPGRADE_TITLE,
 } from "./settingsCopy";
-import type { AddChoiceControl, UseAddChoices } from "./useAddChoices";
+import type { UseQualityProfile } from "./useQualityProfile";
 
 export interface SettingsCardProps {
-  addChoices: UseAddChoices;
+  qualityProfile: UseQualityProfile;
   /** Where a browser opens Whisparr, for the sentences that name a page of it. */
   whisparrBase: string;
   behavior: UpgradeBehavior;
@@ -88,7 +86,7 @@ const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
 const ROW_CLASS = "border-t border-border pt-4";
 
 export function SettingsCard({
-  addChoices,
+  qualityProfile,
   whisparrBase,
   behavior,
   onBehaviorChange,
@@ -100,20 +98,7 @@ export function SettingsCard({
   const linkHelpId = useId();
   return (
     <SectionCard title={SETTINGS_TITLE}>
-      <AddChoiceRow
-        title={QUALITY_PROFILE_TITLE}
-        help={QUALITY_PROFILE_HELPER}
-        control={addChoices.qualityProfile}
-        whisparrBase={whisparrBase}
-      />
-      {addChoices.rootFolder === null ? null : (
-        <AddChoiceRow
-          title={ROOT_FOLDER_TITLE}
-          help={ROOT_FOLDER_HELPER}
-          control={addChoices.rootFolder}
-          whisparrBase={whisparrBase}
-        />
-      )}
+      <QualityProfileRow {...qualityProfile} whisparrBase={whisparrBase} />
       <ChoiceRow
         title={UPGRADE_TITLE}
         choices={UPGRADE_CHOICES}
@@ -154,17 +139,11 @@ export function SettingsCard({
 // The host stylesheet has no class for a width between its named ones.
 const SELECT_MAX_WIDTH_PX = 420;
 
-function AddChoiceRow({
-  title,
-  help,
-  control: { field, choose },
+function QualityProfileRow({
+  field,
+  choose,
   whisparrBase,
-}: Readonly<{
-  title: string;
-  help: string;
-  control: AddChoiceControl;
-  whisparrBase: string;
-}>) {
+}: Readonly<UseQualityProfile & { whisparrBase: string }>) {
   const id = useId();
   const { problem, note } = field;
   const says = problem !== null || note !== null;
@@ -173,10 +152,10 @@ function AddChoiceRow({
       {/* From the sm width on, the name stands level with the text in the select. */}
       <div className="sm:py-2 sm:pb-0">
         <h4 className={SUBTITLE_CLASS}>
-          <label htmlFor={id}>{title}</label>
+          <label htmlFor={id}>{QUALITY_PROFILE_TITLE}</label>
         </h4>
         <p id={`${id}-help`} className={`mt-1 ${HELPER_CLASS}`}>
-          {help}
+          {QUALITY_PROFILE_HELPER}
         </p>
       </div>
       <div className="min-w-0 space-y-2 sm:col-span-2">

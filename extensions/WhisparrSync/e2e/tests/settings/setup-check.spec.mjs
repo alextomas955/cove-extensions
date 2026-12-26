@@ -3,8 +3,6 @@
 // that reads it is the only one that fails.
 import { randomUUID } from "node:crypto";
 
-import { WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
-
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
@@ -12,22 +10,13 @@ import {
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
-  defaultChoice,
-  goneFromWhisparr,
   QUALITY_PROFILE_TITLE,
-  ROOT_FOLDER_TITLE,
   SETTING_FIX,
   SETTINGS_SAVED,
   SETUP_STEP_CHECKS,
   STATUS_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import {
-  expect,
-  seedCoveStudio,
-  seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { monitorStudio, setHardLinks, setRenameFolders } from "../../lib/reflect-owned-steps.mjs";
 import { checkSetupAgain, hostDetailTabs, visit } from "../../lib/steps.mjs";
@@ -128,100 +117,56 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
 });
 
 const CHOSEN_PROFILE = "Cove E2E chosen profile";
-const CHOSEN_ROOT = "/shared/archive";
 
-/** Puts a second quality profile and a second root folder on the instance, and answers their ids. */
-async function seedSecondChoices(instance, container) {
+// The sealed instance resolves every add against a metadata service it cannot reach, so none ends in
+// an entry that shows its profile. Cove refuses an add whose chosen profile is gone and names it,
+// which shows that the add took it rather than the instance's first.
+test("a chosen quality profile stays chosen after a reload, and an add takes it", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, instance, run } = connected;
   const { id: _, ...template } = (await instance.get("/api/v5/qualityprofile")).json[0];
-  const profile = await instance.post("/api/v5/qualityprofile", {
+  const created = await instance.post("/api/v5/qualityprofile", {
     ...template,
     name: CHOSEN_PROFILE,
   });
-  expect(profile.status, `the instance refused the profile: ${profile.text}`).toBe(201);
+  expect(created.status, `the instance refused the profile: ${created.text}`).toBe(201);
+  const profileId = String(created.json.id);
+  const profile = page.getByRole("combobox", { name: QUALITY_PROFILE_TITLE, exact: true });
 
-  await container.exec(["mkdir", "-p", CHOSEN_ROOT], { user: "root" });
-  await container.exec(["chown", WHISPARR_APP_USER, CHOSEN_ROOT], { user: "root" });
-  const root = await instance.post("/api/v5/rootfolder", { path: CHOSEN_ROOT });
-  expect(root.status, `the instance refused the root folder: ${root.text}`).toBe(201);
-  return { profileId: profile.json.id, rootId: root.json.id };
-}
+  await test.step("what is saved is there after a reload", async () => {
+    await visit(page, baseUrl, SETTINGS_PAGE_PATH, profile, "the settings page");
+    await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
+    await profile.selectOption({ label: CHOSEN_PROFILE });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText(SETTINGS_SAVED, { exact: true })).toBeVisible({
+      timeout: CONTROL_BUDGET_MS,
+    });
 
-test.describe("what an add names in Whisparr", () => {
-  // The library file and the first root folder are then under /shared, which both products reach.
-  test.use({ ownedMedia: true });
+    await visit(page, baseUrl, SETTINGS_PAGE_PATH, profile, "the settings page");
+    await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
+    await expect(profile).toHaveValue(profileId);
+  });
 
-  // The sealed instance resolves every add against a metadata service it cannot reach, so none ends
-  // in an entry that shows its profile and folder. Cove refuses an add whose choice is gone and
-  // names that choice, which shows that the add took it rather than the instance's first.
-  test("a chosen quality profile and root folder stay chosen after a reload, and an add takes them", async ({
-    page,
-    baseUrl,
-    connected,
-  }) => {
-    const { api, instance, run, whisparr } = connected;
-    const { profileId, rootId } = await seedSecondChoices(instance, whisparr.container);
-    const profile = page.getByRole("combobox", { name: QUALITY_PROFILE_TITLE, exact: true });
-    const rootFolder = page.getByRole("combobox", { name: ROOT_FOLDER_TITLE, exact: true });
-    const save = async () => {
-      await page.getByRole("button", { name: "Save changes" }).click();
-      await expect(page.getByText(SETTINGS_SAVED, { exact: true })).toBeVisible({
+  await test.step("an add asks for it", async () => {
+    expect((await instance.delete(`/api/v5/qualityprofile/${profileId}`)).ok).toBe(true);
+    const absent = await seedCoveVideo(api, {
+      title: `Absent ${run}`,
+      remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: randomUUID() }],
+    });
+    const tabs = hostDetailTabs(page);
+    await visit(page, baseUrl, `/video/${String(absent.id)}`, tabs, "the video page");
+    await page.getByRole("tab", { name: "Whisparr", exact: true }).first().click();
+    await page
+      .getByTestId("media-detail-layout-sidebar")
+      .getByRole("button", { name: "Add to Whisparr", exact: true })
+      .click();
+    await expect(page.getByText(`${CHOSEN_PROFILE} is no longer in Whisparr.`).first()).toBeVisible(
+      {
         timeout: CONTROL_BUDGET_MS,
-      });
-    };
-
-    await test.step("Check again finds both, and what is saved is there after a reload", async () => {
-      const checked = await checkSetupAgain(page, baseUrl);
-      expect(checked.ready, `the fresh check read ${JSON.stringify(checked)}`).toBe(true);
-      await expect(rootFolder).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
-
-      await profile.selectOption({ label: CHOSEN_PROFILE });
-      await rootFolder.selectOption(CHOSEN_ROOT);
-      await save();
-
-      await visit(page, baseUrl, SETTINGS_PAGE_PATH, rootFolder, "the settings page");
-      await expect(rootFolder).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
-      await expect(profile).toHaveValue(String(profileId));
-      await expect(rootFolder).toHaveValue(CHOSEN_ROOT);
-    });
-
-    await test.step("an add asks for the chosen profile", async () => {
-      expect((await instance.delete(`/api/v5/qualityprofile/${String(profileId)}`)).ok).toBe(true);
-      const absent = await seedCoveVideo(api, {
-        title: `Absent ${run}`,
-        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: randomUUID() }],
-      });
-      const tabs = hostDetailTabs(page);
-      await visit(page, baseUrl, `/video/${String(absent.id)}`, tabs, "the video page");
-      await page.getByRole("tab", { name: "Whisparr", exact: true }).first().click();
-      await page
-        .getByTestId("media-detail-layout-sidebar")
-        .getByRole("button", { name: "Add to Whisparr", exact: true })
-        .click();
-      await expect(
-        page.getByText(`${CHOSEN_PROFILE} is no longer in Whisparr.`).first(),
-      ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
-    });
-
-    await test.step("a studio with no files asks for the chosen root folder", async () => {
-      const gone = page.getByRole("option", { name: goneFromWhisparr(CHOSEN_PROFILE) });
-      await visit(page, baseUrl, SETTINGS_PAGE_PATH, rootFolder, "the settings page");
-      await expect(gone).toHaveCount(1, { timeout: CONTROL_BUDGET_MS });
-      const first = (await instance.get("/api/v5/qualityprofile")).json[0];
-      await profile.selectOption({ label: defaultChoice(first.name) });
-      await save();
-
-      expect((await instance.delete(`/api/v5/rootfolder/${String(rootId)}`)).ok).toBe(true);
-      const studio = await seedCoveStudio(api, {
-        name: `Absent Studio ${run}`,
-        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: randomUUID() }],
-      });
-      const refused = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/monitor`), {
-        scope: null,
-      });
-      expect(refused.json, `the add answered ${refused.text.slice(0, 300)}`).toMatchObject({
-        refusal: "chosenRootFolderGone",
-        goneChoice: CHOSEN_ROOT,
-      });
-    });
+      },
+    );
   });
 });

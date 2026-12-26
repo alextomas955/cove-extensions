@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Whisparr;
@@ -82,7 +81,7 @@ public sealed partial class WhisparrSync
         IEntityIdentityPort identities,
         ILogger log,
         MonitorScope scope,
-        Func<RunWideAdd, IReadOnlyList<string>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
+        Func<AddDefaults, IReadOnlyList<OfferedRootFolder>, CancellationToken, Task<AddDefaultsResolution>> composeAdd,
         CancellationToken ct)
     {
         var (kind, coveId) = entity;

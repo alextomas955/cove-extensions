@@ -83,7 +83,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(endpoints);
 
         MapSettingsEndpoints(endpoints);
-        AddChoiceEndpoints.Map(endpoints, RouteBase);
+        QualityProfileEndpoints.Map(endpoints, RouteBase);
         MapSetupEndpoints(endpoints);
         MapAccessEndpoints(endpoints);
         MapHealthEndpoints(endpoints);

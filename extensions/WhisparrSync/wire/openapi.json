@@ -493,19 +493,19 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/adding/choices": {
+    "/api/extensions/com.alextomas955.whisparrsync/adding/quality-profiles": {
       "get": {
         "tags": [
           "WhisparrSync"
         ],
-        "operationId": "WhisparrSyncGetAddChoices",
+        "operationId": "WhisparrSyncGetQualityProfiles",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AddChoicesView"
+                  "$ref": "#/components/schemas/QualityProfilesView"
                 }
               }
             }
@@ -3569,62 +3569,13 @@
           "refusal": {
             "$ref": "#/components/schemas/MonitorRefusalKind"
           },
-          "goneChoice": {
+          "goneQualityProfile": {
             "type": [
               "null",
               "string"
             ]
           },
           "libraryPath": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "AddChoicesView": {
-        "required": [
-          "address",
-          "qualityProfiles",
-          "defaultQualityProfileId",
-          "rootFolders",
-          "defaultRootFolder"
-        ],
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "qualityProfiles": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/QualityProfileChoice"
-            }
-          },
-          "defaultQualityProfileId": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "rootFolders": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/RootFolderChoice"
-            }
-          },
-          "defaultRootFolder": {
             "type": [
               "null",
               "string"
@@ -3966,7 +3917,7 @@
               "string"
             ]
           },
-          "goneChoice": {
+          "goneQualityProfile": {
             "type": [
               "null",
               "string"
@@ -4801,7 +4752,6 @@
           "noAgreedRootForThisEntity",
           "noRootFolderInThisLibraryPath",
           "chosenQualityProfileGone",
-          "chosenRootFolderGone",
           "whisparrHasNoEntryForScene",
           "sceneIsExcluded",
           "searchNotConfirmed"
@@ -4820,7 +4770,7 @@
           "refusal": {
             "$ref": "#/components/schemas/MissingSceneActionRefusal"
           },
-          "goneChoice": {
+          "goneQualityProfile": {
             "type": [
               "null",
               "string"
@@ -4850,7 +4800,6 @@
           "noAgreedRootForThisEntity",
           "noRootFolderInThisLibraryPath",
           "chosenQualityProfileGone",
-          "chosenRootFolderGone",
           "refused",
           "notStarted",
           "notConfirmed"
@@ -4865,7 +4814,7 @@
           "outcome": {
             "$ref": "#/components/schemas/MissingTrackOutcome"
           },
-          "goneChoice": {
+          "goneQualityProfile": {
             "type": [
               "null",
               "string"
@@ -4985,7 +4934,6 @@
           "noAgreedRootForThisEntity",
           "noRootFolderInThisLibraryPath",
           "chosenQualityProfileGone",
-          "chosenRootFolderGone",
           "didNotReachWhisparr",
           "instanceRefused",
           "answerTooLargeToRead",
@@ -5021,6 +4969,38 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "QualityProfilesView": {
+        "required": [
+          "address",
+          "qualityProfiles",
+          "defaultQualityProfileId"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "qualityProfiles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/QualityProfileChoice"
+            }
+          },
+          "defaultQualityProfileId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5105,29 +5085,6 @@
           }
         }
       },
-      "RootFolderChoice": {
-        "required": [
-          "path",
-          "accessible",
-          "freeSpace"
-        ],
-        "type": "object",
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "accessible": {
-            "type": "boolean"
-          },
-          "freeSpace": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int64"
-          }
-        }
-      },
       "SceneActionResult": {
         "required": [
           "refusal",
@@ -5141,7 +5098,7 @@
           "searchIsWithWhisparr": {
             "type": "boolean"
           },
-          "goneChoice": {
+          "goneQualityProfile": {
             "type": [
               "null",
               "string"
@@ -5340,7 +5297,6 @@
           "noAgreedRootForThisEntity",
           "noRootFolderInThisLibraryPath",
           "chosenQualityProfileGone",
-          "chosenRootFolderGone",
           "whisparrHasNoEntryForScene",
           "whisparrAlreadyHoldsThisScene",
           "whisparrIsNotMonitoringThisScene",
@@ -5878,13 +5834,7 @@
               }
             ]
           },
-          "rootFolder": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "addChoicesAddress": {
+          "qualityProfileAddress": {
             "type": [
               "null",
               "string"
@@ -5895,14 +5845,14 @@
       "WhisparrSyncSettingsSaveResult": {
         "required": [
           "settings",
-          "addChoicesRefused"
+          "qualityProfileRefused"
         ],
         "type": "object",
         "properties": {
           "settings": {
             "$ref": "#/components/schemas/WhisparrSyncSettingsView"
           },
-          "addChoicesRefused": {
+          "qualityProfileRefused": {
             "type": "boolean"
           }
         }
@@ -5914,9 +5864,7 @@
           "webAddress",
           "linkAfterScan",
           "performersInWhisparr",
-          "qualityProfile",
-          "rootFolder",
-          "severalRootFolders"
+          "qualityProfile"
         ],
         "type": "object",
         "properties": {
@@ -5944,15 +5892,6 @@
                 "$ref": "#/components/schemas/QualityProfileChoice"
               }
             ]
-          },
-          "rootFolder": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "severalRootFolders": {
-            "type": "boolean"
           }
         }
       }

@@ -144,10 +144,10 @@ public static class SceneBatchJob
     }
 
     // Counts, never a list: a sentence naming every scene would grow with the selection. The
-    // per-scene answers are the run's own units. goneChoice is why an add of the run was refused where
-    // the instance no longer has a chosen value, which the counts do not say.
+    // per-scene answers are the run's own units. goneQualityProfile names the chosen profile that the
+    // instance no longer has, where an add of the run was refused for it. The counts do not say that.
     internal static string SummaryOf(
-        SceneBatchRun run, SceneBatchVerb verb, Refusal? goneChoice = null)
+        SceneBatchRun run, SceneBatchVerb verb, string? goneQualityProfile = null)
     {
         ArgumentNullException.ThrowIfNull(run);
 
@@ -201,7 +201,10 @@ public static class SceneBatchJob
                 (run.AlreadyInThatState, "already " + state),
                 skipped,
                 failed)
-            + (goneChoice is { } gone ? " " + RunRefusal.SentenceFor(gone) : string.Empty);
+            + (goneQualityProfile is null
+                ? string.Empty
+                : " " + RunRefusal.SentenceFor(
+                    new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, goneQualityProfile)));
     }
 
     internal static SceneBatchRun Untaken { get; } =
@@ -242,7 +245,6 @@ public static class SceneBatchJob
                 or SceneRefusalKind.NoAgreedRootForThisEntity
                 or SceneRefusalKind.NoRootFolderInThisLibraryPath
                 or SceneRefusalKind.ChosenQualityProfileGone
-                or SceneRefusalKind.ChosenRootFolderGone
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
                 or SceneRefusalKind.SceneIsExcluded => SceneBatchTally.Skipped,
@@ -273,7 +275,6 @@ public static class SceneBatchJob
                 or SceneRefusalKind.NoAgreedRootForThisEntity
                 or SceneRefusalKind.NoRootFolderInThisLibraryPath
                 or SceneRefusalKind.ChosenQualityProfileGone
-                or SceneRefusalKind.ChosenRootFolderGone
                 or SceneRefusalKind.WhisparrHasNoEntryForScene
                 or SceneRefusalKind.WhisparrIsNotMonitoringThisScene
                 or SceneRefusalKind.SceneIsExcluded => JobUnitOutcome.Skipped,

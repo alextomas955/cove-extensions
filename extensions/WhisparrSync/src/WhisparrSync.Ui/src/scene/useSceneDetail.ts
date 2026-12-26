@@ -43,8 +43,8 @@ export interface SceneDetail {
    */
   readonly actionFailed: boolean;
   readonly actionRefusal: SceneRefusalKind | null;
-  /** The stored choice that refusal names, or null where it names none. */
-  readonly actionGoneChoice: string | null;
+  /** The stored quality profile that refusal names, or null where it names none. */
+  readonly actionGoneQualityProfile: string | null;
   /** The library path that refusal names, or null where it names none. */
   readonly actionLibraryPath: string | null;
   /** The last search was read back off the instance under its own command id. */
@@ -164,7 +164,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // again.
     actionFailed: own?.isError === true && !isReadinessRefusal(own.error),
     actionRefusal: own?.data?.refusal ?? null,
-    actionGoneChoice: own?.data?.goneChoice ?? null,
+    actionGoneQualityProfile: own?.data?.goneQualityProfile ?? null,
     actionLibraryPath: own?.data?.libraryPath ?? null,
     searchIsWithWhisparr: own?.data?.searchIsWithWhisparr === true,
     verbIsLatest: own !== null && own.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),

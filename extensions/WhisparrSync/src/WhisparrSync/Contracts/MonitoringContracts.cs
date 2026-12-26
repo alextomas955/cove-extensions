@@ -71,9 +71,9 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 /// </remarks>
 /// <param name="JobId">The run that started, or null on a refusal.</param>
 /// <param name="Refusal">Why no run started.</param>
-/// <param name="GoneChoice">
-/// The name of the chosen quality profile, or the path of the chosen root folder, that the instance
-/// no longer has. Null beside every other refusal.
+/// <param name="GoneQualityProfile">
+/// The name of the chosen quality profile that the instance no longer has. Null beside every other
+/// refusal.
 /// </param>
 /// <param name="LibraryPath">
 /// The library path, as the instance sees it, that has no root folder of the instance in it. Null
@@ -82,7 +82,7 @@ public sealed record ReflectOwnedEnqueued(string? JobId, MonitorRefusalKind Refu
 public sealed record AddAllMissingEnqueued(
     string? JobId,
     MonitorRefusalKind Refusal,
-    string? GoneChoice = null,
+    string? GoneQualityProfile = null,
     string? LibraryPath = null);
 
 /// <summary>Which verb one bulk gesture carries.</summary>
@@ -264,12 +264,6 @@ public enum MonitorRefusalKind
     /// <remarks>Another profile is never taken in its place: it can download the wrong quality.</remarks>
     ChosenQualityProfileGone,
 
-    /// <summary>
-    /// No file decides the root folder, and the one the settings choose is no longer in the instance,
-    /// so no add can be composed.
-    /// </summary>
-    ChosenRootFolderGone,
-
     /// <summary>The instance was asked and no whole answer arrived.</summary>
     /// <remarks>
     /// Distinct from <see cref="InstanceRefused"/> because the instance declined nothing: it is down
@@ -347,9 +341,9 @@ public enum MonitorRefusalKind
 /// entity's files and monitors the scenes the instance already lists. It is null where none started.
 /// </para>
 /// <para>
-/// <c>GoneChoice</c> is the name of the chosen quality profile, or the path of the chosen root
-/// folder, that the instance no longer has. <c>LibraryPath</c> is the library path, as the instance
-/// sees it, that has no root folder of the instance in it. Each is null beside every other refusal.
+/// <c>GoneQualityProfile</c> is the name of the chosen quality profile that the instance no longer
+/// has. <c>LibraryPath</c> is the library path, as the instance sees it, that has no root folder of
+/// the instance in it. Each is null beside every other refusal.
 /// </para>
 /// </remarks>
 public sealed record EntityMonitoringView(
@@ -362,7 +356,7 @@ public sealed record EntityMonitoringView(
     string? WhisparrUrl = null,
     bool? ReadsCatalogue = null,
     string? JobId = null,
-    string? GoneChoice = null,
+    string? GoneQualityProfile = null,
     string? LibraryPath = null)
 {
     /// <summary>A refusal taken before any instance was contacted, with nothing configured.</summary>
@@ -376,7 +370,7 @@ public sealed record EntityMonitoringView(
     internal static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
         => Refused(kind, refusal.Kind) with
         {
-            GoneChoice = refusal.GoneChoice,
+            GoneQualityProfile = refusal.GoneQualityProfile,
             LibraryPath = refusal.LibraryPath,
         };
 

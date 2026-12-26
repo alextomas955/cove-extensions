@@ -15,6 +15,7 @@ import { whisparrSyncGetSettingsOptions, type WhisparrSyncSettingsView } from ".
 import {
   CONNECT_ROW_TITLE,
   CONNECT_TITLE,
+  QUALITY_PROFILE_NOT_SAVED,
   SETTINGS_ARE_BEING_READ,
   SETTINGS_COULD_NOT_BE_READ,
   SETTINGS_SAVED,
@@ -44,10 +45,10 @@ import {
   unsavedSummary,
 } from "./settingsDraftLogic";
 import { needsAStatedPath, offersCheckAgain, setupSteps, whisparrBase } from "./setupStatusLogic";
-import { useAddChoices } from "./useAddChoices";
 import { useFolderAgreement } from "./useFolderAgreement";
 import { useImportBanner } from "./useImportBanner";
 import { useNow } from "./useNow";
+import { useQualityProfile } from "./useQualityProfile";
 import { useRegistration, type UseRegistration } from "./useRegistration";
 import { useSettingsDraft, type SaveState, type UseSettingsDraft } from "./useSettingsDraft";
 import { useSetupCheck } from "./useSetupCheck";
@@ -203,7 +204,7 @@ function Connected({
     setup.refused,
   );
 
-  const addChoices = useAddChoices(settings, form, checkAgainOffered);
+  const qualityProfile = useQualityProfile(settings, form, checkAgainOffered);
 
   // Null until a folder needs something here or a press decides it. After that only a press does.
   const [pathsShown, setPathsShown] = useState<boolean | null>(null);
@@ -245,7 +246,7 @@ function Connected({
       />
 
       <SettingsCard
-        addChoices={addChoices}
+        qualityProfile={qualityProfile}
         whisparrBase={openWhisparrAt}
         behavior={form.draft.upgradeBehavior}
         onBehaviorChange={form.editBehavior}
@@ -355,7 +356,7 @@ function saveOutcome(save: SaveState): SaveOutcome {
     return { kind: "failed", message: SETTINGS_SAVE_FAILED };
   }
   if (save.status === "partlySaved") {
-    return { kind: "partlySaved", message: save.notSaved };
+    return { kind: "partlySaved", message: QUALITY_PROFILE_NOT_SAVED };
   }
   return save.status === "saved" ? { kind: "saved", message: SETTINGS_SAVED } : { kind: "none" };
 }

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -79,14 +78,13 @@ public sealed partial class WhisparrSync
             // Added unmonitored: these are scenes the library already holds. The reader's monitor
             // choice is applied afterwards, to added and already-held scenes alike.
             var (adding, _) = await ReadRunWideAddAsync(reached, _log, runCt).ConfigureAwait(false);
-            if (adding.Add is not { } runWide)
+            if (adding.Defaults is not { } runWide)
             {
                 throw NothingAdded(adding.Refusal, progress);
             }
 
             return new SyncLibraryAiming(
                 source,
-                runWide,
                 (identity, placement, sceneCt)
                     => OfferOwnedSceneAsync(reached, runWide, identity, placement, sceneCt),
                 MonitorFor(alsoMonitor, reached),
@@ -108,7 +106,7 @@ public sealed partial class WhisparrSync
     // answer, the add's own refusal still tells a held scene from a declined one.
     private async Task<SyncRegistration> OfferOwnedSceneAsync(
         MonitoringTarget target,
-        RunWideAdd runWide,
+        AddDefaults runWide,
         string identity,
         EntityPlacement? placement,
         CancellationToken ct)
@@ -124,12 +122,16 @@ public sealed partial class WhisparrSync
             return SyncRegistration.HeldAs(held);
         }
 
-        // A scene no add can be composed for is sent nothing, and the rest of the library is still
-        // offered.
-        var defaults = runWide.For(placement);
-        return defaults.Defaults is { } composeWith
-            ? await AddOwnedSceneAsync(target, identity, composeWith, ct).ConfigureAwait(false)
-            : SyncRegistration.NotAdded(defaults.Refusal);
+        return await AddOwnedSceneAsync(
+                target,
+                identity,
+                runWide with
+                {
+                    RootFolderPath = placement.RootFolderPath ?? runWide.RootFolderPath,
+                    EntityFolderPath = placement.EntityFolderPath,
+                },
+                ct)
+            .ConfigureAwait(false);
     }
 
     // What follows the last offer: the sync is recorded, and the counts are taken again.
@@ -389,7 +391,7 @@ public sealed partial class WhisparrSync
 
         return HeldRowIn(cards, identity) is { } held
             ? SyncRegistration.HeldAs(held)
-            : SyncRegistration.NotAdded(MonitorRefusalKind.None);
+            : SyncRegistration.NotAdded;
     }
 
     private static SceneOnInstance? HeldRowIn(

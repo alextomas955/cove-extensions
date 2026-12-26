@@ -362,7 +362,7 @@ internal sealed class MonitorHost : IAsyncDisposable
                 resolved.GetRequiredService<FolderAgreementCache>(),
                 NullLogger<FolderAddressPort>.Instance));
         builder.Services.AddScoped<LibraryPathReader>();
-        builder.Services.AddScoped<AddChoiceReader>();
+        builder.Services.AddScoped<QualityProfileReader>();
         host.SceneIdentities = new EntitySceneIdentityPort(host._db, options);
         builder.Services.AddSingleton(host.SceneIdentities);
         host.LibraryScenes = new LibrarySceneIdentityPort(host._db, options);

@@ -122,8 +122,8 @@ public sealed class OptionsWriteGateTests
         Assert.Equal(UpgradeBehavior.Add, stored.UpgradeBehavior);
     }
 
-    // A setup reading records what it found about the root folders and then about the callback. The
-    // defaults hold neither, so the equal-value short circuit never stands in for a refusal.
+    // A setup reading records what it found about the callback. The defaults hold no such record, so the
+    // equal-value short circuit never stands in for a refusal.
     [Fact]
     public async Task ABlobTheModelCannotBindIsNotSavedOverByAReading()
     {
@@ -135,7 +135,7 @@ public sealed class OptionsWriteGateTests
 
         Assert.Equal(UnbindableBlob, await host.StoredBlobAsync());
         Assert.Equal(writes, host.Store.Writes);
-        Assert.Equal(2, host.Log.Lines.Count(RefusedTheChange));
+        Assert.Single(host.Log.Lines, RefusedTheChange);
     }
 
     // An absent blob and an unbindable one are different states. Without this, a gate that refused

@@ -5,9 +5,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { SettingsCard, type SettingsCardProps } from "./SettingsCard";
-import type { AddChoiceControl } from "./useAddChoices";
+import type { UseQualityProfile } from "./useQualityProfile";
 
-const PROFILE: AddChoiceControl = {
+const PROFILE: UseQualityProfile = {
   field: {
     value: "",
     options: [
@@ -23,7 +23,7 @@ const PROFILE: AddChoiceControl = {
 
 function card(overrides: Partial<SettingsCardProps> = {}) {
   return createElement(SettingsCard, {
-    addChoices: { qualityProfile: PROFILE, rootFolder: null },
+    qualityProfile: PROFILE,
     whisparrBase: "http://whisparr:6969",
     behavior: "add",
     onBehaviorChange: () => undefined,
@@ -39,11 +39,7 @@ afterEach(cleanup);
 
 test("the quality profile is chosen from its list", async () => {
   const chosen = vi.fn();
-  render(
-    card({
-      addChoices: { qualityProfile: { ...PROFILE, choose: chosen }, rootFolder: null },
-    }),
-  );
+  render(card({ qualityProfile: { ...PROFILE, choose: chosen } }));
   const profile = screen.getByRole("combobox", {
     name: "Quality profile",
     description:
@@ -54,20 +50,15 @@ test("the quality profile is chosen from its list", async () => {
   expect(chosen).toHaveBeenCalledExactlyOnceWith("4");
 });
 
-test("what is wrong with the root folder describes its list, and a link opens the page that changes it", () => {
+test("what is wrong with the profile describes its list, and a link opens the page that changes it", () => {
   render(
     card({
-      addChoices: {
-        qualityProfile: PROFILE,
-        rootFolder: {
-          field: {
-            value: "/films",
-            options: [{ value: "/films", label: "/films - no longer in Whisparr", disabled: true }],
-            disabled: false,
-            problem: "Choose another root folder.",
-            note: "Add or remove root folders in Whisparr's Settings → Media Management.",
-          },
-          choose: () => undefined,
+      qualityProfile: {
+        ...PROFILE,
+        field: {
+          ...PROFILE.field,
+          problem: "Choose another profile.",
+          note: "Add one in Whisparr's Settings → Profiles.",
         },
       },
     }),
@@ -75,14 +66,13 @@ test("what is wrong with the root folder describes its list, and a link opens th
 
   expect(
     screen.getByRole("combobox", {
-      name: "Root folder for new studios and performers",
-      description: /Choose another root folder[.]/,
-    }).textContent,
-  ).toBe("/films - no longer in Whisparr");
+      name: "Quality profile",
+      description: /Choose another profile[.]/,
+    }),
+  ).toBeDefined();
   expect(
-    screen.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's Settings → Media Management/ })
-      .href,
-  ).toBe("http://whisparr:6969/settings/mediamanagement");
+    screen.getByRole<HTMLAnchorElement>("link", { name: /Whisparr's Settings → Profiles/ }).href,
+  ).toBe("http://whisparr:6969/settings/profiles");
 });
 
 test("each replacement choice says what the scene plays, and choosing one reports it", async () => {

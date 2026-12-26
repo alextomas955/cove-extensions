@@ -22,11 +22,11 @@ public enum Adder
 }
 
 // What each gesture that adds something names as the quality profile and the root folder, and what the
-// reader is told where one of the two is missing. Whisparr lists another profile and another root folder
-// first, so an add that takes the first by mistake shows.
+// reader is told where one of the two is missing. Whisparr lists another profile first, and two other root
+// folders, of which it does not reach the first. So an add that takes the first by mistake shows.
 public sealed class EveryAddTests
 {
-    private const string FirstRootFolder = "/films";
+    private const string FirstReachedRootFolder = "/films";
 
     private const string ProfileGone =
         "HD Films is no longer in Whisparr. Choose another quality profile in "
@@ -39,13 +39,13 @@ public sealed class EveryAddTests
 
     [Theory]
     [MemberData(nameof(EveryAdder))]
-    public async Task WithNothingChosenAndNoFileAnAddNamesWhatWhisparrListsFirst(Adder adder)
+    public async Task WithNothingChosenAndNoFileAnAddNamesTheFirstProfileAndTheFirstRootFolderWhisparrReaches(Adder adder)
     {
         await using var host = await StartAsync(adder);
 
         await MakeAsync(host, adder);
 
-        Assert.Equal((FirstProfile(host), FirstRootFolder), NamedIn(Assert.Single(Adds(host))));
+        Assert.Equal((FirstProfile(host), FirstReachedRootFolder), NamedIn(Assert.Single(Adds(host))));
     }
 
     [Theory]
@@ -73,7 +73,7 @@ public sealed class EveryAddTests
 
         await MakeAsync(host, Adder.MonitorStudio);
 
-        Assert.Equal((FirstProfile(host), FirstRootFolder), NamedIn(Assert.Single(Adds(host))));
+        Assert.Equal((FirstProfile(host), FirstReachedRootFolder), NamedIn(Assert.Single(Adds(host))));
     }
 
     // Another profile can download the wrong quality with nothing to show it.
@@ -197,13 +197,16 @@ public sealed class EveryAddTests
         host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio);
         host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio);
         ListFirst(host.Whisparr.QualityProfiles, host.Whisparr.HoldsQualityProfile("Another Profile"));
-        await host.AddFileAsync(host.AddLibraryFolder(FirstRootFolder) + "/a film/film.mp4");
-        ListFirst(host.Whisparr.RootFolders, host.Whisparr.HoldsRootFolder(FirstRootFolder));
+        await host.AddFileAsync(host.AddLibraryFolder(FirstReachedRootFolder) + "/a film/film.mp4");
+        ListFirst(host.Whisparr.RootFolders, host.Whisparr.HoldsRootFolder(FirstReachedRootFolder));
         if (adder is Adder.AddAllMyScenes)
         {
             host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
         }
 
+        ListFirst(
+            host.Whisparr.RootFolders,
+            host.Whisparr.HoldsRootFolder(FirstReachedRootFolder + "/gone", accessible: false));
         await host.HoldSetupAsync();
         return host;
     }
@@ -224,7 +227,7 @@ public sealed class EveryAddTests
             return (await host.RunJobsAsync()).Summaries[^1];
         }
 
-        return string.Join(' ', new[] { "refusal", "outcome", "goneChoice", "libraryPath" }
+        return string.Join(' ', new[] { "refusal", "outcome", "goneQualityProfile", "libraryPath" }
             .Select(member => answered[member]?.GetValue<string>())
             .Where(said => said is not null));
     }

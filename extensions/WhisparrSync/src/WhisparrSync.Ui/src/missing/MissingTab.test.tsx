@@ -356,7 +356,7 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
   const whisparr = studioNotAsked();
   onRoute("POST", "entity/studio/7/missing/track", (): Sent<MissingTrackResult> => {
     whisparr.asked = true;
-    return { outcome: "added", goneChoice: null, libraryPath: null };
+    return { outcome: "added", goneQualityProfile: null, libraryPath: null };
   });
 
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
@@ -386,7 +386,7 @@ test("a request Whisparr did not take is stated in the notice, which still offer
   studioNotAsked();
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "refused",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
 
@@ -765,7 +765,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
   answer.resolve({
     state: "notAdded",
     refusal: "instanceRefused",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
 
@@ -783,7 +783,7 @@ test("a card's add refused because the chosen quality profile is gone names that
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
     state: "notAdded",
     refusal: "chosenQualityProfileGone",
-    goneChoice: "Any 1080p",
+    goneQualityProfile: "Any 1080p",
     libraryPath: null,
   });
 
@@ -1085,7 +1085,7 @@ test("an add Whisparr cannot place links the settings path in the sentence benea
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noAgreedRootForThisEntity",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
 
@@ -1119,7 +1119,7 @@ test.each([
     onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
     onRoute("POST", "entity/studio/7/missing/track", {
       outcome: "noAgreedRootForThisEntity",
-      goneChoice: null,
+      goneQualityProfile: null,
       libraryPath: null,
     });
 
@@ -1146,7 +1146,7 @@ test("an add in a library path with no root folder names the path", async () => 
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noRootFolderInThisLibraryPath",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: "/archive",
   });
 
@@ -1165,7 +1165,7 @@ test("a card's add in a library path with no root folder names the path", async 
   onRoute("POST", `${MISSING}/${CARD.providerSceneId}/monitor`, {
     state: "notAdded",
     refusal: "noRootFolderInThisLibraryPath",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: "/archive",
   });
 
@@ -1179,13 +1179,13 @@ test("a card's add in a library path with no root folder names the path", async 
   ).toBeDefined();
 });
 
-test("an add refused because the chosen root folder is gone names that folder", async () => {
+test("an add refused because the chosen quality profile is gone names that profile", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
-    outcome: "chosenRootFolderGone",
-    goneChoice: "/data/media",
+    outcome: "chosenQualityProfileGone",
+    goneQualityProfile: "Any 1080p",
     libraryPath: null,
   });
 
@@ -1194,7 +1194,7 @@ test("an add refused because the chosen root folder is gone names that folder", 
 
   const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.parentElement?.textContent).toBe(
-    "/data/media is no longer a root folder in Whisparr. Choose another in Settings → Extensions → Whisparr Sync.",
+    "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
   );
 });
 
@@ -1204,7 +1204,7 @@ test("a refused add names the page's source, and opening the panel again clears 
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "noIdentifier",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
   const refusal =
@@ -1229,7 +1229,7 @@ test("an add Whisparr took and Cove could not confirm says so and reads the tab 
   onRoute("GET", "entity/studio/7/missing/entry", { modes: ["trackOnly", "monitorAllScenes"] });
   onRoute("POST", "entity/studio/7/missing/track", {
     outcome: "notConfirmed",
-    goneChoice: null,
+    goneQualityProfile: null,
     libraryPath: null,
   });
 

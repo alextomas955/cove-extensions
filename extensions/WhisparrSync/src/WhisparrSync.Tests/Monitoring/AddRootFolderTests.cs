@@ -105,15 +105,54 @@ public sealed class AddRootFolderTests
 
     // A download for a scene with no file is placed at the top of the library folder, so a studio can
     // have files that are in no root folder.
-    [Fact]
-    public async Task WhereNoRootFolderHoldsAFileTheFirstOneInsideTheLibraryFolderIsNamed()
+    [Theory]
+    [InlineData(true, true, "/mnt/data/films")]
+    [InlineData(false, true, "/mnt/data/series")]
+    [InlineData(false, false, "/mnt/data/films")]
+    public async Task WhereNoRootFolderHoldsAFileTheFirstAvailableOneInsideTheLibraryFolderIsNamedAndTheFirstWhereNoneIs(
+        bool filmsAvailable, bool seriesAvailable, string expected)
     {
         await using var host = await StartAsync("1", "2");
-        HoldsRootFolders(host, "/mnt/data/films", "/mnt/data/series");
+        host.Whisparr.HoldsRootFolder("/mnt/data/films", filmsAvailable);
+        host.Whisparr.HoldsRootFolder("/mnt/data/series", seriesAvailable);
 
         await host.PressEntityAsync("monitor");
 
-        Assert.Equal(["/mnt/data/films"], RootFoldersNamed(host));
+        Assert.Equal([expected], RootFoldersNamed(host));
+    }
+
+    // Where Cove makes a folder of links for the scene, that folder is in none of the root folders. The
+    // setup check passes before the folder for links is closed, because that can happen at any time.
+    [Theory]
+    [InlineData("new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
+    [InlineData("films/new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
+    [InlineData("series/new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/series")]
+    [InlineData("new/scene", "/mnt/data/films|/mnt/data/series|/mnt/data", "/mnt/data")]
+    public async Task ASyncAddsASceneAtTheRootFolderItsFileIsInAndOtherwiseAtTheFirstOneInTheLibraryFolder(
+        string file, string rootFolders, string expected)
+    {
+        foreach (var canMakeAFolder in new[] { true, false })
+        {
+            await using var host = await StartAsync(file);
+            HoldsRootFolders(host, rootFolders.Split('|'));
+            host.Whisparr.Knows(ExampleLibrary.OwnedScene);
+            host.Whisparr.Arriving = sent =>
+            {
+                if (!canMakeAFolder && sent.Is(HttpMethod.Get, "qualityprofile"))
+                {
+                    WhisparrSyncHost.BlockLinksIn(host.Configuration.CovePaths[1].Path);
+                }
+
+                return Task.CompletedTask;
+            };
+
+            await host.SyncLibraryAsync();
+
+            Assert.Equal([expected], RootFoldersNamed(host));
+            Assert.Equal(
+                canMakeAFolder,
+                Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "movie")).Json!["path"] is not null);
+        }
     }
 
     // Read once for the job. A read for each scene would repeat the counts over the studio's files.

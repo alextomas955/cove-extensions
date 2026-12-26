@@ -123,7 +123,7 @@ public sealed class SettingsEndpointTests
             host, namedInTheSameSave ? chosen with { Connection = moving.Connection } : moving);
 
         Assert.Null(result.Settings.QualityProfile);
-        Assert.Equal(namedInTheSameSave, result.AddChoicesRefused);
+        Assert.Equal(namedInTheSameSave, result.QualityProfileRefused);
     }
 
     // The other page still shows the profiles of the Whisparr that was connected when it was opened.
@@ -143,7 +143,7 @@ public sealed class SettingsEndpointTests
         var result = await SaveAsync(
             host, Choosing(films, listFrom) with { UpgradeBehavior = UpgradeBehavior.Replace });
 
-        Assert.Equal(refused, result.AddChoicesRefused);
+        Assert.Equal(refused, result.QualityProfileRefused);
         Assert.Equal(refused ? kept : films, result.Settings.QualityProfile);
         Assert.Equal(UpgradeBehavior.Replace, result.Settings.UpgradeBehavior);
     }
@@ -228,5 +228,5 @@ public sealed class SettingsEndpointTests
 
     private static WhisparrSyncSettingsSaveRequest Choosing(
         QualityProfileChoice profile, string? listFrom = WhisparrDouble.Address)
-        => new(null, QualityProfile: profile, AddChoicesAddress: listFrom);
+        => new(null, QualityProfile: profile, QualityProfileAddress: listFrom);
 }

@@ -54,9 +54,10 @@ public sealed partial class WhisparrSync
                 + " " + NothingLinkedSentence(acting.Linking.MarksListed) + " " + refused
             : MonitoringBulkJob.SummaryOf(
                 run, batch.Kind, batch.Verb, acting.AlreadyInThatState, acting.Linking.Summary);
-        if (acting.GoneChoice is { } gone)
+        if (acting.GoneQualityProfile is { } gone)
         {
-            summary += " " + RunRefusal.SentenceFor(gone);
+            summary += " " + RunRefusal.SentenceFor(
+                new Refusal(MonitorRefusalKind.ChosenQualityProfileGone, gone));
         }
 
         if (acting.Linking.Marking is { } marked)
@@ -108,9 +109,9 @@ public sealed partial class WhisparrSync
 
         internal BulkLinking Linking { get; } = new(batch.Kind, owner, progress);
 
-        // The choice an add named that the instance no longer has, or null where every add could be
-        // composed. Each entity's unit carries only its own outcome.
-        internal Refusal? GoneChoice { get; private set; }
+        // The chosen profile an add named that the instance no longer has, or null where every add
+        // could be composed. Each entity's unit carries only its own outcome.
+        internal string? GoneQualityProfile { get; private set; }
 
         // Entities that needed no change, which their units report as succeeded.
         internal int AlreadyInThatState { get; private set; }
@@ -199,10 +200,7 @@ public sealed partial class WhisparrSync
                 AlreadyInThatState++;
             }
 
-            if (view.GoneChoice is { } gone)
-            {
-                GoneChoice = new Refusal(view.Refusal, gone);
-            }
+            GoneQualityProfile = view.GoneQualityProfile ?? GoneQualityProfile;
 
             if (batch.Verb == MonitorBulkVerb.Monitor
                 && view is { Refusal: MonitorRefusalKind.None, Monitored: true })
