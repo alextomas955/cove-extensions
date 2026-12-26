@@ -115,10 +115,16 @@ describe("performer chips are capped and the rest become a count", () => {
 describe("what is stated beneath the action row", () => {
   const EXPECTED: Record<SceneRefusalKind, { sentence: string; kind: string } | null> = {
     none: null,
-    noInstanceConnected: null,
-    callerMayNotReachThisScene: null,
-    noIdentityInThisNamespace: null,
-    severalIdentitiesInThisNamespace: null,
+    noInstanceConnected: {
+      sentence: "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
+      kind: "error",
+    },
+    callerMayNotReachThisScene: {
+      sentence: "Your Cove account does not have access to this scene. Nothing was changed.",
+      kind: "error",
+    },
+    noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
+    severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
     didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, kind: "error" },
     instanceRefused: { sentence: INSTANCE_REFUSED, kind: "error" },
     answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, kind: "error" },
