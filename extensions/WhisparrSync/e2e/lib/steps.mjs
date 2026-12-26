@@ -176,7 +176,11 @@ export const confirmAction = (page, label) =>
 /** The Missing tab, by the label the manifest advertises it under. */
 export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).first();
 
-/** The cards the Missing tab's grid drew. */
+/**
+ * The cards the Missing tab's grid drew.
+ *
+ * @param {import("@cove-extensions/e2e").Page} page
+ */
 export const missingCards = (page) =>
   page.locator("article").filter({ has: page.locator("img, h3") });
 

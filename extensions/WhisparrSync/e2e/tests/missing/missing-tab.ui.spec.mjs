@@ -1,3 +1,4 @@
+// @ts-check
 // What the Missing tab takes from the Cove page around it: the address, the list shortcuts, the
 // range selection, the page sizes, the pager and the stylesheet that paints focus and links. Each page of scenes is
 // answered here, so no Whisparr is started.
@@ -11,9 +12,13 @@ import {
   SOURCE_UNREACHABLE,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { SETTINGS_PATH } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
+import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { expect, seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
+
+/** @import { ApiClient, Locator, Page } from "@cove-extensions/e2e" */
+/** @import { MissingPageView } from "../../../src/WhisparrSync.Ui/src/wire/types.gen.ts" */
 
 const SEARCH = "sunrise";
 const SORT = "title";
@@ -25,7 +30,11 @@ const LARGEST_PAGE = 100;
 /**
  * Answers the tab's own reads with `sceneCount` scenes, a page at a time, under a setup that passes.
  *
- * @returns {Promise<object>} the studio the tab is open on
+ * @param {Page} page
+ * @param {string} baseUrl
+ * @param {ApiClient} api
+ * @param {{pageSize?: number, sceneCount?: number, unmatchedVideos?: MissingPageView["unmatchedVideos"]}} [listed]
+ * @returns {Promise<{id: number, name: string}>} the studio the tab is open on
  */
 async function openTheTab(
   page,
@@ -44,18 +53,15 @@ async function openTheTab(
     }),
   );
 
-  await page.route(`**${extensionRoute("setup")}`, (route) => route.fulfill({ json: SETUP_READY }));
-  await page.route(/\/missing\?/, (route) => {
-    const asked = new URL(route.request().url()).searchParams;
-    const size = Number(asked.get("perPage"));
-    const from = (Number(asked.get("page")) - 1) * size;
-    return route.fulfill({
-      json: missingPage({
-        cards: scenes.slice(from, from + size),
-        catalogueSize: scenes.length,
-        facets: [PERFORMER],
-        unmatchedVideos,
-      }),
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, (query) => {
+    const size = Number(query.get("perPage"));
+    const from = (Number(query.get("page")) - 1) * size;
+    return missingPage({
+      cards: scenes.slice(from, from + size),
+      catalogueSize: scenes.length,
+      facets: [PERFORMER],
+      unmatchedVideos,
     });
   });
 
@@ -71,11 +77,15 @@ async function openTheTab(
   return studio;
 }
 
+/** @param {Page} page */
 const searchField = (page) => page.getByLabel("Search list", { exact: true });
+/** @param {Page} page */
 const sortControl = (page) => page.getByLabel("Primary sort", { exact: true });
+/** @param {Page} page */
 const performerInForce = (page) =>
   page.getByRole("button", { name: "Remove filter: Performer", exact: true });
 
+/** @param {Page} page */
 async function filterByPerformer(page) {
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -84,6 +94,7 @@ async function filterByPerformer(page) {
   await dialog.getByRole("button", { name: "Apply", exact: true }).click();
 }
 
+/** @param {Page} page */
 async function expectTheNarrowedView(page) {
   await expect(searchField(page)).toHaveValue(SEARCH);
   await expect(sortControl(page)).toHaveValue(SORT);
@@ -121,8 +132,10 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
 }) => {
   await openTheTab(page, baseUrl, api);
   const cards = missingCards(page);
+  /** @param {number} count */
   const selected = (count) => page.getByText(`${String(count)} selected`, { exact: true });
   const anySelected = page.getByText(/^\d+ selected$/);
+  /** @type {(index: number, options?: Parameters<Locator["click"]>[0]) => Promise<void>} */
   const tick = (index, options) =>
     cards.nth(index).getByRole("button", { name: "Select scene" }).click(options);
 
@@ -142,6 +155,7 @@ test("Cove's list shortcuts, its range selection and its pager act on the tab's 
   await expect(selected(1)).toBeVisible();
 
   // The ring and the accent border are classes the host stylesheet has to declare.
+  /** @param {string} name */
   const button = (name) => page.getByRole("button", { name, exact: true });
   const card = cards.first();
   const controls = [
@@ -174,6 +188,7 @@ test("every page size the menu offers, and 100 typed under Custom, shows that ma
   baseUrl,
   api,
 }) => {
+  /** @type {number[]} */
   const asked = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
@@ -186,6 +201,7 @@ test("every page size the menu offers, and 100 typed under Custom, shows that ma
   const numbers = offered.map(Number).filter((size) => !Number.isNaN(size));
   expect(numbers.length, `the menu offers ${offered.join(", ")}`).toBeGreaterThan(1);
 
+  /** @param {number} size */
   const expectPageOf = async (size) => {
     await expect(missingCards(page)).toHaveCount(size);
     await expect(sizes).toHaveValue(String(size));
@@ -214,9 +230,12 @@ for (const [width, height] of [
     api,
   }) => {
     await page.setViewportSize({ width, height });
-    await openTheTab(page, baseUrl, api, { pageSize: 40 });
-    await page.route("**/missing/bulk-monitor", (route) =>
-      route.fulfill({ json: SOURCE_UNREACHABLE }),
+    const studio = await openTheTab(page, baseUrl, api, { pageSize: 40 });
+    await answerRoute(
+      page,
+      "POST",
+      `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
+      () => SOURCE_UNREACHABLE,
     );
 
     await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();

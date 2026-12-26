@@ -617,9 +617,11 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm run generate:extension-runtime
 
-      - name: Install root tooling (wire-type generator)
+      # With the workspaces, because the Whisparr Sync typecheck reads browser specs, whose types come
+      # from the e2e harness and from Playwright.
+      - name: Install root tooling and workspaces
         working-directory: extensions
-        run: npm ci --no-workspaces --ignore-scripts
+        run: npm ci --ignore-scripts
 
       - name: Install each extension's UI deps
         working-directory: extensions

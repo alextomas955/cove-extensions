@@ -1,3 +1,4 @@
+// @ts-check
 // The colours the scene tab takes from the theme Cove injects at runtime. The tab's own reads are
 // answered here, so no Whisparr is started.
 import { randomUUID } from "node:crypto";
@@ -6,9 +7,11 @@ import {
   sceneDetail,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
-import { extensionRoute } from "../../lib/contract.mjs";
+import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 import { expect, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
+
+/** @import { Page } from "@cove-extensions/e2e" */
 
 // Cove's built-in theme ids, and the key Cove reads the chosen one from before any account setting.
 const THEMES = ["default", "light"];
@@ -17,21 +20,30 @@ const THEME_STORAGE_KEY = "cove-active-theme";
 // WCAG 2.2 AA for text below 18.66px bold or 24px regular.
 const AA_TEXT_CONTRAST = 4.5;
 
+/** @param {Page} page */
 const whisparrTab = (page) => page.getByRole("tab", { name: "Whisparr", exact: true }).first();
 
-/** The contrast of `element`'s text against its own fill, which the premise needs to be opaque. */
+/**
+ * The contrast of `element`'s text against its own fill, which the premise needs to be opaque.
+ *
+ * @param {Element} element
+ */
 function textContrast(element) {
   const canvas = document.createElement("canvas");
   canvas.width = 1;
   canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const context = /** @type {CanvasRenderingContext2D} */ (
+    canvas.getContext("2d", { willReadFrequently: true })
+  );
   // Any CSS colour, oklab and color-mix included, read back as sRGB channels and alpha.
+  /** @param {string} color */
   const channels = (color) => {
     context.clearRect(0, 0, 1, 1);
     context.fillStyle = color;
     context.fillRect(0, 0, 1, 1);
     return [...context.getImageData(0, 0, 1, 1).data];
   };
+  /** @param {number[]} channels */
   const luminance = ([r, g, b]) =>
     [r, g, b]
       .map((value) => value / 255)
@@ -51,11 +63,9 @@ for (const theme of THEMES) {
     api,
   }) => {
     const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
-    await page.route(`**${extensionRoute("setup")}`, (route) =>
-      route.fulfill({ json: SETUP_READY }),
-    );
-    await page.route(`**${extensionRoute(`scene/${String(video.id)}`)}`, (route) =>
-      route.fulfill({ json: sceneDetail({ state: "unmonitored" }) }),
+    await answerRoute(page, "GET", "setup", () => SETUP_READY);
+    await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
+      sceneDetail({ state: "unmonitored" }),
     );
     await page.addInitScript(
       ([key, id]) => localStorage.setItem(key, id),

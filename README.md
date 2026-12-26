@@ -49,7 +49,7 @@ they are derived from the committed OpenAPI document and gitignored, so a fresh 
 typecheck fails on a missing module:
 
 ```sh
-npm ci --no-workspaces
+npm ci
 npm run generate:wire
 ```
 

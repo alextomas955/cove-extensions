@@ -9,7 +9,7 @@
     "generate:wire": "node ../../../../scripts/generate-wire-types.mjs --extension com.alextomas955.whisparrsync",
     "generate:host-types": "node ../../../../scripts/generate-host-types.mjs",
     "build": "vite build",
-    "typecheck": "npm run generate:wire && npm run generate:host-types && tsc --noEmit",
+    "typecheck": "npm run generate:wire && npm run generate:host-types && tsc --noEmit && tsc --noEmit -p ../../e2e",
     "check-classes": "node ../../../../shared/ui-shared/scripts/check-classes.cjs --allow \"text-[11px]\" --allow \"text-[10px]\" --allow \"min-h-[2.375rem]\" --allow \"sm:min-h-[1.875rem]\" --allow \"tracking-[0.16em]\"",
     "test": "npm run generate:wire && vitest run",
     "test:coverage": "npm run generate:wire && vitest run --coverage",

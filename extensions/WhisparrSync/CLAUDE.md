@@ -84,7 +84,8 @@ about the names a file gets with and without the Renamer in the same Cove. Playw
 the directory recursively, so a new one needs no configuration.
 
 A `*.ui.spec.mjs` spec drives the browser against answers it supplies itself. It starts no
-instance.
+instance. It opens with `// @ts-check` and answers through `answerRoute`, so the UI's `typecheck`
+refuses an answer the server cannot give.
 
 A spec that connects an instance resolves `e2e/lib/connected-fixture.mjs`. It owns one Cove
 installation per test, addresses it from both the browser and the API client, and starts the
