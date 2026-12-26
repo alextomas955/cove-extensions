@@ -18,7 +18,6 @@ import type {
   ImportBannerView,
   LibraryStatusView,
   MetadataSource,
-  MissingBulkEnqueued,
   MissingCard,
   MissingFacetMenu,
   MissingPageView,
@@ -290,12 +289,6 @@ export function missingPage(overrides: Partial<MissingPageView> = {}): MissingPa
     ...overrides,
   };
 }
-
-/** A Missing tab change that started no job, because the source did not answer. */
-export const SOURCE_UNREACHABLE: MissingBulkEnqueued = {
-  jobId: null,
-  refusal: "providerUnreachable",
-};
 
 export const YEAR: MissingFacetMenu = {
   key: "year",

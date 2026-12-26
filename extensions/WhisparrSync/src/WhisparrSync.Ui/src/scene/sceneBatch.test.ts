@@ -421,7 +421,7 @@ test.each<[string, string, string, BulkJobStatus]>([
     ADD,
     "Add 2 scenes",
     jobStatus("completed", {
-      summary: "1 scene added, 1 failed.",
+      summary: "1 scene added, 1 refused by Whisparr.",
       entitiesTotal: 2,
       entitiesRefused: 1,
       entitiesPassedOver: 0,

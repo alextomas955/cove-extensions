@@ -10,7 +10,6 @@ import {
   permissionDenial,
   setupFailing,
   setupIncomplete,
-  SOURCE_UNREACHABLE,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { type BulkJobStatus } from "../wire";
@@ -47,11 +46,11 @@ afterEach(() => {
 test("a run that was not started says why in the selection bar, and above the cards once nothing is ticked", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1, providerName: "a source" }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, SOURCE_UNREACHABLE);
+  onRoute("POST", `${MISSING}/bulk-monitor`, errorAnswer(404));
 
   await monitorTheSelection(user);
 
-  const reason = "Cove could not reach a source. Select Refresh to try again.";
+  const reason = "Cove could not start the job. Try again.";
   expect(await within(selectionBar()).findByText(reason)).toBeDefined();
   expect(screen.getAllByText(reason)).toHaveLength(1);
 
@@ -114,7 +113,7 @@ test.each<[string, BulkJobStatus, string, string]>([
   async (_named, ended, line, color) => {
     const user = userEvent.setup();
     tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-    onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+    onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
     onRoute("GET", "job-status/job-1", ended);
 
     await monitorTheSelection(user);
@@ -133,7 +132,7 @@ test.each<[string, BulkJobStatus, string, string]>([
 test("a search of every ticked scene says that it started, and keeps the ticks", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute(
     "GET",
     "job-status/job-1",
@@ -158,7 +157,7 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
   fakeClock();
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", () => Promise.reject(new Error("nothing answered")));
 
   await monitorTheSelection(user);
@@ -177,7 +176,7 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
 test("a run over a filtered list marks no card once the filter is cleared", async () => {
   const user = userEvent.setup();
   tabFilteredTo2024(() => WHOLE_LIST);
-  onRoute("POST", `${MISSING}/monitor-all`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/monitor-all`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await screen.findByText(CARD.title);
 
@@ -196,7 +195,7 @@ test("a run over a filtered list marks no card once the filter is cleared", asyn
 test("a run that changed every ticked scene clears the ticks once it ends", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   const ended = Promise.withResolvers<BulkJobStatus>();
   onRoute("GET", "job-status/job-1", () => ended.promise);
 
@@ -213,7 +212,7 @@ test("a run that changed every ticked scene clears the ticks once it ends", asyn
 test("the selection sends exactly the ticked scenes and the verb that was pressed", async () => {
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD, NEIGHBOUR, OLDER], catalogueSize: 3 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
 
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
@@ -233,7 +232,7 @@ test.each<[string, "monitor-all" | "unmonitor-all"]>([
 ])("%s sends the filters in force and no scene", async (control, route) => {
   const user = userEvent.setup();
   tabFilteredTo2024(() => WHOLE_LIST);
-  onRoute("POST", `${MISSING}/${route}`, { jobId: "job-1", refusal: "none" });
+  onRoute("POST", `${MISSING}/${route}`, { jobId: "job-1" });
   onRoute("GET", "job-status/job-1", jobStatus("running"));
   await screen.findByText(CARD.title);
 
@@ -251,7 +250,7 @@ test.each<[string, "monitor-all" | "unmonitor-all"]>([
 test("a run that ends after its tab closed has the list read again on the next visit", async () => {
   const user = userEvent.setup();
   const { client, unmount } = tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
-  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-of-a-closed-tab", refusal: "none" });
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-of-a-closed-tab" });
   const ended = Promise.withResolvers<BulkJobStatus>();
   onRoute("GET", "job-status/job-of-a-closed-tab", () => ended.promise);
   await monitorTheSelection(user);

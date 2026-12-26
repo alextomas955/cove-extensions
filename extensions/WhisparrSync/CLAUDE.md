@@ -28,8 +28,34 @@ chooses a source itself. An id from the other source matches nothing on that ins
   never a literal.
 - Every endpoint declares its permission gate on the route, and its handler checks the principal
   again. Both read one shared array.
-- The host's middleware enforces the route declaration before the handler runs. The test hosts do
+- The host's middleware enforces the route declaration before the handler runs. The test host does
   not run that middleware, so a route test reaches only the handler's check.
+
+## C# structure
+
+- The entry class holds only what Cove calls. Each folder registers its services in its own
+  `*ServiceRegistration` and maps its routes in `*Endpoints` classes. `WhisparrSync.cs` and
+  `WhisparrSync.Api.cs` call them.
+- A service that opens a scope injects Cove's `IExtensionServiceScopeFactory`, never
+  `IServiceScopeFactory`. Cove does not track a scope of the second one, and can dispose the container
+  while a job still runs.
+- `JobQueue` starts every job, in a tracked scope and as System. A job is a scoped class.
+- A job that a person pressed and that the setup stops throws, so Cove shows it as failed. A job that
+  nobody pressed waits for the setup and reports its linking as failed with `RunReport.ReportLinking`.
+- A job acts on the Whisparr that is connected when it starts, not when it was pressed. A job that
+  changes Whisparr reads the setup through `SetupRecheck`, then takes its client from
+  `WhisparrTargets.ResolveForRunAsync` with the address that reading checked.
+- JSON from Whisparr or a metadata source is read only in `Whisparr/`, `Providers/` and the webhook
+  reader in `Import/`. Other folders get records and a `WhisparrAnswer<T>`.
+
+## UI structure
+
+- A hook returns a press as the `Press` union of `common/lib/pressLogic.ts`. A job's status becomes a
+  `Run` in `common/lib/run.ts`. The setup is read through `useSetup`, and what the account may do
+  through `useAccess`.
+- A sentence lives in the `*Copy.ts` of the slice that shows it. `common/ui/copy.ts` holds the
+  sentences that several slices show and the parts they are made of.
+- `copyDiscipline.test.ts` checks the words of each copy module it lists. Add a new copy module there.
 
 ## The one anonymous route
 
@@ -71,18 +97,22 @@ Use the generated client package `Whisparr5.Net`.
 - The package's own registration fixes the address and key, and both are settings a person edits. So
   `WhisparrTransport` makes the generated classes itself and sets address, key and time limit on each
   request.
-- The generated client applies no response bound, no redirect cap and no timeout of its own. The two
-  named clients of `WhisparrTransport` carry the first two.
+- The generated client applies no response bound, no redirect cap and no timeout of its own. Both
+  named clients of `WhisparrTransport` cap redirects. The bounded one also caps the response, and the
+  reader of a streamed answer sets its own bound.
 - The add resources declare one acquisition-suppressing flag each and they differ: studio and
   performer declare `searchOnAdd`, the scene resource declares `addOptions.searchForMovie`.
 
 ## Where an e2e spec lives
 
 `e2e/tests/` holds one directory per capability, named the way the C# folders and the UI slices are:
-`monitoring`, `missing`, `scene`, `library`, `linking`, `import`, `settings`. `host` and `renaming`
-are the exceptions. `host` holds the specs about the host contract, and `renaming` holds the specs
-about the names a file gets with and without the Renamer in the same Cove. Playwright collects
-the directory recursively, so a new one needs no configuration.
+`monitoring`, `missing`, `scene`, `library`, `linking`, `import`, `renaming`, `settings`. `host` is
+the exception: it holds the specs about the host contract. Playwright collects the directory
+recursively, so a new one needs no configuration.
+
+`e2e/lib/` holds one file per subject, such as `page-steps.mjs`, `job-steps.mjs` and
+`whisparr-instance.mjs`. A spec follows a job of this extension with `followJob`, which checks how the
+job ended.
 
 A `*.ui.spec.mjs` spec drives the browser against answers it supplies itself. It starts no
 instance. It opens with `// @ts-check` and answers through `answerRoute`, so the UI's `typecheck`
@@ -94,9 +124,10 @@ Whisparr v5 instance.
 
 ## Secrets
 
-The Whisparr API key and the callback secret live in a table this extension owns, never in the
-extension store. Cove's bulk extension-data route returns every stored value whole. Everything else
-stays in the one fixed-size options blob.
+The Whisparr API key and the callback secret live in tables this extension owns, never in the
+extension store. Cove's bulk extension-data route returns every stored value whole. The performers
+that were visible in Whisparr also have a table, one row each, because their number grows with the
+library. Everything else stays in the one fixed-size options blob.
 
 ## Docs
 

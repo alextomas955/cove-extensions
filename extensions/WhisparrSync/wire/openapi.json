@@ -1822,7 +1822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingBulkEnqueued"
+                  "$ref": "#/components/schemas/JobEnqueued"
                 }
               }
             }
@@ -2006,7 +2006,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingBulkEnqueued"
+                  "$ref": "#/components/schemas/JobEnqueued"
                 }
               }
             }
@@ -2097,7 +2097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingBulkEnqueued"
+                  "$ref": "#/components/schemas/JobEnqueued"
                 }
               }
             }
@@ -3571,9 +3571,13 @@
             "format": "date-time"
           },
           "refusal": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RegistrationRefusal"
+              }
             ]
           },
           "registrationIsSafe": {
@@ -4228,24 +4232,6 @@
           null
         ]
       },
-      "MissingBulkEnqueued": {
-        "required": [
-          "jobId",
-          "refusal"
-        ],
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "refusal": {
-            "$ref": "#/components/schemas/MissingRefusalKind"
-          }
-        }
-      },
       "MissingBulkRequest": {
         "required": [
           "providerSceneIds",
@@ -4507,6 +4493,7 @@
           "noInstanceConnected",
           "noMetadataProviderConfigured",
           "noProviderIdForEntity",
+          "severalProviderIdsForEntity",
           "providerUnreachable",
           "entityNotInWhisparr",
           "whisparrCatalogueNotRead",
@@ -4798,6 +4785,39 @@
             ]
           }
         }
+      },
+      "RegistrationRefusal": {
+        "required": [
+          "kind",
+          "whisparrSaid",
+          "keepsEarlierWebhook"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/RegistrationRefusalKind"
+          },
+          "whisparrSaid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keepsEarlierWebhook": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RegistrationRefusalKind": {
+        "enum": [
+          "notFinished",
+          "notConfirmed",
+          "notKept",
+          "notSent",
+          "noWebhookOffered",
+          "nameInUse",
+          "refused"
+        ]
       },
       "RegistrationStatus": {
         "enum": [

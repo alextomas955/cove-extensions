@@ -61,18 +61,18 @@ internal static class FolderAgreement
             return new FolderCandidates([], FolderAgreementRefusal.NoFileToProbeWith);
         }
 
-        var supplied = !string.IsNullOrWhiteSpace(mapping);
+        var supplied = string.IsNullOrWhiteSpace(mapping) ? null : mapping;
 
         // A single Cove root to strip under, so exactly one tail is produced and each root to rebuild
         // under contributes one candidate.
         var reading = PathCandidateGuard.Read(
-            sampleFilePath, [coveRoot], supplied ? [mapping!] : instanceRoots);
+            sampleFilePath, [coveRoot], supplied is null ? instanceRoots : [supplied]);
         if (reading.Refusal is { } refused)
         {
             return new FolderCandidates([], ReasonFor(refused));
         }
 
-        if (supplied)
+        if (supplied is not null)
         {
             return new FolderCandidates(reading.Candidates, null);
         }
@@ -98,10 +98,7 @@ internal static class FolderAgreement
         long sampleSize)
     {
         var tried = probed.Select(candidate => candidate.Path).ToList();
-        var verified = probed
-            .Where(candidate => PathCandidateGuard.Verifies(candidate, sampleSize))
-            .Select(candidate => candidate.Path)
-            .ToList();
+        var verified = PathCandidateGuard.Verified(probed, sampleSize);
 
         if (verified.Count > 1)
         {

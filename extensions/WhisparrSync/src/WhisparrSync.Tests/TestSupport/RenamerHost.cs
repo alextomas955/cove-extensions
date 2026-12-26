@@ -1,7 +1,7 @@
 using Cove.Plugins;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Setup;
+using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Tests.TestSupport;
 

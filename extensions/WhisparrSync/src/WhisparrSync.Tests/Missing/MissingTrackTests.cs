@@ -94,6 +94,30 @@ public sealed class MissingTrackTests
         Assert.Single(host.Jobs.Enqueued);
     }
 
+    // Whisparr took the change in both cases, so the list held from before it is out of date.
+    [Theory]
+    [InlineData(MissingTrackOutcome.Added)]
+    [InlineData(MissingTrackOutcome.NotConfirmed)]
+    public async Task ThePageAfterOneIsMonitoredReadsTheListOfWhisparrAgain(MissingTrackOutcome outcome)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.Holds(host.Whisparr.Knows("another", ExampleLibrary.Studio));
+        await host.MissingPageAsync();
+        host.Whisparr.Forget();
+        if (outcome is MissingTrackOutcome.NotConfirmed)
+        {
+            host.Whisparr.AnswersAfterAWrite("studio/" + ExampleLibrary.Studio, WhisparrDouble.CutShort);
+        }
+
+        var result = await host.PostAsync<MissingTrackResult>(
+            "entity/studio/1/missing/track", new { mode = "monitorNewReleases" });
+        host.Whisparr.Forget();
+        await host.MissingPageAsync();
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Contains(host.Whisparr.Requests, MissingJobs.IsWorks);
+    }
+
     [Theory]
     [InlineData("refused", MonitorRefusalKind.InstanceRefused)]
     [InlineData("no profile", MonitorRefusalKind.NoQualityProfile)]

@@ -298,6 +298,45 @@ public sealed class AddAllMissingRouteTests
             "1 scene added. No files were linked. ", progress.Summaries[^1], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task AWhisparrThatStopsAnsweringAtTheLinkStepFailsTheJob()
+    {
+        await using var host = await HeldAsync();
+        for (var number = 1; number <= 3; number++)
+        {
+            await host.AddFileAsync(
+                $"{host.LibraryFolder}/{number}/scene.mp4", await AddSceneAsync(host, Scene(number)));
+        }
+
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "movie");
+
+        var progress = await RunAsync(host);
+
+        Assert.StartsWith("4 scenes added. ", progress.Summaries[^1], StringComparison.Ordinal);
+        Assert.EndsWith(
+            ", then Whisparr stopped answering. Check that Whisparr is running.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
+        AssertFailed(host, Stopped);
+    }
+
+    // The settings page asks for the path of the folder from what the job recorded. The file in it is not
+    // linked, which a completed job alone hides.
+    [Fact]
+    public async Task ALibraryFolderWhisparrDoesNotSeeIsRecordedForTheSettings()
+    {
+        await using var host = await HeldAsync();
+        var folder = host.AddLibraryFolder("/not/a/root/folder");
+        await host.AddFileAsync(
+            folder + "/unseen/unseen.mp4", await AddSceneAsync(host, ExampleLibrary.OtherScene));
+
+        var progress = await RunAsync(host);
+
+        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
+        Assert.Equal(
+            folder, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals).Root);
+    }
+
     // Whisparr is not locked to its metadata source, so each step of the job reads it again. The setup
     // check at the link step still reads it, and the read after that does not.
     [Fact]

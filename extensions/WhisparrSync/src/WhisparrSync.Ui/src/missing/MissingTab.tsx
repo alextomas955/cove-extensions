@@ -68,8 +68,12 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_CONFIGURE_PERMISSION;
 
   const { page } = list;
-  const names = { provider: page?.providerName ?? THE_METADATA_SOURCE, entity: `this ${kind}` };
-  const outcome = runOutcome(presses.run, run, names);
+  const names = {
+    provider: page?.providerName ?? THE_METADATA_SOURCE,
+    kind,
+    entity: `this ${kind}`,
+  };
+  const outcome = runOutcome(presses.run, run);
   const ticks = useTicks(page, running === null && outcome === null);
   const adding = entryAdd.press.kind === "inFlight";
   const addFailed = addFailure(entryAdd.press, {

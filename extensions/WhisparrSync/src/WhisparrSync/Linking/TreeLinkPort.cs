@@ -34,7 +34,7 @@ namespace WhisparrSync.Linking;
 /// </para>
 /// <para>
 /// Members answer rather than throw. A path that cannot be read and a path with nothing at it are
-/// the same thing to act on.
+/// the same thing to act on. An act that the file system refuses is logged with its cause.
 /// </para>
 /// </remarks>
 // Interop on both platforms, because the runtime offers neither act: System.IO can create a
@@ -44,6 +44,12 @@ internal static partial class TreeLinkPort
 {
     // The one line the host's scan needs to leave everything below the tree alone.
     private const string IgnoreEverything = "*\n";
+
+    // What was refused, as the log names it.
+    private const string HardLink = "a hard link";
+    private const string NewFolder = "a new folder";
+    private const string IgnoreFile = "the ignore file";
+    private const string Removal = "the removal of a link";
 
     // errno values, which are the same numbers on every platform this runs on.
     private const int Eexist = 17;
@@ -101,7 +107,7 @@ internal static partial class TreeLinkPort
     /// Never overwrites: a name already held answers <see cref="LinkOutcome.NameAlreadyThere"/> and
     /// whatever holds it is left alone. The folder above the new name has to be there already.
     /// </remarks>
-    public static LinkOutcome Link(string existingPath, string newPath)
+    public static LinkOutcome Link(string existingPath, string newPath, FileRefusalLog refusals)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(existingPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(newPath);
@@ -116,11 +122,12 @@ internal static partial class TreeLinkPort
                     : existingPath;
 
             return OperatingSystem.IsWindows()
-                ? LinkOnWindows(file, newPath)
-                : LinkOnUnix(file, newPath);
+                ? LinkOnWindows(file, newPath, refusals)
+                : LinkOnUnix(file, newPath, refusals);
         }
         catch (Exception ex) when (Unreadable(ex))
         {
+            refusals.Note(HardLink, Path.GetDirectoryName(newPath), ex);
             return LinkOutcome.Refused;
         }
     }
@@ -131,7 +138,7 @@ internal static partial class TreeLinkPort
     /// so a run counts only the folders it made.
     /// A folder it makes gets the permissions of the folder above it, which has to be there already.
     /// </remarks>
-    public static FolderEnsured EnsureFolder(string path)
+    public static FolderEnsured EnsureFolder(string path, FileRefusalLog refusals)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -143,10 +150,17 @@ internal static partial class TreeLinkPort
             }
 
             MakeWithItsParentsPermissions(path);
-            return Directory.Exists(path) ? FolderEnsured.Created : FolderEnsured.NotThere;
+            if (Directory.Exists(path))
+            {
+                return FolderEnsured.Created;
+            }
+
+            refusals.Note(NewFolder, Path.GetDirectoryName(path), "the folder is not there");
+            return FolderEnsured.NotThere;
         }
         catch (Exception ex) when (Unreadable(ex))
         {
+            refusals.Note(NewFolder, Path.GetDirectoryName(path), ex);
             return FolderEnsured.NotThere;
         }
     }
@@ -183,7 +197,7 @@ internal static partial class TreeLinkPort
     /// A path that is not below the root answers <see cref="NameRemoval.Refused"/> with nothing
     /// touched.
     /// </remarks>
-    public static NameRemoval Remove(string treeRoot, string path)
+    public static NameRemoval Remove(string treeRoot, string path, FileRefusalLog refusals)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -205,6 +219,7 @@ internal static partial class TreeLinkPort
         }
         catch (Exception ex) when (Unreadable(ex))
         {
+            refusals.Note(Removal, treeRoot, ex);
             return NameRemoval.Refused;
         }
     }
@@ -214,7 +229,7 @@ internal static partial class TreeLinkPort
     /// Answers whether that file is there afterwards. A file already saying what it should is left
     /// untouched, so a run does not rewrite a reader's disk to change nothing.
     /// </remarks>
-    public static bool WriteIgnore(string treeRoot)
+    public static bool WriteIgnore(string treeRoot, FileRefusalLog refusals)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(treeRoot);
 
@@ -241,6 +256,7 @@ internal static partial class TreeLinkPort
         }
         catch (Exception ex) when (Unreadable(ex))
         {
+            refusals.Note(IgnoreFile, treeRoot, ex);
             return false;
         }
     }
@@ -358,23 +374,30 @@ internal static partial class TreeLinkPort
             .FromUnixTimeSeconds(BitConverter.ToInt64(buffer, secondsOffset))
             .AddTicks(BitConverter.ToInt64(buffer, nanosecondsOffset) / 100);
 
-    private static LinkOutcome LinkOnUnix(string existingPath, string newPath)
+    private static LinkOutcome LinkOnUnix(
+        string existingPath, string newPath, FileRefusalLog refusals)
     {
         if (LinkAt(existingPath, newPath) == 0)
         {
             return LinkOutcome.Linked;
         }
 
-        return Marshal.GetLastPInvokeError() switch
+        var error = Marshal.GetLastPInvokeError();
+        switch (error)
         {
-            Eexist => LinkOutcome.NameAlreadyThere,
+            case Eexist:
+                return LinkOutcome.NameAlreadyThere;
 
             // Also what a missing folder above the new name answers. Both are a path the caller
             // composed that is not on disk, and the caller makes the folder before it links.
-            Enoent => LinkOutcome.SourceNotThere,
-            Exdev => LinkOutcome.OnAnotherDevice,
-            _ => LinkOutcome.Refused,
-        };
+            case Enoent:
+                return LinkOutcome.SourceNotThere;
+            case Exdev:
+                return LinkOutcome.OnAnotherDevice;
+            default:
+                refusals.Note(HardLink, Path.GetDirectoryName(newPath), error);
+                return LinkOutcome.Refused;
+        }
     }
 
     private static ProbedLink? IdentifyOnWindows(string path)
@@ -396,20 +419,27 @@ internal static partial class TreeLinkPort
                 ((long)information.LastWriteTimeHigh << 32) | information.LastWriteTimeLow));
     }
 
-    private static LinkOutcome LinkOnWindows(string existingPath, string newPath)
+    private static LinkOutcome LinkOnWindows(
+        string existingPath, string newPath, FileRefusalLog refusals)
     {
         if (CreateHardLink(newPath, existingPath, IntPtr.Zero))
         {
             return LinkOutcome.Linked;
         }
 
-        return Marshal.GetLastPInvokeError() switch
+        var error = Marshal.GetLastPInvokeError();
+        switch (error)
         {
-            ErrorAlreadyExists => LinkOutcome.NameAlreadyThere,
-            ErrorFileNotFound or ErrorPathNotFound => LinkOutcome.SourceNotThere,
-            ErrorNotSameDevice => LinkOutcome.OnAnotherDevice,
-            _ => LinkOutcome.Refused,
-        };
+            case ErrorAlreadyExists:
+                return LinkOutcome.NameAlreadyThere;
+            case ErrorFileNotFound or ErrorPathNotFound:
+                return LinkOutcome.SourceNotThere;
+            case ErrorNotSameDevice:
+                return LinkOutcome.OnAnotherDevice;
+            default:
+                refusals.Note(HardLink, Path.GetDirectoryName(newPath), error);
+                return LinkOutcome.Refused;
+        }
     }
 
     [LibraryImport("libc", EntryPoint = "link", SetLastError = true,

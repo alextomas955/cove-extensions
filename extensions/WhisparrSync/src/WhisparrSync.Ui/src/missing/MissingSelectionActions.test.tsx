@@ -40,7 +40,7 @@ function actionsOver({
 // when a verb's mark is changed there and fails when a surface stops reading it.
 function tableMark(verb: "monitor" | "unmonitor"): string {
   const Glyph = VERB_GLYPH[verb];
-  const { container } = render(<Glyph />);
+  const { container } = render(<Glyph className="h-4 w-4" />);
   return markIn(container);
 }
 

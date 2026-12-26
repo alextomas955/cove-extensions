@@ -3,11 +3,14 @@ using Cove.Plugins;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
+using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Providers;
+using WhisparrSync.Renaming;
 using WhisparrSync.Setup;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -34,7 +37,7 @@ public sealed class CompositionTests
 
     // Each holds what a later request, or the worker, reads. One for each scope would hold nothing.
     [Theory]
-    [InlineData(typeof(SerialGate<NotificationPort>))]
+    [InlineData(typeof(SerialGate<ImportWebhook>))]
     [InlineData(typeof(SerialGate<ImportCore>))]
     [InlineData(typeof(SerialGate<SettingChange>))]
     [InlineData(typeof(MetadataSourcePort))]
@@ -42,6 +45,9 @@ public sealed class CompositionTests
     [InlineData(typeof(BackstopRefusalTrail))]
     [InlineData(typeof(InstanceCatalogueCache))]
     [InlineData(typeof(ProviderPacer))]
+    [InlineData(typeof(ArrivedScenes))]
+    [InlineData(typeof(AddedFilesLinkState))]
+    [InlineData(typeof(RenamerFollowUp))]
     public async Task WhatIsHeldBetweenRequestsIsOneObjectForAllOfThem(Type held)
     {
         await using var host = await WhisparrSyncHost.StartAsync();

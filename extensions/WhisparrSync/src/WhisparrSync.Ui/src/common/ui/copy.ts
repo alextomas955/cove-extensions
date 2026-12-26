@@ -145,7 +145,7 @@ export function callerMayNotReach(noun: string): string {
 /**
  * Where Cove edits an entity's Remote IDs.
  *
- * @param noun what the entity is, in the singular: scene, studio, performer or tag
+ * @param noun what the entity is, in the singular: scene, studio or performer
  */
 function editPlaceOf(noun: "scene" | WhisparrEntityKind): string {
   return noun === "scene" ? "the video's Edit tab" : `the ${noun}'s Edit dialog`;
@@ -183,6 +183,16 @@ export function noLinkFromTheInstanceSource(
 }
 
 /**
+ * The entity carries several IDs from one source.
+ *
+ * @param noun what the entity is, in the singular: scene, studio or performer
+ * @param source the source as a reader knows it, such as StashDB
+ */
+export function severalIdsFrom(noun: "scene" | WhisparrEntityKind, source: string): string {
+  return `This ${holderOf(noun)} has more than one ${source} ID. Remove the wrong ones ${underRemoteIds(noun)}.`;
+}
+
+/**
  * The entity carries several IDs the connected instance would read as the same source, naming
  * different entities.
  *
@@ -193,11 +203,9 @@ export function severalLinksFromTheInstanceSource(
   noun: "scene" | WhisparrEntityKind,
   source: MetadataSource | null,
 ): string {
-  const links =
-    source === null
-      ? "IDs from the metadata source Whisparr uses that disagree"
-      : `more than one ${SOURCE_NAME[source]} ID`;
-  return `This ${holderOf(noun)} has ${links}. Remove the wrong ones ${underRemoteIds(noun)}.`;
+  return source === null
+    ? `This ${holderOf(noun)} has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones ${underRemoteIds(noun)}.`
+    : severalIdsFrom(noun, SOURCE_NAME[source]);
 }
 
 /** The instance offers no quality profile, so nothing could be composed to send. */
@@ -338,14 +346,9 @@ export function groupThousands(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** How many scenes are ticked. */
-export function selectionCount(n: number): string {
-  return n === 1 ? "1 selected" : `${String(n)} selected`;
-}
-
 /** The name the selection panel announces. Its visible header is the product's name alone. */
 export function selectionPanelName(n: number): string {
-  return `Whisparr, ${selectionCount(n)}`;
+  return `Whisparr, ${String(n)} selected`;
 }
 
 /** A count and what it counts, such as "12 scenes". The noun's plural only adds an "s". */

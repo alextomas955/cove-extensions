@@ -3,11 +3,7 @@ using Cove.Core.Common;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
-using WhisparrSync.Identity;
 using WhisparrSync.Options;
-using WhisparrSync.Providers;
-using WhisparrSync.Refusals;
-using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Import;
 
@@ -18,9 +14,9 @@ internal sealed class ImportCore(
     CoveLibraryPort library,
     OptionsWriter options,
     ImportFollowUp followUp,
-    ProviderEndpointPort providers,
+    DeliveredIdentities identities,
     SerialGate<ImportCore> gate,
-    ILogger log)
+    ILogger<ImportCore> log)
 {
     // One at a time, because both channels can bring one file at the same moment. The second one has
     // to read the library after the first has added the file, or it adds the file again once Renamer
@@ -32,14 +28,14 @@ internal sealed class ImportCore(
     // quiet period instead, so the renames those imports caused run before the scan reads where the
     // files are.
     public Task ScanImportedAsync(CancellationToken ct)
-        => followUp.Renamer.IsActive
+        => followUp.RenamerPresence.IsActive()
             ? followUp.Scan.FlushIfQuietAsync(library, ct)
             : followUp.Scan.FlushAsync(library, ct);
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
         // Before anything is read or recorded.
-        if (HasNoMetadataServer(candidate.Source))
+        if (identities.HasNoMetadataServer(candidate.Source))
         {
             return ImportOutcome.HeldForMetadataServer;
         }
@@ -55,16 +51,19 @@ internal sealed class ImportCore(
                 ct).ConfigureAwait(false);
         }
 
-        var resolution = PathCandidateGuard.Resolve(
+        // One is the file the delivery named. None and more than one are separate refusals, because a
+        // misconfigured root and one absent file are different things to act on.
+        var verified = PathCandidateGuard.Verified(
             [.. reading.Candidates.Select(path => new ProbedCandidate(path, ImportPathPort.Probe(path)))],
             candidate.ReportedSize);
-        if (resolution.Cause is { } unresolved)
+        if (verified is not [var path])
         {
+            var unresolved = verified.Count == 0
+                ? ImportRefusalCause.NotFoundUnderAnyRoot
+                : ImportRefusalCause.AmbiguousCandidates;
             return await HeldUnderAnotherNameAsync(candidate, reading, unresolved, ct).ConfigureAwait(false)
                 ?? await RefusedAsync(candidate, reading, unresolved, ct).ConfigureAwait(false);
         }
-
-        var path = resolution.Path!;
 
         // Before the identity read and before the placement, because neither has anything to settle
         // here. The instance is reporting back a name this extension gave it for a file the library
@@ -79,7 +78,7 @@ internal sealed class ImportCore(
             return ImportOutcome.InLibrary;
         }
 
-        var identity = await IdentifyAsync(candidate, ct).ConfigureAwait(false);
+        var identity = await identities.ReadAsync(candidate, ct).ConfigureAwait(false);
         if (identity is { Video.Refusal.Kind: MonitorRefusalKind.SeveralIdentitiesInThisNamespace })
         {
             return await RefusedAsync(
@@ -102,7 +101,7 @@ internal sealed class ImportCore(
         // will hold, which for a file the instance downloaded into the tree is the placed one. It
         // also keeps the dedupe that makes the two ingest channels register one file once.
         var held = await files.HeldFileOfAsync(candidate, path, repointedTo, ct).ConfigureAwait(false);
-        if ((held.Same?.Path ?? await files.PlacedAsync(path, held.Beside, ct).ConfigureAwait(false))
+        if ((held.Same?.Path ?? files.Placed(path, held.Beside, ct))
             is not { } libraryPath)
         {
             return await RefusedAsync(
@@ -151,7 +150,7 @@ internal sealed class ImportCore(
     {
         if (cause is ImportRefusalCause.AmbiguousCandidates
             || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
-            || await IdentifyAsync(candidate, ct).ConfigureAwait(false)
+            || await identities.ReadAsync(candidate, ct).ConfigureAwait(false)
                 is not { Video.Value: { } video } identity)
         {
             return null;
@@ -184,60 +183,23 @@ internal sealed class ImportCore(
         }
 
         var detailsSaved = identity is { } named
-            && await StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
+            && await identities.StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
 
         if (imported.FileId is { } added)
         {
-            await FollowUpAsync(
-                    reading,
-                    new TakenFile(imported.VideoId, added, repointedTo is null, detailsSaved),
-                    identity,
+            await followUp.StartAsync(
+                    new TakenFile(
+                        imported.VideoId,
+                        added,
+                        identity?.RemoteId,
+                        InATree: reading.Candidates.Any(files.IsInsideATree),
+                        MayBeNew: repointedTo is null,
+                        detailsSaved),
+                    library,
                     ct)
                 .ConfigureAwait(false);
         }
     }
-
-    // DetailsSaved is set by the one delivery that gave the video its details.
-    private sealed record TakenFile(int VideoId, int FileId, bool MayBeNew, bool DetailsSaved);
-
-    // Renamer acts on an update, and Cove raises only a creation for a new video, before it has the
-    // details Renamer names it from. So the update is raised here, once: by the delivery that saved the
-    // details, or by the job that links the scene, where a rename would otherwise make Whisparr lose
-    // the file. Both note the file for the scan after the rename. The rename is not waited for, because
-    // it can copy the file to another drive and Whisparr waits for the answer to a delivery.
-    //
-    // Cove itself raises an update for a new file of a video it already has. No answer says when that
-    // rename ends, so while Renamer is active no scan starts before the quiet period.
-    private async Task FollowUpAsync(
-        PathCandidateReading reading,
-        TakenFile file,
-        DeliveredIdentity? identity,
-        CancellationToken ct)
-    {
-        if (!followUp.Renamer.IsActive)
-        {
-            await followUp.Scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
-        }
-        else if (identity is { RemoteId: var remoteId }
-            && !reading.Candidates.Any(files.IsInsideATree))
-        {
-            followUp.Renamer.NoteToLink(new DownloadToLink(
-                file.VideoId, remoteId, file.FileId, file.MayBeNew || file.DetailsSaved));
-        }
-        else if (file.DetailsSaved)
-        {
-            _ = followUp.RenameThenScanAsync(file.VideoId, file.FileId);
-        }
-        else
-        {
-            followUp.NoteUnlessRenaming(file.FileId);
-        }
-    }
-
-    // A scene imported while this is so would get no details, and only the next delivery of its file
-    // could add them. A delivery naming no source carries no identifier to stamp.
-    private bool HasNoMetadataServer(MetadataSource? source)
-        => source is { } named && providers.Resolve(named) is null;
 
     // Whisparr deletes the file it replaces. That is only a name in the tree for a file Cove linked, and
     // the library's own file where Whisparr downloaded into the library. Left on the item, the deleted
@@ -267,70 +229,6 @@ internal sealed class ImportCore(
         {
             await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
         }
-    }
-
-    // Null when the delivery carried no identifier. Such a delivery stamps and enriches nothing,
-    // and the item is still created.
-    private async Task<DeliveredIdentity?> IdentifyAsync(
-        ImportCandidate candidate, CancellationToken ct)
-    {
-        if (candidate.Source is not { } source || string.IsNullOrWhiteSpace(candidate.RemoteId))
-        {
-            return null;
-        }
-
-        var endpoint = IdentityEndpoint.Resolve(source, library.ReadConfiguredMetadataEndpoints());
-
-        return new DeliveredIdentity(
-            endpoint,
-            candidate.RemoteId,
-            await library.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
-    }
-
-    // The host's merge with no import configuration overwrites its scalar fields, and no
-    // configuration at that call would make it safe over a reader's own values. So it runs where the
-    // item carried no row for the source before this delivery, and again only where the item has no
-    // details at all, which is what a source that did not answer leaves.
-    //
-    // Answers whether this call gave the item its details. A source whose record is empty leaves the
-    // item without any, and the merge runs again at every later delivery.
-    private async Task<bool> StampAndEnrichAsync(
-        DeliveredIdentity identity, int videoId, CancellationToken ct)
-    {
-        if (!await library.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-                .ConfigureAwait(false)
-            && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
-        {
-            return false;
-        }
-
-        try
-        {
-            return await library.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
-                    .ConfigureAwait(false)
-                && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
-        }
-        catch (EnrichmentNotCommittedException failure)
-        {
-            WhisparrSyncLog.EnrichmentNotCommitted(log, identity.Source, failure);
-        }
-        catch (Exception failure) when (Containment.IsNotShutdown(failure, ct))
-        {
-            // Best-effort by the host's own documented contract.
-            // A local rather than an argument: CA1873 reads a call in the argument of a line whose
-            // level may be disabled as work that should not be done.
-            var classified = WhisparrSyncLog.Classify(failure);
-            WhisparrSyncLog.EnrichmentContained(log, identity.Source, classified);
-        }
-
-        return false;
-    }
-
-    private sealed record DeliveredIdentity(
-        string Endpoint, string RemoteId, Resolved<int?> Video)
-    {
-        // The registrable domain, which is all a log line is given of the source.
-        public string Source { get; } = EndpointMatchGuard.RegistrableDomain(Endpoint);
     }
 
     private static ImportRefusalCause CauseOf(PathCandidateRefusal refusal, bool rootsRead)
@@ -380,18 +278,23 @@ internal sealed class ImportCore(
             // The identity is still written where the item carries none: the channel that arrives
             // first may be the one that reads no identifier.
             var detailsSaved = identity is { } carried
-                && await StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
+                && await identities.StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
 
             // The file came from this root and is in the library, so the root is working. The
             // follow-up covers the item in case the delivery that registered it was interrupted
             // after the host committed and before it could be noted. An earlier pass that read the
             // same record has covered it, except for what waited on the item's details.
-            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.Renamer.IsActive))
+            if (!candidate.ReadByAnEarlierPass || (detailsSaved && followUp.RenamerPresence.IsActive()))
             {
-                await FollowUpAsync(
-                        reading,
-                        new TakenFile(holder, row.FileId, MayBeNew: true, detailsSaved),
-                        identity,
+                await followUp.StartAsync(
+                        new TakenFile(
+                            holder,
+                            row.FileId,
+                            identity?.RemoteId,
+                            InATree: reading.Candidates.Any(files.IsInsideATree),
+                            MayBeNew: true,
+                            detailsSaved),
+                        library,
                         ct)
                     .ConfigureAwait(false);
             }

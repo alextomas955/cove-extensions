@@ -19,7 +19,6 @@ internal sealed record InstanceCataloguePage(
 /// </remarks>
 internal static class InstanceCatalogueLogic
 {
-    internal const string NewestFirst = "release-desc";
     internal const string OldestFirst = "release-asc";
     internal const string TitleAscending = "title-asc";
     internal const string TitleDescending = "title-desc";
@@ -59,11 +58,11 @@ internal static class InstanceCatalogueLogic
         // a pager that re-serves a page silently repeats scenes a reader has already acted on.
         var bounded = Math.Max(1, perPage);
         var at = Math.Max(1, page);
-        var skipped = (at - 1) * bounded;
+        var skipped = (at - 1L) * bounded;
 
         var taken = skipped >= size
             ? []
-            : narrowed.Skip(skipped).Take(bounded).ToArray();
+            : narrowed.Skip((int)skipped).Take(bounded).ToArray();
 
         return new InstanceCataloguePage(taken, size);
     }

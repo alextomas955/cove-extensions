@@ -22,7 +22,7 @@ internal sealed class JobQueue(
         string jobId,
         string title,
         Func<TJob, IJobProgress, CancellationToken, Task> run,
-        bool exclusive = true)
+        bool exclusive)
         where TJob : notnull
         => jobs.Enqueue(
             extension.JobTypePrefix + jobId,
@@ -44,7 +44,7 @@ internal sealed class JobQueue(
         string jobId,
         string title,
         Func<TJob, IJobProgress, CancellationToken, Task> run,
-        bool exclusive = true)
+        bool exclusive)
         where TJob : notnull
     {
         lock (_gate)

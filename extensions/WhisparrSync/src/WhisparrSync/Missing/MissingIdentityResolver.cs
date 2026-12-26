@@ -1,16 +1,18 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Monitoring;
 using WhisparrSync.Providers;
 
 namespace WhisparrSync.Missing;
+
+// The identifier a source issued for one entity, or why there is none.
+internal readonly record struct MissingIdentity(string? ProviderEntityId, MissingRefusalKind Refusal);
 
 // Two exact name matches counts as no identifier: choosing between them would leave the answer to
 // match order.
 internal sealed class MissingIdentityResolver(
     EntityIdentityPort identities, ProviderCatalogueSource catalogues, EntityNamePort names)
 {
-    internal async Task<ProviderIdentityLookup> ResolveAsync(
+    internal async Task<MissingIdentity> ResolveAsync(
         WhisparrEntityKind kind,
         int coveId,
         MetadataSource source,
@@ -22,22 +24,31 @@ internal sealed class MissingIdentityResolver(
 
         if (carried.Refusal.Kind == MonitorRefusalKind.SeveralIdentitiesInThisNamespace)
         {
-            return ProviderIdentityLookup.Ambiguous;
+            return new MissingIdentity(null, MissingRefusalKind.SeveralProviderIdsForEntity);
         }
 
         if (carried.Value is { Length: > 0 } held)
         {
-            return ProviderIdentityLookup.Matched(held);
+            return new MissingIdentity(held, MissingRefusalKind.None);
         }
 
         var named = await names.ReadNameAsync(kind, coveId, ct).ConfigureAwait(false);
         if (named is not { Name.Length: > 0 })
         {
-            return ProviderIdentityLookup.Unmatched;
+            return new MissingIdentity(null, MissingRefusalKind.NoProviderIdForEntity);
         }
 
-        return await catalogues(source)
+        var found = await catalogues(source)
             .LookUpByNameAsync(kind, named.Name, named.Aliases, ct)
             .ConfigureAwait(false);
+
+        // A lookup that did not reach the source states nothing about which entity it holds, so it
+        // refuses as unreachable rather than as no identifier.
+        return found switch
+        {
+            { ProviderEntityId: { Length: > 0 } matched } => new MissingIdentity(matched, MissingRefusalKind.None),
+            { WasReached: true } => new MissingIdentity(null, MissingRefusalKind.NoProviderIdForEntity),
+            _ => new MissingIdentity(null, MissingRefusalKind.ProviderUnreachable),
+        };
     }
 }

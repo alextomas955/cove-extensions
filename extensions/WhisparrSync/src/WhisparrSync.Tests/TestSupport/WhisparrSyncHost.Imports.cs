@@ -43,7 +43,7 @@ internal sealed partial class WhisparrSyncHost
                 context.Request.Body = body;
                 if (secret is not null)
                 {
-                    context.Request.Headers[NotificationPort.SecretHeaderName] = secret;
+                    context.Request.Headers[WebhookBody.SecretHeaderName] = secret;
                 }
             },
             Ct);

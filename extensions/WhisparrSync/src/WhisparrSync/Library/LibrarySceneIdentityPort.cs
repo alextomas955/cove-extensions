@@ -31,7 +31,9 @@ namespace WhisparrSync.Library;
 // The de-duplication and the ordering are the database's and nothing here collects. A set assembled
 // in memory would cost one loaded row per identified scene, so it would grow with the library.
 // The host's context retries failed commands, and EF Core buffers a query's whole result under a
-// retrying strategy, so a streamed read here still holds its projected rows until it ends.
+// retrying strategy, so a streamed read here still holds its projected rows until it ends. Reading the
+// identifiers in pages would sort every one of them again for each page, because the host indexes them by
+// video alone.
 // The host's endpoint rule is applied in memory. Comparing the two spellings as strings would answer
 // that a video the host treats as identified carries no identity.
 internal sealed class LibrarySceneIdentityPort(DbContext db)
@@ -86,7 +88,11 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.ParentFolder!.Path == coveFolder)
+            .Join(
+                db.Set<Folder>().Where(folder => folder.Path == coveFolder),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, _) => file)
             .Join(
                 db.Set<VideoRemoteId>().AsNoTracking(),
                 file => file.VideoId,
@@ -106,7 +112,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
     /// <summary>
     /// Every file the scene <paramref name="remoteId"/> names holds under
-    /// <paramref name="coveRoot"/>, in path order.
+    /// <paramref name="coveRoot"/>, one of <paramref name="coveRoots"/>, in path order.
     /// </summary>
     /// <remarks>
     /// One row per file of that one scene, streamed, so nothing here grows with the library. A
@@ -117,26 +123,30 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// <paramref name="remoteId"/> or <paramref name="coveRoot"/> is blank.
     /// </exception>
     public IAsyncEnumerable<string> SceneFilePathsUnder(
-        string remoteId, MetadataSource source, string coveRoot, CancellationToken ct)
+        string remoteId,
+        MetadataSource source,
+        string coveRoot,
+        IReadOnlyList<string> coveRoots,
+        CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(remoteId);
         ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
 
-        return SceneFilesAsync(remoteId, source, coveRoot, ct);
+        return SceneFilesAsync(remoteId, source, coveRoot, coveRoots, ct);
     }
 
     private async IAsyncEnumerable<string> SceneFilesAsync(
         string remoteId,
         MetadataSource source,
         string coveRoot,
+        IReadOnlyList<string> coveRoots,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var prefix = PathText.PrefixOf(coveRoot);
 
         var carried = db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(file => file.Path.StartsWith(prefix))
+            .Where(StoredPath.IsUnder(coveRoot, coveRoots))
             .Join(
                 db.Set<VideoRemoteId>().AsNoTracking().Where(row => row.RemoteId == remoteId),
                 file => file.VideoId,

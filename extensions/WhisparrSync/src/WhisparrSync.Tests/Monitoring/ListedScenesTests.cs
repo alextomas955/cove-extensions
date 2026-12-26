@@ -121,6 +121,66 @@ public sealed class ListedScenesTests
         Assert.All(host.Whisparr.Requests, sent => Assert.NotEqual("elsewhere", sent.Address.Host));
     }
 
+    [Fact]
+    public async Task ASelectionStopsAtTheStudioWhoseScenesWhisparrStoppedAnsweringFor()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await StudioAsync(host, ExampleLibrary.Studio, "a", "b", "c", "d");
+        await StudioAsync(host, OtherStudio, "e");
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Lost() : null;
+
+        var progress = await RunAsync(host, "bulk", [1, 2]);
+
+        Assert.Equal(3, host.Whisparr.Writes.Count(sent => sent.Method == HttpMethod.Patch));
+        Assert.EndsWith(
+            " 0 scenes monitored, 3 not confirmed by Whisparr, then Whisparr stopped answering. "
+                + "Check that Whisparr is running.",
+            progress.Summaries[^1],
+            StringComparison.Ordinal);
+        Assert.Equal(
+            (JobStatus.Failed,
+                "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again."),
+            (host.Jobs.GetAllJobs()[^1].Status, host.Jobs.GetAllJobs()[^1].Error));
+    }
+
+    [Fact]
+    public async Task ASelectionCountsTheScenesOfAllItsStudiosTogether()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await StudioAsync(host, ExampleLibrary.Studio, "a");
+        Holds(host, ExampleLibrary.Studio, "b", monitored: true);
+        await StudioAsync(host, OtherStudio, "c");
+        Holds(host, OtherStudio, "d", monitored: true);
+
+        var progress = await RunAsync(host, "bulk", [1, 2]);
+
+        Assert.EndsWith(" 2 scenes monitored, 2 already monitored.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "refused by Whisparr")]
+    [InlineData(false, "not confirmed by Whisparr")]
+    public async Task ASelectionCountsTheScenesOfAllItsStudiosThatWhisparrDidNotTake(bool answers, string count)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await StudioAsync(host, ExampleLibrary.Studio, "a", "b");
+        await StudioAsync(host, OtherStudio, "c", "d");
+        var sent = 0;
+        host.Whisparr.Answering = request =>
+        {
+            if (request.Method != HttpMethod.Patch || ++sent % 2 == 0)
+            {
+                return null;
+            }
+
+            return answers ? WhisparrDouble.Error() : WhisparrDouble.Lost();
+        };
+
+        var progress = await RunAsync(host, "bulk", [1, 2]);
+
+        Assert.EndsWith($" 2 scenes monitored, 2 {count}.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
     // The studio whose list was not read still needs the press again, in whichever order they are.
     [Theory]
     [InlineData(1, 2)]

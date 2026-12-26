@@ -255,7 +255,7 @@ internal static class WhisparrBodyProjector
 
     // The import mode is the one that links when it can, which the instance labels a copy. The only
     // other mode moves the file out of the library, and is never composed. Whether a link is
-    // possible is the reflect-owned planner's decision, made before it composes this.
+    // possible is settled before this is composed.
     internal static (string Name, JsonObject Payload) AttachFiles(IReadOnlyList<FileToAttach> files)
         => (
             "ManualImport",

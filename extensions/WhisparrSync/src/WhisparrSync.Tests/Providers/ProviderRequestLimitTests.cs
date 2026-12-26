@@ -33,7 +33,7 @@ public sealed class ProviderRequestLimitTests
                 new HttpClient(stashDb),
                 new ProviderEndpointPort(config),
                 pacer,
-                NullLogger.Instance)
+                NullLogger<StashDbCatalogue>.Instance)
                 .ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "a-studio"), ct);
     }
 }

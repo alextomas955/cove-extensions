@@ -25,7 +25,7 @@ test("no two verbs share a mark", () => {
         const Glyph = VERB_GLYPH[verb];
         return (
           <span key={verb} data-verb={verb}>
-            <Glyph />
+            <Glyph className="h-4 w-4" />
           </span>
         );
       })}
@@ -46,10 +46,10 @@ test("Monitor draws a filled mark and Unmonitor an outline one", () => {
   const { container } = render(
     <div>
       <span data-verb="monitor">
-        <Monitor />
+        <Monitor className="h-4 w-4" />
       </span>
       <span data-verb="unmonitor">
-        <Unmonitor />
+        <Unmonitor className="h-4 w-4" />
       </span>
     </div>,
   );

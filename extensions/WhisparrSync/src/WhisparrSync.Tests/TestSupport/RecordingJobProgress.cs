@@ -45,6 +45,10 @@ internal sealed class RecordingJobProgress : IJobProgress
 
     public IJobUnit StartUnit(string unitId, string? label = null)
     {
+        // Cove shows the units of a job against the count it declared, such as 5 of 4.
+        Assert.True(
+            DeclaredUnitCounts is not [.., var declared] || Units.Count < declared,
+            $"The unit {unitId} is more than the job declared.");
         SummaryWasOverwritten = Summaries.Count > 0;
         var unit = new RecordedUnit();
         Units.Add(new ReportedUnit(unitId, null));

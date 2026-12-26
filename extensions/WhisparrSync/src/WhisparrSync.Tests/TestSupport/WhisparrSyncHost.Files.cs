@@ -1,4 +1,5 @@
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -28,6 +29,44 @@ internal sealed partial class WhisparrSyncHost
         Configuration.CovePaths.Add(new CovePath { Path = folder });
         Whisparr.Mount(instancePath, folder);
         return folder;
+    }
+
+    /// <summary>
+    /// Spells a library path in capitals in Cove's settings. The files in it stay recorded as they were.
+    /// </summary>
+    /// <remarks>Where names differ by case, a link stands in for a disk where they do not.</remarks>
+    public string SpellInCapitals(string libraryFolder)
+    {
+        var spelled = InCapitals(libraryFolder);
+        if (!Directory.Exists(spelled))
+        {
+            Directory.CreateSymbolicLink(spelled, libraryFolder);
+            _folders.Insert(0, spelled);
+        }
+
+        Configuration.CovePaths.Single(one => one.Path == libraryFolder).Path = spelled;
+        return spelled;
+    }
+
+    /// <summary>
+    /// Gives Cove a second library folder, whose path differs from <paramref name="libraryFolder"/> only in
+    /// case. Skips the case where the disk makes them one folder.
+    /// </summary>
+    public string AddCapitalsOf(string libraryFolder, string instancePath)
+    {
+        var folder = InCapitals(libraryFolder);
+        Assert.SkipWhen(Directory.Exists(folder), "this disk does not tell names apart by case");
+        Directory.CreateDirectory(folder);
+        _folders.Add(folder);
+        Configuration.CovePaths.Add(new CovePath { Path = folder });
+        Whisparr.Mount(instancePath, folder);
+        return folder;
+    }
+
+    private static string InCapitals(string folder)
+    {
+        var parent = folder.LastIndexOf('/') + 1;
+        return folder[..parent] + folder[parent..].ToUpperInvariant();
     }
 
     /// <summary>
@@ -79,7 +118,8 @@ internal sealed partial class WhisparrSyncHost
     /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
     public static void UseUpTheNamesOf(string path)
     {
-        for (var names = 1; TreeLinkPort.Link(path, $"{path}.{names}") is LinkOutcome.Linked; names++)
+        var refusals = new FileRefusalLog(NullLogger<FileRefusalLog>.Instance);
+        for (var names = 1; TreeLinkPort.Link(path, $"{path}.{names}", refusals) is LinkOutcome.Linked; names++)
         {
             Assert.SkipWhen(names == 100_000, "this disk gives one file any number of names");
         }

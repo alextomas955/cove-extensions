@@ -91,7 +91,7 @@ test.each<[string, RunPress, boolean]>([
   ["why no job was started is dropped", { kind: "unanswered", sent: RUN }, false],
   [
     "a job that was started stays",
-    { kind: "answered", sent: RUN, answer: { jobId: "job-1", refusal: "none" } },
+    { kind: "answered", sent: RUN, answer: { jobId: "job-1" } },
     true,
   ],
   ["a press on its way stays", { kind: "inFlight", sent: RUN }, true],

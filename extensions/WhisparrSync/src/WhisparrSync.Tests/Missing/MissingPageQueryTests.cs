@@ -32,6 +32,7 @@ public sealed class MissingPageQueryTests
     [InlineData(2, "c", "d")]
     [InlineData(3, "e")]
     [InlineData(9)]
+    [InlineData(int.MaxValue)]
     public async Task EachPageGoesOnWhereTheOneBeforeItEnded(int page, params string[] shown)
     {
         await using var host = await StartAsync();

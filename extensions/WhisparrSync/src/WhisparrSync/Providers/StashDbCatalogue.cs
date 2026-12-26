@@ -22,7 +22,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         HttpClient http,
         ProviderEndpointPort endpoints,
         ProviderPacer pacer,
-        ILogger log)
+        ILogger<StashDbCatalogue> log)
     {
         _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
@@ -156,6 +156,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
         }
 
         if (!answered.Value.TryGetProperty("queryPerformers", out var result)
+            || result.ValueKind != JsonValueKind.Object
             || !result.TryGetProperty("performers", out var rows)
             || rows.ValueKind != JsonValueKind.Array)
         {
@@ -232,7 +233,13 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
         using (parsed)
         {
-            if (parsed.RootElement.TryGetProperty("errors", out var errors)
+            var root = parsed.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return ProviderSend.Nothing;
+            }
+
+            if (root.TryGetProperty("errors", out var errors)
                 && errors.ValueKind == JsonValueKind.Array
                 && errors.GetArrayLength() > 0)
             {
@@ -240,7 +247,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 return ProviderSend.Refused;
             }
 
-            return parsed.RootElement.TryGetProperty("data", out var data)
+            return root.TryGetProperty("data", out var data)
                 && data.ValueKind == JsonValueKind.Object
                     ? ProviderSend.Carrying(data.Clone())
                     : ProviderSend.Nothing;

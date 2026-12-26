@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
@@ -15,7 +16,8 @@ public sealed class TreeReconcileStepTests
             await File.WriteAllTextAsync(library + "/scene.mp4", "an invented scene", Ct);
             using var stopping = new CancellationTokenSource();
 
-            var built = await new TreeReconcileStep().BuildAsync(
+            var refusals = new FileRefusalLog(NullLogger<FileRefusalLog>.Instance);
+            var built = await new TreeReconcileStep(refusals).BuildAsync(
                 library, "a", FilesUntilTheStop(library + "/scene.mp4", stopping), stopping.Token);
 
             Assert.Equal(1, built.Linked);

@@ -47,7 +47,7 @@ internal sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDisp
         OptionsStore options,
         Func<WhisparrSyncOptions, WhisparrSyncOptions> fold,
         CancellationToken ct)
-        => MutateAfterAsync(options, null, fold, ct);
+        => MutateAfterAsync(options, null, fold, replaceUnreadable: false, ct);
 
     /// <summary>
     /// Runs <paramref name="write"/> against a store beside the options and then applies
@@ -73,8 +73,8 @@ internal sealed class OptionsWriteGate(ILogger<OptionsWriteGate> logger) : IDisp
         OptionsStore options,
         Func<WhisparrSyncOptions, CancellationToken, Task>? write,
         Func<WhisparrSyncOptions, WhisparrSyncOptions> fold,
-        CancellationToken ct,
-        bool replaceUnreadable = false)
+        bool replaceUnreadable,
+        CancellationToken ct)
     {
         // Outside the try, so a cancelled wait releases nothing it never took.
         await _gate.WaitAsync(ct).ConfigureAwait(false);

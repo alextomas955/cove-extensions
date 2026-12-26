@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Import;
@@ -47,30 +46,6 @@ internal sealed record PathCandidateReading(
 /// there.
 /// </summary>
 internal sealed record ProbedCandidate(string Path, ProbedPath Probed);
-
-/// <summary>The one path to import, or why there is none.</summary>
-/// <remarks>
-/// Exactly one of the two members is set, and nothing outside <see cref="PathCandidateGuard"/> can
-/// construct a reading in which that is false.
-/// </remarks>
-internal sealed record PathResolution
-{
-    private PathResolution(string? path, ImportRefusalCause? cause)
-    {
-        Path = path;
-        Cause = cause;
-    }
-
-    /// <summary>The path to import, or null when <see cref="Cause"/> says why there is none.</summary>
-    public string? Path { get; }
-
-    /// <summary>Why nothing is to be imported, or null when <see cref="Path"/> names what is.</summary>
-    public ImportRefusalCause? Cause { get; }
-
-    internal static PathResolution Import(string path) => new(path, null);
-
-    internal static PathResolution Refuse(ImportRefusalCause cause) => new(null, cause);
-}
 
 /// <summary>
 /// Builds the absolute paths one file might really be at, under another system's own library roots.
@@ -156,32 +131,16 @@ internal static class PathCandidateGuard
             : new PathCandidateReading(containing, candidates, null);
     }
 
-    /// <summary>What the probe results make of the candidates.</summary>
+    /// <summary>The paths of the candidates that are the file, by presence and size.</summary>
     /// <remarks>
-    /// One verified candidate is the file the delivery named; none and more than one are separate
-    /// refusals, because a misconfigured root and one absent file are different things to act on.
-    /// A null <paramref name="reportedSize"/> verifies on presence alone and is not a mismatch.
+    /// A file of the right name and a different length is a different file. A null
+    /// <paramref name="reportedSize"/> verifies on presence alone and is not a mismatch.
     /// </remarks>
-    public static PathResolution Resolve(IReadOnlyList<ProbedCandidate> probed, long? reportedSize)
-    {
-        var verified = probed
-            .Where(candidate => Verifies(candidate, reportedSize))
-            .Select(candidate => candidate.Path)
-            .ToList();
-
-        return verified.Count switch
-        {
-            1 => PathResolution.Import(verified[0]),
-            0 => PathResolution.Refuse(ImportRefusalCause.NotFoundUnderAnyRoot),
-            _ => PathResolution.Refuse(ImportRefusalCause.AmbiguousCandidates),
-        };
-    }
-
-    // A file of the right name and a different length is a different file. The delivery reports
-    // a size, so a reported one is always checked.
-    internal static bool Verifies(ProbedCandidate candidate, long? reportedSize)
-        => candidate.Probed.Exists
-            && (reportedSize is null || candidate.Probed.Size == reportedSize);
+    public static IReadOnlyList<string> Verified(IReadOnlyList<ProbedCandidate> probed, long? reportedSize)
+        => [.. probed
+            .Where(candidate => candidate.Probed.Exists
+                && (reportedSize is null || candidate.Probed.Size == reportedSize))
+            .Select(candidate => candidate.Path)];
 
     private static List<string> Usable(IReadOnlyList<string> roots)
         => [.. roots.Where(root => !string.IsNullOrWhiteSpace(root))];

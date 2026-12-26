@@ -1,15 +1,13 @@
-using System.Linq.Expressions;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
-using WhisparrSync.Paths;
 
 namespace WhisparrSync.Monitoring;
 
-/// <summary>How many of one entity's or one video's own files sit under a library root.</summary>
+/// <summary>The files of one entity or of one video.</summary>
 /// <remarks>
-/// Answered as counts by the database, never as a collection: a library reaches millions of files,
-/// so a materialized answer would grow with the library.
+/// Answered as a query for the database to count, never as a collection: a library reaches millions of
+/// files, so a materialized answer would grow with the library.
 /// </remarks>
 // Binds the base DbContext because this extension compiles against the host's entity assembly but
 // not against the assembly its context lives in, and the host registers that context resolvable as
@@ -34,34 +32,6 @@ internal sealed class EntityFolderPort(DbContext db)
     /// </remarks>
     internal IQueryable<VideoFile> FilesOf(int videoId)
         => db.Set<VideoFile>().Where(file => file.VideoId == videoId);
-
-    /// <summary>How many of <paramref name="files"/> are under <paramref name="coveRoot"/>.</summary>
-    /// <remarks>
-    /// One scalar, answered by the database, so the cost does not grow with the number of files under
-    /// the root. The root's trailing separator is part of the prefix, so a sibling directory whose
-    /// name begins with the root's own name is not under it.
-    /// <paramref name="ignoreCase"/> is for a folder the instance spelled: a root folder is kept as
-    /// it was typed, which can differ in case from the name the library read off the disk.
-    /// </remarks>
-    /// <exception cref="ArgumentException"><paramref name="coveRoot"/> is blank.</exception>
-    internal static Task<int> CountUnderAsync(
-        IQueryable<VideoFile> files, string coveRoot, bool ignoreCase, CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(coveRoot);
-
-        return files.Where(IsUnder(coveRoot, ignoreCase)).CountAsync(ct);
-    }
-
-    private static Expression<Func<VideoFile, bool>> IsUnder(string coveRoot, bool ignoreCase)
-    {
-        // Stored paths are the forward-slash form, so a root configured with the other separator
-        // matches nothing without this.
-        var prefix = PathText.PrefixOf(coveRoot);
-
-        return ignoreCase
-            ? file => StoredPath.Upper(file.Path).StartsWith(StoredPath.Upper(prefix))
-            : file => file.Path.StartsWith(prefix);
-    }
 
     // A studio's videos are reached through the column they carry; a performer's through the join
     // table, which holds no studio row. Neither query reaches the other's entity.

@@ -18,7 +18,7 @@ internal sealed class EntityJobs(JobQueue jobs, EntityNamePort names)
         Func<TJob, IJobProgress, CancellationToken, Task> run,
         CancellationToken ct)
         where TJob : notnull
-        => jobs.Enqueue(jobId, $"{doing}, {await NameOfAsync(entity, ct).ConfigureAwait(false)}", run);
+        => jobs.Enqueue(jobId, $"{doing}, {await NameOfAsync(entity, ct).ConfigureAwait(false)}", run, exclusive: true);
 
     // Its kind where the library holds no such entity.
     private async Task<string> NameOfAsync(MonitoredEntity entity, CancellationToken ct)

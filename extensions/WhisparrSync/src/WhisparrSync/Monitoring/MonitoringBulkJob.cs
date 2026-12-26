@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Linking;
 
 namespace WhisparrSync.Monitoring;
 
@@ -26,13 +27,15 @@ internal static class MonitoringBulkJob
     // The linking work is reported apart from the monitor outcomes, because a monitor that took
     // while linking was passed over is not a refused monitor. Linking runs after every monitor, so
     // a stop while linking is stated on the linking line rather than on the monitor counts.
-    // An entity already in the state asked for is not one the run changed, so it is counted apart.
+    // An entity already in the state asked for is not one the run changed, so it is counted apart. Of
+    // the failed ones that Whisparr did not refuse, it did not say what it did.
     internal static string SummaryOf(
         SelectionCounts run,
         WhisparrEntityKind kind,
         MonitorBulkVerb verb,
         int alreadyInThatState,
-        ReflectOwnedRun? linking = null)
+        int refused,
+        LinkRun? linking = null)
     {
         var changed = run.Succeeded - alreadyInThatState;
 
@@ -53,7 +56,8 @@ internal static class MonitoringBulkJob
                 "the monitored scenes of " + noun.Counted(changed),
                 run.Ending,
                 (run.Skipped, "skipped"),
-                (run.Failed, "failed"))
+                (refused, SummaryCounts.RefusedByWhisparr),
+                (run.Failed - refused, SummaryCounts.NotConfirmed))
             : SummaryCounts.Outcome(
                 done,
                 noun,
@@ -61,11 +65,12 @@ internal static class MonitoringBulkJob
                 run.Ending,
                 (alreadyInThatState, "already " + done),
                 (run.Skipped, "skipped"),
-                (run.Failed, "failed"));
+                (refused, SummaryCounts.RefusedByWhisparr),
+                (run.Failed - refused, SummaryCounts.NotConfirmed));
 
         return line
             + (linking is { } linked
-                ? " " + ReflectOwnedJob.SummaryOf(linked)
+                ? " " + LinkSummary.Of(linked)
                 : string.Empty);
     }
 

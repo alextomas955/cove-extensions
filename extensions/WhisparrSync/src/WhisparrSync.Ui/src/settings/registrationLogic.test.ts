@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { callbackView } from "../common/lib/testAnswers";
 import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
-import type { CallbackView, RegistrationStatus } from "../wire";
+import type { CallbackView, RegistrationRefusal, RegistrationStatus } from "../wire";
 import {
   NOTHING_TO_REGISTER,
   REGISTRATION_IS_STILL_RUNNING,
   webhookReachedSentence,
 } from "./settingsCopy";
 import {
+  callsForByHand,
   describeRegistration,
   registerRefusal,
   registrationOutcome,
@@ -47,28 +48,110 @@ describe("the three status values", () => {
 describe("what the last registration came to", () => {
   const SENT = { body: { callbackAddress: null } };
   const RUNNING = { kind: "inFlight", sent: SENT } as const;
-  const REFUSED = callback({ refusal: "Should not be empty" });
+  const refused = (refusal: Partial<RegistrationRefusal>) =>
+    callback({
+      refusal: { kind: "refused", whisparrSaid: null, keepsEarlierWebhook: false, ...refusal },
+    });
   const STORED = callback({ status: "registered" });
 
-  it("says that Cove could not register it, whatever stopped the request", () => {
-    const outcome = {
+  it("says that Cove could not register it where Cove did not take the press", () => {
+    const press = { kind: "refused", sent: SENT, by: "permission" } as const;
+    expect(registrationOutcome(press, null, null)).toEqual({
       kind: "error",
       sentence: "Cove could not register the webhook. Try again.",
-    };
-    expect(registrationOutcome({ kind: "unanswered", sent: SENT }, null, null)).toEqual(outcome);
-    expect(
-      registrationOutcome({ kind: "refused", sent: SENT, by: "permission" }, null, null),
-    ).toEqual(outcome);
+    });
+    expect(callsForByHand(press, null)).toBe(false);
   });
 
-  it("carries what Whisparr said, also while the next one runs", () => {
-    const outcome = {
+  // Whisparr can have the webhook, so the sentence does not say that Cove could not register it.
+  it("says that the change did not finish where no answer came", () => {
+    const press = { kind: "unanswered", sent: SENT } as const;
+    expect(registrationOutcome(press, null, null)).toEqual({
       kind: "error",
-      sentence: "Whisparr refused the webhook. Whisparr said: Should not be empty",
-    };
-    const press = { kind: "answered", sent: SENT, answer: REFUSED } as const;
-    expect(registrationOutcome(press, REFUSED, null)).toEqual(outcome);
-    expect(registrationOutcome(RUNNING, REFUSED, null)).toEqual(outcome);
+      sentence: "Cove could not finish the change. Try again.",
+    });
+    expect(callsForByHand(press, null)).toBe(true);
+  });
+
+  it.each<
+    [string, Partial<RegistrationRefusal>, "error" | "warning", sentence: string, byHand: boolean]
+  >([
+    [
+      "the write got no answer",
+      { kind: "notFinished" },
+      "error",
+      "Cove could not finish the change. Try again.",
+      true,
+    ],
+    [
+      "the list was not read after it",
+      { kind: "notConfirmed" },
+      "warning",
+      "Whisparr accepted the webhook, but Cove could not confirm it. Try again.",
+      true,
+    ],
+    [
+      "the list does not hold it",
+      { kind: "notKept" },
+      "error",
+      "Whisparr accepted the webhook, but did not keep it. Try again.",
+      true,
+    ],
+    [
+      "nothing was sent",
+      { kind: "notSent" },
+      "error",
+      "Cove could not register the webhook. Try again.",
+      false,
+    ],
+    [
+      "Whisparr has no such kind of connection",
+      { kind: "noWebhookOffered" },
+      "error",
+      "Whisparr does not offer a Webhook connection. Check Whisparr's Settings → Connect.",
+      false,
+    ],
+    [
+      "the name is in use",
+      { kind: "nameInUse" },
+      "error",
+      'Whisparr already has a connection named "Cove Whisparr Sync". Remove it in Whisparr\'s Settings → Connect, then try again.',
+      true,
+    ],
+    [
+      "Whisparr refused it with a reason",
+      { whisparrSaid: "database is locked" },
+      "error",
+      "Whisparr refused the webhook. Whisparr said: database is locked",
+      true,
+    ],
+    [
+      "Whisparr refused it without one",
+      {},
+      "error",
+      "Whisparr refused the webhook. The reason is in Whisparr's System → Log Files.",
+      true,
+    ],
+    [
+      "Whisparr refused it with a reason and keeps the earlier one",
+      { whisparrSaid: "database is locked", keepsEarlierWebhook: true },
+      "error",
+      "Whisparr refused the webhook and keeps the one it already has. Whisparr said: database is locked",
+      true,
+    ],
+    [
+      "Whisparr refused it without one and keeps the earlier one",
+      { keepsEarlierWebhook: true },
+      "error",
+      "Whisparr refused the webhook and keeps the one it already has. The reason is in Whisparr's System → Log Files.",
+      true,
+    ],
+  ])("says so when %s, also while the next one runs", (_, refusal, kind, sentence, byHand) => {
+    const answer = refused(refusal);
+    const press = { kind: "answered", sent: SENT, answer } as const;
+    expect(registrationOutcome(press, answer, null)).toEqual({ kind, sentence });
+    expect(registrationOutcome(RUNNING, answer, null)).toEqual({ kind, sentence });
+    expect(callsForByHand(press, answer)).toBe(byHand);
   });
 
   it("reads as a success with the address Whisparr reached", () => {

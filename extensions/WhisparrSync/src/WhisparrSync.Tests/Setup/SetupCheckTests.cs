@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
@@ -342,14 +343,24 @@ public sealed class SetupCheckTests
         var folder = host.AddLibraryFolder();
         await host.AddFileAsync(folder + "/held/scene.mp4");
         var tree = TreePathGuard.TreeRootUnder(folder)!;
-        Assert.True(TreeLinkPort.WriteIgnore(tree));
-        WhisparrSyncHost.UseUpTheNamesOf(TreePathGuard.IgnoreFileIn(tree)!);
+        Assert.True(TreeLinkPort.WriteIgnore(tree, new FileRefusalLog(NullLogger<FileRefusalLog>.Instance)));
+        var ignoreFile = TreePathGuard.IgnoreFileIn(tree)!;
+        WhisparrSyncHost.UseUpTheNamesOf(ignoreFile);
 
         var reading = await ReadAsync(host);
 
         Assert.Equal(
             Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkRefused) with { Subject = folder },
             Single(reading, SetupCheckKind.LibraryWritable));
+        Assert.Equal(1, Refusals());
+
+        // A save drops the held reading. The check after it meets the same refusal and says it again.
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { });
+        await ReadAsync(host);
+        Assert.Equal(2, Refusals());
+
+        int Refusals() => host.Log.Lines.Count(line => line.Message.Contains(
+            $"refused a hard link in {Path.GetDirectoryName(ignoreFile)}: ", StringComparison.Ordinal));
     }
 
     [Theory]

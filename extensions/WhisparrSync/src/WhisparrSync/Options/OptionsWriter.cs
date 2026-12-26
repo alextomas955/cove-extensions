@@ -17,9 +17,9 @@ internal sealed class OptionsWriter(OptionsStore store, OptionsWriteGate gate, C
     public Task<WhisparrSyncOptions> MutateAfterAsync(
         Func<WhisparrSyncOptions, CancellationToken, Task> write,
         Func<WhisparrSyncOptions, WhisparrSyncOptions> fold,
-        CancellationToken ct,
-        bool replaceUnreadable = false)
-        => gate.MutateAfterAsync(store, write, fold, ct, replaceUnreadable);
+        bool replaceUnreadable,
+        CancellationToken ct)
+        => gate.MutateAfterAsync(store, write, fold, replaceUnreadable, ct);
 
     /// <summary>
     /// Applies <paramref name="fold"/>, and tells it whether the stored connection still names
@@ -43,6 +43,7 @@ internal sealed class OptionsWriter(OptionsStore store, OptionsWriteGate gate, C
                 stillThere = WhisparrBinding.IsSameAddress(held?.Address, probedAddress);
             },
             stored => fold(stored, stillThere),
+            replaceUnreadable: false,
             ct);
     }
 }

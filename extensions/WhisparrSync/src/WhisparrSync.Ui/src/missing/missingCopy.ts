@@ -1,5 +1,5 @@
 /** The sentences of the Missing tab. */
-import type { SceneDownload } from "../wire";
+import type { SceneDownload, WhisparrEntityKind } from "../wire";
 // Node, which runs the e2e specs, resolves only an explicit extension.
 import {
   counted,
@@ -7,13 +7,16 @@ import {
   groupThousands,
   NO_INSTANCE_CONNECTED,
   READ_IS_STALE,
+  severalIdsFrom,
 } from "../common/ui/copy.ts";
 
 /** The names a sentence about the list states. */
 export interface ListNames {
   /** The source the page was read from. */
   readonly provider: string;
-  /** The entity the list is of, such as "this studio". */
+  /** What the entity the list is of is. */
+  readonly kind: WhisparrEntityKind;
+  /** The entity itself, such as "this studio". */
   readonly entity: string;
 }
 
@@ -88,6 +91,7 @@ export const GRID_SENTENCE = {
     `Add ${provider} in Settings → Data Sources & Data → Metadata Servers.`,
   noProviderIdForEntity: ({ provider, entity }) =>
     `Cove has no ${provider} ID for ${entity}. Add it under "Remote IDs" in its Edit dialog.`,
+  severalProviderIdsForEntity: ({ provider, kind }) => severalIdsFrom(kind, provider),
   noInstanceConnected: () => NO_INSTANCE_CONNECTED,
   entityNotInWhisparr: ({ entity }) =>
     `Whisparr does not have ${entity}. Add it to see which of its scenes you do not have.`,

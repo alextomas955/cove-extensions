@@ -45,7 +45,7 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
         HttpClient http,
         ProviderEndpointPort endpoints,
         ProviderPacer pacer,
-        ILogger log)
+        ILogger<ThePornDbCatalogue> log)
     {
         _exchange = new ProviderExchange(http, pacer, log, ProviderName);
         _endpoints = endpoints;
@@ -155,19 +155,8 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
 
     // An identifier the provider spells as a number on one route and as text on another.
     private static string? Identifier(JsonElement row, string property)
-    {
-        if (row.ValueKind != JsonValueKind.Object || !row.TryGetProperty(property, out var value))
-        {
-            return null;
-        }
-
-        if (value.ValueKind is JsonValueKind.Number)
-        {
-            return value.GetInt32().ToString(CultureInfo.InvariantCulture);
-        }
-
-        return value.ValueKind is JsonValueKind.String ? value.GetString() : null;
-    }
+        => ProviderLookup.Number(row, property)?.ToString(CultureInfo.InvariantCulture)
+            ?? ProviderLookup.Text(row, property);
 
     private static bool IsNumeric(string value)
         => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _);

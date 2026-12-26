@@ -24,7 +24,7 @@ test("the key pill reports that a key is set without disclosing any of it", () =
     null,
   );
 
-  // The response carries no key; SettingsProjectionTests asserts that. So a leak here could only
+  // The response carries no key, which the server tests assert. So a leak here could only
   // come from the field's own draft.
   const typed = "e2ewriteonly7c41b9a6d2f80e35a1c4";
   const { container: withDraft } = render(section({ draft: { ...NO_DRAFT, apiKey: typed } }));

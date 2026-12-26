@@ -15,8 +15,8 @@ afterEach(cleanup);
 const GLYPH: ChoiceRow["icon"] = ({ className }) => <svg className={className} data-glyph="row" />;
 
 const ROWS: ChoiceRow[] = [
-  { key: "first", label: "First", icon: GLYPH },
-  { key: "second", label: "Second", icon: GLYPH },
+  { key: "first", label: "First", icon: GLYPH, detail: null },
+  { key: "second", label: "Second", icon: GLYPH, detail: null },
 ];
 
 function draw({
@@ -24,7 +24,6 @@ function draw({
   notice = null,
   whisparrUrl,
   anchor,
-  state,
   tryAgain,
   chosen = () => undefined,
 }: {
@@ -32,7 +31,6 @@ function draw({
   notice?: ChoiceNotice | null;
   whisparrUrl?: string;
   anchor?: HTMLElement;
-  state?: ComponentProps<typeof ChoiceOverlay>["state"];
   tryAgain?: ComponentProps<typeof ChoiceOverlay>["tryAgain"];
   chosen?: (row: ChoiceRow | null) => void;
 }) {
@@ -42,7 +40,6 @@ function draw({
       rows={rows}
       whisparrUrl={whisparrUrl}
       notice={notice}
-      state={state}
       tryAgain={tryAgain}
       onChoose={chosen}
       anchor={anchor}
@@ -160,6 +157,7 @@ test("an unavailable row says why in its name, is reached by the arrow keys and 
         key: "off",
         label: "Unmonitor",
         icon: GLYPH,
+        detail: null,
         reason: "Whisparr does not monitor this studio.",
       },
     ],
@@ -196,9 +194,9 @@ test("a row's detail is its description, not part of its name", () => {
 test("a row in a set of exclusive options carries the radio role and its state", () => {
   draw({
     rows: [
-      { key: "a", label: "Monitor new releases", icon: GLYPH, checked: true },
-      { key: "b", label: "Monitor all scenes", icon: GLYPH, checked: false },
-      { key: "c", label: "Unmonitor", icon: GLYPH },
+      { key: "a", label: "Monitor new releases", icon: GLYPH, detail: null, checked: true },
+      { key: "b", label: "Monitor all scenes", icon: GLYPH, detail: null, checked: false },
+      { key: "c", label: "Unmonitor", icon: GLYPH, detail: null },
     ],
   });
 

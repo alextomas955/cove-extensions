@@ -63,7 +63,7 @@ export function useMissingRun(
     },
     onSuccess: (answer, run) => {
       dispatch({ type: "runPress", press: { kind: "answered", sent: run, answer } });
-      if (answer.jobId !== null) whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
+      whenFollowedRunEnds(queryClient, answer.jobId, markPagesStale);
     },
     onError: (error, run) => {
       void rereadSetup(error);

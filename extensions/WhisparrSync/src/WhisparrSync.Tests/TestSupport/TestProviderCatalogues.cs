@@ -29,7 +29,7 @@ internal static class TestProviderCatalogues
             http,
             new ProviderEndpointPort(Configured(endpoint)),
             new ProviderPacer(),
-            NullLogger.Instance);
+            NullLogger<StashDbCatalogue>.Instance);
 
     internal static ThePornDbCatalogue ThePornDbCatalogueOver(
         HttpClient http, string endpoint, string apiKey = WhisparrDouble.ApiKey)
@@ -37,5 +37,5 @@ internal static class TestProviderCatalogues
             http,
             new ProviderEndpointPort(Configured(endpoint, apiKey)),
             new ProviderPacer(),
-            NullLogger.Instance);
+            NullLogger<ThePornDbCatalogue>.Instance);
 }

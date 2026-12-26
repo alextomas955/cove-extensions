@@ -30,8 +30,7 @@ namespace WhisparrSync.Linking;
 /// its identity added, in the same folder. A link never overwrites, so no attempt replaces a file.
 /// </para>
 /// <para>
-/// Pure, and holds nothing: one arrival costs at most four link attempts and an identity read per
-/// name already held, whatever the item or the library holds.
+/// One arrival costs at most four link attempts, and one identity read for each name already held.
 /// </para>
 /// </remarks>
 internal static class ArrivalPlacementStep
@@ -45,15 +44,15 @@ internal static class ArrivalPlacementStep
     /// where it already is.
     /// </para>
     /// <para>
-    /// <paramref name="heldByTheItem"/> reads the file the item this delivery names currently
-    /// holds, and is asked only where the answer can change the destination.
+    /// <paramref name="heldByTheItem"/> is a file of the item this delivery names, null where it has none.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="arrivalPath"/> is blank.</exception>
-    internal static async Task<string?> PlaceAsync(
+    internal static string? Place(
         string arrivalPath,
         IReadOnlyList<string> coveRoots,
-        Func<CancellationToken, Task<string?>> heldByTheItem,
+        string? heldByTheItem,
+        FileRefusalLog refusals,
         CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(arrivalPath);
@@ -64,14 +63,13 @@ internal static class ArrivalPlacementStep
         }
 
         var name = PathText.LeafOf(arrivalPath);
-        var beside = await BesideTheItemsOwnFileAsync(heldByTheItem, coveRoots, name, ct)
-            .ConfigureAwait(false);
+        var beside = BesideTheItemsOwnFile(heldByTheItem, coveRoots, name);
 
         foreach (var destination in Destinations(beside, PathText.CandidateUnder(coveRoot, name)))
         {
             ct.ThrowIfCancellationRequested();
 
-            var attempt = Attempt(arrivalPath, destination);
+            var attempt = Attempt(arrivalPath, destination, refusals);
             if (attempt is Placement.Placed)
             {
                 return destination;
@@ -93,7 +91,7 @@ internal static class ArrivalPlacementStep
                 return null;
             }
 
-            switch (Attempt(arrivalPath, distinct))
+            switch (Attempt(arrivalPath, distinct, refusals))
             {
                 case Placement.Placed:
                     return distinct;
@@ -119,8 +117,8 @@ internal static class ArrivalPlacementStep
     }
 
     // A name already holding the arrival's own bytes is this delivery arriving a second time.
-    private static Placement Attempt(string arrivalPath, string destination)
-        => TreeLinkPort.Link(arrivalPath, destination) switch
+    private static Placement Attempt(string arrivalPath, string destination, FileRefusalLog refusals)
+        => TreeLinkPort.Link(arrivalPath, destination, refusals) switch
         {
             LinkOutcome.Linked => Placement.Placed,
             LinkOutcome.NameAlreadyThere => HoldsTheSameFile(arrivalPath, destination)
@@ -140,19 +138,13 @@ internal static class ArrivalPlacementStep
     // Where the reader already keeps this item, which is where they would look for another of its
     // files. An item whose own file is itself inside a tree is passed over: placing beside it would
     // leave the arrival where no rescan can reach it, which is the state this step exists to end.
-    private static async Task<string?> BesideTheItemsOwnFileAsync(
-        Func<CancellationToken, Task<string?>> heldByTheItem,
-        IReadOnlyList<string> coveRoots,
-        string name,
-        CancellationToken ct)
-    {
-        var held = await heldByTheItem(ct).ConfigureAwait(false);
-        return string.IsNullOrWhiteSpace(held)
+    private static string? BesideTheItemsOwnFile(
+        string? held, IReadOnlyList<string> coveRoots, string name)
+        => string.IsNullOrWhiteSpace(held)
             || TreePathGuard.IsInsideATree(held, coveRoots)
             || PathText.FolderOf(held) is not { } folder
                 ? null
                 : PathText.CandidateUnder(folder, name);
-    }
 
     private static bool HoldsTheSameFile(string arrivalPath, string destination)
         => TreeLinkPort.Identify(arrivalPath) is { } arrival

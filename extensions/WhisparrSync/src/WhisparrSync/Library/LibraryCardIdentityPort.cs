@@ -2,22 +2,14 @@ using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
-using WhisparrSync.Options;
 
 namespace WhisparrSync.Library;
 
 /// <summary>One card's Cove id beside the identifier the connected instance is given for it.</summary>
 internal readonly record struct LibraryCardIdentity(int CoveId, string RemoteId);
 
-/// <summary>One file Cove added, the video it belongs to, and when Cove added it.</summary>
-/// <remarks>A null <c>VideoId</c> is a file that belongs to no video.</remarks>
-internal readonly record struct AddedVideoFile(int FileId, int? VideoId, DateTimeOffset AddedAtUtc);
-
 /// <summary>Where one library file is: its folder and its full path.</summary>
 internal readonly record struct LibraryFilePlace(string Folder, string Path);
-
-/// <summary>One of Cove's video identifier rows, and the video it names.</summary>
-internal readonly record struct IdentifierRow(int RowId, int VideoId);
 
 /// <summary>What one scene is known by on the connected instance, or why it is known by nothing.</summary>
 /// <remarks>
@@ -129,8 +121,13 @@ internal sealed class LibraryCardIdentityPort(DbContext db)
         => db.Set<VideoFile>()
             .AsNoTracking()
             .Where(file => file.VideoId == coveId)
+            .Join(
+                db.Set<Folder>(),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, folder) => new { file.Path, Folder = folder.Path })
             .OrderBy(file => file.Path)
-            .Select(file => file.ParentFolder!.Path)
+            .Select(file => file.Folder)
             .FirstOrDefaultAsync(ct);
 
     /// <summary>
@@ -141,83 +138,12 @@ internal sealed class LibraryCardIdentityPort(DbContext db)
         => db.Set<VideoFile>()
             .AsNoTracking()
             .Where(file => file.Id == fileId && file.VideoId == coveId)
-            .Select(file => (LibraryFilePlace?)new LibraryFilePlace(file.ParentFolder!.Path, file.Path))
+            .Join(
+                db.Set<Folder>(),
+                file => file.ParentFolderId,
+                folder => folder.Id,
+                (file, folder) => (LibraryFilePlace?)new LibraryFilePlace(folder.Path, file.Path))
             .FirstOrDefaultAsync(ct);
-
-    /// <summary>
-    /// At most <paramref name="take"/> of the video files Cove added after <paramref name="after"/>,
-    /// oldest first, and by file id among files added at the same instant.
-    /// </summary>
-    /// <remarks>
-    /// One page, so what it materializes is bounded by <paramref name="take"/> whatever the library
-    /// holds. A caller reads the next page after the last answered file, which answers each file
-    /// once even where files added at one instant straddle two pages.
-    /// </remarks>
-    // Cove stamps the instant in UTC. A provider that reads it back with no kind gets it marked as
-    // UTC rather than shifted by the server's local offset.
-    public async Task<IReadOnlyList<AddedVideoFile>> FilesAddedAfterAsync(
-        LinkAfterScanMark after, int take, CancellationToken ct)
-    {
-        var since = after.AddedAtUtc.UtcDateTime;
-        var afterId = after.FileId;
-        var added = await db.Set<VideoFile>()
-            .AsNoTracking()
-            .Where(file => file.CreatedAt > since || (file.CreatedAt == since && file.Id > afterId))
-            .OrderBy(file => file.CreatedAt)
-            .ThenBy(file => file.Id)
-            .Take(take)
-            .Select(file => new { file.Id, file.VideoId, file.CreatedAt })
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        return [.. added.Select(file => new AddedVideoFile(
-            file.Id,
-            file.VideoId,
-            new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc))))];
-    }
-
-    /// <summary>The last of Cove's video identifier rows, 0 where it holds none.</summary>
-    public async Task<int> LastIdentifierRowAsync(CancellationToken ct)
-        => await db.Set<VideoRemoteId>()
-            .MaxAsync(row => (int?)row.Id, ct)
-            .ConfigureAwait(false) ?? 0;
-
-    /// <summary>
-    /// At most <paramref name="take"/> of the video identifier rows after <paramref name="mark"/>'s
-    /// row and up to <paramref name="throughRow"/>, of any metadata source, whose video holds a file
-    /// Cove added after the setting was turned on. In the order Cove numbered them.
-    /// </summary>
-    /// <remarks>
-    /// One page, bounded by <paramref name="take"/>. Empty where the mark holds no row yet.
-    /// </remarks>
-    public async Task<IReadOnlyList<IdentifierRow>> IdentifierRowsAfterAsync(
-        LinkAfterScanMark mark, int throughRow, int take, CancellationToken ct)
-        => await IdentifiedAfter(mark)
-            .Where(row => row.Id <= throughRow)
-            .OrderBy(row => row.Id)
-            .Take(take)
-            .Select(row => new IdentifierRow(row.Id, row.VideoId))
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-    /// <summary>
-    /// Whether one of those rows after <paramref name="mark"/>'s row names the video
-    /// <paramref name="coveId"/>.
-    /// </summary>
-    public Task<bool> IdentifiedAfterAsync(LinkAfterScanMark mark, int coveId, CancellationToken ct)
-        => IdentifiedAfter(mark).AnyAsync(row => row.VideoId == coveId, ct);
-
-    private IQueryable<VideoRemoteId> IdentifiedAfter(LinkAfterScanMark mark)
-    {
-        var afterRow = mark.IdentifiedAfterRow;
-        var since = mark.SinceUtc.UtcDateTime;
-        var files = db.Set<VideoFile>();
-
-        return db.Set<VideoRemoteId>()
-            .AsNoTracking()
-            .Where(row => row.Id > afterRow
-                && files.Any(file => file.VideoId == row.VideoId && file.CreatedAt > since));
-    }
 
     // The distinct identifiers each video carries in the namespace, so a caller can tell a video
     // named by nothing from one named by several.

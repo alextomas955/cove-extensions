@@ -25,7 +25,7 @@ const FORBIDDEN_ANYWHERE = [
   "older version",
 ];
 
-const NAMES = { provider: "the source", entity: "the entity" };
+const NAMES = { provider: "the source", kind: "studio", entity: "the entity" } as const;
 
 // Every string constant each copy module exports, and the reasons of the Missing tab's grid with
 // their names filled in. The other sentence-building functions are skipped. A new copy module is
@@ -40,9 +40,7 @@ const CONSTANTS: [string, string][] = Object.entries({
   ...monitoringCopy,
   ...sceneCopy,
   ...settingsCopy,
-}).flatMap(([name, value]) =>
-  typeof value === "string" ? [[name, value] as [string, string]] : [],
-);
+}).flatMap<[string, string]>(([name, value]) => (typeof value === "string" ? [[name, value]] : []));
 
 function contains(sentence: string, phrase: string): boolean {
   return new RegExp(`\\b${phrase}`, "i").test(sentence);

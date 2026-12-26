@@ -235,7 +235,7 @@ public enum RenamingActionOutcome
     Refused,
 }
 
-public sealed record RenamingActionRequest(RenamingAction Action);
+public sealed record RenamingActionRequest([property: JsonRequired] RenamingAction Action);
 
 /// <summary>The outcome, and what Cove records about Whisparr's naming after it.</summary>
 public sealed record RenamingActionResult(
@@ -267,6 +267,6 @@ public enum SettingChangeOutcome
     Refused,
 }
 
-public sealed record SetupSettingRequest(SetupSetting Setting);
+public sealed record SetupSettingRequest([property: JsonRequired] SetupSetting Setting);
 
 public sealed record SetupSettingResult(SettingChangeOutcome Outcome);

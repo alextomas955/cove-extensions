@@ -24,7 +24,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2102, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a callback registration on Whisparr answered {WriteStatus} and the notification read back differently")]
+        Message = "[WhisparrSync] a callback registration on Whisparr answered {WriteStatus} and was not confirmed")]
     internal static partial void CallbackRegistrationDidNotTake(
         ILogger logger,
         int writeStatus);
@@ -139,7 +139,7 @@ internal static partial class WhisparrSyncLog
     [LoggerMessage(
         EventId = 2126, Level = LogLevel.Warning,
         Message = "[WhisparrSync] an answer from {Host} is in a character set this extension does not know; its body was not read")]
-    internal static partial void CharacterSetUnknown(ILogger logger, string host);
+    internal static partial void CharacterSetUnknown(ILogger logger, string? host);
 
     [LoggerMessage(
         EventId = 2152, Level = LogLevel.Warning,
@@ -198,11 +198,6 @@ internal static partial class WhisparrSyncLog
     internal static partial void ProviderAnswerNotJson(ILogger logger, string provider);
 
     [LoggerMessage(
-        EventId = 2123, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] a catalogue read was contained ({Failure}); the page states it could not be read")]
-    internal static partial void CatalogueReadContained(ILogger logger, string failure);
-
-    [LoggerMessage(
         EventId = 2139, Level = LogLevel.Warning,
         Message = "[WhisparrSync] a notification answer from Whisparr with status {Status} was not JSON")]
     internal static partial void NotificationAnswerUnreadable(ILogger logger, int? status);
@@ -210,7 +205,7 @@ internal static partial class WhisparrSyncLog
     [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
         Message = "[WhisparrSync] Reflect owned for one {Kind} ended: {Linked} linked, {FilesAttached} recorded by Whisparr, {FilesRefused} not recorded, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
-    internal static partial void ReflectOwnedEnded(
+    internal static partial void LinkingEnded(
         ILogger logger,
         WhisparrEntityKind kind,
         int linked,
@@ -261,6 +256,11 @@ internal static partial class WhisparrSyncLog
         EventId = 2160, Level = LogLevel.Warning,
         Message = "[WhisparrSync] checking that Whisparr can still reach Cove failed; the next catch-up pass tries again")]
     internal static partial void CallbackRepairFaulted(ILogger logger, Exception failure);
+
+    [LoggerMessage(
+        EventId = 2170, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the file system refused {Act} in {Folder}: {Cause}")]
+    internal static partial void FileSystemRefused(ILogger logger, string act, string? folder, string cause);
 
     // Type names rather than Exception.Message, which can quote a filesystem path or a configured
     // address. A type name is chosen by whoever wrote the throw, so no part of it comes from a

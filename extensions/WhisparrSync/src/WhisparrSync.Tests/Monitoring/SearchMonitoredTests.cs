@@ -99,7 +99,9 @@ public sealed class SearchMonitoredTests
 
         Assert.Equal(
             [WhisparrSyncHost.Unit(1, JobUnitOutcome.Failed, MonitorRefusalKind.InstanceRefused)], progress.Units);
-        Assert.Equal("Nothing was searched. 1 studio failed.", progress.Summaries[^1]);
+        Assert.Equal(
+            "Nothing was searched. Whisparr refused the studio. The reason is in Whisparr's System → Log Files.",
+            progress.Summaries[^1]);
         Assert.Equal(JobStatus.Failed, host.Jobs.GetAllJobs()[^1].Status);
     }
 
