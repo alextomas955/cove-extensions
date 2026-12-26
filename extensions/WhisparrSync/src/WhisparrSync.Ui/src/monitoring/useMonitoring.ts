@@ -4,7 +4,7 @@
  * Loading, answered and failed stay distinct all the way through, because a control that is still
  * reading must never paint the state it does not have yet.
  */
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddAllMissing,
@@ -23,8 +23,8 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
-import { followRunOptions } from "../common/lib/runCompletion";
-import { followedRun, type FollowedRun } from "../common/lib/runReport";
+import { followedRun, type Run } from "../common/lib/run";
+import { followRunOptions, whenFollowedRunEnds } from "../common/lib/runCompletion";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
@@ -50,7 +50,7 @@ export interface Monitoring {
    */
   readonly press: MonitorPress;
   /** The background run the last action started, or null where it started none. */
-  readonly run: FollowedRun | null;
+  readonly run: Run | null;
   /**
    * Carries out one verb for this entity and then reads the state back.
    *
@@ -103,6 +103,11 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     mutationFn: async ({ verb, scope }: MonitorAction): Promise<MonitorActionAnswer> =>
       (await MONITOR_ACTIONS[verb]({ kind, coveId }, { scope })).data,
     meta: OWN_FEEDBACK,
+    // The run changes what the entity's read and its Missing tab answer, and it ends long after the
+    // answer that started it.
+    onSuccess: ({ jobId }) => {
+      if (jobId != null) whenFollowedRunEnds(queryClient, jobId, markStale);
+    },
     // After a failure too: the change can reach Whisparr and its answer not reach the browser.
     onSettled: markStale,
     onError: rereadSetup,
@@ -111,13 +116,6 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const jobId = mutation.data?.jobId ?? null;
   const status = useQuery(followRunOptions(jobId));
   const run = followedRun(jobId, status);
-
-  // The run changes what the entity's read and its Missing tab answer, and it ends long after the
-  // answer that started it. A follow that failed says nothing about the run, which can have ended.
-  const runEnded = run?.state === "ended";
-  useEffect(() => {
-    if (runEnded) markStale();
-  }, [runEnded, markStale]);
 
   const setupAgain = useSetupReadAgain();
 

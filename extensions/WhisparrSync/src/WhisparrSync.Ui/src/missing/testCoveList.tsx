@@ -1,0 +1,146 @@
+/**
+ * The parts of Cove's shared module that the Missing tab draws. A test hands this module to
+ * `vi.mock("@cove/runtime/components")`.
+ */
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type * as Host from "@cove/runtime/components";
+import { vi } from "vitest";
+
+export const { ConfirmDialog } = await vi.importActual<typeof Host>("@cove/runtime/components");
+
+export const CoverImage = () => null;
+
+export const navigateToUrl = () => true;
+
+export const EntityCardGrid = ({ children }: { children: ReactNode }) => children;
+
+// Cove's list page as far as this tab depends on it: the count or what stands in for it, the search,
+// the sort, one Remove button per filter in force, the operations, the selection bar, the page
+// numbers, and nothing in place of the list while it loads and after it failed. A list that got
+// shorter is moved to its last page. No page is turned while the count is pending.
+export const ListPage: typeof Host.ListPage = ({
+  title,
+  filter,
+  onFilterChange,
+  totalCount,
+  isLoading = false,
+  summaryLoading = false,
+  totalCountPending = false,
+  error,
+  children,
+  sortOptions = [],
+  criteriaDefinitions = [],
+  objectFilter = {},
+  onObjectFilterChange,
+  selectedIds = new Set(),
+  onSelectAll,
+  onInvertSelection,
+  onSelectNone,
+  selectAllLabel,
+  selectionActions,
+  selectionMetadata,
+  renderOperations,
+}) => {
+  const { page = 1, perPage = 1 } = filter;
+  const lastPage = Math.max(1, Math.ceil(totalCount / perPage));
+  const settled = !isLoading && error == null;
+  useEffect(() => {
+    if (settled && !totalCountPending && page > lastPage)
+      onFilterChange({ ...filter, page: lastPage });
+  });
+
+  return (
+    <section aria-label={title}>
+      <span>
+        {isLoading || summaryLoading
+          ? "Loading…"
+          : settled
+            ? `${String(totalCount)} in all`
+            : "Unavailable"}
+      </span>
+      <input
+        aria-label="Search list"
+        defaultValue={filter.q}
+        onBlur={(event) => {
+          onFilterChange({ ...filter, q: event.target.value || undefined, page: 1 });
+        }}
+      />
+      <select
+        aria-label="Primary sort"
+        value={filter.sort}
+        onChange={(event) => {
+          onFilterChange({ ...filter, sort: event.target.value, page: 1 });
+        }}
+      >
+        {sortOptions.map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {criteriaDefinitions
+        .filter(({ filterKey }) => filterKey in objectFilter)
+        .map(({ filterKey, label }) => (
+          <button
+            key={filterKey}
+            type="button"
+            aria-label={`Remove filter: ${label}`}
+            onClick={() => {
+              // Cove reports a filter change and then a move to the first page, as two calls.
+              onObjectFilterChange?.(
+                Object.fromEntries(
+                  Object.entries(objectFilter).filter(([key]) => key !== filterKey),
+                ),
+              );
+              onFilterChange({ ...filter, page: 1 });
+            }}
+          />
+        ))}
+      {renderOperations?.()}
+      {selectedIds.size === 0 ? null : (
+        <div role="group" aria-label="Selection actions">
+          <span>{selectedIds.size} selected</span>
+          {selectionMetadata}
+          <button type="button" onClick={onSelectAll}>
+            {selectAllLabel}
+          </button>
+          <button type="button" onClick={onInvertSelection}>
+            Invert
+          </button>
+          <button type="button" onClick={onSelectNone}>
+            Deselect all
+          </button>
+          {selectionActions}
+        </div>
+      )}
+      {settled && lastPage > 1 ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (!totalCountPending) onFilterChange({ ...filter, page: page + 1 });
+          }}
+        >
+          Next page
+        </button>
+      ) : null}
+      {settled ? children : null}
+    </section>
+  );
+};
+
+// A tick and a clear. Cove's own range selection is not modelled.
+export function useMultiSelect() {
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  return {
+    selectedIds,
+    toggle: (id: string) => {
+      setSelectedIds(new Set([...selectedIds, id]));
+    },
+    selectIds: useCallback((ids: Iterable<string>) => {
+      setSelectedIds(new Set(ids));
+    }, []),
+    selectNone: useCallback(() => {
+      setSelectedIds(new Set());
+    }, []),
+  };
+}

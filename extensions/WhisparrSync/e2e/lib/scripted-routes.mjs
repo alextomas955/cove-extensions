@@ -6,7 +6,8 @@ import { extensionRoute } from "./contract.mjs";
 /** @import { AnswerOf, Method } from "../../src/WhisparrSync.Ui/src/common/lib/testRoutes.ts" */
 
 /**
- * Answers every `method` request the page sends to `path` with what `answer` gives.
+ * Answers every `method` request the page sends to `path` with what `answer` gives. An answer that
+ * is a promise leaves the request waiting until it settles.
  *
  * @template {Method} M
  * @template {string} Route

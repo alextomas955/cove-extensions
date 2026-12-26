@@ -13,7 +13,7 @@ import {
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/pressLogic";
-import type { FollowedRun } from "../common/lib/runReport";
+import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
@@ -126,7 +126,7 @@ export function controlNotice(
     readonly kind: WhisparrEntityKind;
     readonly view: EntityMonitoringView | null;
     readonly menuReason: MenuReason | null;
-    readonly run: FollowedRun | null;
+    readonly run: Run | null;
   },
 ): Outcome | null {
   switch (press.kind) {
@@ -159,7 +159,7 @@ function answeredNotice(
   verb: MonitorActionRoute,
   answer: MonitorActionAnswer,
   about: { readonly kind: WhisparrEntityKind; readonly source: EntityMonitoringView["source"] },
-  run: FollowedRun | null,
+  run: Run | null,
 ): Outcome | null {
   const refused = describeMonitorRefusal(answer, about, "action");
   if (refused !== null) return { mark: "problem", sentence: refused };
@@ -176,17 +176,14 @@ function answeredNotice(
   }
 
   const result = directResult(verb, answer, about.kind);
-  const endedInAProblem = run?.state === "ended" && run.tone !== "info";
-  if (result !== null && !endedInAProblem) return { mark: "done", sentence: result };
-
-  switch (run?.state) {
-    case undefined:
-      return null;
-    case "pending":
-      return { mark: "busy", sentence: RUN_IS_WAITING };
-    case "running":
-      return { mark: "busy", sentence: RUN_IS_RUNNING };
-    case "ended":
-      return { mark: run.tone === "info" ? "info" : "problem", sentence: run.line };
+  if (run === null || run.kind === "underWay") {
+    if (result !== null) return { mark: "done", sentence: result };
+    return run === null
+      ? null
+      : { mark: "busy", sentence: run.queued ? RUN_IS_WAITING : RUN_IS_RUNNING };
   }
+  if (problemIn(run) !== null) return { mark: "problem", sentence: run.line };
+  return result === null
+    ? { mark: "info", sentence: run.line }
+    : { mark: "done", sentence: result };
 }

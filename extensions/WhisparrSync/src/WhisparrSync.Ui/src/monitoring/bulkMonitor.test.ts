@@ -399,9 +399,19 @@ test.each([
   },
 );
 
-test("a search over every selected entity says that it started", async () => {
-  const line = "Whisparr is searching for the monitored scenes of 2 studios.";
-  onRoute("GET", jobStatusRoute(), jobEnded({ summary: line }));
+test.each<[string, Partial<BulkJobStatus>, string]>([
+  [
+    "over every selected entity says that it started",
+    { summary: "Whisparr is searching for the monitored scenes of 2 studios." },
+    "Whisparr is searching for the monitored scenes of 2 studios.",
+  ],
+  [
+    "that was cancelled says that Whisparr can still start it",
+    { status: "cancelled" },
+    "The job was cancelled. Whisparr can still start the search.",
+  ],
+])("a search %s", async (_named, ended, line) => {
+  onRoute("GET", jobStatusRoute(), jobEnded(ended));
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7, 8]);

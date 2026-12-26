@@ -7,7 +7,7 @@ import {
   watchFromAsk,
   type ArrivalWatch,
   type EntityCatalogueReading,
-} from "./missingIngestLogic";
+} from "./catalogueGapLogic";
 
 function figures(instanceCatalogueCount: number, providerCatalogueCount: number | null) {
   return { refusal: "none", instanceCatalogueCount, providerCatalogueCount } as const;

@@ -7,19 +7,22 @@ import {
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
-  MISSING_SCENE_IS_EXCLUDED,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   NO_ROOT_FOLDER_FOR_THE_PATH,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
-  SEARCH_WITH_NO_ENTRY,
 } from "../common/ui/copy";
+import type { Press } from "../common/lib/pressLogic";
+import type { StatusOutcome } from "../common/ui/OutcomeLine";
 import type {
+  MissingBulkVerb,
   MissingCard,
   MissingPerformerChip,
+  MissingSceneActionResult,
   MissingSceneState,
   SceneRefusalKind,
 } from "../wire";
+import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
 /** Performers beyond this become a count. */
 const PERFORMER_CHIP_LIMIT = 4;
@@ -39,54 +42,24 @@ export interface CardRows {
   readonly description: string | null;
 }
 
-export type CardVerb = "monitor" | "unmonitor" | "search";
-
-/**
- * What one card's action row is doing, and what its last press produced. No answer and a refusal
- * are two fields, because a reader acts differently on the two. Neither carries a word the
- * instance sent back.
- */
-export interface CardActionState {
-  readonly inFlight: CardVerb | null;
-  /**
-   * The state the pill draws until the next read lands, or null to draw the read one: either what
-   * an unsettled press claims or what the instance answered it.
-   */
-  readonly optimistic: MissingSceneState | null;
-  readonly refusal: SceneRefusalKind | null;
-  /** The stored quality profile the refusal names, or null where it names none. */
-  readonly goneQualityProfile: string | null;
-  /** The library path the refusal names, or null where it names none. */
-  readonly libraryPath: string | null;
-  /** The last press produced no answer at all. */
-  readonly failed: boolean;
-  /** What became of the search the last press sent, or null where it sent none. */
-  readonly search: "taken" | "notConfirmed" | null;
+/** The last press on one card's verbs. */
+export interface CardPress {
+  readonly press: Press<MissingBulkVerb, MissingSceneActionResult>;
+  /** The page was read after the press was answered, so the card draws the state of that read. */
+  readonly readSince: boolean;
 }
 
-export const CARD_ACTION_AT_REST: CardActionState = {
-  inFlight: null,
-  optimistic: null,
-  refusal: null,
-  goneQualityProfile: null,
-  libraryPath: null,
-  failed: false,
+// The state that shows a verb took effect. A search leaves the state as it was.
+const ASKED_FOR: Record<MissingBulkVerb, MissingSceneState | null> = {
+  monitor: "monitored",
+  unmonitor: "unmonitored",
   search: null,
 };
-
-export interface CardLine {
-  readonly sentence: string;
-  /**
-   * Success for a search Whisparr took, warning for one Cove could not confirm, muted for another
-   * legitimate answer, error otherwise.
-   */
-  readonly kind: "error" | "warning" | "muted" | "success";
-}
 
 // Total by type, so a value added to the wire enum fails the typecheck here rather than falling
 // through to no line. Null is a kind that no card's verb is answered with. The muted answer reports
 // an absence, not the instance declining.
-const LINE_FOR: Record<SceneRefusalKind, CardLine | null> = {
+const LINE_FOR: Record<SceneRefusalKind, StatusOutcome | null> = {
   none: null,
   noInstanceConnected: null,
   callerMayNotReachThisScene: null,
@@ -112,24 +85,44 @@ const LINE_FOR: Record<SceneRefusalKind, CardLine | null> = {
   sceneIsAlreadyInThatState: null,
 };
 
-const LINE_FOR_A_SEARCH: Record<"taken" | "notConfirmed", CardLine> = {
-  taken: { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" },
-  notConfirmed: { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" },
-};
-
 /**
- * What is stated beneath one card's action row, or null when nothing is. A request that produced
- * no answer reads the same as one the server classified as having reached nothing.
+ * What is stated beneath one card's action row, or null when nothing is.
+ *
+ * @param onPage the state the page names. A press whose answer was lost and that this state shows as
+ *   made has nothing to say
  */
-export function cardActionLine(action: CardActionState): CardLine | null {
-  if (action.failed) {
-    return LINE_FOR.didNotReachWhisparr;
+export function cardPressLine(
+  card: CardPress | undefined,
+  onPage: MissingSceneState,
+): StatusOutcome | null {
+  switch (card?.press.kind) {
+    case undefined:
+    case "atRest":
+    case "inFlight":
+      return null;
+    case "unanswered":
+      return ASKED_FOR[card.press.sent] === onPage ? null : LINE_FOR.didNotReachWhisparr;
+    case "refused":
+      return LINE_FOR.didNotReachWhisparr;
+    case "answered":
+      return answeredLine(card.press.sent, card.press.answer, onPage);
   }
-  if (action.refusal !== null) {
-    const line = LINE_FOR[action.refusal];
-    return line === null ? null : { ...line, sentence: fillRefusal(line.sentence, action) };
+}
+
+function answeredLine(
+  verb: MissingBulkVerb,
+  answer: MissingSceneActionResult,
+  onPage: MissingSceneState,
+): StatusOutcome | null {
+  if (answer.refusal === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
+  if (answer.refusal !== "none") {
+    const line = LINE_FOR[answer.refusal];
+    return line === null ? null : { ...line, sentence: fillRefusal(line.sentence, answer) };
   }
-  return action.search === null ? null : LINE_FOR_A_SEARCH[action.search];
+  if (verb !== "search") return null;
+  return answer.searchIsWithWhisparr
+    ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, kind: "success" }
+    : { sentence: SCENE_SEARCH_NOT_CONFIRMED, kind: "warning" };
 }
 
 /**
@@ -141,18 +134,27 @@ export function cardActionLine(action: CardActionState): CardLine | null {
  */
 export function monitorToggleVerb(
   displayed: MissingSceneState,
-  action: CardActionState,
+  card: CardPress | undefined,
 ): "monitor" | "unmonitor" {
-  if (action.inFlight === "monitor" || action.inFlight === "unmonitor") return action.inFlight;
+  const sent = card?.press.kind === "inFlight" ? card.press.sent : null;
+  if (sent === "monitor" || sent === "unmonitor") return sent;
   return displayed === "monitored" ? "unmonitor" : "monitor";
 }
 
-/** The optimistic value while a press is unsettled, and the answered state otherwise. */
+/**
+ * The state the card draws: what its press asks for until the answer, then what the answer names
+ * until the page is read again, and what the page names otherwise.
+ *
+ * A search that found no entry draws the scene as not added. No other refusal changes the state.
+ */
 export function displayedState(
-  answered: MissingSceneState,
-  action: CardActionState,
+  onPage: MissingSceneState,
+  card: CardPress | undefined,
 ): MissingSceneState {
-  return action.optimistic ?? answered;
+  if (card?.press.kind === "inFlight") return ASKED_FOR[card.press.sent] ?? onPage;
+  if (card?.press.kind !== "answered" || card.readSince) return onPage;
+  const { refusal, state } = card.press.answer;
+  return refusal === "none" || refusal === "whisparrHasNoEntryForScene" ? state : onPage;
 }
 
 export function visiblePerformerChips(

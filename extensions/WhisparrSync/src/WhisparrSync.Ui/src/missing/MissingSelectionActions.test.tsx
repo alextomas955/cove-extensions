@@ -2,14 +2,13 @@
 // The bar's verbs are the same verbs the entity menu and the batch overlay offer, so they draw the
 // shared table's marks.
 import { afterEach, expect, test } from "vitest";
-import { useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { MissingSelectionActions } from "./MissingSelectionActions";
-import type { SelectionOutcome } from "./missingSelectionLogic";
+import type { MissingRun } from "./missingRunLogic";
 
 afterEach(cleanup);
 
@@ -25,12 +24,12 @@ function actionsOver({
   setupReason = null,
   onSend = () => undefined,
   selectedCount = 1,
-}: Partial<Pick<ActionsProps, "setupReason" | "onSend" | "selectedCount">> = {}) {
+  running = null,
+}: Partial<ActionsProps> = {}) {
   render(
     <MissingSelectionActions
       selectedCount={selectedCount}
-      outcome={{ kind: "atRest" }}
-      runUnderWay={false}
+      running={running}
       onSend={onSend}
       setupReason={setupReason}
     />,
@@ -62,35 +61,33 @@ test("the bar draws the unmonitor verb's own mark", () => {
 });
 
 // Every verb waits on the run, but a spinner on all three reads as three runs.
-test("only the verb that was pressed spins while its run is under way", async () => {
-  const user = userEvent.setup();
+test.each<[string, MissingRun, readonly string[]]>([
+  [
+    "the ticked scenes spins only the verb that was pressed",
+    { kind: "scenes", verb: "monitor", providerSceneIds: ["scene-a"] },
+    [VERB_LABEL.monitor],
+  ],
+  [
+    "the whole list, which was not started here, spins none",
+    { kind: "everything", verb: "monitor", narrowing: { q: "", filters: {} } },
+    [],
+  ],
+])("a run over %s", (_, running, spinning) => {
+  actionsOver({ running });
 
-  function Harness() {
-    const [outcome, setOutcome] = useState<SelectionOutcome>({ kind: "atRest" });
-    return (
-      <MissingSelectionActions
-        selectedCount={1}
-        outcome={outcome}
-        runUnderWay={false}
-        onSend={() => {
-          setOutcome({ kind: "inFlight" });
-        }}
-        setupReason={null}
-      />
-    );
-  }
-
-  render(<Harness />);
-  const before = markIn(screen.getByRole("button", { name: VERB_LABEL.monitor }));
-  await user.click(screen.getByRole("button", { name: VERB_LABEL.monitor }));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: VERB_LABEL.monitor }),
-  );
-
-  const waiting = (label: string) =>
-    screen.getByRole("button", { name: `${label}. ${WAITING_FOR_WHISPARR}` });
-  expect(markIn(waiting(VERB_LABEL.monitor))).not.toBe(before);
-  expect(markIn(waiting(VERB_LABEL.unmonitor))).toBe(tableMark("unmonitor"));
+  const marks = [VERB_LABEL.monitor, VERB_LABEL.unmonitor].map((label) => [
+    label,
+    markIn(screen.getByRole("button", { name: `${label}. ${WAITING_FOR_WHISPARR}` })),
+  ]);
+  expect(marks).toEqual([
+    [
+      VERB_LABEL.monitor,
+      spinning.length === 0
+        ? tableMark("monitor")
+        : expect.not.stringMatching(tableMark("monitor")),
+    ],
+    [VERB_LABEL.unmonitor, tableMark("unmonitor")],
+  ]);
 });
 
 // The two verbs that download state what they cost before anything is sent.

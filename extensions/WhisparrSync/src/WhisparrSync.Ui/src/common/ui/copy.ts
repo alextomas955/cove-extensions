@@ -3,7 +3,6 @@ import type {
   LibraryCardKind,
   MetadataSource,
   SceneBatchVerb,
-  SceneDownload,
   SceneDownloadStage,
   SetupCheckKind,
   SetupFailureReason,
@@ -85,6 +84,9 @@ export const RUN_DID_NOT_FINISH =
 /** A job that was cancelled before it reported anything. */
 export const RUN_WAS_CANCELLED = "The job was cancelled.";
 
+/** The same for a job that only searches. Whisparr keeps a search that Cove has already sent. */
+export const SEARCH_RUN_WAS_CANCELLED = `${RUN_WAS_CANCELLED} Whisparr can still start the search.`;
+
 /** A job whose status Cove no longer answers for. It can still run. */
 export const RUN_RESULT_NOT_READ =
   "Cove could not read the job's result. Check Settings → Operations → Jobs.";
@@ -104,9 +106,6 @@ export const RUN_WAS_NOT_STARTED = "Cove could not start the job. Try again.";
 
 /** The overlay's way out when there is nothing to choose between. */
 export const BULK_CLOSE = "Close";
-
-/** Re-checks the catalogue against the provider and the connected instance. */
-export const ACTION_REFRESH = "Refresh";
 
 /** What the panel states over a selection larger than any row may act on. */
 export function tooManySelected(kind: LibraryCardKind, max: number) {
@@ -264,16 +263,6 @@ export const WHISPARR_REFUSED_THE_READ =
 export const INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ =
   "Whisparr's answer is too large for Cove to read. Reload the page.";
 
-/**
- * A search asked for on an entity Whisparr does not hold. A true statement, not a failure, so it
- * renders differently from a failed request.
- */
-export const SEARCH_WITH_NO_ENTRY = "Monitor this scene first.";
-
-/** A missing scene on Whisparr's exclusion list. The Missing tab has no control that removes one. */
-export const MISSING_SCENE_IS_EXCLUDED =
-  "This scene is excluded in Whisparr. Remove its exclusion there first.";
-
 /** The text of a heading that names Whisparr, beside the product's mark. */
 export const WHISPARR_LOGO_NAME = "Whisparr";
 
@@ -292,17 +281,6 @@ export const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   warning: "Download warning",
 };
 
-/**
- * Where one scene is in Whisparr's queue, such as "Downloading 45%".
- *
- * @param download the stage the server read, with the share of the file that has arrived where
- *   the stage has one
- */
-export function downloadLine(download: SceneDownload): string {
-  const stage = DOWNLOAD_STAGE[download.stage];
-  return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
-}
-
 /** What confirms a search, read back off the instance by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 
@@ -310,121 +288,8 @@ export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this sce
 export const SCENE_SEARCH_NOT_CONFIRMED =
   "Whisparr accepted the search, but Cove could not confirm it.";
 
-/** What a `{provider}` slot reads as before any page has answered. */
-export const THE_METADATA_SOURCE = "the metadata source";
-
-/** The step a Missing-tab failure ends on. The toolbar's Refresh reads the list again. */
-export const SELECT_REFRESH_TO_TRY_AGAIN = "Select Refresh to try again.";
-
-/** A missing-check whose provider did not answer. */
-export const PROVIDER_UNREACHABLE = `Cove could not reach {provider}. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
-
-/** The first read of the list failed and nothing is on screen. */
-export const MISSING_LIST_NOT_LOADED = `Cove could not read this list. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
-
-/** The list read was refused because the account lacks `videos.read`, which Refresh needs too. */
-export const MISSING_LIST_NEEDS_VIDEOS_VIEW =
-  "Your Cove account cannot read this list. It needs the Videos view permission.";
-
-/** Why Refresh is unavailable while the list is being read again. */
-export const MISSING_LIST_IS_BEING_READ = "Cove is reading the list.";
-
-/** A missing-check that succeeded and found nothing missing. Only for a check that did succeed. */
-export const NOTHING_MISSING = "You own every scene {provider} has for {entity}.";
-
-/** Nothing missing from a list Whisparr has stopped adding to short of the provider's count. */
-export const NOTHING_WHISPARR_LISTS_IS_MISSING = "You own every scene Whisparr has for {entity}.";
-
-/** Nothing missing from a list Whisparr's own exclusions took scenes out of. */
-export const NOTHING_MISSING_BUT_EXCLUDED =
-  "You own every scene Whisparr has for {entity}, except the ones on its Import List Exclusions.";
-
-/** An empty list for an entity the provider counts no scenes for. */
-export const SOURCE_LISTS_NO_SCENES =
-  '{provider} has no scenes for {entity}. Check the ID under "Remote IDs" in its Edit dialog.';
-
-/** An empty list while Whisparr lists none of the provider's scenes and its count stopped moving. */
-export const SCENES_NOT_ADDED_YET =
-  "Whisparr has not added the scenes {provider} has for {entity} yet. Select Refresh later.";
-
-/** An empty list for an entity Whisparr follows for new releases only. */
-export const ONLY_NEW_RELEASES_FOLLOWED =
-  "Whisparr monitors only new releases for {entity}. The older scenes are on its exclusion list. To get them, select the Whisparr button beside Edit, then select Monitor all scenes. Then remove the scenes in Whisparr's Settings → Import Lists → Import List Exclusions. Then select Refresh & Scan on the studio's page in Whisparr.";
-
-/** Said above the cards for the same entity, whose list never holds the older scenes. */
-export const ONLY_NEW_RELEASES_LISTED =
-  "Whisparr monitors only new releases for {entity}. Older scenes can be absent from this list.";
-
-/** Cove names no metadata source, so there is nothing to read a catalogue from. */
-export const NO_METADATA_PROVIDER_CONFIGURED =
-  "Add {provider} in Settings → Data Sources & Data → Metadata Servers.";
-
-/** The entity carries no identifier the provider issued, and its name matched nothing exactly. */
-export const NO_PROVIDER_ID_FOR_ENTITY =
-  'Cove has no {provider} ID for {entity}. Add it under "Remote IDs" in its Edit dialog.';
-
-/**
- * Whisparr holds no entry for the entity, so it lists no scenes under it. The surface offers the
- * add that makes the list exist.
- */
-export const ENTITY_NOT_IN_WHISPARR =
-  "Whisparr does not have {entity}. Add it to see which of its scenes you do not have.";
-
-/**
- * What the add offered beside that sentence does, stated before it is pressed. Not "every scene":
- * Whisparr adds no excluded scene, and its catalogue can stop short of the source's count.
- */
-export const ADD_TO_WHISPARR_TRACKS_ONLY =
-  "Whisparr adds {entity} and its scenes, and Cove links the files you already have. Nothing is monitored or downloaded.";
-
 /** What a Monitor all scenes row does, on every surface that offers it. */
 export const ALL_SCENES_DETAIL = "New and older scenes can download.";
-
-/** What heads the panel of ways the entity can be added. */
-export const ADD_TO_WHISPARR = "Add to Whisparr";
-
-/** The control that opens that panel. The ellipsis says nothing is sent on the press. */
-export const ADD_TO_WHISPARR_CHOOSE = "Add to Whisparr…";
-
-/** The row that adds the entity for its catalogue alone, named beside the two monitor scopes. */
-export const ADD_TO_WHISPARR_WITHOUT_MONITORING = "Add without monitoring";
-
-/** The control that asks Whisparr for the scenes of an entity it already has. */
-export const ADD_ALL_SCENES_TO_WHISPARR = "Add all scenes to Whisparr";
-
-/** Either control while its add is in flight. */
-export const ADDING_TO_WHISPARR = "Adding…";
-
-/** The instance was asked for the entity's scenes and nothing whole arrived. */
-export const WHISPARR_CATALOGUE_NOT_READ = `Cove could not read the scenes Whisparr has for {entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
-
-/** The instance listed more scenes for the entity than Cove reads at once. A retry answers the same. */
-export const WHISPARR_CATALOGUE_TOO_LARGE =
-  "Whisparr lists more scenes for {entity} than Cove can read, so Cove cannot show which are missing.";
-
-/**
- * The instance was asked which scenes it excludes and nothing whole arrived, so the list below
- * carries the scenes this reader excluded as well as the ones missing.
- */
-export const WHISPARR_EXCLUSIONS_NOT_READ = `Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. ${SELECT_REFRESH_TO_TRY_AGAIN}`;
-
-/** The instance declares no profile or no root, so no add could be composed. */
-export const WHISPARR_HOLDS_NO_ADD_DEFAULTS =
-  "Whisparr needs a quality profile and a root folder. Add them in Whisparr's Settings → Profiles and Whisparr's Settings → Media Management.";
-
-/** The add was sent and did not take, said on the control that sent it. */
-export const ADD_TO_WHISPARR_DID_NOT_TAKE =
-  "Whisparr did not add {entity}. Nothing was changed. Try again.";
-
-/** Whisparr took the change, and the read after it did not show the entity as monitored. */
-export const ADD_TO_WHISPARR_NOT_CONFIRMED =
-  "Whisparr accepted the change, but Cove could not confirm it. Reload the page.";
-
-/** A title search over the whole catalogue that matched nothing. Renders with a way to clear it. */
-export const NO_TITLES_MATCH = "No titles match that search.";
-
-/** A filtered catalogue that matched nothing. */
-export const NO_SCENES_MATCH_THESE_FILTERS = "No scenes match these filters.";
 
 /**
  * What a surface says while a run this browser started is still working through something.
@@ -446,75 +311,11 @@ export const nounOfCard = (kind: LibraryCardKind) => (kind === "video" ? "scene"
 /** The marker for an entity the instance could not be told which one it is, so was never asked. */
 export const MARKER_NOT_LINKED = "No usable ID";
 
-/** The name Cove's list page heads the catalogue tab's toolbar with. */
-export const MISSING_TITLE = "Missing";
-
-/** What stands in the empty search box. The search reads titles alone. */
-export const MISSING_SEARCH = "Search titles…";
-
-/** The name of the card control that ticks one scene, with the scene's title. */
-export function selectSceneName(title: string): string {
-  return `Select ${title}`;
-}
-
-/** The same control's name once the scene is ticked. */
-export function deselectSceneName(title: string): string {
-  return `Deselect ${title}`;
-}
-
-/** The control the empty state offers that puts the whole catalogue back. */
-export const MISSING_CLEAR_FILTERS = "Clear filters";
-
-/** The control it offers beside that one, which drops the title search alone. */
-export const MISSING_CLEAR_SEARCH = "Clear search";
-
-/** The two orderings the toolbar offers. Its own button sets the direction. */
-export const SORT_BY_RELEASE_DATE = "Release date";
-
-/** @see SORT_BY_RELEASE_DATE */
-export const SORT_BY_TITLE = "Title";
-
-/** The control that marks everything the source lists for the entity. */
-export const MISSING_MONITOR_ALL = "Monitor all listed";
-
-/** The control beside it that stops Whisparr wanting everything the list holds. */
-export const MISSING_UNMONITOR_ALL = "Unmonitor all listed";
-
-/** The selection bar's control that selects every card on the page. */
-export const SELECT_SHOWN = "Select shown";
-
-/**
- * What the card's Monitor and Unmonitor controls announce after their label, so one card's control
- * is told from the next.
- */
-export function sceneInWhisparrSuffix(title: string): string {
-  return `${title} in Whisparr`;
-}
-
-/** What the card's Search control announces after its label, under the same rule. */
-export function searchSceneSuffix(title: string): string {
-  return `for ${title}`;
-}
-
-/**
- * The name of the card link that opens one scene where its source shows it.
- *
- * @param provider the source the page was read from, or the generic name before it answers
- */
-export function openSceneName(title: string, provider: string): string {
-  return `Open ${title} at ${provider}`;
-}
-
 /** The off-screen text after a link that opens a new tab. */
 export const OPENS_IN_A_NEW_TAB = "(opens in a new tab)";
 
 /** The link that opens an item's own page in Whisparr's web interface, in a new tab. */
 export const OPEN_IN_WHISPARR = "Open in Whisparr";
-
-/** The name of the card link that opens one scene's page in Whisparr. */
-export function openInWhisparrName(title: string): string {
-  return `Open ${title} in Whisparr`;
-}
 
 /** A control's name while it is unavailable: the name first, then the reason. */
 export function nameWithReason(name: string, reason: string): string {
@@ -526,107 +327,6 @@ export function groupThousands(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/**
- * How far Whisparr's list for an entity falls short of the metadata source's.
- *
- * "about" is load-bearing: the second figure is the metadata source's own count of the catalogue,
- * not a promise about how many scenes Whisparr will end with.
- *
- * @param listed how many scenes Whisparr lists for the entity
- * @param counted how many the metadata source counts in the same catalogue
- */
-export function catalogueShortfall(listed: number, counted: number): string {
-  return listed === 0
-    ? `Whisparr has none of the about ${groupThousands(counted)} scenes for {entity}.`
-    : `Whisparr has ${groupThousands(listed)} of about ${groupThousands(counted)} scenes for {entity}.`;
-}
-
-/** What the tab states while Whisparr can still be adding the entity's scenes. */
-export function catalogueCanStillGrow(listed: number, counted: number): string {
-  return `${catalogueShortfall(listed, counted)} It can still be adding scenes. This list updates by itself.`;
-}
-
-/** Heads the notice over a list Whisparr is not adding the entity's other scenes to. */
-export const LIST_IS_INCOMPLETE = "This list is incomplete";
-
-/** The same heading where the metadata source gave no count to compare the list with. */
-export const LIST_CAN_BE_INCOMPLETE = "This list can be incomplete";
-
-/** What that notice states in place of the two figures, where the source gave no count. */
-export const WHISPARR_DOES_NOT_ADD_EVERY_SCENE =
-  "Whisparr is not set to add every scene for {entity}.";
-
-/** The step that notice ends on, for an account that can take it. */
-export const ADD_THEM_ALL = "Add them all to see what you are missing.";
-
-/** What the control in that notice does not do. */
-export const ADDING_SCENES_DOWNLOADS_NOTHING = "This does not monitor or download anything.";
-
-/** Heads the notice while Whisparr adds the entity's scenes. */
-export const WHISPARR_IS_ADDING_SCENES = "Whisparr is adding scenes";
-
-function scenesAddedSoFar(listed: number, expected: number | null): string {
-  if (expected !== null) {
-    return `${groupThousands(listed)} of about ${groupThousands(expected)} scenes`;
-  }
-  return counted(listed, "scene");
-}
-
-/**
- * How far the add has got.
- *
- * @param listed how many scenes Whisparr lists for the entity
- * @param counted how many the metadata source counts, or null where it gave no count
- */
-export function catalogueAddProgress(listed: number, counted: number | null): string {
-  return `Whisparr has ${scenesAddedSoFar(listed, counted)} for {entity} so far. This can take several minutes. The list updates by itself.`;
-}
-
-/** The videos of an entity that cannot be matched to a scene, for want of the source's ID. */
-interface UnmatchedVideos {
-  readonly count: number;
-  readonly total: number;
-}
-
-// "40 of your 153 videos have no {provider} ID".
-function videosWithoutAnId({ count, total }: UnmatchedVideos): string {
-  return `${groupThousands(count)} of your ${groupThousands(total)} ${total === 1 ? "video" : "videos"} ${count === 1 ? "has" : "have"} no {provider} ID`;
-}
-
-/** Why a scene the reader has can be on the list. */
-export function unmatchedVideosLine(videos: UnmatchedVideos): string {
-  return videos.count === 1
-    ? `${videosWithoutAnId(videos)}. Cove cannot match it, so it can show here as missing.`
-    : `${videosWithoutAnId(videos)}. Cove cannot match them, so some of them can show here as missing.`;
-}
-
-/** The link after that sentence, to the videos it counts. */
-export function showUnmatchedVideos(count: number): string {
-  return count === 1 ? "Show this video" : "Show these videos";
-}
-
-/**
- * What the same videos mean for monitoring the whole list.
- *
- * @param scenes how many scenes the list holds
- */
-export function canDownloadOwnedScenes(scenes: number, videos: UnmatchedVideos): string {
-  return `This can download ${scenes === 1 ? "a scene" : "scenes"} you already have, because ${videosWithoutAnId(videos)}.`;
-}
-
-/** The request did not take, said beside the control that sent it. */
-export const LIST_EVERY_SCENE_DID_NOT_TAKE = "Whisparr did not add the scenes. Try again.";
-
-/**
- * What the tab states once Whisparr has stopped adding scenes short of the source's count.
- *
- * @param listed how many scenes Whisparr lists for the entity
- * @param counted how many the metadata source counts in the same catalogue
- */
-export function catalogueStoppedShort(listed: number, counted: number): string {
-  return `${catalogueShortfall(listed, counted)} It does not add scenes that are on its Import List Exclusions.`;
-}
-
 /** How many scenes are ticked. */
 export function selectionCount(n: number): string {
   return n === 1 ? "1 selected" : `${String(n)} selected`;
@@ -635,11 +335,6 @@ export function selectionCount(n: number): string {
 /** The name the selection panel announces. Its visible header is the product's name alone. */
 export function selectionPanelName(n: number): string {
   return `Whisparr, ${selectionCount(n)}`;
-}
-
-/** How many entities a choice covers, or nothing where it covers one. */
-function entitiesCovered(n: number, kind: WhisparrEntityKind | "scene"): string[] {
-  return n === 1 ? [] : [`This covers ${String(n)} ${kind}s.`];
 }
 
 /** A count and what it counts, such as "12 scenes". The noun's plural only adds an "s". */
@@ -670,36 +365,6 @@ export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): 
 }
 
 /**
- * What the confirmation in front of the whole catalogue states.
- *
- * @param count how many scenes the list holds, across every page, without the owned and excluded
- *   ones, narrowed by the search and the filters in force
- */
-export function monitorAllConfirmation(count: number): string {
-  return count === 1
-    ? "Whisparr monitors the 1 scene in this list and downloads it when your indexers offer it."
-    : `Whisparr monitors all ${groupThousands(count)} scenes in this list, across every page, and downloads each one when your indexers offer it.`;
-}
-
-/**
- * What the confirmation in front of unmonitoring the whole list states.
- *
- * @param count how many scenes the list holds, across every page, narrowed by the search and the
- *   filters in force
- */
-export function unmonitorAllConfirmation(count: number): string {
-  return count === 1
-    ? "Whisparr stops monitoring the 1 scene in this list. Nothing is deleted."
-    : `Whisparr stops monitoring all ${groupThousands(count)} scenes in this list, across every page. Nothing is deleted.`;
-}
-
-/** Why the whole-catalogue control is unavailable: the list it would mark is empty. */
-export const MONITOR_ALL_HAS_NOTHING_TO_MARK = "This list has no scenes.";
-
-/** Why the same control is unavailable where the list read was refused, which also reads as size 0. */
-export const MONITOR_ALL_LIST_NOT_READ = "Cove could not read this list.";
-
-/**
  * What the confirmation in front of the narrower scope states.
  *
  * @param count how many studios the choice covers
@@ -708,22 +373,6 @@ export function newReleasesConfirmation(count: number): string {
   return [
     ...addsTheMissingOnes(count, "studio"),
     `New scenes download when your indexers offer them. Older scenes that Whisparr does not have go on its exclusion list, and ${SCOPE_ALL_SCENES} does not remove them. Older scenes that it already monitors can still download.`,
-  ].join(" ");
-}
-
-/** What the confirmation in front of a Missing-tab selection's search states. */
-export function missingSearchConfirmation(count: number): string {
-  return [
-    ...entitiesCovered(count, "scene"),
-    "Whisparr searches for each selected scene that it has and downloads what it finds. That uses indexer traffic and disk.",
-  ].join(" ");
-}
-
-/** What the confirmation in front of a Missing-tab selection's monitor states. */
-export function sceneMonitorConfirmation(count: number): string {
-  return [
-    ...entitiesCovered(count, "scene"),
-    "Whisparr monitors each one it has and downloads it when your indexers offer it.",
   ].join(" ");
 }
 

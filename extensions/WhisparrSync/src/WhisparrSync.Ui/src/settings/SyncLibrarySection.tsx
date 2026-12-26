@@ -9,6 +9,7 @@ import { useState, type ReactNode } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
 import type { SyncPreviewView } from "../wire";
+import { problemIn } from "../common/lib/run";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine, type StatusOutcome } from "../common/ui/OutcomeLine";
@@ -199,12 +200,12 @@ export function SyncLibrarySection({
 }
 
 /** How the last sync this page started came out, or null where it has nothing to say yet. */
-function syncOutcome({ press, runResult }: UseSyncLibrary): StatusOutcome | null {
+function syncOutcome({ press, run }: UseSyncLibrary): StatusOutcome | null {
   const notStarted = hasFailed(press) || (press.kind === "answered" && press.answer.jobId === null);
   if (notStarted) return { kind: "error", sentence: RUN_WAS_NOT_STARTED };
-  return runResult === null
+  return run === null || run.kind === "underWay"
     ? null
-    : { kind: runResult.kind, sentence: syncResultSentence(runResult.line) };
+    : { kind: problemIn(run) ?? "success", sentence: syncResultSentence(run.line) };
 }
 
 function AlsoMonitor({

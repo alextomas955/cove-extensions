@@ -11,6 +11,7 @@
  * itself when one of its scenes was added.
  */
 import type { EntityMonitoringView, MissingPageView } from "../wire";
+import type { ShortList } from "./missingCopy";
 
 /** What the entity's own monitoring read says about how Whisparr treats its catalogue. */
 export type EntityCatalogueReading = Pick<EntityMonitoringView, "scope" | "readsCatalogue">;
@@ -85,20 +86,28 @@ export function watchFromAsk(watch: ArrivalWatch | null, now: number): ArrivalWa
   return { listed: watch?.listed ?? 0, listedSince: now, asOf: now, settled: false, adding: true };
 }
 
-/** What the tab states while Whisparr's list can be short of the source's. */
-export interface CatalogueGap {
+/** What the tab states while Whisparr's list can be short of the source's, and why it is short. */
+export type CatalogueGap =
+  | OpenGap
+  /**
+   * `canStillGrow` is a count that has not been seen to move and has not held long enough to be
+   * final. `stopped` is a count that held, so the gap is scenes Whisparr will not list. It is never
+   * answered at zero: Whisparr excluding every scene is far less likely than an add that has not
+   * started yet.
+   */
+  | (ShortList & { readonly cause: "canStillGrow" | "stopped" });
+
+/** A gap the notice above the list states, with the control that closes it or how far it closed. */
+export interface OpenGap {
   /** How many scenes Whisparr lists for the entity. */
   readonly listed: number;
   /** How many the metadata source counts in the same catalogue, or null where it gave no count. */
   readonly counted: number | null;
   /**
-   * Why the list is short. `notAsked` is an entity Whisparr does not read the scenes of. `adding` is
-   * a count that Whisparr is raising. `canStillGrow` is a count that has not been seen to move and
-   * has not held long enough to be final. `stopped` is a count that held, so the gap is scenes
-   * Whisparr will not list. It is never answered at zero: Whisparr excluding every scene is far less
-   * likely than an add that has not started yet.
+   * `notAsked` is an entity Whisparr does not read the scenes of. `adding` is a count that Whisparr
+   * is raising.
    */
-  readonly cause: "notAsked" | "adding" | "canStillGrow" | "stopped";
+  readonly cause: "notAsked" | "adding";
 }
 
 /**

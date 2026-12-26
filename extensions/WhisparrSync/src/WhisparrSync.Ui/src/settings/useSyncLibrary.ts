@@ -10,8 +10,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/pressLogic";
+import { followedRun } from "../common/lib/run";
 import { followRunOptions, pollDelayMs, runHasStopped } from "../common/lib/runCompletion";
-import { followedRun, type FollowedRun, type RunReport } from "../common/lib/runReport";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 
 import {
@@ -34,27 +34,7 @@ const POLL_MS = 1500;
 
 const PREVIEW_KEY = whisparrSyncGetSyncPreviewQueryKey();
 
-/** How a sync this page started ended. */
-export interface SyncRunResult {
-  /**
-   * An error is a sync that failed. A warning is one that was cancelled, that left something undone or
-   * whose result is not known.
-   */
-  readonly kind: "success" | "warning" | "error";
-  readonly line: string;
-}
-
 export type UseSyncLibrary = ReturnType<typeof useSyncLibrary>;
-
-const RESULT_KIND: Record<RunReport["tone"], SyncRunResult["kind"]> = {
-  failed: "error",
-  problem: "warning",
-  info: "success",
-};
-
-function resultOf(run: FollowedRun | null): SyncRunResult | null {
-  return run?.state === "ended" ? { kind: RESULT_KIND[run.tone], line: run.line } : null;
-}
 
 export function useSyncLibrary() {
   const queryClient = useQueryClient();
@@ -82,14 +62,13 @@ export function useSyncLibrary() {
     },
   });
 
-  const job = jobQuery.data;
-  const jobStopped = jobQuery.isError || (job !== undefined && runHasStopped(job.status));
-  const counting = startCount.isPending || (countJob !== null && !jobStopped);
+  const countRun = followedRun(countJob, jobQuery);
+  const counting = startCount.isPending || countRun?.kind === "underWay";
   const countFailed =
     startCount.isError ||
     startCount.data?.jobId === null ||
-    jobQuery.isError ||
-    (jobStopped && job?.status !== "completed");
+    countRun?.kind === "stopped" ||
+    countRun?.kind === "unknown";
 
   // The same read carries the counts and the run flag, so the two cannot disagree. Only a finished
   // count changes the counts the server holds, so a read while one runs refreshes the flag alone. A
@@ -138,9 +117,7 @@ export function useSyncLibrary() {
       }
     },
   });
-  const syncStopped =
-    syncJobQuery.isError ||
-    (syncJobQuery.data !== undefined && runHasStopped(syncJobQuery.data.status));
+  const run = followedRun(syncJob, syncJobQuery);
 
   // A failed mount read leaves the preview empty rather than failed, because the count control
   // beside it is the way on from both.
@@ -176,9 +153,9 @@ export function useSyncLibrary() {
     /** Whether the count the last sync took when it ended did not finish, and no count started since. */
     recountFailed,
     /** Whether a library sync is in flight, as the last read answered or as this page started it. */
-    syncRunning: read?.syncRunning === true || (syncJob !== null && !syncStopped),
-    /** How the run this page started ended, or that its result could not be read. Null until then. */
-    runResult: resultOf(followedRun(syncJob, syncJobQuery)),
+    syncRunning: read?.syncRunning === true || run?.kind === "underWay",
+    /** The run this page started, or null where it started none. */
+    run,
     /** The monitor choice as it stands, off on every load. */
     monitorAlso,
     chooseMonitorAlso: setMonitorAlso,

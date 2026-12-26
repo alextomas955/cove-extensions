@@ -21,17 +21,7 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import {
-  deselectSceneName,
-  downloadLine,
-  openInWhisparrName,
-  openSceneName,
-  sceneInWhisparrSuffix,
-  searchSceneSuffix,
-  selectSceneName,
-  VERB_LABEL,
-  WAITING_FOR_WHISPARR,
-} from "../common/ui/copy";
+import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import type {
   MissingCard as MissingCardView,
   MissingPerformerChip,
@@ -40,27 +30,35 @@ import type {
   SceneDownloadStage,
 } from "../wire";
 import {
-  CARD_ACTION_AT_REST,
-  cardActionLine,
+  deselectSceneName,
+  downloadLine,
+  openInWhisparrName,
+  openSceneName,
+  sceneInWhisparrSuffix,
+  searchSceneSuffix,
+  selectSceneName,
+} from "./missingCopy";
+import {
+  cardPressLine,
   deriveCardRows,
   displayedState,
   monitorToggleVerb,
   overflowChipCount,
   visiblePerformerChips,
-  type CardActionState,
   type CardMetaRow,
+  type CardPress,
 } from "./missingCardLogic";
+import type { PressCard } from "./useCardPresses";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
 // `rounded` and not `rounded-xl`: under the glass component style the host declares a `border`
 // shorthand on `.rounded-xl.border.border-border`, which resets border colour and box shadow.
 const CARD_CLASS =
-  "video-card group relative flex h-full flex-col overflow-hidden rounded border border-border bg-card text-left";
+  "video-card group relative flex h-full flex-col overflow-hidden rounded border bg-card text-left";
 
 // Selection is carried by a ring, which is a box shadow, so it survives any redeclaration of the
 // border colour.
-const CARD_SELECTED_CLASS =
-  "video-card group relative flex h-full flex-col overflow-hidden rounded border border-accent bg-card text-left ring-2 ring-accent";
+const SELECTED_CLASS = "border-accent ring-2 ring-accent";
 
 // Reserves the cover's space before the image arrives.
 const CARD_MEDIA_CLASS = "card-media relative aspect-video overflow-hidden bg-black";
@@ -105,11 +103,9 @@ export function MissingCard({
   selected,
   selecting,
   onToggleSelect,
-  action = CARD_ACTION_AT_REST,
-  onMonitor,
-  onUnmonitor,
-  onSearch,
+  lastPress,
   inARun,
+  onPress,
   setupReason,
   coveLinks,
 }: Readonly<{
@@ -120,30 +116,26 @@ export function MissingCard({
   /** A selection is in progress, so every card shows its control rather than only the hovered one. */
   selecting: boolean;
   onToggleSelect: (options?: MultiSelectToggleOptions<string>) => void;
-  /** Absent for a card with no press on record. */
-  action?: CardActionState;
+  /** Undefined for a card with no press on record. */
+  lastPress: CardPress | undefined;
   /** Whether a run this browser started is still working through this scene. */
   inARun: boolean;
-  /** Marks this scene wanted. */
-  onMonitor: (providerSceneId: string) => void;
-  /** Stops Whisparr wanting this scene. */
-  onUnmonitor: (providerSceneId: string) => void;
-  /** Asks Whisparr to look for this scene. */
-  onSearch: (providerSceneId: string) => void;
+  onPress: PressCard;
   /** Why neither verb can be sent while a setup check fails, or null once every check passed. */
   setupReason: string | null;
   /** False for an account Cove shows no settings page to. */
   coveLinks: boolean;
 }>) {
   const rows = deriveCardRows(card);
-  const pillState = displayedState(card.state, action);
-  const line = cardActionLine(action);
-  const toggle = monitorToggleVerb(pillState, action);
+  const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
+  const pillState = displayedState(card.state, lastPress);
+  const line = cardPressLine(lastPress, card.state);
+  const toggle = monitorToggleVerb(pillState, lastPress);
   // The pill would claim the press's state before Whisparr has answered it.
-  const working = inARun || action.inFlight === "monitor" || action.inFlight === "unmonitor";
+  const working = inARun || sent === "monitor" || sent === "unmonitor";
 
   return (
-    <article className={selected ? CARD_SELECTED_CLASS : CARD_CLASS}>
+    <article className={`${CARD_CLASS} ${selected ? SELECTED_CLASS : "border-border"}`}>
       <div className={CARD_MEDIA_CLASS}>
         {/* The title leads to the same address, so the cover is no second stop for the keyboard. */}
         <AtTheSource
@@ -189,23 +181,22 @@ export function MissingCard({
           label={VERB_LABEL[toggle]}
           nameSuffix={sceneInWhisparrSuffix(card.title)}
           glyph={VERB_GLYPH[toggle]}
-          waiting={action.inFlight === toggle}
+          waiting={sent === toggle}
           inARun={inARun}
           setupReason={setupReason}
           onPress={() => {
-            if (toggle === "monitor") onMonitor(card.providerSceneId);
-            else onUnmonitor(card.providerSceneId);
+            onPress(toggle, card.providerSceneId);
           }}
         />
         <CardAction
           label={VERB_LABEL.search}
           nameSuffix={searchSceneSuffix(card.title)}
           glyph={VERB_GLYPH.search}
-          waiting={action.inFlight === "search"}
+          waiting={sent === "search"}
           inARun={inARun}
           setupReason={setupReason}
           onPress={() => {
-            onSearch(card.providerSceneId);
+            onPress("search", card.providerSceneId);
           }}
         />
         {card.whisparrUrl === null ? null : (
@@ -370,8 +361,8 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
   );
 }
 
-// Cove's own control is revealed on hover alone, so the focus state reveals it too for a reader
-// who never hovers.
+// In place of Cove's own `CardSelectionToggle`, which hover alone reveals. Focus reveals this one too,
+// for a reader who never hovers.
 function SelectionToggle({
   title,
   selected,

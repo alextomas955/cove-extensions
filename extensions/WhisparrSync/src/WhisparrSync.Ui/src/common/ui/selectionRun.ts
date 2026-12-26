@@ -9,7 +9,7 @@
 import type { HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
-import { reportOfRun } from "../lib/runReport";
+import { problemIn, runOf, unshownResult } from "../lib/run";
 import { setupStateOf, type SetupState } from "../lib/setupLogic";
 import { isSetupRefusal } from "../lib/wireErrors";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
@@ -50,7 +50,7 @@ async function readCoveLinks(): Promise<boolean> {
  * trace. A setup refusal names which check failed only in its text, so its sentence names none. A
  * selection over a limit is never sent, because the panel offers no row that would send it.
  */
-export function selectionRefusalSentence(refusal: unknown): string {
+function selectionRefusalSentence(refusal: unknown): string {
   return isSetupRefusal(refusal) ? SETUP_INCOMPLETE_REFUSED : RUN_WAS_NOT_STARTED;
 }
 
@@ -121,12 +121,13 @@ async function reportWhenRunEnds(
   coveLinks: Promise<boolean>,
 ): Promise<void> {
   const page = window.location.href;
-  const report = reportOfRun(await announceWhenRunEnds(kind, coveIds, jobId), isSearch);
-  if (report === null || window.location.href !== page) return;
+  const last = await announceWhenRunEnds(kind, coveIds, jobId);
+  const result = unshownResult(runOf(last, isSearch), isSearch);
+  if (result === null || window.location.href !== page) return;
   await stateOverSelection(
     coveIds.length,
-    report.tone === "info" ? "info" : "problem",
-    { title, body: report.line },
+    problemIn(result) === null ? "info" : "problem",
+    { title, body: result.line },
     coveLinks,
   );
 }
