@@ -57,19 +57,6 @@ test.each([
   expect(announced()).toContain(scope);
 });
 
-test("a file is counted beside the states it cross-cuts", async () => {
-  showBadges();
-
-  await pageOf([
-    { state: "monitored", inLibrary: true },
-    { state: "unmonitored", inLibrary: true },
-  ]);
-
-  expect(rowText()).toContain(`2${FILE_MARKER.label}`);
-  expect(rowText()).toContain(`1${STATE_MONITORED}`);
-  expect(rowText()).toContain(`1${STATE_UNMONITORED}`);
-});
-
 // Holding a file is a fact about one scene, and the exclusion list is read for scenes only. No answer
 // on the studio path carries either, so a figure there would claim something never asked.
 test("the studio row draws no file and no Excluded figure, because no studio answer carries either", async () => {
@@ -137,9 +124,9 @@ test("the figures account for every card on the page", async () => {
   showBadges();
 
   await pageOf([
+    { state: "monitored", inLibrary: true },
     { state: "monitored", inLibrary: false },
-    { state: "monitored", inLibrary: false },
-    { state: "unmonitored", inLibrary: false },
+    { state: "unmonitored", inLibrary: true },
     { state: "notAdded", inLibrary: false },
     { state: "excluded", inLibrary: false },
     { state: "statusUnknown", inLibrary: null },
@@ -147,7 +134,6 @@ test("the figures account for every card on the page", async () => {
   ]);
 
   const text = rowText();
-  // `Downloaded` is left out because it cross-cuts the states rather than partitioning them.
   const figure = (label: string) => Number(new RegExp(`(\\d+)${label}`).exec(text)?.[1] ?? NaN);
   const drawn = [
     figure(STATE_MONITORED),
@@ -159,6 +145,8 @@ test("the figures account for every card on the page", async () => {
   ];
 
   expect(drawn, `the row read "${text}"`).toEqual([2, 1, 1, 1, 1, 1]);
+  // A file cross-cuts the states rather than being one of them.
+  expect(figure(FILE_MARKER.label)).toBe(2);
 });
 
 // A page is answered a batch at a time, so a subtotal is on screen well before the read finishes.
