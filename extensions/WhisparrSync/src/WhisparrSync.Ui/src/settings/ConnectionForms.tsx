@@ -100,7 +100,7 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
  *
  * @param failure a failure after the test, such as a save, which replaces its answer
  */
-export function TestResult({
+function TestResult({
   form,
   id,
   failure = null,
