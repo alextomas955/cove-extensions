@@ -27,7 +27,8 @@ export class VideoDetailPage {
     this.baseUrl = baseUrl;
     this.editTab = page.getByRole("tab", { name: "Edit" });
     this.titleInput = page.getByRole("textbox", { name: "Title" });
-    this.saveButton = page.getByRole("button", { name: "Save" });
+    // Exact, because the page also carries a "Save for Later" button.
+    this.saveButton = page.getByRole("button", { name: "Save", exact: true });
   }
 
   async goto(videoId) {
