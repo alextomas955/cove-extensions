@@ -4,9 +4,20 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
-import { missingPage, monitoringView, SETUP_READY } from "../common/lib/testAnswers";
+import {
+  missingPage,
+  monitoringView,
+  permissionDenial,
+  SETUP_READY,
+  setupFailing,
+  setupIncomplete,
+} from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
-import { type MissingTrackResult, type MonitorRefusalKind } from "../wire";
+import {
+  type EntityMonitoringView,
+  type MissingTrackResult,
+  type MonitorRefusalKind,
+} from "../wire";
 import * as copy from "./missingCopy";
 import {
   addProgress,
@@ -82,6 +93,25 @@ test("a studio added from the tab reads at once as one Whisparr is adding the sc
   await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
 
   expect(await screen.findByText(addProgress("0", "154"))).toBeDefined();
+});
+
+// Pressable any sooner, the control would add a studio that Whisparr already has.
+test("the add control waits until the studio is read again after the add", async () => {
+  const user = userEvent.setup();
+  const again = Promise.withResolvers<Sent<EntityMonitoringView>>();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("POST", `${MISSING}/track`, NOT_REACHED);
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  onRoute("GET", "entity/studio/7/monitoring", () => again.promise);
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
+  });
+  expect(screen.queryByRole("button", { name: "Add to Whisparr…" })).toBeNull();
+
+  again.resolve(monitoringView({ present: false }));
+  expect(await screen.findByRole("button", { name: "Add to Whisparr…" })).toBeDefined();
 });
 
 test("an incomplete list keeps its cards and its toolbar under the notice", async () => {
@@ -309,6 +339,11 @@ test.each<[string, Sent<MissingTrackResult> | ReturnType<typeof errorAnswer>, st
     { ...NOT_REACHED, refusal: "instanceRefused" },
     "Whisparr did not add the scenes. Try again.",
   ],
+  [
+    "a press Cove refused",
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    "Whisparr did not add the scenes. Try again.",
+  ],
 ])("the notice over an incomplete list states %s", async (_, answer, sentence) => {
   tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
   studioNotAsked();
@@ -367,4 +402,41 @@ test("an add Whisparr took and Cove could not confirm says so and reads the tab 
   await waitFor(() => {
     expect(callsTo("GET", MISSING).length).toBeGreaterThan(reads);
   });
+});
+
+// The setup was ready when the tab read it, and a check failed before the press reached the server.
+test("an add refused for the setup reads it again, and the tab names the failed check", async () => {
+  tabOver(missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }));
+  studioNotAsked();
+  onRoute(
+    "GET",
+    "setup",
+    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
+  );
+  onRoute("POST", `${MISSING}/track`, errorAnswer(409, setupIncomplete("File renaming")));
+
+  await userEvent
+    .setup()
+    .click(await screen.findByRole("button", { name: "Add all scenes to Whisparr" }));
+
+  expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+});
+
+test("an add Cove could not confirm has the list follow the scenes that arrive", async () => {
+  const user = userEvent.setup();
+  tabOver(missingPage({ refusal: "entityNotInWhisparr" }));
+  onRoute("POST", `${MISSING}/track`, (): Sent<MissingTrackResult> => {
+    onRoute("GET", MISSING, missingPage({ providerCatalogueCount: 154 }));
+    return {
+      outcome: "notConfirmed",
+      refusal: "instanceDidNotReportTheChange",
+      goneQualityProfile: null,
+      libraryPath: null,
+    };
+  });
+
+  await user.click(await screen.findByRole("button", { name: "Add to Whisparr…" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Add without monitoring/ }));
+
+  expect(await screen.findByText(addProgress("0", "154"))).toBeDefined();
 });

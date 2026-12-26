@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
-import { missingPage } from "../common/lib/testAnswers";
+import { missingPage, setupFailing, setupIncomplete } from "../common/lib/testAnswers";
 import type { Sent } from "../common/lib/testRoutes";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
 import type { MissingPageView, MissingSceneActionResult } from "../wire";
@@ -178,3 +178,26 @@ test.each<[string, Sent<MissingSceneActionResult> | ReturnType<typeof errorAnswe
     expect(within(card).queryByText(line)).toBeNull();
   },
 );
+
+const RENAMING_FAILS = setupFailing({
+  kind: "renaming",
+  subject: null,
+  reason: "renameFoldersOn",
+  agreement: null,
+});
+
+// The setup was ready when the tab read it, and a check failed before the press reached the server.
+test("a card press refused for the setup reads it again, and the tab names the failed check", async () => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("GET", "setup", RENAMING_FAILS);
+  onRoute(
+    "POST",
+    `${MISSING}/${CARD.providerSceneId}/monitor`,
+    errorAnswer(409, setupIncomplete("File renaming")),
+  );
+  const card = await screen.findByRole("article");
+
+  await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
+
+  expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+});

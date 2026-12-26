@@ -175,13 +175,14 @@ test("a list read refused for want of the Videos view permission says so alone, 
 
 // A failed read keeps the page that landed before it, so the page is still there to draw controls
 // from after Cove refuses the read.
-test("a refused read after a page landed takes away the pager and the gap line too", async () => {
+test("a refused read after a page landed takes away everything drawn from that page", async () => {
   tabOver(
     missingPage({
       cards: [CARD],
       catalogueSize: 100,
       instanceCatalogueCount: 340,
       providerCatalogueCount: 1205,
+      unmatchedVideos: { count: 40, total: 153, sourceDomain: "stashdb.org" },
     }),
   );
   answerSetupReadAgain(SETUP_READY);
@@ -195,6 +196,7 @@ test("a refused read after a page landed takes away the pager and the gap line t
     "Your Cove account cannot read this list. It needs the Videos view permission.",
   );
   expect(screen.queryByText(canStillGrow("340", "1,205"))).toBeNull();
+  expect(screen.queryByRole("link", { name: "Show these videos" })).toBeNull();
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
@@ -360,7 +362,13 @@ test("an account that cannot configure extensions is told so once, and every car
     }),
     "allScenes",
     "/studios/7",
-    SETUP_READY,
+    // A setup that is finished would not lift the refusal, so the failed check is not what is said.
+    setupFailing({
+      kind: "rootFolders",
+      subject: "/data/media",
+      reason: "rootNotInCoveLibrary",
+      agreement: "nothingResolved",
+    }),
     { canChangeWhisparr: false, canOpenSettings: false },
   );
 

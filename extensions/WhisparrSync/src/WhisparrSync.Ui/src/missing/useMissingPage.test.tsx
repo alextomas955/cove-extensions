@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, hostCalls, onRoute, resetHost } from "../common/lib/testHost";
 import {
+  jobStatus,
   missingPage,
   monitoringRefused,
   monitoringView,
@@ -290,4 +291,58 @@ test("a Refresh whose read of Whisparr fails asks Whisparr again on the retry", 
     "true",
     null,
   ]);
+});
+
+// A page that lands takes away why a run did not start.
+test("the window getting focus reads the entity again and leaves the list as it is", async () => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 })).client.setDefaultOptions({
+    queries: { staleTime: 0 },
+  });
+  await screen.findByText(CARD.title);
+  const monitoringReads = callsTo("GET", "entity/studio/7/monitoring").length;
+
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(monitoringReads + 1);
+  });
+  expect(callsTo("GET", MISSING)).toHaveLength(1);
+});
+
+test("the list is not read by itself while a run is under way", async () => {
+  fakeClock();
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  await monitorTheSelection(userEvent.setup());
+  await waitFor(() => {
+    expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
+  });
+  const reads = callsTo("GET", MISSING).length;
+
+  await advance(30_000);
+
+  expect(callsTo("GET", MISSING)).toHaveLength(reads);
+});
+
+// Whisparr had been asked for the scenes long before, so its count need not be rising.
+test("a studio first read while Whisparr was down is not taken for one just asked for", async () => {
+  tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
+  onRoute("GET", "entity/studio/7/monitoring", monitoringRefused("didNotReachWhisparr"));
+  answerSetupReadAgain();
+  await screen.findByText(CARD.title);
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1);
+  });
+
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ readsCatalogue: true }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
+  await waitFor(() => {
+    expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(2);
+  });
+
+  expect(await screen.findByText(canStillGrow("340", "1,205"))).toBeDefined();
+  expect(screen.queryByText(addProgress("340", "1,205"))).toBeNull();
 });

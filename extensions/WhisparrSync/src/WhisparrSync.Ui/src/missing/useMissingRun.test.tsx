@@ -3,8 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, onRoute, resetHost } from "../common/lib/testHost";
-import { jobStatus, missingPage, SOURCE_UNREACHABLE } from "../common/lib/testAnswers";
+import { callsTo, errorAnswer, onRoute, resetHost } from "../common/lib/testHost";
+import {
+  jobStatus,
+  missingPage,
+  setupFailing,
+  setupIncomplete,
+  SOURCE_UNREACHABLE,
+} from "../common/lib/testAnswers";
 import { withQueryClient } from "../common/lib/testQueryClient";
 import { type BulkJobStatus } from "../wire";
 import { WORKING_IN_WHISPARR } from "../common/ui/copy";
@@ -270,4 +276,19 @@ test("a run that ends after its tab closed has the list read again on the next v
   render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
 
   expect(await screen.findByText(NEIGHBOUR.title)).toBeDefined();
+});
+
+// The setup was ready when the tab read it, and a check failed before the press reached the server.
+test("a run refused for the setup reads it again, and the tab names the failed check", async () => {
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute(
+    "GET",
+    "setup",
+    setupFailing({ kind: "renaming", subject: null, reason: "renameFoldersOn", agreement: null }),
+  );
+  onRoute("POST", `${MISSING}/bulk-monitor`, errorAnswer(409, setupIncomplete("File renaming")));
+
+  await monitorTheSelection(userEvent.setup());
+
+  expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
 });
