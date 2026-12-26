@@ -150,7 +150,7 @@ export function ImportBanner({
               <div className="space-y-1">
                 <h4 className={NOTICE_TITLE_CLASS}>{group.heading}</h4>
                 <p className="text-sm text-secondary">
-                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} />
+                  <PlaceSentence sentence={group.nextStep} whisparrBase={whisparrBase} coveLinks />
                 </p>
               </div>
               <ul className="list-none space-y-3">
@@ -170,7 +170,7 @@ export function ImportBanner({
           <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-6">
             {unlisted && (
               <p className="min-w-0 flex-1 text-sm text-secondary">
-                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} />
+                <PlaceSentence sentence={importFilesNotListed(groups.length > 0)} coveLinks />
               </p>
             )}
             <DisabledControl

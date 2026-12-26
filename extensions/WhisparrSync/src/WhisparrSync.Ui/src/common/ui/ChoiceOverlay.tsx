@@ -174,7 +174,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   notice,
   tryAgain = null,
   children,
-  coveLinks = true,
+  coveLinks,
   closeLabel,
   onChoose,
   anchor,
@@ -192,7 +192,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** Facts the panel states between its heading and its notice. */
   children?: ReactNode;
   /** False for an account Cove shows no settings page to. */
-  coveLinks?: boolean;
+  coveLinks: boolean;
   /** The way out, drawn only on a panel with nothing to choose. */
   closeLabel: string;
   /** Called with the chosen row, or null when the reader leaves without choosing. */

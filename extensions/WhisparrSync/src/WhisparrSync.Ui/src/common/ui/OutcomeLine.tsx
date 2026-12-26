@@ -50,7 +50,7 @@ export function OutcomeLine({
   /** Where a browser opens Whisparr, on the settings page only. */
   whisparrBase?: string;
   /** False for an account Cove shows no settings page to. */
-  coveLinks?: boolean;
+  coveLinks: boolean;
   className?: string;
 }>) {
   return (

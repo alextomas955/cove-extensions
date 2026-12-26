@@ -111,6 +111,7 @@ export function RenamingNotice({
         sentence={said?.sentence ?? null}
         whisparrBase={whisparrBase}
         className={notice === null || said === null ? undefined : "mt-2"}
+        coveLinks
       />
     </div>
   );

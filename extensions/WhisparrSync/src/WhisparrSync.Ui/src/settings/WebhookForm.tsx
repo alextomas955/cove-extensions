@@ -82,7 +82,7 @@ export function WebhookForm({
   // Directly above the control it warns about.
   const lockOutNote =
     view !== null && !view.registrationIsSafe ? (
-      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />
+      <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />
     ) : null;
 
   return (
@@ -100,11 +100,15 @@ export function WebhookForm({
               onClick={registration.connect}
             />
           </div>
-          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} />
+          <OutcomeLine kind="muted" sentence={connecting ? WEBHOOK_TRYING : null} coveLinks />
         </div>
       )}
 
-      <OutcomeLine kind={reached === null ? "error" : "success"} sentence={registerAnswer} />
+      <OutcomeLine
+        kind={reached === null ? "error" : "success"}
+        sentence={registerAnswer}
+        coveLinks
+      />
 
       {unreached.length !== 0 && (
         <div role="alert" className="space-y-1">
@@ -168,7 +172,7 @@ function ByHand({
   return (
     <div className="space-y-4">
       <p className={HELPER_CLASS}>
-        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} />
+        <PlaceSentence sentence={WEBHOOK_BY_HAND} whisparrBase={whisparrBase} coveLinks />
       </p>
       <Field label={WEBHOOK_URL}>
         {(id, describedBy) => (
@@ -221,6 +225,10 @@ function CopyOutcome({ result, target }: Readonly<{ result: CopyResult; target: 
         target === "url" ? WEBHOOK_CLIPBOARD_NOT_REACHED : WEBHOOK_SECRET_CLIPBOARD_NOT_REACHED;
   }
   return (
-    <OutcomeLine kind={result.status === "copied" ? "success" : "error"} sentence={sentence} />
+    <OutcomeLine
+      kind={result.status === "copied" ? "success" : "error"}
+      sentence={sentence}
+      coveLinks
+    />
   );
 }

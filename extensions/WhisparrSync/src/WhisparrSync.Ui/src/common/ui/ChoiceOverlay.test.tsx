@@ -46,6 +46,7 @@ function draw({
       closeLabel="Close"
       onChoose={chosen}
       anchor={anchor}
+      coveLinks
     />,
   );
 }

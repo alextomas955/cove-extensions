@@ -21,7 +21,7 @@ const WHISPARR_PLACE =
 
 test("every Cove place in the sentence links to its route in this tab", async () => {
   const user = userEvent.setup();
-  const { container } = render(<PlaceSentence sentence={TWO_COVE_PLACES} />);
+  const { container } = render(<PlaceSentence sentence={TWO_COVE_PLACES} coveLinks />);
 
   const servers = screen.getByRole("link", {
     name: "Settings → Data Sources & Data → Metadata Servers",
@@ -37,14 +37,16 @@ test("every Cove place in the sentence links to its route in this tab", async ()
 });
 
 test("a Whisparr place is plain text where Whisparr's web address is not known", () => {
-  const { container } = render(<PlaceSentence sentence={WHISPARR_PLACE} />);
+  const { container } = render(<PlaceSentence sentence={WHISPARR_PLACE} coveLinks />);
 
   expect(screen.queryByRole("link")).toBeNull();
   expect(container.textContent).toBe(WHISPARR_PLACE);
 });
 
 test("a Whisparr place opens that page of Whisparr in a new tab and says so", () => {
-  render(<PlaceSentence sentence={WHISPARR_PLACE} whisparrBase="http://whisparr:6969/" />);
+  render(
+    <PlaceSentence sentence={WHISPARR_PLACE} whisparrBase="http://whisparr:6969/" coveLinks />,
+  );
 
   const link = screen.getByRole("link", {
     name: "Whisparr's Settings → General (opens in a new tab)",

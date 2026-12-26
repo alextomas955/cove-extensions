@@ -76,7 +76,7 @@ export function WhisparrMessages({
 
   return (
     <>
-      {query.isError ? <RefusalNotice reason={READ_IS_STALE} /> : null}
+      {query.isError ? <RefusalNotice reason={READ_IS_STALE} coveLinks /> : null}
       <Disclosure
         summary={healthSummary(view.messages.length)}
         icon={
@@ -114,7 +114,7 @@ export function WhisparrMessages({
             ))}
           </ul>
           <p className="text-secondary">
-            <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} />
+            <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} coveLinks />
           </p>
         </div>
       </Disclosure>

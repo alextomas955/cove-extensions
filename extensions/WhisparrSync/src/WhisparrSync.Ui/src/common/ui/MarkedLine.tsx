@@ -29,7 +29,7 @@ export function MarkedLine({
   mark: LineMark | null;
   sentence: string;
   /** False for an account Cove shows no settings page to. */
-  coveLinks?: boolean;
+  coveLinks: boolean;
   /** Called once a Cove place's page opens. */
   onFollow?: () => void;
   size?: LineSize;

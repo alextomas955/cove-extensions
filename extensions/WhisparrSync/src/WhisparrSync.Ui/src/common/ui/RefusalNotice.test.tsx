@@ -23,7 +23,7 @@ function screenWith(count: number) {
   const names = Array.from({ length: count }, (_, i) => `Control ${String(i + 1)}`);
   render(
     <div>
-      <RefusalNotice reason={REASON} affectedControls={count} />
+      <RefusalNotice reason={REASON} affectedControls={count} coveLinks />
       {names.map((name) => (
         <DisabledControl key={name} name={name} reason={REASON} onClick={() => undefined} />
       ))}
@@ -48,7 +48,9 @@ test("a screen with no affected control has no notice element", () => {
 
 test("draws the settings path inside the sentence as a link to the settings page", async () => {
   const user = userEvent.setup();
-  render(<RefusalNotice reason={setupIncompleteReason("connection")} affectedControls={1} />);
+  render(
+    <RefusalNotice reason={setupIncompleteReason("connection")} affectedControls={1} coveLinks />,
+  );
 
   const link = screen.getByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
@@ -63,7 +65,9 @@ test("draws the settings path inside the sentence as a link to the settings page
 
 test("a modified press on the settings link leaves it to the browser", async () => {
   const user = userEvent.setup();
-  render(<RefusalNotice reason={setupIncompleteReason("connection")} affectedControls={1} />);
+  render(
+    <RefusalNotice reason={setupIncompleteReason("connection")} affectedControls={1} coveLinks />,
+  );
 
   await user.keyboard("{Control>}");
   await user.click(screen.getByRole("link", { name: "Settings → Extensions → Whisparr Sync" }));

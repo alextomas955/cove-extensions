@@ -9,7 +9,7 @@ vi.mock("@cove/runtime/components", () => ({ navigateToUrl: () => true }));
 afterEach(cleanup);
 
 test("the live region is there before the answer, and the answer arrives inside it", () => {
-  const { rerender } = render(<OutcomeLine kind="success" sentence={null} />);
+  const { rerender } = render(<OutcomeLine kind="success" sentence={null} coveLinks />);
   const region = screen.getByRole("status");
   expect(region.textContent).toBe("");
 
@@ -17,6 +17,7 @@ test("the live region is there before the answer, and the answer arrives inside 
     <OutcomeLine
       kind="success"
       sentence="The job started. Its progress is in Settings → Operations → Jobs."
+      coveLinks
     />,
   );
 

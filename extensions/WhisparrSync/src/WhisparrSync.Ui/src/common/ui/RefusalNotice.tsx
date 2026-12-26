@@ -19,7 +19,7 @@ export function RefusalNotice({
   /** How many controls on this screen the reason applies to. */
   affectedControls?: number;
   /** False for an account Cove shows no settings page to. */
-  coveLinks?: boolean;
+  coveLinks: boolean;
 }>) {
   const light = useLightScheme();
   if (affectedControls < 1) {

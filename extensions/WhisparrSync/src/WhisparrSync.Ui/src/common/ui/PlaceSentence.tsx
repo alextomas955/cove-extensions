@@ -121,7 +121,7 @@ export function PlaceSentence({
   sentence,
   whisparrBase,
   onFollow,
-  coveLinks = true,
+  coveLinks,
 }: Readonly<{
   sentence: string;
   /** Where a browser opens Whisparr. Given only on the settings page, where it is known. */
@@ -132,7 +132,7 @@ export function PlaceSentence({
    * False for an account Cove shows no settings page to, which a Cove place would send to its own
    * account page. Every Cove place named here is a settings page.
    */
-  coveLinks?: boolean;
+  coveLinks: boolean;
 }>) {
   const parts: ReactNode[] = [];
   let rest = sentence;

@@ -124,7 +124,7 @@ export function ConnectionFields({
               {/* What the next save would do to the key, which is not what is stored. */}
               {draft.keyCleared ? (
                 <div id={removalId}>
-                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} />
+                  <RefusalNotice reason={KEY_WILL_BE_REMOVED_ON_SAVE} coveLinks />
                 </div>
               ) : null}
               <button
@@ -246,7 +246,7 @@ export function TestResult({
     failure === null ? testOutcome(test) : { kind: "error" as const, sentence: failure };
   return (
     <div id={id}>
-      <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} />
+      <OutcomeLine kind={outcome.kind} sentence={outcome.sentence} coveLinks />
     </div>
   );
 }

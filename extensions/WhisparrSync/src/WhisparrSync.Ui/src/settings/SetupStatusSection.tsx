@@ -155,6 +155,7 @@ function CheckedSetup(props: Readonly<CheckedSetupProps>) {
           sentence={said?.sentence ?? null}
           whisparrBase={baseOf(props.settings)}
           className={said === null ? undefined : "mt-2"}
+          coveLinks
         />
       </div>
     </div>
@@ -231,7 +232,7 @@ function CheckedSetupCard({
             </StatusText>
           </p>
         )}
-        {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
+        {region.outage && <RefusalNotice reason={READ_IS_STALE} coveLinks />}
         <RegistrationStatus
           registration={registration}
           now={now}
@@ -283,7 +284,7 @@ function CheckedSetupCard({
             {connectionControls}
           </div>
         }
-        outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
+        outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
         content={
           <Steps
             steps={steps}
@@ -521,7 +522,7 @@ function ConnectForm({ test, save, signInNote, onConnect, ...fields }: Readonly<
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
         <ConnectionFields {...fields} test={test} resultId={resultId} />
       </fieldset>
-      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />}
+      {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} coveLinks />}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
         <DisabledControl
           name={connecting ? SETUP_CONNECTING : SETUP_CONNECT}
@@ -645,7 +646,7 @@ function Reason({
 }: Readonly<{ item: SetupCheckItem; address: string; whisparrBase: string; failed: boolean }>) {
   const sentence = sentenceFor(item, address);
   if (sentence === null) return null;
-  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
+  const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} coveLinks />;
   return failed ? (
     <div className="flex items-start gap-2">
       <HueText hue="red">
@@ -691,7 +692,7 @@ function RegistrationStatus({
       )}
       {view !== null && shouldShowLessPrivateFormNote(view) && (
         <div className="w-full">
-          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} />
+          <RefusalNotice reason={LESS_PRIVATE_FORM_NOTE} coveLinks />
         </div>
       )}
     </>
@@ -700,7 +701,7 @@ function RegistrationStatus({
     <AsyncRegion
       state={deriveAsyncRegionState(registrationRead(view, readFailed))}
       reading={null}
-      outageNotice={<RefusalNotice reason={READ_IS_STALE} />}
+      outageNotice={<RefusalNotice reason={READ_IS_STALE} coveLinks />}
       content={status}
       empty={status}
       failed={

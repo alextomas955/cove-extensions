@@ -330,7 +330,7 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
 
       {reason === null ? null : (
         <p className={HELPER_CLASS}>
-          <PlaceSentence sentence={reason} />
+          <PlaceSentence sentence={reason} coveLinks />
         </p>
       )}
 
@@ -482,6 +482,7 @@ function AnswerLine({
         kind={settled ? "success" : "error"}
         sentence={answer === undefined ? null : saveAnswerSentence(answer, checkAgainOffered)}
         className={answer === undefined ? undefined : "pt-2"}
+        coveLinks
       />
     </div>
   );

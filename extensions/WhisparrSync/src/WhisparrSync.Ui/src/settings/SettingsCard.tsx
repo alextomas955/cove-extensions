@@ -171,10 +171,12 @@ function QualityProfileRow({
         </div>
         {says && (
           <div id={`${id}-state`} className="space-y-2">
-            {problem === null ? null : <MarkedLine mark="problem" size="sm" sentence={problem} />}
+            {problem === null ? null : (
+              <MarkedLine mark="problem" size="sm" sentence={problem} coveLinks />
+            )}
             {note === null ? null : (
               <p className={HELPER_CLASS}>
-                <PlaceSentence sentence={note} whisparrBase={whisparrBase} />
+                <PlaceSentence sentence={note} whisparrBase={whisparrBase} coveLinks />
               </p>
             )}
           </div>
