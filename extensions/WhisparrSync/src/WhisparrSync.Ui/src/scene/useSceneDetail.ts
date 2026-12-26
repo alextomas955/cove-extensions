@@ -135,7 +135,6 @@ export function useSceneDetail(coveId: number): SceneDetail {
     linkPress: pressOf(link),
     linkRun,
     linkFile: () => {
-      mutation.reset();
       link.mutate();
     },
   };

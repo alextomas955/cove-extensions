@@ -332,6 +332,21 @@ test("a press that works takes away the failure of the press before it", async (
   expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
 });
 
+test("the result of a link job takes the place of what an earlier search said", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", "scene/1/search", answer({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
+  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
+  await mount(view({ coveFileNotInWhisparr: true }));
+  await user.click(control(copy.VERB_LABEL.search));
+  expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
+
+  await user.click(control("Link my file"));
+
+  expect(await screen.findByText(LINK_RESULT)).toBeTruthy();
+  expect(screen.queryByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeNull();
+});
+
 test("a run whose result cannot be read says so, and the scene is read again", async () => {
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute("GET", "job-status/job-1", errorAnswer(404));
