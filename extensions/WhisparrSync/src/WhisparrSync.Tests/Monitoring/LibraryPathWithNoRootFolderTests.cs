@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using WhisparrSync.Tests.TestSupport;
 
@@ -46,8 +47,10 @@ public sealed class LibraryPathWithNoRootFolderTests
             ending);
     }
 
-    [Fact]
-    public async Task ASyncWhoseLookupsGetNoAnswerInSuchALibraryFolderStops()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASyncWhoseLookupsGetNoListInSuchALibraryFolderStops(bool lost)
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var folder = host.AddLibraryFolder("/data2");
@@ -58,7 +61,16 @@ public sealed class LibraryPathWithNoRootFolderTests
         }
 
         await StatePathAsync(host, folder, "/data2");
-        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
+        if (lost)
+        {
+            host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "movie/list");
+        }
+        else
+        {
+            host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list")
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : null;
+        }
 
         var ending = (await host.SyncLibraryAsync()).Summaries[^1];
 

@@ -125,15 +125,15 @@ public sealed class EveryAddTests
         Assert.Empty(Adds(host));
     }
 
-    // The settings page lists a library folder once something was refused for it, and the refusal sends
-    // the reader there.
+    // The settings page asks for the path of a library folder once something was refused for it, and the
+    // refusal sends the reader there.
     [Theory]
     [InlineData(Adder.MonitorStudio)]
     [InlineData(Adder.TrackStudio)]
     [InlineData(Adder.MissingCard)]
     [InlineData(Adder.AddAllMyScenes)]
     [InlineData(Adder.SceneTab)]
-    public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsListedOnTheSettingsPage(Adder adder)
+    public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsAskedForOnTheSettingsPage(Adder adder)
     {
         await using var host = await StartAsync(adder);
         host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
@@ -143,7 +143,8 @@ public sealed class EveryAddTests
 
         Assert.Empty(Adds(host));
         var listed = await host.GetAsync<FolderAgreementView>("addressing/folder-mappings");
-        Assert.NotNull(Assert.Single(listed.Roots, root => root.Root == "/unseen").Refusal);
+        Assert.Equal(
+            LibraryPathState.NeedsPath, Assert.Single(listed.Roots, root => root.Root == "/unseen").State);
     }
 
     [Theory]

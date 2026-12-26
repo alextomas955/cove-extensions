@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using WhisparrSync.Contracts;
 using WhisparrSync.Whisparr;
 
@@ -21,7 +22,7 @@ internal readonly record struct Refusal(
             WhisparrOutcome.NoAnswer => MonitorRefusalKind.DidNotReachWhisparr,
             WhisparrOutcome.Refused or WhisparrOutcome.KeyRejected or WhisparrOutcome.Failed
                 => MonitorRefusalKind.InstanceRefused,
-            _ => throw new ArgumentOutOfRangeException(nameof(answer), answer.Outcome, "Not an outcome of a request."),
+            _ => throw new UnreachableException(),
         };
 
     // Why a write changed nothing, or None where the instance took it.
