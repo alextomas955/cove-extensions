@@ -11,7 +11,6 @@ public sealed partial class WhisparrSync
     // Instance members because Id comes from extension.json: reading a route before the host applies
     // the manifest throws instead of mounting the endpoints under the wrong id.
     private string RouteBase => "/api/extensions/" + Id;
-    private string HostConfigurationRoute => RouteBase + "/host-configuration";
     private string ConnectionTestRoute => RouteBase + "/connection/test";
     private string SettingsRoute => RouteBase + "/settings";
     private string ImportBannerRoute => RouteBase + "/import/banner";

@@ -36,14 +36,6 @@ public sealed partial class WhisparrSync : FullExtensionBase
     // The generator binds to this field by its ILogger type.
     private ILogger _log = NullLogger.Instance;
 
-    private bool ConfigurationResolved => _coveConfig is not null;
-
-    private bool ScanServiceResolved { get; set; }
-
-    private bool MetadataServerServiceResolved { get; set; }
-
-    private int LibraryRootCount => CoveLibraryPort.ReadLibraryRoots(_coveConfig).Count;
-
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -179,42 +171,10 @@ public sealed partial class WhisparrSync : FullExtensionBase
             LogNoCoveConfiguration();
         }
 
-        ScanServiceResolved = CanObtain<IScanService>(services);
-        if (!ScanServiceResolved)
-        {
-            LogNoScanService();
-        }
-
-        MetadataServerServiceResolved = CanObtain<IMetadataServerService>(services);
-        if (!MetadataServerServiceResolved)
-        {
-            LogNoMetadataServerService();
-        }
-
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 
     // A factory over this instance: the host hands an extension its store through
     // IStatefulExtension.SetStore and registers it in no container.
     internal OptionsStore NewOptionsStore() => new(Store, _log);
-
-    // The host copies its own scoped registrations into the extension container and builds it
-    // with scope validation on, so resolving one from the provider handed to InitializeAsync throws
-    // and the throw disables the extension. The instance is discarded: a scoped one kept in a field
-    // outlives its scope.
-    private static bool CanObtain<T>(IServiceProvider services)
-        where T : class
-    {
-        try
-        {
-            using var scope = services.GetRequiredService<IServiceScopeFactory>().CreateScope();
-            return scope.ServiceProvider.GetService<T>() is not null;
-        }
-#pragma warning disable CA1031 // Load-time probe: an unobtainable service is the answer, not a fault.
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            return false;
-        }
-    }
 }

@@ -1,7 +1,6 @@
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests;
@@ -19,17 +18,13 @@ public sealed class BackgroundLifecycleTests
     public async Task TheWorkerRunsUntilItIsStoppedAndEndsAsCancelled()
     {
         await using var host = await StartAsync(WakeSeconds);
-        Assert.Equal((null, null), await LifecycleAsync(host));
-
         await using var worker = RunningWorker.Start(host);
         await worker.WakeAsync();
         await worker.WakeAsync();
         Assert.False(worker.Body.IsCompleted);
-        Assert.Equal((Now, null), await LifecycleAsync(host));
 
         await worker.StopAsync();
         Assert.True(worker.Body.IsCanceled);
-        Assert.Equal((Now, host.Clock.GetUtcNow()), await LifecycleAsync(host));
         Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("dropped", StringComparison.Ordinal));
     }
 
@@ -234,12 +229,6 @@ public sealed class BackgroundLifecycleTests
     private static Task DeliverAsync(WhisparrSyncHost host)
         => host.DeliverTakenAsync(host.Whisparr.Downloads(
             ExampleLibrary.OtherScene, WhisparrDouble.RootFolder + "/arrived/scene.mp4", Now));
-
-    private static async Task<(DateTimeOffset? Started, DateTimeOffset? Stopped)> LifecycleAsync(WhisparrSyncHost host)
-    {
-        var view = await host.GetAsync<HostConfigurationView>("host-configuration");
-        return (view.WorkerStartedAtUtc, view.WorkerCancelledAtUtc);
-    }
 
     // Each pass over an empty history asks for one page of it.
     private static int Passes(WhisparrSyncHost host)

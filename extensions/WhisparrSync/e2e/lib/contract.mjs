@@ -15,7 +15,7 @@ export const DATA_ROUTE = extensionRoute("data");
 export const CALLBACK_ROUTE = extensionRoute("callback");
 export const CALLBACK_STATUS_ROUTE = extensionRoute("callback/status");
 export const CALLBACK_REGISTER_ROUTE = extensionRoute("callback/register");
-export const HOST_CONFIGURATION_ROUTE = extensionRoute("host-configuration");
+export const ACCESS_ROUTE = extensionRoute("access");
 export const IMPORT_BANNER_ROUTE = extensionRoute("import/banner");
 export const SETUP_CHECK_ROUTE = extensionRoute("setup/check");
 

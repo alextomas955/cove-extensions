@@ -21,18 +21,6 @@ public sealed partial class WhisparrSync : IBackgroundExtension
     private static readonly TimeSpan DefaultInterval =
         TimeSpan.FromSeconds(WhisparrSyncOptions.DefaultBackstopIntervalSeconds);
 
-    // UTC ticks read and written through Interlocked rather than a DateTimeOffset? field: the worker
-    // writes these on its own thread while the host-configuration probe reads them on a request
-    // thread, and a multi-word struct has no atomic read. Zero means never.
-    private long _workerStartedAtUtcTicks;
-    private long _workerCancelledAtUtcTicks;
-
-    private DateTimeOffset? WorkerStartedAtUtc
-        => InstantOf(Interlocked.Read(ref _workerStartedAtUtcTicks));
-
-    private DateTimeOffset? WorkerCancelledAtUtc
-        => InstantOf(Interlocked.Read(ref _workerCancelledAtUtcTicks));
-
     /// <summary>Runs until the host cancels <paramref name="ct"/>.</summary>
     /// <remarks>
     /// Every await takes <paramref name="ct"/>. The host stops this worker by cancelling the token
@@ -59,7 +47,6 @@ public sealed partial class WhisparrSync : IBackgroundExtension
         var scopes = services.GetRequiredService<IServiceScopeFactory>();
         var followUp = services.GetRequiredService<ImportFollowUp>();
         var renamer = services.GetRequiredService<RenamerPresence>();
-        Interlocked.Exchange(ref _workerStartedAtUtcTicks, clock.GetUtcNow().UtcTicks);
 
         try
         {
@@ -152,7 +139,6 @@ public sealed partial class WhisparrSync : IBackgroundExtension
             // Dropped rather than flushed: a scan started after shutdown has begun reaches a host
             // that is stopping. The files are on disk and Cove's own library scan finds them.
             followUp.Scan.Drop();
-            Interlocked.Exchange(ref _workerCancelledAtUtcTicks, clock.GetUtcNow().UtcTicks);
             throw;
         }
     }
@@ -217,7 +203,4 @@ public sealed partial class WhisparrSync : IBackgroundExtension
                 report,
                 ct)
             .ConfigureAwait(false);
-
-    private static DateTimeOffset? InstantOf(long utcTicks)
-        => utcTicks == 0 ? null : new DateTimeOffset(utcTicks, TimeSpan.Zero);
 }

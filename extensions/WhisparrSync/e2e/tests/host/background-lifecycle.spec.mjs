@@ -1,51 +1,54 @@
 // The host starts the extension's background worker, and disabling the extension cancels it.
 //
+// Only the worker starts the scan that follows an import, so that scan shows that the worker runs.
+//
 // Cove cancels the worker's token and then blocks on the worker's task, so a worker that ignores the
 // token hangs shutdown, disable and rebuild. The disable below carries its own bound, so that hang is
 // reported as one.
-import { test as base, expect, createApiClient } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { DISABLE_ROUTE, ENABLE_ROUTE, HOST_CONFIGURATION_ROUTE } from "../../lib/contract.mjs";
-import { isolatedCoveFixture } from "../../lib/whisparr-sync-fixtures.mjs";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { CALLBACK_STATUS_ROUTE, DISABLE_ROUTE, ENABLE_ROUTE } from "../../lib/contract.mjs";
+import {
+  callbackSecret,
+  deliver,
+  deliveryNaming,
+  hostJobs,
+  placeForDelivery,
+  whisparrCaller,
+} from "../../lib/steps.mjs";
 
 const STOP_BUDGET_MS = 20_000;
 
 // A re-enable republishes the endpoints a moment after the request that asked for it returns.
-const PROBE_BUDGET_MS = 60_000;
+const ROUTES_BUDGET_MS = 60_000;
 
-const test = base.extend({
-  isolatedHarness: isolatedCoveFixture(),
-});
+const SCAN_BUDGET_MS = 90_000;
 
-/** The probe's answer once `predicate` holds for it. */
-async function probeUntil(api, predicate, label) {
-  const answered = await pollUntil(
-    () => api.get(HOST_CONFIGURATION_ROUTE),
-    (probe) => probe.status === 200 && predicate(probe.json ?? {}),
-    { timeoutMs: PROBE_BUDGET_MS, intervalMs: 500, label },
+test.describe.configure({ timeout: SPEC_BUDGET_MS });
+
+test.use({ setupReady: false, stashdbStub: true });
+
+const scans = async (api) => (await hostJobs(api)).filter((job) => job.type === "scan").length;
+
+/** Delivers one new file and waits for the scan that the worker starts over it. */
+async function workerScansANewFile(api, isolatedCove, label) {
+  const before = await scans(api);
+  const file = await placeForDelivery(isolatedCove);
+  await deliver(
+    whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
+    deliveryNaming({ path: file.reportedPath, size: file.size }),
+    "the callback refused a delivery with the secret",
   );
-  return answered.json;
+  await expect.poll(() => scans(api), { timeout: SCAN_BUDGET_MS, message: label }).toBe(before + 1);
 }
 
-// `@smoke` - part of the selection host-configuration.spec.mjs explains.
+// `@smoke` - part of the selection permissions.spec.mjs explains.
 test(
   "the host starts the worker, and disabling the extension cancels it without hanging the stop",
   { tag: "@smoke" },
-  async ({ isolatedHarness }) => {
-    const api = createApiClient(
-      () => isolatedHarness.baseUrl,
-      () => isolatedHarness.token,
-    );
-
-    const started = await probeUntil(
-      api,
-      (view) => Boolean(view.workerStartedAtUtc),
-      "the host to start the extension's background worker",
-    );
-    expect(
-      started.workerCancelledAtUtc,
-      "the worker reported a cancellation before anything cancelled it",
-    ).toBeNull();
+  async ({ isolatedCove, connected }) => {
+    const { api } = connected;
+    await workerScansANewFile(api, isolatedCove, "the worker did not run before the stop");
 
     const disabled = await api
       .post(DISABLE_ROUTE, undefined, { signal: AbortSignal.timeout(STOP_BUDGET_MS) })
@@ -62,14 +65,12 @@ test(
 
     const enabled = await api.post(ENABLE_ROUTE);
     expect(enabled.status, `POST ${ENABLE_ROUTE} answered: ${enabled.text}`).toBe(200);
+    await pollUntil(
+      () => api.get(CALLBACK_STATUS_ROUTE),
+      (answered) => answered.status === 200,
+      { timeoutMs: ROUTES_BUDGET_MS, intervalMs: 500, label: "the enabled extension to answer" },
+    );
 
-    const afterStop = await probeUntil(
-      api,
-      (view) => Boolean(view.workerCancelledAtUtc),
-      "the extension to report its worker as cancelled",
-    );
-    expect(Date.parse(afterStop.workerCancelledAtUtc)).toBeGreaterThanOrEqual(
-      Date.parse(started.workerStartedAtUtc),
-    );
+    await workerScansANewFile(api, isolatedCove, "the worker did not run again after the enable");
   },
 );

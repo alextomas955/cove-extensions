@@ -4,7 +4,7 @@ import { test } from "../../lib/whisparr-sync-fixtures.mjs";
 import { SETTINGS_PAGE_PATH, SETTINGS_PANEL_SENTENCE } from "../../lib/contract.mjs";
 import { visit } from "../../lib/steps.mjs";
 
-// `@smoke` - part of the selection host-configuration.spec.mjs explains.
+// `@smoke` - part of the selection permissions.spec.mjs explains.
 test(
   "the settings tab renders this extension's own panel",
   { tag: "@smoke" },

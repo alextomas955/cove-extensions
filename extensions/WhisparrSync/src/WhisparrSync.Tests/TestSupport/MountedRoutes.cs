@@ -62,7 +62,6 @@ internal static class MountedRoutes
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/count"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/entry"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/monitoring"),
-        new(RouteTier.Read, "GET", "host-configuration"),
         new(RouteTier.Read, "GET", "scene/{coveId}"),
         new(RouteTier.Read, "GET", "setup"),
         new(RouteTier.Read, "GET", "whisparr-health"),
