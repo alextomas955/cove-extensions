@@ -1,5 +1,5 @@
-// The Missing tab in a real Cove over a real Whisparr: the pages that carry it, and what each of its
-// requests leaves on the instance.
+// The Missing tab in a real Cove over a real Whisparr: the pages that carry it, what each of its
+// requests leaves on the instance, and Cove's own pager over its list.
 import { randomUUID } from "node:crypto";
 
 import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -7,6 +7,10 @@ import { expect, seedCovePerformer, SPEC_BUDGET_MS, test } from "../../lib/conne
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
+
+/** The server's own page size. */
+const PAGE_SIZE = 40;
+const SCENES_ON_THE_LAST_PAGE = 5;
 
 const CATALOGUE_BUDGET_MS = 90_000;
 const GESTURE_BUDGET_MS = 60_000;
@@ -94,4 +98,39 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   await expect
     .poll(studioFlags, { timeout: GESTURE_BUDGET_MS })
     .toEqual({ monitored: true, newItems: false });
+});
+
+test("the pager turns to new scenes and ends on the page that holds the last of them", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, run, whisparr } = connected;
+
+  const { studio } = await seedHeldStudio(api, whisparr, {
+    name: `Paged Studio ${run}`,
+    remoteId: randomUUID(),
+    sceneCount: PAGE_SIZE * 3 + SCENES_ON_THE_LAST_PAGE,
+  });
+
+  await visit(
+    page,
+    baseUrl,
+    `/studio/${String(studio.id)}`,
+    missingTab(page),
+    "the studio detail page",
+  );
+  await missingTab(page).click();
+  const cards = missingCards(page);
+  await expect(cards).toHaveCount(PAGE_SIZE, { timeout: CATALOGUE_BUDGET_MS });
+  const firstTitle = await cards.first().getByRole("heading").innerText();
+
+  const next = page.getByRole("button", { name: "Next page" }).first();
+  await next.click();
+  await expect(cards.filter({ hasText: firstTitle })).toHaveCount(0);
+  await expect(cards).toHaveCount(PAGE_SIZE);
+
+  await page.getByRole("button", { name: "Last page" }).first().click();
+  await expect(cards).toHaveCount(SCENES_ON_THE_LAST_PAGE);
+  await expect(next).toBeDisabled();
 });

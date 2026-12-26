@@ -76,13 +76,10 @@ export async function seedHeldStudio(api, whisparr, { name, remoteId, sceneCount
   });
   await whisparr.seedEntity({ kind: "studio", foreignId: remoteId, title: studio.name });
 
-  const catalogue = Array.from({ length: sceneCount }, (_, index) => {
-    const letter = String.fromCodePoint(65 + index);
-    return {
-      foreignId: `${remoteId}-${letter.toLowerCase()}`,
-      title: `Catalogue Scene ${letter} ${studio.name}`,
-    };
-  });
+  const catalogue = Array.from({ length: sceneCount }, (_, index) => ({
+    foreignId: `${remoteId}-${String(index)}`,
+    title: `Catalogue Scene ${String(index)} ${studio.name}`,
+  }));
   await whisparr.seedScenes({
     scenes: catalogue,
     studioForeignId: remoteId,
