@@ -113,7 +113,7 @@ public sealed partial class WhisparrSync
                     kind,
                     coveId,
                     target,
-                    services.GetRequiredService<EntityIdentityPort>(),
+                    services.GetRequiredService<HeldEntityReader>(),
                     addCt => services.GetRequiredService<AddDefaultsResolver>()
                         .ForEntityInRunAsync(target, new MonitoredEntity(kind, coveId), addCt),
                     ct).ConfigureAwait(false);

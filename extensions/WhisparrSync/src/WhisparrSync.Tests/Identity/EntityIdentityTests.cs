@@ -3,7 +3,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Tests.TestSupport;
 
-namespace WhisparrSync.Tests.Monitoring;
+namespace WhisparrSync.Tests.Identity;
 
 // Which studio or performer of Whisparr a press means. Only the links stored with it in Cove say so.
 public sealed class EntityIdentityTests

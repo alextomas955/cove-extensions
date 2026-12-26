@@ -22,9 +22,9 @@ public sealed partial class WhisparrSync
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/add-all-missing",
             ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets,
-             MissingEntryAccess entry, CancellationToken ct)
+             MissingEntryAccess entry, HeldEntityReader entities, CancellationToken ct)
                 => AddAllMissingEntityAsync(
-                    route, principal, targets, entry, ct))
+                    route, principal, targets, entry, entities, ct))
             .WithName("WhisparrSyncAddAllMissing")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -39,6 +39,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             MissingEntryAccess entry,
+            HeldEntityReader entities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -62,7 +63,7 @@ public sealed partial class WhisparrSync
             entityKind,
             coveId,
             target,
-            entry.Identities,
+            entities,
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(
                 entry.Scopes, target, new MonitoredEntity(entityKind, coveId), addCt),
             ct).ConfigureAwait(false);
@@ -93,7 +94,7 @@ public sealed partial class WhisparrSync
         WhisparrEntityKind kind,
         int coveId,
         WhisparrTarget target,
-        EntityIdentityPort identities,
+        HeldEntityReader entities,
         Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
         CancellationToken ct)
     {
@@ -102,7 +103,7 @@ public sealed partial class WhisparrSync
             return target.SourceRefusal;
         }
 
-        var reading = await ReadHeldEntityAsync(kind, coveId, target, identities, ct)
+        var reading = await entities.ReadAsync(kind, coveId, target, ct)
             .ConfigureAwait(false);
         if (reading.Value is not { } held)
         {

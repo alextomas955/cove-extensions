@@ -41,8 +41,8 @@ public sealed partial class WhisparrSync
             return ReflectOwnedJob.Untaken;
         }
 
-        var identity = await IdentityOfAsync(
-                services.GetRequiredService<EntityIdentityPort>(), entity.Kind, entity.CoveId, target, ct)
+        var identity = await services.GetRequiredService<EntityIdentityPort>()
+            .ResolveAsync(entity.Kind, entity.CoveId, target, ct)
             .ConfigureAwait(false);
         if (identity.Value is not { } foreignId)
         {

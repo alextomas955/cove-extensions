@@ -21,45 +21,47 @@ public sealed partial class WhisparrSync
     private static void MapMonitoringEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/entity/{kind}/{coveId}/monitoring",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityMonitoring monitoring,
              CancellationToken ct)
                 => ReadEntityMonitoringAsync(
-                    route, principal, targets, identities, ct))
+                    route, principal, targets, monitoring, ct))
             .WithName("WhisparrSyncGetMonitoring")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
         endpoints.MapPost("/entity/{kind}/{coveId}/monitor",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
+             EntityMonitoring monitoring, CancellationToken ct)
                 => MonitorEntityAsync(
-                    route, request, principal, targets, entry, ct))
+                    route, request, principal, targets, entry, monitoring, ct))
             .WithName("WhisparrSyncMonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/unmonitor",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityMonitoring monitoring,
              CancellationToken ct)
                 => UnmonitorEntityAsync(
-                    route, principal, targets, identities, ct))
+                    route, principal, targets, monitoring, ct))
             .WithName("WhisparrSyncUnmonitor")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/search-all-monitored",
-            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, EntityIdentityPort identities,
+            ([AsParameters] EntityRoute route, ICurrentPrincipalAccessor principal, WhisparrTargets targets, HeldEntityReader entities,
              CancellationToken ct)
                 => SearchAllMonitoredEntityAsync(
-                    route, principal, targets, identities, ct))
+                    route, principal, targets, entities, ct))
             .WithName("WhisparrSyncSearchAllMonitored")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/scope",
             ([AsParameters] EntityRoute route, MonitorEntityRequest request,
-             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry, CancellationToken ct)
+             ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
+             EntityMonitoring monitoring, CancellationToken ct)
                 => SetMonitorScopeAsync(
-                    route, request, principal, targets, entry, ct))
+                    route, request, principal, targets, entry, monitoring, ct))
             .WithName("WhisparrSyncSetMonitorScope")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -74,7 +76,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
-            EntityIdentityPort identities,
+            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -94,7 +96,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        var reading = await ReadResolvedAsync(entityKind, coveId, target, identities, ct)
+        var reading = await monitoring.ReadAsync(entityKind, coveId, target, ct)
             .ConfigureAwait(false);
 
         return TypedResults.Ok(reading);
@@ -114,6 +116,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             MissingEntryAccess entry,
+            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -136,26 +139,25 @@ public sealed partial class WhisparrSync
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);
-        var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
+        var (view, listedScenesUnmarked, _) = await monitoring.MonitorAsync(
             entity,
             target,
-            entry.Identities,
             request.Scope ?? MonitorScope.FutureScenes,
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(entry.Scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
         // Enqueued here and not in the resolved member the bulk path also reaches: a selection of a
         // thousand entities must not become a thousand background runs.
-        if (monitoring is { Refusal: MonitorRefusalKind.None, Monitored: true })
+        if (view is { Refusal: MonitorRefusalKind.None, Monitored: true })
         {
-            monitoring = monitoring with
+            view = view with
             {
                 JobId = await EnqueueReflectOwnedAsync(
                     entry.Jobs, entityKind, coveId, listedScenesUnmarked, ct).ConfigureAwait(false),
             };
         }
 
-        return TypedResults.Ok(monitoring);
+        return TypedResults.Ok(view);
     }
 
     // No body: which entity is named by the route, and the identifier the instance is given comes
@@ -169,7 +171,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
-            EntityIdentityPort identities,
+            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -189,44 +191,9 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        var unmonitored = await UnmonitorResolvedAsync(entityKind, coveId, target, identities, ct)
+        var unmonitored = await monitoring.UnmonitorAsync(entityKind, coveId, target, ct)
             .ConfigureAwait(false);
         return TypedResults.Ok(unmonitored.View);
-    }
-
-    // Separate from the route so the bulk path reaches the same statement of the verb. Two
-    // statements of one gesture is how a selection comes to behave differently from a click.
-    private static async Task<MonitorResolution> UnmonitorResolvedAsync(
-        WhisparrEntityKind kind,
-        int coveId,
-        WhisparrTarget target,
-        EntityIdentityPort identities,
-        CancellationToken ct)
-    {
-        var alreadyUnmonitored = false;
-        var view = await ChangingHeldEntityAsync(
-            kind, coveId, target, identities, Unmonitoring, ct).ConfigureAwait(false);
-        return new MonitorResolution(view, ListedScenesUnmarked: false, alreadyUnmonitored);
-
-        async Task<EntityMonitoringView> Unmonitoring(
-            int entityId, bool monitored, CancellationToken changeCt)
-        {
-            // Present in both arms: this runs only where the read above classified the entity as
-            // held.
-            if (!monitored)
-            {
-                alreadyUnmonitored = true;
-                return EntityMonitoringView.State(kind, present: true, monitored: false, scope: null);
-            }
-
-            var flipped = target.Counted(
-                await target.Instance.SetEntityMonitoredAsync(kind, entityId, monitored: false, changeCt)
-                    .ConfigureAwait(false));
-
-            return flipped.Taken
-                ? EntityMonitoringView.State(kind, present: true, monitored: false, scope: null)
-                : EntityMonitoringView.Refused(kind, Refusal.OfWrite(flipped));
-        }
     }
 
     // Spends the reader's bandwidth and disk. It takes no body, so no field can bind to a permissive
@@ -238,7 +205,7 @@ public sealed partial class WhisparrSync
             EntityRoute route,
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
-            EntityIdentityPort identities,
+            HeldEntityReader entities,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -260,12 +227,12 @@ public sealed partial class WhisparrSync
 
         // The outbound identifier is resolved server-side from the stored rows, and nothing a caller
         // supplied reaches it.
-        var reading = await ReadHeldEntityAsync(entityKind, coveId, target, identities, ct)
+        var reading = await entities.ReadAsync(entityKind, coveId, target, ct)
             .ConfigureAwait(false);
 
         if (reading.Value is not { } held)
         {
-            return TypedResults.Ok(NotHeldBecause(entityKind, reading.Refusal, target));
+            return TypedResults.Ok(EntityMonitoring.NotHeldBecause(entityKind, reading.Refusal, target));
         }
 
         // Read before the search and answered after it: a search changes what the instance goes
@@ -297,6 +264,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             MissingEntryAccess entry,
+            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -309,7 +277,7 @@ public sealed partial class WhisparrSync
         ArgumentNullException.ThrowIfNull(request);
 
         if (!RouteInput.TryReadEntity(route, out var entityKind)
-            || !ExpressesAScope(entityKind)
+            || !EntityMonitoring.ExpressesAScope(entityKind)
             || request.Scope is not { } scope)
         {
             return TypedResults.BadRequest();
@@ -320,8 +288,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(EntityMonitoringView.NotConfigured(entityKind));
         }
 
-        var view = await ChangingHeldEntityAsync(
-                entityKind, coveId, target, entry.Identities, Scoping, ct)
+        var view = await monitoring.ChangeHeldAsync(entityKind, coveId, target, Scoping, ct)
             .ConfigureAwait(false);
         if (view is
             {

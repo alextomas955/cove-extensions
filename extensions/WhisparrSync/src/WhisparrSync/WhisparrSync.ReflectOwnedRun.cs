@@ -242,12 +242,8 @@ public sealed partial class WhisparrSync
         CoreJobProgress? progress,
         CancellationToken ct)
     {
-        var reading = await ReadHeldEntityAsync(
-            entity.Kind,
-            entity.CoveId,
-            target,
-            services.GetRequiredService<EntityIdentityPort>(),
-            ct).ConfigureAwait(false);
+        var reading = await services.GetRequiredService<HeldEntityReader>()
+            .ReadAsync(entity.Kind, entity.CoveId, target, ct).ConfigureAwait(false);
         if (reading.Value is not { } held)
         {
             return;

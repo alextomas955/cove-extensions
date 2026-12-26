@@ -151,12 +151,8 @@ public sealed partial class WhisparrSync
 
             resolved.Unanswered.ThrowIfStopped();
 
-            var reading = await ReadHeldEntityAsync(
-                batch.Kind,
-                coveId,
-                resolved,
-                services.GetRequiredService<EntityIdentityPort>(),
-                entityCt).ConfigureAwait(false);
+            var reading = await services.GetRequiredService<HeldEntityReader>()
+                .ReadAsync(batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false);
             if (reading.Value is not { } held)
             {
                 return reading.Refusal.Kind;
@@ -229,21 +225,20 @@ public sealed partial class WhisparrSync
         private async Task<MonitorResolution> ActOnResolvedAsync(
             int coveId, WhisparrTarget resolved, CancellationToken entityCt)
         {
-            var identities = services.GetRequiredService<EntityIdentityPort>();
+            var monitoring = services.GetRequiredService<EntityMonitoring>();
             var entity = new MonitoredEntity(batch.Kind, coveId);
 
             return batch.Verb switch
             {
-                MonitorBulkVerb.Monitor => await MonitorResolvedAsync(
+                MonitorBulkVerb.Monitor => await monitoring.MonitorAsync(
                     entity,
                     resolved,
-                    identities,
                     batch.Scope ?? MonitorScope.FutureScenes,
                     addCt => services.GetRequiredService<AddDefaultsResolver>()
                         .ForEntityInRunAsync(resolved, entity, addCt),
                     entityCt).ConfigureAwait(false),
-                MonitorBulkVerb.Unmonitor => await UnmonitorResolvedAsync(
-                    batch.Kind, coveId, resolved, identities, entityCt).ConfigureAwait(false),
+                MonitorBulkVerb.Unmonitor => await monitoring.UnmonitorAsync(
+                    batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false),
                 MonitorBulkVerb.SearchAllMonitored
                     => throw new InvalidOperationException("One command searches the whole selection."),
                 _ => throw new UnreachableException(),

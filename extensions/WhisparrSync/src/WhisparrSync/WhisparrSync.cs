@@ -7,6 +7,7 @@ using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
 using WhisparrSync.Diagnostics;
+using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
@@ -66,6 +67,8 @@ public sealed partial class WhisparrSync : FullExtensionBase
         services.AddScoped<NotificationPort>();
         services.AddScoped(_ => NewOptionsStore());
         services.AddScoped<EntityIdentityPort>();
+        services.AddScoped<HeldEntityReader>();
+        services.AddScoped<EntityMonitoring>();
         services.AddScoped<EntityFolderPort>();
         services.AddScoped<EntityRoot>();
 

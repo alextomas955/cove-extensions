@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Setup;
@@ -58,7 +59,7 @@ public sealed partial class WhisparrSync
             return TypedResults.Ok(Refusing(MonitorRefusalKind.NotConfigured));
         }
 
-        var identity = await IdentityOfAsync(identities, entityKind, coveId, target, ct)
+        var identity = await identities.ResolveAsync(entityKind, coveId, target, ct)
             .ConfigureAwait(false);
         if (identity.Value is null)
         {

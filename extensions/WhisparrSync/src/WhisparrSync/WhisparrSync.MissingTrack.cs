@@ -25,8 +25,8 @@ public sealed partial class WhisparrSync
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/track",
             ([AsParameters] EntityRoute route, MissingEntryRequest request,
              ICurrentPrincipalAccessor principal, WhisparrTargets targets, MissingEntryAccess entry,
-             CancellationToken ct)
-                => AddEntityAsync(route, request, principal, targets, entry, ct))
+             EntityMonitoring monitoring, CancellationToken ct)
+                => AddEntityAsync(route, request, principal, targets, entry, monitoring, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
             .RequiresSetup();
@@ -42,6 +42,7 @@ public sealed partial class WhisparrSync
             ICurrentPrincipalAccessor principal,
             WhisparrTargets targets,
             MissingEntryAccess entry,
+            EntityMonitoring monitoring,
             CancellationToken ct)
     {
         var (_, coveId) = route;
@@ -52,7 +53,7 @@ public sealed partial class WhisparrSync
         }
 
         if (!RouteInput.TryReadEntity(route, out var entityKind)
-            || (request.Mode is MissingEntryMode.MonitorNewReleases && !ExpressesAScope(entityKind)))
+            || (request.Mode is MissingEntryMode.MonitorNewReleases && !EntityMonitoring.ExpressesAScope(entityKind)))
         {
             return TypedResults.BadRequest();
         }
@@ -73,7 +74,7 @@ public sealed partial class WhisparrSync
                 ? await TrackEntityAsync(entityKind, coveId, target, source, entry, ct)
                     .ConfigureAwait(false)
                 : await MonitorEntityForItsCatalogueAsync(
-                    entityKind, coveId, ScopeOf(request.Mode), target, entry, ct)
+                    entityKind, coveId, ScopeOf(request.Mode), target, entry, monitoring, ct)
                     .ConfigureAwait(false));
     }
 
@@ -85,31 +86,31 @@ public sealed partial class WhisparrSync
         MonitorScope scope,
         WhisparrTarget target,
         MissingEntryAccess entry,
+        EntityMonitoring monitoring,
         CancellationToken ct)
     {
-        var (identities, jobs, scopes, cache, _) = entry;
+        var (_, jobs, scopes, cache, _) = entry;
 
         var entity = new MonitoredEntity(kind, coveId);
-        var (monitoring, listedScenesUnmarked, _) = await MonitorResolvedAsync(
+        var (view, listedScenesUnmarked, _) = await monitoring.MonitorAsync(
             entity,
             target,
-            identities,
             scope,
             addCt => AddDefaultsResolver.ForEntityInRequestAsync(scopes, target, entity, addCt),
             ct).ConfigureAwait(false);
 
-        if (monitoring.Refusal is not MonitorRefusalKind.None)
+        if (view.Refusal is not MonitorRefusalKind.None)
         {
-            if (monitoring.Refusal is MonitorRefusalKind.InstanceDidNotReportTheChange)
+            if (view.Refusal is MonitorRefusalKind.InstanceDidNotReportTheChange)
             {
                 cache.Forget();
             }
 
             return TrackAnswer(
-                new(monitoring.Refusal, monitoring.GoneQualityProfile, monitoring.LibraryPath));
+                new(view.Refusal, view.GoneQualityProfile, view.LibraryPath));
         }
 
-        if (monitoring.Monitored)
+        if (view.Monitored)
         {
             await EnqueueReflectOwnedAsync(jobs, kind, coveId, listedScenesUnmarked, ct)
                 .ConfigureAwait(false);
@@ -204,7 +205,7 @@ public sealed partial class WhisparrSync
             return TrackAnswer(Refusal.OfWrite(answered));
         }
 
-        await RequestCatalogueReadAfterAddAsync(entityKind, answered.Value, target, ct).ConfigureAwait(false);
+        await EntityMonitoring.RequestCatalogueReadAfterAddAsync(entityKind, answered.Value, target, ct).ConfigureAwait(false);
 
         // What was held predates the entity, so the next read reaches the instance rather than
         // answering that it still holds nothing.
