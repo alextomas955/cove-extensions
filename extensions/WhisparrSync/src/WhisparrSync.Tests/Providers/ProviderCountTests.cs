@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using WhisparrSync.Contracts;
 using WhisparrSync.Providers;
@@ -102,15 +103,15 @@ public sealed class ProviderCountTests
     [InlineData(true)]
     public async Task AnAnswerThatCannotBeReadIsAskedForOnceMoreAndLoggedEachTime(bool fromThePornDb)
     {
-        Func<HttpResponseMessage>[] unreadable =
+        (Func<HttpResponseMessage> Answer, string Logged)[] unreadable =
         [
-            () => WhisparrDouble.Json(HttpStatusCode.OK, "not json"),
-            () => WhisparrDouble.TooLong(),
-            () => WhisparrDouble.InAnUnknownCharacterSet(),
-            WhisparrDouble.CutShort,
-            WhisparrDouble.Lost,
+            (() => WhisparrDouble.Json(HttpStatusCode.OK, "not json"), "was not JSON"),
+            (() => WhisparrDouble.TooLong(), "was larger than"),
+            (() => WhisparrDouble.InAnUnknownCharacterSet(), "(InvalidOperationException"),
+            (WhisparrDouble.CutShort, "(HttpRequestException caused by IOException)"),
+            (WhisparrDouble.Lost, "(HttpRequestException)"),
         ];
-        foreach (var answer in unreadable)
+        foreach (var (answer, logged) in unreadable)
         {
             await using var host = await StartAsync(fromThePornDb);
             host.Whisparr.Answering = sent => AsksForACount(sent) ? answer() : null;
@@ -120,9 +121,33 @@ public sealed class ProviderCountTests
             Assert.Equal(MissingRefusalKind.None, page.Refusal);
             Assert.Null(page.ProviderCatalogueCount);
             Assert.Equal(2, host.Whisparr.Requests.Count(AsksForACount));
-            Assert.Equal(2, host.Log.Lines.Count(
-                line => line.Message.Contains(page.ProviderName!, StringComparison.Ordinal)));
+            var lines = host.Log.Lines
+                .Select(line => line.Message)
+                .Where(line => line.Contains(page.ProviderName!, StringComparison.Ordinal))
+                .ToList();
+            Assert.Equal(2, lines.Count);
+            Assert.All(lines, line => Assert.Contains(logged, line, StringComparison.Ordinal));
         }
+    }
+
+    // The client's own limit ends with the headers, and the page would wait for the rest without an end.
+    [Fact]
+    public async Task ACountThatStallsAfterItsHeadersIsGivenUpOnInTheTimeOfItsRequest()
+    {
+        using var stashDb = new WhisparrDouble
+        {
+            Answering = _ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new Pipe().Reader.AsStream()),
+            },
+        };
+        using var http = new HttpClient(stashDb) { Timeout = TimeSpan.FromMilliseconds(100) };
+
+        Assert.Null(await TestProviderCatalogues.StashDbCatalogueOver(http, "https://stashdb.org/graphql")
+            .ReadCatalogueSizeAsync(
+                new ProviderCatalogueRequest(WhisparrEntityKind.Studio, Id), TestContext.Current.CancellationToken)
+            .WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken));
+        Assert.Equal(2, stashDb.Requests.Count);
     }
 
     // An address reaches the log of each proxy on the way. A header does not.
