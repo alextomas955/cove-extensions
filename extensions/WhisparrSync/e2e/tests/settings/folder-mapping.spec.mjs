@@ -5,7 +5,10 @@
 import { addCoveLibraryRoot } from "@cove-extensions/e2e/seed-media";
 import { WHISPARR_DATA_MOUNT } from "@cove-extensions/e2e/whisparr";
 
-import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
+import {
+  ACTION_REFLECT_OWNED,
+  WHISPARR_MONITORED,
+} from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
@@ -15,10 +18,10 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
-import { monitorStudio, pressReflectOwned } from "../../lib/reflect-owned-steps.mjs";
 import { followJob, monitoredMenu, visit } from "../../lib/steps.mjs";
 import { treeNameOf } from "../../lib/tree-steps.mjs";
-import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
+import { monitorStudio } from "../../lib/page-steps.mjs";
+import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
 
 /** The library root the seeded file sits under, and the directory the instance's root also names. */
 const COVE_SHARED = "/shared";
@@ -29,12 +32,36 @@ const COVE_ROOTS = ["/data", "/data2", COVE_SHARED];
 
 const WRONG_MOUNT = "/nowhere/at/all";
 
+const GESTURE_BUDGET_MS = 60_000;
+
 // The instance attaches a file some time after the run that handed it over has finished.
 const LINK_BUDGET_MS = 120_000;
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
+
+/** Presses the reflect-owned row and answers what the browser itself received. */
+async function pressReflectOwned(page) {
+  const answered = page.waitForResponse(
+    (response) => new URL(response.url()).pathname.endsWith("/reflect-owned"),
+    { timeout: GESTURE_BUDGET_MS },
+  );
+  const row = monitoredMenu(page).getByRole("menuitem", {
+    name: ACTION_REFLECT_OWNED,
+    exact: true,
+  });
+  await expect(row, `the menu offers no "${ACTION_REFLECT_OWNED}" row`).toBeVisible();
+  await row.click();
+
+  const response = await answered;
+  const body = await response.json().catch(() => null);
+  expect(
+    body?.jobId,
+    `the route answered ${JSON.stringify(body)} with no job id, so nothing could follow the run it started`,
+  ).toBeTruthy();
+  return body;
+}
 
 const promptFor = (page, root) => page.locator(`[data-root="${root}"]`);
 

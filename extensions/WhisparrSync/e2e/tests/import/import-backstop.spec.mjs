@@ -22,7 +22,7 @@ import {
   historyEventTypeId,
   historyRows,
   instanceState,
-} from "../../lib/whisparr-sync-fixtures.mjs";
+} from "../../lib/whisparr-instance.mjs";
 
 const SEEDED_ROWS = 3;
 const IMPORT_BUDGET_MS = 240_000;

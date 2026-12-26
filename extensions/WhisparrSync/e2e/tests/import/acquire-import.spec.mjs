@@ -25,11 +25,7 @@ import { startFakeIndexer } from "../../lib/fake-indexer.mjs";
 import { startQBittorrent } from "../../lib/qbittorrent-container.mjs";
 import { videoPathsIn } from "../../lib/steps.mjs";
 import { identityOf, sharedBetweenBothProducts, TREE_FOLDER } from "../../lib/tree-steps.mjs";
-import {
-  entryPath,
-  ownedEntryHoldsFile,
-  ownedFileRows,
-} from "../../lib/whisparr-sync-fixtures.mjs";
+import { entryPath, ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
 
 const SPEC_BUDGET_MS = 600_000;
 

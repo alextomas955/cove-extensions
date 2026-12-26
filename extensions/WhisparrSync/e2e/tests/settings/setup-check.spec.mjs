@@ -18,9 +18,9 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { monitorStudio, setHardLinks, setRenameFolders } from "../../lib/reflect-owned-steps.mjs";
 import { checkSetupAgain, hostDetailTabs, visit } from "../../lib/steps.mjs";
-import { mediaManagement } from "../../lib/whisparr-sync-fixtures.mjs";
+import { monitorStudio } from "../../lib/page-steps.mjs";
+import { mediaManagement, setHardLinks, setRenameFolders } from "../../lib/whisparr-instance.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
 

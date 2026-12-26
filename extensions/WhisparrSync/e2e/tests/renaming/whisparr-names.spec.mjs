@@ -12,10 +12,9 @@ import {
   test,
 } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
-import { fileRowsAfter, namingSettings } from "../../lib/reflect-owned-steps.mjs";
 import { linkMyFiles, videoDetail, videosIn } from "../../lib/steps.mjs";
 import { identityOf, libraryMediaUnder, TREE_FOLDER } from "../../lib/tree-steps.mjs";
-import { commandsNamed } from "../../lib/whisparr-sync-fixtures.mjs";
+import { commandsNamed, fileRowsAfter, namingSettings } from "../../lib/whisparr-instance.mjs";
 
 const COVE_SHARED = "/shared";
 const IMPORT_BUDGET_MS = 120_000;

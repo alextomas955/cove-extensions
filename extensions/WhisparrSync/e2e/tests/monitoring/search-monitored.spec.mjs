@@ -1,16 +1,14 @@
 // Whether a real Whisparr takes the search this product asks for. The evidence is the instance's
 // own command roster, because the route answers whether or not a command was started.
 import { ACTION_SEARCH_ALL_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
+import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { monitorStudio } from "../../lib/page-steps.mjs";
+import { confirmAction, monitoredMenu } from "../../lib/steps.mjs";
 import {
-  expect,
   searching,
-  SPEC_BUDGET_MS,
-  test,
   whisparrAcquisitionSurface,
   whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
-import { monitorStudio } from "../../lib/reflect-owned-steps.mjs";
-import { confirmAction, monitoredMenu } from "../../lib/steps.mjs";
+} from "../../lib/whisparr-instance.mjs";
 
 const GESTURE_BUDGET_MS = 60_000;
 

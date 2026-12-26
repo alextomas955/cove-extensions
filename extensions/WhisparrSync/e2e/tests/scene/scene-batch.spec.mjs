@@ -6,14 +6,7 @@
 import { attemptUntil } from "@cove-extensions/e2e/poll";
 import { randomUUID } from "node:crypto";
 
-import {
-  expect,
-  searching,
-  seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-  whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import {
   EXTENSION_ID,
   extensionRoute,
@@ -28,6 +21,7 @@ import {
   selectFirstCards,
   visit,
 } from "../../lib/steps.mjs";
+import { searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.
 const BATCH_BUTTON_LABEL = "Whisparr";

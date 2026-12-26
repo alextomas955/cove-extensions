@@ -8,7 +8,7 @@ import { WHISPARR_APP_USER } from "@cove-extensions/e2e/whisparr";
 import { WHISPARR_ROOT } from "./contract.mjs";
 import { SCENE_RELEASE_DATE, SCENE_SITE, startFakeIndexer } from "./fake-indexer.mjs";
 import { startQBittorrent } from "./qbittorrent-container.mjs";
-import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-sync-fixtures.mjs";
+import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-instance.mjs";
 
 /** Posts a configuration built from the instance's own schema, filling the named fields. */
 async function addFromSchema(whisparrApi, resource, implementation, overrides, fieldValues) {

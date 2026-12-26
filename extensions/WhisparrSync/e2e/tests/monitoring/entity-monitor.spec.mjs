@@ -23,15 +23,17 @@ import {
 } from "../../lib/steps.mjs";
 import {
   expect,
-  searching,
   seedCovePerformer,
   seedCoveStudio,
   seedCoveVideo,
   SPEC_BUDGET_MS,
   test,
+} from "../../lib/connected-fixture.mjs";
+import {
+  searching,
   whisparrAcquisitionSurface,
   whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
+} from "../../lib/whisparr-instance.mjs";
 
 // Typed by hand, because its wording is asserted.
 const NO_STASHDB_LINK_FOR_THIS_STUDIO = "This studio has no StashDB ID";

@@ -27,7 +27,7 @@ import {
   instanceState,
   ownedEntryHoldsFile,
   rescan,
-} from "../../lib/whisparr-sync-fixtures.mjs";
+} from "../../lib/whisparr-instance.mjs";
 
 const COVE_SHARED = "/shared";
 

@@ -32,7 +32,7 @@ import {
   namesIn,
   TREE_FOLDER,
 } from "../../lib/tree-steps.mjs";
-import { entryPath } from "../../lib/whisparr-sync-fixtures.mjs";
+import { entryPath } from "../../lib/whisparr-instance.mjs";
 
 /** The volume both containers reach, which Cove already declares as a library root. */
 const COVE_SHARED = "/shared";

@@ -10,10 +10,13 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { expect, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
-import { fileRowsAfter } from "../../lib/reflect-owned-steps.mjs";
 import { hostJobs, videosIn } from "../../lib/steps.mjs";
 import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
-import { changeMediaManagement, ownedFileRows } from "../../lib/whisparr-sync-fixtures.mjs";
+import {
+  changeMediaManagement,
+  fileRowsAfter,
+  ownedFileRows,
+} from "../../lib/whisparr-instance.mjs";
 
 const COVE_SHARED = "/shared";
 

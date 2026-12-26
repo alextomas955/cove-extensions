@@ -13,7 +13,7 @@ import {
   ownedFileRows,
   whisparrAcquisitionSurface,
   whisparrActivity,
-} from "./whisparr-sync-fixtures.mjs";
+} from "./whisparr-instance.mjs";
 
 // Each body has the shape its reader asks for, so only the status can tell it from an answer.
 const READERS = [

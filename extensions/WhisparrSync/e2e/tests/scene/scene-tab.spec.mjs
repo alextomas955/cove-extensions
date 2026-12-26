@@ -3,16 +3,9 @@
 // fails.
 import { randomUUID } from "node:crypto";
 
-import {
-  expect,
-  searching,
-  seedCoveVideo,
-  SPEC_BUDGET_MS,
-  test,
-  whisparrActivity,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCoveVideo, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { fileRowsAfter } from "../../lib/reflect-owned-steps.mjs";
+import { fileRowsAfter, searching, whisparrActivity } from "../../lib/whisparr-instance.mjs";
 import { hostDetailTabs, visit } from "../../lib/steps.mjs";
 
 // The shipped wording, typed by hand because it is asserted here.

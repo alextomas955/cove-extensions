@@ -16,7 +16,7 @@ import {
   videosIn,
   whisparrCaller,
 } from "../../lib/steps.mjs";
-import { whisparrEntity } from "../../lib/whisparr-sync-fixtures.mjs";
+import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });
 

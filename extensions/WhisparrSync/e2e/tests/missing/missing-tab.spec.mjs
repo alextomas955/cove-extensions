@@ -3,15 +3,10 @@
 import { randomUUID } from "node:crypto";
 
 import { ADD_ALL_SCENES_TO_WHISPARR } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import {
-  expect,
-  seedCovePerformer,
-  SPEC_BUDGET_MS,
-  test,
-  whisparrEntity,
-} from "../../lib/connected-fixture.mjs";
+import { expect, seedCovePerformer, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
 import { missingCards, missingTab, visit } from "../../lib/steps.mjs";
 import { seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
+import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 
 const CATALOGUE_BUDGET_MS = 90_000;
 const GESTURE_BUDGET_MS = 60_000;
