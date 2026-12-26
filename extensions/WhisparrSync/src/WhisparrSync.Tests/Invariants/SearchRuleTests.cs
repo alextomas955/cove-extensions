@@ -3,8 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Missing;
 using WhisparrSync.Linking;
+using WhisparrSync.Missing;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 

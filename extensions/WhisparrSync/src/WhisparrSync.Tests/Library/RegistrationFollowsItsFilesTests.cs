@@ -110,15 +110,7 @@ public sealed class RegistrationFollowsItsFilesTests
             ForgetTheFile(host);
         }
 
-        host.Whisparr.Arriving = sent =>
-        {
-            if (sent.Is(HttpMethod.Get, "qualityprofile"))
-            {
-                WhisparrSyncHost.BlockLinksIn(host.LibraryFolder);
-            }
-
-            return Task.CompletedTask;
-        };
+        BlockLinksAfterTheSetupCheck(host);
 
         await host.SyncLibraryAsync();
 
@@ -126,6 +118,28 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.Equal(
             hasFile ? file : WhisparrDouble.RootFolder + "/owned/scene.mp4",
             Text(host.Whisparr.Scenes[0]["movieFile"]!, "path"));
+    }
+
+    // Whisparr records one file for a scene, so a second import would replace the first.
+    [Fact]
+    public async Task WhereNoFolderCanBeMadeASceneGetsTheFileOfItsFirstFolderOnly()
+    {
+        await using var host = await SyncedAsync();
+        ForgetTheFile(host);
+        await host.AddFileAsync(host.LibraryFolder + "/second/scene.mp4", videoId: 1);
+        host.Whisparr.Knows(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(
+            host.LibraryFolder + "/second/other.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene));
+        BlockLinksAfterTheSetupCheck(host);
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal(
+            [WhisparrDouble.RootFolder + "/owned/scene.mp4", WhisparrDouble.RootFolder + "/second/other.mp4"],
+            host.Whisparr.Writes
+                .Where(sent => sent.Route == "command")
+                .SelectMany(sent => sent.Json!["files"]!.AsArray())
+                .Select(file => Text(file!, "path")));
     }
 
     // The scene is recorded where none of its files are until a later run moves it, so the run fails. An
@@ -173,6 +187,17 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Whisparr.Forget();
         return host;
     }
+
+    private static void BlockLinksAfterTheSetupCheck(WhisparrSyncHost host)
+        => host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "qualityprofile"))
+            {
+                WhisparrSyncHost.BlockLinksIn(host.LibraryFolder);
+            }
+
+            return Task.CompletedTask;
+        };
 
     // To the second library folder, as a copy to another drive does: the bytes are new there.
     private static async Task<string> MoveTheFileAsync(WhisparrSyncHost host)

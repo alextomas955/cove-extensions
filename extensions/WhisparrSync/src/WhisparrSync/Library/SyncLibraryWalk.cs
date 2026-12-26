@@ -5,7 +5,6 @@ using WhisparrSync.Addressing;
 using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
-using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -237,9 +236,7 @@ internal sealed class SyncLibraryWalk(
     private async Task LinkFolderAsync(Walked walked, string folder, CancellationToken ct)
     {
         var (aim, pass, links) = walked;
-        if (links
-            && walked.RegisteredHere.Count > 0
-            && !aim.OutOfReach.Any(root => PathText.IsAtOrBelow(folder, root)))
+        if (links && walked.RegisteredHere.Count > 0)
         {
             var addressed = await addressing.AddressAsync(pass.Whisparr.Instance, folder, ct)
                 .ConfigureAwait(false);

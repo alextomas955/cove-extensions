@@ -9,16 +9,9 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Library;
 
 /// <summary>What one sync acts on: the Whisparr, the values of an add, and the order of the walk.</summary>
-/// <remarks>
-/// <c>RootOrder</c> holds Cove's library paths, those Whisparr reaches first. <c>OutOfReach</c> holds the
-/// others.
-/// </remarks>
+/// <remarks><c>RootOrder</c> holds Cove's library paths, those Whisparr reaches first.</remarks>
 internal sealed record SyncLibraryAim(
-    LinkTarget Target,
-    AddDefaults RunWide,
-    bool AlsoMonitor,
-    IReadOnlyList<string> RootOrder,
-    IReadOnlyList<string> OutOfReach);
+    LinkTarget Target, AddDefaults RunWide, bool AlsoMonitor, IReadOnlyList<string> RootOrder);
 
 /// <summary>Reads what a sync needs before its first scene.</summary>
 /// <remarks>
@@ -43,8 +36,6 @@ internal sealed class SyncLibraryAiming(
 
         var target = linking.At(whisparr, source);
 
-        // One question for each library path. Where Whisparr does not reach one, the answer is the same for
-        // every folder in it, so those are not asked about again.
         var reachable = new List<string>();
         var outOfReach = new List<string>();
         foreach (var root in target.CoveRoots)
@@ -55,7 +46,7 @@ internal sealed class SyncLibraryAiming(
 
         var (adding, _) = await AddDefaultsResolver.ReadRunWideAsync(whisparr, ct).ConfigureAwait(false);
         return adding.Value is { } runWide
-            ? new SyncLibraryAim(target, runWide, alsoMonitor, [.. reachable, .. outOfReach], outOfReach)
+            ? new SyncLibraryAim(target, runWide, alsoMonitor, [.. reachable, .. outOfReach])
             : throw RunReport.NothingAdded(adding.Refusal, progress);
     }
 }
